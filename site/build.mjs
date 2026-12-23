@@ -20,7 +20,7 @@ const cases = (await read(root + 'instrument/cases/AGENTS.md')).match(/The (\d+)
 if (!load) console.log('WANTED the load of the current build in ANALYSIS.md, in the words build.mjs looks for');
 const kinds = faults.map(f => stateOf(f.state)), count = k => kinds.filter(x => x === k).length;
 const analysis = {
-  signed: /^Signed: [0-9a-f]{64}$/m.test(audit), faults, count: faults.length - count('was no fault'), closed: count('closed'), changed: count('changed, not yet shown to work'), open: count('open') + count('not closed'),
+  signed: /^Signed: [0-9a-f]{64}$/m.test(audit), faults, count: faults.length - count('was no fault'), closed: count('closed'), changed: count('changed, not yet shown to work'), open: kinds.filter(k => k.startsWith('open') || k === 'not closed').length,
   load: load && { at: load[1], usual: [+load[2], +load[3]], drums: [+load[4], +load[5]], full: [+load[6], +load[7]], kit: [+load[8], +load[9]] }, heavy: load && Math.round(Math.max(+load[2], +load[4], +load[6], +load[8]) / 7.25), at: load?.[1], cases,
 };
 

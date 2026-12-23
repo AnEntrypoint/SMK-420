@@ -36,13 +36,17 @@ export const PLAIN = {
   A35: 'A USB cable to a computer that reads no MIDI stops the Bluetooth link to an MC-420 after a while.',
   A36: 'If the power goes at a bad moment while a new pairing is stored, the keyboard has to be paired again.',
   A37: 'A knob turned at the moment a set loads can spoil the recorded movement of that knob, and other memory with it.',
-  A38: 'The buttons meant to open download mode at switch-on do nothing. Holding &lt; at switch-on, meant to leave out the stored start state, does nothing either. Do not count on buttons at switch-on as a way back.',
-  A39: 'The small start program reads the wrong buttons for its own way back. This was found by reading; no run has shown it yet.',
+  A38: 'The buttons meant to open download mode at switch-on did nothing. Holding &lt; at switch-on, meant to leave out the stored start state, did nothing either. Until a real keyboard has shown the change, do not count on buttons at switch-on as a way back.',
+  A39: 'The small start program read the wrong buttons for its own way back.',
+  A40: 'A phrase opened while a set loads could be mixed with the phrase of that set.',
+  A41: 'Both processors take their work from one list. If one does not see in time what the other has taken, both do the same piece: a burst of noise, or a track that starts again.',
+  A42: 'One late answer on USB was taken for a pulled cable. MIDI over USB would then stop for a second or more, and notes held over USB would end.',
 };
 export function stateOf(text) {
   if (/^closed|^clock closed/.test(text)) return 'closed';
-  if (/^fixed in \w+ by reading/.test(text)) return 'changed, not yet shown to work';
+  if (/^fixed in \w+( \(\w+\))? by reading/.test(text)) return 'changed, not yet shown to work';
   if (/^withdrawn/.test(text)) return 'was no fault';
+  if (/^open.*Stays open until the real keyboard has shown it/.test(text)) return 'open: mended and tried in the emulator, not yet on a real keyboard';
   if (/^open/.test(text)) return 'open';
   return 'not closed';
 }
