@@ -15,7 +15,7 @@
  *
  * Built on the Mac too (tests/project_test.c, -DPROJ_HOST): the part above the #ifndef
  * PROJ_HOST needs core.h, params.c (TP) and engines.c. */
-#define PROJ_TRK NPART                         /* the tracks a FUN record (and a template) holds: the parts; an FBKL
+#define PROJ_TRK 4u                            /* the tracks a FUN record (and a template) holds: the parts; an FBKL
                                                 * record's tail holds the MIDI-only ones (pattern_store.c) */
 #define PROJ_MAGIC 0x46554E49u                 /* FUN22: one TONE per FX slot; FUN21 and earlier convert */
 #define PROJ_TONE_WIRE (PROJ_FM6_OFF - 2u*FX_SLOTS) /* reserved tail before the fixed native patches: the shared

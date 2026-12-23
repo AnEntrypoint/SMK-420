@@ -33,7 +33,7 @@ _Static_assert(BANK_FN_OFF + 4u + PROJ_TRK * PROJ_FN_BYTES <= BANK_STORE_SIZE - 
 #define BANKL_REC_OFF (BANKL_FN_OFF + 4u + PROJ_TRK * PROJ_FN_BYTES)
 #define BANKL_TRK_OFF (BANKL_REC_OFF + PROJ_REC_DIR_BYTES)
 #define BANKL_TRK_BYTES (P_COUNT + 1u)                  /* the parameters + 64, the MPC octave + 3 */
-#define BANKL_STEPS_OFF (BANKL_TRK_OFF + NMIDI * BANKL_TRK_BYTES)
+#define BANKL_STEPS_OFF (BANKL_TRK_OFF + (NTRK - PROJ_TRK) * BANKL_TRK_BYTES)
 #define BANKM_SONG_BYTES (4u + CHAIN_ROWS * (NTRK + 1u))
 #define BANKN_FX_BYTES (CHAIN_ROWS * CHAIN_FX_EVENTS * 3u)
 _Static_assert(sizeof(chain_fx_t) == 3u, "song punch wire event");
@@ -44,7 +44,7 @@ _Static_assert(sizeof(chain_fx_t) == 3u, "song punch wire event");
 #define BANKP_FN_OFF (BANKP_MOTION_OFF + MOTION_MAX)
 #define BANKP_REC_OFF (BANKP_FN_OFF + 4u + PROJ_TRK * PROJ_FN_BYTES)
 #define BANKP_TRK_OFF (BANKP_REC_OFF + BANKP_REC_BYTES)
-#define BANKP_STEPS_OFF (BANKP_TRK_OFF + NMIDI * BANKL_TRK_BYTES)
+#define BANKP_STEPS_OFF (BANKP_TRK_OFF + (NTRK - PROJ_TRK) * BANKL_TRK_BYTES)
 /* the record's layout (FBKP's, which FBKS keeps: NPAT a track, two mask bytes) */
 typedef struct { uint32_t npat, timing, chain, motion, fn, rec, recn, trk, steps, mask; } bank_lay_t;
 static const bank_lay_t BL = {NPAT, BANKL_TIMING_OFF, BANKP_CHAIN_OFF, BANKP_MOTION_OFF, BANKP_FN_OFF, BANKP_REC_OFF,
