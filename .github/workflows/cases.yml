@@ -7,7 +7,6 @@ on:
     inputs:
       run: {description: 'number of a firmware run whose package is played'}
       cases: {description: 'all, or parts of names with commas', default: all}
-      dry: {description: '1: play without the screen contract', default: ''}
 concurrency: {group: 'cases-${{ github.ref }}', cancel-in-progress: true}
 permissions: {contents: read, actions: read}
 jobs:
@@ -16,17 +15,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-      - uses: AnEntrypoint/smk37-emulator@main
       - run: python3 -I instrument/cases/check.py instrument/cases
-      - run: rustc --edition 2021 -O --test -o "$RUNNER_TEMP/hear" instrument/cases/hear.rs && "$RUNNER_TEMP/hear"
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
-        with:
-          path: |
-            ~/.cargo/git
-            ~/.cargo/registry
-            instrument/emu/target
-          key: emu-${{ hashFiles('instrument/emu/Cargo.toml') }}
-      - run: cargo check --manifest-path instrument/emu/Cargo.toml --bin cases
   play:
     if: inputs.run
     runs-on: ubuntu-24.04
@@ -34,20 +23,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix: {share: [0, 1, 2, 3]}
-    env: {GH_TOKEN: '${{ github.token }}', CASES: '${{ inputs.cases }}', DRY: '${{ inputs.dry }}', SHARE: '${{ matrix.share }}/4', RUN: '${{ inputs.run }}'}
+    env: {GH_TOKEN: '${{ github.token }}', CASES: '${{ inputs.cases }}', SHARE: '${{ matrix.share }}/4', RUN: '${{ inputs.run }}'}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-      - uses: AnEntrypoint/smk37-emulator@main
-      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
-        with:
-          path: |
-            ~/.cargo/git
-            ~/.cargo/registry
-            instrument/emu/target
-          key: emu-${{ hashFiles('instrument/emu/Cargo.toml') }}
-      - run: gh run download "$RUN" -n firmware -D "$RUNNER_TEMP/firmware" && find "$RUNNER_TEMP/firmware" -type f
-      - run: cargo build --release --manifest-path instrument/emu/Cargo.toml --bin cases
+      - uses: AnEntrypoint/smk37-emulator/tool@main
+      - run: gh run download "$RUN" -n firmware -D "$RUNNER_TEMP/firmware"
       - run: |
-          out=$(dirname "$(find "$RUNNER_TEMP/firmware" -name package.fwsc)")
-          mkdir -p "$RUNNER_TEMP/pictures"
-          instrument/emu/target/release/cases "$out/package.fwsc" "$RUNNER_TEMP/pictures" "$out"
+          IFS=, read -r -a wanted <<< "$CASES"
+          smk37 "$(find "$RUNNER_TEMP/firmware" -name package.fwsc)" run "${wanted[@]}" --share "$SHARE" --cases instrument/cases --out "$RUNNER_TEMP/seen"
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: {name: 'seen-${{ matrix.share }}', path: '${{ runner.temp }}/seen', retention-days: 7}
