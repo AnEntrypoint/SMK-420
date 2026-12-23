@@ -51,6 +51,20 @@ impl Watch {
         self.k.key(20, false);
         loud
     }
+    fn hold(&mut self, buttons: &[u8], ms: u64) {
+        for down in [true, false] {
+            for &b in buttons { self.k.act(fm1_soc::Action::Key { id: fm1_soc::smk::BTN0 + b, down }); }
+            self.wait(if down { ms } else { 300 });
+        }
+    }
+    fn plays_a_loop(&mut self) {
+        self.k.pad(0, 700);
+        self.k.pad(0, 0);
+        for _ in 0..3 { self.k.key(20, true); self.wait(200); self.k.key(20, false); self.wait(200); }
+        self.k.pad(0, 700);
+        self.k.pad(0, 0);
+        self.wait(500);
+    }
     fn restart(&mut self) { self.k.m.soc.write32(0x10000, 0x10); }
 }
 
@@ -89,31 +103,32 @@ fn pressed(f: &Files, base: &[u8], r: &mut Report) {
     w.wait(4000);
     w.k.confirms = true;
     let end = w.k.serve_update(&stream(&f.ours), 40);
-    r.expect(&format!("W1 the update message and GLOBE stage the loader: {end:x?}, {} writes", w.ops()), matches!(end, Ok(at) if at > 0) && w.ops() > 0);
+    r.expect(&format!("W1 the update message, KNOB BANK and REC stage the loader: {end:x?}, {} writes", w.ops()), matches!(end, Ok(at) if at > 0) && w.ops() > 0);
     let now = w.k.flash();
     r.expect("W2 staging touches 0xBB000 to 0xBFFFF only", now[..0xBB000] == base[..0xBB000] && now[0xC0000..] == base[0xC0000..] && w.k.touched.is_empty());
     let mut w = Watch::on(f, &f.ours, Some(base));
     w.wait(4000);
     w.k.send(&DOWNLOAD_PLEASE);
     w.wait(500);
-    w.k.act(fm1_soc::Action::Key { id: fm1_soc::smk::BTN0 + GLOBE, down: true });
-    w.wait(1500);
-    w.k.act(fm1_soc::Action::Key { id: fm1_soc::smk::BTN0 + GLOBE, down: false });
+    w.hold(&[KNOB_BANK, REC], 1500);
     w.wait(500);
-    r.expect("W3 the download message and GLOBE lead to download mode", w.downloads > 0);
+    r.expect("W3 the download message, KNOB BANK and REC lead to download mode", w.downloads > 0);
 }
 
 fn gesture_in_a_set(f: &Files, base: &[u8], r: &mut Report) {
     for (name, message) in [("update", UPDATE), ("download", DOWNLOAD_PLEASE)] {
-        let mut w = Watch::on(f, &f.ours, Some(base));
-        w.wait(4000);
-        w.k.send(&message);
-        w.wait(3000);
-        w.k.act(fm1_soc::Action::Key { id: fm1_soc::smk::BTN0 + GLOBE, down: true });
-        w.wait(1200);
-        w.k.act(fm1_soc::Action::Key { id: fm1_soc::smk::BTN0 + GLOBE, down: false });
-        w.wait(20000);
-        r.expect(&format!("A8 a stray {name} message, then GLOBE held 1.2 s as for tempo: {} times in download mode, {} restarts", w.downloads, w.restarts), w.downloads == 0 && w.restarts == 0);
+        for (what, buttons, plays) in [("GLOBE held as for tempo", &[GLOBE][..], false), ("KNOB BANK and REC held while a loop plays", &[KNOB_BANK, REC][..], true), ("KNOB BANK held as for the mix", &[KNOB_BANK][..], false)] {
+            let mut w = Watch::on(f, &f.ours, Some(base));
+            w.wait(4000);
+            if plays { w.plays_a_loop(); }
+            w.k.forget();
+            w.k.send(&message);
+            w.wait(600);
+            let sound = w.k.loudest();
+            w.hold(buttons, 1500);
+            w.wait(18000);
+            r.expect(&format!("A8 a stray {name} message, then {what}: {} times in download mode, {} restarts, {} writes, sound meanwhile {sound}", w.downloads, w.restarts, w.ops()), w.downloads == 0 && w.restarts == 0 && w.ops() == 0 && (!plays || sound > 200));
+        }
     }
 }
 

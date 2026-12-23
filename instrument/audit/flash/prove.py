@@ -57,7 +57,8 @@ def prove(name, texts):
         flags = ["-DFOR_LOADER"] if p.get("loader") else []
         checked = subprocess.run(["gcc", "-std=gnu11", "-fsyntax-only", "-w", *flags, "proof.c"], cwd=folder, capture_output=True, text=True)
         if checked.returncode:
-            return "refused by the compiler", checked.stderr[:300]
+            stopped = "static assertion failed" in checked.stderr
+            return "refused by a static assertion" if stopped else "DOES NOT COMPILE", checked.stderr[:300]
         ran = subprocess.run(["cbmc", "proof.c", *flags, "--unwind", "8", "--unwindset", "fl_prog_ram.0:258,fl_write.0:84", "--unwinding-assertions", "--bounds-check", "--pointer-check"], cwd=folder, capture_output=True, text=True, timeout=1500)
         if "VERIFICATION SUCCESSFUL" in ran.stdout:
             return "holds", ""
@@ -73,7 +74,8 @@ def main():
         for name in PROOFS:
             jobs.append((name, None, pool.submit(prove, name, texts)))
         for line in (here / "breaks.txt").read_text().splitlines():
-            name, *changes = line.split("|")
+            name, *changes = (line + " ").split(" @@ ")
+            changes[-1] = changes[-1][:-1]
             broken = dict(texts)
             for place, old, new in zip(*[iter(changes)] * 3):
                 if old not in broken[place]:
@@ -83,7 +85,7 @@ def main():
             jobs.append((name, line, pool.submit(prove, name, broken)))
         for name, line, job in jobs:
             verdict, why = job.result()
-            good = verdict == "holds" if line is None else verdict in ("fails", "refused by the compiler")
+            good = verdict == "holds" if line is None else verdict in ("fails", "refused by a static assertion")
             wrong += not good
             print("ok  " if good else "FAIL", name, "|", verdict, "|", line or "as it is", "|", why, flush=True)
     sys.exit(bool(wrong))
