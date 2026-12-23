@@ -205,10 +205,10 @@ def memory(build, image, report, faults):
         if len(words) > 2 and re.fullmatch(r"[0-9a-f]{8}", words[0]):
             at[words[-1]] = int(words[0], 16)
     header = (TOOLS.parent / "firmware/src/boot_lzma.h").read_text()
-    number = {m[1]: m[2] for m in re.finditer(r"^#define (BL_\w+|BOOT_LZMA_L[CP]) +(.+?)(?: */\*.*)?$", header, re.M)}
+    number = {m[1]: m[2] for m in re.finditer(r"^#define (BL_\w+|BOOT_LZMA_(?:LC|LP|PB)) +(.+?)(?: */\*.*)?$", header, re.M)}
     rest = re.search(r"#define BOOT_LZMA_PROBS (.+?)(?: */\*.*)?$", header, re.M)[1]
-    for _ in range(8):
-        rest = re.sub(r"\b(BL_\w+|BOOT_LZMA_L[CP])\b", lambda m: "(" + number[m[1]] + ")", rest)
+    for _ in number:
+        rest = re.sub(r"\b(BL_\w+|BOOT_LZMA_(?:LC|LP|PB))\b", lambda m: "(" + number[m[1]] + ")", rest)
     tables = 2 * eval(re.sub(r"(?<=[0-9a-fA-F])[uU]\b", "", rest), {"__builtins__": {}})
     images = sum(at[e] - at[b] for b, e in (("_audio_start", "_audio_end"), ("_dt_start", "_dt_end"), ("_data_start", "_data_end"), ("_rt_start", "_rt_end"), ("_dsp_start", "_dsp_end")))
     print("== memory")
