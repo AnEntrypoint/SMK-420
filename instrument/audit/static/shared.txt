@@ -13,7 +13,7 @@ fm1_ble_bc|ble main
 fm1_ble_step_at|ble main
 fm1_core1_bar|main sound
 fm1_in|main sound timer
-fm1_ms|ble main timer
+fm1_ms|ble main sound timer
 hw_n|ble main
 hwd.0|ble main
 hwd.1|ble main
@@ -23,7 +23,7 @@ ll_b|ble main
 ll_p|ble main
 llc|ble main
 llg|ble main
-mb|ble main timer
+mb|ble main sound timer
 mb_lock_depth|main timer
 mb_revision|ble main
 mb_saved|ble main
@@ -39,7 +39,7 @@ smk_grp|main timer
 smk_ledw|main timer
 smk_muxw|main timer
 snd_sines|far main sound
-snd_tape_level|main sound
+snd_tape_level|far main sound
 so_r|main timer
 so_w|main timer
 sound_out|main sound
@@ -60,3 +60,25 @@ ua_nif|main timer
 ua_paused|main timer
 ua_rate_pending|main timer
 usb|main sound timer
+bend_wheel|main sound
+far_jobs|far sound
+fm1_led|main timer
+instrument|main sound
+instrument_sends.have|main sound
+instrument_sends.packet|main sound
+job_took|far sound
+midi_out_q|main sound timer
+midi_rt_q|main sound timer
+mo_r|main sound timer
+mo_w|main sound timer
+question.3|main sound
+rt_r|main sound timer
+rt_w|main sound timer
+smk_pad_key|main timer
+smk_padq|sound timer
+smk_padq_r|sound timer
+smk_padq_w|sound timer
+smk_turned|sound timer
+smo|main sound timer
+snd_pole|far main sound
+snd_turns|far main sound

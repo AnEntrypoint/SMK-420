@@ -1,4 +1,3 @@
-use fm1_core::Bus;
 use fm1_soc::Action;
 use smk37::keyboard::*;
 use smk37::Report;
@@ -8,9 +7,9 @@ const PAINT: u32 = 0xA5C3A5C3;
 const CHORDS: [&[u8]; 5] = [&[36, 43], &[60, 67], &[60, 63, 67, 70], &[48, 55, 60, 63, 67], &[36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47]];
 
 #[derive(Default)]
-struct Longest { closed: BTreeMap<String, (u64, u32)>, levels: BTreeMap<u8, (u64, u64, u32)>, main_low: u32, interrupt_low: u32 }
+struct Longest { closed: BTreeMap<String, (u64, u32)>, levels: BTreeMap<u8, (u64, u64, u32)>, main_low: u32, interrupt_low: u32, main_at: u32, interrupt_at: u32 }
 
-struct Watch { names: Vec<(u32, String)>, closed_at: Option<(u64, u32)>, open: Vec<(u8, u64)>, stacks: [(u32, u32); 2], now: Longest }
+struct Watch { names: Vec<(u32, String)>, closed_at: Option<(u64, u32)>, open: Vec<(u8, u64)>, stacks: [(u32, u32); 2], ours: bool, start: (u32, u32), now: Longest }
 
 impl Watch {
     fn name(&self, pc: u32) -> String {
@@ -40,11 +39,12 @@ impl Watch {
                 *e = (e.0.max(at - since), e.1 + at - since, e.2 + 1);
             }
             for &level in &cpu.irq_levels[self.open.len()..] { self.open.push((level, at)); }
+            if !self.ours { self.ours = cpu.pc >= self.start.0 && cpu.pc < self.start.1; }
             for (i, (low, top)) in self.stacks.iter().enumerate() {
-                if cpu.sp >= *low && cpu.sp <= *top {
+                if self.ours && cpu.sp >= *low && cpu.sp <= *top {
                     let used = top - cpu.sp;
-                    let most = if i == 0 { &mut self.now.main_low } else { &mut self.now.interrupt_low };
-                    *most = used.max(*most);
+                    let (most, place) = if i == 0 { (&mut self.now.main_low, &mut self.now.main_at) } else { (&mut self.now.interrupt_low, &mut self.now.interrupt_at) };
+                    if used > *most { (*most, *place) = (used, cpu.pc); }
                 }
             }
         }
@@ -56,7 +56,7 @@ impl Watch {
         println!("== {phase}");
         for (name, (most, count)) in &was.closed { println!("  closed in {name}: at most {:.1} us, {count} times", us(*most)); }
         for (level, (most, sum, count)) in &was.levels { println!("  interrupts of priority {level}: at most {:.1} us, {:.1} us on average, {count} times", us(*most), us(*sum) / *count as f64); }
-        println!("  stack: main loop {} B, interrupts {} B", was.main_low, was.interrupt_low);
+        println!("  stack: main loop {} B in {}, interrupts {} B in {}", was.main_low, self.name(was.main_at), was.interrupt_low, self.name(was.interrupt_at));
         was
     }
 }
@@ -75,10 +75,12 @@ fn main() {
         .filter(|l| l.contains("text") && !l.contains("*ABS*"))
         .filter_map(|l| { let w: Vec<&str> = l.split_whitespace().collect(); Some((u32::from_str_radix(w.first()?, 16).ok()?, w.last()?.to_string())) }).collect();
     names.sort();
+    let begin = place("fm1_cstart");
+    let start = (begin, names.iter().map(|n| n.0).find(|&at| at > begin).unwrap());
     let stacks = [(place("_ustack_lo"), place("_ustack_top")), (place("_sstack_lo"), place("_sstack_top"))];
     let far = (place("_cpu1_stacks_lo"), place("_cpu1_ustack_top"));
     let budget: BTreeMap<String, u32> = std::fs::read_to_string(&a[3]).unwrap().lines().filter_map(|l| l.split_once(' ').map(|(n, v)| (n.to_string(), v.parse().unwrap()))).collect();
-    let mut w = Watch { names, closed_at: None, open: vec![], stacks, now: Longest::default() };
+    let mut w = Watch { names, closed_at: None, open: vec![], stacks, ours: false, start, now: Longest::default() };
     let mut k = Keyboard::on(&package, "measure", ".", true, None);
     let mut r = Report::default();
     w.run(&mut k, 2500);

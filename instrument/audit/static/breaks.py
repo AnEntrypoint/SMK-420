@@ -40,10 +40,10 @@ for case in json.loads((here / "breaks.json").read_text()):
                 said = "\n".join(l for l in said.splitlines() if l.startswith("FAULT"))
         else:
             said = subprocess.run(["bash", str(here / "lint.sh"), str(root), str(work / "lint")], cwd=root, capture_output=True, text=True).stdout
-            said = "\n".join(l for l in said.splitlines() if "instrument/sound/fast.h" in l)
+            said = "\n".join(l for l in said.splitlines() if re.search(r"instrument/sound/(fast.h|target.c)", l))
     for path, text in kept.items():
         path.write_text(text)
     red = placed and re.search(case["says"], said)
     missed += not red
-    print("caught" if red else "NOT CAUGHT" if placed else "NO PLACE", "|", case["what"], "|", (next((l for l in said.splitlines() if re.search(case["says"], l)), "") if red else said[-600:] if placed else "")[:260], flush=True)
+    print("caught" if red else "NOT CAUGHT" if placed else "NO PLACE", "|", case["what"], "|", (next((l for l in said.splitlines() if re.search(case["says"], l)), "") if red else " / ".join([l for l in said.splitlines() if re.search(r"rror|FAULT stack|refused", l)][-4:] or said.splitlines()[-2:]) if placed else "")[:700], flush=True)
 sys.exit(missed > 0)

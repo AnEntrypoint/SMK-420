@@ -6,7 +6,7 @@
    [
     "firmware/src/smk.c",
     "static void audio_block(int32_t *out, uint32_t n)\n{\n",
-    "static void audio_block(int32_t *out, uint32_t n)\n{\n    volatile uint8_t large[4000];\n    large[n] = 1;\n    (void)large[n];\n"
+    "static void audio_block(int32_t *out, uint32_t n)\n{\n    volatile uint8_t large[4000];\n    large[smk_sound.halves % 4000u] = 1;\n    (void)large[smk_sound.halves % 3999u];\n"
    ]
   ],
   "says": "interrupt stack needs"
@@ -18,7 +18,7 @@
    [
     "firmware/src/instrument.c",
     "static void instrument_far(void *context)\n{\n",
-    "static void instrument_far(void *context)\n{\n    volatile uint8_t large[1000];\n    large[rig_ready] = 1;\n    (void)large[rig_ready];\n"
+    "static void instrument_far(void *context)\n{\n    volatile uint8_t large[3000];\n    large[rig_ready] = 1;\n    (void)large[rig_ready];\n"
    ]
   ],
   "says": "worker user stack needs"
@@ -71,7 +71,7 @@
    [
     "firmware/src/instrument.c",
     "TAPE_BYTES = 66400",
-    "TAPE_BYTES = 226400"
+    "TAPE_BYTES = 126400"
    ]
   ],
   "says": "audio working arena below worst-case budget"
@@ -117,12 +117,12 @@
   "tool": "lint",
   "edits": [
    [
-    "instrument/sound/fast.h",
-    "static inline float snd_",
-    "unsigned broken_c(unsigned x);\nunsigned broken_c(unsigned x) { unsigned n = 0; for (; x; x &= x - 1u) n++; return 40u / n; }\nstatic inline float snd_"
+    "instrument/sound/target.c",
+    "void sound_start(",
+    "unsigned broken_c(unsigned x);\nunsigned broken_c(unsigned x) { unsigned n = 0; for (; x; x &= x - 1u) n++; return 40u / n; }\nvoid sound_start("
    ]
   ],
-  "says": "fast.h.*ivision by zero"
+  "says": "target.c.*ivision by zero"
  },
  {
   "what": "a write past the end of an array",

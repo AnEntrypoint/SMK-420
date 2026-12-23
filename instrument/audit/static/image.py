@@ -12,8 +12,8 @@ from audio_ram import FUNCTION, REFERENCE
 
 ROOTS = {"main": ["fm1_cstart"], "ble": ["isr_ble_event", "isr_ble_rx"], "sound": ["isr_alnk0"], "timer": ["isr_timer5"], "far": ["fm1_core1_main"]}
 RANK = {"main": 0, "ble": 1, "sound": 2, "timer": 3}
-SLOW = {"sound": set(), "timer": {"isr_timer5"}, "far": set()}
-CLOSED = {"_start": 1, "fm1_core1_start": 1, "fm1_alnk0_irq": 1, "fm1_enter_uboot": 1, "fm1_fault": 1, "fm1_fault_c": 1, "fm1_main": 2, "mb_lock": 1, "mb_unlock": 1, "ota_erase": 1, "ota_prog": 1, "ota_session": 1, "st_read": 1, "usb_start": 1}
+SLOW = {"sound": {"effects_clean", "instrument_sends", "loop_place_of", "loop_plays", "loop_sound_of", "own_get", "own_hold", "own_set", "own_tap", "smo_bytes", "smo_put", "what_at"}, "timer": {"isr_timer5"}, "far": set()}
+CLOSED = {"_start": 1, "fm1_core1_start": 1, "fm1_alnk0_irq": 1, "fm1_enter_uboot": 1, "fm1_fault": 1, "fm1_fault_c": 1, "fm1_main": 2, "instrument_block": 1, "instrument_sends": 1, "mb_lock": 1, "mb_unlock": 1, "ota_erase": 1, "ota_prog": 1, "ota_session": 1, "st_read": 1, "usb_start": 1}
 DRIVER = ("fl_erase4k_ram", "fl_prog_ram", "fl_read_ram", "fl_jedec_ram", "fl_status_ram")
 INSTRUCTION = re.compile(r"^\s*([0-9a-f]+):\s+((?:[0-9a-f]{2} )+)\s*\t(.*)$")
 

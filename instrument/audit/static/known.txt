@@ -2,3 +2,11 @@ variable 'search' set but not used|a leftover counter in loops_test.c
 instrument/sound/check.h:27:37: warning: implicit conversion increases|test only, the exact sum of a wave
 Value stored to 'under' during its initialization|test only
 Uninitialized variables: way.due|the ring is written before it is read, r != w
+strip.h:17:12: warning: variable 'now' may be uninitialized|the loop above writes every word of it
+drive.h:99:34: warning: result of integer division|whole steps are wanted: half of n, rounded up
+delay.h:191:23: error: Uninitialized variable: mid[step]|step counts as the filling loop did
+delay.h:191:36: error: Uninitialized variable: side[step]|the same
+reverb.h:241:27: error: Uninitialized variable: one[step]|the same
+reverb.h:242:27: error: Uninitialized variable: two[step++]|the same
+map_test.c:61:46: warning: potential null pointer|test only, the line was just made
+screen_test.c:250:61: warning: loop variable has narrower type|test only
