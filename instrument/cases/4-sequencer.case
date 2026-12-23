@@ -217,6 +217,7 @@ ended silent
 case beat-from-held-keys
 covers note-repeat@tap k1-k3-k6@note-repeat
 in S K
+given dry
 tap REP
 light REP on
 down L1
@@ -242,6 +243,7 @@ none silent
 case repeat-leaves-the-right-hand-free
 covers note-repeat@tap
 in S
+given dry
 tap REP
 down L1
 listen both 2000
@@ -314,6 +316,7 @@ up U13
 case tap-tempo
 covers globe@tap k3@globe
 in S K
+given dry
 repeat 4
 tap GLOBE
 wait 540

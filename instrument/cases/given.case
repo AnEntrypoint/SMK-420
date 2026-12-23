@@ -1,4 +1,14 @@
+given dry
+down FB
+wait 400
+tap L1
+wait 40
+dial K3 0
+up FB
+wait 700
+
 given beat
+given dry
 tap PAD1
 wait 440
 repeat 4

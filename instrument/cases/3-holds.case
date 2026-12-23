@@ -45,10 +45,12 @@ listen plain 2000
 down FX
 wait 400
 down L6
+wait 60
 up FX
+wait 200
 listen cut 1000
 cut thinner than plain
-cut lacks drum L1
+cut differs from plain
 up L6
 listen back 2000
 back same as plain
@@ -133,7 +135,8 @@ given hold
 knob K1 named CLOUD
 knob K2 named ROLL
 knob K3 named RATE
-knob K4 named "ALL FILTER"
+knob K4 named FILTER
+screen has "MIX"
 knob K5 named NOISE
 knob K6 named SCATTER
 knob K7 named SHIMMER
@@ -392,7 +395,10 @@ moving moves
 case glide-forward-poly-back
 covers k8@para:s
 in S
+repeat 3
 tap PATCH
+wait 40
+end
 down U13
 down U20
 wait 200

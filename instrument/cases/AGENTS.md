@@ -11,6 +11,7 @@ Every row of `map.tsv` as something a machine can play and check. `map.tsv` is t
 - Lines are played in order. Time passes only in `wait`, `beats`, `tap` (60 ms down unless a number follows), `listen`, `dial`, `turn`, `fader`.
 - PAD1 to PAD16. L1 to L12 the lowest keys, U1 to U25 the others. KB FB are KNOB and FADER BANK, UNDO is <, OUT is >, REP is NOTE REPEAT.
 - Between two presses of buttons stand at least 40 ms, or the keyboard sees one long press. After a `light` line stands a wait before the next press, or the press is judged with it.
+- `given dry` takes the rumble off the kick, or its tail is counted as hits and keeps a muted beat from being silent; `given beat` does it first. What tests a style as it comes makes its own beat or calls the style afterwards.
 - `given NAME` plays the block of that name from `given.case`. `repeat N` and `each A B` run to `end`; EACH is the one of the round.
 - `turn K4 -20 over 200`: clicks and time. `dial K4 -30`: turns until that value is shown, fails after 10 s. Faders 0 to 1023.
   `dial` takes less than a bar at 120, so over running loops it only sets and nothing repeats.

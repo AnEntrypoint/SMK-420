@@ -1,6 +1,7 @@
 case latched-beat-and-a-throw
 covers note-repeat@tap k1-k3-k6@note-repeat low-white-keys@fx
 in S
+given dry
 tap REP
 wait 40
 down REP

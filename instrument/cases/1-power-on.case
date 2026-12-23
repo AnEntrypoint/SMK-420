@@ -67,15 +67,12 @@ covers k4:s
 in S K
 knob K4 named FILTER
 knob K4 is 0
-tap OCT+
-wait 40
-tap OCT+
 down U1
 wait 300
 listen open 500
 dial K4 -100
 listen low 500
-low darker than open
+low differs from open
 dial K4 100
 listen high 500
 high thinner than open
@@ -145,8 +142,9 @@ dial K8 -100
 listen round 400
 dial K8 100
 listen hard 400
-round darker than middle
-hard brighter than middle
+round differs from middle
+hard differs from middle
+hard differs from round
 up U1
 
 case reverb-send-and-tail

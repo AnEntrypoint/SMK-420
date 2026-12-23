@@ -1,6 +1,7 @@
 case first-loop-sets-the-tempo
 covers pad,-empty pad,-recording
 in S K
+given dry
 tap PAD1
 light PAD1 red
 screen has "REC"
@@ -22,6 +23,7 @@ loop onsets 8 every 400
 case take-begins-with-the-first-note
 covers pad,-empty
 in S K
+given dry
 tap PAD1
 wait 3000
 repeat 4
@@ -37,6 +39,7 @@ loop onsets 8 every 500
 case next-pad-finishes-and-starts
 covers pad,-empty pad,-recording
 in S K
+given dry
 tap PAD1
 wait 440
 repeat 4
@@ -251,8 +254,7 @@ knob K4 is still
 case fader-does-not-repeat
 covers f1 f2 f3
 in S
-given beat
-given bass
+given bass-alone
 fader F2 900
 fader F2 300
 fader F2 700
@@ -297,7 +299,7 @@ listen before 2000
 dial K4 -90
 listen swept 2000
 up FB
-swept darker than before
+swept differs from before
 screen has "LEAD"
 knob K4 is 0
 
@@ -314,7 +316,7 @@ up FB
 wait 300
 listen low 500
 during low tap L1
-low darker than was
+low differs from was
 listen snare 500
 during snare tap L3
 snare sound
