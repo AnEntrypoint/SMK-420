@@ -7,7 +7,7 @@ const CHORDS: [&[u8]; 5] = [&[36, 43], &[60, 67], &[60, 63, 67, 70], &[48, 55, 6
 
 const NORMAL: [&[u8]; 5] = [&[36], &[], &[60, 63, 67], &[], &[36, 42, 46]];
 
-struct Run { blocks: u32, most: Vec<f64>, mean: Vec<f64>, starved: u64, late: u32, loudest: u32 }
+struct Run { blocks: u32, most: Vec<f64>, mean: Vec<f64>, starved: u64, late: u32, loudest: u32, shown: f64 }
 
 fn play(package: &[u8], folder: &str, pictures: &str, notes_of: [&[u8]; 5], drums: usize, shift: u64) -> Run {
     let cost = symbol(folder, "instrument_cost").expect("instrument_cost");
@@ -34,7 +34,8 @@ fn play(package: &[u8], folder: &str, pictures: &str, notes_of: [&[u8]; 5], drum
     let blocks = k.word(cost);
     let most = (0..NAMES.len() as u32).map(|i| k.word(cost + 4 + 4 * i) as f64 / 24.0).collect();
     let mean = (0..NAMES.len() as u32).map(|i| k.word(cost + 4 + 4 * (NAMES.len() as u32 + i)) as f64 / 24.0 / blocks.max(1) as f64).collect();
-    Run { blocks, most, mean, starved, late: k.word(sound + 4) - late, loudest: k.loudest() }
+    let shown = symbol(folder, "shown_cost").map_or(0.0, |at| k.word(at + 4) as f64 / 24.0);
+    Run { blocks, most, mean, shown, starved, late: k.word(sound + 4) - late, loudest: k.loudest() }
 }
 
 fn main() {
@@ -50,6 +51,7 @@ fn main() {
     for (drums, shift, run) in &runs {
         let set = if *drums == 0 { "a normal set: bass, one stab, kick and two hats, delay and reverb".to_string() } else { format!("13 notes and {drums} drums at once") };
         println!("  {set}, begun {shift} ms later: {} blocks of 725 us, starved {}, late {}, peak {}", run.blocks, run.starved, run.late, run.loudest);
+        println!("    the shown text, most {:.1} us with interrupts in it", run.shown);
         for i in 0..NAMES.len() { println!("    {:8} mean {:6.1} us, most {:6.1} us", NAMES[i], run.mean[i], run.most[i]); }
         r.expect(&format!("{set}: no block missed"), run.blocks > 3000 && run.starved == 0 && run.late == 0);
         r.expect(&format!("{set}: the longest block under 60 %"), run.most[7] < 0.6 * 725.6);
