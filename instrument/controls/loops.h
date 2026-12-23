@@ -203,9 +203,20 @@ static void loops_throw(loops_t *l, uint32_t now)
     loop_empty(l, pad, now);
 }
 
+static void loops_overdub_end(loops_t *l, uint32_t now)
+{
+    if (l->take == NO_PAD || !loop_full(&l->loop[l->take])) return;
+    loop_t *p = &l->loop[l->take];
+    uint32_t at = loop_position(p, now) % p->content;
+    for (uint32_t i = l->chain[p->chain].head; i != NO_NOTE; i = l->note[i].next)
+        if (l->note[i].length == OPEN) { uint32_t held = (at + p->content - l->note[i].at) % p->content; l->note[i].length = (uint16_t)(held ? held : 1u); }
+    l->take = NO_PAD;
+}
+
 static uint32_t loops_finish(loops_t *l, uint32_t now, uint32_t sets_tempo)
 {
     if (l->take == NO_PAD) return 0;
+    if (loop_full(&l->loop[l->take])) { uint32_t length = l->loop[l->take].content; loops_overdub_end(l, now); return length; }
     uint32_t pad = l->take, since = now - l->loop[pad].origin;
     loop_t *p = &l->loop[pad];
     if (p->state == LOOP_WAITING || !since) { l->take = NO_PAD; loop_empty(l, pad, now); return 0; }
@@ -247,6 +258,7 @@ static uint32_t loops_finish(loops_t *l, uint32_t now, uint32_t sets_tempo)
 static uint32_t loop_own_chain(loops_t *l, uint32_t pad)
 {
     loop_t *p = &l->loop[pad];
+    l->changes &= (uint16_t)~(1u << pad);
     uint32_t copies = loop_copies(p), whole = loop_period(p);
     if (l->chain[p->chain].owners == 1u && copies == 1u && whole == p->content) return p->chain;
     uint32_t old = p->chain, chain = chain_new(l);
@@ -273,16 +285,6 @@ static int loops_overdub(loops_t *l, uint32_t pad)
     if (loop_own_chain(l, pad) == NO_CHAIN) { if (l->backs) back_remove(l, l->backs - 1u); return 0; }
     l->take = (uint8_t)pad;
     return 1;
-}
-
-static void loops_overdub_end(loops_t *l, uint32_t now)
-{
-    if (l->take == NO_PAD || !loop_full(&l->loop[l->take])) return;
-    loop_t *p = &l->loop[l->take];
-    uint32_t at = loop_position(p, now) % p->content;
-    for (uint32_t i = l->chain[p->chain].head; i != NO_NOTE; i = l->note[i].next)
-        if (l->note[i].length == OPEN) { uint32_t held = (at + p->content - l->note[i].at) % p->content; l->note[i].length = (uint16_t)(held ? held : 1u); }
-    l->take = NO_PAD;
 }
 
 static int loops_note(loops_t *l, uint32_t part, uint32_t note, uint32_t velocity, uint32_t now)
