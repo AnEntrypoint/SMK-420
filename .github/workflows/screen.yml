@@ -70,30 +70,19 @@ jobs:
               "$tools/common/bin/objdump" -h "$RUNNER_TEMP/target.o" | awk '$2 ~ /^\.(text|rodata)/ {print "size " strtonum("0x" $3) " " $2}' | sort -k2 -rn | head -24 | tee -a "$RUNNER_TEMP/target.txt"
           done
           "$tools/common/bin/objdump" -t "$RUNNER_TEMP/target.o" | awk '/\*UND\*/ {print "size needs " $NF}' | tee -a "$RUNNER_TEMP/target.txt"
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
-        with:
-          path: |
-            ~/.cargo/git
-            ~/.cargo/registry
-            instrument/screen/chip/target
-          key: glass-${{ hashFiles('instrument/screen/chip/Cargo.toml', 'instrument/screen/chip/src/main.rs') }}
-          restore-keys: glass-
+      - uses: AnEntrypoint/smk37-emulator/tool@main
       - run: |
           set -o pipefail
           tools=~/.jieli/toolchain
           source=$PWD/instrument/screen/chip
-          cargo build --release -q --manifest-path "$source/Cargo.toml"
           for level in Os O2; do
               mkdir -p "$RUNNER_TEMP/chip/$level"
               "$tools/pi32v2/bin/clang" -target pi32v2 -mcpu=r3 -mfprev1 -$level -fno-builtin -Wall -Wno-unused-function -I"$RUNNER_TEMP/headers" -c "$source/bench.c" -o "$RUNNER_TEMP/bench.o"
               "$tools/pi32v2/bin/ld" -T "$source/link.ld" "$RUNNER_TEMP/bench.o" -o "$RUNNER_TEMP/bench.elf"
               "$tools/common/bin/objcopy" -O binary -j .text "$RUNNER_TEMP/bench.elf" "$RUNNER_TEMP/bench.bin"
               "$tools/common/bin/objdump" -t "$RUNNER_TEMP/bench.elf" > "$RUNNER_TEMP/bench.sym"
-              "$source/target/release/glass" "$RUNNER_TEMP/bench.bin" "$RUNNER_TEMP/bench.sym" "$RUNNER_TEMP/chip/$level" | sed "s/^/$level /" | tee -a "$RUNNER_TEMP/chip/chip.txt"
+              smk37 time "$RUNNER_TEMP/bench.bin" "$RUNNER_TEMP/bench.sym" --script "$source/bench.script" --out "$RUNNER_TEMP/chip/$level" | sed "s/^/$level /" | tee -a "$RUNNER_TEMP/chip/chip.txt"
           done
-          python3 -m venv "$RUNNER_TEMP/venv" && "$RUNNER_TEMP/venv/bin/pip" -q install Pillow==12.3.0
-          "$RUNNER_TEMP/venv/bin/python" instrument/screen/sheet.py "$RUNNER_TEMP/chip/Os" 'assets/fonts/InterTight[wght].ttf'
-          rm -f "$RUNNER_TEMP"/chip/*/*.ppm
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with: {name: chip, retention-days: 14, path: "${{ runner.temp }}/chip"}

@@ -1,0 +1,70 @@
+given drawn
+    call bench_loops $ms as loops aside
+    call bench_view $ms as view
+    repeat while 3
+        call bench_piece as drawn if 1 else idle
+        if 1 send rect pixels
+    end
+end
+given plays long
+    repeat for $long ms
+        call bench_loops $ms as loops aside
+        call bench_view $ms as view
+        call bench_piece as drawn if 1 else idle
+        if 1 send rect pixels
+        unless 3 pause 500
+    end
+end
+given held button picture name
+    call bench_button $button 1 $ms aside
+    section $name held
+    use drawn
+    picture $picture
+    call bench_button $button 0 $ms aside
+    section $name let go
+    use drawn
+end
+job seven loops
+limit drawn 5000
+limit idle 5000
+call bench_start 7 aside
+section whole picture
+use drawn
+section seven loops play
+use plays 2000
+picture 01-seven-loops-play
+call bench_knob 3 200 $ms aside
+section a knob touched
+use drawn
+picture 02-the-filter-turned
+section the filter turned without a pause
+repeat for 1000 ms
+    every 10 ms call bench_knob 3 60 $ms as knob aside
+    call bench_loops $ms as loops aside
+    call bench_view $ms as view
+    call bench_piece as drawn if 1 else idle
+    if 1 send rect pixels
+    unless 3 pause 500
+end
+use held 14 03-FX-held FX
+use held 13 04-PARA-held PARA
+use held 15 05-SEQ-held SEQ
+call bench_take $ms aside
+section a take starts
+use drawn
+section while it records
+use plays 2000
+picture 06-a-take-runs
+call bench_side 1 aside
+section the other side
+use drawn
+picture 07-the-other-side-in-the-take
+job sixteen loops
+limit drawn 5000
+limit idle 5000
+call bench_start 16 aside
+section sixteen loops, whole picture
+use drawn
+section sixteen loops play
+use plays 2000
+picture 08-sixteen-loops
