@@ -20,4 +20,6 @@ Nothing is published or opened upstream.
 - `instrument/ci`: toolchain fetch and Elite build. `instrument/emu`: drives the package in fm1-emu `e8efd2a`; every file in `src/bin` is one
   scenario and gets the package, the picture folder and the build folder. The emulated flash chip must be given an id the firmware accepts
   (`CHIP`), otherwise nothing is saved and no update starts.
+- `_resource_minimum` in `firmware/app.ld` is 29K because the boot decoder unpacks its tables (just under 28K) at `_resource_start`; lower it and a
+  package can link and overwrite memory while it starts. `main.c` asserts the same number. Our sound takes nothing from that arena.
 - `instrument/controls`: the portable control layer, headers only, no dependency on the base; `*test.c` run in `controls.yml`.

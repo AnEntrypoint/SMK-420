@@ -60,10 +60,7 @@ SECTIONS
     _cpu1_sstack_top = _cpu1_stacks_lo + 4096;
     _resource_end = ORIGIN(POOL) + LENGTH(POOL);
     _guard_code_end = _resource_end;   /* synth modules run in the arena: the PC window reaches its end (hal/fm1_guard.h) */
-    /* Complete resident interrupt/input graph trades arena capacity for code.
-     * Four largest engine states must fit 48 KiB (ram_audio_test); effect
-     * delay memory has its own admission/allocation limits. */
-    _resource_minimum = 8K;
+    _resource_minimum = 29K;
     ASSERT(_resource_end - _resource_start >= _resource_minimum, "audio working arena below worst-case budget")
     .noinit (NOLOAD) : { *(.noinit*) . = ALIGN(4); _noinit_end = .; } > NOINIT
     /* These transfer/job buffers are always filled before use, never retained

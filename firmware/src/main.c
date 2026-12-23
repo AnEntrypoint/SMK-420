@@ -595,7 +595,7 @@ static __attribute__((noinline)) void boot_images(void)
     (void)boot_take(_dsp_start, _dsp_end, at);
     boot_uncall((uint8_t *)_audio_start, audio);
 }
-_Static_assert(BOOT_LZMA_PROBS * 2u <= 49152u, "boot decoder tables fit the audio working arena's minimum");
+_Static_assert(BOOT_LZMA_PROBS * 2u <= 29u * 1024u, "boot decoder tables fit the audio working arena's minimum");
 
 void fm1_cstart(void)
 {
