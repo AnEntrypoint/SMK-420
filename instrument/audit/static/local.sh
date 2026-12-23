@@ -12,7 +12,7 @@ case ${1:?usage: local.sh image, fetch, measure, lint or breaks} in
     measure)
         [ -s "$place/build/stacks.txt" ] || { echo "image comes first"; exit 1; }
         [ -s "$place/package/package.fwsc" ] || { echo "fetch comes first"; exit 1; }
-        light cargo build -j 6 --release --manifest-path "$here/measure/Cargo.toml" && light "$place/target/release/measure" "$place/package/package.fwsc" "$place/package" "$place/build/stacks.txt" ;;
+        light cargo build -j "${JOBS:-1}" --release --manifest-path "$here/measure/Cargo.toml" && light "$place/target/release/measure" "$place/package/package.fwsc" "$place/package" "$place/build/stacks.txt" ;;
     fetch)
         [ -s "$place/package/package.fwsc" ] || gh run download "$run" -R AnEntrypoint/SMK-420 -n firmware -D "$place/fetched" || exit 1
         mkdir -p "$place/package"

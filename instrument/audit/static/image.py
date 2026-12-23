@@ -12,8 +12,9 @@ from audio_ram import FUNCTION, REFERENCE
 
 ROOTS = {"main": ["fm1_cstart"], "ble": ["isr_ble_event", "isr_ble_rx"], "sound": ["isr_alnk0"], "timer": ["isr_timer5"], "far": ["fm1_core1_main"]}
 RANK = {"main": 0, "ble": 1, "sound": 2, "timer": 3}
-SLOW = {"sound": {"effects_clean", "instrument_sends", "loop_place_of", "loop_plays", "loop_sound_of", "own_get", "own_hold", "own_set", "own_tap", "smo_bytes", "smo_put", "what_at"}, "timer": {"isr_timer5"}, "far": set()}
-CLOSED = {"_start": 1, "fm1_core1_start": 1, "fm1_alnk0_irq": 1, "fm1_enter_uboot": 1, "fm1_fault": 1, "fm1_fault_c": 1, "fm1_main": 2, "instrument_block": 1, "instrument_sends": 1, "mb_lock": 1, "mb_unlock": 1, "ota_erase": 1, "ota_prog": 1, "ota_session": 1, "st_read": 1, "usb_start": 1}
+SLOW = {"sound": {"arp_twice", "cable_put", "cable_ready", "cable_room", "effects_clean", "instrument_sends", "jack_put", "jack_ready", "jack_room", "places_read", "radio_put", "radio_ready", "radio_room", "repeat_twice", "scale_twice", "loop_place_of", "loop_plays", "loop_sound_of", "mc_get", "mc_hold", "mc_set", "mc_tap", "own_get", "own_hold", "own_set", "own_tap", "smo_bytes", "smo_put", "what_at"}, "timer": {"isr_timer5"}, "far": set()}
+CLOSED = {"_start": 1, "fm1_core1_start": 1, "fl_write": 1, "fm1_alnk0_irq": 1, "fm1_enter_uboot": 1, "fm1_fault": 1, "fm1_fault_c": 1, "fm1_main": 2, "instrument_block": 1, "instrument_events": 1, "instrument_sends": 1, "mb_lock": 1, "mb_unlock": 1, "ota_erase": 1, "ota_prog": 1, "ota_session": 1, "places_erase": 1, "st_read": 1, "usb_prepare": 1, "usb_start": 1}
+OTHER_TYPE = {"fm1_alnk0_irq": ("places_erase", "places_rest"), "way_pays": ("places_",), "way_there": ("places_",), "instrument_sends": ("places_",), "reader_byte": ("places_write",), "writer_byte": ("cable_", "jack_", "radio_")}
 DRIVER = ("fl_erase4k_ram", "fl_prog_ram", "fl_read_ram", "fl_jedec_ram", "fl_status_ram")
 INSTRUCTION = re.compile(r"^\s*([0-9a-f]+):\s+((?:[0-9a-f]{2} )+)\s*\t(.*)$")
 
@@ -40,7 +41,7 @@ class Image:
             body = self.body.get(n, "")
             self.calls[n] |= {t for t in re.findall(r"\bcall\b[^\n@]*@([\w.]+)\(", body) if t in self.code}
             self.calls[n] |= {t[12:] for t in REFERENCE.findall(body) if t.startswith("__audio_far_") and t[12:] in self.code}
-            self.calls[n] |= {t for t in report["indirect"].get(n, []) if t in self.code}
+            self.calls[n] |= {t for t in report["indirect"].get(n, []) if t in self.code and not t.startswith(OTHER_TYPE.get(n, ("?",)))}
         self.reach = {}
         for context, roots in ROOTS.items():
             came, todo = {}, [(r, None) for r in roots if r in self.code]
@@ -213,7 +214,8 @@ def memory(build, image, report, faults):
     images = sum(at[e] - at[b] for b, e in (("_audio_start", "_audio_end"), ("_dt_start", "_dt_end"), ("_data_start", "_data_end"), ("_rt_start", "_rt_end"), ("_dsp_start", "_dsp_end")))
     print("== memory")
     rows = [
-        ("code for a busy flash chip", at["_rt_start"], at["_resource_low_start"], 0x01C07F00),
+        ("code for a busy flash chip", at["_rt_start"], at["_dt_end"], at.get("_low_start", 0x01C07F00)),
+        ("low buffers, below the boot stub's status", at.get("_low_start", at["_dt_end"]), at.get("_low_end", at["_dt_end"]), 0x01C07F00),
         ("data and variables", at["_data_start"], at["_bss_end"], 0x01C20000),
         ("large buffers, sound code, stacks of the second core", at["_pool_start"], at["_cpu1_stacks_hi"], at["_guard0"]),
         ("tables of the start's decoder", at["_cpu1_stacks_hi"], at["_cpu1_stacks_hi"] + tables, at["_guard0"]),

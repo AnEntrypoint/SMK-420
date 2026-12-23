@@ -5,6 +5,7 @@ use smk37::Report;
 use std::collections::BTreeMap;
 
 const PAINT: u32 = 0xA5C3A5C3;
+const STATUS_END: u32 = 0x01C08000;
 const MOST_US: f64 = 362.0;
 const SOUND: u8 = 3;
 const COST_WHOLE: u32 = 7;
@@ -126,6 +127,8 @@ fn main() {
     let mut r = Report::default();
     w.run(&mut k, 2500);
     let start = w.tell(&k, "the start, 2.5 s");
+    let beside = symbol(&a[2], "_low_end").unwrap_or_else(|| place("_dt_end"))..STATUS_END;
+    let beside_was: Vec<u32> = beside.clone().step_by(4).map(|at| k.word(at)).collect();
     for channel in 0..5u8 { for control in [91, 93, 71, 75] { k.send(&[0xB0 | channel, control, 90]); } }
     w.run(&mut k, 200);
     w.tell(&k, "effects turned up, 0.2 s");
@@ -160,6 +163,8 @@ fn main() {
     let played = w.tell(&k, "13 notes, 12 drums, knobs and keys, 1.2 s");
     let core1 = painted(&mut k, far.0, far.1);
     println!("  stack: second core {core1} B");
+    let written = beside.step_by(4).zip(beside_was).filter(|&(at, was)| k.word(at) != was).count();
+    r.expect(&format!("nothing written behind the low buffers, up to the end of the boot stub's status: {written} words"), written == 0);
     let sound = heavy.levels.get(&SOUND).map_or(0, |e| e.most_alone) as f64 * 1e6 / hz;
     let sound_whole = heavy.levels.get(&SOUND).map_or(0, |e| e.most) as f64 * 1e6 / hz;
     let busy = heavy.far_most as f64 * 1e6 / hz;
