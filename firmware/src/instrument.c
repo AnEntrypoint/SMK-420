@@ -10,7 +10,7 @@ enum { COST_LEAD, COST_STAB, COST_PAD, COST_BASS, COST_DRUMS, COST_WAIT, COST_MI
 enum { JOB_EFFECTS = SND_TRACKS, JOBS };
 _Static_assert(CTL == SND_BLOCK, "one block size");
 
-static snd_rig_t rig __attribute__((section(".pool"), aligned(32)));
+static snd_rig_t rig __attribute__((aligned(32)));
 static uint8_t rig_tape[TAPE_BYTES] __attribute__((section(".pool"), aligned(4)));
 static int16_t rig_room[SND_REVERB_WORDS] __attribute__((section(".pool"), aligned(4)));
 static float rig_left[SND_BLOCK], rig_right[SND_BLOCK], rig_master;
