@@ -398,9 +398,10 @@ static void fm1_main(void)
     fm1_guard_lock_top();
     fm1_irq_enable_all();
     view_start();
-    fm1_delay_ms(400);
-    fm1_audio_unmute();
+    uint32_t muted = fm1_ms;
     (void)mel_ble_set(1);
+    while (fm1_ms - muted < 400u) fm1_wdt_feed();
+    fm1_audio_unmute();
     for (;;) {
         fm1_wdt_feed();
         usb_retry(fm1_ms);

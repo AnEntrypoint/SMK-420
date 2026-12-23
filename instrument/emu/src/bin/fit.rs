@@ -2,7 +2,7 @@ use fm1_core::Bus;
 use smk37::keyboard::*;
 use smk37::Report;
 
-const NAMES: [&str; 8] = ["lead", "stab", "pad", "bass", "drums", "waiting", "mix", "whole"];
+const NAMES: [&str; 10] = ["lead", "stab", "pad", "bass", "drums", "waiting", "mix", "whole", "hands", "effects"];
 const CHORDS: [&[u8]; 5] = [&[36, 43], &[60, 67], &[60, 63, 67, 70], &[48, 55, 60, 63, 67], &[36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47]];
 
 const NORMAL: [&[u8]; 5] = [&[36], &[], &[60, 63, 67], &[], &[36, 42, 46]];
@@ -16,7 +16,7 @@ fn play(package: &[u8], folder: &str, pictures: &str, notes_of: [&[u8]; 5], drum
     k.wait(2500 + shift);
     for channel in 0..5u8 { for control in [91, 93, 71, 75] { k.send(&[0xB0 | channel, control, 90]); } }
     k.wait(200);
-    for i in 0..17 { for b in 0..4 { k.m.soc.write8(cost + i * 4 + b, 0); } }
+    for i in 0..1 + 2 * NAMES.len() as u32 { for b in 0..4 { k.m.soc.write8(cost + i * 4 + b, 0); } }
     let starved = k.starved();
     let late = k.word(sound + 4);
     k.forget();
@@ -32,8 +32,8 @@ fn play(package: &[u8], folder: &str, pictures: &str, notes_of: [&[u8]; 5], drum
     }
     let starved = k.starved() - starved;
     let blocks = k.word(cost);
-    let most = (0..8).map(|i| k.word(cost + 4 + 4 * i) as f64 / 24.0).collect();
-    let mean = (0..8).map(|i| k.word(cost + 36 + 4 * i) as f64 / 24.0 / blocks.max(1) as f64).collect();
+    let most = (0..NAMES.len() as u32).map(|i| k.word(cost + 4 + 4 * i) as f64 / 24.0).collect();
+    let mean = (0..NAMES.len() as u32).map(|i| k.word(cost + 4 + 4 * (NAMES.len() as u32 + i)) as f64 / 24.0 / blocks.max(1) as f64).collect();
     Run { blocks, most, mean, starved, late: k.word(sound + 4) - late, loudest: k.loudest() }
 }
 
@@ -50,7 +50,7 @@ fn main() {
     for (drums, shift, run) in &runs {
         let set = if *drums == 0 { "a normal set: bass, one stab, kick and two hats, delay and reverb".to_string() } else { format!("13 notes and {drums} drums at once") };
         println!("  {set}, begun {shift} ms later: {} blocks of 725 us, starved {}, late {}, peak {}", run.blocks, run.starved, run.late, run.loudest);
-        for i in 0..8 { println!("    {:8} mean {:6.1} us, most {:6.1} us", NAMES[i], run.mean[i], run.most[i]); }
+        for i in 0..NAMES.len() { println!("    {:8} mean {:6.1} us, most {:6.1} us", NAMES[i], run.mean[i], run.most[i]); }
         r.expect(&format!("{set}: no block missed"), run.blocks > 3000 && run.starved == 0 && run.late == 0);
         r.expect(&format!("{set}: the longest block under 60 %"), run.most[7] < 0.6 * 725.6);
     }

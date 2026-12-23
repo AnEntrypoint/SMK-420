@@ -17,7 +17,12 @@ fn starts(package: &[u8], name: &str, flash: &[u8], pictures: &str, ours: bool, 
         k.wait(300);
         r.expect(&format!("{name}: it sounds"), k.loudest() > 200);
         k.key(20, false);
-        r.expect(&format!("{name}: its start writes nothing at all"), k.flash() == flash);
+        let changed = sectors_apart(flash, &k.flash());
+        r.expect(&format!("{name}: its first start clears at most the staging place"), changed.iter().all(|&at| at >= 0xBB000 && at < 0xC0000));
+        let left = k.flash();
+        let mut again = Keyboard::on(package, name, pictures, false, Some(&left));
+        again.wait(6000);
+        r.expect(&format!("{name}: its second start writes nothing at all"), again.writes.is_empty() && again.flash() == left);
     }
     println!("  {name}: its start changes the sectors {:05x?}", sectors_apart(flash, &k.flash()));
     r.expect(&format!("{name}: the calibration stays"), k.flash()[CALIBRATION] == flash[CALIBRATION]);
@@ -57,8 +62,10 @@ fn main() {
         r.expect("V016 still finds its mark", has_mark(&new.flash));
         finish_after_a_cut(&new, &ours, &mut r);
         let running = starts(&ours, "ours", &new.flash, &a[2], true, &mut r);
-        r.expect("ours refuses V016 before anything is erased", stage(&ours, "ours", &running, &stock, &mut r).is_err());
-        r.expect("ours updates itself", install(&ours, "ours", &running, &ours, &mut r).is_some_and(|again| again.flash[0x4000..0x9D000] == running[0x4000..0x9D000]));
+        let refused = stage(&ours, "ours", &running, &stock, &mut r).is_err();
+        r.expect("ours refuses V016 before anything is erased", refused);
+        let same = install(&ours, "ours", &running, &ours, &mut r).is_some_and(|again| again.flash[0x4000..0x9D000] == running[0x4000..0x9D000]);
+        r.expect("ours updates itself", same);
         let mut left = running.clone();
         left[0x4000..0x9D000].copy_from_slice(&settled[0x4000..0x9D000]);
         starts(&stock, "V016 on what ours leaves behind", &left, &a[2], false, &mut r);

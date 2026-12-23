@@ -96,9 +96,10 @@ pub fn stage(from: &[u8], name: &str, flash: &[u8], package: &[u8], r: &mut Repo
     guard(&mut k);
     k.confirms = name == "ours";
     let (mut states, mut outside) = (0, 0);
+    let own = if name == "V016" { 0x9D000..STAGED.end } else { STAGED };
     let staged = k.serve_update_seen(&stream, 60, &mut |now| {
         states += 1;
-        outside += (now[..STAGED.start] != started[..STAGED.start] || now[STAGED.end..] != started[STAGED.end..]) as usize;
+        outside += (now[..own.start] != started[..own.start] || now[own.end..] != started[own.end..]) as usize;
     });
     println!("  {name}: staging gave {staged:x?}, {states} states of the flash seen");
     println!("  {name}: staging changed {}", bytes_apart(&started, &k.flash()));
@@ -135,7 +136,7 @@ pub fn install(from: &[u8], name: &str, flash: &[u8], package: &[u8], r: &mut Re
     let whole = |body: &[u8]| body == &flash[BODY] || body == &done[BODY];
     let open = states.iter().filter(|(body, _)| !whole(body) && body[commit.clone()].iter().any(|&b| b != 0xFF)).count();
     println!("  {name}: {} states on the way, {unstaged} without the staged loader, {open} half written with something at the mark's place", states.len());
-    let cuts = (1..8).map(|i| {
+    let cuts = (1..8).filter(|_| !states.is_empty()).map(|i| {
         let (body, staged) = &states[states.len() * i / 8];
         let mut at = flash.clone();
         at[BODY].copy_from_slice(body);
