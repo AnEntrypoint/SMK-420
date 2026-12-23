@@ -45,8 +45,10 @@ jobs:
         run: sh tools/get_toolchain.sh "$HOME/.jieli"
       - run: |
           tools=~/.jieli/toolchain
+          mkdir -p "$RUNNER_TEMP/headers"
+          printf '%s\n' '#pragma once' '#include <stddef.h>' 'void *memset(void *, int, size_t);' 'void *memcpy(void *, const void *, size_t);' 'void *memmove(void *, const void *, size_t);' > "$RUNNER_TEMP/headers/string.h"
           for level in -Os -O2; do
-              "$tools/pi32v2/bin/clang" -target pi32v2 -mcpu=r3 -mfprev1 $level -ffunction-sections -fdata-sections -fno-builtin -Wall -Wno-unused-function -c instrument/screen/target.c -o "$RUNNER_TEMP/target.o"
+              "$tools/pi32v2/bin/clang" -target pi32v2 -mcpu=r3 -mfprev1 $level -ffunction-sections -fdata-sections -fno-builtin -Wall -Wno-unused-function -I"$RUNNER_TEMP/headers" -c instrument/screen/target.c -o "$RUNNER_TEMP/target.o"
               "$tools/common/bin/objdump" -h "$RUNNER_TEMP/target.o" | awk -v level=$level '$2 ~ /^\.text/ {code += strtonum("0x" $3)} $2 ~ /^\.rodata/ {tables += strtonum("0x" $3)} $2 ~ /^\.(data|bss)/ {changing += strtonum("0x" $3)} END {print "size target " level ": " code " code, " tables " tables, " changing + 0 " changing bytes"}' | tee -a "$RUNNER_TEMP/target.txt"
           done
           "$tools/common/bin/objdump" -t "$RUNNER_TEMP/target.o" | awk '/\*UND\*/ {print "size needs " $NF}' | tee -a "$RUNNER_TEMP/target.txt"

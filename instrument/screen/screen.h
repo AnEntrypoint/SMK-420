@@ -45,10 +45,10 @@ typedef struct {
 } scr_cell_t;
 _Static_assert(sizeof(scr_cell_t) == 60, "cells are compared by their bytes");
 
-enum { SCR_BAND = 24, SCR_PIXELS = 240 * SCR_BAND, SCR_COLUMN = 8, SCR_COLUMNS = 30, SCR_PANEL_BANDS = 5 };
+enum { SCR_BAND = 24, SCR_PIXELS = 120 * SCR_BAND, SCR_COLUMN = 8, SCR_COLUMNS = 30, SCR_BANDS = 4, SCR_PANEL_BANDS = 10 };
 typedef struct { uint8_t x, y, w, h; } screen_rect_t;
 typedef struct {
-    uint32_t drawn[SCR_CELLS], focus[2][SCR_COLUMNS], curve[2][2][SCR_COLUMNS], panel[SCR_PANEL_BANDS][SCR_COLUMNS];
+    uint32_t drawn[SCR_CELLS], focus[SCR_BANDS][SCR_COLUMNS], curve[2][SCR_BANDS][SCR_COLUMNS], panel[SCR_PANEL_BANDS][SCR_COLUMNS];
     scr_cell_t cell;
     const scr_strip_t *strip;
     uint8_t reached[SCR_CELLS], next, touched, top, low, current, band, left, right, above, below, focus_left;
@@ -457,7 +457,7 @@ static void scr_describe_fader(const screen_view_t *v, uint32_t fader, scr_cell_
     c->lit = v->touched == control;
     c->at = (int16_t)(v->value[control] * 44 / VALUE_TOP);
     c->more[0] = c->at;
-    if (moving) c->at = (int16_t)(v->loud[fader] * 44 / 127);
+    if (moving && v->loud[fader] != SCR_NOBODY) c->at = (int16_t)(v->loud[fader] * 44 / 127);
 }
 
 static void scr_describe_bottom(const screen_view_t *v, uint32_t part, scr_cell_t *c)
@@ -554,7 +554,7 @@ static int scr_only_changed(uint32_t *known, const scr_cell_t *c, uint32_t rows,
 static int scr_band(screen_t *s, screen_rect_t *out, uint16_t *pixels)
 {
     const scr_cell_t *c = &s->cell;
-    uint32_t cell = s->current, top = s->above + s->band * SCR_BAND, rows = s->below - top < SCR_BAND ? s->below - top : SCR_BAND, band = s->band++;
+    uint32_t cell = s->current, most = s->right - s->left > 120 ? SCR_BAND / 2 : SCR_BAND, top = s->above + s->band * most, rows = s->below - top < most ? s->below - top : most, band = s->band++;
     scr_canvas_t to = {pixels, s->left, (int16_t)top, (int16_t)(s->right - s->left), (int16_t)rows};
     if (top + rows >= s->below) s->current = SCR_NOBODY;
     scr_fill(&to, s->left, (int32_t)top, s->right - s->left, (int32_t)rows, c->kind == SCR_DRAWS_KEY || c->kind == SCR_DRAWS_LOOP || c->kind == SCR_DRAWS_BAR ? SCR_GROUND : c->paper);
@@ -595,7 +595,7 @@ static void scr_take(screen_t *s, const screen_view_t *v, uint32_t cell)
     if (across || up) s->reached[cell] = (uint8_t)at;
     if (c->kind == SCR_DRAWS_NOTHING) return;
     if (cell == SCR_CELL_VALUE && s->focus_left != c->x) {
-        scr_forget(s->focus, 2);
+        scr_forget(s->focus, SCR_BANDS);
         s->focus_left = c->x;
         s->drawn[SCR_CELL_NAME] = 0;
         s->next = SCR_CELL_NAME;
@@ -610,9 +610,9 @@ static void scr_lay_out(screen_t *s, uint32_t top, uint32_t low)
     int strip_stays = top < SCR_TOP_HOLD && s->top < SCR_TOP_HOLD, only_low = top == s->top;
     if (s->current != SCR_NOBODY) { s->drawn[s->current] = 0; s->current = SCR_NOBODY; }
     for (uint32_t i = only_low ? SCR_CELL_STRIP : SCR_CELL_NAME; i < SCR_CELLS; i++) if (i != SCR_CELL_STRIP || !strip_stays) s->drawn[i] = 0;
-    if (!only_low) scr_forget(s->focus, 2);
-    scr_forget(s->curve[0], 2);
-    scr_forget(s->curve[1], 2);
+    if (!only_low) scr_forget(s->focus, SCR_BANDS);
+    scr_forget(s->curve[0], SCR_BANDS);
+    scr_forget(s->curve[1], SCR_BANDS);
     scr_forget(s->panel, SCR_PANEL_BANDS);
     s->top = (uint8_t)top;
     s->low = (uint8_t)low;

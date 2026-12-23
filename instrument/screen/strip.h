@@ -8,19 +8,27 @@ enum { SCR_STRIP_TICKS = 4 * 4 * TICKS_A_BEAT, SCR_OUTLINE = 32 };
 
 static uint32_t scr_share(uint32_t ticks, uint32_t whole) { return ticks * 15u / (whole / 16u); }
 
-static void scr_strip_note(scr_strip_t *s, const note_t *n, uint32_t at, uint32_t page, uint32_t whole, uint32_t low, uint32_t high, int both)
+typedef struct { uint32_t page, whole, low, high; uint16_t drums; } scr_window_t;
+
+static uint32_t scr_lanes(uint32_t drums) { uint32_t n = 0; for (; drums; drums &= drums - 1u) n++; return n; }
+
+static void scr_strip_note(scr_strip_t *s, const note_t *n, uint32_t at, const scr_window_t *in)
 {
-    if (at < page || at >= page + whole || s->count == SCR_MARKS) return;
-    uint32_t x = scr_share(at - page, whole), long_for = n->length == OPEN ? TICKS_A_STEP : n->length, w = scr_share(long_for, whole);
-    scr_mark_t *m = &s->mark[s->count++];
-    if (n->part == DRUM_PART) {
-        uint32_t line = n->note % 12u;
-        *m = (scr_mark_t){(uint8_t)x, 3, (uint8_t)(both ? 40u - line * 14u / 11u : 38u - line * 3u), (uint8_t)(both ? 2 : 3)};
+    if (at < in->page || at >= in->page + in->whole || s->count == SCR_MARKS) return;
+    int drum = n->part == DRUM_PART, both = in->drums && in->low <= in->high;
+    uint32_t x = scr_share(at - in->page, in->whole), w = scr_share(drum ? TICKS_A_STEP * 2u / 3u : n->length == OPEN ? TICKS_A_STEP : n->length, in->whole), y, h;
+    if (drum) {
+        uint32_t lanes = scr_lanes(in->drums), under = scr_lanes(in->drums & ((1u << n->note % 12u) - 1u)), room = both ? 18u : 42u, lane = room / lanes;
+        h = lane > 10u ? 9u : lane > 2u ? lane - 1u : lane ? lane : 1u;
+        y = 42u - (under + 1u) * room / lanes;
     } else {
-        uint32_t span = high - low < 12u ? 12u : high - low, tall = both ? 20u : 36u;
-        *m = (scr_mark_t){(uint8_t)x, (uint8_t)(w < 3u ? 3u : w > 240u - x ? 240u - x : w), (uint8_t)(tall + 1u - (n->note - low) * tall / span), 4};
+        uint32_t span = in->high - in->low < 12u ? 12u : in->high - in->low, tall = both ? 17u : 36u;
+        h = both ? 4u : 5u;
+        y = tall + 1u - (n->note - in->low) * tall / span;
     }
-    if (m->x + m->w > 240) m->w = (uint8_t)(240 - m->x);
+    if (w < 3u) w = 3u;
+    if (w > 240u - x) w = 240u - x;
+    s->mark[s->count++] = (scr_mark_t){(uint8_t)x, (uint8_t)w, (uint8_t)y, (uint8_t)h};
 }
 
 static uint32_t scr_strip_loop(scr_strip_t *s, const loops_t *l, uint32_t pad, uint32_t now)
@@ -34,12 +42,13 @@ static uint32_t scr_strip_loop(scr_strip_t *s, const loops_t *l, uint32_t pad, u
     uint32_t page = inside / whole * whole, at = scr_share(inside - page, whole);
     uint32_t key = 1u + pad + (uint32_t)p->state * 16u + (uint32_t)l->changes * 128u + page * 31u + whole * 7u + p->content + p->copied * 3u;
     if (key == s->key && (!takes || now - s->made < TICKS_A_STEP)) return at;
-    uint32_t low = 127, high = 0, drums = 0, copies = takes ? 1u : loop_copies(p);
+    scr_window_t in = {page, whole, 127, 0, 0};
+    uint32_t copies = takes ? 1u : loop_copies(p);
     for (uint32_t i = l->chain[p->chain].head; i != NO_NOTE; i = l->note[i].next) {
         const note_t *n = &l->note[i];
-        if (n->part == DRUM_PART) { drums++; continue; }
-        if (n->note < low) low = n->note;
-        if (n->note > high) high = n->note;
+        if (n->part == DRUM_PART) { in.drums |= (uint16_t)(1u << n->note % 12u); continue; }
+        if (n->note < in.low) in.low = n->note;
+        if (n->note > in.high) in.high = n->note;
     }
     s->count = 0;
     for (uint32_t i = l->chain[p->chain].head; i != NO_NOTE; i = l->note[i].next) {
@@ -47,7 +56,7 @@ static uint32_t scr_strip_loop(scr_strip_t *s, const loops_t *l, uint32_t pad, u
         if (!takes && n->at >= p->content) continue;
         for (uint32_t copy = 0; copy < copies; copy++) {
             uint32_t start = n->at + copy * p->content;
-            if (takes || start < p->copied) scr_strip_note(s, n, start, page, whole, low, high, drums && low <= high);
+            if (takes || start < p->copied) scr_strip_note(s, n, start, &in);
         }
     }
     s->key = key;
