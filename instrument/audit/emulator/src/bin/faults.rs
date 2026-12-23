@@ -105,9 +105,11 @@ fn calibration(s: &Stage, r: &mut Report) {
 
 const WHOLE_BLOCK: u32 = 7;
 const TICKS_A_US: f64 = 24.0;
+const AIM_US: f64 = 362.0;
+const BLOCKS_UNTIL_THE_WORKER_GIVES_UP: u64 = 15;
 
-fn load(s: &Stage, k: &mut Keyboard, what: &str) -> f64 {
-    let Some(cost) = s.all.iter().find(|x| x.name == "instrument_cost") else { return 0.0 };
+fn load(s: &Stage, k: &mut Keyboard, what: &str) -> u64 {
+    let Some(cost) = s.all.iter().find(|x| x.name == "instrument_cost") else { panic!("no symbol instrument_cost") };
     let kinds = (cost.length - 4) / 8;
     for at in (0..cost.length).step_by(4) { put(k, cost.at + at, 0); }
     let late = k.starved();
@@ -118,10 +120,12 @@ fn load(s: &Stage, k: &mut Keyboard, what: &str) -> f64 {
     let blocks = k.word(cost.at).max(1);
     let most: Vec<f64> = (0..kinds).map(|i| (k.word(cost.at + 4 + 4 * i) as f64 / TICKS_A_US).round()).collect();
     let mean = k.word(cost.at + 4 + 4 * (kinds + WHOLE_BLOCK)) as f64 / blocks as f64 / TICKS_A_US;
-    println!("  {what}: {blocks} blocks, longest in us by part {most:?}, whole block {mean:.0} us on average, {} too late", k.starved() - late);
+    let late = k.starved() - late;
+    println!("  {what}: {blocks} blocks, longest in us by part {most:?}, whole block {mean:.0} us on average, {late} too late");
+    println!("  {what}: a hint, not in strict time: longest whole block {} us, the aim with both cores is {AIM_US} us", most[WHOLE_BLOCK as usize]);
     for channel in 0..4u8 { for note in 36..73 { k.send(&[0x80 | channel, note, 0]); } }
     k.wait(500);
-    mean
+    late
 }
 
 fn second_core(s: &Stage, r: &mut Report) {
@@ -142,11 +146,15 @@ fn second_core(s: &Stage, r: &mut Report) {
     let before = [(0, 60), (2, 60), (3, 36)].map(|(c, n)| sounds(&mut k, c, n));
     let _ = load(s, &mut k, "both cores, full chords and drums");
     let con = k.m.soc.read32(0x1EE_E004);
+    let late = k.starved();
     k.m.soc.write32(0x1EE_E004, con | 4);
     k.forget();
     k.wait(1000);
+    let giving_up = k.starved() - late;
+    r.expect(&format!("the second core stops: {giving_up} blocks late until the worker gives up, at most {BLOCKS_UNTIL_THE_WORKER_GIVES_UP}"), giving_up <= BLOCKS_UNTIL_THE_WORKER_GIVES_UP);
     let after = [(0, 60), (2, 60), (3, 36)].map(|(c, n)| sounds(&mut k, c, n));
-    let _ = load(s, &mut k, "one core, full chords and drums");
+    let alone = load(s, &mut k, "one core, full chords and drums");
+    r.expect(&format!("one core plays full chords and drums alone: {alone} blocks late"), alone == 0);
     println!("  peaks before {before:?}, after the stop {after:?}, {} resets, {} late", k.m.soc.resets, k.starved());
     r.expect("the second core stops for good: every part still sounds, no restart", k.m.soc.resets == 0 && after.iter().all(|&p| p > 200));
 }
