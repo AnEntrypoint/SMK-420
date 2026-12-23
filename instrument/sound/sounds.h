@@ -62,7 +62,7 @@ static const snd_sound_t SND_SOUND[SND_SOUNDS] = {
     {"DUB CHORD", {.tone = {0.1f, 0.7f, 0.3f, 0.45f, 0.0f, 0.03f, 0.0f, 0.0f}, .kind = SND_STAB, .width = 3,
      .cutoff = 67.0f, .resonance = 0.4f, .contour = 36.0f, .track = 0.4f, .attack = 0.001f, .decay = 0.9f, .release = 0.5f, .open_attack = 0.001f,
      .open_decay = 0.4f, .detune = 16.0f, .spread = 0.5f, .motion = 0.2f, .speed = 0.3f, .motion_open = 12.0f, .ratio = 2.0f, .push = 1.3f,
-     .level = 0.3f}},
+     .level = 0.348f}},
     {"ORGAN", {.tone = {1.0f, 0.0f, 0.12f, 0.5f, 0.0f, 0.0f, 0.12f, 0.0f}, .kind = SND_STAB, .width = 2,
      .cutoff = 86.0f, .resonance = 0.25f, .contour = 10.0f, .track = 0.4f, .attack = 0.001f, .decay = 0.5f, .release = 0.12f, .open_attack = 0.001f,
      .open_decay = 0.35f, .detune = 5.0f, .interval = 12.0f, .spread = 0.5f, .speed = 0.3f, .motion_open = 12.0f, .ratio = 2.0f, .push = 1.0f,

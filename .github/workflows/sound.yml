@@ -75,5 +75,25 @@ jobs:
           "$tools/common/bin/objdump" -t "$RUNNER_TEMP/target.o" | awk '/\*UND\*/ {print "size needs " $NF}'
           "$tools/common/bin/objdump" -d -mcpu=r3 -mattr=+fprev1 "$RUNNER_TEMP/target.o" > "$RUNNER_TEMP/target.txt"
           wc -l "$RUNNER_TEMP/target.txt"
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            ~/.cargo/git
+            ~/.cargo/registry
+            instrument/sound/chip/target
+          key: chip-${{ hashFiles('instrument/sound/chip/Cargo.toml', 'instrument/sound/chip/src/main.rs') }}
+          restore-keys: chip-
+      - run: |
+          tools=~/.jieli/toolchain
+          cd "$RUNNER_TEMP"
+          source=$GITHUB_WORKSPACE/instrument/sound/chip
+          "$tools/pi32v2/bin/clang" -target pi32v2 -mcpu=r3 -mfprev1 -ffp-contract=off -O2 -fno-builtin -Wno-unused-function -c "$source/bench.c" -o bench.o
+          "$tools/pi32v2/bin/ld" -T "$source/link.ld" bench.o -o bench.elf
+          "$tools/common/bin/objcopy" -O binary -R .bss bench.elf bench.bin
+          "$tools/common/bin/objdump" -t bench.elf > bench.sym
+          "$tools/common/bin/objdump" -d -mcpu=r3 -mattr=+fprev1 bench.elf > bench.dis
+          cargo build --release -q --manifest-path "$source/Cargo.toml"
+          "$source/target/release/chip" bench.bin bench.sym bench.dis profile.txt
+          gzip -9 profile.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with: {name: target, retention-days: 7, path: "${{ runner.temp }}/target.txt"}
+        with: {name: profile, retention-days: 7, path: "${{ runner.temp }}/profile.txt.gz"}
