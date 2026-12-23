@@ -6,6 +6,7 @@ CONTROL = {'reverb': 91, 'delay': 93, 'filter': 74, 'resonance': 71, 'drive': 75
 BY_NUMBER = {rig_score.KNOB[name]: number for name, number in CONTROL.items()}
 SCALE = (36, 41, 48, 55, 60, 67, 72)
 SCALE_BPM = 60
+ROUNDING = 1e-3
 KEYS, DRUMS = 1, 3
 LOUD = {KEYS: 14000, DRUMS: 10800}
 
@@ -40,9 +41,9 @@ def played(score, first=0, last=64, name=None, only=None, **options):
                 before[a, BY_NUMBER[b]] = c >> 7
             elif beat < last:
                 during.append((beat - first, (0xB0 | a, BY_NUMBER[b], c >> 7)))
-        elif verb in ('on', 'off', 'hit') and first <= beat < last + 1e-6 and only in (None, 4 if verb == 'hit' else a):
+        elif verb in ('on', 'off', 'hit') and first - ROUNDING <= beat < last + (ROUNDING if verb == 'off' else -ROUNDING) and only in (None, 4 if verb == 'hit' else a):
             message = {'on': (0x90 | a, b, c), 'off': (0x80 | a, b, 0), 'hit': (0x94, 36 + a, b)}[verb]
-            during.append((beat - first, message))
+            during.append((max(0, beat - first), message))
     set_up(t, score)
     for (track, number), value in before.items():
         t.midi((0xB0 | track, number, value))
