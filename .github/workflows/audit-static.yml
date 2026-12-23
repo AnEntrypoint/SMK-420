@@ -39,9 +39,4 @@ jobs:
           cat "$RUNNER_TEMP/out/build.log" | tail -40
           ls -la build
           "$JIELI_TOOLCHAIN/common/bin/objdump" -h build/melodee.elf
-          mkdir -p "$RUNNER_TEMP/machine"
-          cp build/melodee.dis build/melodee_audio.ll build/stack-budget.json "$RUNNER_TEMP/out/symbols.txt" "$RUNNER_TEMP/machine" || true
-          xz -9 -T0 "$RUNNER_TEMP"/machine/*
-      - if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with: {name: machine, path: '${{ runner.temp }}/machine', retention-days: 2}
+      - run: python3 instrument/audit/static/image.py build
