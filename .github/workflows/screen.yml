@@ -22,7 +22,7 @@ jobs:
           set -o pipefail
           mkdir -p "$RUNNER_TEMP/bars"
           for bars in 0 1; do
-              gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Wno-unused-function -DSCR_LEVEL_BARS=$bars -fsanitize=address,undefined -fno-sanitize-recover=all -o "$RUNNER_TEMP/test$bars" instrument/screen/screen_test.c
+              gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Wno-unused-function -DSCR_LEVEL_BARS=$bars -fsanitize=address,undefined -fno-sanitize-recover=all -pthread -o "$RUNNER_TEMP/test$bars" instrument/screen/screen_test.c
           done
           failed=0
           "$RUNNER_TEMP/test0" "$RUNNER_TEMP/pictures" | tee "$RUNNER_TEMP/pictures/report.txt" || failed=1

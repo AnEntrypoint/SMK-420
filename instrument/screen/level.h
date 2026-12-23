@@ -16,11 +16,11 @@ static uint32_t scr_quieter(uint32_t volume)
 
 static void scr_outline_loop(uint8_t part[SCR_PARTS_MOST], const loops_t *l, uint32_t pad)
 {
-    const loop_t seen = l->loop[pad], *p = &seen;
+    const loop_t seen = scr_loop_now(l, pad), *p = &seen;
     memset(part, 0, SCR_PARTS_MOST);
     if (p->chain >= CHAIN_COUNT || !loop_full(p) || !p->content) return;
     uint32_t period = loop_period(p), copies = loop_copies(p), parts = scr_parts(period / (TICKS_A_BEAT / SCR_BEAT));
-    for (uint32_t i = l->chain[p->chain].head, left = NOTE_COUNT; i < NOTE_COUNT && left; i = l->note[i].next, left--) {
+    for (uint32_t i = scr_first_note(l, p->chain), left = NOTE_COUNT; i < NOTE_COUNT && left; i = scr_next_note(l, i), left--) {
         const note_t *n = &l->note[i];
         if (n->at >= p->content || !n->velocity) continue;
         uint32_t under = scr_quieter(n->velocity) / 5u, loud = under > 6u ? 1u : 7u - under;

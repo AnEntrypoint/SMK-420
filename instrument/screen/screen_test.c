@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <pthread.h>
 #include "live.h"
 #include "shown.h"
 
@@ -409,6 +410,36 @@ static void live_loops(void)
     picture("31-from-the-real-loop-player", &v);
 }
 
+static loops_t shared;
+static volatile int over;
+
+static void *changes_the_loops(void *none)
+{
+    volatile uint8_t *take = &shared.take, *chain = &shared.loop[3].chain, *state = &shared.loop[3].state;
+    volatile uint16_t *next = &shared.note[7].next, *head = &shared.chain[3].head;
+    while (!over) {
+        *take = 3; *chain = 3; *state = LOOP_WAITING; *next = 7; *head = 7;
+        *take = NO_PAD; *chain = NO_CHAIN; *state = LOOP_PLAYING; *next = NO_NOTE; *head = NO_NOTE;
+    }
+    return none;
+}
+
+static void loops_changed_meanwhile(void)
+{
+    static screen_live_t live;
+    screen_view_t v = playing();
+    uint8_t volume[LOOP_COUNT];
+    pthread_t other;
+    memset(volume, 127, sizeof volume);
+    loops_start(&shared, nothing_plays, 0);
+    shared.loop[3].content = shared.loop[3].copied = 3840;
+    pthread_create(&other, 0, changes_the_loops, 0);
+    for (uint32_t i = 0; i < 200000; i++) screen_loops(&live, &shared, 5000 + i, i, 3, volume, &v);
+    over = 1;
+    pthread_join(other, 0);
+    printf("200000 looks at loops that change meanwhile: nothing read outside, nothing hangs\n");
+}
+
 static int32_t kept[2][BUTTON_COUNT + 1][CONTROL_COUNT];
 static uint32_t kept_row(uint32_t hold) { return hold == NO_HOLD ? BUTTON_COUNT : hold; }
 static int32_t kept_get(void *self, uint32_t hold, uint32_t control) { return ((int32_t (*)[CONTROL_COUNT])self)[kept_row(hold)][control]; }
@@ -472,6 +503,7 @@ int main(int count, char **arguments)
     words();
     live_loops();
     live_controls();
+    loops_changed_meanwhile();
     same_as_drawn_afresh();
     timing();
     return failures != 0;

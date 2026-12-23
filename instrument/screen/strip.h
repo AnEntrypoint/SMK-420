@@ -6,6 +6,21 @@
 
 enum { SCR_STRIP_TICKS = 4 * 4 * TICKS_A_BEAT, SCR_OUTLINE = 32, SCR_PARTS_MOST = 4 * SCR_OUTLINE };
 
+_Static_assert(sizeof(loop_t) % 4u == 0, "a loop is read by words");
+typedef uint32_t __attribute__((may_alias)) scr_shared_t;
+
+static loop_t scr_loop_now(const loops_t *l, uint32_t pad)
+{
+    loop_t now;
+    const volatile scr_shared_t *from = (const volatile scr_shared_t *)&l->loop[pad];
+    for (uint32_t i = 0; i < sizeof now / 4u; i++) ((scr_shared_t *)&now)[i] = from[i];
+    return now;
+}
+
+static uint32_t scr_take_now(const loops_t *l) { uint32_t take = *(const volatile uint8_t *)&l->take; return take < LOOP_COUNT ? take : NO_PAD; }
+static uint32_t scr_first_note(const loops_t *l, uint32_t chain) { return *(const volatile uint16_t *)&l->chain[chain].head; }
+static uint32_t scr_next_note(const loops_t *l, uint32_t note) { return *(const volatile uint16_t *)&l->note[note].next; }
+
 static uint32_t scr_parts(uint32_t length) { return SCR_OUTLINE * (length > 16u * SCR_BEAT ? 4u : length > 8u * SCR_BEAT ? 2u : 1u); }
 
 static uint32_t scr_share(uint32_t ticks, uint32_t whole) { return ticks * 15u / (whole / 16u); }
@@ -35,7 +50,7 @@ static void scr_strip_note(scr_strip_t *s, const note_t *n, uint32_t at, const s
 
 static uint32_t scr_strip_loop(scr_strip_t *s, const loops_t *l, uint32_t pad, uint32_t now)
 {
-    const loop_t seen = l->loop[pad], *p = &seen;
+    const loop_t seen = scr_loop_now(l, pad), *p = &seen;
     int takes = p->state == LOOP_RECORDING;
     if (p->state == LOOP_EMPTY || p->chain >= CHAIN_COUNT || (!takes && !p->content)) { s->count = 0; s->key = 0; s->revision++; return 0; }
     uint32_t inside = takes ? now - p->origin : loop_position(p, now) % loop_period(p), whole = SCR_STRIP_TICKS;
@@ -46,14 +61,14 @@ static uint32_t scr_strip_loop(scr_strip_t *s, const loops_t *l, uint32_t pad, u
     if (key == s->key && (!takes || now - s->made < TICKS_A_STEP)) return at;
     scr_window_t in = {page, whole, 127, 0, 0};
     uint32_t copies = takes ? 1u : loop_copies(p);
-    for (uint32_t i = l->chain[p->chain].head, left = NOTE_COUNT; i < NOTE_COUNT && left; i = l->note[i].next, left--) {
+    for (uint32_t i = scr_first_note(l, p->chain), left = NOTE_COUNT; i < NOTE_COUNT && left; i = scr_next_note(l, i), left--) {
         const note_t *n = &l->note[i];
         if (n->part == DRUM_PART) { in.drums |= (uint16_t)(1u << n->note % 12u); continue; }
         if (n->note < in.low) in.low = n->note;
         if (n->note > in.high) in.high = n->note;
     }
     s->count = 0;
-    for (uint32_t i = l->chain[p->chain].head, left = NOTE_COUNT; i < NOTE_COUNT && left; i = l->note[i].next, left--) {
+    for (uint32_t i = scr_first_note(l, p->chain), left = NOTE_COUNT; i < NOTE_COUNT && left; i = scr_next_note(l, i), left--) {
         const note_t *n = &l->note[i];
         if (!takes && n->at >= p->content) continue;
         for (uint32_t copy = 0; copy < copies; copy++) {

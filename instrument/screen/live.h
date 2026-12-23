@@ -20,7 +20,7 @@ static char scr_sign_of(const loops_t *l, const loop_t *p)
     uint16_t notes[DRUM_PART + 1] = {0};
     uint32_t most = DRUM_PART;
     if (p->chain >= CHAIN_COUNT || !l->chain[p->chain].count) return 0;
-    for (uint32_t i = l->chain[p->chain].head, left = NOTE_COUNT; i < NOTE_COUNT && left; i = l->note[i].next, left--) if (l->note[i].part <= DRUM_PART) notes[l->note[i].part]++;
+    for (uint32_t i = scr_first_note(l, p->chain), left = NOTE_COUNT; i < NOTE_COUNT && left; i = scr_next_note(l, i), left--) if (l->note[i].part <= DRUM_PART) notes[l->note[i].part]++;
     for (uint32_t part = 0; part < DRUM_PART; part++) if (notes[part] && (most == DRUM_PART || notes[part] > notes[most])) most = part;
     return SIGN[most];
 }
@@ -32,7 +32,7 @@ static uint32_t scr_shape_of(const loops_t *l, const loop_t *p)
 
 static void scr_live_loop(screen_live_t *s, const loops_t *l, uint32_t pad, uint32_t now, uint32_t volume, scr_loop_t *to)
 {
-    const loop_t was = l->loop[pad], *p = &was;
+    const loop_t was = scr_loop_now(l, pad), *p = &was;
     uint32_t shape = scr_shape_of(l, p);
     if (shape != s->shape[pad]) { s->shape[pad] = shape; to->sign = scr_sign_of(l, p); scr_outline_loop(s->outline[pad], l, pad); }
     int full = loop_full(p), takes = p->state == LOOP_RECORDING || p->state == LOOP_WAITING || l->take == pad;
@@ -50,8 +50,9 @@ static void screen_loops(screen_live_t *s, const loops_t *l, uint32_t now, uint3
     v->beat = (now - l->top) / SCR_FINE;
     v->now_ms = now_ms;
     v->runs = !l->stopped;
-    v->take = l->take;
-    v->picked = l->take != NO_PAD ? l->take : (uint8_t)picked;
+    uint32_t take = scr_take_now(l);
+    v->take = (uint8_t)take;
+    v->picked = (uint8_t)(take != NO_PAD ? take : picked);
     v->next_free = (uint8_t)loops_free_pad(l, picked < LOOP_COUNT ? picked : LOOP_COUNT - 1u);
     if (turns) s->turned_ms = now_ms;
     for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) {
@@ -59,16 +60,16 @@ static void screen_loops(screen_live_t *s, const loops_t *l, uint32_t now, uint3
         scr_live_loop(s, l, pad, now, volume[pad], to);
         uint32_t since = v->beat - to->start, sounds = to->state == SCR_PLAYS && !l->stopped;
         if (turns) to->loud = (uint8_t)scr_level_turn(&s->levels, pad, sounds ? scr_level(s->outline[pad], since, to->length, volume[pad]) : 0u);
-        if (loop_full(&l->loop[pad]) && to->length > longest) { longest = to->length; longest_at = since % longest; }
+        if (to->state != SCR_EMPTY && to->length > longest) { longest = to->length; longest_at = since % longest; }
     }
     v->bars_of = (uint8_t)(longest > SCR_BAR ? (longest + SCR_BAR - 1u) / SCR_BAR : 0u);
     v->bars_at = (uint8_t)(longest_at / SCR_BAR + 1u);
     v->take_length = 0;
-    if (l->take != NO_PAD) {
-        const loop_t *p = &l->loop[l->take];
+    if (take != NO_PAD) {
+        const loop_t was = scr_loop_now(l, take), *p = &was;
         v->take_length = (uint16_t)(p->state == LOOP_RECORDING ? whole_length(now - p->origin, l->any_beat) / SCR_FINE : 0u);
-        if (loop_full(p)) v->take_length = v->loop[l->take].length;
-        if (p->state == LOOP_WAITING) v->loop[l->take].start = v->beat;
+        if (loop_full(p)) v->take_length = v->loop[take].length;
+        if (p->state == LOOP_WAITING) v->loop[take].start = v->beat;
     }
     v->strip = &s->strip;
     v->strip_at = v->picked < LOOP_COUNT ? (uint8_t)scr_strip_loop(&s->strip, l, v->picked, now) : 0;
