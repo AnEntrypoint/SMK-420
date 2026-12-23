@@ -1,0 +1,628 @@
+#[path = "../../../cases/hear.rs"]
+mod hear;
+
+use fm1_core::Bus;
+use fm1_soc::{smk, Action};
+use hear::{at_places, cents, every, Sound, RATE};
+use smk37::keyboard::*;
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Mutex;
+
+const LINES: u32 = 6;
+const LINE: u32 = 32;
+const DIAL: u32 = 26;
+const START: u64 = 2000;
+const BUTTONS: [(&str, u8); 18] = [
+    ("KB", KNOB_BANK), ("FB", FADER_BANK), ("UNDO", BACK), ("OUT", OUT), ("OCT-", OCTAVE_DOWN), ("OCT+", OCTAVE_UP), ("ARP", ARP), ("REP", NOTE_REPEAT),
+    ("SCALE", SCALE), ("CHORD", CHORD), ("GLOBE", GLOBE), ("BT", BT), ("PATCH", PATCH), ("PARA", PARA), ("FX", FX), ("SEQ", SEQ), ("PLAY", PLAY), ("REC", REC),
+];
+const LINK: [u8; 5] = [0xF0, 0x7D, 0x4D, 0x34, 1];
+
+#[derive(Clone)]
+struct Case { name: String, setups: Vec<String>, cold: bool, strict: bool, lines: Vec<String> }
+
+struct Known { shown: u32, jack: Option<u32>, drums: Vec<Sound>, base: f32 }
+
+#[derive(Default, Clone)]
+struct Peer { on: bool, frames: u8, to_ko: bool, beats: Option<f32>, since: u64, told: u64, pads: [[u8; 3]; 16] }
+
+struct Look { at: u64, pads: [u32; 16], lamps: Vec<f32> }
+
+struct Player<'a> {
+    k: Keyboard,
+    known: &'a Known,
+    package: &'a [u8],
+    pictures: &'a str,
+    strict: bool,
+    jack: Vec<u8>,
+    starts: Vec<u64>,
+    began: HashMap<String, u64>,
+    peer: Peer,
+    heard: Vec<Vec<u8>>,
+    looks: Vec<Look>,
+    recordings: HashMap<String, Vec<Sound>>,
+    pressed: HashMap<String, f32>,
+    presses: usize,
+    late: u64,
+    dials: Vec<(u64, [i32; 12])>,
+    lights: Vec<(String, u64, u64)>,
+    problems: Vec<String>,
+}
+
+fn seven(v: u32) -> [u8; 2] { [(v & 127) as u8, (v >> 7 & 127) as u8] }
+fn number(w: &str) -> f32 { w.parse().unwrap_or(f32::NAN) }
+
+fn blocks(text: &str) -> Vec<Vec<String>> {
+    text.split("\n\n").map(|b| b.lines().filter(|l| !l.is_empty()).map(String::from).collect::<Vec<_>>()).filter(|b| !b.is_empty()).collect()
+}
+
+fn spread(lines: &[String], given: &HashMap<String, Vec<String>>) -> Vec<String> {
+    let (mut out, mut at) = (vec![], 0);
+    while at < lines.len() {
+        let words: Vec<&str> = lines[at].split(' ').collect();
+        match words[0] {
+            "given" => out.extend(spread(&given[words[1]], given)),
+            "repeat" | "each" => {
+                let end = at + lines[at..].iter().position(|l| l == "end").expect("end");
+                let inside = &lines[at + 1..end];
+                if words[0] == "repeat" { for _ in 0..number(words[1]) as usize { out.extend(spread(inside, given)); } }
+                else { for one in &words[1..] { out.extend(spread(&inside.iter().map(|l| l.replace("EACH", one)).collect::<Vec<_>>(), given)); } }
+                at = end;
+            }
+            _ => out.push(lines[at].clone()),
+        }
+        at += 1;
+    }
+    out
+}
+
+fn words(line: &str) -> Vec<String> {
+    let (mut out, mut quoted, mut word) = (vec![], false, String::new());
+    for c in line.chars() {
+        match c {
+            '"' => { quoted = !quoted; word.push(c); }
+            ' ' if !quoted => out.push(std::mem::take(&mut word)),
+            _ => word.push(c),
+        }
+    }
+    out.push(word);
+    out
+}
+
+fn dial_index(name: &str) -> usize { name[1..].parse::<usize>().unwrap() - 1 + if name.starts_with('F') { 8 } else { 0 } }
+
+impl<'a> Player<'a> {
+    fn new(known: &'a Known, package: &'a [u8], flash: &[u8], pictures: &'a str, strict: bool, label: &str) -> Player<'a> {
+        Player { k: Keyboard::on(package, label, pictures, strict, Some(flash)), known, package, pictures, strict, jack: vec![], starts: vec![], began: HashMap::new(), peer: Peer::default(), heard: vec![],
+            looks: vec![], recordings: HashMap::new(), pressed: HashMap::new(), presses: 0, late: 0, dials: vec![], lights: vec![], problems: vec![] }
+    }
+    fn now(&self) -> u64 { self.k.microseconds() / 1000 }
+    fn wrong(&mut self, line: &str, why: String) { let at = self.now(); self.problems.push(format!("{line}: {why} (at {at} ms)")); }
+    fn check(&mut self, line: &str, right: bool, why: String) { if !right { self.wrong(line, why); } }
+    fn text(&mut self, at: u32, most: u32) -> String {
+        (0..most).map(|i| self.k.m.soc.read8(at + i)).take_while(|b| *b != 0).map(|b| b as char).collect::<String>().trim().to_string()
+    }
+    fn screen(&mut self) -> String { let at = self.known.shown; (0..LINES).map(|i| self.text(at + i * LINE, LINE)).collect::<Vec<_>>().join("\n") }
+    fn dial_at(&self, i: usize) -> u32 { self.known.shown + LINES * LINE + i as u32 * DIAL }
+    fn dial_name(&mut self, i: usize) -> String { let at = self.dial_at(i); self.text(at, 12) }
+    fn dial_text(&mut self, i: usize) -> String { let at = self.dial_at(i) + 12; self.text(at, 12) }
+    fn dial_value(&mut self, i: usize) -> i32 {
+        let at = self.dial_at(i) + 24;
+        i16::from_le_bytes([self.k.m.soc.read8(at), self.k.m.soc.read8(at + 1)]) as i32
+    }
+
+    fn pass(&mut self, ms: u64) {
+        for _ in 0..ms {
+            self.k.wait(1);
+            let at = self.now();
+            if let Some(ring) = self.known.jack {
+                let word = |k: &mut Keyboard, a: u32| (0..4).fold(0u32, |v, i| v | (k.m.soc.read8(a + i) as u32) << (8 * i));
+                let (w, mut r) = (word(&mut self.k, ring + 256), word(&mut self.k, ring + 260));
+                while r != w && w.wrapping_sub(r) <= 256 {
+                    let byte = self.k.m.soc.read8(ring + (r & 255));
+                    if matches!(byte, 0xFA | 0xFB) { self.starts.push(at); }
+                    self.jack.push(byte);
+                    r = r.wrapping_add(1); }
+                for i in 0..4 { self.k.m.soc.write8(ring + 260 + i, (w >> (8 * i)) as u8); }
+                for i in 0..8 { self.k.m.soc.write8(ring + 264 + i, 0); }
+            }
+            for h in std::mem::take(&mut self.k.heard) {
+                if h.bytes.starts_with(&LINK) { self.answer(&h.bytes); } else { self.heard.push(h.bytes); }
+            }
+            self.tell(at);
+            if at % 10 == 0 {
+                                let lamps = if at % 40 == 0 { self.k.m.soc.periph.smk.led_take().to_vec() } else { self.looks.last().map(|l| l.lamps.clone()).unwrap_or(vec![0.0; 19]) };
+                self.looks.push(Look { at, pads: self.k.pads(), lamps });
+                let values = std::array::from_fn(|i| self.dial_value(i));
+                self.dials.push((at, values));
+            }
+        }
+    }
+    fn link(&mut self, kind: u8, body: &[u8]) {
+        let frame = [&LINK[..], &[kind], body, &[0xF7]].concat();
+        self.k.send(&frame);
+        self.peer.frames = (self.peer.frames + (kind != 1) as u8) & 127;
+    }
+    fn answer(&mut self, frame: &[u8]) {
+        if !self.peer.on || frame[5] != 0x41 || frame.len() < 11 { return; }
+        let ours = frame[7] == 21 && frame[8] == 1;
+        if !ours { self.peer.frames = 0; }
+        let count = self.peer.frames;
+        self.link(1, &[0, 21, 1, count, 0]);
+        if !ours { for first in (0..32).step_by(4) { self.colours(first); } self.time(); }
+    }
+    fn colours(&mut self, first: usize) {
+        let mut body = vec![first as u8];
+        for pad in first..first + 4 { body.extend(self.peer.pads.get(pad).unwrap_or(&[0; 3])); }
+        self.link(2, &body);
+    }
+    fn time(&mut self) {
+        let bpm = seven((self.peer.beats.unwrap_or(120.0) * 10.0) as u32);
+        let flags = 1 | (self.peer.beats.is_some() as u8) << 3 | (self.peer.to_ko as u8) << 4;
+        self.link(0x10, &[flags, bpm[0], bpm[1], 16, 0, 0, 0]);
+    }
+    fn tell(&mut self, at: u64) {
+        let Some(bpm) = self.peer.beats.filter(|_| self.peer.on && at >= self.peer.told + 503) else { return };
+        self.peer.told = at;
+        let beat = ((at - self.peer.since) as f64 * bpm as f64 / 60000.0 * 1024.0) as u32 & 0x1FFFF;
+        let tempo = (bpm * 1000.0) as u32;
+        let three = |v: u32| [(v & 127) as u8, (v >> 7 & 127) as u8, (v >> 14 & 127) as u8];
+        self.link(0x17, &[three(tempo), three(beat)].concat());
+    }
+
+    fn touch(&mut self, what: &str, down: bool, strength: f32) {
+        self.presses += (down && !what.starts_with(['L', 'U']) || down && what == "UNDO") as usize;
+        if let Some((_, id)) = BUTTONS.iter().find(|b| b.0 == what) {
+            self.k.act(Action::Key { id: smk::BTN0 + id, down });
+        } else if let Some(pad) = what.strip_prefix("PAD") {
+            self.k.act(Action::Adc { ch: number(pad) as u8 - 1, value: if down { 800 } else { 0 } });
+        } else {
+            let key = number(&what[1..]) as u8 - 1 + if what.starts_with('U') { 12 } else { 0 };
+            if down { self.k.act(Action::Vel { us: (8000.0 * 100.0 / strength) as u32 }); }
+            self.k.act(Action::Key { id: key, down });
+        }
+    }
+    fn tap(&mut self, w: &[String]) {
+        let (ms, strength) = tap_shape(w);
+        self.touch(&w[0], true, strength);
+        self.pass(ms);
+        self.touch(&w[0], false, strength);
+    }
+    fn listen(&mut self, name: &str, ms: u64, during: &[Vec<String>]) {
+        let (mut list, mut end) = (vec![], 0u64);
+        for d in during {
+            let (at, w) = if d[2] == "at" { (number(&d[3]) as u64, &d[5..]) } else { (end, &d[3..]) };
+            let (hold, strength) = tap_shape(w);
+            if list.is_empty() { self.pressed.insert(name.into(), at as f32 + 0.8 * 1000.0 / strength); }
+            list.push((at, w[0].clone(), true, strength));
+            list.push((at + hold, w[0].clone(), false, strength));
+            end = at + hold;
+        }
+        list.sort_by_key(|l| l.0);
+        let start = self.now();
+        self.began.insert(name.into(), start);
+        let from = self.k.m.soc.periph.audio.len();
+        let mut at = 0;
+        for (when, what, down, strength) in list {
+            if when > at { self.pass(when - at); at = when; }
+            self.touch(&what, down, strength);
+        }
+        self.pass(ms.saturating_sub(at));
+        let heard = Sound::stereo(&self.k.m.soc.periph.audio[from & !1..]);
+        self.recordings.entry(name.into()).or_default().push(heard);
+    }
+    fn turn(&mut self, knob: usize, clicks: i32, over: u64) {
+        for _ in 0..clicks.unsigned_abs() {
+            self.k.act(Action::Enc { enc: knob as u8, clicks: clicks.signum() });
+            self.pass((over / clicks.unsigned_abs() as u64).max(8));
+        }
+    }
+    fn dial(&mut self, line: &str, knob: usize, target: &str) {
+        let start = self.now();
+        let mut way = 1;
+        while self.now() < start + 10_000 {
+            if let Some(text) = target.strip_prefix('"') {
+                let shown = self.dial_text(knob);
+                if shown == text.trim_end_matches('"') { return; }
+                self.turn(knob, way, 150);
+                if self.dial_text(knob) == shown { self.turn(knob, 4 * way, 600); if self.dial_text(knob) == shown { way = -way; } }
+            } else {
+                let away = number(target) * 10.0 - self.dial_value(knob) as f32;
+                if away.abs() <= 10.0 { return; }
+                let far = away.abs() > 80.0;
+                self.turn(knob, away.signum() as i32, if far { 25 } else { 100 });
+            }
+        }
+        let (value, text) = (self.dial_value(knob), self.dial_text(knob));
+        self.wrong(line, format!("reached only {} \"{text}\"", value as f32 / 10.0));
+    }
+
+    fn key_tone(&self, key: &str) -> f32 { self.known.base * 2f32.powf((number(&key[1..]) - 1.0) / 12.0) }
+    fn hits(&self, s: &Sound, what: &str, key: &str) -> Vec<f32> {
+        if what == "drum" { return s.onsets_like(&self.known.drums[number(&key[1..]) as usize - 1]); }
+        let kicks = s.onsets_like(&self.known.drums[0]);
+        s.onsets().into_iter().filter(|o| kicks.iter().all(|k| (k - o).abs() > 12.0)).collect()
+    }
+    fn has(&self, s: &Sound, what: &str, key: &str) -> bool {
+        if what == "key" { s.has_tone(self.key_tone(key)) } else { !self.hits(s, what, key).is_empty() }
+    }
+    fn round(&self, found: &[f32], places: &[f32], length: f32) -> bool {
+        found.iter().any(|zero| places.iter().all(|p| found.iter().any(|f| { let off = (f - zero - p).rem_euclid(length); off < 12.0 || off > length - 12.0 })))
+    }
+
+    fn judge(&mut self, line: &str, w: &[String]) {
+        let all = self.recordings.get(&w[0]).cloned().unwrap_or_default();
+        let Some(a) = all.last().cloned() else { return self.wrong(line, "nothing recorded under this name".into()) };
+        let after = |name: &str| w.iter().position(|x| x == name).map(|i| number(&w[i + 1]));
+        let from = after("from").unwrap_or(0.0);
+        let cut = |s: &Sound| if from > 0.0 { s.part(from, 1e9) } else { s.clone() };
+        let other = |i: usize| self.recordings.get(&w[i]).and_then(|r| r.last()).map(|s| cut(s)).unwrap_or_default();
+        let s = cut(&a);
+        let (right, why) = match (w[1].as_str(), w.get(2).map(String::as_str).unwrap_or("")) {
+            ("sound", _) => (!s.silent(), format!("{:.0} dB", s.loudness())),
+            ("silent", _) => (s.silent(), format!("{:.0} dB", s.loudness())),
+            ("never", _) => (s.peak() < 0.999, format!("peak {:.3}", s.peak())),
+            ("all-different", _) => {
+                let near: Vec<String> = (0..all.len()).flat_map(|i| (0..i).map(move |j| (i, j))).filter(|&(i, j)| all[i].far_from(&all[j]) < 1.5).map(|(i, j)| format!("{} and {}", j + 1, i + 1)).collect();
+                (near.is_empty(), format!("alike: {near:?}"))
+            }
+            ("starts", _) => {
+                let first = a.0.iter().position(|v| v.abs() > 0.003).map(|i| i as f32 * 1000.0 / RATE);
+                let late = first.map(|f| f - self.pressed.get(&w[0]).cloned().unwrap_or(0.0));
+                (late.map_or(false, |l| l <= number(&w[3])), format!("{late:?} ms after the key"))
+            }
+            ("moves", "more") => { let b = other(4); (s.movement() > b.movement() + 1.0, format!("{:.1} against {:.1} dB", s.movement(), b.movement())) }
+            ("moves", _) => (s.colour_moves() > 0.15 || s.movement() > 1.5, format!("colour {:.2} octaves, level {:.1} dB", s.colour_moves(), s.movement())),
+            ("louder" | "quieter", _) => {
+                let (x, y) = (s.loudness(), other(3).loudness());
+                let by = after("by").unwrap_or(1.0);
+                (if w[1] == "louder" { x - y >= by } else { y - x >= by }, format!("{x:.1} against {y:.1} dB"))
+            }
+            ("brighter" | "darker", _) => { let (x, y) = (s.brightness(), other(3).brightness()); (if w[1] == "brighter" { x > y * 1.05 } else { x < y / 1.05 }, format!("{x:.0} against {y:.0} Hz")) }
+            ("thinner", _) => { let (x, y) = (s.lows(), other(3).lows()); (x < y - 3.0, format!("lows {x:.1} against {y:.1} dB")) }
+            ("same", _) => { let far = s.far_from(&other(3)); (far < 2.5, format!("{far:.1} dB apart")) }
+            ("differs", _) => { let far = s.far_from(&other(3)); (far > 1.5, format!("{far:.1} dB apart")) }
+            ("pitch", "any") => (s.pitch().is_some(), "no pitch".into()),
+            ("pitch", wanted) => {
+                let base = if w.len() > 4 { other(4).pitch().map(|p| p * 2f32.powf(number(wanted) / 12.0)) } else { Some(number(wanted)) };
+                let found = s.pitch();
+                (found.zip(base).map_or(false, |(f, b)| cents(f, b).abs() <= 30.0), format!("heard {found:?}, wanted {base:?} Hz"))
+            }
+            ("in", _) => {
+                let root = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"].iter().position(|n| *n == w[3]).unwrap_or(0) as i32;
+                let found = s.pitch();
+                let note = found.map(|f| (cents(f, 261.63) / 100.0).round() as i32 - root);
+                (note.map_or(false, |n| [0, 2, 3, 5, 7, 8, 10].contains(&n.rem_euclid(12))), format!("heard {found:?} Hz"))
+            }
+            (verb @ ("has" | "lacks"), what) => {
+                let key = &w[3];
+                match w.get(4).map(String::as_str) {
+                    Some("at") => {
+                        let places: Vec<f32> = w[5..].iter().map(|x| number(x)).collect();
+                        let kicks = self.hits(&a, "drum", "L1");
+                        let found = self.hits(&a, what, key);
+                        let right = kicks.iter().any(|zero| places.iter().all(|p| found.iter().any(|f| { let off = (f - zero - p).rem_euclid(2000.0); off < 14.0 || off > 1986.0 })))
+                            || kicks.is_empty() && self.round(&found, &places.iter().map(|p| p - places[0]).collect::<Vec<_>>(), 2000.0);
+                        (right, format!("heard at {found:.0?}, kick at {kicks:.0?}"))
+                    }
+                    Some("until") => {
+                        let end = number(&w[5]);
+                        let whole = a.0.len() as f32 * 1000.0 / RATE;
+                        let there: Vec<bool> = (0..(whole / 250.0) as usize).map(|i| self.has(&a.part(i as f32 * 250.0, i as f32 * 250.0 + 250.0), what, key)).collect();
+                        let round = there.len();
+                        let gap = (0..round).map(|i| (0..round).take_while(|n| !there[(i + n) % round]).count()).max().unwrap_or(0) as f32 * 250.0;
+                        (gap < whole && if whole > end { gap >= whole - end - 250.0 } else { gap <= 750.0 }, format!("longest rest {gap:.0} of {whole:.0} ms"))
+                    }
+                    _ => { let there = self.has(&a, what, key); (there == (verb == "has"), format!("there: {there}")) }
+                }
+            }
+            ("rises", _) => {
+                let over = number(&w[3]);
+                let (early, late) = (a.part(20.0, 120.0).loudness(), a.part(over, over + 100.0).loudness());
+                (late > early + 3.0, format!("{early:.1} dB at first, {late:.1} dB later"))
+            }
+            ("repeats", _) => {
+                let found = a.onsets();
+                let gap = number(&w[3]);
+                (found.len() >= 3 && found.windows(2).take(3).all(|p| (p[1] - p[0] - gap).abs() < 10.0), format!("heard at {found:.0?}"))
+            }
+            ("onsets", "at") => {
+                let found = a.onsets();
+                let places: Vec<f32> = w[3..].iter().map(|x| number(x)).collect();
+                (self.round(&found, &places, 2000.0) || at_places(&found, &places), format!("heard at {found:.0?}"))
+            }
+            ("onsets", count) if w[3] == "in" => {
+                let found = self.hits(&a, "key", "U1");
+                let kicks = self.hits(&a, "drum", "L1");
+                let clear = found.iter().all(|f| kicks.iter().all(|k| (f - k).abs() > 60.0));
+                (clear && (found.len() as f32 - number(count)).abs() <= 1.0, format!("{} notes at {found:.0?}, kick at {kicks:.0?}", found.len()))
+            }
+            ("onsets", count) => {
+                let found = if w.len() > 5 { self.hits(&a, &w[6], &w[7]) } else { a.onsets() };
+                (every(&found, number(count) as usize, number(&w[4])), format!("heard at {found:.0?}"))
+            }
+            _ => (false, "the runner does not know this line".into()),
+        };
+        self.check(line, right, why);
+    }
+
+    fn jack_notes(&self) -> Vec<[u8; 3]> {
+        let clean: Vec<u8> = self.jack.iter().cloned().filter(|b| *b < 0xF8).collect();
+        (0..clean.len().saturating_sub(2)).filter(|&i| (0x80..0xA0).contains(&clean[i])).map(|i| [clean[i], clean[i + 1], clean[i + 2]]).collect()
+    }
+    fn port(&mut self, line: &str, w: &[String]) {
+        let one = |i: usize| w.get(i).map(|x| number(x) as u32).unwrap_or(0);
+        let notes = self.jack_notes();
+        let count = |b: u8| self.jack.iter().filter(|x| **x == b).count();
+        let starts = |ch: u32, note: u32, on: bool| notes.iter().filter(|n| (n[0] & 15) as u32 + 1 == ch && n[1] as u32 == note && (n[0] >= 0x90 && n[2] > 0) == on).count();
+        let sent = |ch: u32, kind: u8| -> Vec<&Vec<u8>> { self.heard.iter().filter(|m| m.len() == 3 && (m[0] & 15) as u32 + 1 == ch && m[0] & 0xF0 == kind).collect() };
+        let (right, why) = match (w[0].as_str(), w[1].as_str()) {
+            ("jack", _) if self.known.jack.is_none() => (false, "the jack cannot be read".into()),
+            ("jack", "silent") => (self.jack.is_empty(), format!("{:02X?}", &self.jack[..self.jack.len().min(12)])),
+            ("jack", "starts") if w.get(2).map_or(false, |x| x == "with") => {
+                let kicks = self.recordings.get(&w[3]).and_then(|r| r.last()).map(|s| s.onsets_like(&self.known.drums[0])).unwrap_or_default();
+                let began = self.began.get(&w[3]).cloned().unwrap_or(0) as f32;
+                let starts: Vec<f32> = self.starts.iter().map(|s| *s as f32 - began).collect();
+                (starts.iter().any(|s| kicks.iter().any(|k| (s - k).abs() <= 15.0)), format!("starts at {starts:.0?}, kick at {kicks:.0?}"))
+            }
+            ("jack", "starts") if w.len() > 2 => (self.starts.len() == one(2) as usize, format!("{} starts", self.starts.len())),
+            ("jack", "starts") => (count(0xFA) + count(0xFB) > 0, "no start".into()),
+            ("jack", "stops") => (count(0xFC) > 0, "no stop".into()),
+            ("jack", "notes") => (notes.is_empty(), format!("{notes:02X?}")),
+            ("jack", "clocks") => { let n = count(0xF8) as i32; ((n - one(2) as i32).abs() <= if one(2) == 0 { 0 } else { 2 }, format!("{n} clocks")) }
+            ("jack", verb @ ("plays" | "ends")) => ((3..w.len()).all(|i| starts(one(2), one(i), verb == "plays") > 0), format!("{notes:02X?}")),
+            ("jack", "counts") => (starts(one(2), one(3), true) == one(4) as usize, format!("{notes:02X?}")),
+            ("usb", "silent") => { let loud: Vec<_> = self.heard.iter().filter(|m| m[0] < 0xF0).collect(); (loud.is_empty(), format!("{loud:02X?}")) }
+            ("radio", "silent") => { let any: Vec<_> = self.heard.iter().filter(|m| m[0] < 0xF0 && (m[0] & 15) as u32 + 1 == one(3)).collect(); (any.is_empty(), format!("{any:02X?}")) }
+            ("radio", "plays") => { let on = sent(one(2), 0x90); (if w[3] == "any" { !on.is_empty() } else { (3..w.len()).all(|i| on.iter().any(|m| m[1] as u32 == one(i) && m[2] > 0)) }, format!("{on:02X?}")) }
+            ("radio", "turns") => { let cc = sent(one(2), 0xB0); ((3..w.len()).all(|i| cc.iter().any(|m| m[1] as u32 == one(i))), format!("{cc:02X?}")) }
+            ("radio", _) => (!sent(one(2), 0xB0).is_empty() || !sent(one(2), 0xE0).is_empty(), "nothing".into()),
+            _ => (false, "the runner does not know this line".into()),
+        };
+        self.check(line, right, why);
+    }
+    fn usb_gets(&mut self, w: &[String]) {
+        match w[2].as_str() {
+            "clock" => {
+                let (gap, end) = (60000.0 / number(&w[3]) / 24.0, number(&w[5]));
+                let mut at = 0.0;
+                while at < end { self.k.send(&[0xF8]); let next = at + gap; self.pass(next as u64 - at as u64); at = next; }
+            }
+            "program" => { for ch in 0..16 { self.k.send(&[0xC0 | ch, number(&w[3]) as u8]); } self.pass(100); }
+            _ => for ch in 0..16 { for cc in 0..120 { self.k.send(&[0xB0 | ch, cc, 99]); self.pass(1); } },
+        }
+    }
+    fn mc(&mut self, line: &str, w: &[String]) {
+        match w[1].as_str() {
+            "on" => { self.peer.on = true; self.peer.frames = 0; self.pass(1500); }
+            "off" => self.peer.on = false,
+            "clocks-the-ko" => { self.peer.to_ko = true; self.time(); self.pass(50); }
+            "beats" => { self.peer.beats = Some(number(&w[2])); self.peer.since = self.now(); self.time(); }
+            "loop" => {
+                let pad = number(&w[2]) as usize - 1;
+                let (state, colour) = match w[3].as_str() { "records" => (1, [0x40 | 63, 0, 0]), "plays" => (3, [0, 63, 0]), "mutes" => (4, [0x40 | 63, 40, 0]), _ => (0, [0, 0, 0]) };
+                self.peer.pads[pad] = colour;
+                self.colours(pad / 4 * 4);
+                let length = seven(if state == 3 { 256 } else { 0 });
+                self.link(0x11, &[pad as u8, state, 100, length[0], length[1], 0, 0]);
+                self.pass(100);
+            }
+            "sends" => {
+                let kind = u8::from_str_radix(&w[2], 16).unwrap();
+                let body: Vec<u8> = w[3..].iter().flat_map(|x| if x.starts_with('"') { x.trim_matches('"').bytes().collect() } else { vec![number(x) as u8] }).collect();
+                self.link(kind, &body);
+                self.pass(100);
+            }
+            "says" => {
+                let gone = number(&w[3]) as usize;
+                let mut body = vec![0u8; 4 + 5];
+                body[4 + gone / 7] |= 1 << (gone % 7);
+                self.link(0x1B, &body);
+                self.pass(100);
+            }
+            _ => self.wrong(line, "the runner does not know this line".into()),
+        }
+    }
+
+    fn knob(&mut self, line: &str, w: &[String]) {
+        let i = dial_index(&w[1]);
+        let plain = |s: &str| s.trim_matches('"').to_string();
+        match w[2].as_str() {
+            "named" => { let name = self.dial_name(i); self.check(line, name == plain(&w[3]), format!("it says {name}")); }
+            "shows" => { let text = self.dial_text(i); self.check(line, text == plain(&w[3]), format!("it says {text}")); }
+            "is" if w[3] == "still" || w[3] == "moving" => {
+                let now = self.now();
+                let seen: Vec<i32> = self.dials.iter().filter(|d| d.0 + 2000 > now).map(|d| d.1[i]).collect();
+                let moved = seen.iter().max().unwrap_or(&0) - seen.iter().min().unwrap_or(&0);
+                self.check(line, (moved > 20) == (w[3] == "moving"), format!("moved {} in the last 2 s", moved as f32 / 10.0));
+            }
+            "is" => { let v = self.dial_value(i) as f32 / 10.0; self.check(line, (v - number(&w[3])).abs() <= 1.05, format!("it is {v}")); }
+            _ => {
+                self.turn(i, -160, 160 * 8);
+                self.pass(200);
+                let read = |p: &mut Self| { let t = p.dial_text(i); if w[4].starts_with('"') || !t.is_empty() && number(&t).is_nan() { t } else { format!("{}", p.dial_value(i) / 10) } };
+                let mut seen = vec![read(self)];
+                for _ in 0..200 { self.turn(i, 1, 120); let v = read(self); if seen.last() != Some(&v) { seen.push(v); } }
+                let wanted: Vec<String> = w[4..].iter().map(|x| plain(x)).collect();
+                self.check(line, seen == wanted, format!("it went through {seen:?}"));
+            }
+        }
+    }
+    fn light(&mut self, line: &str, from: u64, to: u64) {
+        let w = words(line);
+        let to = to.max(from + 60).min(from + 900);
+        let wanted = w[2].as_str();
+        let pads: Vec<usize> = if let Some((a, b)) = w[1].split_once("..") { (number(&a[3..]) as usize - 1..number(&b[3..]) as usize).collect() } else if w[1].starts_with("PAD") { vec![number(&w[1][3..]) as usize - 1] } else { vec![] };
+        let seen = |from: u64| self.looks.iter().filter(move |l| l.at >= from && l.at <= to);
+        let mut wrong = vec![];
+        if pads.is_empty() {
+            let id = BUTTONS.iter().find(|b| b.0 == w[1]).unwrap().1 as usize;
+            let lit = seen(from).map(|l| l.lamps[id]).fold(0.0, f32::max) > 0.02;
+            if lit != !matches!(wanted, "off" | "dark") { wrong.push(format!("lit: {lit}")); }
+        }
+        for pad in pads {
+            let hue = |c: u32| -> &str {
+                let (r, g, b) = (c >> 16 & 255, c >> 8 & 255, c & 255);
+                let most = r.max(g).max(b);
+                if most < 6 { "dark" } else if b * 2 > most { if r * 2 > most || g * 2 > most { "white" } else { "blue" } } else if r * 10 > g * 25 { "red" } else if g * 10 > r * 25 { "green" } else { "yellow" }
+            };
+            let bright = |c: u32| (c >> 16 & 255) + (c >> 8 & 255) + (c & 255);
+            let now: Vec<u32> = seen(from).map(|l| l.pads[pad]).collect();
+            let colours: Vec<&str> = now.iter().map(|c| hue(*c)).filter(|h| *h != "dark").collect();
+            let blinks = now.iter().map(|c| bright(*c)).max().unwrap_or(0) > 2 * now.iter().map(|c| bright(*c)).min().unwrap_or(0) + 6;
+            let long = to - from >= 700;
+            let earlier: Vec<&str> = seen(from.saturating_sub(500)).map(|l| hue(l.pads[pad])).filter(|h| *h != "dark").collect();
+            let last = colours.last().or(earlier.last()).cloned().unwrap_or("dark");
+            let (name, blink) = wanted.split_once('-').map(|(n, _)| (n, true)).unwrap_or((wanted, wanted == "blinking"));
+            let right = match name {
+                "dark" => colours.is_empty(),
+                "blinking" => !long || blinks,
+                _ => last == name && (!long || blinks == blink),
+            };
+            if !right { wrong.push(format!("pad {}: {last}{}", pad + 1, if blinks { ", blinking" } else { "" })); }
+        }
+        if !wrong.is_empty() { self.problems.push(format!("{line}: {} (at {from} ms)", wrong.join("; "))); }
+    }
+
+    fn play(&mut self, case: &Case, setup: &str) {
+        for line in &case.lines { if let Some(rest) = line.strip_prefix("preset ") { let w = words(rest); self.k.act(Action::Adc { ch: smk::ANALOG_FADER0 + number(&w[1][1..]) as u8 - 1, value: number(&w[2]) as u16 }); } }
+        self.peer.on = matches!(setup, "M" | "A");
+        if !case.cold { self.pass(START + if self.peer.on { 1500 } else { 0 }); }
+        let mut writes = 0;
+        let mut at = 0;
+        self.late = self.k.starved();
+        while at < case.lines.len() {
+            let line = case.lines[at].clone();
+            let w = words(&line);
+            at += 1;
+            match w[0].as_str() {
+                "preset" => {}
+                "wait" => self.pass(number(&w[1]) as u64),
+                "beats" => self.pass((number(&w[1]) * 500.0) as u64),
+                "tap" => self.tap(&w[1..]),
+                "at" => { let gap = 500 - (self.now() % 500); self.pass(gap); self.tap(&w[3..]); }
+                "down" => self.touch(&w[1], true, 100.0),
+                "up" => { self.touch(&w[1], false, 100.0); self.pass(10); }
+                "pedal" => { self.k.act(Action::Adc { ch: smk::ANALOG_PEDAL, value: if w[1] == "down" { 1000 } else { 20 } }); self.pass(50); }
+                "wheel" => {
+                    let (ch, rest, top, bottom) = if w[1] == "PITCH" { (smk::ANALOG_PITCH, smk::PITCH_REST, 640, 440) } else { (smk::ANALOG_MOD, smk::MOD_REST, 440, smk::MOD_REST) };
+                    self.k.act(Action::Adc { ch, value: match w[2].as_str() { "top" => top, "bottom" => bottom, _ => rest } });
+                    self.pass(200);
+                }
+                "turn" => { let (clicks, over) = (number(&w[2]) as i32, number(&w[4]) as u64); self.turn(dial_index(&w[1]), clicks, over); }
+                "dial" => self.dial(&line, dial_index(&w[1]), &w[2]),
+                "fader" => {
+                    let ch = smk::ANALOG_FADER0 + number(&w[1][1..]) as u8 - 1;
+                    let (from, to) = (self.k.m.soc.periph.smk.analog(ch) as i32, number(&w[2]) as i32);
+                    for i in 1..=20 { self.k.act(Action::Adc { ch, value: (from + (to - from) * i / 20) as u16 }); self.pass(8); }
+                    self.pass(40);
+                }
+                "fill" => for pad in 1..=16 { let name = format!("PAD{pad}"); self.touch(&name, true, 100.0); self.pass(60); self.touch(&name, false, 100.0); self.tap(&["L7".into()]); self.pass(440); if pad == 16 { self.tap(&["REC".into()]); self.pass(200); } },
+                "listen" => {
+                    let mut during = vec![];
+                    while at < case.lines.len() && case.lines[at].starts_with("during ") { during.push(words(&case.lines[at])); at += 1; }
+                    self.listen(&w[1], number(&w[2]) as u64, &during);
+                }
+                "clear" if w.len() > 1 => writes = self.k.writes.len(),
+                "clear" => { self.jack.clear(); self.starts.clear(); self.heard.clear(); }
+                "count" => self.presses = 0,
+                "presses" => { let n = self.presses; self.check(&line, n == number(&w[2]) as usize, format!("{n} presses")); }
+                "power" => {
+                    let flash = self.k.flash();
+                    self.k = Keyboard::on(self.package, "again", self.pictures, self.strict, Some(&flash));
+                    writes = 0;
+                    self.peer.frames = 0;
+                    self.looks.clear();
+                    self.dials.clear();
+                    self.pass(START);
+                }
+                "light" => { let now = self.now(); self.lights.push((line, now, now)); }
+                "screen" => { let screen = self.screen(); let there = screen.contains(w[2].trim_matches('"')); self.check(&line, there == (w[1] == "has"), format!("it says {screen:?}")); }
+                "knob" => self.knob(&line, &w),
+                "writes" => {
+                    let done = &self.k.writes[writes.min(self.k.writes.len())..];
+                    let sectors: Vec<usize> = done.iter().filter_map(|d| d.sector).collect();
+                    let right = if w[1] == "none" { done.is_empty() } else { sectors.len() <= number(&w[3]) as usize && !sectors.is_empty() };
+                    let why = format!("{} flash operations, sectors {sectors:x?}", done.len());
+                    self.check(&line, right, why);
+                }
+                "audio" => { let late = self.k.starved() - self.late; self.check(&line, late == 0, format!("{late} blocks late")); }
+                "usb" if w[1] == "gets" => self.usb_gets(&w),
+                "jack" | "usb" | "radio" => self.port(&line, &w),
+                "mc" => self.mc(&line, &w),
+                _ => self.judge(&line, &w),
+            }
+            let now = self.now();
+            for l in self.lights.iter_mut().filter(|l| l.1 == l.2) { if now > l.1 { l.2 = now; } }
+        }
+        if self.lights.iter().any(|l| l.1 == l.2) { self.pass(900); let now = self.now(); for l in self.lights.iter_mut().filter(|l| l.1 == l.2) { l.2 = now; } }
+        for (line, from, to) in std::mem::take(&mut self.lights) { self.light(&line, from, to); }
+    }
+}
+
+fn tap_shape(w: &[String]) -> (u64, f32) {
+    let hold = w.get(1).filter(|x| *x != "vel").map(|x| number(x) as u64).unwrap_or(60);
+    let strength = w.iter().position(|x| x == "vel").map(|i| number(&w[i + 1])).unwrap_or(100.0);
+    (hold, strength)
+}
+
+fn symbol(text: &str, name: &str) -> Option<u32> {
+    text.lines().map(|l| l.split_whitespace().collect::<Vec<_>>()).find(|w| w.last() == Some(&name)).and_then(|w| u32::from_str_radix(w[0], 16).ok())
+}
+
+fn main() {
+    let a: Vec<String> = std::env::args().collect();
+    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../cases");
+    let symbols = std::fs::read_to_string(format!("{}/symbols.txt", a[3])).unwrap_or_default();
+    let (mut given, mut cases) = (HashMap::new(), vec![]);
+    let mut files: Vec<_> = std::fs::read_dir(folder).unwrap().map(|f| f.unwrap().path()).filter(|p| p.extension().map_or(false, |e| e == "case")).collect();
+    files.sort();
+    let all: Vec<Vec<String>> = files.iter().flat_map(|p| blocks(&std::fs::read_to_string(p).unwrap())).collect();
+    for b in all.iter().filter(|b| b[0].starts_with("given ")) { given.insert(b[0][6..].to_string(), b[1..].to_vec()); }
+    for b in all.iter().filter(|b| b[0].starts_with("case ")) {
+        let setups = b[2].split(' ').skip(1).filter(|s| *s != "cold" && *s != "strict").map(String::from).collect();
+        cases.push(Case { name: b[0][5..].into(), setups, cold: b[2].contains(" cold"), strict: b[2].contains(" strict"), lines: spread(&b[3..], &given) });
+    }
+    let Some(shown) = symbol(&symbols, "shown") else {
+        println!("  waiting: the firmware has no \"shown\" yet; {} cases read, none played", cases.len());
+        return;
+    };
+    let must: Vec<String> = std::fs::read_to_string(format!("{folder}/ready.txt")).unwrap_or_default().lines().map(String::from).collect();
+    let only = std::env::var("CASES").unwrap_or_default();
+    let package = std::fs::read(&a[1]).expect("package");
+    let bundle = std::fs::read(format!("{}/modules.bin", a[3])).expect("modules");
+    let flash = with_modules(&package, &bundle, &a[2]);
+    let blank = Known { shown, jack: symbol(&symbols, "smo"), drums: vec![], base: 32.7 };
+    let mut p = Player::new(&blank, &package, &flash, &a[2], false, "learn");
+    p.pass(START);
+    for i in 1..=12 { p.pass(900); p.listen("drum", 500, &[words(&format!("during drum tap L{i}"))]); }
+    p.pass(900);
+    p.listen("bass", 500, &[words("during bass tap U1 450")]);
+    let base = p.recordings["bass"][0].part(80.0, 450.0).pitch().unwrap_or(32.7);
+    let known = Known { drums: p.recordings["drum"].clone(), base, ..blank };
+    println!("  lowest bass note {base:.1} Hz");
+    let runs: Vec<(&Case, &String)> = cases.iter().filter(|c| c.name.contains(&only)).flat_map(|c| c.setups.iter().map(move |s| (c, s))).collect();
+    let (next, results) = (AtomicUsize::new(0), Mutex::new(vec![]));
+    std::thread::scope(|scope| for _ in 0..std::thread::available_parallelism().map_or(2, |n| n.get()) {
+        scope.spawn(|| while let Some((case, setup)) = runs.get(next.fetch_add(1, Ordering::Relaxed)) {
+            let played = std::panic::catch_unwind(|| {
+                let mut p = Player::new(&known, &package, &flash, &a[2], case.strict, &format!("{}-{setup}", case.name));
+                p.play(case, setup);
+                if !p.problems.is_empty() { p.k.picture("end"); }
+                p.problems
+            }).unwrap_or_else(|why| vec![format!("stopped: {}", why.downcast_ref::<String>().cloned().unwrap_or_default())]);
+            results.lock().unwrap().push((case.name.clone(), setup.to_string(), played));
+        });
+    });
+    let mut results = results.into_inner().unwrap();
+    results.sort();
+    let mut broken = 0;
+    for (name, setup, problems) in &results {
+        println!("  {} {name} [{setup}]", if problems.is_empty() { "ok  " } else { "FAIL" });
+        for p in problems { println!("         {p}"); }
+        broken += (!problems.is_empty() && must.contains(name)) as usize;
+    }
+    println!("  {} of {} played right; {} of {} that must", results.iter().filter(|r| r.2.is_empty()).count(), results.len(), broken, must.len());
+    std::process::exit((broken > 0) as i32);
+}
