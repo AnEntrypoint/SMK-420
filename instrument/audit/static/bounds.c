@@ -120,7 +120,9 @@ static void phrase_over(uint32_t at)
     power_on();
     in.recents = (uint16_t)at;
     phrase_opens(&in);
-    for (uint32_t n = 0; n < 8; n++) { key(3 + n, 60); wait(60); }
+    uint32_t taken = in.takes_phrase, part = taken - 1u;
+    for (uint32_t n = 0; n < 8; n++) { played(&in, instrument_tick(&in), part, 40 + n, 100); wait(60); played(&in, instrument_tick(&in), part, 40 + n, 0); wait(60); }
+    in.takes_phrase = (uint8_t)taken;
     phrase_closes(&in);
     uint32_t longest = 0;
     for (uint32_t n = 0; n < in.phrase.count; n++) if (in.phrase.note[n].length > longest) longest = in.phrase.note[n].length;
