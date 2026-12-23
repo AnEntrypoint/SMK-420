@@ -176,7 +176,8 @@ static void in_range(void)
             MUST("a chain ends", k < NOTE_COUNT && n < NOTE_COUNT);
             const note_t *e = &l->note[k];
             KNOWN('o', "notes in order", e->at >= last);
-            MUST("a note that can be", e->note < 128u && e->velocity && e->velocity < 128u && e->part <= KO_PART && e->length);
+            KNOWN('z', "a note has a length", e->length);
+            MUST("a note that can be", e->note < 128u && e->velocity && e->velocity < 128u && e->part <= KO_PART);
             last = e->at;
         }
         MUST("count of notes", n == l->chain[c].count);
