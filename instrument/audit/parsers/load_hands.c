@@ -35,6 +35,13 @@ static void plays_phrase(uint32_t low, uint32_t notes)
     for (uint32_t n = 0; n < notes; n++) { instrument_key(&in, low + 2u * n, 100); wait(80); instrument_key(&in, low + 2u * n, 0); wait(80); }
 }
 static void ends_phrase(void) { instrument_key(&in, LOW_B, 0); instrument_button(&in, PATCH, 0); wait(20); }
+static void stores(void)
+{
+    in.store.what = 0;
+    in.store.place = 1;
+    in.store.state = STORE_WRITES;
+    for (uint32_t n = 0; n < 4000u && in.store.state == STORE_WRITES; n++) turn();
+}
 static int same(const phrase_t *a, const phrase_t *b) { return a->count == b->count && a->sound == b->sound && !memcmp(a->note, b->note, a->count * sizeof *a->note); }
 static void told(const char *what, int right) { printf("%s HANDS: %s\n", right ? "ok    " : "OPEN  ", what); wrong += !right; }
 
@@ -46,10 +53,7 @@ int main(void)
     ends_phrase();
     phrase_t kept = in.phrase;
     told("a phrase of three notes", kept.count == 3u);
-    in.store.what = 0;
-    in.store.place = 1;
-    in.store.state = STORE_WRITES;
-    for (uint32_t n = 0; n < 4000u && in.store.state == STORE_WRITES; n++) turn();
+    stores();
     power_on();
     told("a set is stored", in.places.place[1].holds == HOLDS_SET);
     bring_asks(&in, 1);
@@ -94,5 +98,38 @@ int main(void)
     ends_phrase();
     printf("%u notes after one step back, %u after letting go\n", back.count, in.phrase.count);
     told("one step back while LOW B is held stays", same(&in.phrase, &back));
+    memset(stub_chip, 0xFF, sizeof stub_chip);
+    power_on();
+    instrument_pad(&in, 0, 100); wait(20); instrument_pad(&in, 0, 0);
+    for (uint32_t n = 0; n < 4u; n++) { instrument_key(&in, 20, 100); wait(200); instrument_key(&in, 20, 0); wait(250); }
+    instrument_pad(&in, 0, 100); wait(20); instrument_pad(&in, 0, 0);
+    wait(200);
+    told("a loop plays at its own speed", loop_full(&in.loops.loop[0]) && !in.loops.loop[0].speed);
+    stores();
+    instrument_button(&in, GLOBE, 1);
+    wait(400);
+    instrument_key(&in, LOW_F, 100);
+    told("GLOBE F plays it twice as fast", in.loops.loop[0].speed == 1);
+    bring_asks(&in, 1);
+    for (uint32_t n = 0; n < 4000u && in.bring.state != BRING_NONE; n++) turn();
+    int8_t came = in.loops.loop[0].speed;
+    instrument_key(&in, LOW_F, 0);
+    instrument_button(&in, GLOBE, 0);
+    wait(20);
+    printf("speed %d stored, %d after the load, %d after letting go\n", 0, came, in.loops.loop[0].speed);
+    told("F let go after a load leaves the speed that was stored", !in.loops.loop[0].speed);
+    memset(stub_chip, 0xFF, sizeof stub_chip);
+    in.loops.loop[0].speed = 2;
+    instrument_button(&in, GLOBE, 1);
+    wait(400);
+    instrument_key(&in, LOW_F, 100);
+    printf("stored at speed %d\n", in.loops.loop[0].speed);
+    stores();
+    instrument_key(&in, LOW_F, 0);
+    instrument_button(&in, GLOBE, 0);
+    power_on();
+    bring_asks(&in, 1);
+    for (uint32_t n = 0; n < 4000u && in.bring.state != BRING_NONE; n++) turn();
+    told("a set stored while F is held can be loaded", in.notice == SAYS_LOADED);
     return wrong != 0;
 }

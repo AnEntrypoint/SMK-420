@@ -162,7 +162,7 @@ static void in_range(void)
         if (!loop_full(p)) continue;
         MUST("length of a loop", p->content >= SHORTEST && p->content <= LONGEST && p->copied && p->copied <= LONGEST);
         KNOWN('r', "a round fits in sixteen bars", loop_period(p) <= LONGEST);
-        MUST("speed and transpose", p->speed >= -2 && p->speed <= 2 && p->transpose >= -24 && p->transpose <= 24);
+        MUST("speed and transpose", p->speed >= (in.half_double ? -3 : -2) && p->speed <= (in.half_double ? 3 : 2) && p->transpose >= -24 && p->transpose <= 24);
         KNOWN('q', "quantise", p->quantise <= QUANTISE_MOST || p->quantise == NATURAL);
         KNOWN('s', "swing", p->swing <= SWING_MOST);
         KNOWN('l', "note length", p->note_length >= SHORTEST_SHARE && p->note_length <= LONGEST_SHARE);
