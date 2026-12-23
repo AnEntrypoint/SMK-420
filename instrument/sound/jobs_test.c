@@ -134,9 +134,9 @@ static void both(int32_t sends, double allowed)
         uint32_t done = 0;
         CHECK(snd_marked(&jobs.hand[1].done, &done), "block %u: a mark does not read back", block);
         shared += done != 0 && done != SND_JOB_ALL;
-        uint32_t twice = 0, never = 0;
-        snd_jobs_count(&jobs, &twice, &never);
-        CHECK(!twice && !never, "block %u: %u jobs twice, %u never", block, twice, never);
+        uint32_t twice = 0, never = 0, unread = 0;
+        snd_jobs_count(&jobs, &twice, &never, &unread);
+        CHECK(!twice && !never && !unread, "block %u: %u jobs twice, %u never, %u marks unread", block, twice, never, unread);
         snd_rig_effects(&rig[1], SND_BLOCK);
         for (uint32_t t = 0; t < SND_TRACKS; t++) snd_rig_track(&rig[1], t, SND_BLOCK);
         for (uint32_t i = 0; i < 2; i++) snd_rig_mix_apart(&rig[i], left[i], right[i], SND_BLOCK);
@@ -202,7 +202,7 @@ static void misread(void)
 static void counted(void)
 {
     for (int with = 0; with < 2; with++) {
-        uint32_t twice = 0, never = 0;
+        uint32_t twice = 0, never = 0, unread = 0;
         snd_own_t own = {0};
         their = own;
         snd_jobs_start(&jobs);
@@ -216,12 +216,12 @@ static void counted(void)
         reach(0);
         reach(1);
         delays = hand = 0;
-        snd_jobs_count(&jobs, &twice, &never);
+        snd_jobs_count(&jobs, &twice, &never, &unread);
         CHECK(job < SND_JOBS, "the first core got nothing");
         CHECK(with ? !twice : twice == 1, "%s the fence %u jobs were done twice", with ? "with" : "without", twice);
         CHECK(never == SND_JOBS - 1u - (theirs < SND_JOBS && !twice), "%u jobs were never done", never);
     }
-    uint32_t twice = 0, never = 0;
+    uint32_t twice = 0, never = 0, unread = 0;
     snd_own_t one = {0}, other = {0};
     snd_jobs_start(&jobs);
     uint32_t job = snd_jobs_take(&jobs, &one, 0);
@@ -229,8 +229,11 @@ static void counted(void)
     CHECK(snd_jobs_take(&jobs, &other, 1) == job, "a claim that was skipped still counts");
     snd_jobs_did(&jobs, &one, 0, job);
     snd_jobs_did(&jobs, &other, 1, job);
-    snd_jobs_count(&jobs, &twice, &never);
-    CHECK(twice == 1 && never == SND_JOBS - 1u, "a skipped claim counts as %u twice, %u never", twice, never);
+    snd_jobs_count(&jobs, &twice, &never, &unread);
+    CHECK(twice == 1 && never == SND_JOBS - 1u && !unread, "a skipped claim counts as %u twice, %u never, %u unread", twice, never, unread);
+    jobs.hand[1].done.word ^= 1u;
+    snd_jobs_count(&jobs, &twice, &never, &unread);
+    CHECK(twice == 1 && never == SND_JOBS - 1u && unread == 1, "a mark that does not read back counts as %u unread", unread);
 }
 
 int main(void)
