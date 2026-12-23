@@ -1,13 +1,16 @@
 # Sound modules
 
-Portable C headers, float32 at 44,100 Hz, 1 to 32 frames a call. No allocation, no libm. The caller gives all memory, except two tables that the start
-fills and nothing changes afterwards: the sine (`sine.h`, 2,050 B) and the levels of the tape's 256 codes (`delay.h`, 1,024 B).
+Portable C headers, float32 at 44,100 Hz, 1 to 32 frames a call. No allocation, no libm. The caller gives all memory, except the tables that the start
+fills and nothing changes afterwards: the sine (8,194 B), pitches and filter poles by semitone (1,508 B, all `sine.h`), the levels of the tape's 256 codes (`delay.h`, 1,024 B).
 Values are 0..16383 with the middle at 8192, as in `instrument/controls`. Nothing records sound.
 
 - `fast.h` maths, `sine.h` the sine from its table. `voice.h` the pitched voice and a part with its notes. `sounds.h` 24 start sounds (4 kinds x 6 styles). `drums.h` twelve drums and
   the rumble, `kits.h` six kits (the sixth, PSYDUB, is index 5). `delay.h`, `reverb.h`, `filter.h` (one knob, and the sends), `drive.h` (and the limiter), `duck.h`,
   `colour.h` (phaser back, flanger forward, crush), `punch.h` (gate, pump, the octave voice of SHIMMER, the rate tables).
 - `rig.h` joins them: `snd_rig_track` for tracks 0..4, on either core, then `snd_rig_mix` once all five are done. Tracks write nothing in common.
+  Faster on two cores: `snd_rig_effects` (sends, delay, reverb) as a sixth job beside the tracks, then `snd_rig_mix_apart`. It works on the tracks of the block before
+  (`page`, two of them in turn), so repeats and room come 0.73 ms later; the dry sound does not. Any core may take any job: PAD, drums, STAB, effects, BASS, LEAD is a good order.
+- After a value that is not a number, a track starts afresh by itself (`snd_rig_heal_track`), likewise what is shared; `healed` counts it. Clamps turn it into a limit.
 - `snd_rig_clock` gives the place in beats; without it the rig counts on by the tempo. Gate, pump and the sixteenth gate read it.
 - A throw overrides the sends of the sound in hand (never BASS) and of rim, snare and clap until it is let go. FREEZE also takes BASS and all
   drums but the kicks, and lets new sound in only while the held room is not full.
@@ -39,17 +42,27 @@ float add or multiply 2, float to whole and back 2, divide 10 for whole numbers 
 - Waves are not computed sample by sample. A sum of sawtooths is a straight line with jumps, so `snd_saw` writes only its wraps, with their two
   band-limiting corners, into a list of jumps, and one loop adds them up for all oscillators of a voice. A pulse is two sawtooths. Hard sync does the same
   with the value worked out at each corner. Sines without BITE turn by rotation (three operations a sample).
-- When a tone or the width moves, the voice is made twice in that block, with the old and the new gains, and crossfaded: exact ramps, and no cost at rest.
+- While a tone or the width moves, each source is made once at full level and gets a ramp; a wave of the stack that joins or leaves gets its own. No cost at rest.
+- A part whose filter is dark (`snd_part_dark`: cutoff, contour, resonance, pitch, sidebands) is made at 22,050 Hz and raised again (`snd_part_raise`); every pad and bass, stabs
+  and leads once their filter has closed. Both ways come 7 frames late, so changing over is seamless. The raising filter also gives back the treble that is lost at half
+  the rate. Only blocks of 32 frames do this. What remains against the full rate: under 0.8 dB up to 4 kHz, up to 1.6 dB in 4 to 8 kHz, 50 dB below the sound.
 - The ladder's coefficients step every 8 frames, amplitude ramps every frame. Its states are kept shifted by the bias, which saves two additions a stage.
   Stages 2 to 4 use a shorter curve, since what reaches them is already bounded.
-- A drum's settings are worked out only when one of them moves (`snd_drum_plan`). Its envelopes run in straight pieces of 8 frames.
+- A drum's settings are worked out only when one of them moves (`snd_drum_plan`). Its envelopes run in straight pieces of 8 frames, 16 or 32 once the hit is over.
+  Drums with the same sends are added up first and sent once, in up to two groups (the kicks have half the send of the others).
+- The drive has a loop of its own for every case, and measures its loudness on every second frame.
+- The FM sines read the table without interpolation: 4,096 places, error -67 dB.
 - Voices and drums add into a middle and a side. A track whose side is silent goes through drive and filter once.
 - Reverb and delay run at half the rate, one line after the other for the whole block.
 - What is silent is skipped: a drum that has died away, the reverb and the tape after their contents are gone, a send at zero.
 - Never assign a whole large struct on the stack (`*r = (snd_rig_t){0}`): the start runs on a small stack. Clear in place.
 
 A change for speed is compared with the reference, commit a878ae6: `null.c` plays every sound, every drum and full mixes with both versions, `null.py`
-prints what is left of the difference. Up to about -40 dB is phase and rounding; a band that moves more than 0.3 dB is a change of sound and has to be meant.
+prints what is left of the difference, after allowing for the 7 frames, and fails when a sound is not a number, keeps more than -15 dB, or moves by 0.3 dB in level or 1 dB in
+a band (2 dB in bands 40 dB and more below the loudest). In full mixes only level and bands count, since the parts are late against the drums.
+
+`chip` prints three worst blocks: with 4 drums (the control map asks for three at once), with all 12, and just after another sound was chosen. For a closer look, give it five more
+numbers: style, busy, drums, part, and the least time of the blocks that go into the profile.
 
 ## Origin and licence
 
