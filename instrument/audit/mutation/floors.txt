@@ -15,3 +15,17 @@ screen/live.h 29
 screen/screen.h 26
 screen/shown.h 29
 screen/strip.h 23
+sound/colour.h 37
+sound/delay.h 36
+sound/drive.h 42
+sound/drums.h 46
+sound/duck.h 39
+sound/fast.h 70
+sound/filter.h 49
+sound/kits.h 67
+sound/punch.h 47
+sound/reverb.h 54
+sound/rig.h 31
+sound/sine.h 59
+sound/sounds.h 46
+sound/voice.h 56
