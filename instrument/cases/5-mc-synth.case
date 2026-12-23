@@ -75,6 +75,8 @@ knob K4 named "FILTER TYPE"
 turn K1 1 over 60
 turn K2 1 over 60
 turn K4 1 over 60
+turn K8 1 over 60
+radio turns 15 114
 radio turns 15 112
 radio turns 15 113
 radio turns 15 34
@@ -110,9 +112,9 @@ dial K4 -40
 tap BT
 tap PARA
 turn K4 5 over 750
-listen own 500
 clear
-tap U13
+listen own 500
+during own tap U13
 own silent
 radio plays 13 any
 tap PAD3

@@ -23,7 +23,7 @@ LINES = [
     r'audio never late', r'light ' + rf'({PAD}|{BUTTON}) (dark|on|off|blue|green|red-blink|yellow-blink|blinking)', r'screen (has|lacks) "[^"]+"',
     rf'knob {KNOB} (is (still|moving|{VALUE})|named ("[^"]+"|[A-Z]+)|shows "[^"]+"|steps through( {VALUE})+)',
     r'writes (none|at most \d+ sectors)', r'usb silent', r'usb gets (clock \d+ for \d+|program \d+|controls all)',
-    r'jack (silent|starts|stops|notes none|clocks \d+|(plays|ends) \d+( \d+)+|counts \d+ \d+ \d+)',
+    r'jack (silent|starts( \d+| with [a-z][a-z0-9]*)?|stops|notes none|clocks \d+|(plays|ends) \d+( \d+)+|counts \d+ \d+ \d+)',
     r'radio (silent on \d+|bends-or-turns \d+|plays \d+ (any|\d+( \d+)*)|turns \d+( \d+)+)',
     r'mc (on|off|clocks-the-ko|beats \d+|loop \d+ (plays|records|mutes|empty)|sends [0-9A-F]{2}( (\d+|"[^"]+"))+|says parameter \d+ is not there)',
 ]

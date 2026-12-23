@@ -9,7 +9,7 @@ up L12
 wait 400
 end
 light PAD1 green
-knob K4 is 0
+screen has "LEAD"
 listen loop 2000
 loop sound
 
@@ -87,7 +87,7 @@ power off-on
 light PAD1 dark
 clear writes
 down GLOBE
-wait 250
+wait 400
 tap L10
 up GLOBE
 wait 1000
@@ -141,10 +141,15 @@ listen note 400
 during note tap U1 200
 note sound
 knob F1 is 0
-fader F1 40
+fader F1 500
 listen moved 400
 during moved tap U1 200
-moved quieter than note
+moved louder than note
+fader F1 1023
+fader F1 0
+listen off 400
+during off tap U1 200
+off silent
 
 case pad-hits-do-not-move-the-faders
 covers f1 f2 f3 f4
@@ -193,9 +198,9 @@ case two-holds-at-once
 covers k1@fx k1@knob-bank
 in S
 down FX
-wait 250
+wait 400
 down KB
-wait 250
+wait 400
 knob K1 named CLOUD
 up KB
 knob K1 named TAIL
@@ -208,7 +213,7 @@ in S K
 given beat
 given bass
 down GLOBE
-wait 250
+wait 400
 tap L12 1200
 light PAD1 green
 tap L12 1800

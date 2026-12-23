@@ -15,7 +15,6 @@ repeat 4
 tap U1 200
 wait 300
 end
-wait 1690
 tap PAD2
 wait 440
 

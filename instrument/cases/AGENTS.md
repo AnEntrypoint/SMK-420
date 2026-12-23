@@ -12,19 +12,36 @@ Every row of the table in `/data/workspace/hyperagent/specs/smk37-quality-of-lif
 - PAD1 to PAD16. L1 to L12 the lowest keys, U1 to U25 the others. KB FB are KNOB and FADER BANK, UNDO is <, OUT is >, REP is NOTE REPEAT.
 - `given NAME` plays the block of that name from `given.case`. `repeat N` and `each A B` run to `end`; EACH is the one of the round.
 - `turn K4 -20 over 200`: clicks and time. `dial K4 -30`: turns until that value is shown, fails after 10 s. Faders 0 to 1023.
+  `dial` takes less than a bar at 120, so over running loops it only sets and nothing repeats.
 - `listen NAME ms` records the sound for that long; the `during NAME` lines after it happen inside, one after another, or `at` a time.
 - Comparisons are between recordings. `by 6`: at least 6 dB; `by -4`: at most 4 dB under. `from 600`: only the part after 600 ms.
-- Pitches without a base are Hz, with one semitones; 30 cents either way. Onsets may be 10 ms off, a start after a key 15 ms after its contact.
+- Pitches without a base are Hz, with one semitones; 30 cents either way. `at` counts within a bar of 2,000 ms from the kick; without a kick any place may be the first.
+  `until 2000` in a recording of 4,000: the key sounds in one half of the round, wherever the recording began. Onsets may be 10 ms off, a start after a key 15 ms after its contact.
 - `clear` forgets the MIDI and link messages heard so far. `jack`, `usb` and `radio` lines speak of what was sent since.
 - Channels are 1 to 16. `radio plays 10 36`: a note on. `radio turns 16 23`: a CC on channel 16. Numbers are the MC-420's (`docs/SMK37-LINK.md`).
+- `jack starts 1`: how many starts and continues were sent; `jack starts with top`: one came within 15 ms of a kick in the recording `top`.
 - `mc loop 1 records`: the played MC-420 tells the keyboard so, with the link's own message and pad colour.
 
 ## What the firmware must show for it
 
-One structure, `shown`, that the drawing code draws from and nothing else fills: the text lines, twelve names and twelve values of the knobs and
-faders as drawn (tenths of the table's unit, or text), and the twelve names of the low keys. The runner finds it in `symbols.txt`, so a case checks
-what is on the screen without reading pixels. The jack's bytes are read where they are handed to its UART, because the emulator has no wire there.
+One structure, `shown`, filled from what is drawn and nothing else, kept in RAM (`used`, so the linker leaves it in `symbols.txt`):
+
+```c
+struct { char line[6][32]; struct { char name[12], text[12]; int16_t tenths; } dial[12]; char choice[12][12]; } shown;
+```
+
+The lines of text; K1 to K8 and F1 to F4 as drawn, value in tenths of the table's unit; the twelve names of the low keys. 648 bytes.
+The jack is read from the ring `smo` of `firmware/src/smk_midi_out.h` (ring, w, r, wait, lost), because the emulator has no wire there: the
+runner takes the bytes and moves r itself, so the last step, UART to jack, is not tested.
+
+## Playing them
+
+`instrument/emu/src/bin/cases.rs` plays every case in every setup and says what was right; `CASES=word` plays those with that word in the name.
+Without `shown` in the firmware it only says that it waits. `ready.txt`, one name a line, lists the cases that must pass; only those can fail the run.
+`hear.rs` judges the recordings and has its own tests. The MC-420 in these runs is a small stand-in over USB: it answers HELLO, colours pads, tells
+loops and time. The real control code is tested against the keyboard in mc-420's own workflow.
 
 ## State
 
-2026-12-23: 126 cases, every row covered, none played yet: the controls are not in the firmware. The runner is not written.
+2026-12-23: every row covered, none played yet: the controls are not in the firmware. `8-attack.case` holds the faults a second reader found on
+paper and the rule that a KO starts only with the first loop.

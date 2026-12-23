@@ -4,7 +4,7 @@ in S K
 given beat
 given bass
 down SEQ
-wait 250
+wait 400
 tap PAD2
 turn K1 1 over 60
 screen has "2 BARS"
@@ -20,7 +20,7 @@ in S
 given beat
 given bass
 down SEQ
-wait 250
+wait 400
 tap PAD2
 turn K2 1 over 60
 up SEQ
@@ -28,7 +28,7 @@ wait 2000
 listen room 4000
 room has key U1 until 2000
 down SEQ
-wait 250
+wait 400
 tap PAD2
 turn K2 -1 over 60
 up SEQ
@@ -43,7 +43,7 @@ given beat
 given bass
 listen was 2000
 down SEQ
-wait 250
+wait 400
 tap PAD1
 dial K3 2
 up SEQ
@@ -51,7 +51,7 @@ wait 2000
 listen fast 2000
 fast onsets 8 every 250 of drum L1
 down SEQ
-wait 250
+wait 400
 tap PAD2
 dial K7 12
 up SEQ
@@ -77,7 +77,7 @@ tap PAD1
 listen straight 2000
 straight onsets 4 every 500
 down SEQ
-wait 250
+wait 400
 tap PAD1
 dial K5 0
 up SEQ
@@ -91,7 +91,7 @@ in S
 given beat
 given bass
 down SEQ
-wait 250
+wait 400
 tap PAD2
 knob K8 named MOVES
 dial K8 "1 BAR"
@@ -111,7 +111,7 @@ tap U1 200
 wait 300
 end
 down SEQ
-wait 250
+wait 400
 tap PAD2
 up SEQ
 wait 200
@@ -126,12 +126,12 @@ in S
 given beat
 wait 300
 down SEQ
-wait 250
+wait 400
 tap PAD1
 up SEQ
 light PAD1 blinking
 down SEQ
-wait 250
+wait 400
 tap PAD1
 up SEQ
 wait 2200
@@ -151,7 +151,7 @@ covers upper-and-low-keys@seq
 in S
 given beat
 down SEQ
-wait 250
+wait 400
 tap PAD1
 at beat tap L4
 up SEQ
@@ -261,7 +261,7 @@ case scale-and-root
 covers scale@tap low-octave,-k7@scale
 in S K
 down SCALE
-wait 250
+wait 400
 tap L3
 up SCALE
 light SCALE on
@@ -289,7 +289,7 @@ minor has key U16
 minor has key U20
 up U13
 down CHORD
-wait 250
+wait 400
 tap L2
 up CHORD
 wait 500
@@ -361,7 +361,7 @@ covers low-octave@globe
 in S
 given beat
 down GLOBE
-wait 250
+wait 400
 down L5
 listen half 4000
 half onsets 4 every 1000
@@ -395,8 +395,8 @@ in S
 given beat
 given bass
 down GLOBE
-wait 250
-tap L8
+wait 400
+down L8
 up GLOBE
 screen has "LIVE"
 tap U13
@@ -404,3 +404,8 @@ wait 100
 listen moved 2000
 moved lacks key U1
 moved onsets 4 every 500 of drum L1
+up L8
+screen lacks "LIVE"
+wait 500
+listen back 2000
+back has key U1

@@ -231,7 +231,10 @@ given bass
 turn K4 -20 over 200
 wait 2500
 knob K4 is still
-turn K4 -30 over 2000
+turn K4 20 over 1000
+wait 2500
+knob K4 is still
+turn K4 -30 over 3000
 wait 4500
 knob K4 is moving
 turn K4 2 over 60

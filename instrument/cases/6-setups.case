@@ -86,7 +86,7 @@ jack stops
 clear
 tap PLAY
 wait 2500
-jack starts
+jack starts 1
 
 case ko-note-ends-where-it-began
 covers >@tap-/-hold
@@ -208,7 +208,7 @@ in M A
 given own-loop
 clear
 down SEQ
-wait 250
+wait 400
 screen has "SMK LOOPS"
 light PAD1 green
 tap PAD1

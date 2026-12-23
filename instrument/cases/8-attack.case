@@ -1,0 +1,307 @@
+case latched-beat-and-a-throw
+covers note-repeat@tap k1-k3-k6@note-repeat low-white-keys@fx
+in S
+tap REP
+down REP
+given hold
+dial K1 100
+up REP
+tap L1 200
+wait 500
+down FX
+wait 100
+down L1
+listen beat 2000
+beat onsets 4 every 500 of drum L1
+up L1
+up FX
+listen on 2000
+on onsets 4 every 500 of drum L1
+tap L1
+wait 1000
+listen ended 1000
+ended silent
+
+case pads-wait-when-the-mc-goes
+covers pad,-empty
+in M A
+mc loop 3 plays
+mc off
+wait 3500
+tap PAD3
+wait 100
+light PAD3 dark
+wait 2500
+tap PAD3
+light PAD3 red-blink
+
+case runaway-echo-with-its-time
+covers k2@fx k3:s low-white-keys@fx
+in S
+tap PATCH
+down FX
+wait 100
+down L3
+wait 400
+dial K2 110
+up FX
+knob K3 named TIME
+turn K3 -2 over 300
+listen wild 3000
+during wild tap U13 200
+wild sound from 2500
+up L3
+down FX
+given hold
+knob K2 is 95
+up FX
+
+case a-thrown-take-comes-back
+covers <@tap <@held-+-pad
+in S
+given beat
+tap PAD2
+wait 190
+repeat 4
+tap U1 200
+wait 300
+end
+tap UNDO
+wait 100
+light PAD2 dark
+down UNDO
+tap PAD2
+up UNDO
+wait 100
+light PAD2 green
+wait 2000
+listen back 2000
+back has key U1
+
+case fx-chooses-at-once
+covers low-white-keys@fx
+in S
+wait 600
+down FX
+wait 30
+listen none 500
+during none tap L1 400
+none silent
+up FX
+
+case playing-keys-never-spoils-a-tap
+covers patch@tap
+in S
+down PATCH
+tap U5 60
+tap L1 60
+up PATCH
+screen has "LEAD"
+
+case arp-belongs-to-its-sound
+covers arp@tap chord@tap patch@tap
+in S
+tap ARP
+light ARP on
+down ARP
+given hold
+knob K3 shows "ROLL"
+up ARP
+tap PATCH
+light ARP off
+tap CHORD
+light CHORD on
+repeat 3
+tap PATCH
+end
+screen has "BASS"
+light CHORD off
+light ARP on
+
+case ko-drums-under-the-mc-synth
+covers >@tap-/-hold bt@tap-/-hold
+in A
+tap BT
+tap OUT
+light BT blue
+light OUT on
+clear
+tap L1
+jack plays 1 36
+radio silent on 10
+tap U1
+radio plays 13 any
+jack counts 1 36 1
+
+case freeze-works-from-power-on
+covers low-white-keys@fx
+in S
+tap PATCH
+wait 600
+down FX
+wait 100
+down L5
+tap U13 200
+wait 1500
+listen frozen 1000
+frozen sound
+up L5
+up FX
+wait 6000
+listen after 500
+after silent
+
+case first-take-from-a-clap-that-sounds-later
+covers pad,-empty note-repeat@tap
+in S
+tap REP
+tap PAD1
+wait 500
+down L4
+wait 1960
+tap PAD1
+up L4
+wait 2000
+listen loop 2000
+loop has drum L4 at 500 1500
+
+case nothing-picked-until-touched
+covers k1-k8@fader-bank:s f1-f4@fader-bank
+in S
+given beat
+down FB
+knob K4 named FILTER
+turn K4 -10 over 200
+up FB
+screen has "BASS"
+knob F2 named LOOPS
+
+case own-loops-are-named-in-an-mc-take
+covers seq@tap pad,-empty
+in M A
+given own-loop
+mc loop 1 records
+screen has "SMK LOOPS IN TAKE"
+tap SEQ
+wait 2200
+screen lacks "SMK LOOPS IN TAKE"
+
+case erase-and-its-mute-are-one-step
+covers <@tap pad
+in S
+given beat
+given bass
+tap PAD2 1200
+wait 100
+light PAD2 dark
+tap UNDO
+wait 100
+light PAD2 green
+
+case ko-starts-with-the-first-loop
+covers pad,-recording >@tap-/-hold
+in K
+clear
+wait 2000
+jack starts 0
+tap U1 200
+tap L1
+tap ARP
+tap REP
+down L1
+wait 2000
+up L1
+tap REP
+tap ARP
+tap PLAY
+wait 2500
+jack starts 0
+tap PAD1
+wait 440
+repeat 4
+tap L1
+wait 440
+end
+jack starts 0
+listen top 3000
+during top tap PAD1
+jack starts 1
+jack starts with top
+
+case ko-starts-only-once
+covers pad,-recording pad,-playing-/-muted <@tap <@held-+-pad low-octave@globe
+in K
+given beat
+wait 500
+clear
+given bass
+tap PAD1
+wait 500
+tap PAD1
+tap UNDO
+tap PAD2 1200
+tap UNDO
+down GLOBE
+wait 400
+tap L12 1800
+up GLOBE
+tap UNDO
+wait 2500
+jack starts 0
+down GLOBE
+wait 400
+tap L12 1800
+up GLOBE
+given beat
+wait 2500
+jack starts 0
+
+case ko-starts-again-after-play-by-the-next-loop
+covers play@tap pad,-recording
+in K
+given beat
+tap PLAY
+wait 1000
+clear
+given bass
+wait 2500
+jack starts 1
+
+case an-mc-coming-or-going-never-starts-the-ko
+covers bt@tap-/-hold >@tap-/-hold
+in A
+mc beats 120
+wait 2000
+clear
+mc off
+wait 5000
+mc on
+wait 3000
+jack starts 0
+
+case the-mc-s-first-loop-starts-the-ko
+covers pad,-recording
+in A
+mc beats 120
+wait 2000
+clear
+mc loop 1 records
+wait 2000
+jack starts 0
+mc loop 1 plays
+wait 2500
+jack starts 1
+mc loop 2 records
+wait 2000
+mc loop 2 plays
+wait 2500
+jack starts 1
+
+case joining-a-playing-mc-does-not-start-the-ko
+covers bt@tap-/-hold play@tap
+in K
+mc beats 120
+mc loop 1 plays
+mc on
+wait 4000
+jack starts 0

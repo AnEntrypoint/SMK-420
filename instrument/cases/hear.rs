@@ -98,6 +98,11 @@ impl Sound {
         Some(RATE / (lag as f32 + shift))
     }
     pub fn has_tone(&self, hz: f32) -> bool {
+        if hz < 100.0 {
+            let length = self.0.len() as f32 * 1000.0 / RATE;
+            return (0..).map(|i| i as f32 * 50.0).take_while(|at| at + 200.0 <= length + 1.0)
+                .any(|at| { let s = self.part(at, at + 200.0); !s.silent() && s.pitch().map_or(false, |p| cents(p, hz).abs() < 40.0) });
+        }
         let (power, width) = self.power();
         let near = |hz: f32, share: f32| -> f32 {
             let (low, high) = ((hz * (1.0 - share) / width) as usize, (hz * (1.0 + share) / width).ceil() as usize);
@@ -257,6 +262,17 @@ mod tests {
         for hz in [130.8, 155.6, 196.0] { add(&mut s, 0.0, &saw(hz, 600.0, 0.1, 8)); }
         for hz in [130.8, 155.6, 196.0] { assert!(s.has_tone(hz), "{hz}"); }
         for hz in [146.8, 164.8, 174.6, 220.0] { assert!(!s.has_tone(hz), "{hz}"); }
+    }
+
+    #[test]
+    fn a_bass_line_is_found_between_kicks() {
+        let mut s = blank(2000.0);
+        for i in 0..4 {
+            add(&mut s, 500.0 * i as f32, &kick());
+            add(&mut s, 200.0 + 500.0 * i as f32, &saw(32.7, 250.0, 0.2, 12));
+        }
+        assert!(s.has_tone(32.7));
+        assert!(!s.has_tone(65.4) && !s.has_tone(36.7));
     }
 
     #[test]

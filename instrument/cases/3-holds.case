@@ -5,12 +5,12 @@ listen dry 2000
 during dry tap L3
 wait 1000
 down FX
-wait 250
+wait 100
 down L1
+up FX
 listen thrown 2500
 during thrown tap L3
 up L1
-up FX
 thrown louder than dry by 6 from 600
 listen after 1500
 during after tap L3
@@ -24,7 +24,7 @@ given bass
 listen plain 2000
 each L5 L6 L8 L10 L12
 down FX
-wait 250
+wait 400
 down EACH
 listen fx 1500
 up EACH
@@ -42,7 +42,7 @@ given beat
 given bass
 listen plain 2000
 down FX
-wait 250
+wait 400
 down L6
 up FX
 listen cut 1000
@@ -57,15 +57,15 @@ covers low-black-keys@fx
 in S K
 given beat
 down FX
-wait 250
+wait 400
+down L7
+listen quarters 1000
+quarters onsets 8 every 125
 down L9
 listen eighths 1000
-eighths onsets 8 every 125
-down L11
-listen sixteenths 1000
-sixteenths onsets 16 every 62.5
-up L11
+eighths onsets 16 every 62.5
 up L9
+up L7
 up FX
 wait 500
 listen loop 2000
@@ -284,14 +284,14 @@ in S
 given beat
 given bass
 down PATCH
-wait 250
+wait 400
 tap L6
 up PATCH
 dial K4 -80
 tap PAD1
 wait 500
 down PATCH
-wait 250
+wait 400
 tap L6
 up PATCH
 wait 700
@@ -311,7 +311,7 @@ listen sound 500
 during sound tap U13 100
 wait 1000
 down PATCH
-wait 250
+wait 400
 down L11
 tap U13
 up L11
@@ -326,7 +326,7 @@ case phrase-on-the-keys
 covers low-b@patch
 in S
 down PATCH
-wait 250
+wait 400
 down L12
 repeat 3
 tap U13 100
@@ -337,7 +337,7 @@ up PATCH
 wait 1000
 listen phrase 1000
 during phrase tap U13 900
-phrase onsets 3 every 260
+phrase onsets 3 every 200
 
 case para-inside-the-sound
 covers para@tap:s k1@para:s k2@para:s k3@para:s k4@para:s k5@para:s k6@para:s k7@para:s k8@para:s f1-f4@para low-octave@para
@@ -373,7 +373,7 @@ covers low-octave@para k2@para:s
 in S
 tap PATCH
 down PARA
-wait 250
+wait 400
 tap L6
 dial K2 100
 up PARA
