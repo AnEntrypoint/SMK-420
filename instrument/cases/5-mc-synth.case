@@ -34,6 +34,7 @@ case inside-the-synth-while-held
 covers k1-k8@para:m f1-f4@para
 in M A
 tap BT
+wait 40
 down PARA
 given hold
 knob K1 named WIDTH
@@ -91,6 +92,7 @@ case synth-values-and-gaps-on-the-screen
 covers k1-k8@after-a-para-tap:m
 in M
 tap BT
+wait 40
 tap PARA
 mc sends 19 12 100
 knob K4 is 79
@@ -110,6 +112,7 @@ covers upper-25-keys k1-k8@after-a-para-tap:m
 in M A
 dial K4 -40
 tap BT
+wait 40
 tap PARA
 turn K4 5 over 750
 clear
@@ -130,6 +133,7 @@ case synth-station-survives-a-lost-link
 covers bt@tap-/-hold
 in M A
 tap BT
+wait 40
 tap PARA
 down U13
 mc off
@@ -151,6 +155,7 @@ case para-held-from-dub-and-back
 covers k1-k8@para:m
 in M
 tap BT
+wait 40
 down PARA
 given hold
 turn K4 3 over 450

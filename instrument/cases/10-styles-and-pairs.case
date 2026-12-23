@@ -1,0 +1,214 @@
+case a-bass-dips-with-each-kick
+covers k8@knob-bank low-c..a@patch
+in S
+given beat
+given bass-on-the-kick
+each L1 L2 L3
+down PATCH
+given hold
+tap EACH
+up PATCH
+fader F3 200
+fader F3 0
+wait 1000
+listen dips 2000
+dips sound
+down KB
+given hold
+dial K8 0
+up KB
+wait 1500
+listen flat 2000
+dips quieter than flat by 1
+light KB on
+end
+
+case clean-keeps-the-style-s-pump
+covers k8@knob-bank knob-bank@tap
+in S
+given beat
+given bass-on-the-kick
+light KB off
+fader F3 200
+fader F3 0
+listen style 2000
+down KB
+given hold
+dial K8 0
+up KB
+wait 1500
+listen flat 2000
+style quieter than flat by 1
+tap KB
+wait 1500
+light KB off
+listen clean 2000
+clean same as style
+
+case nothing-dips-without-a-kick-until-pump-goes-beyond
+covers k8@knob-bank
+in S
+tap PATCH
+wait 40
+tap PATCH
+wait 40
+tap PATCH
+wait 40
+down U13
+wait 1500
+listen plain 2000
+down KB
+given hold
+dial K8 100
+up KB
+wait 500
+listen pumped 2000
+pumped repeats every 500
+pumped moves more than plain
+up U13
+
+case rumble-sits-on-the-kick
+covers k3@fader-bank-+-kick:s
+in S
+listen with 800
+during with tap L1
+with sound
+down FB
+given hold
+tap L4
+knob K3 named TIME
+tap L1
+knob K3 named RUMBLE
+dial K3 0
+up FB
+wait 500
+listen without 800
+during without tap L1
+with louder than without by 3 from 250
+wait 500
+tap FX
+wait 500
+listen cleaned 800
+during cleaned tap L1
+cleaned same as without
+
+case psydub-is-one-press
+covers low-c..a@patch
+in S
+listen techno 600
+during techno tap L1
+down PATCH
+given hold
+tap L6
+up PATCH
+wait 100
+screen has "FLUID"
+listen psydub 600
+during psydub tap L1
+psydub differs from techno
+
+case arp-twice-latches
+covers arp@twice
+in S
+tap ARP
+wait 100
+tap ARP
+screen has "LATCHED"
+wait 300
+light ARP on
+tap U1 300
+wait 1000
+listen going 1000
+going sound
+light ARP blinking
+wait 800
+tap ARP
+wait 500
+light ARP off
+listen ended 500
+ended silent
+
+case repeat-twice-latches
+covers note-repeat@twice
+in S
+tap REP
+wait 100
+tap REP
+screen has "LATCHED"
+tap L7 300
+wait 1000
+listen going 1000
+going sound
+light REP blinking
+wait 800
+tap REP
+wait 500
+light REP off
+listen ended 500
+ended silent
+
+case scale-twice-is-the-next-scale
+covers scale@twice low-octave,-k7@scale
+in S
+listen root 300
+during root tap U1 200
+tap SCALE
+wait 100
+tap SCALE
+wait 100
+light SCALE on
+screen has "PHRYGIAN"
+listen second 300
+during second tap U3 200
+second pitch 1 of root
+down SCALE
+given hold
+turn K7 1 over 60
+knob K7 shows "DORIAN"
+up SCALE
+wait 300
+listen third 300
+during third tap U3 200
+third pitch 2 of root
+tap SCALE
+wait 300
+light SCALE off
+
+case two-slow-taps-are-on-and-off
+covers arp@tap note-repeat@tap scale@tap
+in S
+tap ARP
+wait 500
+light ARP on
+wait 100
+tap ARP
+wait 300
+light ARP off
+tap REP
+wait 500
+light REP on
+wait 100
+tap REP
+wait 300
+light REP off
+tap SCALE
+wait 500
+light SCALE on
+wait 100
+tap SCALE
+wait 300
+light SCALE off
+
+case two-overlapping-buttons-are-two-taps
+covers patch@tap arp@tap
+in S
+down PATCH
+wait 60
+down ARP
+wait 20
+up PATCH
+wait 40
+up ARP
+wait 300
+light ARP on
+screen has "LEAD"

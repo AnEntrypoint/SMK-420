@@ -1,8 +1,8 @@
 # Test cases for the control map
 
-Every row of the table in `/data/workspace/hyperagent/specs/smk37-quality-of-life.md`, section 11, as something a machine can play and check.
+Every row of `map.tsv` as something a machine can play and check. `map.tsv` is the only copy of the exact table: one row a line, nine columns with tabs between (control, hold, side, job, range, curve, default, light, screen); hold is `tap`, `twice` or the button held. The site and the cases read it; why a row is as it is stands in `/data/workspace/hyperagent/specs/smk37-quality-of-life.md`.
 `check.py <this folder>` reads all cases and fails on a line it does not know, a row without a case, or a case for a row that is gone.
-`rows.txt` is made from the table: control, then @hold, then :s or :m when the row counts for one side only.
+`rows.txt` holds the rows' names: control, then @hold, then :s or :m when the row counts for one side only. After a change of the table: `check.py . --rows` writes it; `check.py` fails while the two differ.
 
 ## Reading a case
 
@@ -10,6 +10,7 @@ Every row of the table in `/data/workspace/hyperagent/specs/smk37-quality-of-lif
 - `in`: S the SMK alone, K a KO on the jack, M an MC-420 linked, A both. S>M: the link comes during the case. The case runs once for each.
 - Lines are played in order. Time passes only in `wait`, `beats`, `tap` (60 ms down unless a number follows), `listen`, `dial`, `turn`, `fader`.
 - PAD1 to PAD16. L1 to L12 the lowest keys, U1 to U25 the others. KB FB are KNOB and FADER BANK, UNDO is <, OUT is >, REP is NOTE REPEAT.
+- Between two presses of buttons stand at least 40 ms, or the keyboard sees one long press. After a `light` line stands a wait before the next press, or the press is judged with it.
 - `given NAME` plays the block of that name from `given.case`. `repeat N` and `each A B` run to `end`; EACH is the one of the round.
 - `turn K4 -20 over 200`: clicks and time. `dial K4 -30`: turns until that value is shown, fails after 10 s. Faders 0 to 1023.
   `dial` takes less than a bar at 120, so over running loops it only sets and nothing repeats.
@@ -51,4 +52,4 @@ Names are those of `instrument/controls/map.h` and the words of `instrument/scre
 
 ## State
 
-2026-12-23: every row covered. No case has been played on a firmware with our controls yet.
+2026-12-23: every row covered. A quarter was played on 51359387805, the first package with our controls; that one never renewed `shown`. All of it follows on the first package that does.

@@ -27,3 +27,23 @@ wait 3000
 
 given hold
 wait 400
+
+given bass-on-the-kick
+tap PAD2
+wait 440
+repeat 3
+tap U1 200
+wait 300
+end
+tap PAD2
+wait 440
+
+given bass-alone
+tap PAD1
+wait 440
+repeat 4
+tap U1 200
+wait 300
+end
+tap PAD1
+wait 440

@@ -2,6 +2,7 @@ case latched-beat-and-a-throw
 covers note-repeat@tap k1-k3-k6@note-repeat low-white-keys@fx
 in S
 tap REP
+wait 40
 down REP
 given hold
 dial K1 100
@@ -39,6 +40,7 @@ case runaway-echo-with-its-time
 covers k2@fx k3:s low-white-keys@fx
 in S
 tap PATCH
+wait 40
 down FX
 wait 100
 down L3
@@ -107,12 +109,15 @@ covers arp@tap chord@tap patch@tap
 in S
 tap ARP
 light ARP on
+wait 100
 down ARP
 given hold
 knob K3 shows "ROLL"
 up ARP
+wait 40
 tap PATCH
 light ARP faint
+wait 100
 tap CHORD
 light CHORD on
 repeat 3
@@ -126,6 +131,7 @@ case ko-drums-under-the-mc-synth
 covers >@tap-/-hold bt@tap-/-hold
 in A
 tap BT
+wait 40
 tap OUT
 light BT blue
 light OUT on
@@ -214,11 +220,13 @@ jack starts 0
 tap U1 200
 tap L1
 tap ARP
+wait 40
 tap REP
 down L1
 wait 2000
 up L1
 tap REP
+wait 40
 tap ARP
 tap PLAY
 wait 2500
@@ -250,10 +258,12 @@ tap PAD1
 tap UNDO
 tap PAD2 1200
 tap UNDO
+wait 40
 down GLOBE
 wait 400
 tap L12 1800
 up GLOBE
+wait 40
 tap UNDO
 wait 2500
 jack starts 0

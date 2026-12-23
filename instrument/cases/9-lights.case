@@ -111,6 +111,7 @@ end
 tap PAD3
 wait 440
 light PAD3 green
+wait 100
 down FB
 wait 100
 light PAD1 white

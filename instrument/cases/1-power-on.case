@@ -7,7 +7,8 @@ light PAD2..PAD16 dark
 listen before 500
 before silent
 usb silent
-jack silent
+jack starts 0
+jack notes none
 writes none
 
 case first-key-sounds-in-two-seconds
@@ -57,6 +58,7 @@ in S K
 knob K4 named FILTER
 knob K4 is 0
 tap OCT+
+wait 40
 tap OCT+
 down U1
 wait 300

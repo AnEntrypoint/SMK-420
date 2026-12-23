@@ -104,6 +104,7 @@ light PAD1 red-faint
 listen gone 1000
 gone silent
 light UNDO faint
+wait 100
 tap UNDO
 wait 100
 light PAD1 green
@@ -166,11 +167,13 @@ in S K
 given beat
 given bass
 light PLAY on
+wait 100
 tap PLAY
 wait 1500
 listen stopped 1000
 stopped silent
 light PLAY faint
+wait 100
 tap PLAY
 wait 60
 listen again 2000
@@ -214,6 +217,7 @@ given beat
 tap REC
 wait 100
 light PAD2 red-blink
+wait 60
 tap REC
 wait 200
 light PAD2 green
@@ -248,12 +252,22 @@ case fader-does-not-repeat
 covers f1 f2 f3
 in S
 given beat
+given bass
 fader F2 900
 fader F2 300
 fader F2 700
 knob F2 is moving
 wait 5000
 knob F2 is still
+listen one 2000
+wait 2000
+listen two 2000
+two sound
+one same as two
+fader F2 0
+wait 300
+listen low 2000
+low quieter than two by 6
 
 case loops-of-any-length-stay-together
 covers pad,-recording
@@ -275,6 +289,7 @@ in S K
 given beat
 given bass
 tap PATCH
+wait 40
 down FB
 tap PAD2
 light PAD2 blue

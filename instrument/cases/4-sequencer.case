@@ -135,12 +135,14 @@ wait 400
 tap PAD1
 up SEQ
 light PAD1 green-yellow-blink
+wait 100
 down SEQ
 wait 400
 tap PAD1
 up SEQ
 wait 2200
 light PAD1 green
+wait 100
 tap SEQ
 light SEQ on
 wait 2200
@@ -189,6 +191,7 @@ case arp-knobs-and-latch
 covers k1-k8@arp arp@tap
 in S
 tap PATCH
+wait 40
 down ARP
 given hold
 knob K1 named LATCH
@@ -251,6 +254,7 @@ case repeat-at-a-fixed-rate
 covers k1-k3-k6@note-repeat
 in S
 tap REP
+wait 40
 down REP
 given hold
 knob K3 shows "NATURAL"
@@ -283,7 +287,9 @@ case chord-from-one-key
 covers chord@tap low-octave,-k3-k7-k8@chord
 in S K
 tap PATCH
+wait 40
 tap PATCH
+wait 40
 tap CHORD
 light CHORD on
 down U13
@@ -391,6 +397,7 @@ light PAD1 green
 tap L12 1800
 light PAD1 red-faint
 up GLOBE
+wait 40
 tap UNDO
 light PAD1 green
 

@@ -1,6 +1,11 @@
 import re, sys, pathlib
 
 here = pathlib.Path(sys.argv[1])
+table = [line.split('\t') for line in (here / 'map.tsv').read_text().splitlines()]
+assert table[0] == 'control hold side job range curve default light screen'.split() and all(len(row) == 9 and row[0] and row[2] in ('S', 'M', 'both') and row[3] for row in table[1:]), 'map.tsv: nine columns, a side and a job in every row'
+named = lambda text: text.lower().replace(' / ', '-/-').replace(' ', '-')
+names = [named(c) + (hold and '@' + named(hold)) + {'S': ':s', 'M': ':m', 'both': ''}[side] for c, hold, side, *_ in table[1:]]
+if '--rows' in sys.argv: (here / 'rows.txt').write_text('\n'.join(names) + '\n')
 rows = set((here / 'rows.txt').read_text().split())
 PAD = r'(PAD\d+(\.\.PAD\d+)?)'
 KEY = r'([LU]\d+)'
@@ -61,6 +66,7 @@ for path in sorted(here.glob('*.case')):
             if word[0] == 'during' and word[1] not in windows: bad.append(where + ' no such window')
             if m := re.search(r' (?:than|as|from|of) ([a-z][a-z0-9]*)( |$)', line):
                 if word[0] in windows and m[1] not in windows | {'key', 'drum'}: bad.append(where + ' no such window')
+bad += [f'map.tsv has twice: {r}' for r in sorted({r for r in names if names.count(r) > 1})] + [f'rows.txt is not map.tsv: {r}' for r in sorted(rows ^ set(names))]
 bad += [f'no such row: {r}' for r in sorted(covered - rows)] + [f'no case for row: {r}' for r in sorted(rows - covered)] + [f'no such given: {g}' for g in sorted(used - given)]
 ready = here / 'ready.txt'
 bad += [f'ready.txt: no such case: {r}' for r in (ready.read_text().split() if ready.exists() else []) if r not in seen]

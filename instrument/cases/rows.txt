@@ -16,6 +16,7 @@ f2
 f3
 f4
 k1-k2-k4-k8@fader-bank-+-drum-key:s
+k3@fader-bank-+-kick:s
 f3-f4@fader-bank-+-drum-key:s
 pad,-empty
 pad,-recording
@@ -79,7 +80,7 @@ k5@fx
 k6@fx:s
 k6@fx:m
 k7@fx
-k8@fx
+k8@fx:s
 low-white-keys@fx
 low-black-keys@fx
 seq@tap
@@ -94,10 +95,13 @@ k6@seq
 k7@seq
 k8@seq
 arp@tap
+arp@twice
 k1-k8@arp
 note-repeat@tap
+note-repeat@twice
 k1-k3-k6@note-repeat
 scale@tap
+scale@twice
 low-octave,-k7@scale
 chord@tap
 low-octave,-k3-k7-k8@chord

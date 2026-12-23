@@ -108,6 +108,7 @@ down OCT+
 wait 1200
 up OCT+
 up OCT-
+wait 40
 tap OCT+
 wait 30
 power off-on
@@ -196,13 +197,16 @@ screen has "120"
 case knob-touched-by-a-sleeve
 covers k4:s
 in S
-given beat
+given bass-alone
+listen open 2000
 dial K4 -30
 knob K4 is moving
 wait 2500
 turn K4 1 over 60
 wait 2500
 knob K4 is still
+listen shut 2000
+shut darker than open
 
 case wrong-side-visit-ends-notes
 covers bt@tap-/-hold

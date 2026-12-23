@@ -12,7 +12,8 @@ listen thrown 2500
 during thrown tap L3
 up L1
 thrown louder than dry by 6 from 600
-listen after 1500
+wait 6000
+listen after 2000
 during after tap L3
 after same as dry
 
@@ -72,7 +73,7 @@ listen loop 2000
 loop onsets 4 every 500
 
 case fx-knobs-and-clean
-covers k1@fx k2@fx k3@fx k4@fx k5@fx k6@fx:s k7@fx k8@fx fx@tap
+covers k1@fx k2@fx k3@fx k4@fx k5@fx k6@fx:s k7@fx k8@fx:s fx@tap
 in S
 down FX
 given hold
@@ -163,6 +164,7 @@ given beat
 down KB
 turn K4 60 over 3000
 up KB
+wait 40
 tap KB
 wait 8000
 light KB off
@@ -204,6 +206,7 @@ case fader-bank-tap-gives-all-keys
 covers fader-bank@tap
 in S K
 light FB on
+wait 100
 tap FB
 light FB off
 listen note 400
@@ -220,6 +223,7 @@ covers pad-or-drum-key@fader-bank
 in S
 given beat
 light PAD1 green
+wait 100
 down FB
 tap PAD5
 up FB
@@ -287,14 +291,14 @@ given beat
 given bass
 down PATCH
 wait 400
-tap L6
+tap L7
 up PATCH
 dial K4 -80
 tap PAD1
 wait 500
 down PATCH
 wait 400
-tap L6
+tap L7
 up PATCH
 wait 700
 light PAD1 green
@@ -345,6 +349,7 @@ case para-inside-the-sound
 covers para@tap:s k1@para:s k2@para:s k3@para:s k4@para:s k5@para:s k6@para:s k7@para:s k8@para:s f1-f4@para low-octave@para
 in S
 tap PATCH
+wait 40
 down PARA
 given hold
 knob K1 named WIDTH
@@ -374,6 +379,7 @@ case motion-target
 covers low-octave@para k2@para:s
 in S
 tap PATCH
+wait 40
 down PARA
 wait 400
 tap L6
@@ -412,6 +418,7 @@ case envelope-under-the-faders
 covers f1-f4@para
 in S
 tap PATCH
+wait 40
 down PARA
 given hold
 fader F1 500
