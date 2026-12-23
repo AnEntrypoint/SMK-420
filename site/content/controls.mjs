@@ -86,17 +86,17 @@ export const JOB_SAYS = {
 export const JOB_LATER = { SCATTER: 'The scattering itself. Turning it only brings in CLOUD, if that is at zero.' };
 
 export const LOW_SAYS = {
-  PATCH: { says: 'Empty place: a press stores the sound, the effects and which loops play. Full place: a short press brings it back, held for a second it is emptied. From switch-on, the first places hold {kits}. The places are kept over switch-off only as part of a stored set.', later: [10, 11] },
+  PATCH: { says: 'Empty place: a press stores the sound, the effects and which loops play. Full place: a short press brings it back, held for a second it is emptied. From switch-on, the first places hold {kits}. The places are kept over switch-off only as part of a stored set. A# makes a drum from the sound in hand: hold A# and play a note, let go of A#, then press a drum key. Hold &lt; and press that drum key: the old drum is back. B puts a phrase on the keys: hold B, play up to 64 notes, let go. Each key then plays the phrase from its own note, with that sound, as long as the key is down. Hold B again and play nothing: the keys are single notes again.' },
   PARA: { says: 'White keys choose what the movement changes: FILTER, SHAPE, PITCH, LEVEL, PAN, BITE, WIDTH. Black keys choose its wave: SINE, SAW, SAW UP, SQUARE, RANDOM.' },
   FX: { says: 'Each lasts as long as the key is down. C throws the sound in hand to the reverb, D to the delay. E freezes the reverb. F cuts the bass, G sweeps the bass and the middle away, A cuts in sixteenths, B stops like a tape. The black keys repeat what was just played: a beat, a half, a quarter, an eighth, a sixteenth.' },
   SCALE: { says: 'The root note.' },
   CHORD: { says: 'The chord that one key plays.' },
-  GLOBE: { says: 'C starts all loops from the top on the next beat. C# lets a loop end on any beat instead of 1, 2, 4, 8 beats. D is silence while the key is down, echoes ring on. D# steps through the gates: off, half beat, eighth, duck, swell. E is half speed and F double speed while the key is down. A loads what is stored in the place chosen with K8. B, held for 1.6 seconds, clears all loops; &lt; brings them back.', later: [6, 7, 8, 10], empty: [9] },
+  GLOBE: { says: 'C starts all loops from the top on the next beat. C# lets a loop end on any beat instead of 1, 2, 4, 8 beats. D is silence while the key is down, echoes ring on. D# steps through the gates: off, half beat, eighth, duck, swell. E is half speed and F double speed while the key is down. While G is down, the keys above the drums move the notes of all loops up: at octave 0 the first one not at all, each next key by a semitone. Drums do not move. Let go of G: the loops are back. A loads what is stored in the place chosen with K8. B, held for 1.6 seconds, clears all loops; &lt; brings them back.', later: [6, 8, 10], empty: [9] },
   'FADER BANK': { says: 'Picks a drum. K1, K2 and K4 to K8 then change this drum alone, K3 is the rumble of the kick, FADER3 is the drum\'s level and FADER4 its length.' },
 };
 export const LOW_PLAIN = {
-  PATCH: ['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8', 'A9', 'A10', 'record a drum', 'record a phrase'],
-  GLOBE: ['from the top', 'any length', 'silence', 'gates', 'half speed', 'double speed', 'resample', 'live input', 'input 1', 'load', 'input 2', 'clear all'],
+  PATCH: ['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8', 'A9', 'A10', 'sound to drum', 'record a phrase'],
+  GLOBE: ['from the top', 'any length', 'silence', 'gates', 'half speed', 'double speed', 'resample', 'move loops', 'input 1', 'load', 'input 2', 'clear all'],
 };
 
 export const CONTROLS = [
