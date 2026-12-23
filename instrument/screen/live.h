@@ -19,20 +19,20 @@ static char scr_sign_of(const loops_t *l, const loop_t *p)
     static const char SIGN[DRUM_PART + 1] = {'B', 'L', 'S', 'P', 'D'};
     uint16_t notes[DRUM_PART + 1] = {0};
     uint32_t most = DRUM_PART;
-    if (p->chain == NO_CHAIN || !l->chain[p->chain].count) return 0;
-    for (uint32_t i = l->chain[p->chain].head; i != NO_NOTE; i = l->note[i].next) if (l->note[i].part <= DRUM_PART) notes[l->note[i].part]++;
+    if (p->chain >= CHAIN_COUNT || !l->chain[p->chain].count) return 0;
+    for (uint32_t i = l->chain[p->chain].head, left = NOTE_COUNT; i < NOTE_COUNT && left; i = l->note[i].next, left--) if (l->note[i].part <= DRUM_PART) notes[l->note[i].part]++;
     for (uint32_t part = 0; part < DRUM_PART; part++) if (notes[part] && (most == DRUM_PART || notes[part] > notes[most])) most = part;
     return SIGN[most];
 }
 
 static uint32_t scr_shape_of(const loops_t *l, const loop_t *p)
 {
-    return (((uint32_t)p->chain * 31u + l->step) * 31u + p->content) * 31u + p->copied + p->room * 7u + (uint32_t)(p->speed + 8) * 13u + (p->chain == NO_CHAIN ? 0u : l->chain[p->chain].count * 131u) + 1u;
+    return (((uint32_t)p->chain * 31u + l->step) * 31u + p->content) * 31u + p->copied + p->room * 7u + (uint32_t)(p->speed + 8) * 13u + (p->chain >= CHAIN_COUNT ? 0u : l->chain[p->chain].count * 131u) + 1u;
 }
 
 static void scr_live_loop(screen_live_t *s, const loops_t *l, uint32_t pad, uint32_t now, uint32_t volume, scr_loop_t *to)
 {
-    const loop_t *p = &l->loop[pad];
+    const loop_t was = l->loop[pad], *p = &was;
     uint32_t shape = scr_shape_of(l, p);
     if (shape != s->shape[pad]) { s->shape[pad] = shape; to->sign = scr_sign_of(l, p); scr_outline_loop(s->outline[pad], l, pad); }
     int full = loop_full(p), takes = p->state == LOOP_RECORDING || p->state == LOOP_WAITING || l->take == pad;

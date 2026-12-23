@@ -35,9 +35,9 @@ static void scr_strip_note(scr_strip_t *s, const note_t *n, uint32_t at, const s
 
 static uint32_t scr_strip_loop(scr_strip_t *s, const loops_t *l, uint32_t pad, uint32_t now)
 {
-    const loop_t *p = &l->loop[pad];
+    const loop_t seen = l->loop[pad], *p = &seen;
     int takes = p->state == LOOP_RECORDING;
-    if (p->state == LOOP_EMPTY || p->chain == NO_CHAIN) { s->count = 0; s->key = 0; s->revision++; return 0; }
+    if (p->state == LOOP_EMPTY || p->chain >= CHAIN_COUNT || (!takes && !p->content)) { s->count = 0; s->key = 0; s->revision++; return 0; }
     uint32_t inside = takes ? now - p->origin : loop_position(p, now) % loop_period(p), whole = SCR_STRIP_TICKS;
     if (takes) while (whole > 4u * TICKS_A_BEAT && inside < whole / 2u) whole /= 2u;
     else if (loop_period(p) < whole) whole = loop_period(p);
@@ -46,14 +46,14 @@ static uint32_t scr_strip_loop(scr_strip_t *s, const loops_t *l, uint32_t pad, u
     if (key == s->key && (!takes || now - s->made < TICKS_A_STEP)) return at;
     scr_window_t in = {page, whole, 127, 0, 0};
     uint32_t copies = takes ? 1u : loop_copies(p);
-    for (uint32_t i = l->chain[p->chain].head; i != NO_NOTE; i = l->note[i].next) {
+    for (uint32_t i = l->chain[p->chain].head, left = NOTE_COUNT; i < NOTE_COUNT && left; i = l->note[i].next, left--) {
         const note_t *n = &l->note[i];
         if (n->part == DRUM_PART) { in.drums |= (uint16_t)(1u << n->note % 12u); continue; }
         if (n->note < in.low) in.low = n->note;
         if (n->note > in.high) in.high = n->note;
     }
     s->count = 0;
-    for (uint32_t i = l->chain[p->chain].head; i != NO_NOTE; i = l->note[i].next) {
+    for (uint32_t i = l->chain[p->chain].head, left = NOTE_COUNT; i < NOTE_COUNT && left; i = l->note[i].next, left--) {
         const note_t *n = &l->note[i];
         if (!takes && n->at >= p->content) continue;
         for (uint32_t copy = 0; copy < copies; copy++) {

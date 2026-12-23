@@ -14,6 +14,7 @@ enum { SCR_TO_SMK, SCR_TO_MC420, SCR_TO_KO };
 enum { SCR_NOBODY = 255, SCR_LOW_KEY = CONTROL_COUNT, SCR_BEAT = 64, SCR_BAR = 4 * SCR_BEAT, SCR_MARKS = 96 };
 enum { SCR_STORE_CLOSED, SCR_STORE_OPENING, SCR_STORE_EMPTY_PLACE, SCR_STORE_REPLACES, SCR_STORE_PLAYS, SCR_STORE_WRITES, SCR_STORE_DONE, SCR_STORE_FAILED };
 
+enum { SCR_MODE_GATE, SCR_MODE_LENGTHS, SCR_MODE_IN1, SCR_MODE_IN2, SCR_MODES };
 typedef struct { uint32_t start; uint16_t length; uint8_t state, coming, level, loud; char sign; } scr_loop_t;
 typedef struct { uint8_t x, w, y, h; } scr_mark_t;
 typedef struct { uint32_t key, made; uint16_t revision; uint8_t count, bars, state; scr_mark_t mark[SCR_MARKS]; } scr_strip_t;
@@ -24,7 +25,7 @@ typedef struct {
     scr_loop_t loop[16];
     const scr_strip_t *strip;
     const char *given[CONTROL_COUNT], *sound, *family, *flags, *state, *chosen, *notice, *notice_small, *notice_value;
-    const char *store_what, *store_where, *store_now[3], *store_there[3];
+    const char *store_what, *store_where, *store_now[3], *store_there[3], *modes[SCR_MODES];
     uint16_t tempo, choices, filled, moves, missing, take_length;
     uint8_t loud[3], strip_at, runs, link, side, keys_to, low_to, take, picked, next_free, page, held, touched, erases, progress, store, station, alarm, limits, bars_at, bars_of;
 } screen_view_t;
@@ -516,6 +517,29 @@ static void scr_describe_panel(const screen_view_t *v, scr_cell_t *c)
     scr_say_taken(v, c->text, sizeof c->text);
 }
 
+static const uint8_t SCR_MODE_KEY[SCR_MODES] = {3, 1, 8, 10};
+static const char SCR_MODE_RESTS[SCR_MODES][8] = {"OFF", "POWERS", "PLAIN", "PLAIN"};
+
+static const char *scr_mode_on(const screen_view_t *v, uint32_t mode)
+{
+    const char *now = v->modes[mode], *rests = SCR_MODE_RESTS[mode];
+    if (!now) return 0;
+    for (uint32_t i = 0; now[i] == rests[i]; i++) if (!now[i]) return 0;
+    return now;
+}
+
+static void scr_describe_mode(const screen_view_t *v, uint32_t key, scr_cell_t *c)
+{
+    for (uint32_t mode = 0; mode < SCR_MODES; mode++) {
+        const char *on = SCR_MODE_KEY[mode] == key ? scr_mode_on(v, mode) : 0;
+        if (!on) continue;
+        c->lit = 1;
+        if (mode > SCR_MODE_LENGTHS) continue;
+        c->text[0] = 0;
+        scr_say(c->text, 4, on);
+    }
+}
+
 static void scr_describe_choice(const screen_view_t *v, uint32_t key, scr_cell_t *c)
 {
     static const uint8_t FROM[12] = {0, 0, 35, 51, 69, 103, 103, 137, 153, 171, 187, 205}, UNTIL[12] = {35, 51, 69, 103, 103, 137, 153, 171, 187, 205, 240, 240};
@@ -525,9 +549,10 @@ static void scr_describe_choice(const screen_view_t *v, uint32_t key, scr_cell_t
     c->inset = (uint8_t)(LEFT[key] - FROM[key]);
     c->key = 33;
     c->lit = v->choices >> key & 1u;
+    scr_say(c->text, sizeof c->text, SCR_PAGE[v->page].low[key]);
+    if (v->page == PAGE_GLOBE) scr_describe_mode(v, key, c);
     c->paper = c->lit ? scr_side_ink(v) : bare ? SCR_GROUND : black ? SCR_SHADE : SCR_RGB(205, 200, 214);
     c->ink = bare && !c->lit ? SCR_FAINT : c->lit || !black ? SCR_GROUND : SCR_INK;
-    scr_say(c->text, sizeof c->text, SCR_PAGE[v->page].low[key]);
 }
 
 static void scr_describe_fader(const screen_view_t *v, uint32_t fader, scr_cell_t *c)
@@ -591,7 +616,7 @@ static void scr_describe(const screen_view_t *v, uint32_t cell, scr_cell_t *c)
 #include "draw.h"
 
 typedef uint32_t __attribute__((may_alias)) scr_word_t;
-static uint32_t scr_mixed(uint32_t sum, const void *from, uint32_t words)
+static uint32_t scr_summed(uint32_t sum, const void *from, uint32_t words)
 {
     for (const scr_word_t *word = from; words--; word++) { sum = (sum ^ *word) * 16777619u; sum ^= sum >> 15; }
     return sum;
@@ -599,7 +624,7 @@ static uint32_t scr_mixed(uint32_t sum, const void *from, uint32_t words)
 
 static uint32_t scr_print(const scr_cell_t *c)
 {
-    uint32_t sum = scr_mixed(2166136261u, c, sizeof *c / 4u);
+    uint32_t sum = scr_summed(2166136261u, c, sizeof *c / 4u);
     return sum ? sum : 1u;
 }
 
@@ -613,10 +638,11 @@ static uint32_t scr_seen(const screen_view_t *v)
 {
     uint32_t beat = v->beat, blink = v->runs ? 0u : v->now_ms >> 8 & 1u;
     const char *const words[] = {v->sound, v->family, v->flags, v->state, v->chosen, v->notice, v->notice_small, v->notice_value, v->store_what, v->store_where};
-    uint32_t sum = scr_mixed(beat * 2u + blink, v->value, (uint32_t)(sizeof *v - __builtin_offsetof(screen_view_t, value)) / 4u);
-    if (v->strip) sum = scr_mixed(sum, v->strip, __builtin_offsetof(scr_strip_t, mark) / 4u);
+    uint32_t sum = scr_summed(beat * 2u + blink, v->value, (uint32_t)(sizeof *v - __builtin_offsetof(screen_view_t, value)) / 4u);
+    if (v->strip) sum = scr_summed(sum, v->strip, __builtin_offsetof(scr_strip_t, mark) / 4u);
     for (uint32_t i = 0; i < CONTROL_COUNT; i++) if (v->given[i]) sum = scr_mixed_text(sum, v->given[i]);
     for (uint32_t i = 0; i < sizeof words / sizeof words[0]; i++) if (words[i]) sum = scr_mixed_text(sum, words[i]);
+    for (uint32_t i = 0; i < SCR_MODES && v->held; i++) sum = scr_mixed_text(sum, v->modes[i]);
     for (uint32_t i = 0; i < 3u && v->store; i++) sum = scr_mixed_text(scr_mixed_text(sum, v->store_now[i]), v->store_there[i]);
     return sum;
 }

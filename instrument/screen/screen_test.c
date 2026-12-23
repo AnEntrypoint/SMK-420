@@ -173,7 +173,7 @@ static void pictures(void)
     v = holding(base, PAGE_LOOPS, F1); v.value[8] = 9000; v.loop[1].level = 60; picture("18-levels", &v);
     v = holding(base, PAGE_SEQ, K1); v.value[0] = 3300; picture("19-smk-loops", &v);
     v = holding(base, PAGE_CHORD, SCR_LOW_KEY + 11); v.choices = 1 << 11; v.chosen = "DUB MINOR"; picture("20-CHORD", &v);
-    v = holding(base, PAGE_GLOBE, K3); v.value[2] = 6881; v.base[2] = 6553; v.given[2] = 0; picture("21-tempo", &v);
+    v = holding(base, PAGE_GLOBE, K3); v.modes[SCR_MODE_GATE] = "1/8"; v.modes[SCR_MODE_LENGTHS] = "POWERS"; v.modes[SCR_MODE_IN1] = "FX"; v.modes[SCR_MODE_IN2] = "PLAIN"; v.value[2] = 6881; v.base[2] = 6553; v.given[2] = 0; picture("21-tempo", &v);
     v = holding(base, PAGE_REPEAT, SCR_NOBODY); v.state = "NATURAL"; v.strip = &drums; picture("22-REPEAT", &v);
     v = base; v.erases = 4; v.progress = 62; picture("23-erasing", &v);
     v = base; v.notice = "UNDO"; v.notice_small = "2 BARS BASS"; v.notice_value = "LOOP 2"; picture("24-what-came-back", &v);
@@ -452,8 +452,15 @@ static void words(void)
     static screen_shown_t shown;
     v.value[K2] = VALUE_TOP;
     screen_shown(&v, &shown);
-    if (sizeof shown != 648 || shown.dial[K2].tenths != 1100 || strcmp(shown.dial[K2].name, "FEEDBACK") || strcmp(shown.dial[K2].text, "110") || strcmp(shown.choice[4], "FRZ") || strcmp(shown.line[2], "110"))
+    if (sizeof shown != 696 || shown.dial[K2].tenths != 1100 || strcmp(shown.dial[K2].name, "FEEDBACK") || strcmp(shown.dial[K2].text, "110") || strcmp(shown.choice[4], "FRZ") || strcmp(shown.line[2], "110"))
         { printf("shown is wrong: %zu bytes, %d, %s, %s, %s, %s\n", sizeof shown, shown.dial[K2].tenths, shown.dial[K2].name, shown.dial[K2].text, shown.choice[4], shown.line[2]); failures++; }
+    v = holding(playing(), PAGE_GLOBE, SCR_NOBODY);
+    v.modes[SCR_MODE_GATE] = "1/2 BEAT";
+    v.modes[SCR_MODE_LENGTHS] = "ANY BEAT";
+    v.modes[SCR_MODE_IN1] = "PLAIN";
+    v.modes[SCR_MODE_IN2] = "FX";
+    screen_shown(&v, &shown);
+    if (strcmp(shown.mode[0], "1/2 BEAT") || strcmp(shown.mode[1], "ANY BEAT") || strcmp(shown.mode[2], "PLAIN") || strcmp(shown.mode[3], "FX")) { printf("the modes are shown wrong\n"); failures++; }
 }
 
 int main(int count, char **arguments)

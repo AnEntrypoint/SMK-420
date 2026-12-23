@@ -4,7 +4,7 @@
 #include "screen.h"
 
 typedef struct { char name[12], text[12]; int16_t tenths; } scr_dial_t;
-typedef struct { char line[6][32]; scr_dial_t dial[CONTROL_COUNT]; char choice[12][12]; } screen_shown_t;
+typedef struct { char line[6][32]; scr_dial_t dial[CONTROL_COUNT]; char choice[12][12], mode[SCR_MODES][12]; } screen_shown_t;
 
 static int32_t scr_tenths(uint32_t shows, uint32_t places, int32_t value)
 {
@@ -53,4 +53,5 @@ static void screen_shown(const screen_view_t *v, screen_shown_t *shown)
     }
     int offers = scr_low(v) == SCR_LOW_KEYS;
     for (uint32_t i = 0; i < 12u; i++) { shown->choice[i][0] = 0; if (offers) scr_say(shown->choice[i], 12, SCR_PAGE[v->page].low[i]); }
+    for (uint32_t i = 0; i < SCR_MODES; i++) { shown->mode[i][0] = 0; if (offers && v->page == PAGE_GLOBE) scr_say(shown->mode[i], 12, v->modes[i]); }
 }
