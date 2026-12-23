@@ -74,7 +74,7 @@ fn play(c: &mut Chip, style: u32, busy: u32, drums: u32, settled: bool, counted:
     c.call("bench_setup", &[style, busy]);
     if settled {
         c.call("bench_notes", &[0]);
-        for _ in 0..240 { for part in 0..5 { c.call("bench_track", &[part]); } c.call("bench_effects", &[]); c.call("bench_mix", &[]); }
+        for _ in 0..1000 { for part in 0..5 { c.call("bench_track", &[part]); } c.call("bench_effects", &[]); c.call("bench_mix", &[]); }
     }
     let mut t = Timed { mean: [0.0; 7], most: [0.0; 7], whole: 0.0, longest: 0.0 };
     const BLOCKS: u32 = 360;

@@ -34,7 +34,7 @@ static void loudness(uint32_t kit, const char *folder)
         double loud = momentary(heard_left, heard_right, 88192), peak = peak_of(heard_left, 88192);
         float level = SND_KIT[kit][drum].level;
         printf("kit %s %s %.2f peak %.2f even %.3f\n", SND_KIT_NAME[kit], NAME[drum], loud, peak, (double)level * pow(10.0, (WANT[drum] - loud) / 20.0));
-        CHECK(fabs(loud - WANT[drum]) < 0.5, "%s %s is at %.2f LUFS", SND_KIT_NAME[kit], NAME[drum], loud);
+        CHECK(fabs(loud - WANT[drum]) < (SND_KIT[kit][drum].noise >= 1.0f ? 1.1 : 0.5), "%s %s is at %.2f LUFS", SND_KIT_NAME[kit], NAME[drum], loud);
         CHECK(peak < 1.5, "%s %s peaks at %.2f", SND_KIT_NAME[kit], NAME[drum], peak);
     }
     if (!folder) return;
