@@ -1,0 +1,96 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 lanmower */
+#pragma once
+#include <stdint.h>
+#include <string.h>
+
+enum { POINTS_A_BEAT = 16, POINTS_A_BAR = 64, LINE_BARS = 16, LINE_COUNT = 64, LINE_CHUNKS = 112, NO_CHUNK = 255, TOUCH_POINTS = POINTS_A_BEAT / 2 };
+
+typedef struct { uint64_t recorded; uint8_t value[POINTS_A_BAR]; } chunk_t;
+typedef struct { uint8_t key, touched, bars, chunk[LINE_BARS]; uint16_t moved, still; int32_t live, last; } line_t;
+typedef struct { line_t line[LINE_COUNT]; chunk_t chunk[LINE_CHUNKS]; uint8_t taken[LINE_CHUNKS]; uint8_t used; } lines_t;
+
+static void lines_start(lines_t *l) { memset(l, 0, sizeof *l); }
+
+static line_t *lines_find(lines_t *l, uint32_t key)
+{
+    for (uint32_t i = 0; i < LINE_COUNT; i++) if (l->line[i].bars && l->line[i].key == key) return &l->line[i];
+    return 0;
+}
+
+static void lines_empty(lines_t *l, line_t *e)
+{
+    for (uint32_t b = 0; b < LINE_BARS; b++) if (e->bars && e->chunk[b] != NO_CHUNK) { l->taken[e->chunk[b]] = 0; l->used--; }
+    memset(e->chunk, NO_CHUNK, sizeof e->chunk);
+}
+
+static void lines_free(lines_t *l, uint32_t key)
+{
+    line_t *e = lines_find(l, key);
+    if (!e) return;
+    lines_empty(l, e);
+    e->bars = 0;
+}
+
+static int lines_touch(lines_t *l, uint32_t key, int32_t value, uint32_t bars)
+{
+    line_t *e = lines_find(l, key);
+    if (!e) {
+        for (uint32_t i = 0; i < LINE_COUNT && !e; i++) if (!l->line[i].bars) e = &l->line[i];
+        if (!e) return 0;
+        *e = (line_t){.key = (uint8_t)key};
+    }
+    if (!e->touched) {
+        lines_empty(l, e);
+        e->bars = (uint8_t)(bars ? bars : 1u);
+        e->moved = 0;
+    }
+    e->touched = 1;
+    e->still = 0;
+    e->live = e->last = value;
+    return 1;
+}
+
+static void lines_let_go(lines_t *l, uint32_t key)
+{
+    line_t *e = lines_find(l, key);
+    if (e) e->touched = 0;
+}
+
+static void lines_record(lines_t *l, line_t *e, uint32_t point)
+{
+    if (e->moved >= e->bars * POINTS_A_BAR && e->bars < LINE_BARS) e->bars = (uint8_t)(e->bars < 2u ? 2u : e->bars * 2u);
+    uint32_t at = point % (e->bars * POINTS_A_BAR), bar = at / POINTS_A_BAR;
+    if (e->chunk[bar] == NO_CHUNK) {
+        uint32_t c = 0;
+        while (c < LINE_CHUNKS && l->taken[c]) c++;
+        if (c == LINE_CHUNKS) return;
+        l->taken[c] = 1;
+        l->used++;
+        l->chunk[c].recorded = 0;
+        e->chunk[bar] = (uint8_t)c;
+    }
+    chunk_t *c = &l->chunk[e->chunk[bar]];
+    c->value[at % POINTS_A_BAR] = (uint8_t)(e->live >> 6);
+    c->recorded |= 1ull << (at % POINTS_A_BAR);
+    if (e->moved < 0xFFFFu) e->moved++;
+}
+
+static int lines_point(lines_t *l, uint32_t index, uint32_t point, int32_t *value)
+{
+    line_t *e = &l->line[index];
+    if (!e->bars) return 0;
+    if (e->touched) {
+        lines_record(l, e, point);
+        if (++e->still >= TOUCH_POINTS) e->touched = 0;
+        *value = e->live;
+        return 1;
+    }
+    uint32_t at = point % (e->bars * POINTS_A_BAR), bar = at / POINTS_A_BAR, place = at % POINTS_A_BAR;
+    if (e->chunk[bar] != NO_CHUNK && l->chunk[e->chunk[bar]].recorded >> place & 1u) {
+        uint32_t fine = l->chunk[e->chunk[bar]].value[place];
+        e->last = (int32_t)(fine << 6 | fine >> 2);
+    }
+    *value = e->last;
+    return 1;
+}
