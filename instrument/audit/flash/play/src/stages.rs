@@ -89,7 +89,7 @@ pub fn stages(f: &Files, r: &mut Report) {
         else { r.expect(&format!("K16 stuck {stage}: the place is reached and download mode opens without a cut of power: {}", told(&alone)), alone.reached && alone.download.is_some()); }
         if !has_door || name == "door_held" { continue; }
         let held = starts(f, &[(at, patch)], Press::FromPowerOn, 6_000);
-        r.expect(&format!("K17 stuck {stage}, both buttons held from power-on: {}", told(&held)), held.resets == 0 && held.download.is_some_and(|ms| AFTER_POWER.contains(&ms)));
+        r.expect(&format!("K17 stuck {stage}, both buttons held from power-on: {}", told(&held)), held.resets == 1 && held.download.is_some_and(|ms| AFTER_POWER.contains(&ms)));
         let later = starts(f, &[(at, patch)], Press::After(3_000), 30_000);
         println!("  stuck {stage}, both held only after 3 s: {}", told(&later));
     }

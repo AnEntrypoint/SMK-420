@@ -313,6 +313,16 @@ static void wear(void)
     for (uint32_t n = 0; n < 1000; n++) { instrument.now.level[0] = (uint8_t)(n % 128u); stores(HOLDS_SOUND, 1u + n % PLACE_LAST); expect(instrument.store.state == STORE_DONE, "S4", "stored"); }
     all = counts("1,000 stores through all six places, everything full", &least, &most);
     expect(all == 1000u && most <= 2u * (all / PLACE_SECTORS) + 2u, "S4", "a full keyboard wears a sector more than twice the mean");
+    for (uint32_t n = 0; n < 60; n++) {
+        uint32_t place = 1u + n % PLACE_LAST;
+        seen_t was = seen();
+        instrument.now.value[instrument.now.sound][J_FILTER] = (int16_t)(100u + n);
+        stores(HOLDS_SOUND, place);
+        seen_t is = seen();
+        for (uint32_t p = 0; p < PLACES; p++) expect(same_kept(&was.place[p], &is.place[p]) == (p != place), "S16", p == place ? "the place stored is not the new one" : "a store took something else away");
+    }
+    result("S16", "a store on a full keyboard leaves the seven others", wrong);
+    wrong = bad;
     counts_from();
     for (uint32_t n = 0; n < 1000; n++) { instrument.now.level[0] = (uint8_t)(n % 128u); stores(HOLDS_SOUND, 1); }
     all = counts("1,000 stores of one place, the seven others full and left alone", &least, &most);

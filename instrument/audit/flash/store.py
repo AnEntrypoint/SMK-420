@@ -18,7 +18,7 @@ BREAKS = [
     ("STORE erases without its own range", "S7", [("smk", "store_may && FL_IN(sector, SECTOR_BYTES, FL_GAP_LO, FL_GAP_HI)", "store_may")]),
     ("STORE writes without its own range", "S7", [("smk", "store_may && FL_IN(to, n, FL_GAP_LO, FL_GAP_HI)", "store_may")]),
     ("the first free sector instead of the next one", "S4", [("places", "(p->last + s) % PLACE_SECTORS", "s % PLACE_SECTORS")]),
-    ("the old copy's sectors count as free", "S1", [("places", "if (!(taken >> at & 1u)) sector[frees++]", "if (taken | 1u) sector[frees++]")]),
+    ("the old copy's sectors count as free", "S16", [("places", "if (!(taken >> at & 1u)) sector[frees++]", "if (taken | 1u) sector[frees++]")]),
     ("a set with a part missing is taken", "S1", [("places", "parts == (1u << head[s].parts) - 1u", "parts")]),
     ("STORE fills the last sectors too", "S13", [("places", "w->frees - parts + old < spare", "0")]),
     ("what was written is not compared", "other net", [("places", "if (back[b] != ((const uint8_t *)from)[at + b]) return 0;", ";")]),
