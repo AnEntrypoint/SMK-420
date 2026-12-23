@@ -28,3 +28,9 @@ play.h|beat_test.c|every <= PLAY_STEP ? a->swing * every / PLAY_STEP : 0|every <
 play.h|beat_test.c|every <= PLAY_STEP ? r->swing * every / PLAY_STEP : 0|every <= PLAY_STEP ? r->swing : 0
 memory.h|beat_test.c|if (rest >= by)|if (rest > by)
 instrument.h|instrument_test.c|if (!i->out.runs && !i->out.linked && !i->beat.follows) i->loops.top = i->top_at;|i->loops.top = i->top_at;
+values.h|instrument_test.c|int32_t base = STYLE_START[set_style(s)].duck,|int32_t base = 0,
+values.h|instrument_test.c|if (drum == SND_KICK) snd_rig_shared(r, SND_SHARED_RUMBLE|if (0) snd_rig_shared(r, SND_SHARED_RUMBLE
+values.h|instrument_test.c|(control == RUMBLE_KNOB && is_kick(drum)); }|control == RUMBLE_KNOB; }
+instrument.h|instrument_test.c|    snd_rig_tempo(i->rig, beat_seconds(i));\n    rig_duck(i->rig, &i->now);|    snd_rig_tempo(i->rig, beat_seconds(i));
+instrument.h|instrument_test.c|    tempo_apply(i);\n    rig_drum(i->rig, &i->now, SND_KICK, RUMBLE_KNOB);|    tempo_apply(i);
+instrument.h|instrument_test.c|for (uint32_t s = 0; s < STYLES; s++) set_make(|for (uint32_t s = 0; s < STYLES - 1u; s++) set_make(

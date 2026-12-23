@@ -153,10 +153,10 @@ static void holds(void)
 {
     fresh();
     press(PATCH); wait(400);
-    instrument_key(&in, LOW_F, 100); wait(20); instrument_key(&in, LOW_F, 0); let(PATCH);
-    EXPECT("A6 keeps the moment", in.moment[5].used == 1);
+    instrument_key(&in, LOW_FS, 100); wait(20); instrument_key(&in, LOW_FS, 0); let(PATCH);
+    EXPECT("A7 keeps the moment", in.moment[6].used == 1);
     turn_knob(K6, 8000, 100);
-    press(PATCH); wait(400); key(LOW_F, 60); let(PATCH);
+    press(PATCH); wait(400); key(LOW_FS, 60); let(PATCH);
     EXPECT("and gives it back", in.now.value[SOUND_BASS][J_DRIVE] == 0);
     tap(PATCH);
     EXPECT("a tap with a key chooses nothing", in.now.sound == SOUND_LEAD);
@@ -235,6 +235,51 @@ static void keys_and_holds_end(void)
     EXPECT("until SEQ is let go", in.loops.take == NO_PAD && in.loops.chain[in.loops.loop[0].chain].count == 5);
 }
 
+static int near(float a, float b) { return a - b < 0.002f && b - a < 0.002f; }
+static float ducks(uint32_t style) { return (float)STYLE_START[style].duck / (float)VALUE_TOP; }
+static float rumbles(uint32_t style) { float part = (float)STYLE_START[style].rumble / (float)VALUE_TOP; return part * part; }
+
+static void styles_pump(void)
+{
+    fresh();
+    EXPECT("techno pumps and rumbles from the first loop", near(rig.duck.depth, ducks(SND_TECHNO)) && near(rig.drums.rumble.amount, rumbles(SND_TECHNO)) && rig.duck.depth > 0.5f && rig.drums.rumble.amount > 0.1f);
+    for (uint32_t style = 0; style < STYLES; style++) {
+        press(PATCH); wait(400); key(style, 60); let(PATCH); wait(300);
+        EXPECT("every style is one press", job_place(J_KIT, in.now.value[0][J_KIT]) == style && job_place(J_SOUND, in.now.value[SOUND_BASS][J_SOUND]) == style);
+        EXPECT("with its own pumping", near(rig.duck.depth, ducks(style)));
+        EXPECT("and its own rumble", near(rig.drums.rumble.amount, rumbles(style)));
+    }
+    press(PATCH); turn_knob(K8, -16383, 100); let(PATCH); wait(20);
+    EXPECT("the kit alone brings them too", near(rig.duck.depth, ducks(SND_TECHNO)) && near(rig.drums.rumble.amount, rumbles(SND_TECHNO)));
+    float length = rig.duck.length;
+    tempo_set(&in, 60000);
+    EXPECT("its length follows the tempo", rig.duck.length > 1.9f * length && rig.duck.length < 2.1f * length);
+    press(KNOB_BANK); turn_knob(K8, 16383, 200); let(KNOB_BANK);
+    EXPECT("PUMP goes all the way", rig.duck.depth > 0.99f);
+    tap(KNOB_BANK); wait(1300);
+    EXPECT("clean goes back to the style", near(rig.duck.depth, ducks(SND_TECHNO)));
+    fresh();
+    press(FADER_BANK); wait(400); key(SND_KICK_SHORT, 60);
+    turn_knob(RUMBLE_KNOB, -16383, 200);
+    let(FADER_BANK);
+    EXPECT("the kick's own knob takes the rumble away", rig.drums.rumble.amount == 0.0f);
+    press(FADER_BANK); wait(400); key(SND_CLAP, 60);
+    int32_t time = in.now.value[0][J_TIME];
+    turn_knob(RUMBLE_KNOB, 16383, 200);
+    let(FADER_BANK);
+    EXPECT("another drum has none", rig.drums.rumble.amount == 0.0f && in.now.value[0][J_TIME] != time);
+}
+
+static void every_job_has_a_place(void)
+{
+    for (uint32_t job = 1; job < J_COUNT; job++) {
+        uint32_t places = 0;
+        for (uint32_t page = 0; page < PAGE_COUNT; page++) for (uint32_t side = 0; side < 2; side++) for (uint32_t c = 0; c < CONTROL_COUNT; c++) places += MAP[page][side][c] == job;
+        if (!places) printf("no place for %s\n", JOB[job].name);
+        EXPECT("every job is on the panel", places);
+    }
+}
+
 static uint32_t chance_seed = 1;
 static uint32_t chance(uint32_t below) { chance_seed = chance_seed * 1664525u + 1013904223u; return (chance_seed >> 8) % below; }
 
@@ -281,6 +326,8 @@ int main(int count, char **words)
     holds();
     to_the_top();
     keys_and_holds_end();
+    styles_pump();
+    every_job_has_a_place();
     for (uint32_t seed = 1; seed <= 6 && bad < 20; seed++) { uint32_t was = bad; random_player(seed * 7919u, minutes); if (bad != was) printf("seed %u\n", seed); }
     printf("instrument: %u checks, %u wrong\n", checks, bad);
     return bad != 0;

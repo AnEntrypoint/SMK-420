@@ -31,6 +31,11 @@ static const uint8_t DRUM_CONTROL[CONTROL_COUNT] = {
     [K1] = SND_DRUM_REVERB, [K2] = SND_DRUM_DELAY, [K3] = SND_DRUM_CONTROLS, [K4] = SND_DRUM_COLOUR, [K5] = SND_DRUM_RING, [K6] = SND_DRUM_DRIVE,
     [K7] = SND_DRUM_TUNE, [K8] = SND_DRUM_SHAPE, [F1] = SND_DRUM_CONTROLS, [F2] = SND_DRUM_CONTROLS, [F3] = SND_DRUM_LEVEL, [F4] = SND_DRUM_DECAY,
 };
+enum { RUMBLE_KNOB = K3 };
+static const struct { int16_t duck, duck_length, rumble; } STYLE_START[STYLES] = {
+    [SND_TECHNO] = {11500, 8192, 8500}, [SND_PSYTRANCE] = {2500, 4000, 0}, [SND_DUB] = {8500, 8192, 5000},
+    [SND_BROKEN] = {9000, 8192, 0}, [SND_PERCUSSIVE] = {10000, 8192, 0}, [SND_PSYDUB] = {6500, 8192, 3500},
+};
 static const uint8_t INSIDE[] = {J_WIDTH, J_MOTION, J_SPEED, J_ENVELOPE, J_BITE, J_SUB_NOISE, J_INTERVAL, J_GLIDE, J_ATTACK, J_DECAY, J_SUSTAIN, J_RELEASE};
 static const uint8_t BIG[] = {J_CLOUD, J_ROLL, J_RATE, J_ALL_FILTER, J_NOISE, J_SCATTER, J_SHIMMER, J_GATE_PUMP};
 static const uint8_t EFFECTS[] = {J_REVERB, J_DELAY, J_PHASER, J_CRUSH};
@@ -104,8 +109,13 @@ static void set_inside(set_t *s, uint32_t sound)
     s->wave[sound] = SND_WAVES;
 }
 
-static int32_t drum_base(uint32_t drum, uint32_t control)
+static uint32_t set_style(const set_t *s) { return job_place(J_KIT, s->value[0][J_KIT]); }
+static int is_kick(uint32_t drum) { return drum == SND_KICK || drum == SND_KICK_SHORT; }
+static int drum_turns(uint32_t drum, uint32_t control) { return DRUM_CONTROL[control] < SND_DRUM_CONTROLS || (control == RUMBLE_KNOB && is_kick(drum)); }
+
+static int32_t drum_base(const set_t *s, uint32_t drum, uint32_t control)
 {
+    if (control == RUMBLE_KNOB && is_kick(drum)) return STYLE_START[set_style(s)].rumble;
     if (control == K1) return drum == SND_CLAP ? 6345 : drum == SND_LOW_PERC || drum == SND_HIGH_PERC ? 7327 : 0;
     if (control == K6) return drum == SND_KICK ? 2458 : 0;
     if (control == K2 || control == K5) return 0;
@@ -124,7 +134,7 @@ static void set_make(set_t *s, uint32_t style)
     s->value[SOUND_BASS][J_ARP_RATE] = 0;
     s->value[SOUND_BASS][J_ARP_OCTAVES] = 0;
     s->value[0][J_KIT] = (int16_t)place_value(J_KIT, style);
-    for (uint32_t d = 0; d < KIT_DRUMS; d++) for (uint32_t c = 0; c < CONTROL_COUNT; c++) s->drum[d][c] = (int16_t)drum_base(d, c);
+    for (uint32_t d = 0; d < KIT_DRUMS; d++) for (uint32_t c = 0; c < CONTROL_COUNT; c++) s->drum[d][c] = (int16_t)drum_base(s, d, c);
     memset(s->level, 96, sizeof s->level);
     s->playing = 0xFFFF;
     s->used = 1;
@@ -143,6 +153,13 @@ static void rig_pulse(snd_rig_t *r, const set_t *s)
     snd_rig_shared(r, SND_SHARED_GATE_PUMP, mode ? GATE_MODE[mode].value : s->value[0][J_GATE_PUMP]);
 }
 
+static void rig_duck(snd_rig_t *r, const set_t *s)
+{
+    int32_t base = STYLE_START[set_style(s)].duck, pump = s->value[0][J_GATE_PUMP] - VALUE_MIDDLE;
+    snd_rig_shared(r, SND_SHARED_DUCK, pump > 0 ? base + (VALUE_TOP - base) * pump / (VALUE_TOP - VALUE_MIDDLE) : base);
+    snd_rig_shared(r, SND_SHARED_DUCK_LENGTH, STYLE_START[set_style(s)].duck_length);
+}
+
 static float gain_of(int32_t value) { float part = snd_part_of(value); return part * part * 1.7777778f; }
 
 static void rig_apply(snd_rig_t *r, const set_t *s, uint32_t sound, uint32_t job, float beat_seconds)
@@ -153,11 +170,11 @@ static void rig_apply(snd_rig_t *r, const set_t *s, uint32_t sound, uint32_t job
     switch (job) {
     case J_TIME: snd_rig_shared(r, SND_SHARED_TIME, (int32_t)job_place(job, value)); return;
     case J_MOD_RATE: snd_rig_shared(r, SND_SHARED_MOD_RATE, (int32_t)job_place(job, value)); return;
-    case J_RATE: case J_GATE_PUMP: rig_pulse(r, s); return;
+    case J_RATE: case J_GATE_PUMP: rig_pulse(r, s); rig_duck(r, s); return;
     case J_KEYS: for (uint32_t k = 0; k < SND_KINDS; k++) snd_part_level(&r->part[k], SND_LIVE, gain_of(value)); return;
     case J_LOOPS: for (uint32_t k = 0; k < SND_KINDS; k++) snd_part_level(&r->part[k], SND_LOOPS, gain_of(value)); return;
     case J_DRUMS: snd_rig_set(r, SND_TRACK_DRUMS, SND_TRACK_LEVEL, value); return;
-    case J_KIT: snd_rig_kit(r, job_place(job, value)); return;
+    case J_KIT: snd_rig_kit(r, job_place(job, value)); rig_duck(r, s); return;
     case J_SPEED: if (sound < SOUND_DRUMS) snd_part_speed(&r->part[sound], 1.0f / (SPEED_BEATS[job_place(job, value)] * beat_seconds)); return;
     case J_PITCH:
         if (sound < SOUND_DRUMS) snd_part_pitch(&r->part[sound], (float)pitch_steps(s, job_place(job, value)));
@@ -169,6 +186,7 @@ static void rig_apply(snd_rig_t *r, const set_t *s, uint32_t sound, uint32_t job
 
 static void rig_drum(snd_rig_t *r, const set_t *s, uint32_t drum, uint32_t control)
 {
+    if (control == RUMBLE_KNOB) { if (drum == SND_KICK) snd_rig_shared(r, SND_SHARED_RUMBLE, s->drum[SND_KICK][RUMBLE_KNOB]); return; }
     if (DRUM_CONTROL[control] < SND_DRUM_CONTROLS) snd_drum_set(&r->drums, drum, DRUM_CONTROL[control], s->drum[drum][control]);
 }
 

@@ -47,7 +47,7 @@ static const char *scr_given_at(screen_live_t *s, const what_t *w, int32_t value
 
 static int32_t scr_base_at(const instrument_t *i, const what_t *w, uint32_t control)
 {
-    if (w->kind == WHAT_DRUM) return drum_base(w->drum, control);
+    if (w->kind == WHAT_DRUM) return drum_base(&i->now, w->drum, control);
     if (w->kind == WHAT_LEVEL) return 96 * VALUE_TOP / 128;
     return w->kind == WHAT_LOOP ? job_base(w->job) : set_base(&i->now, w->sound, w->job);
 }

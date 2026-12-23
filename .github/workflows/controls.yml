@@ -18,4 +18,5 @@ jobs:
               echo "$test"; time timeout 400 "$RUNNER_TEMP/test" || failed=1
           done
           exit ${failed:-0}
+      - run: python3 instrument/controls/reach.py
       - run: python3 instrument/controls/breaks.py instrument/controls

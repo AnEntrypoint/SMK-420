@@ -1,0 +1,3 @@
+SND_SHARED_KICK_DUCKS|always on: both kicks duck, set once in snd_rig_start
+SND_SHARED_FREEZE|set by snd_rig_throw, the freeze under FX and E
+SND_RATE_OF_MOTION|SPEED sets it in beats through snd_part_speed
