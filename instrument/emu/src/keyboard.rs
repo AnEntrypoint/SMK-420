@@ -131,7 +131,19 @@ impl Keyboard {
         (r[6..8] == [0x41, 0x54] && r[0..2] != [0, 0]).then(|| u32::from_le_bytes(r[72..76].try_into().unwrap()) as usize)
     }
 
+    pub fn asks_who(&mut self) -> Vec<String> {
+        self.forget();
+        self.send(&updater_message(0x11, &[]));
+        self.wait(300);
+        self.heard.iter().filter(|h| h.bytes[0] == 0xF0).map(|h| String::from_utf8_lossy(&unprotocol(&h.bytes)).replace(|c: char| !c.is_ascii_graphic(), "")).collect()
+    }
+
     pub fn serve_update(&mut self, package: &[u8], seconds: u64) -> Result<usize, String> {
+        self.serve_update_seen(package, seconds, &mut |_| {})
+    }
+
+    pub fn serve_update_seen(&mut self, package: &[u8], seconds: u64, seen: &mut dyn FnMut(&[u8])) -> Result<usize, String> {
+        let mut revision = self.m.soc.flash.revision;
         self.wait(1500);
         self.forget();
         self.send(&updater_message(0x11, &[]));
@@ -143,6 +155,10 @@ impl Keyboard {
         let (mut reads, mut done) = (0, false);
         for _ in 0..seconds * 1000 {
             self.wait(1);
+            if self.m.soc.flash.revision != revision {
+                revision = self.m.soc.flash.revision;
+                seen(&self.m.soc.flash.mem);
+            }
             if let Some(at) = self.update_record() { return Ok(at); }
             for h in std::mem::take(&mut self.heard) {
                 if h.bytes[0] != 0xF0 || h.bytes.len() < 12 { continue; }

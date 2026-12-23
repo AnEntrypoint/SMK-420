@@ -5,9 +5,11 @@ use smk37::Report;
 const NAMES: [&str; 8] = ["lead", "stab", "pad", "bass", "drums", "waiting", "mix", "whole"];
 const CHORDS: [&[u8]; 5] = [&[36, 43], &[60, 67], &[60, 63, 67, 70], &[48, 55, 60, 63, 67], &[36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47]];
 
+const NORMAL: [&[u8]; 5] = [&[36], &[], &[60, 63, 67], &[], &[36, 42, 46]];
+
 struct Run { blocks: u32, most: Vec<f64>, mean: Vec<f64>, starved: u64, late: u32, loudest: u32 }
 
-fn play(package: &[u8], folder: &str, pictures: &str, drums: usize, shift: u64) -> Run {
+fn play(package: &[u8], folder: &str, pictures: &str, notes_of: [&[u8]; 5], drums: usize, shift: u64) -> Run {
     let cost = symbol(folder, "instrument_cost").expect("instrument_cost");
     let sound = symbol(folder, "smk_sound").expect("smk_sound");
     let mut k = Keyboard::on(package, "fit", pictures, true, None);
@@ -19,7 +21,7 @@ fn play(package: &[u8], folder: &str, pictures: &str, drums: usize, shift: u64) 
     let late = k.word(sound + 4);
     k.forget();
     for beat in 0..16 {
-        for (part, notes) in CHORDS.iter().enumerate() {
+        for (part, notes) in notes_of.iter().enumerate() {
             let notes = if part == 4 { &notes[..drums] } else { notes };
             for &note in notes.iter() {
                 if part < 4 { k.send(&[0x80 | part as u8, note, 0]); }
@@ -39,15 +41,18 @@ fn main() {
     let a: Vec<String> = std::env::args().collect();
     let package = std::fs::read(&a[1]).expect("package");
     let mut r = Report::default();
+    let half = std::env::var("HALF_FRAMES").ok().and_then(|v| v.parse::<u32>().ok()).unwrap_or(32);
+    println!("  halves of {half} frames");
     let runs: Vec<(usize, u64, Run)> = std::thread::scope(|s| {
-        let all: Vec<_> = [(4usize, 0u64), (12, 0), (12, 3)].iter().map(|&(drums, shift)| { let (p, a) = (&package, &a); s.spawn(move || (drums, shift, play(p, &a[3], &a[2], drums, shift))) }).collect();
+        let all: Vec<_> = [(0usize, 0u64), (4, 0), (12, 0), (12, 3)].iter().map(|&(drums, shift)| { let (p, a) = (&package, &a); s.spawn(move || (drums, shift, play(p, &a[3], &a[2], if drums == 0 { NORMAL } else { CHORDS }, if drums == 0 { 3 } else { drums }, shift))) }).collect();
         all.into_iter().map(|t| t.join().unwrap()).collect()
     });
     for (drums, shift, run) in &runs {
-        println!("  13 notes and {drums} drums at once, begun {shift} ms later: {} blocks of 725 us, starved {}, late {}, peak {}", run.blocks, run.starved, run.late, run.loudest);
+        let set = if *drums == 0 { "a normal set: bass, one stab, kick and two hats, delay and reverb".to_string() } else { format!("13 notes and {drums} drums at once") };
+        println!("  {set}, begun {shift} ms later: {} blocks of 725 us, starved {}, late {}, peak {}", run.blocks, run.starved, run.late, run.loudest);
         for i in 0..8 { println!("    {:8} mean {:6.1} us, most {:6.1} us", NAMES[i], run.mean[i], run.most[i]); }
-        r.expect(&format!("{drums} drums: no block missed"), run.blocks > 3000 && run.starved == 0 && run.late == 0);
-        r.expect(&format!("{drums} drums: the longest block under 60 %"), run.most[7] < 0.6 * 725.6);
+        r.expect(&format!("{set}: no block missed"), run.blocks > 3000 && run.starved == 0 && run.late == 0);
+        r.expect(&format!("{set}: the longest block under 60 %"), run.most[7] < 0.6 * 725.6);
     }
     std::process::exit((r.failed > 0) as i32);
 }

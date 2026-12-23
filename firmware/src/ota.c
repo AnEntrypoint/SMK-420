@@ -336,6 +336,8 @@ static int ota_board_check(const uint8_t *hdr, uint32_t fl_off, uint32_t fl_len,
 }
 #endif
 
+static uint32_t ota_staging;
+
 static int ota_stage(void)                       /* steps 1..6; 0 = host said success */
 {
     uint8_t *hdr = OTA_SCRATCH, *b = hdr + 0x400, *mine = b + 512;
@@ -388,6 +390,7 @@ static int ota_stage(void)                       /* steps 1..6; 0 = host said su
     if (ota_read(ota_off, b, 512))
         return -6;
     c = ota_rd16(b + 2);                                    /* outer dcrc of the body */
+    ota_staging = 1;
     for (i = 0; i < OTA_AREA_LEN; i += 0x1000u)
         if (ota_erase(OTA_AREA + i))
             return -8;
@@ -448,13 +451,12 @@ static int ota_session(void)
     uint8_t back[OTA_PARM_N];
     uint32_t i;
     int rc;
+    ota_staging = 0;
     ota_deadline = ota_now_ms() + 120000u;          /* step 1 normally takes ~5 s; a stalled host gives up after 2 min */
     rc = ota_stage();
     if (rc) {
-#if BOARD_SMK37
-        if (rc > OTA_E_FL_LEN || rc < OTA_E_USR)   /* (refused by the board check: nothing to erase) */
-#endif
-        ota_unstage();
+        if (ota_staging)
+            ota_unstage();
         ota_show(9, rc);
         return rc;
     }
