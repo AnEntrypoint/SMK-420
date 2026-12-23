@@ -41,9 +41,29 @@ def measured():
     return ran.stdout + ran.stderr
 
 
+def build():
+    built = subprocess.run(["bash", "instrument/ci/build.sh", str(work / "broken")], cwd=root, capture_output=True, text=True)
+    said = built.stdout + built.stderr
+    if built.returncode:
+        return False, said
+    (root / "build/symbols.txt").write_text((work / "broken/symbols.txt").read_text())
+    said = subprocess.run([sys.executable, str(here / "image.py"), "build"], cwd=root, capture_output=True, text=True).stdout
+    return True, "\n".join(l for l in said.splitlines() if l.startswith("FAULT"))
+
+
+def figure(says, said):
+    found = re.search(says, said)
+    return float(found[1]) if found else None
+
+
+whole = None
 for case in json.loads((here / "breaks.json").read_text()):
     if case["tool"] != tool and (case["tool"], tool) != ("measure", "image"):
         continue
+    if "rise" in case and whole is None:
+        done, whole = build()
+        whole = measured() if done else whole
+        print("== unbroken", *(l.strip() for l in whole.splitlines() if re.search(r"rror|^  (ok|FAIL)", l)), sep="\n", flush=True)
     kept, placed = {}, True
     for name, old, new in case["edits"]:
         path = root / name
@@ -55,14 +75,9 @@ for case in json.loads((here / "breaks.json").read_text()):
         path.write_text(text.replace(old, new, 1))
     if placed:
         if tool == "image":
-            built = subprocess.run(["bash", "instrument/ci/build.sh", str(work / "broken")], cwd=root, capture_output=True, text=True)
-            said = built.stdout + built.stderr
-            if not built.returncode:
-                (root / "build/symbols.txt").write_text((work / "broken/symbols.txt").read_text())
-                said = subprocess.run([sys.executable, str(here / "image.py"), "build"], cwd=root, capture_output=True, text=True).stdout
-                said = "\n".join(l for l in said.splitlines() if l.startswith("FAULT"))
-                if case["tool"] == "measure":
-                    said = measured()
+            done, said = build()
+            if done and case["tool"] == "measure":
+                said = measured()
         else:
             said = subprocess.run(["bash", str(here / "lint.sh"), str(root), str(work / "lint")], cwd=root, capture_output=True, text=True).stdout
             said = under(case["by"], said) if "by" in case else said
@@ -70,6 +85,10 @@ for case in json.loads((here / "breaks.json").read_text()):
     for path, text in kept.items():
         path.write_text(text)
     red = placed and re.search(case["says"], said)
+    if red and "rise" in case:
+        before, after = figure(case["says"].replace("FAIL ", ""), whole), figure(case["says"], said)
+        print(f"{case['what']}: {before} us unbroken, {after} us broken", flush=True)
+        red = before is not None and after - before >= case["rise"]
     missed += not red
     print("caught" if red else "NOT CAUGHT" if placed else "NO PLACE", "|", case["what"], "|", (next((l for l in said.splitlines() if re.search(case["says"], l)), "") if red else " / ".join([l for l in said.splitlines() if re.search(r"rror|FAULT stack|refused|FAIL", l)][-4:] or said.splitlines()[-2:]) if placed else "")[:700], flush=True)
 sys.exit(missed > 0)

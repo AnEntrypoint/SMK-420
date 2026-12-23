@@ -174,5 +174,31 @@
    ]
   ],
   "says": "FAIL no stretch of closed interrupts over 100 us"
+ },
+ {
+  "what": "225 us more in the sound interrupt",
+  "tool": "measure",
+  "edits": [
+   [
+    "firmware/src/smk.c",
+    "    instrument_block(out, n);\n    fm1_irq_off();\n",
+    "    instrument_block(out, n);\n    for (uint32_t since = fm1_ticks(); fm1_ticks() - since < 225u * FM1_TICKS_PER_US;) ;\n    fm1_irq_off();\n"
+   ]
+  ],
+  "says": "FAIL sound interrupt without foreign ones, at most 362 us a block: ([0-9.]+)",
+  "rise": 180
+ },
+ {
+  "what": "225 us more on the second core",
+  "tool": "measure",
+  "edits": [
+   [
+    "firmware/src/instrument.c",
+    "    (void)context;\n    jobs_run(far_jobs);\n",
+    "    (void)context;\n    jobs_run(far_jobs);\n    for (uint32_t since = fm1_ticks(); fm1_ticks() - since < 225u * FM1_TICKS_PER_US;) ;\n"
+   ]
+  ],
+  "says": "FAIL second core busy, at most 362 us a block: ([0-9.]+)",
+  "rise": 180
  }
 ]
