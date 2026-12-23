@@ -139,7 +139,7 @@ static void knobs(void)
     tap(KNOB_BANK);
     wait(600);
     EXPECT("the drop", in.now.value[0][J_ALL_FILTER] == VALUE_MIDDLE);
-    press(SEQ); instrument_turn(&in, K7, 700); wait(10); instrument_turn(&in, K7, 700); let(SEQ);
+    press(SEQ); for (uint32_t n = 0; n < 7; n++) { instrument_turn(&in, K7, 100); wait(10); } let(SEQ);
     wait(2200);
     EXPECT("transpose in small turns", in.loops.loop[0].transpose == 2);
     press(FADER_BANK); tap_pad(0);
