@@ -271,6 +271,14 @@ static void scr_loop_row(const screen_view_t *v, uint32_t row, uint8_t *y, uint8
     *h = (uint8_t)(row ? 64u - first : first);
 }
 
+static uint16_t scr_sound_ink(char sign, int dim)
+{
+    static const uint8_t INKS[6][4] = {{'D', 255, 220, 200}, {'B', 0, 50, 255}, {'L', 255, 0, 150}, {'S', 0, 220, 255}, {'P', 120, 0, 255}, {0, 84, 164, 255}};
+    uint32_t i = 0, part = dim ? 3u : 1u;
+    while (i < 5u && INKS[i][0] != (uint8_t)sign) i++;
+    return SCR_RGB(INKS[i][1] / part, INKS[i][2] / part, INKS[i][3] / part);
+}
+
 static void scr_describe_loop(const screen_view_t *v, uint32_t pad, scr_cell_t *c)
 {
     const scr_loop_t *l = &v->loop[pad];
@@ -287,7 +295,12 @@ static void scr_describe_loop(const screen_view_t *v, uint32_t pad, scr_cell_t *
         if (state == SCR_MUTED) { uint16_t bright = c->paper; c->paper = c->ink; c->ink = bright; }
         if (state == SCR_RECORDS) { c->ink = SCR_INK; if (!changes && !scr_blink(v)) c->paper = SCR_DARK_RED; }
     } else if (l->state == SCR_EMPTY && v->next_free == pad) { c->paper = SCR_DEEP_RED; c->more[0] = 1; }
-    if (l->state != SCR_EMPTY) c->text[0] = l->sign;
+    if (l->state == SCR_EMPTY) return;
+    c->text[0] = l->sign;
+    if (!v->held || (v->page != PAGE_LOOPS && v->page != PAGE_SEQ) || l->state == SCR_RECORDS || v->erases == pad) return;
+    int dim = l->state == SCR_MUTED || (v->page == PAGE_LOOPS && v->picked < 16u && !c->lit);
+    c->paper = scr_sound_ink(l->sign, dim);
+    c->ink = !dim && (l->sign == 'D' || l->sign == 'S') ? SCR_GROUND : SCR_INK;
 }
 
 static void scr_describe_loud(const screen_view_t *v, uint32_t pad, scr_cell_t *c)
@@ -632,6 +645,13 @@ static void scr_reshape(screen_t *s, const screen_view_t *v, uint32_t cell)
         if (s->tall == h) return;
         s->tall = h;
         for (uint32_t i = 0; i < SCR_CELL_BAR; i++) s->drawn[i] = 0;
+    } else if (cell == SCR_CELL_NAME || cell == SCR_CELL_VALUE) {
+        uint8_t edge = cell == SCR_CELL_NAME ? s->cell.w : s->cell.x;
+        if (s->focus_left == edge) return;
+        s->focus_left = edge;
+        scr_forget(s->focus, SCR_BANDS);
+        s->drawn[SCR_CELL_NAME] = s->drawn[SCR_CELL_VALUE] = 0;
+        s->next = SCR_CELL_NAME;
     } else if (cell >= SCR_CELL_LABEL && cell < SCR_CELL_ARC) {
         uint32_t row = (cell - SCR_CELL_LABEL) & 1u;
         if (s->edges[row] == s->cell.more[0]) return;
@@ -666,12 +686,6 @@ static void scr_take(screen_t *s, const screen_view_t *v, uint32_t cell)
     s->drawn[cell] = print;
     if (across || up) s->reached[cell] = (uint8_t)at;
     if (c->kind == SCR_DRAWS_NOTHING) return;
-    if (cell == SCR_CELL_VALUE && s->focus_left != c->x) {
-        scr_forget(s->focus, SCR_BANDS);
-        s->focus_left = c->x;
-        s->drawn[SCR_CELL_NAME] = 0;
-        s->next = SCR_CELL_NAME;
-    }
     s->strip = v->strip;
     s->current = (uint8_t)cell;
     s->band = 0;
