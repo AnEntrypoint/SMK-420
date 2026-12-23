@@ -112,7 +112,7 @@ static void scr_player_values(screen_live_t *s, const instrument_t *i, uint32_t 
         if (w.kind != WHAT_VALUE || !i->caught_at[w.job]) continue;
         if (w.job == J_SOUND) continue;
         uint32_t key = line_key(i, w.sound, w.job);
-        for (uint32_t n = 0; n < LINE_COUNT; n++) if (i->lines.line[n].bars && i->lines.line[n].key == key) v->moves |= (uint16_t)(1u << c);
+        for (uint32_t n = 0; n < LINE_COUNT; n++) if (line_on(&i->lines.line[n]) && i->lines.line[n].key == key) v->moves |= (uint16_t)(1u << c);
     }
     for (uint32_t c = 0; c < CONTROL_COUNT; c++) {
         what_t w = what_at(i, hold, c);
@@ -121,6 +121,7 @@ static void scr_player_values(screen_live_t *s, const instrument_t *i, uint32_t 
     uint32_t sound = i->now.sound % SOUND_COUNT;
     for (uint32_t n = 0; n < 4u; n++) v->envelope[n] = i->now.value[sound][J_ATTACK + n];
     v->cutoff = i->now.value[sound][J_FILTER];
+    v->filters = sound == SOUND_BASS ? SCR_FILTER_BASS : sound == SOUND_PAD ? SCR_FILTER_PAD : SCR_FILTER;
     v->resonance = i->now.value[sound][J_RESONANCE];
 }
 

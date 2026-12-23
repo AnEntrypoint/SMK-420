@@ -28,7 +28,7 @@ typedef struct {
     const char *given[CONTROL_COUNT], *sound, *family, *flags, *state, *chosen, *notice, *notice_small, *notice_value;
     const char *store_what, *store_where, *store_now[3], *store_there[3], *modes[SCR_MODES];
     uint16_t tempo, choices, filled, moves, missing, take_length;
-    uint8_t loud[3], strip_at, runs, link, side, keys_to, low_to, take, picked, next_free, page, held, touched, erases, progress, store, station, alarm, limits, bars_at, bars_of, picks;
+    uint8_t filters, loud[3], strip_at, runs, link, side, keys_to, low_to, take, picked, next_free, page, held, touched, erases, progress, store, station, alarm, limits, bars_at, bars_of, picks;
 } screen_view_t;
 
 enum {
@@ -155,10 +155,10 @@ static void scr_say_value(char *to, uint32_t room, uint32_t shows, uint32_t plac
         break;
     case SCR_SPEED: scr_say(to, room, SPEEDS[place > 4 ? 4 : place]); break;
     case SCR_BARS: case SCR_COUNT: scr_say_number(to, room, place + (shows == SCR_BARS)); break;
-    case SCR_FILTER:
+    case SCR_FILTER: case SCR_FILTER_BASS: case SCR_FILTER_PAD:
         if (!middle) scr_say(to, room, "OPEN");
-        else if (middle < 0) scr_say_hertz(to, room, scr_doubled(1500u, (uint32_t)(100 + middle) * 291u));
-        else scr_say_hertz(to, room, scr_doubled(200u, (uint32_t)middle * 337u));
+        else if (middle < 0) scr_say_hertz(to, room, shows == SCR_FILTER_BASS ? scr_doubled(600u, (uint32_t)(100 + middle) * 337u) : scr_doubled(1500u, (uint32_t)(100 + middle) * 283u));
+        else scr_say_hertz(to, room, scr_doubled(200u, (uint32_t)middle * (shows == SCR_FILTER_BASS ? 177u : shows == SCR_FILTER_PAD ? 285u : 337u)));
         break;
     case SCR_LOW_CUT:
         if (!percent) scr_say(to, room, "OPEN");
@@ -178,7 +178,7 @@ static void scr_say_value(char *to, uint32_t room, uint32_t shows, uint32_t plac
         scr_say(to, room, "x");
         { uint32_t tenths = scr_doubled(12500u, (uint32_t)value * 3u / 2u) / 10000u; if (tenths >= 95u) scr_say_number(to, room, (int32_t)((tenths + 5u) / 10u)); else scr_say_tenths(to, room, (int32_t)tenths); }
         break;
-    case SCR_TEMPO: scr_say_tenths(to, room, 400 + value * 2000 / VALUE_TOP); break;
+    case SCR_TEMPO: scr_say_tenths(to, room, 400 + (value * 2000 + VALUE_TOP / 2) / VALUE_TOP); break;
     case SCR_SECONDS: scr_say_milliseconds(to, room, scr_doubled(300000u, (uint32_t)value * 5u / 3u)); break;
     case SCR_ATTACK: scr_say_milliseconds(to, room, scr_doubled(1000u, (uint32_t)value * 3u)); break;
     case SCR_DECAY: scr_say_milliseconds(to, room, scr_doubled(5000u, (uint32_t)value * 11u / 4u)); break;
@@ -223,6 +223,8 @@ static int scr_of_hold(const screen_view_t *v, uint32_t control)
 }
 
 static uint32_t scr_places(uint32_t job) { return job < J_COUNT ? JOB[job].places : 0u; }
+
+static uint32_t scr_shows(const screen_view_t *v, uint32_t job) { return job == J_FILTER ? v->filters : job == J_ALL_FILTER ? (uint32_t)SCR_FILTER_PAD : SCR_JOB[job].shows; }
 
 static const char *scr_name(uint32_t job, int32_t value)
 {
@@ -393,7 +395,7 @@ static const char *scr_name_at(const screen_view_t *v, uint32_t control, int32_t
 
 static void scr_describe_touched(const screen_view_t *v, scr_cell_t *name, scr_cell_t *value)
 {
-    uint32_t control = v->touched, job = scr_job(v, control), shows = SCR_JOB[job].shows, places = scr_places(job);
+    uint32_t control = v->touched, job = scr_job(v, control), shows = scr_shows(v, job), places = scr_places(job);
     scr_say(name->text, sizeof name->text, scr_name_at(v, control, v->value[control]));
     if (v->missing >> control & 1u) { scr_say(value->text, sizeof value->text, "-"); return; }
     scr_say_value(value->text, sizeof value->text, shows, places, v->value[control], v->given[control]);

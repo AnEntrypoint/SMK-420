@@ -18,6 +18,7 @@ static void scr_far_loops(screen_far_t *s, const far_t *f, uint32_t count, uint3
     static const uint8_t STATE[8] = {SCR_EMPTY, SCR_RECORDS, SCR_RECORDS, SCR_PLAYS, SCR_MUTED};
     uint32_t turns = now_ms - s->turned_ms >= SCR_LEVEL_MS, longest = 0, longest_at = 0;
     if (turns) s->turned_ms = now_ms;
+    if (picked >= LOOP_COUNT) picked = LOOP_COUNT - 1u;
     v->take = v->next_free = SCR_NOBODY;
     v->take_length = 0;
     for (uint32_t i = 0; i < LOOP_COUNT; i++) {
@@ -31,7 +32,8 @@ static void scr_far_loops(screen_far_t *s, const far_t *f, uint32_t count, uint3
         to->level = (uint8_t)volume;
         to->sign = holds & FAR_HOLDS_DRUMS ? 'D' : holds & FAR_HOLDS_KEYS ? 'K' : holds & FAR_HOLDS_INPUT ? 'I' : 0;
         uint32_t loud = to->state == SCR_PLAYS && parts && length ? scr_level_heard(scr_far_part(f, i, parts, count - start, length), volume) : 0u;
-        if (turns) to->loud = (uint8_t)scr_level_turn(&s->levels, i, loud);
+        if (turns) (void)scr_level_turn(&s->levels, i, loud);
+        to->loud = s->levels.step[i];
         if (to->state == SCR_RECORDS && v->take == SCR_NOBODY) v->take = (uint8_t)i;
         if (to->length > longest) { longest = to->length; longest_at = (count - start) % longest; }
     }

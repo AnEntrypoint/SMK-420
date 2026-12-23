@@ -27,7 +27,7 @@ def caught(line):
     return "caught" if code else "NOT CAUGHT", source, old
 
 
-with concurrent.futures.ThreadPoolExecutor(4) as pool:
+with concurrent.futures.ThreadPoolExecutor(2) as pool:
     results = list(pool.map(caught, (here / "breaks.txt").read_text().splitlines()))
 for verdict, source, old in results:
     print(verdict, source, repr(old[:70]))

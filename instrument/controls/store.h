@@ -101,7 +101,7 @@ static void put_lines(writer_t *w, const lines_t *l)
 {
     for (uint32_t n = 0; n < LINE_COUNT; n++) {
         const line_t *e = &l->line[n];
-        if (!e->bars) continue;
+        if (!line_on(e)) continue;
         writer_byte(w, e->bars);
         writer_byte(w, e->key);
         put_two(w, (uint32_t)e->last);
@@ -368,27 +368,23 @@ static void bring_lines(instrument_t *i)
     lines_t *l = &i->lines;
     for (uint32_t left = CHUNKS_A_BLOCK; left; left--) {
         if (!b->bars) {
-            uint32_t bars = reader_byte(r), n = 0;
-            while (n < LINE_COUNT && l->line[n].bars) n++;
-            if (!bars || bars > LINE_BARS || (bars & (bars - 1u)) || n == LINE_COUNT || r->over) { b->state = BRING_NONE; return; }
+            uint32_t bars = reader_byte(r);
+            line_t *slot = lines_slot(l);
+            if (!bars || bars > LINE_BARS || (bars & (bars - 1u)) || !slot || r->over) { b->state = BRING_NONE; return; }
             uint32_t key = reader_byte(r);
             int32_t last = value_fit((int16_t)take_two(r));
             if (key >= (uint32_t)i->caught * SOUND_COUNT || lines_find(l, key)) { b->state = BRING_NONE; return; }
-            l->line[n] = (line_t){.key = (uint8_t)key, .bars = (uint8_t)bars, .moved = POINTS_A_BAR, .last = last, .live = last, .first = last};
-            memset(l->line[n].chunk, NO_CHUNK, sizeof l->line[n].chunk);
-            b->line = (uint8_t)n;
+            *slot = (line_t){.key = (uint8_t)key, .bars = (uint8_t)bars, .moved = POINTS_A_BAR, .last = last, .live = last, .first = last};
+            memset(slot->chunk, NO_CHUNK, sizeof slot->chunk);
+            b->line = (uint8_t)(slot - l->line);
             b->bars = (uint8_t)bars;
         }
         line_t *e = &l->line[b->line];
         uint32_t bar = (uint32_t)e->bars - b->bars--;
         if (!reader_byte(r)) continue;
-        uint32_t c = 0;
-        while (c < LINE_CHUNKS && l->taken[c]) c++;
-        if (c == LINE_CHUNKS) { b->state = BRING_NONE; b->bars = 0; return; }
-        l->taken[c] = 1;
-        l->used++;
+        uint32_t c = lines_chunk(l);
+        if (c == NO_CHUNK) { b->state = BRING_NONE; b->bars = 0; return; }
         e->chunk[bar] = (uint8_t)c;
-        l->chunk[c].recorded = 0;
         for (uint32_t n = 0; n < 8u; n++) l->chunk[c].recorded |= (uint64_t)reader_byte(r) << (8u * n);
         for (uint32_t n = 0; n < POINTS_A_BAR; n++) if (l->chunk[c].recorded >> n & 1u) l->chunk[c].value[n] = (uint8_t)reader_byte(r);
     }
@@ -458,7 +454,8 @@ static void bring_run(instrument_t *i)
     if (built < 0) { bring_drops(i); b->state = BRING_NONE; says(i, SAYS_FULL, NOBODY); return; }
     bring_loops_in(i);
     i->loops.any_beat = b->any_beat & 1u;
-    lines_all_off(i);
+    lines_keep(&i->lines);
+    lines_rest(&i->lines);
     if (b->holds == HOLDS_SET) {
         int16_t light = i->now.value[0][J_LIGHT], output = i->now.value[0][J_OUTPUT];
         i->was = i->now;

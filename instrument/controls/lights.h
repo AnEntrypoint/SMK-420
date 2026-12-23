@@ -114,7 +114,7 @@ static void lights_far(const instrument_t *i, uint8_t lit[BUTTON_COUNT])
     if (!i->drops) lit[KNOB_BANK] = far_open(f, KNOB_BANK) ? BRIGHT : DARK;
     if (i->loops.take == NO_PAD) { lit[REC] = records ? BRIGHT : free ? FAINT : DARK; lit[BACK] = records ? BRIGHT : f->undo ? FAINT : DARK; }
     if (sounds) lit[PLAY] = BRIGHT;
-    if (own && !i->loops.waits) lit[SEQ] = FAINT;
+    if (own && !i->loops.waits && lit[SEQ] != BRIGHT) lit[SEQ] = FAINT;
     if (!mc_side(i)) return;
     lit[PATCH] = DARK;
     lit[PARA] = f->station ? BRIGHT : DARK;

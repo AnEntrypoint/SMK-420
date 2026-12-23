@@ -279,8 +279,7 @@ static const uint8_t STR2[] = {44, 3, 'M', 0, 'e', 0, 'l', 0, 'o', 0, 'd', 0, 'e
                                'S', 0, 'M', 0, 'K', 0, '-', 0, '3', 0, '7', 0, ' ', 0, 'U', 0, 'p', 0,
                                'd', 0, 'a', 0, 't', 0, 'e', 0};
 #else
-static const uint8_t STR2[] = {30, 3, 'M', 0, 'e', 0, 'l', 0, 'o', 0, 'd', 0, 'e', 0, 'e', 0, ' ', 0,
-                               'S', 0, 'M', 0, 'K', 0, '-', 0, '3', 0, '7', 0};
+static const uint8_t STR2[] = {16, 3, 'S', 0, 'M', 0, 'K', 0, '-', 0, '4', 0, '2', 0, '0', 0};
 #endif
 #elif defined(MELODEE_LOADER)
 static const uint8_t STR2[] = {40, 3, 'M', 0, 'e', 0, 'l', 0, 'o', 0, 'd', 0, 'e', 0, 'e', 0, ' ', 0,

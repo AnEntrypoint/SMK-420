@@ -61,7 +61,8 @@ static void screen_loops(screen_live_t *s, const loops_t *l, uint32_t now, uint3
         scr_loop_t *to = &v->loop[pad];
         scr_live_loop(s, l, pad, now, volume[pad], to);
         uint32_t since = v->beat - to->start, sounds = to->state == SCR_PLAYS && !l->stopped;
-        if (turns) to->loud = (uint8_t)scr_level_turn(&s->levels, pad, sounds ? scr_level(s->outline[pad], since, to->length, volume[pad]) : 0u);
+        if (turns) (void)scr_level_turn(&s->levels, pad, sounds ? scr_level(s->outline[pad], since, to->length, volume[pad]) : 0u);
+        to->loud = s->levels.step[pad];
         if (to->state != SCR_EMPTY && to->length > longest) { longest = to->length; longest_at = since % longest; }
     }
     v->bars_of = (uint8_t)(longest > SCR_BAR ? (longest + SCR_BAR - 1u) / SCR_BAR : 0u);

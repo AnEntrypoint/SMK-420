@@ -16,8 +16,8 @@ static int16_t rig_room[SND_REVERB_WORDS] __attribute__((section(".low"), aligne
 static float rig_left[SND_BLOCK], rig_right[SND_BLOCK], rig_master;
 static instrument_t instrument __attribute__((section(".pool"), aligned(4)));
 static wheel_t bend_wheel;
-static struct { uint8_t known, rests, down; } pedal;
-enum { PEDAL_LOW = 400, PEDAL_HIGH = 600 };
+static struct { uint32_t since_ms; uint8_t known, rests, down, side; } pedal;
+enum { PEDAL_LOW = 150, PEDAL_HIGH = 870, PEDAL_STANDS_MS = 50 };
 static uint8_t rig_ready;
 static volatile uint8_t instrument_rests;
 static uint8_t resting;
@@ -96,11 +96,18 @@ static void link_pays(void)
     link_t *l = &instrument.link;
     uint32_t ie = fm1_icfg();
     fm1_irq_off();
+    static uint8_t leaves_out;
     for (; l->r != l->w; l->r++) {
-        uint32_t packet = l->packet[l->r % LINK_QUEUE], port = l->to[l->r % LINK_QUEUE], needs = (packet >> 8 & 255u) == 0xF0u ? 4u : 1u;
+        uint32_t packet = l->packet[l->r % LINK_QUEUE], port = l->to[l->r % LINK_QUEUE], kind = packet & 15u, needs = (packet >> 8 & 255u) == 0xF0u ? 4u : 1u;
         const way_out_t *o = &WAY_OUT[port ? WAY_RADIO + port - 1u : WAY_USB];
         if (port > BLE_LINKS || !o->ready(o->self)) continue;
-        if (o->room(o->self) < needs) break;
+        if (needs == 4u) leaves_out = 0;
+        if (kind >= 4u && kind <= 7u && leaves_out) continue;
+        if (o->room(o->self) < needs) {
+            if (port == l->port) break;
+            leaves_out = kind >= 4u && kind <= 7u;
+            continue;
+        }
         o->put(o->self, packet);
     }
     fm1_icfg_set(ie);
@@ -137,10 +144,14 @@ static void instrument_start(void)
 
 static void pedal_turn(uint32_t raw)
 {
-    if (!pedal.known) { pedal.known = 1; pedal.rests = raw >= (PEDAL_LOW + PEDAL_HIGH) / 2; pedal.down = pedal.rests; }
-    if (raw > PEDAL_HIGH) pedal.down = 1;
-    if (raw < PEDAL_LOW) pedal.down = 0;
-    instrument_pedal(&instrument, pedal.down != pedal.rests);
+    uint32_t side = raw < PEDAL_LOW ? 1u : raw > PEDAL_HIGH ? 2u : 0u;
+    if (side != pedal.side) { pedal.side = (uint8_t)side; pedal.since_ms = instrument.ms; }
+    int stands = instrument.ms - pedal.since_ms >= PEDAL_STANDS_MS;
+    if (!pedal.known && side && stands) { pedal.known = 1; pedal.rests = (uint8_t)side; }
+    if (!pedal.known) return;
+    if (side == pedal.rests || (!side && stands)) pedal.down = 0;
+    else if (side) pedal.down = 1;
+    instrument_pedal(&instrument, pedal.down);
 }
 
 static int instrument_plays(void) { return loops_playing(&instrument.loops) || instrument.loops.take != NO_PAD; }

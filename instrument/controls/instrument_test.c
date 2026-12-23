@@ -390,6 +390,109 @@ static void pump_dial(void)
     EXPECT("another kit brings its own", in.now.value[0][J_GATE_PUMP] == VALUE_MIDDLE + STYLE_START[SND_PSYTRANCE].duck / 2 && near(rig.duck.depth, ducks(SND_PSYTRANCE)));
 }
 
+static int32_t is(uint32_t sound, uint32_t job) { return in.now.value[slot_of(job, sound)][job]; }
+static void moment(void) { press(PATCH); wait(400); key(LOW_FS, 60); let(PATCH); }
+
+static void taken_back(void)
+{
+    colour_t pad[PAD_COUNT];
+    uint8_t lit[BUTTON_COUNT];
+    fresh();
+    own_set(&in, NO_HOLD, K1, 9000);
+    tap(FX);
+    wait(600);
+    EXPECT("clean", !is(0, J_REVERB));
+    tap(FX);
+    wait(600);
+    tap(BACK);
+    EXPECT("a second clean keeps what the first took", is(0, J_REVERB) == 9000);
+    fresh();
+    own_set(&in, KNOB_BANK, K5, 9000);
+    tap(KNOB_BANK);
+    wait(600);
+    tap(KNOB_BANK);
+    wait(600);
+    tap(BACK);
+    EXPECT("a second drop keeps what the first took", is(0, J_NOISE) == 9000);
+    fresh();
+    own_set(&in, NO_HOLD, K4, 4000);
+    press(BACK);
+    turn_knob(K4, 600, 60);
+    let(BACK);
+    EXPECT("back to base", is(0, J_FILTER) == VALUE_MIDDLE);
+    tap(BACK);
+    EXPECT("and back again", is(0, J_FILTER) == 4000);
+
+    fresh();
+    beat_loop(0);
+    wait(300);
+    moment();
+    own_set(&in, NO_HOLD, K4, 3000);
+    tap_pad(0);
+    uint32_t muted = state(0);
+    wait(700);
+    moment();
+    wait(700);
+    EXPECT("the moment again", muted == LOOP_MUTED && state(0) == LOOP_PLAYING && is(0, J_FILTER) == VALUE_MIDDLE);
+    tap(BACK);
+    wait(700);
+    EXPECT("one step back from a moment, loops too", state(0) == LOOP_MUTED && is(0, J_FILTER) == 3000);
+
+    fresh();
+    beat_loop(0);
+    for (uint32_t n = 0; n < 150; n++) { own_set(&in, NO_HOLD, K4, 4000 + (int32_t)(n % 75) * 100); wait(20); }
+    wait(500);
+    uint32_t key_of = line_key(&in, 0, J_FILTER), used = in.lines.used;
+    EXPECT("a move was caught", lines_find(&in.lines, key_of) && used);
+    press(BACK);
+    turn_knob(K4, 600, 60);
+    let(BACK);
+    wait(300);
+    EXPECT("its move is off", !lines_find(&in.lines, key_of) && is(0, J_FILTER) == VALUE_MIDDLE);
+    for (uint32_t n = 0; n < 150; n++) { own_set(&in, NO_HOLD, K4, 9000 + (int32_t)(n % 75) * 50); wait(20); }
+    wait(500);
+    EXPECT("another move in its place", lines_find(&in.lines, key_of) && in.lines.used > used);
+    tap(BACK);
+    EXPECT("the first move is back, the other gone", lines_find(&in.lines, key_of) && in.lines.used == used);
+    wait(200);
+    int32_t least = VALUE_TOP, most = 0;
+    for (uint32_t n = 0; n < 200; n++) { wait(20); int32_t v = is(0, J_FILTER); least = v < least ? v : least; most = v > most ? v : most; }
+    EXPECT("and it moves as before", least >= 3900 && least < 5000 && most > 10000 && most < 11600);
+    own_set(&in, NO_HOLD, K1, 9000);
+    tap(FX);
+    for (uint32_t n = 0; n < 150; n++) { own_set(&in, NO_HOLD, K4, 9000 + (int32_t)(n % 75) * 50); wait(20); }
+    wait(500);
+    tap(BACK);
+    wait(200);
+    least = VALUE_TOP;
+    for (uint32_t n = 0; n < 200; n++) { wait(20); int32_t v = is(0, J_FILTER); least = v < least ? v : least; }
+    EXPECT("a move made over it goes with the step", least < 5000);
+
+    fresh();
+    press(FX);
+    own_set(&in, FX, K2, VALUE_TOP);
+    EXPECT("above a hundred while held", is(0, J_FEEDBACK) == VALUE_TOP);
+    let(FX);
+    EXPECT("falls to 95", is(0, J_FEEDBACK) * 110 / VALUE_TOP == 95 || (is(0, J_FEEDBACK) * 110 + VALUE_TOP / 2) / VALUE_TOP == 95);
+
+    fresh();
+    tap(SCALE);
+    uint32_t steps = 0;
+    for (int32_t way = -1; way <= 1; way += 2) for (uint32_t n = 0; n < 40; n++) {
+        uint32_t was = job_place(J_PITCH, is(0, J_PITCH));
+        for (uint32_t edge = 0; edge < CLICK_EDGES; edge++) instrument_turn(&in, K7, way);
+        wait(200);
+        uint32_t place = job_place(J_PITCH, is(0, J_PITCH));
+        steps += way > 0 && place != was;
+        EXPECT("only steps of the scale", pitch_steps(&in.now, place) == (int32_t)place - 12);
+    }
+    EXPECT("all of them", steps == 14 && job_place(J_PITCH, is(0, J_PITCH)) == 24);
+
+    fresh();
+    colours(pad, lit);
+    wait(100);
+}
+
 static void every_job_has_a_place(void)
 {
     for (uint32_t job = 1; job < J_COUNT; job++) {
@@ -476,6 +579,7 @@ int main(int count, char **words)
     fast_hands();
     pads_offered_and_stopped();
     pump_dial();
+    taken_back();
     every_job_has_a_place();
     a_roll_ends();
     for (uint32_t seed = 1; seed <= 6 && bad < 20; seed++) { uint32_t was = bad; random_player(seed * 7919u, minutes); if (bad != was) printf("seed %u\n", seed); }

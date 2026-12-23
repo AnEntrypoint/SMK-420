@@ -476,6 +476,63 @@ static void lights(void)
     EXPECT("dark while the pads do nothing", !pad[0].green && !pad[1].red && lit[BT] == DARK && view.notice && !strcmp(view.notice, "PADS"));
 }
 
+static void pads_rise_and_fall(void)
+{
+    colour_t pad[PAD_COUNT];
+    uint8_t lit[BUTTON_COUNT];
+    fresh(1);
+    looks();
+    lights_pads(&in, &view, pad);
+    EXPECT("nothing recorded: the first pad is offered", pad[0].red && !pad[1].red);
+    state(0, FAR_PLAYS);
+    told(FAR_LOOP, "00 03 64 00 02 00 00");
+    told(FAR_OUTLINE, "0 0 7 0 0 0 7 0 0 0 7 0 0 0 7 0 0 0");
+    told(FAR_TIME, "09 30 09 10 00 00 00");
+    wait(500);
+    looks();
+    shown.turned_ms -= 25;
+    uint32_t rises = 0, was = 0;
+    for (uint32_t n = 0; n < 200; n++) {
+        wait(10);
+        looks();
+        lights_pads(&in, &view, pad);
+        rises += pad[0].green > was;
+        was = pad[0].green;
+        EXPECT("a playing pad never goes below its lowest step", was >= 19);
+    }
+    EXPECT("one rise a beat", rises >= 3 && rises <= 5);
+
+    fresh(0);
+    tap_pad(0);
+    for (uint32_t n = 0; n < 4; n++) { key(0, 60); wait(440); }
+    tap_pad(0);
+    talks = 3;
+    wait(DEAD_MS + 1500);
+    tap(SEQ);
+    wait(2300);
+    looks();
+    lights_buttons(&in, &view, lit);
+    EXPECT("SEQ is bright while it holds the loops silent", mc_there(&in) && lit[SEQ] == BRIGHT);
+
+    fresh(1);
+    tap(BT);
+    for (uint32_t n = 0; n < LOOP_COUNT; n++) { state(n, FAR_PLAYS); wait(5); }
+    for (uint32_t loop = 0; loop < LOOP_COUNT; loop++) {
+        press(FADER_BANK);
+        wait(100);
+        tap_pad(loop);
+        instrument_fader(&in, loop % 4u, 300);
+        wait(30);
+        clear();
+        instrument_fader(&in, loop % 4u, 700);
+        wait(60);
+        EXPECT("the level of the loop in hand", steps_of(MC, MC_LEVELS + loop) > 0);
+        for (uint32_t other = 0; other < 20u; other++) EXPECT("and of no other", other == loop || !steps_of(MC, MC_LEVELS + other));
+        let(FADER_BANK);
+        wait(50);
+    }
+}
+
 static void sustains(void)
 {
     fresh(0);
@@ -544,6 +601,7 @@ int main(void)
     ko_starts();
     follows();
     lights();
+    pads_rise_and_fall();
     sustains();
     crowded();
     for (uint32_t seed = 1; seed <= 12u && bad < 20u; seed++) hostile(seed * 7919u);

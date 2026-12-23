@@ -12,12 +12,12 @@ static int32_t scr_tenths(uint32_t shows, uint32_t places, int32_t value)
     switch (shows) {
     case SCR_PERCENT: return percent * 10;
     case SCR_FEEDBACK: return percent * 11;
-    case SCR_TWO_WAY: case SCR_FILTER: case SCR_GATE_PUMP: case SCR_PHASER: case SCR_SUB_NOISE: return middle * 10;
+    case SCR_TWO_WAY: case SCR_FILTER: case SCR_FILTER_BASS: case SCR_FILTER_PAD: case SCR_GATE_PUMP: case SCR_PHASER: case SCR_SUB_NOISE: return middle * 10;
     case SCR_GLIDE: return middle > 0 ? middle * 50 : 0;
     case SCR_SEMITONES: return places ? (place - (int32_t)(places - 1u) / 2) * 10 : value * 240 / VALUE_TOP - 120;
     case SCR_LEVEL: return value < 164 ? -999 : value >= 12288 ? (value - 12288) * 60 / 4095 : -(12288 - value) * 600 / 12124;
     case SCR_TIMES: return (int32_t)(scr_doubled(12500u, (uint32_t)value * 3u / 2u) / 10000u);
-    case SCR_TEMPO: return 400 + value * 2000 / VALUE_TOP;
+    case SCR_TEMPO: return 400 + (value * 2000 + VALUE_TOP / 2) / VALUE_TOP;
     case SCR_SWING: return 500 + value * 250 / VALUE_TOP;
     case SCR_BARS: return (place + 1) * 10;
     case SCR_COUNT: case SCR_GIVEN: case SCR_ON: case SCR_SPEED: return place * 10;
@@ -48,8 +48,8 @@ static void screen_shown(const screen_view_t *v, screen_shown_t *shown)
         scr_dial_t *d = &shown->dial[i];
         d->name[0] = 0;
         scr_say(d->name, sizeof d->name, gone ? "" : scr_name_at(v, i, VALUE_MIDDLE));
-        scr_say_value(d->text, sizeof d->text, SCR_JOB[job].shows, scr_places(job), v->value[i], gone ? "-" : v->given[i]);
-        d->tenths = (int16_t)scr_tenths(SCR_JOB[job].shows, scr_places(job), v->value[i]);
+        scr_say_value(d->text, sizeof d->text, scr_shows(v, job), scr_places(job), v->value[i], gone ? "-" : v->given[i]);
+        d->tenths = (int16_t)scr_tenths(scr_shows(v, job), scr_places(job), v->value[i]);
     }
     int offers = scr_low(v) == SCR_LOW_KEYS;
     for (uint32_t i = 0; i < 12u; i++) { shown->choice[i][0] = 0; if (offers) scr_say(shown->choice[i], 12, SCR_PAGE[v->page].low[i]); }
