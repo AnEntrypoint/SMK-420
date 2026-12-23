@@ -51,7 +51,8 @@ typedef struct {
     uint32_t drawn[SCR_CELLS], focus[SCR_BANDS][SCR_COLUMNS], curve[2][SCR_BANDS][SCR_COLUMNS], panel[SCR_PANEL_BANDS][SCR_COLUMNS];
     scr_cell_t cell;
     const scr_strip_t *strip;
-    uint8_t reached[SCR_CELLS], next, touched, top, low, current, band, left, right, above, below, focus_left;
+    int16_t edges[2];
+    uint8_t reached[SCR_CELLS], next, touched, top, low, current, tall, band, left, right, above, below, focus_left;
 } screen_t;
 
 #define SCR_RGB(r, g, b) ((uint16_t)(((r) >> 3) << 11 | ((g) >> 2) << 5 | (b) >> 3))
@@ -426,6 +427,7 @@ static void scr_place_label(const screen_view_t *v, uint32_t at, scr_cell_t *c)
     c->w = (uint8_t)(right - left);
     c->inset = (uint8_t)(from[i] - left);
     c->key = (uint8_t)wide[i];
+    c->more[0] = (int16_t)(from[0] + from[1] * 3 + from[2] * 7 + from[3] * 31 + wide[0] * 5 + wide[1] * 11 + wide[2] * 13 + wide[3] * 17);
 }
 
 static void scr_describe_label(const screen_view_t *v, uint32_t at, scr_cell_t *c)
@@ -621,10 +623,27 @@ static void scr_forget(uint32_t (*known)[SCR_COLUMNS], uint32_t bands)
     for (uint32_t i = 0; i < bands * SCR_COLUMNS; i++) known[i / SCR_COLUMNS][i % SCR_COLUMNS] = 0;
 }
 
+static void scr_reshape(screen_t *s, const screen_view_t *v, uint32_t cell)
+{
+    if (cell < SCR_CELL_BAR) {
+        uint8_t y, h;
+        scr_loop_row(v, 0, &y, &h);
+        if (s->tall == h) return;
+        s->tall = h;
+        for (uint32_t i = 0; i < SCR_CELL_BAR; i++) s->drawn[i] = 0;
+    } else if (cell >= SCR_CELL_LABEL && cell < SCR_CELL_ARC) {
+        uint32_t row = (cell - SCR_CELL_LABEL) & 1u;
+        if (s->edges[row] == s->cell.more[0]) return;
+        s->edges[row] = s->cell.more[0];
+        for (uint32_t i = SCR_CELL_LABEL + row; i < SCR_CELL_ARC; i += 2u) s->drawn[i] = 0;
+    }
+}
+
 static void scr_take(screen_t *s, const screen_view_t *v, uint32_t cell)
 {
     scr_cell_t *c = &s->cell;
     scr_describe(v, cell, c);
+    scr_reshape(s, v, cell);
     int across = c->kind == SCR_DRAWS_PLACE || c->kind == SCR_DRAWS_BAR || c->kind == SCR_DRAWS_STRIP, up = c->kind == SCR_DRAWS_FADER || c->kind == SCR_DRAWS_LOUD;
     int16_t at = c->at;
     if (across || up) c->at = 0;
