@@ -50,6 +50,7 @@ export const JOB_SAYS = {
   PHASER: 'Back: phaser. Forward: flanger. On the sound in hand.',
   CRUSH: 'Fewer bits and a lower sample rate.',
   FAR_DRIVE: 'Drive of the MC-420.',
+  FAR_INPUT: 'Level of the MC-420\'s input 1 or input 2, only while low G# or A# is held too. With both held, it sets both.',
   WARBLE: 'The echoes waver in pitch, like tape.',
   SPREAD: 'Echoes from the middle, or left and right in turn.',
   COPY: 'Repeats the loop\'s content up to this many bars.',
