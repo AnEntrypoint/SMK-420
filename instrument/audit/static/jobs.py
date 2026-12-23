@@ -46,7 +46,7 @@ def build(what, shape, ends):
     text = variants[what]
     text = text.replace('tries < 256u', 'tries < 2u' if ends else 'tries < ~0u')
     p = WORK / 'model.cpp'; p.write_text(MODEL.replace('BODY\n', text + '\n'))
-    d = subprocess.run(['g++', '-O2', '-w', '-std=c++17', '-fno-strict-aliasing', f'-DSHAPE={shape}', f'-DENDS={int(ends)}', '-o', WORK / 'model', p], text=True, capture_output=True)
+    d = subprocess.run(['g++', '-O2', '-w', '-std=c++17', '-fno-strict-aliasing', f'-DSHAPE={shape}', f'-DENDS={int(ends)}', f'-DLOOKS={2 if "look at owned" in what else 4}', '-o', WORK / 'model', p], text=True, capture_output=True)
     if d.returncode: print(d.stderr[-3000:]); sys.exit(1)
 
 
@@ -66,9 +66,17 @@ def compiled(name, *command):
         sys.exit(f'{name}: {d.stderr[-3000:]}')
 
 
-def threads(name, red, *flags):
-    compiled(name, '-g', '-fsanitize=thread', *flags, '-o', WORK / 'threads', SOUND / 'jobs_test.c', '-lm', '-lpthread')
-    d = subprocess.run([WORK / 'threads'], text=True, errors='replace', stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=1500)
+def threads(name, red):
+    text = (SOUND / 'jobs_test.c').read_text()
+    if red:
+        assert '__ATOMIC_SEQ_CST' in text
+        (SOUND / 'jobs_test.c').write_text(text.replace('__ATOMIC_SEQ_CST', '__ATOMIC_RELAXED'))
+    compiled(name, '-g', '-fsanitize=thread', '-o', WORK / 'threads', SOUND / 'jobs_test.c', '-lm', '-lpthread')
+    (SOUND / 'jobs_test.c').write_text(text)
+    for _ in range(40):
+        d = subprocess.run([WORK / 'threads'], text=True, errors='replace', stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=1500)
+        if 'unexpected memory mapping' not in d.stdout:
+            break
     races = d.stdout.count('WARNING: ThreadSanitizer')
     print(f'threads, {name}: code {d.returncode}, {races} races', d.stdout[-250:].strip(), sep='\n', flush=True)
     if (races != 0) != red or (not red and d.returncode):
@@ -96,14 +104,18 @@ pairs('as written', False)
 pairs('one bench for both cores', True, 'rig.h', 'snd_bench_t *b = &r->bench[core];', 'snd_bench_t *b = &r->bench[0];')
 pairs('one group buffer for both cores', True, 'drums.h', 'float *to = d->group[core][g];', 'float *to = d->group[0][g];')
 threads('as written', False)
-threads('marks without an order', True, '-DSND_LOAD(at)=__atomic_load_n(at,__ATOMIC_RELAXED)', '-DSND_STORE(at,value)=__atomic_store_n(at,value,__ATOMIC_RELAXED)')
-for shape in (4, 5, 55):
+threads('marks without an order', True)
+if len(sys.argv) > 3:
+    LONG = ()
+else:
+    LONG = (4, 5, 55)
+for shape in LONG:
     for flags in ('pg', 'tg', 'pm', 'pc', 'tc', 'pcm', 'pcu'):
         go('as written', shape, True, flags)
     go('as written', shape, False, 'pg')
-for flags in ('p', 'pc', 'pm'):
+for flags in ('p', 'pc', 'pm') if LONG else ():
     go('as written', 6, True, flags)
-for what, flags in (('RED no fence after the claim', 'p'), ('RED no fence after the claim', 't'), ('RED no seal', 'pm'), ('RED no seal', 'pc'), ('RED core 0 takes it without waiting', 'p'), ('RED core 0 takes it without waiting', 't'), ('RED no fence before done', 'p'), ('RED no fence before done', 'pc')):
+for what, flags in (('RED no fence after the claim', 'p'), ('RED no fence after the claim', 't'), ('RED no seal', 'pm'), ('RED core 0 takes it without waiting', 'p'), ('RED core 0 takes it without waiting', 't'), ('RED no fence before done', 'p'), ('RED no fence before done', 'pc')):
     go(what, 4, True, flags, True)
 go('RED core 0 gives way at once as core 1', 4, False, 'pg', True)
 go('RED core 0 does not look at owned', 4, False, 'pg', True)

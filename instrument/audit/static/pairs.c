@@ -48,6 +48,7 @@ QUIET static const char *where(uint32_t s)
     if (s >= sizeof(snd_rig_t)) return "tape";
     snprintf(text, sizeof text, "rig+%u", s); return text;
 }
+static __attribute__((noinline)) void one(uint32_t job, uint32_t core) { snd_job_run(&rig[0], job, core); }
 QUIET int main(void)
 {
     for (uint32_t j = 0; j < SND_JOBS; j++) { wrote[j] = calloc(1, ROOM); read_[j] = calloc(1, ROOM); }
@@ -65,7 +66,7 @@ QUIET int main(void)
             uint32_t skip = luck >> 8 & SND_JOB_ALL, job = snd_jobs_pick(claimed | skip, done);
             if (job >= SND_JOBS) job = snd_jobs_pick(claimed, done);
             core[job] = luck >> 4 & 1u;
-            now = (int)job; snd_job_run(&rig[0], job, core[job]); now = -1; ran_jobs++;
+            now = (int)job; one(job, core[job]); now = -1; ran_jobs++;
             claimed |= 1u << job; done |= 1u << job;
         }
         for (uint32_t a = 0; a < SND_JOBS; a++) for (uint32_t b = a + 1; b < SND_JOBS; b++) {

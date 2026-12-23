@@ -122,9 +122,9 @@ static void settle(State &s, int who)
                 else memcpy(c.log, it->second.data(), 4);
             }
             if (c.phase == TAKE && !who && go.op == OP_FENCE && c.logs == 6) { c.log[4] = c.log[5] = 0x7F; }
-            if (c.phase == TAKE && !who && go.op == OP_FENCE && c.logs >= 10 && (c.logs - 6) % 4 == 0 && c.at == 10 + (c.logs - 6) / 4 * 5) {
+            if (c.phase == TAKE && !who && go.op == OP_FENCE && c.logs >= 6 + LOOKS && (c.logs - 6) % LOOKS == 0 && c.at == 10 + (c.logs - 6) / LOOKS * (LOOKS + 1)) {
                 if (FINITE) memset(c.log + 4, 0x7F, (size_t)(c.logs - 4));
-                else { c.logs = 6; c.log[4] = c.log[5] = 0x7F; memset(c.log + 6, 0, sizeof c.log - 6); c.at = (uint8_t)(c.at - 5); }
+                else { c.logs = 6; c.log[4] = c.log[5] = 0x7F; memset(c.log + 6, 0, sizeof c.log - 6); c.at = (uint8_t)(c.at - LOOKS - 1); }
             }
             return;
         }
