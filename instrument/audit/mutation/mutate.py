@@ -135,7 +135,7 @@ def judges(blind, out, most):
             elif not blind and run(fill(run_it), 120)[0] != 0:
                 verdict = 'caught'
             line = text.count('\n', 0, at) + 1
-            return dict(group='judges', file=pathlib.Path(name).name, line=line, kind=kind, old=old, new=new, verdict=verdict, text=text.splitlines()[line - 1].strip()[:200])
+            return dict(group='judges-all' if most > 160 else 'judges', file=pathlib.Path(name).name, line=line, kind=kind, old=old, new=new, verdict=verdict, text=text.splitlines()[line - 1].strip()[:200])
     for name, (build_it, run_it) in JUDGES.items():
         assert one((name, (0, '', '', 'none'), build_it, run_it))['verdict'] == ('SURVIVED'), name
     with concurrent.futures.ThreadPoolExecutor(int(os.environ.get('JOBS', os.cpu_count()))) as pool:

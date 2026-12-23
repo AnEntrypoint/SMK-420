@@ -12,8 +12,10 @@ controls/play.h 49
 controls/reading.h 42
 controls/route.h 53
 controls/values.h 14
+judges-all/check.py 59
+judges-all/hear.rs 59
 judges/check.py 59
-judges/hear.rs 61
+judges/hear.rs 65
 screen/draw.h 26
 screen/far.h 25
 screen/level.h 34
