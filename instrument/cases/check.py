@@ -22,7 +22,7 @@ LINES = [
     rf'{W} onsets \d+ every {N}( of (key|drum) {KEY})?', rf'{W} onsets at( \d+)+', rf'{W} onsets \d+ in 16 places without( \d+)+ of key {KEY}',
     r'audio never late', r'light ' + rf'({PAD}|{BUTTON}) (dark|on|off|faint|blinking|(red|green|yellow|white|blue|magenta|cyan|violet)(-faint|-blink)?|(red-green|green-yellow|yellow-green)-blink)', r'screen (has|lacks) "[^"]+"',
     rf'knob {KNOB} (is (still|moving|{VALUE})|named ("[^"]+"|[A-Z]+)|shows "[^"]+"|steps through( {VALUE})+)',
-    r'watch PAD\d+ \d+ steady',
+    r'watch PAD\d+ \d+ (lit|steady|dimmer|peaks \d+ every \d+)',
     r'writes (none|at most \d+ sectors)', r'usb silent', r'usb gets (clock \d+ for \d+|program \d+|controls all)',
     r'jack (silent|starts( \d+| at the top| with [a-z][a-z0-9]*)?|stops|notes none|clocks \d+|(plays|ends) \d+( \d+)+|counts \d+ \d+ \d+)',
     r'radio (silent on \d+|bends-or-turns \d+|plays \d+ (any|\d+( \d+)*)|turns \d+( \d+)+)',

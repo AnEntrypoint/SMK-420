@@ -43,6 +43,7 @@ struct Player<'a> {
     recordings: HashMap<String, Vec<Sound>>,
     pressed: HashMap<String, f32>,
     presses: usize,
+    watched: HashMap<String, f32>,
     late: u64,
     dials: Vec<(u64, [i32; 12])>,
     lights: Vec<(String, u64, u64)>,
@@ -97,7 +98,7 @@ fn dial_index(name: &str) -> usize { name[1..].parse::<usize>().unwrap() - 1 + i
 impl<'a> Player<'a> {
     fn new(known: &'a Known, package: &'a [u8], flash: &[u8], pictures: &'a str, strict: bool, label: &str) -> Player<'a> {
         Player { k: Keyboard::on(package, label, pictures, strict, Some(flash)), known, package, pictures, strict, jack: vec![], starts: vec![], began: HashMap::new(), partner: Box::new(StandIn::default()), heard: vec![],
-            looks: vec![], recordings: HashMap::new(), pressed: HashMap::new(), presses: 0, late: 0, dials: vec![], lights: vec![], problems: vec![] }
+            looks: vec![], recordings: HashMap::new(), pressed: HashMap::new(), presses: 0, watched: HashMap::new(), late: 0, dials: vec![], lights: vec![], problems: vec![] }
     }
     fn now(&self) -> u64 { self.k.microseconds() / 1000 }
     fn wrong(&mut self, line: &str, why: String) { let at = self.now(); self.problems.push(format!("{line}: {why} (at {at} ms)")); }
@@ -447,7 +448,24 @@ impl<'a> Player<'a> {
         let seen: Vec<(u64, f32)> = self.looks.iter().filter(|l| l.at > from).map(|l| (l.at - from, strongest(l.pads[pad]) as f32)).collect();
         let most = seen.iter().map(|s| s.1).fold(0.0, f32::max);
         let least = seen.iter().map(|s| s.1).fold(255.0, f32::min);
-        self.check(line, most > 5.0 && most - least <= 1.0, format!("between {least} and {most}"));
+        let mean = seen.iter().map(|s| s.1).sum::<f32>() / seen.len().max(1) as f32;
+        let before = self.watched.insert(w[1].clone(), mean);
+        let mut peaks = vec![];
+        let (mut low, mut armed) = (255.0f32, true);
+        let step = (most - least) * 0.4;
+        for (at, now) in &seen {
+            low = low.min(*now);
+            if armed && *now > low + step { peaks.push(*at as f32); armed = false; }
+            if !armed && *now < most - step { armed = true; low = *now; }
+        }
+        let plain = least >= 19.0;
+        let right = match w[3].as_str() {
+            "steady" => most > 5.0 && most - least <= 1.0,
+            "dimmer" => plain && before.map_or(false, |b| mean < b * 0.92),
+            "peaks" => plain && most > least * 1.3 && every(&peaks, number(&w[4]) as usize, number(&w[6])),
+            _ => plain,
+        };
+        self.check(line, right, format!("between {least} and {most}, {mean:.0} on average, before {before:?}, peaks at {peaks:.0?}"));
     }
 
     fn play(&mut self, case: &Case, setup: &str) {

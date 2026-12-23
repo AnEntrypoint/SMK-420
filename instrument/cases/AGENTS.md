@@ -23,7 +23,8 @@ Every row of the table in `/data/workspace/hyperagent/specs/smk37-quality-of-lif
 - Lights follow section 5 of the map: `faint` is up to a third of full, `on` more. `red-blink`: red and dark in turn; `red-green-blink`: the two in turn; a colour alone
   stays, however bright. All that is judged only when 700 ms pass before the next look.
 - Every case also fails when a pad gets brighter than 48 of 255 in any colour.
-- `watch` looks at a pad that long. `watch PAD1 2000 steady`: lit, and the same all the time.
+- `watch PAD1 2000` looks at a pad that long: `lit` all the time, `steady` (lit and the same), `peaks 4 every 500`, or `dimmer` than the last time that pad was watched.
+- Green of a playing pad never falls below 20 of 255, the quietest of its four steps; `peaks`, `lit` and `dimmer` fail below that.
 - `mc loop 1 closes in 700`: the MC-420 says finishing and how long, then plays; `jack starts at the top` is that moment, 15 ms either way.
 - `mc loop 1 records`: the played MC-420 tells the keyboard so, with STATES and LOOP.
 
