@@ -6,25 +6,25 @@
 #include "stage.h"
 
 enum { GUARD = 64 };
-typedef struct { stage_t stage; uint16_t glass[240 * 240]; double wire_us; uint32_t pieces; } panel_t;
+typedef struct { screen_t stage; uint16_t glass[240 * 240]; double wire_us; uint32_t pieces; } panel_t;
 static uint16_t scratch[SCR_PIXELS + GUARD];
 static const char *folder = ".";
 static uint32_t wrong, checks;
 
 static void check(int right, const char *what) { checks++; if (right) return; wrong++; printf("WRONG: %s\n", what); }
 
-static void settles(panel_t *p, const screen_view_t *v, const stage_extra_t *e)
+static void settles(panel_t *p, const screen_view_t *v)
 {
     screen_rect_t r;
     uint32_t turns = 0;
     do {
         if (++turns > 200u) { check(0, "the picture never settles"); return; }
-        if (!stage_next(&p->stage, v, e, &r, scratch)) continue;
+        if (!screen_next(&p->stage, v, &r, scratch)) continue;
         if (!r.w || r.x + r.w > 240 || r.y + r.h > 240 || r.w * r.h > SCR_PIXELS) { check(0, "a piece off the glass"); return; }
         for (uint32_t y = 0; y < r.h; y++) memcpy(p->glass + (r.y + y) * 240u + r.x, scratch + y * r.w, r.w * sizeof *scratch);
         p->wire_us += (11 + 2.0 * r.w * r.h) * 8 / 12 + 10;
         p->pieces++;
-    } while (stage_busy(&p->stage) && !p->stage.glides);
+    } while (screen_busy(&p->stage) && !p->stage.glides);
 }
 
 static void picture(const panel_t *p, const char *name)
@@ -44,7 +44,7 @@ static void picture(const panel_t *p, const char *name)
 }
 
 static screen_view_t view;
-static stage_extra_t extra;
+static screen_extra_t extra;
 
 static void bases(void) { for (uint32_t c = 0; c < CONTROL_COUNT; c++) view.value[c] = view.base[c] = job_base(job_at(view.page, view.side, c)); }
 
@@ -56,6 +56,7 @@ static void rests(void)
     static const int16_t OWN[SIGN_VOLUMES] = {800, 330, 0, 420, 724, 700, 512, 0};
     memset(&extra, 0, sizeof extra);
     memcpy(extra.own, OWN, sizeof OWN);
+    view.extra = &extra;
     view.beat = 700;
     view.runs = 1;
     view.tempo = 1240;
@@ -86,8 +87,8 @@ static void same(const panel_t *p, const char *what)
 {
     static panel_t fresh;
     memset(&fresh, 0, sizeof fresh);
-    stage_start(&fresh.stage);
-    settles(&fresh, &view, &extra);
+    screen_start(&fresh.stage);
+    settles(&fresh, &view);
     check(!memcmp(fresh.glass, p->glass, sizeof fresh.glass), what);
 }
 
@@ -95,10 +96,35 @@ static void shows(panel_t *p, const char *name)
 {
     double before = p->wire_us;
     uint32_t pieces = p->pieces;
-    settles(p, &view, &extra);
+    settles(p, &view);
     picture(p, name);
     same(p, name);
     printf("%-26s %2u pieces %5.1f ms on the wire, %2u items\n", name, p->pieces - pieces, (p->wire_us - before) / 1000, p->stage.items);
+}
+
+static void every_control_has_its_own_sign(void)
+{
+    for (view.side = 0; view.side < 2u; view.side++) for (uint32_t page = 0; page < PAGE_COUNT; page++) {
+        uint32_t side = view.side;
+        rests();
+        view.side = (uint8_t)side;
+        view.page = (uint8_t)page;
+        view.held = page != PAGE_FIXED;
+        bases();
+        for (uint32_t a = 0; a < CONTROL_COUNT; a++) {
+            uint32_t job = scr_job(&view, a);
+            char what[96];
+            snprintf(what, sizeof what, "page %u side %u control %u, %s: no picture", page, side, a, scr_name_at(&view, a, 0));
+            check(!job || STAGE_SIGN_OF[job], what);
+            for (uint32_t b = 0; b < a && a < CONTROL_KNOBS; b++) {
+                uint32_t other = scr_job(&view, b);
+                snprintf(what, sizeof what, "page %u side %u: %s and %s have the same picture", page, side, scr_name_at(&view, a, 0), scr_name_at(&view, b, 0));
+                check(!job || STAGE_SIGN_OF[job] != STAGE_SIGN_OF[other] || (job == J_FAR_LOWPASS && other == J_FAR_HIGHPASS), what);
+            }
+        }
+        for (uint32_t k = 0; k < 12u; k++) check(scr_wide_of(SCR_FACE_LABEL, STAGE_KEYS[page][k].word) <= (page == PAGE_LOOPS || page == PAGE_CHORD ? 0x54Au >> k & 1u ? 46 : 45 : 0x54Au >> k & 1u ? 27 : 33), STAGE_KEYS[page][k].word);
+    }
+    view.side = 0;
 }
 
 int main(int count, char **words)
@@ -108,7 +134,7 @@ int main(int count, char **words)
     char name[64];
     if (count > 1) folder = words[1];
     scratch[SCR_PIXELS] = 0x5AA5;
-    stage_start(&p.stage);
+    screen_start(&p.stage);
     rests(); shows(&p, "01-rest");
     view.next_free = 9;
     for (uint32_t l = 5; l < 9u; l++) view.loop[l] = view.loop[l - 5u];
@@ -129,10 +155,10 @@ int main(int count, char **words)
     rests(); view.notice = "BACK"; view.notice_value = "LOOP 2"; shows(&p, "23-notice");
     rests(); view.store = SCR_STORE_REPLACES; view.store_what = "PATCH A3"; view.store_where = "PLACE 3"; for (uint32_t i = 0; i < 3u; i++) { view.store_now[i] = "ROUND"; view.store_there[i] = "GLASS"; } shows(&p, "24-store");
     rests(); view.link = SCR_LINK_LOST; shows(&p, "25-link-lost");
-    holds(PAGE_FX); view.touched = F2; view.value[F2] = 2000; extra.returns = 1u << F2; settles(&p, &view, &extra);
+    holds(PAGE_FX); view.touched = F2; view.value[F2] = 2000; extra.returns = 1u << F2; settles(&p, &view);
     rests();
     uint32_t glided = 0;
-    for (view.now_ms = 0; view.now_ms < 400u; view.now_ms += 8u) { settles(&p, &view, &extra); glided += p.stage.glides != 0; }
+    for (view.now_ms = 0; view.now_ms < 400u; view.now_ms += 8u) { settles(&p, &view); glided += p.stage.glides != 0; }
     check(glided > 15u && glided < 26u, "a returning control glides back in a sixth of a second");
     same(&p, "the loops are back after the glide");
     srand(1);
@@ -145,14 +171,15 @@ int main(int count, char **words)
         extra.lane_at = (uint8_t)(rand() % 238);
         view.now_ms += 1000u;
         view.beat += (uint32_t)rand() % 40u;
-        if (rand() % 5 == 0) { screen_rect_t r; uint32_t few = (uint32_t)rand() % 5u; while (few--) if (stage_next(&p.stage, &view, &extra, &r, scratch)) for (uint32_t y = 0; y < r.h; y++) memcpy(p.glass + (r.y + y) * 240u + r.x, scratch + y * r.w, r.w * sizeof *scratch); continue; }
-        settles(&p, &view, &extra);
+        if (rand() % 5 == 0) { screen_rect_t r; uint32_t few = (uint32_t)rand() % 5u; while (few--) if (screen_next(&p.stage, &view, &r, scratch)) for (uint32_t y = 0; y < r.h; y++) memcpy(p.glass + (r.y + y) * 240u + r.x, scratch + y * r.w, r.w * sizeof *scratch); continue; }
+        settles(&p, &view);
         view.now_ms += 1000u;
-        settles(&p, &view, &extra);
+        settles(&p, &view);
         if (n % 4 == 0) same(&p, "after any walk the glass is as drawn afresh");
         if (wrong > 5u) break;
     }
     check(scratch[SCR_PIXELS] == 0x5AA5, "nothing is written past a piece");
-    printf("%u checks, %u wrong, the screen keeps %u bytes\n", checks, wrong, (uint32_t)sizeof(stage_t));
+    every_control_has_its_own_sign();
+    printf("%u checks, %u wrong, the screen keeps %u bytes\n", checks, wrong, (uint32_t)sizeof(screen_t));
     return wrong != 0;
 }

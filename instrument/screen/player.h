@@ -246,7 +246,6 @@ static void scr_player_loops(screen_live_t *s, const instrument_t *i, uint32_t n
         __asm__ volatile("" ::: "memory");
         if (revision == *(const volatile uint32_t *)&i->revision) break;
         memset(s->shape, 0, sizeof s->shape);
-        s->strip.key = 0;
     }
     for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) v->loop[pad].level = i->now.level[pad];
     v->erases = SCR_NOBODY;
@@ -261,6 +260,39 @@ static void scr_player_loops(screen_live_t *s, const instrument_t *i, uint32_t n
         v->erases = LOOP_COUNT;
         v->progress = (uint8_t)(held >= CLEAR_MS ? 100u : held * 100u / CLEAR_MS);
     }
+}
+
+static uint32_t scr_lane_value(const instrument_t *i, const line_t *e, uint32_t at, uint32_t *kept)
+{
+    uint32_t chunk = *(const volatile uint8_t *)&e->chunk[at / POINTS_A_BAR % LINE_BARS], place = at % POINTS_A_BAR;
+    if (chunk < LINE_CHUNKS && i->lines.chunk[chunk].recorded >> place & 1u) *kept = i->lines.chunk[chunk].value[place] * 4u;
+    return *kept;
+}
+
+static void scr_player_lane(screen_extra_t *to, const instrument_t *i, uint32_t hold, const screen_view_t *v)
+{
+    uint32_t c = v->touched, kept = 0;
+    to->lanes = LANE_NONE;
+    if (c >= CONTROL_COUNT) return;
+    what_t w = what_at(i, hold, c);
+    if (w.kind != WHAT_VALUE || w.job >= J_COUNT || !i->caught_at[w.job]) return;
+    const line_t *e = 0;
+    uint32_t key = line_key(i, w.sound, w.job);
+    for (uint32_t n = 0; n < LINE_COUNT; n++) if (line_on(&i->lines.line[n]) && i->lines.line[n].key == key) e = &i->lines.line[n];
+    if (!e) return;
+    const line_t seen = *e;
+    if (!seen.bars || seen.bars > LINE_BARS) return;
+    uint32_t length = seen.bars * POINTS_A_BAR, step = length / SCREEN_LANE, point = (instrument_tick(i) - i->loops.top) / POINT_TICKS % length;
+    kept = (uint32_t)(seen.last > 0 ? seen.last : 0) >> 4;
+    for (uint32_t at = 0; at < 2u * length; at++) {
+        uint32_t value = scr_lane_value(i, &seen, at % length, &kept);
+        if (at >= length && at % step == 0) to->lane[at % length / step] = (int16_t)value;
+    }
+    uint32_t written = seen.touched ? (seen.moved + step - 1u) / step : SCREEN_LANE;
+    to->lanes = LANE_MOVE;
+    to->lane_at = (uint8_t)(point * 238u / length);
+    to->lane_written = (uint8_t)(written > SCREEN_LANE ? SCREEN_LANE : written);
+    to->lane_from = (uint8_t)((point / step + 1u + SCREEN_LANE - to->lane_written) % SCREEN_LANE);
 }
 
 static void screen_player(screen_live_t *s, const instrument_t *i, uint32_t now_ms, screen_view_t *v)
@@ -302,4 +334,8 @@ static void screen_player(screen_live_t *s, const instrument_t *i, uint32_t now_
     scr_player_notice(s, i, v);
     scr_player_store(s, i, v);
     for (uint32_t m = 0; m < 3u; m++) v->loud[m] = SCR_NOBODY;
+    s->extra.loop = SCR_NOBODY;
+    s->extra.low_drums = i->route.drums_low;
+    scr_player_lane(&s->extra, i, hold, v);
+    v->extra = &s->extra;
 }

@@ -9,7 +9,7 @@ typedef struct {
     uint8_t outline[LOOP_COUNT][SCR_PARTS_MOST];
     uint32_t shape[LOOP_COUNT], turned_ms;
     scr_levels_t levels;
-    scr_strip_t strip;
+    screen_extra_t extra;
     uint32_t touched_ms, began_ms, began;
     uint8_t starts, touched, page, side, drum, loop;
     int32_t fader[CONTROL_FADERS];
@@ -74,8 +74,7 @@ static void screen_loops(screen_live_t *s, const loops_t *l, uint32_t now, uint3
         if (loop_full(p)) v->take_length = v->loop[take].length;
         if (p->state == LOOP_WAITING) v->loop[take].start = v->beat;
     }
-    v->strip = &s->strip;
-    v->strip_at = v->picked < LOOP_COUNT ? (uint8_t)scr_strip_loop(&s->strip, l, v->picked, now) : 0;
+    v->extra = &s->extra;
 }
 
 static void screen_touch(screen_live_t *s, uint32_t control, uint32_t now_ms)

@@ -24,7 +24,6 @@ screen/picture.h 11
 screen/player.h 34
 screen/screen.h 28
 screen/shown.h 34
-screen/strip.h 26
 sound/colour.h 37
 sound/delay.h 36
 sound/drive.h 42

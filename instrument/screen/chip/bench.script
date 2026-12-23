@@ -46,6 +46,34 @@ repeat for 1000 ms
     if 1 send rect pixels
     unless 3 pause 500
 end
+section the filter turned over a loop that repeats it
+call bench_lane 1 aside
+repeat for 1000 ms
+    every 10 ms call bench_knob 3 60 $ms as knob aside
+    call bench_loops $ms as loops aside
+    call bench_view $ms as view
+    call bench_piece as drawn if 1 else idle
+    if 1 send rect pixels
+    unless 3 pause 500
+end
+picture 09-the-filter-over-its-loop
+call bench_lane 0 aside
+call bench_volumes 1 255 aside
+section FADER BANK held, every loop has volume effects
+use drawn
+picture 10-every-loop-has-volume-effects
+call bench_volumes 1 1 aside
+section a loop held under it
+use drawn
+use plays 1000
+picture 11-a-loop-and-its-volume-effects
+call bench_volumes 2 255 aside
+section volume effects on the live input
+use drawn
+picture 12-volume-effects-live
+call bench_volumes 0 255 aside
+section back at rest
+use drawn
 use held 14 03-FX-held FX
 use held 13 04-PARA-held PARA
 use held 15 05-SEQ-held SEQ

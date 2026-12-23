@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 lanmower */
 #include "../live.h"
+#include "../stage.h"
 
 enum { BENCH_MS_OF_64_BEATS = 30968 };
 static loops_t loops;
@@ -76,6 +77,7 @@ void bench_start(uint32_t count)
     controls_start(&controls, &BOTH[0], &BOTH[1], 0);
     memset(&view, 0, sizeof view);
     memset(&live, 0, sizeof live);
+    live.extra.loop = SCR_NOBODY;
     view.tempo = 1240;
     view.link = SCR_LINK_THERE;
     view.erases = SCR_NOBODY;
@@ -91,6 +93,19 @@ void bench_start(uint32_t count)
 void bench_button(uint32_t button, uint32_t down, uint32_t ms) { controls_button(&controls, button, (int)down, ms); }
 void bench_side(uint32_t side) { controls_side(&controls, side); route_far(&route, (int)side); }
 void bench_knob(uint32_t knob, uint32_t turn, uint32_t ms) { controls_knob(&controls, knob, (int32_t)turn); screen_touch(&live, knob, ms); }
+void bench_lane(uint32_t on)
+{
+    live.extra.lanes = on ? LANE_MOVE : LANE_NONE;
+    live.extra.lane_written = SIGN_LANE;
+    for (uint32_t i = 0; i < SIGN_LANE; i++) live.extra.lane[i] = (int16_t)(i * 733u % 1024u);
+}
+
+void bench_volumes(uint32_t automation, uint32_t loop)
+{
+    live.extra.automation = (uint8_t)automation;
+    live.extra.loop = (uint8_t)loop;
+    for (uint32_t i = 0; i < 17u; i++) for (uint32_t k = 0; k < SIGN_VOLUMES; k++) live.extra.volumes[i][k] = (int16_t)((i + k) % 3u ? 0u : 300u + i * 41u);
+}
 void bench_take(uint32_t ms) { loops_record(&loops, loops_free_pad(&loops, 0), ticks_at(ms), 0); loops_note(&loops, 0, 48, 100, ticks_at(ms)); }
 
 void bench_loops(uint32_t ms)
@@ -104,6 +119,7 @@ void bench_view(uint32_t ms)
 {
     screen_loops(&live, &loops, ticks_at(ms), ms, 1, volume, &view);
     screen_controls(&live, &controls, ms, &view);
+    live.extra.lane_at = (uint8_t)(ms / 16u % 238u);
     screen_route(&route, &view);
 }
 

@@ -26,23 +26,75 @@ static int32_t scr_tenths(uint32_t shows, uint32_t places, int32_t value)
     }
 }
 
-static void scr_show_line(char *line, const scr_cell_t *c)
+typedef struct { char text[16], small[16]; } scr_words_t;
+
+static void scr_say_touched(const screen_view_t *v, scr_words_t *name, scr_words_t *value)
+{
+    uint32_t control = v->touched, job = scr_job(v, control), shows = scr_shows(v, job), places = scr_places(job);
+    scr_say(name->text, sizeof name->text, scr_name_at(v, control, v->value[control]));
+    if (v->missing >> control & 1u) { scr_say(value->text, sizeof value->text, "-"); return; }
+    scr_say_value(value->text, sizeof value->text, shows, places, v->value[control], v->given[control]);
+    int32_t away = v->value[control] - v->base[control];
+    if (v->moves >> control & 1u) scr_say(name->small, sizeof name->small, "MOVES");
+    else if ((away > 160 || away < -160) && shows != SCR_GIVEN) {
+        char base[12];
+        scr_say_value(base, sizeof base, shows, places, v->base[control], 0);
+        scr_say(name->small, sizeof name->small, "BASE ");
+        scr_say(name->small, sizeof name->small, base);
+    }
+}
+
+static void scr_say_focus(const screen_view_t *v, scr_words_t *name, scr_words_t *value)
+{
+    if (v->store) {
+        static const char *const DOING[9] = {"", "STORE", "STORE", "STORE", "PLAY FIRST", "WRITING", "STORED", "NOT STORED", "STORE"};
+        scr_say(name->text, sizeof name->text, DOING[v->store % 9u]);
+        scr_say(name->small, sizeof name->small, v->store == SCR_STORE_FAILED ? "OLD ONE SAFE" : v->store == SCR_STORE_PLAYS ? "STOPS SOUND" : v->store_what);
+        if (v->store != SCR_STORE_OPENING) scr_say(value->text, sizeof value->text, v->store_where);
+    } else if (v->erases != SCR_NOBODY) {
+        scr_say(name->text, sizeof name->text, v->erases < 16 ? "ERASE " : "CLEAR ALL");
+        if (v->erases < 16) scr_say_number(name->text, sizeof name->text, v->erases + 1);
+    } else if (v->notice && !(v->alarm && (v->held || v->touched != SCR_NOBODY))) {
+        if (!v->notice_value) { scr_say(value->text, sizeof value->text, v->notice); return; }
+        scr_say(name->text, sizeof name->text, v->notice);
+        scr_say(name->small, sizeof name->small, v->notice_small);
+        scr_say(value->text, sizeof value->text, v->notice_value);
+    } else if (v->touched != SCR_NOBODY && v->touched >= SCR_LOW_KEY) {
+        scr_say(name->text, sizeof name->text, SCR_PAGE[v->page].title);
+        scr_say(value->text, sizeof value->text, v->chosen ? v->chosen : SCR_PAGE[v->page].low[v->touched - SCR_LOW_KEY]);
+    } else if (v->touched != SCR_NOBODY) scr_say_touched(v, name, value);
+    else if (v->held) {
+        scr_say(name->text, sizeof name->text, SCR_PAGE[v->page].title);
+        scr_say(value->text, sizeof value->text, v->page == PAGE_PATCH ? v->sound : v->state);
+    } else if (!scr_takes(v)) {
+        scr_say(name->text, sizeof name->text, v->family);
+        scr_say(name->small, sizeof name->small, v->flags);
+        scr_say(value->text, sizeof value->text, v->sound);
+    }
+}
+
+static void scr_show_line(char *line, const scr_words_t *w)
 {
     line[0] = 0;
-    scr_say(line, 32, c->small);
-    if (c->small[0] && c->text[0]) scr_say(line, 32, " ");
-    scr_say(line, 32, c->text);
+    scr_say(line, 32, w->small);
+    if (w->small[0] && w->text[0]) scr_say(line, 32, " ");
+    scr_say(line, 32, w->text);
 }
 
 static void screen_shown(const screen_view_t *v, screen_shown_t *shown)
 {
-    static const uint8_t LINES[4] = {SCR_CELL_BAR, SCR_CELL_TEMPO, SCR_CELL_VALUE, SCR_CELL_PANEL};
-    scr_cell_t c;
-    for (uint32_t i = 0; i < 4u; i++) { scr_describe(v, LINES[i], &c); scr_show_line(shown->line[i], &c); }
-    scr_describe(v, SCR_CELL_NAME, &c);
+    scr_words_t line[4] = {0}, name = {0};
+    if (scr_takes(v) && !v->store) { scr_words_t *take = &line[v->held ? 0 : 3]; scr_say_take(v, take->small, sizeof take->small); scr_say_taken(v, take->text, sizeof take->text); }
+    if (v->link == SCR_LINK_LOST) scr_say(line[1].text, sizeof line[1].text, "NO LINK");
+    else {
+        scr_say_tenths(line[1].text, sizeof line[1].text, v->tempo);
+        if (v->bars_of) { scr_say_number(line[1].small, sizeof line[1].small, v->bars_at); scr_say(line[1].small, sizeof line[1].small, "/"); scr_say_number(line[1].small, sizeof line[1].small, v->bars_of); }
+    }
+    scr_say_focus(v, &name, &line[2]);
+    for (uint32_t i = 0; i < 4u; i++) scr_show_line(shown->line[i], &line[i]);
     shown->line[4][0] = shown->line[5][0] = 0;
-    scr_say(shown->line[4], 32, c.text);
-    scr_say(shown->line[5], 32, c.small);
+    scr_say(shown->line[4], 32, name.text);
+    scr_say(shown->line[5], 32, name.small);
     for (uint32_t i = 0; i < CONTROL_COUNT; i++) {
         uint32_t job = scr_job(v, i), gone = v->missing >> i & 1u;
         scr_dial_t *d = &shown->dial[i];
@@ -51,7 +103,7 @@ static void screen_shown(const screen_view_t *v, screen_shown_t *shown)
         scr_say_value(d->text, sizeof d->text, scr_shows(v, job), scr_places(job), v->value[i], gone ? "-" : v->given[i]);
         d->tenths = (int16_t)scr_tenths(scr_shows(v, job), scr_places(job), v->value[i]);
     }
-    int offers = scr_low(v) == SCR_LOW_KEYS;
+    int offers = v->held && !v->store && SCR_PAGE[v->page].low[0][0] && !(v->page == PAGE_PARA && v->touched < SCR_LOW_KEY);
     for (uint32_t i = 0; i < 12u; i++) { shown->choice[i][0] = 0; if (offers) scr_say(shown->choice[i], 12, SCR_PAGE[v->page].low[i]); }
     for (uint32_t i = 0; i < SCR_MODES; i++) { shown->mode[i][0] = 0; if (offers && v->page == PAGE_GLOBE) scr_say(shown->mode[i], 12, v->modes[i]); }
 }

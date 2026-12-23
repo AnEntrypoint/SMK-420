@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 lanmower */
 #pragma once
-#include "strip.h"
+#include "looked.h"
 
 enum { SCR_STEPS = 4, SCR_LEVEL_MS = 50, SCR_FALL_TURNS = 2 };
 typedef struct { uint8_t step[16], still[16]; } scr_levels_t;

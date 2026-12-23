@@ -179,7 +179,7 @@ static uint16_t strip[240u * 24u] __attribute__((section(".pool"), aligned(4)));
 static void say(const char *text, uint32_t row)
 {
     scr_canvas_t to = {strip, 0, 0, 240, 24};
-    scr_cell_t cell = {.w = 240, .h = 24, .at = -1};
+    scr_cell_t cell = {.w = 240, .h = 24};
     lcd_sync();
     scr_fill(&to, 0, 0, 240, 24, SCR_GROUND);
     scr_write_text(&to, &cell, text, SCR_FACE_TEXT, 1, 12, 4, SCR_INK);
@@ -363,7 +363,9 @@ static void lights_turn(void)
     colour_t pad[PAD_COUNT];
     uint8_t lit[BUTTON_COUNT];
     lights_buttons(&instrument, &view, lit);
-    for (uint32_t b = 0; b < BUTTON_COUNT; b++) fm1_led[b] = lit[b] == BRIGHT ? 1u : lit[b] == FAINT ? 2u : 0u;
+    uint32_t bright = 0;
+    for (uint32_t b = 0; b < BUTTON_COUNT; b++) { fm1_led[b] = lit[b] == BRIGHT ? 1u : lit[b] == FAINT ? 2u : 0u; bright |= (uint32_t)(lit[b] == BRIGHT) << b; }
+    live.extra.bright = bright;
     if (fm1_ms - sent_ms < 50u) return;
     lights_pads(&instrument, &view, pad);
     for (uint32_t p = 0; p < PAD_COUNT; p++) padled_set(p, pad[p].red, pad[p].green, pad[p].blue);

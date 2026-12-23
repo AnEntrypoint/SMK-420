@@ -6,8 +6,8 @@
 
 typedef struct {
     scr_levels_t levels;
-    scr_strip_t strip;
-    uint32_t turned_ms, outline;
+    screen_extra_t extra;
+    uint32_t turned_ms;
     char state[12], text[FAR_TEXT];
 } screen_far_t;
 
@@ -40,26 +40,6 @@ static void scr_far_loops(screen_far_t *s, const far_t *f, uint32_t count, uint3
     for (uint32_t i = 1; i <= LOOP_COUNT && v->next_free == SCR_NOBODY; i++) if (v->loop[(picked + i) % LOOP_COUNT].state == SCR_EMPTY) v->next_free = (uint8_t)((picked + i) % LOOP_COUNT);
     v->bars_of = (uint8_t)(longest > SCR_BAR ? (longest + SCR_BAR - 1u) / SCR_BAR : 0u);
     v->bars_at = (uint8_t)(longest_at / SCR_BAR + 1u);
-}
-
-static void scr_far_strip(screen_far_t *s, const far_t *f, uint32_t count, screen_view_t *v)
-{
-    uint32_t picked = v->picked, key = 1;
-    uint8_t part[SCR_PARTS_MOST];
-    v->strip = &s->strip;
-    v->strip_at = 0;
-    uint32_t groups = picked < LOOP_COUNT ? *(const volatile uint8_t *)&f->groups[picked] : 0u, length = picked < LOOP_COUNT ? v->loop[picked].length : 0u;
-    if (!groups || groups * FAR_GROUP > SCR_PARTS_MOST || !length) {
-        if (s->strip.count) { s->strip.count = 0; s->strip.revision++; }
-        s->outline = 0;
-        return;
-    }
-    v->strip_at = (uint8_t)((count - f->start[picked]) % length * 240u / length);
-    for (uint32_t i = 0; i < groups * FAR_GROUP; i++) { part[i] = (uint8_t)far_part(f, picked, i); key = key * 31u + part[i]; }
-    key = ((key * 31u + picked) * 31u + length) * 31u + v->loop[picked].state;
-    if (key == s->outline) return;
-    s->outline = key;
-    scr_strip_parts(&s->strip, part, groups * FAR_GROUP, length, v->loop[picked].state);
 }
 
 static uint32_t scr_far_number(const screen_view_t *v, uint32_t c)
@@ -125,7 +105,6 @@ static void screen_far(screen_far_t *s, const far_t *f, uint32_t hold, uint32_t 
         v->beat = count - f->origin;
         scr_far_loops(s, f, count, now_ms, picked, v);
         v->picked = v->take != SCR_NOBODY ? v->take : (uint8_t)picked;
-        scr_far_strip(s, f, count, v);
         if (v->side == SIDE_MC420) scr_far_controls(s, f, hold, v);
         else scr_far_seen(f, hold, v);
         __asm__ volatile("" ::: "memory");
@@ -135,6 +114,9 @@ static void screen_far(screen_far_t *s, const far_t *f, uint32_t hold, uint32_t 
     v->tempo = f->tempo;
     v->link = f->there ? SCR_LINK_THERE : SCR_LINK_LOST;
     if (!f->there) v->take = SCR_NOBODY;
+    s->extra = v->extra ? *v->extra : (screen_extra_t){.loop = SCR_NOBODY};
+    if (v->side == SIDE_MC420) { s->extra.lanes = LANE_NONE; s->extra.automation = AUTOMATION_OFF; }
+    v->extra = &s->extra;
     if (v->side == SIDE_MC420) { v->family = f->family; v->sound = f->sound; v->filled = f->places; }
     v->limits = f->limits;
     uint32_t held = f->held + (now_ms - f->hold_ms) / 10u, needed = *(const volatile uint16_t *)&f->needed;

@@ -6,9 +6,11 @@
 #include "screen.h"
 #include "draw.h"
 #include "sign_draw.h"
+#if __has_include("../sound/shapes.h")
 #include "../sound/shapes.h"
+#endif
 
-static const char *const NAME[SIGN_KINDS] = {"dark", "level", "filter", "echo", "reverb", "pitch", "gate", "decay", "width", "drive", "repeats", "start", "length", "speed", "stop", "rate", "tone", "comb", "crush", "wobble", "cloud", "noise", "scatter", "shimmer", "pump", "peak", "time", "pan", "offbeat", "gallop", "tremolo", "shorten", "swell", "drops", "form", "choice", "swing", "accent", "attack", "sustain", "release", "glide", "latch", "tempo", "light", "quantise", "strum", "depth", "sub", "bars"};
+static const char *const NAME[SIGN_KINDS] = {"dark", "level", "filter", "echo", "reverb", "pitch", "gate", "decay", "width", "drive", "repeats", "start", "length", "speed", "stop", "rate", "tone", "comb", "crush", "wobble", "cloud", "noise", "scatter", "shimmer", "pump", "peak", "time", "pan", "offbeat", "gallop", "tremolo", "shorten", "swell", "drops", "form", "choice", "swing", "accent", "attack", "sustain", "release", "glide", "latch", "tempo", "light", "quantise", "strum", "depth", "sub", "bars", "cross", "fetch", "keys", "family", "kit", "type"};
 static const int32_t RESTS[SIGN_KINDS] = {[SIGN_FILTER] = 512, [SIGN_PITCH] = 512, [SIGN_COMB] = 512, [SIGN_TONE] = 512, [SIGN_PAN] = 512, [SIGN_LENGTH] = 1024, [SIGN_DECAY] = 1024, [SIGN_LEVEL] = 768, [SIGN_GLIDE] = 512, [SIGN_SUB] = 512, [SIGN_ATTACK] = 100, [SIGN_RELEASE] = 256};
 static uint16_t dots[240 * 240];
 
@@ -63,11 +65,11 @@ int main(int count, char **words)
     for (uint32_t kind = 1; kind < SIGN_KINDS; kind++) {
         for (uint32_t i = 0; i < 3; i++) {
             int32_t v = i == 0 ? RESTS[kind] : i == 1 ? kind == SIGN_FILTER || kind == SIGN_PITCH || kind == SIGN_COMB || kind == SIGN_TONE || kind == SIGN_PAN || kind == SIGN_GLIDE || kind == SIGN_SUB ? 200 : 512 : kind == SIGN_LENGTH || kind == SIGN_DECAY ? 128 : kind == SIGN_DROPS ? 760 : 1000;
-            draws(kind, v, kind == SIGN_CHOICE ? 6 : 0, -1, 60);
+            draws(kind, v, kind == SIGN_CHOICE || kind == SIGN_FAMILY || kind == SIGN_KIT ? 6 : 0, -1, 60);
             memcpy(seen[kind][i], dots, sizeof seen[kind][i]);
             snprintf(name, sizeof name, "%02u-%s-%u", kind, NAME[kind], i);
             picture(folder, name, 60, 60);
-            draws(kind, v, kind == SIGN_CHOICE ? 6 : 0, -1, 200);
+            draws(kind, v, kind == SIGN_CHOICE || kind == SIGN_FAMILY || kind == SIGN_KIT ? 6 : 0, -1, 200);
             snprintf(name, sizeof name, "big-%02u-%s-%u", kind, NAME[kind], i);
             picture(folder, name, 200, 200);
         }
@@ -81,11 +83,11 @@ int main(int count, char **words)
             if (!s.count || s.count >= SIGN_PIECES) { bad++; printf("%s at %d has %u pieces\n", NAME[kind], v, s.count); }
             for (uint32_t i = 0; i < s.count; i++) if (s.piece[i].left < 0 || s.piece[i].right > SIGN_ONE || s.piece[i].high_left > 1100 || s.piece[i].low_left < -80 || s.piece[i].high_right > 1100 || s.piece[i].low_right < -80) { bad++; printf("%s at %d leaves its square\n", NAME[kind], v); break; }
         }
-        for (uint32_t i = 1; i < 3; i++) if (apart(seen[kind][0], seen[kind][i], 3600) < 150) { bad++; printf("%s hardly changes\n", NAME[kind]); }
+        for (uint32_t i = 1; i < 3; i++) if ((kind < SIGN_CROSS || kind > SIGN_KEYS) && apart(seen[kind][0], seen[kind][i], 3600) < 150) { bad++; printf("%s hardly changes\n", NAME[kind]); }
     }
     for (uint32_t kind = 1; kind < SIGN_KINDS; kind++) {
         static uint16_t before[120 * 120];
-        if (kind == SIGN_CHOICE || kind == SIGN_LATCH || kind == SIGN_REPEATS || kind == SIGN_SPEED || kind == SIGN_BARS) continue;
+        if (kind == SIGN_CHOICE || kind == SIGN_LATCH || kind == SIGN_REPEATS || kind == SIGN_SPEED || kind == SIGN_BARS || kind >= SIGN_CROSS) continue;
         for (int32_t v = 0; v <= SIGN_ONE; v += 102) {
             draws(kind, v, 0, -1, 120);
             uint32_t moved = v ? apart(before, dots, 120 * 120) : 999u;
@@ -93,6 +95,7 @@ int main(int count, char **words)
             memcpy(before, dots, sizeof before);
         }
     }
+#ifdef SND_RATE
     for (uint32_t k = 0; k < SND_SHAPES; k++) {
         int32_t furthest = 0;
         for (int32_t v = 0; v <= SIGN_ONE; v += 32) for (int32_t at = 0; at < SIGN_BAR; at += 5) {
@@ -105,6 +108,7 @@ int main(int count, char **words)
         }
         if (furthest > 24) { bad++; printf("%s is drawn %d of 1024 off what is heard\n", NAME[SIGN_VOLUME[k]], furthest); }
     }
+#endif
     for (uint32_t a = 0; a < SIGN_BUTTONS; a++) {
         sign_t s;
         const scr_canvas_t to = {dots, 0, 0, 60, 60};
@@ -117,7 +121,7 @@ int main(int count, char **words)
     }
     for (uint32_t a = 1; a < SIGN_KINDS; a++) for (uint32_t b = a + 1; b < SIGN_KINDS; b++) for (uint32_t i = 0; i < 9; i++) {
         uint32_t other = apart(seen[a][i / 3], seen[b][i % 3], 3600);
-        if (other < 200 && !(a == SIGN_NOISE && b == SIGN_SUB)) { bad++; printf("%s %u and %s %u look alike: %u dots\n", NAME[a], i / 3, NAME[b], i % 3, other); }
+        if (other < 200) { bad++; printf("%s %u and %s %u look alike: %u dots\n", NAME[a], i / 3, NAME[b], i % 3, other); }
     }
     printf("%u pictures, at most %u pieces of %u, %u wrong\n", SIGN_KINDS - 1u, most, (unsigned)SIGN_PIECES, bad);
     return bad != 0;
