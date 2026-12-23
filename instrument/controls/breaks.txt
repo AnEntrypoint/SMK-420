@@ -8,8 +8,8 @@ lines.h|map_test.c|if (++e->still >= TOUCH_POINTS)|if (++e->still >= 4 * TOUCH_P
 lines.h|map_test.c|fine << 6|fine << 5
 reading.h|test.c|TURN_SKIP_US ? 2 * e->heading : 0|TURN_SKIP_US ? 0 : 0
 controls.h|test.c|= c->held;\n    c->side|= 0;\n    c->side
-beat.h|beat_test.c|(60000ull * BEAT_FRAMES_A_SECOND);\n    b->step|(60001ull * BEAT_FRAMES_A_SECOND);\n    b->step
-beat.h|beat_test.c|(b->slewed >> 32));\n    int64_t steer = -|(b->slewed >> 32));\n    int64_t steer = 
+beat.h|beat_test.c|bpm * 34u << 32|bpm * 34u + 1u << 32
+beat.h|beat_test.c|    if (away > 0) steer = -steer;|    if (away < 0) steer = -steer;
 out.h|beat_test.c|    if (o->runs) return;\n|
 out.h|beat_test.c|(o->linked && o->far_clocks) ?|0 ?
 route.h|beat_test.c|went_t w = r->went[key]; r->went|went_t w = route_key(r, key); r->went
@@ -22,3 +22,9 @@ instrument.h|instrument_test.c|arp_release(&i->arp[k->sound], k->note[n]);|(void
 lights.h|instrument_test.c|PAD_MOST = 48,|PAD_MOST = 24,
 lines.h|map_test.c|e->reach < GESTURE|e->reach < 0
 instrument.h|instrument_test.c|    if (!same_place) value_changed(i, sound, job);|    (void)same_place;
+loops.h|loops_test.c|    loops_nearer(l, from);\n|
+loops.h|loops_test.c|    loops_overdub_end(l, now);\n    loops_throw(l, now);|    loops_throw(l, now);
+play.h|beat_test.c|every <= PLAY_STEP ? a->swing * every / PLAY_STEP : 0|every <= PLAY_STEP ? a->swing : 0
+play.h|beat_test.c|every <= PLAY_STEP ? r->swing * every / PLAY_STEP : 0|every <= PLAY_STEP ? r->swing : 0
+memory.h|beat_test.c|if (rest >= by)|if (rest > by)
+instrument.h|instrument_test.c|if (!i->out.runs && !i->out.linked && !i->beat.follows) i->loops.top = i->top_at;|i->loops.top = i->top_at;

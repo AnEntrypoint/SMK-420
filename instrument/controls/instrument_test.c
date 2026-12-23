@@ -209,6 +209,32 @@ static void to_the_top(void)
     }
 }
 
+static void keys_and_holds_end(void)
+{
+    fresh();
+    float before = rig.filter[SOUND_BASS].position;
+    turn_knob(K4, 3200, 50);
+    EXPECT("a knob reaches the sound", rig.filter[SOUND_BASS].position != before);
+    tap(ARP);
+    instrument_key(&in, 20, 100);
+    wait(900);
+    EXPECT("the ARP holds the key", in.arp[SOUND_BASS].count == 1);
+    instrument_key(&in, 20, 0);
+    wait(300);
+    EXPECT("and lets it go", !in.arp[SOUND_BASS].count && !in.arp[SOUND_BASS].sounding);
+    tap(ARP);
+    fresh();
+    beat_loop(0);
+    press(SEQ); tap_pad(0); let(SEQ);
+    EXPECT("a pad under SEQ waits for the bar", state(0) == LOOP_PLAYING && in.loops.waits == 1);
+    wait(2300);
+    EXPECT("and is muted there", state(0) == LOOP_MUTED);
+    press(SEQ); key(3, 60);
+    EXPECT("a key under SEQ adds to the loop", in.loops.take == 0);
+    let(SEQ);
+    EXPECT("until SEQ is let go", in.loops.take == NO_PAD && in.loops.chain[in.loops.loop[0].chain].count == 5);
+}
+
 static uint32_t chance_seed = 1;
 static uint32_t chance(uint32_t below) { chance_seed = chance_seed * 1664525u + 1013904223u; return (chance_seed >> 8) % below; }
 
@@ -254,6 +280,7 @@ int main(int count, char **words)
     knobs();
     holds();
     to_the_top();
+    keys_and_holds_end();
     for (uint32_t seed = 1; seed <= 6 && bad < 20; seed++) { uint32_t was = bad; random_player(seed * 7919u, minutes); if (bad != was) printf("seed %u\n", seed); }
     printf("instrument: %u checks, %u wrong\n", checks, bad);
     return bad != 0;
