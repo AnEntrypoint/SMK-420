@@ -2,6 +2,7 @@
  * Copyright (C) 2026 lanmower
  * The ladder is modelled on FMini-1's, by Guilherme Ruppert, Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 #pragma once
+#include "shapes.h"
 #include "sine.h"
 
 enum { SND_OSCILLATORS = 7, SND_KEYS = 12 };
@@ -42,7 +43,7 @@ typedef struct {
     snd_tone_t tone;
     float last[2], rest[2], mixed[3], stack, bent;
     uint32_t seed;
-    uint8_t key, gate, part_of_loud, part_of_open, fresh, source;
+    uint8_t key, gate, part_of_loud, part_of_open, fresh, source, shaped;
 } snd_voice_t;
 
 typedef struct {
@@ -57,7 +58,8 @@ typedef struct {
     float level[SND_SOURCES], level_heard[SND_SOURCES], fall;
     snd_tone_t now;
     uint32_t seed, clock;
-    uint8_t count, held, keys[SND_KEYS];
+    const float *shapes;
+    uint8_t count, held, live, keys[SND_KEYS];
 } snd_part_t;
 
 static const snd_tone_t SND_SHAPE_ENDS[SND_KINDS][2] = {
@@ -130,7 +132,7 @@ static void snd_part_sound(snd_part_t *p, const snd_patch_t *patch)
 
 static void snd_part_start(snd_part_t *p, snd_voice_t *voices, uint32_t count, const snd_patch_t *patch, uint32_t seed)
 {
-    *p = (snd_part_t){.voices = voices, .count = (uint8_t)count, .seed = seed * 2654435761u + 1u, .whole = 1};
+    *p = (snd_part_t){.voices = voices, .count = (uint8_t)count, .shapes = SND_UNSHAPED, .seed = seed * 2654435761u + 1u, .whole = 1};
     for (uint32_t i = 0; i < count; i++) voices[i] = (snd_voice_t){.age = 0};
     snd_part_sound(p, patch);
     p->target[SND_LENGTH] = 1.0f;
@@ -199,8 +201,9 @@ static void snd_part_forget(snd_part_t *p, uint32_t note)
     p->held = (uint8_t)kept;
 }
 
-static void snd_part_on_from(snd_part_t *p, uint32_t note, uint32_t velocity, uint32_t source)
+static void snd_part_on_from(snd_part_t *p, uint32_t note, uint32_t velocity, uint32_t from)
 {
+    uint32_t source = from < SND_LOOPS ? SND_LIVE : SND_LOOPS;
     snd_part_forget(p, note);
     if (p->held == SND_KEYS) snd_part_forget(p, p->keys[0]);
     p->keys[p->held++] = (uint8_t)note;
@@ -217,12 +220,14 @@ static void snd_part_on_from(snd_part_t *p, uint32_t note, uint32_t velocity, ui
     }
     snd_voice_on(p, best, note, velocity);
     best->source = (uint8_t)source;
+    best->shaped = source == SND_LIVE ? p->live : (uint8_t)((from - SND_LOOPS) % SND_SHAPED_LOOPS);
 }
 
 static void snd_part_on(snd_part_t *p, uint32_t note, uint32_t velocity) { snd_part_on_from(p, note, velocity, SND_LIVE); }
 
-static void snd_part_off_from(snd_part_t *p, uint32_t note, uint32_t source)
+static void snd_part_off_from(snd_part_t *p, uint32_t note, uint32_t from)
 {
+    uint32_t source = from < SND_LOOPS ? SND_LIVE : SND_LOOPS;
     snd_part_forget(p, note);
     if (p->patch.mono && p->held) {
         snd_voice_t *v = &p->voices[0];
@@ -620,7 +625,7 @@ static void snd_voice_block(const snd_part_t *p, snd_voice_t *v, snd_desk_t *k, 
     float depth = snd_clamp(heard[SND_MOTION] + heard[SND_WHEEL], 0.0f, 1.0f), wave = snd_voice_wave(p, v, frames) * depth;
     snd_tone_t own_tone;
     if (patch->motion_shape != 0.0f || patch->motion_bite != 0.0f) { own_tone = snd_tone_now(patch, heard, wave); tone = &own_tone; }
-    float loud = v->loud * (0.35f + 0.65f * v->velocity) * patch->level * p->level_heard[v->source] * (1.0f - 0.5f * patch->motion_level * (depth - wave));
+    float loud = v->loud * (0.35f + 0.65f * v->velocity) * patch->level * p->level_heard[v->source] * p->shapes[v->shaped] * (1.0f - 0.5f * patch->motion_level * (depth - wave));
     v->loud_heard = loud;
     if (patch->glide > 0.0f) v->note += (v->target - v->note) * (1.0f - rate[SND_RATE_GLIDE]);
     else v->note = v->target;

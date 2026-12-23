@@ -2,6 +2,7 @@
  * Copyright (C) 2026 lanmower
  * The rumble is modelled on DUB-1's (github.com/sbegueria/fm1-dub), GPL-3.0-only */
 #pragma once
+#include "shapes.h"
 #include "sine.h"
 
 enum snd_drum_name {
@@ -34,7 +35,7 @@ typedef struct {
     float loud, drop, snap, air, velocity, band[2], colour[2], choke, gain, last, body, ramp[SND_DRUM_RAMPS];
     uint32_t phase, ring, metal[6], burst_left, burst_wait, from, until, began, shot, seed;
     float wet_was, echo_was;
-    uint8_t sounds, fresh, planned, looped, turned, moving, rises, group, place;
+    uint8_t sounds, fresh, planned, looped, turned, moving, rises, group, place, shaped;
 } snd_drum_voice_t;
 
 typedef struct {
@@ -46,6 +47,7 @@ typedef struct { float wet, echo, apart; int kicks; } snd_drum_group_t;
 
 typedef struct {
     const snd_drum_t *kit;
+    const float *shapes;
     snd_drum_voice_t voice[SND_DRUMS];
     snd_rumble_t rumble;
     float fall, rest[4];
@@ -80,6 +82,7 @@ static void snd_drums_start(snd_drums_t *d, const snd_drum_t *kit, uint32_t seed
     __builtin_memset(d, 0, sizeof *d);
     snd_sines_start();
     d->kit = kit;
+    d->shapes = SND_UNSHAPED;
     d->seed = seed * 2654435761u + 1u;
     d->rumble.seed = 0x2545F491u;
     for (uint32_t i = 0; i < SND_DRUMS; i++) {
@@ -119,7 +122,7 @@ static void snd_drum_settle(snd_drums_t *d, uint32_t drum)
     v->turned = 0;
 }
 
-static void snd_drum_hit(snd_drums_t *d, uint32_t drum, uint32_t velocity)
+static void snd_drum_hit_from(snd_drums_t *d, uint32_t drum, uint32_t velocity, uint32_t shaped)
 {
     drum %= SND_DRUMS;
     snd_drum_voice_t *v = &d->voice[drum];
@@ -138,10 +141,13 @@ static void snd_drum_hit(snd_drums_t *d, uint32_t drum, uint32_t velocity)
     v->burst_left = (uint32_t)k->bursts;
     v->burst_wait = 440;
     v->velocity = 0.2f + 0.8f * (float)velocity * (float)velocity * (1.0f / 16129.0f);
-    v->gain = v->velocity * v->heard[SND_DRUM_LEVEL] * k->level;
+    v->shaped = (uint8_t)shaped;
+    v->gain = v->velocity * v->heard[SND_DRUM_LEVEL] * k->level * d->shapes[shaped];
     v->sounds = v->fresh = 1;
     if (drum == SND_CLOSED_HAT) d->voice[SND_OPEN_HAT].choke = 0.0f;
 }
+
+static void snd_drum_hit(snd_drums_t *d, uint32_t drum, uint32_t velocity) { snd_drum_hit_from(d, drum, velocity, SND_SHAPED_LOOPS + 4u); }
 
 enum { SND_FALL_LOUD, SND_FALL_AIR, SND_FALL_DROP, SND_FALL_SNAP };
 
@@ -582,7 +588,7 @@ static void snd_drum_block(snd_drums_t *d, uint32_t drum, float *to, uint32_t n)
     const snd_drum_plan_t *p = &v->plan;
     const float *goal = p->goal;
     float one[SND_BLOCK], *out = to, over = n == 32u ? 0.03125f : 1.0f / (float)n, last = 0.0f;
-    float gain = v->gain, now = v->velocity * v->heard[SND_DRUM_LEVEL] * k->level, up = (now - gain) * over;
+    float gain = v->gain, now = v->velocity * v->heard[SND_DRUM_LEVEL] * k->level * d->shapes[v->shaped], up = (now - gain) * over;
     int driven = v->ramp[SND_RAMP_WET] > 0.0f || goal[SND_RAMP_WET] > 0.0f, live = p->noise > 0.0f && !v->looped;
     int coloured = v->ramp[SND_RAMP_LOW] < 1.0f || goal[SND_RAMP_LOW] < 1.0f || v->ramp[SND_RAMP_HIGH] > 0.0f || goal[SND_RAMP_HIGH] > 0.0f || v->colour[1] != 0.0f;
     int apart = driven || live || coloured, ticks = p->click > 0.0f && v->snap > 1e-4f;

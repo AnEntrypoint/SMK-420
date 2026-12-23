@@ -81,6 +81,20 @@ a band (2 dB in bands 40 dB and more below the loudest). A drum with noise or a 
 `chip` prints four worst blocks: with 4 drums (the control map asks for three at once), with all 12 and filter and phaser on every track, just after another sound was chosen, and in the heaviest set while kit and sounds change. For a closer look, give it five more
 numbers: style, busy, drums, part, and the least time of the blocks that go into the profile.
 
+## The eight volume effects of a loop
+
+`shapes.h` holds PUMP, GATE, OFFBEAT, GALLOP, TREMOLO, SHORTEN, SWELL and DROPS for 21 slots: 0 to 15 are the loops, 16 to 20 the live side of bass, lead, stab, pad and drums.
+
+- One gain for each slot and block, never above 1. A voice or drum multiplies it into the end of the ramp its loudness runs along anyway, so it costs the sample loop nothing.
+- Steps lie on multiples of 120 ticks (a thirty-second). An edge is a straight line two blocks long, 1.45 ms, worked out from the exact place. Because its length is a whole number of blocks, its middle stays put
+  wherever the blocks fall. The place is known beforehand, so an edge is over one block before its tick: a note on the beat begins with the full gain, and nothing is delayed.
+- `snd_part_on_from`, `snd_part_off_from` and `snd_rig_hit_from` take SND_LIVE or SND_LOOPS + pad. The class (live or loop) still decides which voice a note takes and ends; the pad only chooses the gain.
+- `snd_rig_shape(r, slot, shape, value)` sets a dial, 0 to 16383. `snd_rig_shape_step(r, slot, place, length, ticks)` is called once a block before the notes of that block, with the loop's own place at the block's end,
+  its length, and the ticks of one block, all in the loop's own ticks (a loop at double speed gives twice as many). The live side gives the beat's place modulo 15360. A slot at rest is left out at once.
+- `snd_rig_shape_hand(r, from, to, place)` gives a take the live effects as its own; `place` is the live place where the take began, so all eight, the pattern of DROPS too, fall where they were heard.
+- The pattern of DROPS is the same in every loop and comes round after 64 sixteenths.
+- On the chip a shaped slot costs 1.0 us a block with one effect, 1.2 with three, 1.7 with all eight; when the edges of all fall into one block, up to 1.6, 2.0 and 3.2. A loop without them costs nothing.
+
 ## Origin and licence
 
 All files are GPL-3.0-only and written here. Two contain a model taken from another project's source, both GPL-3.0-only:

@@ -212,6 +212,47 @@ static void sources(void)
     CHECK(level_of(200000, 20000) < 1e-3, "the loops' level does not silence the loops: %.4f", level_of(200000, 20000));
 }
 
+static void shaped(uint32_t from, uint32_t slot, uint32_t frames)
+{
+    const float ticks = 1.3932f;
+    for (uint32_t at = 0; at < frames; at += SND_BLOCK) {
+        if (slot < SND_SHAPED) snd_rig_shape_step(&rig, slot, fmodf((float)(at / SND_BLOCK + 1u) * ticks, 15360.0f), 15360.0f, ticks);
+        if (!at) {
+            snd_part_on_from(&rig.part[SND_STAB], 60, 100, from);
+            snd_part_on_from(&rig.part[SND_BASS], 33, 100, from);
+        }
+        if (!(at % 5504u)) for (uint32_t d = 0; d < SND_DRUMS; d++) snd_rig_hit_from(&rig, d, 100, from);
+        snd_rig_block(&rig, heard_left + at, heard_right + at, SND_BLOCK);
+    }
+}
+
+static void shapes(void)
+{
+    enum { FRAMES = 88192 };
+    static float plain[2][FRAMES];
+    begin();
+    shaped(SND_LIVE, SND_SHAPED, FRAMES);
+    memcpy(plain[0], heard_left, sizeof plain[0]);
+    begin();
+    snd_rig_shape(&rig, 5, SND_SHAPE_OFFBEAT, SND_TOP);
+    shaped(SND_LIVE, 5, FRAMES);
+    CHECK(!memcmp(plain[0], heard_left, sizeof plain[0]), "a loop's volume effect changes what is played live");
+    begin();
+    for (uint32_t s = SND_SHAPED_LOOPS; s < SND_SHAPED; s++) snd_rig_shape(&rig, s, SND_SHAPE_OFFBEAT, SND_TOP);
+    shaped(SND_LOOPS + 5u, SND_SHAPED_LOOPS + SND_STAB, FRAMES);
+    CHECK(!memcmp(plain[0], heard_left, sizeof plain[0]), "a live volume effect changes a loop");
+    begin();
+    for (uint32_t d = 0; d < SND_DRUMS; d++) { snd_drum_set(&rig.drums, d, SND_DRUM_REVERB, 0); snd_drum_set(&rig.drums, d, SND_DRUM_DELAY, 0); }
+    snd_rig_shape(&rig, 5, SND_SHAPE_OFFBEAT, SND_TOP);
+    for (uint32_t b = 0; b < 200; b++) snd_rig_shape_step(&rig, 5, 100.0f, 15360.0f, 1.3932f);
+    shaped(SND_LOOPS + 5u, 5, FRAMES);
+    for (uint32_t beat = 1; beat < 4; beat++) {
+        double closed = level_of(beat * 22050u + 6000u, 4000u), open = level_of(beat * 22050u + 13000u, 6000u);
+        CHECK(open > 0.01 && closed < 0.02 * open, "OFFBEAT at full leaves %.5f on beat %u, %.5f between", closed, beat, open);
+    }
+    CHECK(rig.healed == 0, "the volume effects break a sound");
+}
+
 static void motions(void)
 {
     static const char *const names[SND_MOVED] = {"filter", "shape", "pitch", "level", "pan", "bite", "width"};
@@ -288,6 +329,7 @@ int main(int count, char **given)
     throws();
     shimmer();
     sources();
+    shapes();
     motions();
     extremes();
     return finish("rig");

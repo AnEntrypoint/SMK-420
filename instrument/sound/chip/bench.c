@@ -68,4 +68,6 @@ void bench_begin(void) { snd_jobs_start(&jobs); own[0] = own[1] = (snd_own_t){0}
 uint32_t bench_take(uint32_t core) { return snd_jobs_take(&jobs, &own[core], core); }
 void bench_job(uint32_t job, uint32_t core) { snd_job_run(&rig, job, core); }
 void bench_did(uint32_t core, uint32_t job) { snd_jobs_did(&jobs, &own[core], core, job); }
+void bench_shape(uint32_t slots, uint32_t each) { for (uint32_t s = 0; s < slots; s++) for (uint32_t k = 0; k < SND_SHAPES; k++) snd_rig_shape(&rig, s, k, each >> k & 1u ? 9000 : 0); }
+void bench_shapes(uint32_t slots, uint32_t at) { for (uint32_t s = 0; s < slots; s++) snd_rig_shape_step(&rig, s, (float)(at * 7u % 15360u), 15360.0f, 1.3932f); }
 uint32_t bench_size(void) { return sizeof rig; }

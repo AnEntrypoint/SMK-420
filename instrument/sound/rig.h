@@ -44,6 +44,7 @@ typedef struct {
     snd_delay_t delay;
     snd_reverb_t reverb;
     snd_limiter_t limiter;
+    snd_shapes_t shapes;
     snd_colour_t colour[SND_TRACKS];
     snd_bench_t bench[2];
     uint32_t steps[SND_SPLIT];
@@ -170,11 +171,14 @@ static void snd_rig_start(snd_rig_t *r, uint8_t *tape, uint32_t tape_bytes, int1
         snd_colour_start(&r->colour[t]);
         r->level[t] = r->level_heard[t] = 1.0f;
     }
+    snd_shapes_start(&r->shapes);
+    for (uint32_t k = 0; k < SND_KINDS; k++) { r->part[k].shapes = r->shapes.gain; r->part[k].live = (uint8_t)(SND_SHAPED_LOOPS + k); }
     snd_filter_start(&r->all, 150.0f, 2500.0f);
     snd_filter_start(&r->cut, 60.0f, 6000.0f);
     snd_filter_resonance(&r->all, 4096);
     snd_pulse_start(&r->pulse);
     snd_drums_start(&r->drums, SND_KIT[SND_TECHNO], 9);
+    r->drums.shapes = r->shapes.gain;
     snd_drum_set(&r->drums, SND_CLAP, SND_DRUM_REVERB, 6345);
     snd_drum_set(&r->drums, SND_LOW_PERC, SND_DRUM_REVERB, 7327);
     snd_drum_set(&r->drums, SND_HIGH_PERC, SND_DRUM_REVERB, 7327);
@@ -186,11 +190,17 @@ static void snd_rig_start(snd_rig_t *r, uint8_t *tape, uint32_t tape_bytes, int1
     snd_rig_tempo(r, 0.5f);
 }
 
-static void snd_rig_hit(snd_rig_t *r, uint32_t drum, uint32_t velocity)
+static void snd_rig_shape(snd_rig_t *r, uint32_t loop, uint32_t shape, int32_t value) { snd_shape_set(&r->shapes, loop, shape, value); }
+static void snd_rig_shape_hand(snd_rig_t *r, uint32_t from, uint32_t to, uint32_t place) { snd_shape_hand(&r->shapes, from, to, place); }
+static void snd_rig_shape_step(snd_rig_t *r, uint32_t loop, float place, float length, float ticks) { snd_shape_step(&r->shapes, loop, place, length, ticks); }
+
+static void snd_rig_hit_from(snd_rig_t *r, uint32_t drum, uint32_t velocity, uint32_t from)
 {
-    snd_drum_hit(&r->drums, drum, velocity);
+    snd_drum_hit_from(&r->drums, drum, velocity, from < SND_LOOPS ? SND_SHAPED_LOOPS + SND_TRACK_DRUMS : (from - SND_LOOPS) % SND_SHAPED_LOOPS);
     if (r->kick_ducks && (drum == SND_KICK || drum == SND_KICK_SHORT)) snd_duck_hit(&r->duck);
 }
+
+static void snd_rig_hit(snd_rig_t *r, uint32_t drum, uint32_t velocity) { snd_rig_hit_from(r, drum, velocity, SND_LIVE); }
 
 static inline snd_page_t *snd_rig_front(snd_rig_t *r) { return &r->page[r->front & 1u]; }
 
@@ -216,6 +226,7 @@ static void snd_rig_heal_shared(snd_rig_t *r)
     float *const kept[] = {&r->cloud, &r->shimmer, &r->noise, &r->sweep};
     for (uint32_t i = 0; i < 4; i++) if (!snd_sound_number(*kept[i])) *kept[i] = 0.0f;
     r->cloud_heard = r->shimmer_heard = r->noise_heard = r->stop = 0.0f;
+    snd_shapes_heal(&r->shapes);
     r->loud = r->behind = 1.0f;
     r->behind_up = 0.0f;
     if (!(r->beat >= 0.1f && r->beat <= 4.0f)) r->beat = 0.5f;

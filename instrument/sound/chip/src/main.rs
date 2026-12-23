@@ -176,6 +176,14 @@ fn main() {
     let jobs: Vec<(u32, u32, u32, bool, bool)> = if look.is_some() { vec![(given[0] as u32, given[1] as u32, given[2] as u32, true, false)] } else {
         (0..6).map(|s| (s, 1, 4, true, false)).chain((0..6).map(|s| (s, 1, 12, true, false))).chain([(0, 0, 0, true, false)]).chain((0..6).map(|s| (s, 2, 12, true, false))).chain((0..6).map(|s| (s, 1, 4, false, false))).chain((0..6).map(|s| (s, 2, 12, true, true))).collect()
     };
+    for (name, slots, each) in [("no loop shaped", 0u32, 0u32), ("16 loops, GATE each", 16, 2), ("16 loops, three effects each", 16, 0b1000011), ("16 loops and 5 live, all eight each", 21, 255)] {
+        let mut c = chip(&image, &names);
+        c.call("bench_setup", &[0, 0]);
+        c.call("bench_shape", &[slots, each]);
+        for at in 0..100 { c.call("bench_shapes", &[21, at]); }
+        let took: Vec<f64> = (0..2194).map(|at| c.call("bench_shapes", &[21, at])).collect();
+        println!("shapes, {name}: {:.1} us a block, most {:.1}", took.iter().sum::<f64>() / took.len() as f64, took.iter().copied().fold(0.0, f64::max));
+    }
     let done: Vec<_> = std::thread::scope(|s| {
         let all: Vec<_> = jobs.iter().enumerate().map(|(i, &(style, busy, drums, settled, changes))| { let (image, names, look) = (&image, &names, &look); s.spawn(move || { let mut c = chip(image, names); let r = play(&mut c, style, busy, drums, settled, i == 0, look, changes); (r, c.spent, c.times) }) }).collect();
         all.into_iter().map(|t| t.join().unwrap()).collect()
