@@ -134,6 +134,26 @@ static void twice(void)
     say("L-TWICE", "a drum struck just before the end of the take does not sound again at once", starts != 1u, text);
 }
 
+static void twice_over(void)
+{
+    loops_start(&l, hear, 0);
+    uint32_t now = record(0, 3840, 0), top = now;
+    l.loop[0].quantise = NATURAL;
+    loops_overdub(&l, 0);
+    uint32_t seen[8] = {0}, count = 0;
+    for (; now < top + 3 * 3840u; now++) {
+        if (now == top + 860u) loops_note(&l, DRUM_PART, 38, 100, now);
+        if (now == top + 880u) loops_note(&l, DRUM_PART, 38, 0, now);
+        starts = 0;
+        loops_run(&l, now, now + 1u);
+        uint32_t others = (now - top) % 3840u == 0u;
+        if (starts > others && count < 8u) seen[count++] = now - top;
+    }
+    char text[120];
+    snprintf(text, sizeof text, "struck at 860, let go at 880, the loop sounds it %u times, first at %u, then at %u", count, seen[0], seen[1]);
+    say("L-OVER", "a drum struck early in an overdub sounds again only in the next round", !count || seen[0] < 860u + 3840u - 120u, text);
+}
+
 static void jack_clock(void)
 {
     uint32_t ticks = 0;
@@ -191,6 +211,7 @@ int main(int count, char **given)
     apart("T-BAR", bar_for_days);
     apart("T-SWING", swing);
     apart("L-TWICE", twice);
+    apart("L-OVER", twice_over);
     apart("T-JACK", jack_clock);
     apart("N-LOST", lost_link);
     printf("%u open of %u\n", open_faults, looked);

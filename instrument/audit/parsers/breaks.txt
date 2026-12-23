@@ -27,3 +27,11 @@ T-SWING|instrument/controls/play.h|every <= PLAY_STEP ? a->swing * every / PLAY_
 T-JACK|firmware/src/smk_midi_out.h|(smo.r == smo.w || smo.ring[smo.r % SMO_RING] & 0x80u)|smo.r == smo.w
 N-LOST|firmware/src/instrument.c|if (midi_usb_lost) { midi_usb_lost = 0; heard_lost(&heard, FROM_USB, mi_w, heard_ends, 0); }|if (midi_usb_lost) midi_usb_lost = 0;
 L-TWICE|instrument/controls/loops.h| && !played_by_hand(l, pad, from, at - begin)|
+loops_once|instrument/controls/loops.h| && !played_by_hand(l, pad, from, at - begin)|
+fuzz_ways|instrument/controls/ways.h|way_forgets(w); }|}
+fuzz_ways|instrument/controls/ways.h|        w->owes++;\n        return;|        return;
+fuzz_ways|instrument/controls/ways.h|room <= kept + (w->held[c][n] & bit ? 0u : 1u)|0
+fuzz_ways|instrument/controls/ways.h|w->played = 0; way_forgets(w);|w->silence = 0; way_forgets(w);
+fuzz_ways|instrument/controls/heard.h| & ~others|
+fuzz_ways|instrument/controls/heard.h|    if ((int32_t)(queued_at - h->ends[from]) < 0) return 1;\n|
+fuzz_ways|instrument/controls/heard.h|off(self, part, n * 32u + (uint32_t)__builtin_ctz(left));|(void)off;
