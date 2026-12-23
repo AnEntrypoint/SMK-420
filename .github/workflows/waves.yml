@@ -18,6 +18,6 @@ jobs:
       - run: gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n waves -D "$RUNNER_TEMP/waves"
       - run: python3 instrument/listen/waves.py "$RUNNER_TEMP/waves" "$RUNNER_TEMP/out"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with: {name: ours-demos, path: '${{ runner.temp }}/out/demos', retention-days: 14}
+        with: {name: smk-420-demos, path: '${{ runner.temp }}/out/demos', retention-days: 14}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with: {name: ours-sounds, path: '${{ runner.temp }}/out/sounds', retention-days: 14}
+        with: {name: smk-420-sounds, path: '${{ runner.temp }}/out/sounds', retention-days: 14}

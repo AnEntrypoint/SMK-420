@@ -20,6 +20,6 @@ for path in sorted(source.rglob('*.wav')):
     target = out / 'demos' if folder == 'rig' else out / 'sounds' / folder
     target.mkdir(parents=True, exist_ok=True)
     gain = loud.gain_for(found, folder != 'rig')
-    loud.save(target / f'{path.stem}--ours.opus', sound, rate, gain)
+    loud.save(target / f'{path.stem}--smk-420.opus', sound, rate, gain)
     measured[f'{folder}/{path.stem}'] = {**found, 'gain': round(gain, 1)}
 (out / 'demos' / 'measured.json').write_text(json.dumps(measured, indent=1))

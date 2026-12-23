@@ -51,7 +51,7 @@ for score in rig_score.pieces():
     found['against the kick'] = {name: round(value - kick, 1) for name, value in found['tracks lufs'].items() if name != 'kick alone'}
     faults = check.faults(found)
     wrong += len(faults)
-    loud.save(out / 'files' / f'{score.name}--ours.opus', sound, check.RATE, loud.gain_for(loud.measure(sound, check.RATE)))
+    loud.save(out / 'files' / f'{score.name}--smk-420.opus', sound, check.RATE, loud.gain_for(loud.measure(sound, check.RATE)))
     report[score.name] = {'faults': faults, **found}
     print(f'{score.name}: {"; ".join(faults) or "ok"}')
     for name, value in found.items():

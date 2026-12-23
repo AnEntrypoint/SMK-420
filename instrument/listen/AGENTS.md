@@ -1,6 +1,6 @@
-# Listening
+# Listening to the SMK-420
 
-Our firmware plays four pieces (techno 135, psytrance 145, dub techno 122, psydub 95) and is measured beside FMini-1, the reference for the sound.
+The SMK-420, our firmware, plays four pieces (techno 135, psytrance 145, dub techno 122, psydub 95) and is measured beside FMini-1, the reference for the sound.
 
 - `scores/songs.py` the notes, the same ones FMini-1 played. `scores/rig_score.py` our sounds, sends and moves for them.
 - `rig/` plays the scores straight through `instrument/sound/rig.h` (workflow `rig`, about two minutes, no firmware): for work on the sound.
