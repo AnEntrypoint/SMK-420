@@ -17,10 +17,12 @@ void *memcpy(void *to, const void *from, unsigned long bytes) { uint8_t *at = to
 
 static uint32_t dice(void) { chance ^= chance << 13; chance ^= chance >> 17; chance ^= chance << 5; return chance; }
 
-#ifdef ONE_PAGE
-static const snd_pair_t *bus_of(uint32_t t) { return &rig.bus[t]; }
+#if defined ONE_PAGE
+static void hear(uint32_t t, float *left, float *right) { for (uint32_t i = 0; i < SND_BLOCK; i++) { left[i] = rig.bus[t].left[i]; right[i] = rig.bus[t].right[i]; } }
+#elif defined FULL_RATE
+static void hear(uint32_t t, float *left, float *right) { const snd_pair_t *bus = &snd_rig_front(&rig)->bus[t]; for (uint32_t i = 0; i < SND_BLOCK; i++) { left[i] = bus->left[i]; right[i] = bus->right[i]; } }
 #else
-static const snd_pair_t *bus_of(uint32_t t) { return &snd_rig_front(&rig)->bus[t]; }
+static void hear(uint32_t t, float *left, float *right) { snd_rig_heard(&rig, t, left, right); }
 #endif
 
 void scene_start(uint32_t given)
@@ -52,7 +54,7 @@ void scene_block(void)
     if (apart) snd_rig_effects(&rig, SND_BLOCK);
     for (uint32_t t = 0; t < SND_TRACKS; t++) {
         snd_rig_track(&rig, t, SND_BLOCK);
-        for (uint32_t i = 0; i < SND_BLOCK; i++) { const snd_pair_t *bus = bus_of(t); heard[2 * t][i] = bus->left[i]; heard[2 * t + 1][i] = bus->right[i]; }
+        hear(t, heard[2 * t], heard[2 * t + 1]);
     }
     if (apart) snd_rig_mix_apart(&rig, heard[2 * SND_TRACKS], heard[2 * SND_TRACKS + 1], SND_BLOCK);
     else snd_rig_mix(&rig, heard[2 * SND_TRACKS], heard[2 * SND_TRACKS + 1], SND_BLOCK);

@@ -21,7 +21,7 @@ export -f play
 STILL="setarch $(uname -m) -R"
 $STILL true 2>/dev/null || STILL=
 export STILL
-names=(${@:-healing cores apart whole paces offset clicks numbers tiny folded tuned})
+names=(${@:-healing cores apart hiss whole paces offset clicks numbers tiny folded tuned})
 status=0
 printf '%s\n' "${names[@]}" | xargs -P "${JOBS:-1}" -I{} bash -c 'play "$1" "$2"' play "$out" {} || status=1
 for name in "${names[@]}"; do cat "$out/$name.txt"; done

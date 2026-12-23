@@ -39,11 +39,16 @@ def fails(test, source=None, old=None, new=None):
 
 
 rows = [[x.replace('\\n', '\n') for x in line.split('|', 3)] for line in (root / 'instrument/audit/sound/breaks.txt').read_text().splitlines()]
+maybe = [row for row in rows if row[0].startswith('?')]
+rows = [row for row in rows if row not in maybe] + [[row[0][1:], *row[1:]] for row in maybe if row[2] in (root / 'instrument' / row[1]).read_text()]
+missing = {row[0][1:] for row in maybe} - {row[0] for row in rows}
 with concurrent.futures.ThreadPoolExecutor(4) as pool:
     tests = sorted({row[0] for row in rows})
     before = dict(zip(tests, pool.map(fails, tests)))
     after = list(pool.map(lambda row: fails(*row), rows))
-bad = False
+bad = bool(missing)
+if missing:
+    print('NO BREAK LEFT', *missing)
 for row, found in zip(rows, after):
     verdict = 'NOT ONE PLACE' if found is None else 'NEVER WHOLE' if before[row[0]] is None else 'caught' if found - before[row[0]] else 'NOT CAUGHT'
     bad |= verdict != 'caught'

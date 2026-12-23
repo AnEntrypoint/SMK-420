@@ -16,9 +16,10 @@ broken() {
     if cmp -s "$work/source/$2" "$work/$1/$2"; then echo "the deliberate break finds no place in $2"; exit 2; fi
 }
 broken ladder voice.h 's/0\.0457764f/0.0500000f/'
-broken echoes rig.h 's/0\.12f \* (x + y)/0.15f * (x + y)/'
+broken echoes rig.h 's/0\.12f \* (x + y)/0.15f * (x + y)/;s/0\.24f \* x;/0.30f * x;/'
 pages=
-grep -q snd_rig_front "$work/source/rig.h" || pages=-DONE_PAGE
+grep -q snd_rig_heard "$work/source/rig.h" || pages=-DFULL_RATE
+grep -q "page\[2\]" "$work/source/rig.h" || pages=-DONE_PAGE
 
 export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$out/target}
 cargo build -j "${JOBS:-6}" --release -q --manifest-path "$here/chip/Cargo.toml"

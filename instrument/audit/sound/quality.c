@@ -100,6 +100,16 @@ static void numbers(void)
 
 enum { LOST = 77 };
 typedef struct { const char *name; uint32_t from, to; } place_t;
+static void each_drum(double *loud)
+{
+    for (uint32_t d = 0; d < SND_DRUMS; d++) {
+        at_frame = 0;
+        snd_rig_hit(&rig, d, 100);
+        run(60);
+        loud[d] = peak(left, at_frame);
+    }
+}
+
 static int address(uint32_t word)
 {
     uint32_t at[SND_KINDS + SND_DRUMS + 3], n = 0;
@@ -118,19 +128,25 @@ static void healing(void)
     static snd_rig_t before;
     place_t places[] = {
         {"parts", offsetof(snd_rig_t, part), offsetof(snd_rig_t, part) + sizeof rig.part}, {"voices", offsetof(snd_rig_t, voices), offsetof(snd_rig_t, voices) + sizeof rig.voices},
-        {"drums", offsetof(snd_rig_t, drums), offsetof(snd_rig_t, drums) + sizeof rig.drums}, {"drive", offsetof(snd_rig_t, drive), offsetof(snd_rig_t, drive) + sizeof rig.drive},
+        {"drums", offsetof(snd_rig_t, drums), offsetof(snd_rig_t, drums) + offsetof(snd_drums_t, loops)}, {"drive", offsetof(snd_rig_t, drive), offsetof(snd_rig_t, drive) + sizeof rig.drive},
         {"filters", offsetof(snd_rig_t, filter), offsetof(snd_rig_t, filter) + sizeof rig.filter}, {"sends", offsetof(snd_rig_t, to_reverb), offsetof(snd_rig_t, to_reverb) + sizeof rig.to_reverb},
         {"colour", offsetof(snd_rig_t, colour), offsetof(snd_rig_t, colour) + sizeof rig.colour}, {"delay", offsetof(snd_rig_t, delay), offsetof(snd_rig_t, delay) + sizeof rig.delay},
         {"reverb", offsetof(snd_rig_t, reverb), offsetof(snd_rig_t, reverb) + sizeof rig.reverb}, {"limiter", offsetof(snd_rig_t, limiter), offsetof(snd_rig_t, limiter) + sizeof rig.limiter},
         {"buses", offsetof(snd_rig_t, page), offsetof(snd_rig_t, front)}, {"shared", offsetof(snd_rig_t, position), offsetof(snd_rig_t, seed)},
+        {"hiss", offsetof(snd_rig_t, drums) + offsetof(snd_drums_t, voice) + SND_RIDE * sizeof(snd_drum_voice_t) + offsetof(snd_drum_voice_t, hiss), offsetof(snd_rig_t, drums) + offsetof(snd_drums_t, voice) + SND_RIDE * sizeof(snd_drum_voice_t) + offsetof(snd_drum_voice_t, hiss) + sizeof(snd_hiss_t)},
         {"width", offsetof(snd_rig_t, part) + offsetof(snd_part_t, heard) + 4u * SND_WIDTH, offsetof(snd_rig_t, part) + offsetof(snd_part_t, heard) + 4u * SND_WIDTH + 4u}};
     uint32_t dead = 0, tried = 0, fell = 0, addresses = 0, idle = 0;
     begin();
     for (uint32_t t = 0; t < SND_TRACKS; t++) { snd_rig_set(&rig, t, SND_TRACK_REVERB, 9000); snd_rig_set(&rig, t, SND_TRACK_DELAY, 9000); snd_rig_set(&rig, t, SND_TRACK_DRIVE, 5000); snd_rig_set(&rig, t, SND_FILTER, 11000); snd_rig_set(&rig, t, SND_TRACK_COLOUR, 4000); }
     snd_part_on(&rig.part[SND_PAD], 60, 100);
+    run(800);
     snd_rig_hit(&rig, SND_KICK, 100);
-    run(200);
+    snd_rig_hit(&rig, SND_RIDE, 100);
+    run(60);
     before = rig;
+    double usual[SND_DRUMS], now[SND_DRUMS];
+    each_drum(usual);
+    rig = before;
     uint32_t seed = 5;
     for (uint32_t p = 0; p < sizeof places / sizeof *places; p++) {
         uint32_t lost = 0, count = 0, wild = 0;
@@ -156,7 +172,10 @@ static void healing(void)
                 at_frame = 0;
                 run(300);
                 double heard = peak(left, at_frame);
-                _exit(!isfinite(heard) || heard < 0.01 ? LOST : 0);
+                int bad = !isfinite(heard) || heard < 0.01;
+                each_drum(now);
+                for (uint32_t d = 0; d < SND_DRUMS; d++) bad |= !(now[d] > 0.25 * usual[d] && now[d] < 4.0 * usual[d]);
+                _exit(bad ? LOST : 0);
             }
             int how = 0;
             waitpid(one, &how, 0);
@@ -283,7 +302,7 @@ static snd_patch_t plain(void)
 
 static void clicks(void)
 {
-    static const char *const names[] = {"nothing", "a sixth note takes a voice", "the same note again", "a note of one block", "quietest to loudest", "another sound", "another tempo with echo", "freeze and let go", "all off", "a second source takes the note", "another kit under a tom", "crush on a held note let go", "the filter opens out of the dark", "the filter closes to the dark and opens"};
+    static const char *const names[] = {"nothing", "a sixth note takes a voice", "the same note again", "a note of one block", "quietest to loudest", "another sound", "another tempo with echo", "freeze and let go", "all off", "a second source takes the note", "another kit under a tom", "crush on a held note let go", "the filter opens out of the dark", "the filter closes to the dark and opens", "the kick is tuned while it rings", "the kick is made longer while it rings", "the kick is thrown into the echo", "a tom joins the ringing kick", "another kit under a tom with its hiss worked out"};
     double still = 0;
     for (uint32_t event = 0; event < sizeof names / sizeof *names; event++) {
         double most = 0;
@@ -297,9 +316,11 @@ static void clicks(void)
             for (uint32_t c = 0; c < SND_CONTROLS; c++) part->heard[c] = part->target[c];
             if (event == 6) snd_rig_set(&rig, SND_PAD, SND_TRACK_DELAY, 12000);
             if (event == 7) snd_rig_set(&rig, SND_PAD, SND_TRACK_REVERB, 12000);
-            if (event == 10) snd_rig_hit(&rig, SND_TOM, 120);
+            if (event == 18) run(1600);
+            if (event == 10 || event == 18) snd_rig_hit(&rig, SND_TOM, 120);
+            else if (event >= 14) snd_rig_hit(&rig, SND_KICK, 120);
             else for (uint32_t i = 0; i < (event == 1 ? 5u : 1u); i++) snd_part_on(part, 48 + 5 * i, event == 4 ? 1 : 100);
-            run((event == 10 ? 100 : 1500) + shift);
+            run((event == 10 || event >= 14 ? 100 : 1500) + shift);
             uint32_t from = at_frame;
             if (event == 1) snd_part_on(part, 79, 110);
             if (event == 2) snd_part_on(part, 48, 110);
@@ -310,8 +331,12 @@ static void clicks(void)
             if (event == 7) { snd_reverb_freeze(&rig.reverb, 1); run(300); snd_reverb_freeze(&rig.reverb, 0); }
             if (event == 8) snd_part_all_off(part);
             if (event == 9) snd_part_on_from(part, 48, 40, SND_LOOPS);
-            if (event == 10) snd_rig_kit(&rig, SND_TECHNO + 1u + shift % (SND_KITS - 1u));
+            if (event == 10 || event == 18) snd_rig_kit(&rig, SND_TECHNO + 1u + shift % (SND_KITS - 1u));
             if (event == 11) snd_part_off(part, 48);
+            if (event == 14) snd_drum_set(&rig.drums, SND_KICK, SND_DRUM_TUNE, 10000);
+            if (event == 15) snd_drum_set(&rig.drums, SND_KICK, SND_DRUM_DECAY, 12000);
+            if (event == 16) snd_rig_throw(&rig, SND_THROW_DELAY, SND_TRACK_DRUMS, 1);
+            if (event == 17) snd_rig_hit(&rig, SND_LOW_PERC, 1);
             if (event == 12) { p.cutoff = 130.0f; snd_part_sound(part, &p); }
             if (event == 13) { snd_rig_set(&rig, SND_PAD, SND_FILTER, 3000); run(150); snd_rig_set(&rig, SND_PAD, SND_FILTER, SND_MIDDLE); }
             run(200);
@@ -431,6 +456,71 @@ static void apart(void)
     SAY(wet > 1e-3 && off < -60 && plain > off + 20, "echo and reverb as a job of their own come one block, %.2f ms, later and are otherwise the same: %.1f dB, without the shift %.1f dB", 1000.0 * SND_BLOCK / REAL_RATE, off, plain);
 }
 
+static void one_hit(uint32_t kit, uint32_t drum, int32_t decay, uint32_t wait, uint32_t blocks)
+{
+    begin();
+    snd_rig_kit(&rig, kit);
+    snd_rig_set(&rig, SND_TRACK_DRUMS, SND_TRACK_REVERB, 0);
+    snd_rig_set(&rig, SND_TRACK_DRUMS, SND_TRACK_DELAY, 0);
+    if (decay >= 0) snd_drum_set(&rig.drums, drum, SND_DRUM_DECAY, decay);
+    run(wait);
+    at_frame = 0;
+    snd_rig_hit(&rig, drum, 100);
+    run(blocks);
+}
+
+static double power(const float *x, uint32_t n) { double sum = 1e-20; for (uint32_t i = 0; i < n; i++) sum += (double)x[i] * (double)x[i]; return sum; }
+
+static void hiss(void)
+{
+    static const char *const names[SND_DRUMS] = {[SND_RIM] = "rim", [SND_SNARE] = "snare", [SND_CLAP] = "clap", [SND_CLOSED_HAT] = "closed hat", [SND_SHAKER] = "shaker", [SND_TOM] = "tom", [SND_OPEN_HAT] = "open hat", [SND_RIDE] = "ride"};
+    double seam = 0, apart_most = 0, tone_most = 0;
+    uint32_t tone_kit = 0, tone_drum = 0, seam_kit = 0, seam_drum = 0, apart_kit = 0, apart_drum = 0, heard = 0, tried = 0;
+    for (uint32_t kit = 0; kit < SND_KITS; kit++) for (uint32_t d = 0; d < SND_DRUMS; d++) {
+        if (!(SND_KIT[kit][d].noise > 0.0f)) continue;
+        uint32_t length = SND_HISS_LENGTH[d];
+        double levels[2] = {0, 0}, bright[2] = {0, 0};
+        for (uint32_t round = 0; round < 16; round++) for (uint32_t way = 0; way < 2; way++) {
+            one_hit(kit, d, -1, way ? 1600 + 7 * round : round, 60);
+            if (rig.drums.voice[d].looped != way) { SAY(0, "%s of kit %u is %sworked out ahead", names[d], kit, way ? "not " : ""); return; }
+            levels[way] += power(left + 256, 1600);
+            for (uint32_t i = 256; i < 1856; i++) bright[way] += ((double)left[i] - (double)left[i - 1]) * ((double)left[i] - (double)left[i - 1]);
+        }
+        double apart = 10 * log10(levels[1] / levels[0]);
+        if (fabs(apart) > fabs(apart_most)) { apart_most = apart; apart_kit = kit; apart_drum = d; }
+        double tone = 10 * log10(bright[1] / levels[1] / (bright[0] / levels[0]));
+        if (fabs(tone) > fabs(tone_most)) { tone_most = tone; tone_kit = kit; tone_drum = d; }
+        const int8_t *loop = rig.drums.loops + SND_HISS_AT[d];
+        double inside = 1, across = 0;
+        for (uint32_t i = 0; i < length; i++) {
+            double x[5];
+            for (uint32_t k = 0; k < 5; k++) x[k] = loop[(i + k) % length];
+            double jump = fabs(x[0] - 4 * x[1] + 6 * x[2] - 4 * x[3] + x[4]);
+            if (i + 4 < length) inside = fmax(inside, jump); else across = fmax(across, jump);
+        }
+        if (across / inside > seam) { seam = across / inside; seam_kit = kit; seam_drum = d; }
+        for (uint32_t longer = 0; longer < 2; longer++) {
+            double same[2], fall = 0;
+            for (uint32_t way = 0; way < 2; way++) {
+                one_hit(kit, d, longer ? SND_TOP : -1, way ? 1600 : 0, 1000);
+                const float *x = left + 2048, *y = x + length;
+                double both = 0, one = power(x, length), next = power(y, length);
+                for (uint32_t i = 0; i < length; i++) both += (double)x[i] * (double)y[i];
+                same[way] = both / sqrt(one * next);
+                fall = 10 * log10(next / one);
+            }
+            tried++;
+            int again = same[1] > 0.5 && same[1] > same[0] + 0.3 && fall > -20;
+            heard += again;
+            if (!kit || again) printf("    kit %u %-10s %s: every %3.0f ms the same again, likeness %.2f (without the loop %.2f), each time %.1f dB softer\n", kit, names[d], longer ? "longest" : "as it is", 1000.0 * length / REAL_RATE, same[1], same[0], -fall);
+        }
+    }
+    SAY(seam <= 1.0, "the ends of the loops meet: jump there at most %.2f of the largest inside, %s of kit %u", seam, names[seam_drum], seam_kit);
+    SAY(fabs(apart_most) < 1.5, "worked out ahead or at the hit, the drum is as loud: at most %.2f dB apart, %s of kit %u", apart_most, names[apart_drum], apart_kit);
+    SAY(fabs(tone_most) < 1.5, "and as bright: at most %.2f dB apart, %s of kit %u", tone_most, names[tone_drum], tone_kit);
+    SAY(!heard, "no hiss repeats itself less than 20 dB softer: %u of %u do", heard, tried);
+}
+
 static uint32_t races;
 __attribute__((no_sanitize_thread, used)) void __tsan_on_report(void *report) { (void)report; races++; }
 static void *second_core(void *jobs) { jobs_run((uint32_t)(uintptr_t)jobs); return 0; }
@@ -455,7 +545,7 @@ static void cores(void)
     SAY(watched && !races, "every share of the jobs between two cores, %u blocks: %u places used by both at once%s", blocks, races, watched ? "" : ", nobody watched");
 }
 
-static const struct { const char *name; void (*test)(void); } TESTS[] = {{"apart", apart}, {"cores", cores}, {"numbers", numbers}, {"healing", healing}, {"tiny", tiny}, {"offset", offset}, {"folded", folded}, {"tuned", tuned}, {"clicks", clicks}, {"whole", whole}, {"paces", paces}};
+static const struct { const char *name; void (*test)(void); } TESTS[] = {{"hiss", hiss}, {"apart", apart}, {"cores", cores}, {"numbers", numbers}, {"healing", healing}, {"tiny", tiny}, {"offset", offset}, {"folded", folded}, {"tuned", tuned}, {"clicks", clicks}, {"whole", whole}, {"paces", paces}};
 
 int main(int count, char **given)
 {
