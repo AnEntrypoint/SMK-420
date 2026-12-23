@@ -32,7 +32,7 @@ static uint8_t rig_ready;
 static volatile uint8_t instrument_rests;
 static uint8_t resting;
 static float said_last[2];
-volatile struct { uint32_t blocks, most[COSTS], sum[COSTS]; } instrument_cost __attribute__((used));
+volatile struct { uint32_t blocks, most[COSTS], sum[COSTS], twice, never; } instrument_cost __attribute__((used));
 
 static void cost_put(uint32_t which, uint32_t took)
 {
@@ -312,6 +312,10 @@ static void instrument_block(int32_t *out, uint32_t n)
     cost_add(COST_WAIT, since);
     jobs_paid();
     if (!whole_rig) { far_lost(out, n); cost_add(COST_WHOLE, whole); return; }
+    uint32_t twice = 0, never = 0;
+    snd_jobs_count(&jobs, &twice, &never);
+    instrument_cost.twice += twice;
+    instrument_cost.never += never;
     since = fm1_ticks();
     snd_rig_mix_apart(&rig, rig_left, rig_right, n);
     cost_add(COST_MIX, since);

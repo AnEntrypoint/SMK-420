@@ -86,7 +86,23 @@ static void feedback(void)
     run(264000, 264000);
     double after = rms_of(heard_left + 480000, 44000);
     CHECK(after < 0.8 * held, "released feedback stays at %g of %g", after, held);
-    printf("delay feedback held %.3f, 6 s after release %.3f, peak %.2f\n", held, after, peak);
+    begin();
+    snd_delay_set(&delay, SND_DELAY_FEEDBACK, SND_TOP);
+    snd_delay_set(&delay, SND_DELAY_TONE, SND_TOP);
+    double first = 0, last = 0, most = 0;
+    for (uint32_t part = 0; part < 10; part++) {
+        burst(0, part ? 0 : 8192, 0.9f);
+        run(0, 264000);
+        last = rms_of(heard_left, 264000);
+        if (!part) first = last;
+        most = fmax(most, peak_of(heard_left, 264000));
+    }
+    CHECK(last < 0.05 * first && most < 1.5, "full feedback that nobody holds is still at %g of %g after a minute, peak %g", last, first, most);
+    begin();
+    snd_delay_hold(&delay, 1);
+    snd_delay_set(&delay, SND_DELAY_FEEDBACK, SND_TOP);
+    for (uint32_t part = 0; part < 10; part++) { burst(0, 264000, 0.9f); run(0, 264000); CHECK(peak_of(heard_left, 264000) < 1.5, "held feedback under loud sound peaks at %g", peak_of(heard_left, 264000)); }
+    printf("delay full feedback without a hold: %.5f of %.4f after a minute\ndelay feedback held %.3f, 6 s after release %.3f, peak %.2f\n", last, first, held, after, peak);
 }
 
 static void travel(void)

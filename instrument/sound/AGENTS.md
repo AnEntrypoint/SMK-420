@@ -51,7 +51,7 @@ float add or multiply 2, float to whole and back 2, divide 10 for whole numbers 
   Only one voice in four takes the new tone in a block (`round`), so the voices of a chord share the cost; each voice follows every fourth block, on a ramp.
 - A part whose filter is dark (`snd_part_dark`: cutoff, contour, resonance, pitch, sidebands) is made at 22,050 Hz and stays there through crush, drive, filter, colour,
   level and sends (16 steps, `thin` 2). The mix adds the low tracks, the delay and the reverb at that rate and raises the sum once (`snd_part_raise`); full-rate tracks
-  wait 7 frames for it. `snd_rig_turn` hands the last 7 frames over when a track changes its rate; the ladder lags differently at each rate, so `snd_part_level_out` lets the step at the seam fade in 1 ms. `snd_rig_heard` gives one track as 32 frames for a test.
+  wait 7 frames for it. `snd_rig_turn` hands the last 7 frames over when a track changes its rate; each ladder stage holds its value plus half a step of its movement, so `snd_voice_block` moves the five states on to the place and step of the new rate. `snd_rig_heard` gives one track as 32 frames for a test.
   The limit is `SND_DARK_BELOW` a kind; it falls by 0.7 semitones for every semitone above note 75 (`SND_FOLDS_ABOVE`), because the harmonics of high notes fold at half rate, and FM stays at full rate
   unless its sidebands are very low (`SND_SIDES_BELOW`). A sound that loses or gains more than the null test allows has its own limit in `.full` (MELODICA, KALIMBA, ECHO REED, WAREHOUSE).
   At half rate a saw's corner has five points instead of two (`snd_fine_jumps`), which holds folded tones at about -50 dB; `instrument/audit/sound/nearer.py` measures them.

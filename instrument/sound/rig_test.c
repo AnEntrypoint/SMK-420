@@ -229,6 +229,34 @@ static void motions(void)
     }
 }
 
+static void bass_thin(void)
+{
+    static const float hertz[3] = {80.0f, 160.0f, 320.0f};
+    double heard[3];
+    for (uint32_t k = 0; k < 3; k++) {
+        begin();
+        snd_rig_set(&rig, SND_BASS, SND_FILTER, SND_TOP);
+        for (uint32_t i = 0; i < 88192; i++) heard_left[i] = heard_right[i] = 0.3f * sinf(6.2831853f * hertz[k] / SND_RATE * (float)(i % 44100u));
+        double before = rms_of(heard_left + 44096, 44096);
+        for (uint32_t at = 0; at < 88192; at += SND_BLOCK) snd_filter_block(&rig.filter[SND_BASS], heard_left + at, heard_right + at, SND_BLOCK);
+        heard[k] = 20.0 * log10(rms_of(heard_left + 44096, 44096) / before);
+        double design = -10.0 * log10(1.0 + pow(160.0 / (double)hertz[k], 8.0));
+        CHECK(fabs(heard[k] - design) < 0.5, "bass high-pass at %g Hz: %.2f dB, the design says %.2f", (double)hertz[k], heard[k], design);
+    }
+    begin();
+    double still = 0, moving = 0;
+    for (uint32_t pass = 0; pass < 2; pass++) {
+        for (uint32_t i = 0; i < 88192; i++) heard_left[i] = heard_right[i] = 0.3f * sinf(6.2831853f * 55.0f / SND_RATE * (float)(i % 8820u));
+        for (uint32_t at = 0; at < 88192; at += SND_BLOCK) {
+            if (pass) snd_rig_set(&rig, SND_BASS, SND_FILTER, (at / 11024u) & 1u ? SND_TOP : SND_MIDDLE);
+            snd_filter_block(&rig.filter[SND_BASS], heard_left + at, heard_right + at, SND_BLOCK);
+        }
+        *(pass ? &moving : &still) = jolt_of(heard_left, 88192);
+    }
+    CHECK(moving < still + 0.01, "bass high-pass clicks while it turns: %.4f against %.4f", moving, still);
+    printf("bass high-pass: 80 Hz %.1f dB, 160 Hz %.1f, 320 Hz %.1f; jolt %.4f while it turns\n", heard[0], heard[1], heard[2], moving);
+}
+
 static void cost(void)
 {
     static const char *const names[SND_TRACKS] = {"track bass, 2 notes", "track lead, 2 notes", "track stab, 4 notes", "track pad, 5 notes", "track drums, 12"};
@@ -253,6 +281,7 @@ int main(int count, char **given)
 {
     if (count > 1 && !strcmp(given[1], "cost")) { cost(); return 0; }
     silence();
+    bass_thin();
     for (uint32_t i = 0; i < SND_STYLES; i++) demo(&DEMO[i], count > 1 ? given[1] : 0);
     sound_change();
     punches();

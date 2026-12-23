@@ -7,6 +7,11 @@
 #include <stdint.h>
 static void waits(void);
 static int stuck(uint32_t core);
+static void put(volatile uint32_t *at, uint32_t value);
+static void fence(void);
+#define SND_FENCE() fence()
+#define SND_LOAD(at) __atomic_load_n(at, __ATOMIC_SEQ_CST)
+#define SND_STORE(at, value) put(at, value)
 #define SND_PAUSE() waits()
 #define SND_STUCK(core) stuck(core)
 #include "jobs.h"
@@ -22,6 +27,35 @@ static uint32_t ran[SND_JOBS], begun, dies_at = ~0u, dead;
 static __thread uint32_t waited;
 static volatile int over;
 static int sends_on;
+
+static struct { volatile uint32_t *at; uint32_t value; } late[2][64];
+static uint32_t behind[2], hand, theirs;
+static int delays, fenced, meets;
+static snd_own_t their;
+
+static void reach(uint32_t core)
+{
+    for (uint32_t i = 0; i < behind[core]; i++) __atomic_store_n(late[core][i].at, late[core][i].value, __ATOMIC_SEQ_CST);
+    behind[core] = 0;
+}
+
+static void put(volatile uint32_t *at, uint32_t value)
+{
+    if (!delays) { __atomic_store_n(at, value, __ATOMIC_SEQ_CST); return; }
+    late[hand][behind[hand]].at = at;
+    late[hand][behind[hand]++].value = value;
+}
+
+static void fence(void)
+{
+    if (!delays) { __atomic_thread_fence(__ATOMIC_SEQ_CST); return; }
+    if (fenced) reach(hand);
+    if (hand || !meets) return;
+    meets = 0;
+    hand = 1;
+    theirs = snd_jobs_take(&jobs, &their, 1);
+    hand = 0;
+}
 
 static void waits(void) { if (++waited % 64u == 0) sched_yield(); }
 static int stuck(uint32_t core) { return !core && __atomic_load_n(&dead, __ATOMIC_ACQUIRE); }
@@ -100,6 +134,9 @@ static void both(int32_t sends, double allowed)
         uint32_t done = 0;
         CHECK(snd_marked(&jobs.hand[1].done, &done), "block %u: a mark does not read back", block);
         shared += done != 0 && done != SND_JOB_ALL;
+        uint32_t twice = 0, never = 0;
+        snd_jobs_count(&jobs, &twice, &never);
+        CHECK(!twice && !never, "block %u: %u jobs twice, %u never", block, twice, never);
         snd_rig_effects(&rig[1], SND_BLOCK);
         for (uint32_t t = 0; t < SND_TRACKS; t++) snd_rig_track(&rig[1], t, SND_BLOCK);
         for (uint32_t i = 0; i < 2; i++) snd_rig_mix_apart(&rig[i], left[i], right[i], SND_BLOCK);
@@ -162,8 +199,43 @@ static void misread(void)
     }
 }
 
+static void counted(void)
+{
+    for (int with = 0; with < 2; with++) {
+        uint32_t twice = 0, never = 0;
+        snd_own_t own = {0};
+        their = own;
+        snd_jobs_start(&jobs);
+        fenced = with;
+        hand = 0;
+        delays = meets = 1;
+        uint32_t job = snd_jobs_take(&jobs, &own, 0);
+        if (job < SND_JOBS) snd_jobs_did(&jobs, &own, 0, job);
+        hand = 1;
+        if (theirs < SND_JOBS) snd_jobs_did(&jobs, &their, 1, theirs);
+        reach(0);
+        reach(1);
+        delays = hand = 0;
+        snd_jobs_count(&jobs, &twice, &never);
+        CHECK(job < SND_JOBS, "the first core got nothing");
+        CHECK(with ? !twice : twice == 1, "%s the fence %u jobs were done twice", with ? "with" : "without", twice);
+        CHECK(never == SND_JOBS - 1u - (theirs < SND_JOBS && !twice), "%u jobs were never done", never);
+    }
+    uint32_t twice = 0, never = 0;
+    snd_own_t one = {0}, other = {0};
+    snd_jobs_start(&jobs);
+    uint32_t job = snd_jobs_take(&jobs, &one, 0);
+    snd_mark(&jobs.hand[0].claimed, 0);
+    CHECK(snd_jobs_take(&jobs, &other, 1) == job, "a claim that was skipped still counts");
+    snd_jobs_did(&jobs, &one, 0, job);
+    snd_jobs_did(&jobs, &other, 1, job);
+    snd_jobs_count(&jobs, &twice, &never);
+    CHECK(twice == 1 && never == SND_JOBS - 1u, "a skipped claim counts as %u twice, %u never", twice, never);
+}
+
 int main(void)
 {
+    counted();
     both(0, 1e-3);
     both(9000, 1e-2);
     lost();

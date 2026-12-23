@@ -175,6 +175,14 @@ static void snd_jobs_rest(snd_rig_t *r, snd_jobs_t *j)
     }
 }
 
+static void snd_jobs_count(const snd_jobs_t *j, uint32_t *twice, uint32_t *never)
+{
+    uint32_t done[2];
+    for (uint32_t core = 0; core < 2; core++) if (!snd_marked(&j->hand[core].done, &done[core])) return;
+    for (uint32_t both = done[0] & done[1]; both; both &= both - 1u) ++*twice;
+    for (uint32_t none = SND_JOB_ALL & ~(done[0] | done[1]); none; none &= none - 1u) ++*never;
+}
+
 static uint32_t snd_jobs_lost(const snd_jobs_t *j)
 {
     uint32_t done[2], lost = 0;

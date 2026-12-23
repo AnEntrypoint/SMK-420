@@ -69,7 +69,7 @@ int main(int count, char **given)
                 snd_rig_set(&rig, t, SND_TRACK_REVERB, 11520);
                 snd_rig_set(&rig, t, SND_TRACK_DELAY, 11520);
                 snd_rig_set(&rig, t, SND_TRACK_DRIVE, 11520);
-                if (t != SND_BASS) snd_rig_set(&rig, t, SND_FILTER, 11000);
+                snd_rig_set(&rig, t, SND_FILTER, t == SND_BASS ? 5400 : 11000);
                 snd_rig_set(&rig, t, SND_TRACK_COLOUR, 5000);
             }
             snd_rig_shared(&rig, SND_SHARED_RUMBLE, busy ? 9000 : 0);

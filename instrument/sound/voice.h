@@ -36,7 +36,7 @@ enum { SND_LATE = 7 };
 
 typedef struct {
     uint32_t phase[SND_OSCILLATORS], sub, wobble, age;
-    float stage[4], lag, side[2];
+    float stage[4], lag, moving[5], side[2];
     float loud, open, loud_heard, note, target, velocity, drift, moved, chance, pan, wide;
     float pole, lag_pole, input, loop, trim;
     snd_tone_t tone;
@@ -49,7 +49,7 @@ typedef struct {
     snd_patch_t patch;
     snd_voice_t *voices;
     float target[SND_CONTROLS], heard[SND_CONTROLS];
-    float block_dc[2], before[2], tail[2][3], share[SND_OSCILLATORS], stack, apart;
+    float block_dc[2], before[2], share[SND_OSCILLATORS], stack, apart;
     float key[SND_RATES], rate[SND_RATES], loop, push, trim;
     uint32_t paced;
     float low_was[2][SND_LATE], full_was[2][SND_LATE];
@@ -549,7 +549,7 @@ static float snd_ladder(snd_voice_t *v, const float *in, float *to, uint32_t n, 
 {
     enum { POLE, LAG, INPUT, LOOP, SPAN = 8 };
     const float bias = 0.0457764f * SND_LADDER_UNIT, bias_out = 0.0457582f * SND_LADDER_UNIT;
-    float now[4] = {v->pole, v->lag_pole, v->input, v->loop}, share = n < SPAN ? 0.5f : 0.5f * (float)SPAN / (float)n, y4 = 0.0f;
+    float now[4] = {v->pole, v->lag_pole, v->input, v->loop}, share = n < SPAN ? 0.5f : 0.5f * (float)SPAN / (float)n, y4 = 0.0f, v1 = 0.0f, v2 = 0.0f, v3 = 0.0f, v4 = 0.0f, v5 = 0.0f;
     float s0 = v->stage[0] + bias_out, s1 = v->stage[1] + bias_out, s2 = v->stage[2] + bias_out, s3 = v->stage[3] + bias_out, lag = v->lag + bias_out;
     float up[4];
     amp *= 1.0f / SND_LADDER_UNIT;
@@ -566,16 +566,20 @@ static float snd_ladder(snd_voice_t *v, const float *in, float *to, uint32_t n, 
         SND_TWO
         for (uint32_t i = 0; i < left; i++) {
             float x = in[i] * gain - back * (s3 + a * (s2 + a * (s1 + a * s0))) - kept * lag + still;
-            float v1 = a * (snd_sat_in(x) - s0), y1 = v1 + s0;
+            v1 = a * (snd_sat_in(x) - s0);
+            float y1 = v1 + s0;
             s0 = y1 + v1;
-            float v2 = a * (snd_sat_low(y1) - s1), y2 = v2 + s1;
+            v2 = a * (snd_sat_low(y1) - s1);
+            float y2 = v2 + s1;
             s1 = y2 + v2;
-            float v3 = a * (snd_sat_low(y2) - s2), y3 = v3 + s2;
+            v3 = a * (snd_sat_low(y2) - s2);
+            float y3 = v3 + s2;
             s2 = y3 + v3;
-            float v4 = a * (snd_sat_low(y3) - s3);
+            v4 = a * (snd_sat_low(y3) - s3);
             y4 = v4 + s3;
             s3 = y4 + v4;
-            lag += twice * (y4 - lag);
+            v5 = twice * (y4 - lag);
+            lag += v5;
             amp += amp_up;
             y4 = (y4 - bias_out) * amp;
             to[i] += y4;
@@ -589,6 +593,11 @@ static float snd_ladder(snd_voice_t *v, const float *in, float *to, uint32_t n, 
     v->stage[2] = snd_quiet(s2 - bias_out);
     v->stage[3] = snd_quiet(s3 - bias_out);
     v->lag = snd_quiet(lag - bias_out);
+    v->moving[0] = v1;
+    v->moving[1] = v2;
+    v->moving[2] = v3;
+    v->moving[3] = v4;
+    v->moving[4] = 0.5f * v5;
     v->pole = goal[POLE];
     v->lag_pole = goal[LAG];
     v->input = goal[INPUT];
@@ -717,6 +726,11 @@ static void snd_voice_block(const snd_part_t *p, snd_voice_t *v, snd_desk_t *k, 
     float p2 = pole * pole, solved = 1.0f / (1.0f + p->loop * lag_pole * p2 * p2), trim = p->trim;
     float goal[4] = {pole, lag_pole, solved * p->push, p->loop * solved};
     float pan_goal = wave * patch->motion_pan * 0.9f, wide_goal = snd_clamp(patch->spread * 0.7f * (1.0f + wave * patch->motion_width), 0.0f, 1.2f);
+    if (p->turned && !fresh) {
+        float further = p->halved ? -1.0f : 0.5f;
+        for (uint32_t i = 0; i < 4; i++) v->stage[i] += further * v->moving[i];
+        v->lag += further * v->moving[4];
+    }
     if (fresh || p->turned) { v->pole = goal[0]; v->lag_pole = goal[1]; v->input = goal[2]; v->loop = goal[3]; }
     if (fresh) { v->trim = trim; v->pan = pan_goal; v->wide = wide_goal; }
 
@@ -882,12 +896,6 @@ static void snd_part_level_out(snd_part_t *p, uint32_t side, float *io, uint32_t
     }
     p->before[side] = snd_quiet(was);
     p->block_dc[side] = snd_quiet(kept);
-    float *tail = p->tail[side], slope = snd_abs(tail[2] - tail[1]);
-    if (p->turned) {
-        float gap = 3.0f * (tail[2] - tail[1]) + tail[0] - io[0], fade = p->halved ? 0.956484f : 0.978f;
-        if (snd_abs(gap) <= slope) for (uint32_t i = 0; i < n; i++, gap *= fade) io[i] += gap;
-    }
-    if (n >= 3u) for (uint32_t i = 0; i < 3; i++) tail[i] = io[n - 3u + i];
 }
 
 static uint32_t snd_part_open(snd_part_t *p, uint32_t n)
