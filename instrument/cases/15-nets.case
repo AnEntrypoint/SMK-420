@@ -1,0 +1,383 @@
+case one-step-back-after-clear-all-brings-everything
+covers low-octave@globe <@tap k1-k8@fader-bank-+-pad-held k7@seq
+in S K
+given pad-loop
+turn K4 -60 over 700
+down FB
+wait 100
+down PAD1
+wait 100
+down KB
+wait 60
+dial K2 100
+up KB
+up PAD1
+up FB
+wait 300
+down FB
+given hold
+tap PAD1
+down KB
+wait 60
+turn K1 -10 over 200
+up KB
+up FB
+down SEQ
+wait 400
+tap PAD1
+down KB
+wait 60
+down FB
+wait 60
+dial K7 5
+up FB
+up KB
+up SEQ
+wait 4000
+listen before 2000
+down GLOBE
+wait 400
+tap L12
+up GLOBE
+wait 300
+light PAD1 red-faint
+listen gone 1000
+gone lacks note F3
+tap UNDO
+wait 2500
+light PAD1 green
+listen back 2000
+back same as before
+down SEQ
+wait 400
+tap PAD1
+knob K7 is 5
+turn K7 1 over 60
+turn K7 -1 over 60
+up SEQ
+
+case clear-all-twice-is-one-step-back
+covers low-octave@globe <@tap
+in S K
+given pad-loop
+turn K4 -60 over 700
+down FB
+wait 100
+down PAD1
+wait 100
+down KB
+wait 60
+dial K2 100
+up KB
+up PAD1
+up FB
+wait 300
+down FB
+given hold
+tap PAD1
+down KB
+wait 60
+turn K1 -10 over 200
+up KB
+up FB
+down SEQ
+wait 400
+tap PAD1
+down KB
+wait 60
+down FB
+wait 60
+dial K7 5
+up FB
+up KB
+up SEQ
+wait 4000
+listen before 2000
+down GLOBE
+wait 400
+tap L12
+up GLOBE
+wait 300
+down GLOBE
+wait 400
+tap L12
+up GLOBE
+wait 300
+light PAD1 red-faint
+wait 200
+tap UNDO
+wait 2500
+light PAD1 green
+listen back 2000
+back same as before
+
+case clear-all-in-a-take
+covers low-octave@globe <@tap pad,-recording
+in S
+given pad-loop
+turn K4 -60 over 700
+down FB
+wait 100
+down PAD1
+wait 100
+down KB
+wait 60
+dial K2 100
+up KB
+up PAD1
+up FB
+wait 300
+down FB
+given hold
+tap PAD1
+down KB
+wait 60
+turn K1 -10 over 200
+up KB
+up FB
+down SEQ
+wait 400
+tap PAD1
+down KB
+wait 60
+down FB
+wait 60
+dial K7 5
+up FB
+up KB
+up SEQ
+wait 4000
+listen before 2000
+tap PAD2
+wait 400
+tap U5 200
+wait 200
+down GLOBE
+wait 400
+tap L12
+up GLOBE
+wait 300
+light REC faint
+light PAD1 red-faint
+wait 200
+tap UNDO
+wait 2500
+light PAD1 green
+listen back 2000
+back same as before
+
+case clear-all-after-an-overdub
+covers low-octave@globe <@tap upper-and-low-keys@seq
+in S
+given beat
+down SEQ
+wait 400
+tap PAD1
+wait 240
+tap L3
+wait 400
+up SEQ
+wait 3000
+listen before 2000
+before has drum L3
+down GLOBE
+wait 400
+tap L12
+up GLOBE
+wait 300
+light PAD1 red-faint
+wait 200
+tap UNDO
+wait 2500
+listen back 2000
+back same as before
+back has drum L3
+
+case clear-all-with-a-loop-held
+covers low-octave@globe <@tap k1-k8@pad-held,-or-touched-under-fader-bank:s
+in S
+given pad-loop
+turn K4 -60 over 700
+down FB
+wait 100
+down PAD1
+wait 100
+down KB
+wait 60
+dial K2 100
+up KB
+up PAD1
+up FB
+wait 300
+down FB
+given hold
+tap PAD1
+down KB
+wait 60
+turn K1 -10 over 200
+up KB
+up FB
+down SEQ
+wait 400
+tap PAD1
+down KB
+wait 60
+down FB
+wait 60
+dial K7 5
+up FB
+up KB
+up SEQ
+wait 4000
+listen before 2000
+down PAD1
+wait 100
+turn K2 1 over 60
+turn K2 -1 over 60
+down GLOBE
+wait 400
+tap L12
+up GLOBE
+wait 300
+up PAD1
+wait 300
+light PAD1 red-faint
+wait 200
+tap UNDO
+wait 2500
+light PAD1 green
+listen back 2000
+back sound
+
+case a-turned-pad-held-on-never-erases
+covers k1-k8@pad-held,-or-touched-under-fader-bank:s pad
+in S K
+given pad-loop
+down PAD1
+wait 700
+turn K2 -10 over 200
+wait 6000
+light PAD1 green
+up PAD1
+wait 300
+light PAD1 green
+listen on 2000
+on sound
+tap PAD1 1300
+wait 300
+light PAD1 red-faint
+
+case a-turn-at-the-last-moment-saves-the-loop
+covers k1-k8@pad-held,-or-touched-under-fader-bank:s pad
+in S
+given pad-loop
+down PAD1
+wait 900
+turn K7 -5 over 60
+wait 1500
+up PAD1
+wait 300
+light PAD1 green
+listen on 2000
+on sound
+
+case moves-come-back-with-a-moment
+covers k4:s low-c..a@patch
+in S
+given pad-loop
+turn K4 -60 over 700
+wait 2500
+knob K4 is moving
+listen before 2000
+down PATCH
+wait 400
+tap L7
+up PATCH
+wait 500
+down GLOBE
+wait 400
+tap L12
+up GLOBE
+wait 300
+knob K4 is still
+down PATCH
+wait 400
+tap L7
+up PATCH
+wait 4500
+light PAD1 green
+knob K4 is moving
+listen back 2000
+back same as before
+tap UNDO
+wait 1000
+light PAD1 red-faint
+knob K4 is still
+
+case moves-come-back-with-a-stored-set
+covers k4:s k8,-low-a@globe octave---and-+@held-1-s
+in S
+given pad-loop
+turn K4 -60 over 700
+down FB
+wait 100
+down PAD1
+wait 100
+down KB
+wait 60
+dial K2 100
+up KB
+up PAD1
+up FB
+wait 300
+wait 2000
+listen before 2000
+tap PLAY
+wait 1500
+down OCT-
+down OCT+
+wait 1200
+up OCT+
+up OCT-
+tap OCT+
+wait 3000
+power off-on
+down GLOBE
+wait 400
+tap L10
+up GLOBE
+wait 4500
+light PAD1 green
+knob K4 is moving
+listen back 2000
+back same as before
+
+case a-hand-on-the-knob-while-a-moment-comes
+covers k4:s low-c..a@patch
+in S
+given pad-loop
+turn K4 -60 over 700
+wait 2500
+down PATCH
+wait 400
+tap L7
+up PATCH
+wait 500
+down GLOBE
+wait 400
+tap L12
+up GLOBE
+wait 300
+down PATCH
+wait 400
+tap L7
+up PATCH
+turn K4 30 over 1200
+wait 4500
+light PAD1 green
+knob K4 is moving
+listen one 2000
+listen two 2000
+one sound
+two same as one
+audio never late

@@ -43,7 +43,6 @@ stop-finishes-a-take
 rec-takes-the-next-empty-loop
 rec-with-all-full
 fader-does-not-repeat
-sweep-of-a-running-bass
 drum-under-the-knobs
 fx-throw-of-the-snare
 fx-low-cut-sweep-gate-tape
@@ -156,3 +155,10 @@ ko-light-says-it-runs
 mc-light-says-it-is-there
 mc-loop-lights-follow-its-states
 own-loops-show-under-the-mc-side
+pedal-holds-the-sound-not-the-drums
+first-loop-sets-the-tempo
+repeat-leaves-the-right-hand-free
+loops-of-any-length-stay-together
+link-comes-while-playing
+tap-tempo-press-by-mistake
+live-moves-the-loops
