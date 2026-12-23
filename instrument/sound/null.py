@@ -17,9 +17,14 @@ def bands(x):
 
 
 def main(before, after):
+    wrong = []
     for path in sorted(pathlib.Path(before).glob('*.f32')):
         a = np.fromfile(path, np.float32).reshape(-1, 2).astype(float)
         b = np.fromfile(pathlib.Path(after) / path.name, np.float32).reshape(-1, 2).astype(float)
+        if a.shape != b.shape or not np.isfinite(b).all():
+            print(f'null {path.stem:22} FAIL: not the same length, or not a number')
+            wrong.append(path.stem)
+            continue
         whole = (a ** 2).sum() + 1e-30
         left = 10 * np.log10(((b - a) ** 2).sum() / whole + 1e-20)
         loud = 10 * np.log10(((b ** 2).sum() + 1e-30) / whole)
@@ -29,6 +34,10 @@ def main(before, after):
         far = np.flatnonzero(np.abs(a - b).max(1) > 1e-3)
         print(f'null {path.stem:22} left {left:6.1f} dB, level {loud:+5.2f}, bands ' + ' '.join(f'{x:+.1f}' for x in change)
               + f', first {far[0] if len(far) else -1}, peak {np.abs(b).max():.2f}, mean {b.mean():+.5f}')
+        if left > -15 or abs(loud) > 0.3 or np.abs(change).max() > 1:
+            wrong.append(path.stem)
+    print(f'null: {len(wrong)} failures ' + ' '.join(wrong))
+    return 1 if wrong else 0
 
 
-main(sys.argv[1], sys.argv[2])
+sys.exit(main(sys.argv[1], sys.argv[2]))

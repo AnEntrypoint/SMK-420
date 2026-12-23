@@ -26,6 +26,17 @@ static void snd_filter_start(snd_filter_t *f, float floor_hertz, float ceiling_h
     *f = (snd_filter_t){.down = snd_octaves(floor_hertz * (1.0f / 18000.0f)), .up = snd_octaves(ceiling_hertz * 0.05f), .trim = 1.0f};
 }
 
+static void snd_filter_heal(snd_filter_t *f)
+{
+    if (!snd_sound_number(f->position)) f->position = 0.0f;
+    if (!snd_sound_number(f->target_resonance)) f->target_resonance = 0.0f;
+    f->heard = f->wet = 0.0f;
+    f->resonance = f->target_resonance;
+    f->trim = 1.0f;
+    f->side = 0;
+    for (uint32_t i = 0; i < 4; i++) f->state[0][i] = f->state[1][i] = 0.0f;
+}
+
 static void snd_filter_set(snd_filter_t *f, int32_t value) { f->position = snd_two_sided(value); }
 static void snd_filter_resonance(snd_filter_t *f, int32_t value) { f->target_resonance = snd_part_of(value); }
 

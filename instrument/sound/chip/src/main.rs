@@ -56,23 +56,36 @@ fn chip(image: &[u8], names: &HashMap<String, u32>) -> Chip {
     Chip { cpu, memory: Memory { ram, ticks: 0 }, names: names.clone(), spent: vec![0; SIZE / 2], times: vec![0; SIZE / 2], counting: false }
 }
 
-const PARTS: [&str; 6] = ["bass", "lead", "stab", "pad", "drums", "mix"];
+const PARTS: [&str; 7] = ["bass", "lead", "stab", "pad", "drums", "effects", "mix"];
+const ORDER: [usize; 6] = [3, 4, 2, 5, 0, 1];
 
-fn play(c: &mut Chip, style: u32, busy: u32, drums: u32, counted: bool) -> ([f64; 6], [f64; 6]) {
+struct Timed { mean: [f64; 7], most: [f64; 7], whole: f64, longest: f64 }
+
+fn both_cores(took: &[f64; 7]) -> f64 {
+    let mut busy = [0.0f64; 2];
+    for part in ORDER { let core = usize::from(busy[1] < busy[0]); busy[core] += took[part]; }
+    busy[0].max(busy[1]) + took[6]
+}
+
+fn play(c: &mut Chip, style: u32, busy: u32, drums: u32, counted: bool) -> Timed {
     c.call("bench_setup", &[style, busy]);
-    let (mut mean, mut most) = ([0.0; 6], [0f64; 6]);
+    let mut t = Timed { mean: [0.0; 7], most: [0.0; 7], whole: 0.0, longest: 0.0 };
     const BLOCKS: u32 = 360;
     for block in 0..BLOCKS {
         c.counting = false;
         if block % 120 == 0 { c.call("bench_notes", &[drums]); }
         c.counting = counted;
-        for part in 0..6 {
-            let took = if part < 5 { c.call("bench_track", &[part as u32]) } else { c.call("bench_mix", &[]) };
-            mean[part] += took / BLOCKS as f64;
-            most[part] = most[part].max(took);
+        let mut took = [0.0; 7];
+        for part in 0..7 {
+            took[part] = match part { 0..=4 => c.call("bench_track", &[part as u32]), 5 => c.call("bench_effects", &[]), _ => c.call("bench_mix", &[]) };
+            t.mean[part] += took[part] / BLOCKS as f64;
+            t.most[part] = t.most[part].max(took[part]);
         }
+        let long = both_cores(&took);
+        t.whole += long / BLOCKS as f64;
+        t.longest = t.longest.max(long);
     }
-    (mean, most)
+    t
 }
 
 fn main() {
@@ -88,13 +101,10 @@ fn main() {
         all.into_iter().map(|t| t.join().unwrap()).collect()
     });
     let mut worst = 0f64;
-    for ((style, busy, drums), ((mean, most), ..)) in jobs.iter().zip(&done) {
-        let near = most[4] + most[2];
-        let far = most[3] + most[0] + most[1];
-        let whole = near.max(far) + most[5];
-        worst = worst.max(whole);
-        let text: Vec<String> = (0..6).map(|i| format!("{} {:.0}/{:.0}", PARTS[i], mean[i], most[i])).collect();
-        println!("chip style {style} busy {busy} drums {drums:2}: {} | all {:.0} us, longest way {:.0} us of 725.6", text.join(", "), mean.iter().sum::<f64>(), whole);
+    for ((style, busy, drums), (t, ..)) in jobs.iter().zip(&done) {
+        worst = worst.max(t.longest);
+        let text: Vec<String> = (0..7).map(|i| format!("{} {:.0}/{:.0}", PARTS[i], t.mean[i], t.most[i])).collect();
+        println!("chip style {style} busy {busy} drums {drums:2}: {} | all {:.0} us, both cores {:.0}/{:.0} us of 725.6", text.join(", "), t.mean.iter().sum::<f64>(), t.whole, t.longest);
     }
     println!("chip worst {worst:.0} us, aim 435");
     let (spent, times) = (&done[0].1, &done[0].2);

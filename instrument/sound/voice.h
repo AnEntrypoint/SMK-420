@@ -135,6 +135,24 @@ static void snd_part_start(snd_part_t *p, snd_voice_t *voices, uint32_t count, c
     snd_sines_start();
 }
 
+static void snd_part_heal(snd_part_t *p)
+{
+    __builtin_memset(p->voices, 0, p->count * sizeof *p->voices);
+    p->held = 0;
+    for (uint32_t c = 0; c < SND_CONTROLS; c++) {
+        if (!snd_sound_number(p->target[c])) p->target[c] = c == SND_LENGTH ? 1.0f : c == SND_WIDTH ? snd_voices_of(&p->patch) : 0.0f;
+        p->heard[c] = p->target[c];
+    }
+    for (uint32_t s = 0; s < SND_SOURCES; s++) {
+        if (!snd_sound_number(p->level[s])) p->level[s] = 1.0f;
+        p->level_heard[s] = p->level[s];
+    }
+    p->before[0] = p->before[1] = p->block_dc[0] = p->block_dc[1] = p->fall = 0.0f;
+    for (uint32_t o = 0; o < SND_OSCILLATORS; o++) p->share[o] = p->share_was[o] = 0.0f;
+    p->stack = p->target[SND_WIDTH];
+    p->paced = 0;
+}
+
 static int snd_voice_sounds(const snd_voice_t *v)
 {
     return v->part_of_loud || snd_abs(v->rest[0]) + snd_abs(v->rest[1]) > 1e-6f;
@@ -526,7 +544,7 @@ static void snd_voice_block(snd_part_t *p, snd_voice_t *v, const snd_tone_t *ton
     v->tone = *tone;
     v->tone.duty = duty;
 
-    float voices = heard[SND_WIDTH], together = snd_clamp(2.0f - voices, 0.0f, 1.0f), detune = patch->detune * 0.01f * (1.0f - together) * 0.05776227f;
+    float voices = snd_clamp(heard[SND_WIDTH], 1.0f, (float)SND_OSCILLATORS), together = snd_clamp(2.0f - voices, 0.0f, 1.0f), detune = patch->detune * 0.01f * (1.0f - together) * 0.05776227f;
     static const float apart[SND_OSCILLATORS] = {-0.08f, 0.5f, -0.5f, 0.31f, -0.33f, 0.17f, -0.19f};
     uint32_t offset = (uint32_t)(duty * 4294967040.0f), offset_was = (uint32_t)(was.duty * 4294967040.0f);
     snd_pitches_t w;
@@ -676,8 +694,9 @@ static int snd_part_block(snd_part_t *p, float *left, float *right, uint32_t n)
     for (uint32_t c = 0; c < SND_CONTROLS; c++) if (p->heard[c] != p->target[c]) p->heard[c] = snd_near(p->heard[c], p->target[c], share);
     for (uint32_t s = 0; s < SND_SOURCES; s++) p->level_heard[s] = snd_near(p->level_heard[s], p->level[s], share);
     snd_tone_t tone = snd_tone_now(&p->patch, p->heard, 0.0f);
-    float voices = p->heard[SND_WIDTH], most = voices > p->stack ? voices : p->stack;
-    p->stacked = (uint8_t)(most + 0.999f);
+    float voices = snd_clamp(p->heard[SND_WIDTH], 1.0f, (float)SND_OSCILLATORS), most = voices > p->stack ? voices : p->stack;
+    p->stack = snd_clamp(p->stack, 1.0f, (float)SND_OSCILLATORS);
+    p->stacked = (uint8_t)(snd_clamp(most, 1.0f, (float)SND_OSCILLATORS) + 0.999f);
     snd_part_rates(p, n);
     if (voices != p->stack || p->share[0] == 0.0f || p->share_was[0] != p->share[0]) for (uint32_t o = 0; o < p->stacked; o++) {
         p->share_was[o] = snd_share(p->stack, o);

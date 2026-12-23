@@ -12,6 +12,19 @@ typedef struct {
 } snd_colour_t;
 
 static void snd_colour_start(snd_colour_t *c) { *c = (snd_colour_t){.count = 1.0f}; }
+static void snd_colour_heal(snd_colour_t *c)
+{
+    if (!snd_sound_number(c->target)) c->target = 0.0f;
+    if (!snd_sound_number(c->crush)) c->crush = 0.0f;
+    c->heard = c->crush_heard = 0.0f;
+    c->count = 1.0f;
+    c->filled = 0;
+    for (uint32_t k = 0; k < 2; k++) {
+        c->back[k] = c->sway[k] = c->hold[k] = 0.0f;
+        for (uint32_t i = 0; i < 4; i++) c->stage[k][i] = 0.0f;
+    }
+}
+
 static void snd_colour_set(snd_colour_t *c, int32_t value) { c->target = snd_two_sided(value); }
 static void snd_colour_crush(snd_colour_t *c, int32_t value) { c->crush = snd_part_of(value) * snd_part_of(value); }
 

@@ -5,6 +5,8 @@
 void sound_start(snd_rig_t *r, uint8_t *tape, uint32_t bytes, int16_t *room) { snd_rig_start(r, tape, bytes, room); }
 void sound_track(snd_rig_t *r, uint32_t track, uint32_t frames) { snd_rig_track(r, track, frames); }
 void sound_mix(snd_rig_t *r, float *left, float *right, uint32_t frames) { snd_rig_mix(r, left, right, frames); }
+void sound_effects(snd_rig_t *r, uint32_t frames) { snd_rig_effects(r, frames); }
+void sound_mix_apart(snd_rig_t *r, float *left, float *right, uint32_t frames) { snd_rig_mix_apart(r, left, right, frames); }
 void sound_set(snd_rig_t *r, uint32_t track, uint32_t control, int32_t value) { snd_rig_set(r, track, control, value); }
 void sound_shared(snd_rig_t *r, uint32_t control, int32_t value) { snd_rig_shared(r, control, value); }
 void sound_on(snd_rig_t *r, uint32_t kind, uint32_t note, uint32_t velocity) { snd_part_on(&r->part[kind], note, velocity); }

@@ -24,6 +24,7 @@ static inline float snd_clamp(float x, float low, float high)
     return x > low ? x : low;
 }
 static inline float snd_abs(float x) { return x < 0.0f ? -x : x; }
+static inline int snd_sound_number(float x) { return x > -1e6f && x < 1e6f; }
 static inline float snd_mix(float a, float b, float x) { return a + (b - a) * x; }
 static inline float snd_part_of(int32_t value) { return (float)value * (1.0f / (float)SND_TOP); }
 

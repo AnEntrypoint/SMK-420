@@ -75,6 +75,19 @@ static void snd_delay_start(snd_delay_t *d, uint8_t *memory, uint32_t bytes, uin
     for (uint32_t c = 0; c < SND_DELAY_CONTROLS; c++) d->heard[c] = d->target[c];
 }
 
+static void snd_delay_heal(snd_delay_t *d)
+{
+    static const float usual[SND_DELAY_CONTROLS] = {0.45f, -0.3f, 0.0625f, 0.5f};
+    if (!(d->seconds > 0.0f && d->seconds < 60.0f)) snd_delay_time(d, SND_TIME_BASE, 0.5f);
+    for (uint32_t c = 0; c < SND_DELAY_CONTROLS; c++) {
+        if (!snd_sound_number(d->target[c])) d->target[c] = usual[c];
+        d->heard[c] = d->target[c];
+    }
+    d->distance = d->seconds * SND_RATE / (float)d->thin;
+    d->speed = d->sway = d->sum = d->low = 0.0f;
+    d->near_in[0] = d->near_in[1] = d->dark[0] = d->dark[1] = d->from[0] = d->from[1] = d->to[0] = d->to[1] = 0.0f;
+}
+
 static void snd_delay_steps(snd_delay_t *d, const float *in, float *mid, float *side, uint32_t n)
 {
     float tape_rate = SND_RATE / (float)d->thin, over = 1.0f / (float)n, away[SND_BLOCK];
@@ -141,6 +154,8 @@ static void snd_delay_block(snd_delay_t *d, const float *sum, float *left, float
 {
     float share = 0.0045f * (float)n, in[SND_BLOCK + 1], mid[SND_BLOCK + 1], side[SND_BLOCK + 1], fed = 0.0f;
     for (uint32_t c = 0; c < SND_DELAY_CONTROLS; c++) d->heard[c] = snd_near(d->heard[c], d->target[c], share);
+    if (d->at >= d->size) d->at = 0;
+    if (d->count >= d->thin) d->count = 0;
     float averaged = 0.5f / (float)d->thin, part = 1.0f / (float)d->thin, gathered = d->sum;
     uint32_t count = d->count, thin = d->thin, steps = 0;
     for (uint32_t i = 0; i < n; i++) {

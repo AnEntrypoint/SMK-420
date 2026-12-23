@@ -42,6 +42,19 @@ static void snd_reverb_start(snd_reverb_t *r, int16_t *memory)
     r->tail = 3.0f;
 }
 
+static void snd_reverb_heal(snd_reverb_t *r)
+{
+    static const float sizes[3] = {0.42f, 0.8f, 1.0f};
+    for (uint32_t i = 0; i < SND_LINES; i++) r->low[i] = r->feed[i] = 0.0f;
+    r->size = r->size_was = sizes[r->room < 3u ? r->room : SND_HALL];
+    r->tone = snd_sound_number(r->tone_target) ? r->tone_target : 0.0f;
+    if (!snd_sound_number(r->tail)) r->tail = 3.0f;
+    r->input = r->input_heard = r->filled = r->sway = r->longer = 0.0f;
+    r->thinned[0] = r->thinned[1] = r->from[0] = r->from[1] = r->to[0] = r->to[1] = 0.0f;
+    r->across = r->open = 1.0f;
+    r->spread = 0.62f;
+}
+
 static inline int16_t snd_word(float x)
 {
     int32_t v = (int32_t)(x * 16384.0f + 32768.5f);
@@ -53,21 +66,50 @@ enum { SND_HALF = SND_BLOCK / 2 + 1 };
 
 static void snd_spread(int16_t *line, uint32_t length, uint32_t at, float *x, float amount, uint32_t n)
 {
-    for (uint32_t i = 0; i < n; i++) {
-        float old = (float)line[at] * (1.0f / 16384.0f), fed = x[i] - amount * old;
-        line[at] = snd_word(fed);
-        x[i] = old + amount * fed;
-        if (++at == length) at = 0;
+    while (n) {
+        uint32_t span = length - at < n ? length - at : n;
+        int16_t *to = line + at;
+        n -= span;
+        at = 0;
+        SND_TWO
+        for (uint32_t i = 0; i < span; i++) {
+            float old = (float)to[i] * (1.0f / 16384.0f), fed = x[i] - amount * old;
+            to[i] = snd_word(fed);
+            x[i] = old + amount * fed;
+        }
+        x += span;
+    }
+}
+
+static void snd_line_write(int16_t *line, uint32_t length, uint32_t at, const float *y, const float *in, const float *wide, float side, uint32_t n)
+{
+    while (n) {
+        uint32_t span = length - at < n ? length - at : n;
+        int16_t *to = line + at;
+        n -= span;
+        at = 0;
+        SND_TWO
+        for (uint32_t i = 0; i < span; i++) to[i] = snd_word(y[i] * 0.35355339f + in[i] + wide[i] * side);
+        y += span;
+        in += span;
+        wide += span;
     }
 }
 
 static void snd_line_heard(const int16_t *line, uint32_t length, uint32_t at, float back, float sway, float sway_up, float *y, uint32_t n)
 {
+    if (!(back >= 64.0f && back <= (float)(length - 8u))) back = (float)(length - 8u);
+    if (!(sway >= 0.0f && sway <= 7.0f && sway + sway_up * (float)n >= 0.0f && sway + sway_up * (float)n <= 7.0f)) sway = sway_up = 0.0f;
     if (sway <= 0.0f && sway_up <= 0.0f) {
         uint32_t whole = (uint32_t)back, first = at >= whole ? at - whole : at + length - whole;
-        for (uint32_t i = 0; i < n; i++) {
-            y[i] = (float)line[first] * (1.0f / 16384.0f);
-            if (++first == length) first = 0;
+        while (n) {
+            uint32_t span = length - first < n ? length - first : n;
+            const int16_t *from = line + first;
+            n -= span;
+            first = 0;
+            SND_FOUR
+            for (uint32_t i = 0; i < span; i++) y[i] = (float)from[i] * (1.0f / 16384.0f);
+            y += span;
         }
         return;
     }
@@ -87,7 +129,7 @@ static void snd_reverb_steps(snd_reverb_t *r, float *in, const float *wide, floa
     int16_t *line = r->memory;
     for (uint32_t i = 0; i < SND_SPREADERS; i++) {
         snd_spread(line, SND_SPREADER[i], r->spread_at[i], in, r->spread, n);
-        r->spread_at[i] = (uint16_t)((r->spread_at[i] + n) % SND_SPREADER[i]);
+        r->spread_at[i] = (uint16_t)(r->spread_at[i] + n < SND_SPREADER[i] ? r->spread_at[i] + n : r->spread_at[i] + n - SND_SPREADER[i]);
         line += SND_SPREADER[i];
     }
     float moving = r->frozen ? 0.0f : 1.0f, open = r->open, sway = r->sway, across = r->across;
@@ -141,10 +183,8 @@ static void snd_reverb_steps(snd_reverb_t *r, float *in, const float *wide, floa
     line = lines;
     for (uint32_t i = 0; i < SND_LINES; i++) {
         uint32_t at = r->at[i], length = SND_LINE[i];
-        const float *from = y[i];
-        if (i & 1u) for (uint32_t j = 0; j < n; j++) { line[at] = snd_word(from[j] * 0.35355339f + in[j] + wide[j]); if (++at == length) at = 0; }
-        else for (uint32_t j = 0; j < n; j++) { line[at] = snd_word(from[j] * 0.35355339f + in[j] - wide[j]); if (++at == length) at = 0; }
-        r->at[i] = (uint16_t)at;
+        snd_line_write(line, length, at, y[i], in, wide, i & 1u ? 1.0f : -1.0f, n);
+        r->at[i] = (uint16_t)(at + n < length ? at + n : at + n - length);
         line += length;
     }
 }
