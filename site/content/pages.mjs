@@ -25,14 +25,13 @@ body: `<h1>SMK-420, firmware for the M-VAVE SMK-37 Elite</h1>
 <li><button type="button" class="go quiet show" data-show="dub">Hear a dub loop</button></li>
 <li><a href="rescue.html">Backup, maker's V016</a></li>
 </ul>
-${live('Switch it on and play, or touch a control to read what it does.')}
+${live('A button with ▶ shows it here, with sound. Or touch a control to read what it does.')}
 <div class="bar">${setups}<p class="soft">KO: a KO II or EP-40 on the MIDI jack. MC-420: our other instrument, not joined yet.</p></div>
 ${dock(`Touch a control on the panel. Its taps, holds and turns appear here. With a mouse, press a button for longer than ${facts.tapMs / 1000} seconds and it stays held, so you can turn a knob or press a key with it. On a computer keyboard, Shift and Enter hold it.`)}
 <div class="state"><p>The firmware has not run on a keyboard, and our audit has not signed it. V016 is the maker's firmware; keep it for now. The page keeps its sound (${kb('live.wasm')} KB) for use without a connection.</p></div>` },
 
 { path: 'play.html', nav: 'Play', title: 'Ways to play', description: 'A first loop, a dub set, a drop, playing with a KO.',
 body: `<h1>Ways to play</h1>
-${live('Press "Show me" where you see it. The panel plays that step with sound.')}
 <div class="text">
 <h2 id="first">A first loop</h2>
 <ol><li>${esc(demo('loop').short)} The first loop sets the tempo. ${showButton('loop')}</li>
@@ -41,6 +40,9 @@ ${live('Press "Show me" where you see it. The panel plays that step with sound.'
 <li>${esc(demo('mute').short)} ${showButton('mute')}</li>
 <li>A mistake? Tap &lt;. ${showButton('undo')}</li>
 <li>${esc(demo('keep').short)} ${showButton('keep')}</li></ol>
+</div>
+${live('Press "Show me" where you see it. The panel plays that step with sound.')}
+<div class="text">
 <h2 id="dub">A dub set</h2>
 <ol><li>${esc(demo('dub').short)} ${showButton('dub')}</li>
 <li>Turn K2 for echo on the sound in hand, K1 for reverb. Hold FX and turn K2 for longer echoes, K4 for darker ones.</li>

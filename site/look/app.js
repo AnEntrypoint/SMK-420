@@ -29,6 +29,7 @@ async function explain(part) {
   if (!sound) { dock.classList.add('open'); dockName.setAttribute('aria-expanded', 'true'); }
 }
 
+if (narrow.matches) $$('.k .n').forEach(n => { n.textContent = brief[n.textContent] || n.textContent; });
 const LOOP = ['', 'opens', 'records', 'plays', 'muted'], KEY = $$('.panel [data-a="2"]').map(k => k.getAttribute('aria-label'));
 function paint({ dots, lights, dials, keys, lines, values, loops, did, ended }) {
   if (did) { mark(did[0], did[1], did[2]); return; }
@@ -121,9 +122,10 @@ function tell(text) { if (caption) caption.textContent = text; }
 function letAll() { for (const i of latched) { act(0, i, 0); at(0, i).classList.remove('down'); } latched.clear(); $$('.panel .down').forEach(e => e.classList.remove('down')); $$('.panel .held').forEach(e => hold(e, false)); }
 
 let timers = [], showing = null;
-function endShow() { timers.forEach(clearTimeout); timers = []; showing = null; $$('[data-show]').forEach(b => b.removeAttribute('aria-pressed')); }
+function endShow() { timers.forEach(clearTimeout); timers = []; showing = null; $$('[data-show]').forEach(b => b.removeAttribute('aria-pressed')); if (sound) $$('[data-power]').forEach(b => { b.textContent = 'Switch off'; }); }
+function stopShow() { endShow(); sound?.node.port.postMessage({ stop: true, fresh: true }); letAll(); tell('Stopped. The panel is on: play it.'); }
 async function show(id) {
-  if (showing === id) { endShow(); sound?.node.port.postMessage({ fresh: true }); letAll(); tell('Stopped.'); return; }
+  if (showing === id) { stopShow(); return; }
   endShow();
   tell('Loading the sound.');
   const wait = on(), demos = await get('demos.json'), demo = demos.find(d => d.id === id);
@@ -131,6 +133,7 @@ async function show(id) {
   letAll();
   showing = id;
   $$(`[data-show="${id}"]`).forEach(b => b.setAttribute('aria-pressed', 'true'));
+  $$('[data-power]').forEach(b => { b.textContent = 'Stop'; });
   node.port.postMessage({ fresh: true, before: demo.before, events: demo.events, script: id });
   for (const [t, text] of demo.says) timers.push(setTimeout(() => tell(text), t));
   if (stage) { const top = stage.getBoundingClientRect().top; if (top < 0 || top > innerHeight * .5) stage.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
@@ -141,7 +144,7 @@ document.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button) return;
   if (button.dataset.show) show(button.dataset.show).catch(() => {});
-  if ('power' in button.dataset) { if (sound) { endShow(); off(); tell('Off.'); } else { tell('Loading the sound.'); on().then(() => tell('On. Press an empty pad, play, press it again.')).catch(() => {}); } }
+  if ('power' in button.dataset) { if (showing) stopShow(); else if (sound) { endShow(); off(); tell('Off.'); } else { tell('Loading the sound.'); on().then(() => tell('On. Press an empty pad, play, press it again.')).catch(() => {}); } }
   if (button.dataset.hear) hear(button).catch(() => {});
 });
 

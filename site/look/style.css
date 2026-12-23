@@ -194,7 +194,6 @@ footer a { display: inline-block; padding: .6rem 1rem .6rem 0; }
   nav a { padding: .6rem .55rem; }
   nav a { white-space: nowrap; }
 }
-@media (prefers-reduced-motion: no-preference) { .b, .p { transition: background-color .04s linear; } }
 @media print { header.top, footer, .stage, .bar, .go { display: none !important; } body { font-size: 10pt; } }
 @container (min-width: 1000.1px) and (max-width: 1140px) { .panel { aspect-ratio: auto; height: 450px; } }
 @media (forced-colors: active) {
