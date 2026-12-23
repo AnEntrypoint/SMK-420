@@ -99,9 +99,14 @@ static void pictures(void)
     v.choices = 1 << 2; v.touched = LOW_KEY_TOUCHED + 2; v.given = "THROW DLY"; picture("08-fx-throw", &v);
     v = holding(base, PAGE_KNOB_BANK, 7); v.value[7] = 13000; picture("09-mix-pump", &v);
     v = holding(base, PAGE_PATCH, NOBODY); picture("10-patch-held", &v);
+    v = holding(base, PAGE_FADER_BANK, 1); v.picked = 1; picture("21-levels-and-pick", &v);
+    v = holding(base, PAGE_GLOBE, 2); v.value[2] = 6881; picture("22-tempo", &v);
+    v = holding(base, PAGE_CHORD, LOW_KEY_TOUCHED + 11); v.choices = 1 << 11; v.given = "DUB MINOR"; picture("23-chord", &v);
+    v = holding(on_mc420(base), PAGE_PATCH_MC420, 1); v.given = "TWO WAVES"; picture("24-mc420-sounds", &v);
+    v = base; v.touched = 8; v.place[0] = 6000; picture("25-fader-catching-up", &v);
     v = holding(base, PAGE_SOUND, 4); v.value[4] = 7000; picture("11-inside-smk-sound", &v);
     v = holding(on_mc420(base), PAGE_SOUND, 8); v.value[8] = v.envelope[0] = 6000; picture("12-inside-mc420-synth", &v);
-    v = on_mc420(base); v.page = PAGE_FIXED; v.station = 1; v.one_way = 1; v.touched = 3; v.value[3] = v.cutoff = 9500; v.value[4] = v.resonance = 11000; v.given = "1.2k"; picture("13-mc420-synth-stays", &v);
+    v = on_mc420(base); v.page = PAGE_SYNTH_MC420; v.station = 1; v.one_way = 1; v.touched = 3; v.value[3] = v.cutoff = 9500; v.value[4] = v.resonance = 11000; v.given = "1.2k"; picture("13-mc420-synth-stays", &v);
     v = holding(base, PAGE_SEQ, 0); v.smk_loops = 1; v.value[0] = 9000; v.picked = 1; picture("14-smk-loops", &v);
     v = base; v.erases = 4; v.progress = 62; picture("15-erasing", &v);
     v = base; v.notice = "UNDO <"; picture("16-undo-offered", &v);
@@ -119,7 +124,7 @@ static void stir(screen_view_t *v)
     v->beat += dice(40);
     v->now_ms += dice(300);
     switch (dice(16)) {
-    case 0: v->held = (uint8_t)dice(2); v->page = (uint8_t)(v->held ? 2 + dice(PAGE_COUNT - 2) : dice(2)); break;
+    case 0: v->held = (uint8_t)dice(2); v->page = (uint8_t)(v->held ? 3 + dice(PAGE_COUNT - 3) : dice(3)); break;
     case 1: v->touched = (uint8_t)(dice(3) ? dice(24) : NOBODY); break;
     case 2: v->notice = SAID[dice(4)]; break;
     case 3: v->store = (uint8_t)(dice(3) ? 0 : dice(8)); v->store_where = "3 EMPTY"; v->store_what = "WHOLE SET"; break;

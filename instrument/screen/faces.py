@@ -4,8 +4,8 @@ import sys
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
-FACES = [("LABEL", 15, 640, 32, 126), ("TEXT", 20, 640, 32, 95), ("VALUE", 28, 660, 32, 95), ("HERO", 40, 660, 32, 90)]
-SKIPPED_IN_HERO = set('!"$&\'(),;<=>?@*')
+FACES = [("LABEL", 14, 660, 32, 126), ("TEXT", 20, 640, 32, 95), ("VALUE", 28, 660, 32, 95), ("HERO", 40, 660, 32, 90)]
+SKIPPED_IN_HERO = set('!"$&\'(),;=?@*')
 
 
 def face(path, name, size, weight, first, last):

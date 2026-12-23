@@ -32,7 +32,7 @@ enum { FACE_LABEL, FACE_TEXT, FACE_VALUE, FACE_HERO };
 enum { FROM_LEFT, FROM_MIDDLE, FROM_RIGHT };
 
 typedef struct {
-    uint8_t kind, x, y, w, h, face, align, lit;
+    uint8_t kind, x, y, w, h, face, align, lit, inset, key;
     uint16_t ink, paper, second;
     int16_t at, more[5];
     char text[16], small[16];
@@ -43,13 +43,13 @@ typedef struct { uint8_t x, y, w, h; } screen_rect_t;
 typedef struct {
     uint32_t drawn[CELL_COUNT], focus[MOST_BANDS][MOST_COLUMNS], curve[2][MOST_BANDS][MOST_COLUMNS];
     cell_t cell;
-    uint8_t reached[CELL_BAR + 1], next, touched, page, current, band, from, to, clears;
+    uint8_t reached[CELL_BAR + 1], next, touched, page, current, band, from, to, focus_left;
 } screen_t;
 
 #define RGB(r, g, b) ((uint16_t)(((r) >> 3) << 11 | ((g) >> 2) << 5 | (b) >> 3))
 
 #define INK RGB(243, 238, 248)
-#define GROUND RGB(14, 13, 20)
+#define GROUND 0
 #define SHADE RGB(44, 41, 56)
 #define FAINT RGB(120, 114, 140)
 #define RED RGB(255, 40, 48)
@@ -254,7 +254,7 @@ static void describe_loop(const screen_view_t *v, uint32_t pad, cell_t *c)
     const loop_view_t *l = &v->loop[pad];
     int on = blink(v);
     *c = (cell_t){.kind = KIND_LOOP, .x = (uint8_t)(pad % 8u * 30u), .y = (uint8_t)(pad / 8u * 25u), .w = 28, .h = 23, .paper = SHADE, .ink = SHADE};
-    c->more[0] = (int16_t)(l->state == LOOP_EMPTY ? 0 : 6 + l->level * 17 / 127);
+    c->more[0] = (int16_t)(l->state == LOOP_EMPTY ? 0 : v->page == PAGE_FADER_BANK ? 2 + l->level * 21 / 127 : 23);
     c->lit = v->picked == pad;
     if (l->state == LOOP_EMPTY) { c->more[1] = 1; return; }
     if (l->length && l->state != LOOP_RECORDS && l->state != LOOP_FINISHES)
@@ -263,7 +263,7 @@ static void describe_loop(const screen_view_t *v, uint32_t pad, cell_t *c)
     switch (l->state) {
     case LOOP_RECORDS: c->ink = on ? RED : DARK_RED; c->paper = DARK_RED; c->more[0] = 23; break;
     case LOOP_FINISHES: c->ink = on ? GREEN : DARK_GREEN; c->paper = DARK_GREEN; c->more[0] = 23; break;
-    case LOOP_MUTED: c->ink = YELLOW; c->paper = DARK_YELLOW; c->more[0] = 6; break;
+    case LOOP_MUTED: c->ink = YELLOW; c->paper = DARK_YELLOW; break;
     case LOOP_WAITS: c->ink = on ? GREEN : DARK_YELLOW; c->paper = on ? DARK_GREEN : DARK_YELLOW; break;
     default: c->ink = GREEN; c->paper = DARK_GREEN; break;
     }
@@ -292,7 +292,7 @@ static void describe_bar(const screen_view_t *v, cell_t *c)
 static void describe_tempo(const screen_view_t *v, cell_t *c)
 {
     *c = (cell_t){.kind = KIND_TEXT, .x = 156, .y = 50, .w = 84, .h = 24, .ink = v->link == LINK_LOST ? RED : INK, .paper = GROUND, .face = FACE_TEXT, .align = 2};
-    if (v->link == LINK_LOST) say(c->text, sizeof c->text, blink(v) ? "NO LINK" : "");
+    if (v->link == LINK_LOST) say(c->text, sizeof c->text, "NO LINK");
     else say_tenths(c->text, sizeof c->text, v->tempo);
 }
 
@@ -343,7 +343,7 @@ static void describe_focus(const screen_view_t *v, cell_t *name, cell_t *value)
         say_value(value->text, sizeof value->text, control->shows, v->value[v->touched], v->given);
         return;
     }
-    if (v->held) {
+    if (v->held && v->page != PAGE_PATCH && v->page != PAGE_PATCH_MC420) {
         name->w = 60;
         value->x = 60; value->w = 180;
         say(value->text, sizeof value->text, page_of(v)->title);
@@ -384,10 +384,12 @@ static int shows_curves(const screen_view_t *v)
 
 static void describe_choice(const screen_view_t *v, uint32_t key, cell_t *c)
 {
-    static const uint8_t WHITE[12] = {0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6};
+    static const uint8_t FROM[12] = {0, 0, 35, 51, 69, 103, 103, 137, 153, 171, 187, 205}, UNTIL[12] = {35, 51, 69, 103, 103, 137, 153, 171, 187, 205, 240, 240};
+    static const uint8_t LEFT[12] = {1, 18, 35, 52, 69, 103, 120, 137, 154, 171, 188, 205};
     int black = 0x54A >> key & 1;
-    uint32_t left = WHITE[key] * 34u + (black ? 18u : 1u);
-    *c = (cell_t){.kind = KIND_KEY, .x = (uint8_t)left, .y = (uint8_t)(black ? 188 : 215), .w = 32, .h = (uint8_t)(black ? 24 : 25), .face = FACE_LABEL, .align = 1};
+    *c = (cell_t){.kind = KIND_KEY, .x = FROM[key], .y = (uint8_t)(black ? 186 : 213), .w = (uint8_t)(UNTIL[key] - FROM[key]), .h = 27, .face = FACE_LABEL, .align = 1};
+    c->inset = (uint8_t)(LEFT[key] - FROM[key]);
+    c->key = 33;
     c->lit = v->choices >> key & 1u;
     c->paper = c->lit ? SIDE_INK[colour_side(v)] : black ? SHADE : RGB(205, 200, 214);
     c->ink = c->lit || !black ? GROUND : INK;
@@ -398,38 +400,41 @@ static void describe_bottom(const screen_view_t *v, uint32_t part, cell_t *c)
 {
     static const char *const TARGET[3] = {"SMK", "MC-420", "KO"};
     *c = (cell_t){0};
+    if (!v->store && v->held && !shows_curves(v) && page_of(v)->low[0]) { describe_choice(v, part, c); return; }
+    if (part && !v->store && !shows_curves(v)) {
+        if (part > 4u) return;
+        uint32_t fader = part - 1u;
+        *c = (cell_t){.kind = KIND_FADER, .x = (uint8_t)(160u + fader * 20u), .y = 186, .w = 20, .h = 54, .paper = GROUND, .ink = v->touched == 8u + fader ? INK : SIDE_INK[colour_side(v)], .second = SHADE};
+        c->at = (int16_t)(v->value[8u + fader] * 48 / FULL_VALUE);
+        c->more[0] = (int16_t)(v->place[fader] < 0 ? -1 : v->place[fader] * 46 / FULL_VALUE);
+        return;
+    }
+    if (part > 1u) return;
+    *c = (cell_t){.kind = KIND_KEY, .x = (uint8_t)(part * 120u), .y = 186, .w = 120, .h = 54, .inset = 1, .key = 118, .face = FACE_TEXT, .align = 1, .ink = GROUND, .paper = INK};
     if (v->store) {
-        if (part > 1u || v->store < STORE_EMPTY_PLACE || v->store > STORE_PLAYS || (part && v->store == STORE_PLAYS)) return;
-        *c = (cell_t){.kind = KIND_KEY, .x = (uint8_t)(part * 121u), .y = 194, .w = 119, .h = 40, .face = FACE_TEXT, .align = 1, .ink = GROUND, .paper = part ? v->store == STORE_REPLACES ? RED : GREEN : INK};
+        int offered = v->store >= STORE_EMPTY_PLACE && v->store <= STORE_PLAYS;
+        if (!offered || (part && v->store == STORE_PLAYS)) { c->kind = KIND_TEXT; c->paper = GROUND; return; }
+        if (part) c->paper = v->store == STORE_REPLACES ? RED : GREEN;
         say(c->text, sizeof c->text, !part ? "DROP" : v->store == STORE_REPLACES ? "REPLACE" : "STORE");
         return;
     }
     if (shows_curves(v)) {
-        if (part > 1u) return;
-        *c = (cell_t){.kind = part ? KIND_ENVELOPE : KIND_FILTER, .x = (uint8_t)(part * 121u), .y = 188, .w = 119, .h = 52, .paper = GROUND, .ink = SIDE_INK[colour_side(v)], .second = SHADE};
+        c->kind = part ? KIND_ENVELOPE : KIND_FILTER;
+        c->paper = GROUND;
+        c->ink = SIDE_INK[colour_side(v)];
+        c->second = SHADE;
         if (part) {
             for (uint32_t i = 0; i < 4u; i++) c->more[i] = (int16_t)(v->envelope[i] >> 7);
             c->at = v->held && v->touched >= 8u && v->touched < 12u ? (int16_t)(v->touched - 8) : -1;
         } else { c->more[0] = (int16_t)(v->cutoff >> 6); c->more[1] = (int16_t)(v->resonance >> 7); c->more[2] = v->one_way; }
         return;
     }
-    if (v->held && page_of(v)->low[0]) { describe_choice(v, part, c); return; }
-    if (part == 0u) {
-        *c = (cell_t){.kind = KIND_KEY, .y = 194, .w = 156, .h = 40, .face = FACE_VALUE, .align = 1, .ink = GROUND, .paper = SIDE_INK[v->keys_to]};
-        say(c->text, sizeof c->text, v->smk_loops ? "SMK LOOPS" : TARGET[v->keys_to]);
-        if (v->smk_loops) c->face = FACE_TEXT;
-        return;
-    }
-    if (part == 1u) {
-        *c = (cell_t){.kind = KIND_NOTHING};
-        return;
-    }
-    if (part < 6u) {
-        uint32_t fader = part - 2u;
-        *c = (cell_t){.kind = KIND_FADER, .x = (uint8_t)(164u + fader * 19u), .y = 190, .w = 18, .h = 48, .paper = GROUND, .ink = v->touched == 8u + fader ? INK : SIDE_INK[colour_side(v)], .second = SHADE};
-        c->at = (int16_t)(v->value[8u + fader] * 48 / FULL_VALUE);
-        c->more[0] = (int16_t)(v->place[fader] < 0 ? -1 : v->place[fader] * 46 / FULL_VALUE);
-    }
+    c->w = 160;
+    c->key = 156;
+    c->paper = SIDE_INK[v->keys_to];
+    if (v->smk_loops) say(c->text, sizeof c->text, "SMK LOOPS");
+    else if (v->keys_to == SIDE_KO) say(c->text, sizeof c->text, v->drums_low ? "DRUMS > KO" : "KEYS > KO");
+    else { c->face = FACE_VALUE; say(c->text, sizeof c->text, TARGET[v->keys_to]); }
 }
 
 static void describe(const screen_view_t *v, uint32_t cell, cell_t *c)
@@ -457,7 +462,7 @@ static uint32_t fingerprint(const cell_t *c)
 
 static void screen_start(screen_t *s)
 {
-    *s = (screen_t){.touched = NOBODY, .page = NOBODY, .current = NOBODY, .clears = 10};
+    *s = (screen_t){.touched = NOBODY, .page = NOBODY, .current = NOBODY};
 }
 
 static uint32_t bottom_layout(const screen_view_t *v)
@@ -521,6 +526,10 @@ static int screen_take(screen_t *s, const screen_view_t *v, uint32_t cell)
     s->drawn[cell] = print;
     if (cell <= CELL_BAR) s->reached[cell] = (uint8_t)at;
     if (c->kind == KIND_NOTHING) return 0;
+    if (cell == CELL_FOCUS_VALUE && s->focus_left != c->x) {
+        for (uint32_t i = 0; i < MOST_BANDS * MOST_COLUMNS; i++) s->focus[i / MOST_COLUMNS][i % MOST_COLUMNS] = 0;
+        s->focus_left = c->x;
+    }
     s->current = (uint8_t)cell;
     s->band = 0;
     return 1;
@@ -530,7 +539,6 @@ static int screen_next(screen_t *s, const screen_view_t *v, screen_rect_t *out, 
 {
     uint32_t layout = bottom_layout(v);
     if (layout != s->page) {
-        if (s->page != NOBODY) s->clears = 3;
         if (s->current != NOBODY) { s->drawn[s->current] = 0; s->current = NOBODY; }
         for (uint32_t i = CELL_BOTTOM; i < CELL_COUNT; i++) s->drawn[i] = 0;
         for (uint32_t i = 0; i < 2u * MOST_BANDS * MOST_COLUMNS; i++) s->curve[i / MOST_COLUMNS / MOST_BANDS][i / MOST_COLUMNS % MOST_BANDS][i % MOST_COLUMNS] = 0;
@@ -540,13 +548,6 @@ static int screen_next(screen_t *s, const screen_view_t *v, screen_rect_t *out, 
     if (v->touched != s->touched) { s->touched = v->touched; s->next = CELL_FOCUS_NAME; }
     for (uint32_t tries = 0; tries <= CELL_COUNT; tries++) {
         while (s->current != NOBODY) if (screen_band(s, out, pixels)) return 1;
-        if (s->clears && (s->clears > 3 || s->next >= CELL_BOTTOM)) {
-            s->clears--;
-            *out = (screen_rect_t){0, (uint8_t)(s->clears >= 3 ? (s->clears - 3) * BAND : 168 + s->clears * BAND), 240, BAND};
-            if (out->y < 186 && s->clears < 3) { out->h = (uint8_t)(out->y + BAND - 186); out->y = 186; }
-            for (uint32_t i = 0; i < SCREEN_PIXELS; i++) pixels[i] = (uint16_t)(GROUND >> 8 | GROUND << 8);
-            return 1;
-        }
         uint32_t cell = s->next;
         s->next = (uint8_t)((cell + 1u) % CELL_COUNT);
         screen_take(s, v, cell);

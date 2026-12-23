@@ -42,16 +42,16 @@ static void outline(const canvas_t *to, int32_t x, int32_t y, int32_t w, int32_t
     fill(to, x + w - 1, y, 1, h, ink);
 }
 
-static void rounded(const canvas_t *to, int32_t w, int32_t h, uint16_t ink, uint16_t under)
+static void rounded(const canvas_t *to, int32_t left, int32_t top, int32_t w, int32_t h, uint16_t ink, uint16_t under)
 {
     static const uint8_t COVER[4][4] = {{0, 4, 18, 28}, {4, 26, 32, 32}, {18, 32, 32, 32}, {28, 32, 32, 32}};
-    fill(to, 0, 0, w, h, ink);
+    fill(to, left, top, w, h, ink);
     for (int32_t y = 0; y < 4; y++) for (int32_t x = 0; x < 4; x++) {
         uint32_t gone = 32u - COVER[y][x];
-        dot(to, x, y, under, gone);
-        dot(to, w - 1 - x, y, under, gone);
-        dot(to, x, h - 1 - y, under, gone);
-        dot(to, w - 1 - x, h - 1 - y, under, gone);
+        dot(to, left + x, top + y, under, gone);
+        dot(to, left + w - 1 - x, top + y, under, gone);
+        dot(to, left + x, top + h - 1 - y, under, gone);
+        dot(to, left + w - 1 - x, top + h - 1 - y, under, gone);
     }
 }
 
@@ -66,7 +66,7 @@ static void write_text(const canvas_t *to, const cell_t *c, const char *text, ui
     static const uint8_t COVER[4] = {0, 13, 23, 32};
     const face_t *f = fitting(face, text, c->w - 2 * inset);
     int32_t wide = wide_of(f, text), foot = middle + f->capital / 2;
-    int32_t pen = (align == 0 ? inset : align == 1 ? (c->w - wide) / 2 : c->w - inset - wide) * 16 + 8;
+    int32_t pen = (align == 0 ? inset : align == 1 ? (c->key ? c->inset + (c->key - wide) / 2 : (c->w - wide) / 2) : c->w - inset - wide) * 16 + 8;
     for (; *text; text++) {
         uint8_t code = (uint8_t)*text;
         if (code >= 'a' && code > f->last) code -= 32;
@@ -156,7 +156,7 @@ static int32_t filter_gain(int32_t octaves_q8, int32_t resonance, int high)
 static void trace(const canvas_t *to, const cell_t *c, int32_t x, int32_t *before, int32_t y, int32_t thick, uint16_t ink)
 {
     int32_t from = x && *before < y ? *before : y, until = x && *before > y ? *before : y;
-    fill(to, x, y, 1, c->h - y, c->second);
+    fill(to, x, y, 1, c->h - 2 - y, c->second);
     fill(to, x, from, 1, until - from + thick, ink);
     *before = y;
 }
@@ -169,14 +169,14 @@ static void draw_filter(const canvas_t *to, const cell_t *c)
         if (c->more[2]) gain = filter_gain(octave - c->more[0] * 10, c->more[1], 0);
         else if (from_centre < -3) gain = filter_gain(octave - 740 - (128 + from_centre) * 14, c->more[1], 0);
         else if (from_centre > 3) gain = filter_gain(octave - from_centre * 16, c->more[1], 1);
-        int32_t y = 22 - gain * 12 / 10;
-        trace(to, c, x, &before, y < 2 ? 2 : y > c->h - 3 ? c->h - 3 : y, 2, c->ink);
+        int32_t y = 24 - gain * 12 / 10;
+        trace(to, c, x, &before, y < 4 ? 4 : y > c->h - 5 ? c->h - 5 : y, 2, c->ink);
     }
 }
 
 static void draw_envelope(const canvas_t *to, const cell_t *c)
 {
-    int32_t base = c->h - 3, top = 3, attack = 2 + c->more[0] * 28 / 127, decay = 3 + c->more[1] * 28 / 127, release = 3 + c->more[3] * 28 / 127;
+    int32_t base = c->h - 5, top = 5, attack = 2 + c->more[0] * 28 / 127, decay = 3 + c->more[1] * 28 / 127, release = 3 + c->more[3] * 28 / 127;
     int32_t level = base - c->more[2] * (base - top) / 127, before = base;
     int32_t x[5] = {0, attack, attack + decay, c->w - release, c->w}, y[5] = {base, top, level, level, base};
     for (int32_t part = 0; part < 4; part++) for (int32_t at = x[part]; at < x[part + 1]; at++)
@@ -200,13 +200,13 @@ static void draw_cell(const canvas_t *to, const cell_t *c)
         break;
     case KIND_ARC: draw_arc(to, c); break;
     case KIND_KEY:
-        rounded(to, c->w, c->h, c->paper, GROUND);
-        write_text(to, c, c->text, c->face, c->align, c->h / 2, 0, c->ink);
+        rounded(to, c->inset, c->h > 30 ? 6 : 1, c->key, c->h > 30 ? 42 : 25, c->paper, GROUND);
+        write_text(to, c, c->text, c->face, 1, c->h / 2, 0, c->ink);
         break;
     case KIND_FADER:
-        fill(to, 4, 0, 10, c->h, c->second);
-        fill(to, 4, c->h - c->at, 10, c->at, c->ink);
-        if (c->more[0] >= 0) fill(to, 0, c->h - 2 - c->more[0], c->w, 2, INK);
+        fill(to, 5, 4, 10, 48, c->second);
+        fill(to, 5, 52 - c->at, 10, c->at, c->ink);
+        if (c->more[0] >= 0) fill(to, 1, 50 - c->more[0], 18, 2, INK);
         break;
     case KIND_FILTER: draw_filter(to, c); break;
     case KIND_ENVELOPE: draw_envelope(to, c); break;
