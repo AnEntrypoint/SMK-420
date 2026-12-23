@@ -584,6 +584,7 @@ static void scr_describe_fader(const screen_view_t *v, uint32_t fader, scr_cell_
     c->lit = v->touched == control;
     c->at = (int16_t)(v->value[control] * 42 / VALUE_TOP);
     c->more[0] = c->at;
+    if (v->moves >> control & 1u) c->more[1] = c->at < 21 ? 12 : SCR_FADER_FOOT - 9;
     if (moving && v->loud[fader] != SCR_NOBODY) c->at = (int16_t)(v->loud[fader] * 42 / 127);
 }
 

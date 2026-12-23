@@ -264,6 +264,10 @@ static void scr_draw(const scr_canvas_t *to, const scr_cell_t *c, const scr_stri
         scr_fill(to, 5, SCR_FADER_FOOT - 42, 12, 42, c->second);
         scr_fill(to, 5, SCR_FADER_FOOT - c->at, 12, c->at, c->ink);
         scr_fill(to, 3, SCR_FADER_FOOT - c->more[0] - (c->more[0] < 41), 16, c->lit ? 3 : 2, SCR_INK);
+        for (int32_t y = -5; c->more[1] && y < 5; y++) for (int32_t x = -5; x < 5; x++) {
+            int32_t away = (int32_t)scr_root_of((uint32_t)((x * 16 + 8) * (x * 16 + 8) + (y * 16 + 8) * (y * 16 + 8)));
+            if (away < 72) scr_dot(to, 11 + x, c->more[1] + y, SCR_INK, away < 56 ? 32u : (uint32_t)(72 - away) * 2u);
+        }
         break;
     case SCR_DRAWS_FILTER: scr_draw_filter(to, c); break;
     case SCR_DRAWS_ENVELOPE: scr_draw_envelope(to, c); break;

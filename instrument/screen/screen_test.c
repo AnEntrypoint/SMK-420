@@ -142,7 +142,7 @@ static screen_view_t on_mc420(screen_view_t v)
     v.sound = "TWO WAVES"; v.family = "CLASSIC"; v.flags = "";
     v.value[3] = v.base[3] = 0; v.value[5] = v.base[5] = VALUE_TOP; v.value[7] = 8192;
     v.cutoff = 9500;
-    v.moves = 0;
+    v.moves = 1 << K2 | 1 << F1 | 1 << F4;
     v.strip = &sound;
     for (int i = 0; i < 16; i++) if (v.loop[i].sign) v.loop[i].sign = i % 3 ? 'K' : 'D';
     return v;
@@ -227,7 +227,7 @@ static void stir(screen_view_t *v)
     case 11: v->choices = (uint16_t)dice(4096); v->filled = (uint16_t)dice(1024); break;
     case 12: v->envelope[dice(4)] = (int32_t)dice(16384); v->cutoff = (int32_t)dice(16384); v->resonance = (int32_t)dice(16384); break;
     case 13: v->loud[dice(3)] = (uint8_t)dice(128); v->loop[dice(16)].loud = (uint8_t)dice(5); break;
-    case 14: v->missing = (uint16_t)(dice(256) & dice(256)); v->moves = (uint16_t)dice(256); break;
+    case 14: v->missing = (uint16_t)(dice(256) & dice(256)); v->moves = (uint16_t)dice(4096); break;
     case 15: v->strip = STRIP[dice(4)]; break;
     case 18: v->limits = (uint8_t)dice(2); v->alarm = (uint8_t)dice(2); v->take_length = (uint16_t)(dice(20) * 64u); v->bars_at = (uint8_t)dice(9); v->bars_of = (uint8_t)dice(9); break;
     case 16: v->next_free = (uint8_t)dice(16); v->picked = (uint8_t)dice(17); break;
