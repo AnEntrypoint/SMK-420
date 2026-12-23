@@ -83,6 +83,14 @@ int main(int count, char **given)
         snd_part_on(&rig.part[n[0]], 60, 100);
         run(400, 0);
         run((uint32_t)n[2], 1);
+    } else if (!strcmp(given[1], "real")) {
+        snd_rig_sound(&rig, (uint32_t)n[0], (uint32_t)n[1]);
+        snd_rig_set(&rig, (uint32_t)n[0], SND_SHAPE, n[3]);
+        snd_rig_set(&rig, (uint32_t)n[0], SND_RESONANCE, n[4]);
+        snd_rig_set(&rig, (uint32_t)n[0], SND_FILTER, n[5]);
+        run(1600, 0);
+        snd_part_on(&rig.part[n[0]], (uint32_t)n[2], 100);
+        run(800, 1);
     } else if (!strcmp(given[1], "sound")) {
         snd_rig_sound(&rig, (uint32_t)n[0], (uint32_t)n[1]);
         run(400, 0);
