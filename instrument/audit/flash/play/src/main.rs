@@ -1,0 +1,396 @@
+use fm1_core::Bus;
+use fm1_soc::reality::Reality;
+use fm1_soc::spiflash::FlashTimes;
+use smk37::keyboard::*;
+use smk37::update::*;
+use smk37::Report;
+
+const DOWNLOAD: &[u8] = b"usb_update_mode";
+const UPDATE: [u8; 6] = [0xF0, 0x22, 0x24, 0x35, 0x7F, 0xF7];
+const DOWNLOAD_PLEASE: [u8; 6] = [0xF0, 0x22, 0x24, 0x35, 0x7D, 0xF7];
+
+struct Files { ours: Vec<u8>, stock: Vec<u8>, loader: Vec<u8>, out: String, symbols: String }
+
+struct Watch { k: Keyboard, clock: u32, last: u32, restarts: u32, downloads: u32, lit: usize, started_ops: u32 }
+
+impl Watch {
+    fn on(f: &Files, package: &[u8], flash: Option<&[u8]>) -> Watch {
+        let mut k = Keyboard::on(package, "audit", &f.out, false, flash);
+        guard(&mut k);
+        let clock = symbol(&f.symbols, "fm1_ms").expect("fm1_ms");
+        let started_ops = k.m.soc.flash.ops;
+        Watch { k, clock, last: 0, restarts: 0, downloads: 0, lit: 0, started_ops }
+    }
+    fn look(&mut self) {
+        let now = self.k.word(self.clock);
+        if now < self.last {
+            self.restarts += 1;
+        }
+        self.last = now;
+        let word: Vec<u8> = (0..15).map(|i| self.k.m.soc.read8(0x01C7FD80 + i)).collect();
+        if word == DOWNLOAD {
+            self.downloads += 1;
+            self.lit = self.k.m.soc.lcd.fb.iter().filter(|&&p| p != 0).count();
+            for i in 0..15 { self.k.m.soc.write8(0x01C7FD80 + i, 0); }
+        }
+    }
+    fn wait(&mut self, ms: u64) {
+        let until = self.k.microseconds() + ms * 1000;
+        while self.k.microseconds() < until {
+            if let Err(why) = self.k.m.run(1000) { panic!("halted: {why}"); }
+            self.look();
+        }
+        self.k.wait(0);
+    }
+    fn ops(&self) -> u32 { self.k.m.soc.flash.ops - self.started_ops }
+    fn sounds(&mut self) -> bool {
+        self.k.forget();
+        self.k.key(20, true);
+        self.wait(300);
+        let loud = self.k.loudest() > 200;
+        self.k.key(20, false);
+        loud
+    }
+    fn restart(&mut self) { self.k.m.soc.write32(0x10000, 0x10); }
+}
+
+fn stream(package: &[u8]) -> Vec<u8> {
+    let blocks = fm1_soc::fwsc::container(package).0;
+    let mut out: Vec<u8> = (0..blocks).flat_map(|i| package[i * 0x30..i * 0x30 + 0x2F].to_vec()).collect();
+    out.extend(&package[blocks * 0x30..]);
+    out
+}
+
+fn alone(f: &Files, base: &[u8], r: &mut Report) {
+    let mut w = Watch::on(f, &f.ours, Some(base));
+    w.wait(4000);
+    let before = w.k.word(w.clock);
+    w.k.confirms = false;
+    let end = w.k.serve_update(&stream(&f.ours), 20);
+    w.look();
+    let after = w.k.word(w.clock);
+    r.expect(&format!("A2 the update message alone restarts nothing: clock {before} then {after} ms"), end.is_err() && after > before + 15000);
+    r.expect(&format!("A3 the update message alone writes nothing, with a package behind it: {} writes, {end:x?}", w.ops()), w.ops() == 0);
+}
+
+fn alone_download(f: &Files, base: &[u8], r: &mut Report) {
+    let mut w = Watch::on(f, &f.ours, Some(base));
+    w.wait(4000);
+    w.k.send(&DOWNLOAD_PLEASE);
+    w.wait(3000);
+    let loud = w.sounds();
+    w.wait(17000);
+    r.expect(&format!("A4 the download message alone does nothing: {} times in download mode, {} restarts", w.downloads, w.restarts), w.downloads == 0 && w.restarts == 0);
+    r.expect("S1 a key sounds while it asks", loud);
+}
+
+fn pressed(f: &Files, base: &[u8], r: &mut Report) {
+    let mut w = Watch::on(f, &f.ours, Some(base));
+    w.wait(4000);
+    w.k.confirms = true;
+    let end = w.k.serve_update(&stream(&f.ours), 40);
+    r.expect(&format!("W1 the update message and GLOBE stage the loader: {end:x?}, {} writes", w.ops()), matches!(end, Ok(at) if at > 0) && w.ops() > 0);
+    let now = w.k.flash();
+    r.expect("W2 staging touches 0xBB000 to 0xBFFFF only", now[..0xBB000] == base[..0xBB000] && now[0xC0000..] == base[0xC0000..] && w.k.touched.is_empty());
+    let mut w = Watch::on(f, &f.ours, Some(base));
+    w.wait(4000);
+    w.k.send(&DOWNLOAD_PLEASE);
+    w.wait(500);
+    w.k.act(fm1_soc::Action::Key { id: fm1_soc::smk::BTN0 + GLOBE, down: true });
+    w.wait(1500);
+    w.k.act(fm1_soc::Action::Key { id: fm1_soc::smk::BTN0 + GLOBE, down: false });
+    w.wait(500);
+    r.expect("W3 the download message and GLOBE lead to download mode", w.downloads > 0);
+}
+
+fn gesture_in_a_set(f: &Files, base: &[u8], r: &mut Report) {
+    for (name, message) in [("update", UPDATE), ("download", DOWNLOAD_PLEASE)] {
+        let mut w = Watch::on(f, &f.ours, Some(base));
+        w.wait(4000);
+        w.k.send(&message);
+        w.wait(3000);
+        w.k.act(fm1_soc::Action::Key { id: fm1_soc::smk::BTN0 + GLOBE, down: true });
+        w.wait(1200);
+        w.k.act(fm1_soc::Action::Key { id: fm1_soc::smk::BTN0 + GLOBE, down: false });
+        w.wait(20000);
+        r.expect(&format!("A8 a stray {name} message, then GLOBE held 1.2 s as for tempo: {} times in download mode, {} restarts", w.downloads, w.restarts), w.downloads == 0 && w.restarts == 0);
+    }
+}
+
+fn failed_starts(f: &Files, base: &[u8], r: &mut Report) {
+    let mut w = Watch::on(f, &f.ours, Some(base));
+    for turn in 1..=3 {
+        w.wait(4000);
+        w.k.m.soc.lcd.fb.iter_mut().for_each(|p| *p = 0);
+        w.restart();
+        w.wait(8000);
+        println!("  after restart {turn} within 30 s: {} restarts, {} times in download mode, {} lit dots then", w.restarts, w.downloads, w.lit);
+        if w.downloads > 0 { break; }
+    }
+    w.k.picture("failed-starts");
+    r.expect(&format!("A5 failed starts end in download mode with words on the screen: {} lit dots", w.lit), w.downloads > 0 && w.lit > 300);
+}
+
+fn slow_erase(f: &Files, base: &[u8], sector_us: u64, page_us: u64, seconds: u64, r: &mut Report) -> (u32, u32) {
+    let mut flash = base.to_vec();
+    flash[0xBB000..0xC0000].fill(0x55);
+    let mut w = Watch::on(f, &f.ours, Some(&flash));
+    w.k.m.soc.make_real(Reality::default(), Some(FlashTimes { page_us, sector_us, block_us: 2_000_000 }));
+    let until = w.k.microseconds() + seconds * 1_000_000;
+    let (mut in_driver, mut handed_back) = (0u32, 0u32);
+    while w.k.microseconds() < until {
+        if let Err(why) = w.k.m.run(200) { println!("  halted: {why}"); break; }
+        w.look();
+        let busy = w.k.m.soc.periph.cycles < w.k.m.soc.flash.busy_until;
+        if busy {
+            if w.k.m.soc.read32(0x5101C) & 0x20 != 0 { handed_back += 1 } else { in_driver += 1 }
+        }
+    }
+    println!("  sector {} ms: {} writes, chip seen busy {in_driver} times inside the driver and {handed_back} times handed back, {} restarts, {} times in download mode, {} commands refused by a busy chip", sector_us / 1000, w.ops(), w.restarts, w.downloads, w.k.m.soc.flash.refused_while_busy);
+    if seconds < 20 {
+        r.expect(&format!("A6 a sector that takes {} ms is never handed back busy", sector_us / 1000), in_driver > 100 && handed_back == 0);
+        r.expect("W4 the damaged staging place is empty afterwards", w.k.flash()[0xBB000..0xC0000].iter().all(|&b| b == 0xFF));
+    }
+    (w.restarts, w.downloads)
+}
+
+fn refused(f: &Files, r: &mut Report) {
+    let flash = with_calibration(&f.ours, true);
+    let mut w = Watch::on(f, &f.ours, Some(&flash));
+    w.wait(5000);
+    w.k.confirms = true;
+    let before = w.k.word(w.clock);
+    let from = w.k.microseconds();
+    let end = w.k.serve_update(&stream(&f.stock), 30);
+    let after = w.k.word(w.clock);
+    let passed = ((w.k.microseconds() - from) / 1000) as u32;
+    r.expect(&format!("A7 V016 is refused by another boot loader without a restart: {end:x?}, {passed} ms passed, the clock went from {before} to {after}"), after + 500 > before + passed);
+    r.expect("W5 the refusal writes nothing", w.ops() == 0 && w.k.touched.is_empty());
+    w.last = 0;
+    r.expect("W6 and it plays on", w.sounds());
+}
+
+fn noise(f: &Files, base: &[u8], r: &mut Report) {
+    let results: Vec<(u32, u32, u32)> = std::thread::scope(|s| {
+        let all: Vec<_> = (0..4u64).map(|seed| s.spawn(move || {
+            let mut w = Watch::on(f, &f.ours, Some(base));
+            w.wait(4000);
+            let mut x = 0x9E3779B97F4A7C15u64.wrapping_mul(seed + 1);
+            let mut next = move || { x ^= x << 13; x ^= x >> 7; x ^= x << 17; (x >> 16) as u32 };
+            for turn in 0..700u32 {
+                let message: Vec<u8> = match next() % 4 {
+                    0 => vec![0xF0, 0x22, 0x24, 0x35, (turn % 128) as u8, 0xF7],
+                    1 => std::iter::once(0xF0).chain((0..next() % 60).map(|_| (next() & 127) as u8)).chain(std::iter::once(0xF7)).collect(),
+                    2 => vec![0xF8 | (next() & 7) as u8],
+                    _ => vec![0x80 | (next() & 0x3F) as u8, (next() & 127) as u8, (next() & 127) as u8],
+                };
+                w.k.send(&message);
+                w.wait(20);
+            }
+            w.wait(16000);
+            (w.ops(), w.restarts, w.downloads)
+        })).collect();
+        all.into_iter().map(|t| t.join().unwrap()).collect()
+    });
+    r.expect(&format!("W7 2800 messages, every last byte of the maker's six among them: writes, restarts, download mode {results:?}"), results.iter().all(|&(a, b, c)| a + b + c == 0));
+}
+
+fn wear(f: &Files, base: &[u8], r: &mut Report) {
+    let mut flash = base.to_vec();
+    let mut each = vec![];
+    for _ in 0..4 {
+        let mut w = Watch::on(f, &f.ours, Some(&flash));
+        w.wait(5000);
+        each.push(w.ops());
+        flash = w.k.flash();
+    }
+    r.expect(&format!("D6 a start writes nothing: {each:?} writes in four starts"), each.iter().all(|&n| n == 0));
+    flash[0xBB000..0xC0000].fill(0x55);
+    let mut each = vec![];
+    for _ in 0..3 {
+        let mut w = Watch::on(f, &f.ours, Some(&flash));
+        w.wait(5000);
+        each.push(w.ops());
+        flash = w.k.flash();
+    }
+    r.expect(&format!("D6 a damaged staging place is cleaned once: {each:?} writes in three starts"), each[0] > 0 && each[0] <= 5 && each[1] + each[2] == 0);
+}
+
+fn staging_cut(f: &Files, base: &[u8], r: &mut Report) {
+    let mut k = Keyboard::on(&f.ours, "clean", &f.out, false, Some(base));
+    k.wait(4000);
+    let first = k.m.soc.flash.ops;
+    k.confirms = true;
+    let mut states: Vec<Vec<u8>> = vec![];
+    let end = k.serve_update_seen(&stream(&f.ours), 40, &mut |now| states.push(now[0xBB000..0xC0000].to_vec()));
+    let operations = k.m.soc.flash.ops - first;
+    let mut cut: Vec<Vec<u8>> = std::thread::scope(|s| {
+        let all: Vec<_> = (0..12u32).map(|i| s.spawn(move || {
+            let mut k = Keyboard::on(&f.ours, "cut", &f.out, false, Some(base));
+            k.wait(4000);
+            k.confirms = true;
+            k.m.soc.flash.cut_at = Some(k.m.soc.flash.ops + 1 + i * operations / 12);
+            let _ = k.serve_update(&stream(&f.ours), 6);
+            k.flash()[0xBB000..0xC0000].to_vec()
+        })).collect();
+        all.into_iter().map(|t| t.join().unwrap()).collect()
+    });
+    println!("  staging: {end:x?}, {operations} writes, {} states and {} writes cut half way", states.len(), cut.len());
+    states.append(&mut cut);
+    let bad: Vec<usize> = std::thread::scope(|s| {
+        let states = &states;
+        let all: Vec<_> = (0..4usize).map(|part| s.spawn(move || {
+            let mut bad = vec![];
+            for i in (part..states.len()).step_by(4) {
+                let mut flash = base.to_vec();
+                flash[0xBB000..0xC0000].copy_from_slice(&states[i]);
+                let mut w = Watch::on(f, &f.ours, Some(&flash));
+                w.wait(3500);
+                let fine = w.sounds() && w.restarts == 0 && w.downloads == 0 && w.ops() <= 5 && w.k.touched.is_empty();
+                let mut again = Watch::on(f, &f.ours, Some(&w.k.flash()));
+                again.wait(3000);
+                if !fine || again.ops() != 0 { bad.push(i); }
+            }
+            bad
+        })).collect();
+        all.into_iter().flat_map(|t| t.join().unwrap()).collect()
+    });
+    r.expect(&format!("D8 power cut at {} places while staging: it starts, sounds, writes at most five sectors once; wrong at {bad:?}", states.len()), operations > 20 && bad.is_empty());
+}
+
+fn install_cut(f: &Files, r: &mut Report) {
+    let before = with_calibration(&f.stock, false);
+    let (flash, staged) = match stage(&f.stock, "V016", &before, &f.ours, r) { Ok(done) => done, Err(_) => { r.expect("V016 stages ours", false); return; } };
+    println!("  staged at {staged:x}");
+    let mut k = Keyboard::loader(&f.loader, &flash, "loader");
+    guard(&mut k);
+    let mut was = flash.clone();
+    let mut steps: Vec<(usize, Vec<u8>)> = vec![];
+    let end = k.serve_update_seen(&stream(&f.ours), 180, &mut |now| {
+        for at in (0..now.len()).step_by(4096) {
+            if now[at..at + 4096] != was[at..at + 4096] {
+                was[at..at + 4096].copy_from_slice(&now[at..at + 4096]);
+                steps.push((at, now[at..at + 4096].to_vec()));
+            }
+        }
+    });
+    let outside: Vec<usize> = steps.iter().map(|s| s.0).filter(|&at| !(0x4000..0xC0000).contains(&at)).collect();
+    r.expect(&format!("D1 D2 D3 the loader ends with {end:?} after {} states, outside its own range at {outside:x?}", steps.len()), end == Ok(0) && outside.is_empty() && k.touched.is_empty() && steps.len() > 500);
+    let tried: Vec<usize> = (0..steps.len()).filter(|&i| i < 40 || i + 40 > steps.len() || i % 11 == 0).collect();
+    let steps = &steps;
+    let flash = &flash;
+    let mut seen: Vec<(usize, usize, char)> = std::thread::scope(|s| {
+        let all: Vec<_> = (0..4usize).map(|part| { let tried = &tried; s.spawn(move || {
+            let mut out = vec![];
+            for &i in tried.iter().skip(part).step_by(4) {
+                let mut now = flash.clone();
+                for (at, sector) in &steps[..=i] { now[*at..*at + 4096].copy_from_slice(sector); }
+                let mut k = Keyboard::on(&f.ours, "state", &f.out, false, Some(&now));
+                let clock = symbol(&f.symbols, "fm1_ms").unwrap();
+                let mut verdict = 'D';
+                for _ in 0..2_000_000 {
+                    if k.m.run(1000).is_err() { verdict = 'X'; break; }
+                    if k.update_record().is_some() { verdict = 'L'; break; }
+                    let word: Vec<u8> = (0..15).map(|b| k.m.soc.read8(0x01C7FD80 + b)).collect();
+                    if word == DOWNLOAD { verdict = 'U'; break; }
+                    if k.microseconds() > 700_000 && k.word(clock) > 100 { verdict = 'A'; break; }
+                    if k.microseconds() > 4_000_000 { break; }
+                }
+                out.push((i, steps[i].0, verdict));
+            }
+            out
+        }) }).collect();
+        all.into_iter().flat_map(|t| t.join().unwrap()).collect()
+    });
+    seen.sort();
+    let count = |c: char| seen.iter().filter(|s| s.2 == c).count();
+    println!("  of {} states tried: {} hand over to the staged loader, {} start the application, {} go to download mode, {} stop, {} say nothing", seen.len(), count('L'), count('A'), count('U'), count('X'), count('D'));
+    let lost: Vec<_> = seen.iter().filter(|s| "UXD".contains(s.2)).map(|s| format!("{}:{:x}:{}", s.0, s.1, s.2)).collect();
+    println!("  not rescued by the keyboard itself: {lost:?}");
+    let first = steps.iter().position(|s| s.0 != 0x4000 && s.0 != 0x91000).unwrap_or(0);
+    r.expect(&format!("D8 every cut after the first sector is rescued without a computer in download mode (first sector done at state {first})"), seen.iter().filter(|s| s.0 >= first).all(|s| "LA".contains(s.2)));
+    r.expect("D8 no half written application is started", seen.iter().filter(|s| s.2 == 'A').all(|s| s.0 + 40 > steps.len()));
+}
+
+fn returns_early(k: &mut Keyboard, function: u32, stack: u32, arguments: [u32; 4]) -> bool {
+    const HOME: u32 = 0x01C7FF00;
+    k.m.cpu.regs[..4].copy_from_slice(&arguments);
+    k.m.cpu.sp = stack;
+    k.m.cpu.rets = HOME;
+    k.m.cpu.pc = function;
+    for _ in 0..90 {
+        if k.m.cpu.step(&mut k.m.soc).is_err() { panic!("the driver stopped at {:x}", k.m.cpu.pc); }
+        if k.m.cpu.pc == HOME { return true; }
+    }
+    false
+}
+
+fn ranges(taken: &std::collections::BTreeSet<u32>, step: u32) -> Vec<(u32, u32)> {
+    let mut out: Vec<(u32, u32)> = vec![];
+    for &at in taken {
+        match out.last_mut() { Some(last) if last.1 == at => last.1 = at + step, _ => out.push((at, at + step)) }
+    }
+    out
+}
+
+fn driver(name: &str, k: &mut Keyboard, folder: &str, low: u32, high: u32, r: &mut Report) {
+    let (erase, program) = (symbol(folder, "fl_erase4k_ram").expect("erase"), symbol(folder, "fl_prog_ram").expect("program"));
+    let stack = k.m.cpu.sp - 512;
+    let from = stack - 2048;
+    k.m.soc.flash.cut_at = Some(0);
+    k.m.soc.flash.times = None;
+    let mut erased = std::collections::BTreeSet::new();
+    let mut crooked = 0u32;
+    for sector in 0..1u32 << 20 {
+        if !returns_early(k, erase, stack, [sector << 12, from, 0, 0]) { erased.insert(sector << 12); }
+    }
+    for at in 0..0x100000u32 { if at & 0xFFF != 0 && at % 7 < 2 && !returns_early(k, erase, stack, [at, from, 0, 0]) { crooked += 1; } }
+    println!("  {name}: the linked erase takes {:x?}", ranges(&erased, 0x1000));
+    let inside = |at: u32, n: u32| at >= low && at < high && n <= high - at && !(at < 0xC2000 && at + n > 0xC0000);
+    r.expect(&format!("D1 D2 D3 {name}: of 1048576 sector addresses the linked erase takes {} and no protected one, and {crooked} crooked ones", erased.len()), !erased.is_empty() && erased.iter().all(|&at| inside(at, 0x1000)) && crooked == 0);
+    let (mut taken, mut wrong, mut tried) = (0u32, vec![], 0u32);
+    let mut one = |k: &mut Keyboard, at: u32, n: u32| {
+        tried += 1;
+        if returns_early(k, program, stack, [at, from, n, from]) { return; }
+        taken += 1;
+        if n == 0 || n > 256 || (at & 0xFF) + n > 256 || !inside(at, n) { wrong.push((at, n)); }
+    };
+    for at in 0..0x100000u32 { one(k, at, 1); }
+    for page in 0..0x1000u32 { for n in [0, 2, 255, 256, 257, 0x1000, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF] { for off in [0, 1, 128, 255] { one(k, page << 8 | off, n); } } }
+    for mirror in 1..0x1000u32 { for sector in (0..0x100u32).step_by(3) { for n in [1, 256, 0u32.wrapping_sub(mirror << 20)] { one(k, mirror << 20 | sector << 12, n); } } }
+    r.expect(&format!("D1 D2 D3 {name}: of {tried} page writes the linked code takes {taken}, wrong ones {:x?}", &wrong[..wrong.len().min(6)]), taken > 1000 && wrong.is_empty());
+    r.expect(&format!("W8 {name}: the watch over the driver let no command through"), k.m.soc.flash.revision == 0 || k.m.soc.flash.cut());
+}
+
+fn main() {
+    let a: Vec<String> = std::env::args().collect();
+    let read = |p: String| std::fs::read(&p).unwrap_or_else(|e| panic!("{p}: {e}"));
+    let f = Files { ours: read(format!("{}/package.fwsc", a[1])), loader: read(format!("{}/loader.bin", a[1])), stock: read(a[2].clone()), out: format!("{}/pictures", a[1]), symbols: a[1].clone() };
+    let only = a.get(3).cloned().unwrap_or_default();
+    let base = with_calibration(&f.ours, false);
+    let parts: Vec<(&str, Box<dyn Fn(&mut Report) + Sync>)> = vec![
+        ("alone", Box::new(|r| alone(&f, &base, r))),
+        ("alone-download", Box::new(|r| alone_download(&f, &base, r))),
+        ("pressed", Box::new(|r| pressed(&f, &base, r))),
+        ("gesture", Box::new(|r| gesture_in_a_set(&f, &base, r))),
+        ("failed-starts", Box::new(|r| failed_starts(&f, &base, r))),
+        ("slow-erase", Box::new(|r| { slow_erase(&f, &base, 700_000, 600, 9, r); slow_erase(&f, &base, 300_000, 3_000, 6, r); })),
+        ("dead-chip", Box::new(|r| { let (restarts, downloads) = slow_erase(&f, &base, 600_000_000, 600, 60, r); println!("  a chip that never gets ready: {restarts} restarts, {downloads} times in download mode in 60 s"); })),
+        ("refused", Box::new(|r| refused(&f, r))),
+        ("noise", Box::new(|r| noise(&f, &base, r))),
+        ("wear", Box::new(|r| wear(&f, &base, r))),
+        ("staging-cut", Box::new(|r| staging_cut(&f, &base, r))),
+        ("install-cut", Box::new(|r| install_cut(&f, r))),
+        ("driver-application", Box::new(|r| { let mut k = Keyboard::on(&f.ours, "driver", &f.out, false, Some(&base)); k.wait(3000); driver("application", &mut k, &f.symbols, 0x9D000, 0xF4000, r) })),
+        ("driver-loader", Box::new(|r| { let mut k = Keyboard::loader(&f.loader, &base, "driver"); k.wait(1500); driver("loader", &mut k, &format!("{}/loader", a[1]), 0x4000, 0xC0000, r) })),
+    ];
+    let mut failed = 0;
+    for (name, part) in parts.iter().filter(|(name, _)| only.is_empty() || only.split(',').any(|o| o == *name)) {
+        println!("== {name}");
+        let mut r = Report::default();
+        let ended = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| part(&mut r)));
+        if ended.is_err() { println!("  FAIL {name} ended early"); failed += 1; }
+        failed += r.failed;
+    }
+    println!("failed {failed}");
+}
