@@ -1,0 +1,111 @@
+import json
+import pathlib
+import sys
+
+import numpy as np
+import soundfile as sf
+
+LIMITS = {'peak_dbfs': -0.3, 'flat_runs': 0, 'offset': 0.003, 'clicks': 0, 'cents': 6.0, 'tail_dbfs': -60.0}
+RATE = 44100
+
+
+def db(value):
+    return round(float(20 * np.log10(value + 1e-9)), 1)
+
+
+def flat_runs(sound, shortest=4):
+    runs = 0
+    for channel in sound.T:
+        top = np.abs(channel).max()
+        if top < 0.05:
+            continue
+        still = np.concatenate([[0], ((np.abs(channel[1:]) > top * 0.98) & (np.diff(channel) == 0)).astype(int), [0]])
+        edges = np.diff(still)
+        lengths = np.flatnonzero(edges == -1) - np.flatnonzero(edges == 1)
+        runs += int((lengths >= shortest - 1).sum())
+    return runs
+
+
+def clicks(sound, starts=(), ratio=14.0, floor=0.004, allowed_ms=15):
+    allowed = np.sort(np.asarray(list(starts), float))
+    found = set()
+    for channel in sound.T:
+        sharp = np.abs(np.diff(channel, 3, prepend=[channel[0]] * 3)) / 8
+        size = 64
+        blocks = sharp[:len(sharp) // size * size].reshape(-1, size)
+        peak, usual = blocks.max(1), np.median(blocks, 1)
+        around = np.array([max(np.median(usual[max(0, i - 6):i + 7]), usual[max(0, i - 2):i + 3].max()) for i in np.flatnonzero(peak > floor)])
+        for block, level in zip(np.flatnonzero(peak > floor), around):
+            if peak[block] > ratio * (level + 1e-5):
+                at = (block * size + int(blocks[block].argmax())) / RATE
+                near = np.searchsorted(allowed, at)
+                before = at - allowed[near - 1] if near else 9
+                after = allowed[near] - at if near < len(allowed) else 9
+                if min(before, after) * 1000 > allowed_ms:
+                    found.add(round(at, 2))
+    return sorted(found)
+
+
+def pitch(sound, expected):
+    mono = sound.mean(1)
+    window = np.hanning(len(mono))
+    size = max(2 ** 18, len(mono))
+    spectrum = np.abs(np.fft.rfft(mono * window, size))
+    total = np.zeros(601)
+    cents = np.linspace(-60, 60, 601)
+    for harmonic in range(1, 7):
+        frequency = expected * harmonic * 2 ** (cents / 1200)
+        if frequency[-1] < 9000:
+            total += np.log(np.interp(frequency * size / RATE, np.arange(len(spectrum)), spectrum) + 1e-6)
+    return round(float(cents[total.argmax()]), 1)
+
+
+def tuning(sound, notes, bpm, shift=0):
+    beat = 60 / bpm
+    result = {}
+    for start, length, note, *_ in notes:
+        first, last = round((start * beat + 0.15) * RATE), round((start + length) * beat * RATE)
+        part = sound[first:last]
+        if np.abs(part).max(initial=0) < 0.002:
+            result[note] = None
+            continue
+        result[note] = pitch(part, 440 * 2 ** ((note + shift - 69) / 12))
+    return result
+
+
+def examine(path, bpm=120, starts=(), notes=(), shift=0):
+    sound, rate = sf.read(path, always_2d=True)
+    assert rate == RATE, rate
+    found = {'peak_dbfs': db(np.abs(sound).max(initial=0)), 'rms_dbfs': db(np.sqrt((sound ** 2).mean())), 'flat_runs': flat_runs(sound),
+             'offset': round(float(np.abs(sound.mean(0)).max()), 5), 'clicks': clicks(sound, [s * 60 / bpm for s in starts]),
+             'tail_dbfs': db(np.abs(sound[-RATE // 4:]).max(initial=0))}
+    if notes:
+        found['cents'] = tuning(sound, notes, bpm, shift)
+    return found
+
+
+def faults(found):
+    wrong = []
+    if found['rms_dbfs'] < -70:
+        return ['silent']
+    for name in ('peak_dbfs', 'flat_runs', 'offset', 'tail_dbfs'):
+        if found[name] > LIMITS[name]:
+            wrong.append(f'{name} {found[name]} above {LIMITS[name]}')
+    if len(found['clicks']) > LIMITS['clicks']:
+        wrong.append(f"{len(found['clicks'])} clicks at {found['clicks'][:8]} s")
+    for note, cents in found.get('cents', {}).items():
+        if cents is None:
+            wrong.append(f'note {note} silent')
+        elif abs(cents) > LIMITS['cents']:
+            wrong.append(f'note {note} {cents:+} cents')
+    return wrong
+
+
+def compare(own, reference):
+    return {name: round(own[name] - reference[name], 1) for name in ('peak_dbfs', 'rms_dbfs')}
+
+
+if __name__ == '__main__':
+    for path in map(pathlib.Path, sys.argv[1:]):
+        found = examine(path)
+        print(path.name, json.dumps(found), 'FAULTS' if faults(found) else 'ok', faults(found))
