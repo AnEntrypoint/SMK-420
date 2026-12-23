@@ -3,11 +3,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "screen.h"
+#include "strip.h"
+#include "shown.h"
 
 typedef struct { screen_t screen; uint16_t glass[240 * 240]; double wire_us, longest_us; uint32_t pieces; } panel_t;
 
-static uint16_t scratch[SCREEN_PIXELS];
+static uint16_t scratch[SCR_PIXELS];
 static const char *folder;
 static int failures;
 
@@ -17,7 +18,7 @@ static int one_piece(panel_t *p, const screen_view_t *v)
 {
     screen_rect_t r;
     if (!screen_next(&p->screen, v, &r, scratch)) return 0;
-    if (!r.w || !r.h || r.x + r.w > 240 || r.y + r.h > 240 || r.w * r.h > SCREEN_PIXELS) { printf("bad piece %d %d %d %d\n", r.x, r.y, r.w, r.h); exit(1); }
+    if (!r.w || !r.h || r.x + r.w > 240 || r.y + r.h > 240 || r.w * r.h > SCR_PIXELS) { printf("bad piece %d %d %d %d\n", r.x, r.y, r.w, r.h); exit(1); }
     for (int y = 0; y < r.h; y++) for (int x = 0; x < r.w; x++) p->glass[(r.y + y) * 240 + r.x + x] = scratch[y * r.w + x];
     double us = wire_time(&r);
     p->wire_us += us;
@@ -54,15 +55,60 @@ static void picture(const char *name, const screen_view_t *v)
     fclose(f);
 }
 
+static loops_t loops;
+static scr_strip_t bass, drums, taking, sound;
+
+static void put(uint32_t pad, uint32_t state, uint32_t bars, const uint16_t (*notes)[4], uint32_t count)
+{
+    loop_t *p = &loops.loop[pad];
+    p->state = (uint8_t)state;
+    p->chain = (uint8_t)chain_new(&loops);
+    p->content = p->copied = (uint16_t)(bars * 3840u);
+    for (uint32_t i = 0; i < count; i++)
+        chain_add(&loops, p->chain, (note_t){.at = (uint16_t)(notes[i][0] * 240u), .length = (uint16_t)(notes[i][1] * 200u), .note = (uint8_t)notes[i][2], .velocity = 100, .part = (uint8_t)notes[i][3]});
+}
+
+static void nothing_plays(void *self, uint32_t tick, uint32_t part, uint32_t note, uint32_t velocity, uint32_t pad) { (void)self; (void)tick; (void)part; (void)note; (void)velocity; (void)pad; }
+
+static void strips(void)
+{
+    static const uint16_t BASS[14][4] = {{0, 2, 36, 0}, {3, 1, 36, 0}, {6, 2, 39, 0}, {10, 1, 34, 0}, {12, 3, 36, 0}, {16, 2, 36, 0}, {19, 1, 48, 0}, {22, 2, 43, 0}, {26, 1, 41, 0}, {28, 4, 34, 0}};
+    static const uint8_t OUTLINE[SCR_OUTLINE] = {7, 5, 3, 2, 6, 4, 2, 1, 7, 5, 4, 2, 6, 3, 2, 4, 7, 5, 3, 2, 6, 4, 2, 1, 7, 6, 5, 4, 5, 6, 7, 7};
+    uint16_t beat[48][4];
+    uint32_t hits = 0;
+    for (uint32_t step = 0; step < 16; step++) {
+        if (step % 4u == 0) memcpy(beat[hits++], (uint16_t[4]){(uint16_t)step, 1, 0, DRUM_PART}, 8);
+        if (step % 8u == 4) memcpy(beat[hits++], (uint16_t[4]){(uint16_t)step, 1, 3, DRUM_PART}, 8);
+        if (step % 2u) memcpy(beat[hits++], (uint16_t[4]){(uint16_t)step, 1, 6, DRUM_PART}, 8);
+        if (step % 4u == 2) memcpy(beat[hits++], (uint16_t[4]){(uint16_t)step, 1, 10, DRUM_PART}, 8);
+    }
+    loops_start(&loops, nothing_plays, 0);
+    put(0, LOOP_PLAYING, 1, beat, hits);
+    put(1, LOOP_PLAYING, 2, BASS, 10);
+    put(5, LOOP_RECORDING, 4, BASS, 9);
+    if (scr_strip_loop(&drums, &loops, 0, 1920) != 120 || drums.count != hits) { printf("the strip of loop 1 is wrong: %d marks\n", drums.count); failures++; }
+    if (scr_strip_loop(&bass, &loops, 1, 5760) != 180 || bass.count != 10) { printf("the strip of loop 2 is wrong: %d marks\n", bass.count); failures++; }
+    uint16_t before = bass.revision;
+    scr_strip_loop(&bass, &loops, 1, 6000);
+    if (bass.revision != before) { printf("a strip changes without a reason\n"); failures++; }
+    scr_strip_loop(&taking, &loops, 5, 28 * 240 + 480);
+    scr_strip_outline(&sound, OUTLINE, 4, SCR_PLAYS);
+}
+
 static screen_view_t playing(void)
 {
-    screen_view_t v = {.beat = 64 * 34 + 40, .tempo = 1240, .runs = 1, .link = LINK_THERE, .drums_low = 1, .take = NOBODY, .picked = NOBODY,
-        .touched = NOBODY, .erases = NOBODY, .sound = "BASS", .family = "ROUND", .flags = "", .page = PAGE_FIXED, .place = {-1, -1, -1, -1}};
-    static const int32_t VALUES[12] = {4200, 2600, 11400, 5200, 6100, 3000, 8192, 9800, 12288, 12288, 11000, 8192};
-    static const uint8_t STATE[16] = {3, 3, 3, 4, 3, 0, 0, 0, 3, 4, 0, 0, 0, 0, 0, 0}, LEVEL[16] = {127, 90, 60, 100, 127, 0, 0, 0, 40, 100};
+    screen_view_t v = {.beat = 64 * 34 + 40, .tempo = 1240, .runs = 1, .link = SCR_LINK_THERE, .take = SCR_NOBODY, .picked = 1, .next_free = 5,
+        .touched = SCR_NOBODY, .erases = SCR_NOBODY, .sound = "ROUND", .family = "BASS", .flags = "C MINOR", .page = PAGE_FIXED, .strip = &bass, .strip_at = 180,
+        .loud = {80, 95, 110}, .filled = 31};
+    static const int32_t VALUES[12] = {4200, 2600, 11400, 5200, 6100, 3000, 8192, 9800, 12288, 12288, 11000, 8192}, BASES[12] = {0, 0, 11400, 8192, 4096, 3000, 8192, 8192, 12288, 12288, 12288, 8192};
+    static const uint8_t STATE[16] = {2, 2, 2, 3, 2, 0, 0, 0, 2, 3}, LEVEL[16] = {97, 90, 60, 100, 97, 0, 0, 0, 40, 100}, LOUD[16] = {90, 60, 20, 0, 70, 0, 0, 0, 30, 0};
     static const uint16_t LENGTH[16] = {256, 512, 1024, 512, 2048, 0, 0, 0, 128, 256};
+    static const char SIGN[17] = "DBSLP   DB      ";
     memcpy(v.value, VALUES, sizeof VALUES);
-    for (int i = 0; i < 16; i++) v.loop[i] = (loop_view_t){.state = STATE[i], .level = LEVEL[i], .length = LENGTH[i]};
+    memcpy(v.base, BASES, sizeof BASES);
+    for (int i = 0; i < 16; i++) v.loop[i] = (scr_loop_t){.state = STATE[i], .coming = STATE[i], .level = LEVEL[i], .loud = LOUD[i], .length = LENGTH[i], .sign = SIGN[i] == ' ' ? 0 : SIGN[i]};
+    v.given[K3] = "1/8.";
+    v.moves = 1 << K4;
     v.cutoff = v.value[3];
     v.resonance = v.value[4];
     v.envelope[0] = 1500; v.envelope[1] = 8000; v.envelope[2] = 9000; v.envelope[3] = 6000;
@@ -71,10 +117,14 @@ static screen_view_t playing(void)
 
 static screen_view_t on_mc420(screen_view_t v)
 {
-    v.keys_to = SIDE_MC420;
-    v.page = PAGE_FIXED_MC420;
-    v.sound = "TWO WAVES"; v.family = "CLASSIC";
-    v.value[3] = 0; v.value[5] = FULL_VALUE; v.value[7] = 8192;
+    v.keys_to = v.low_to = SCR_TO_MC420;
+    v.side = SIDE_MC420;
+    v.sound = "TWO WAVES"; v.family = "CLASSIC"; v.flags = "";
+    v.value[3] = v.base[3] = 0; v.value[5] = v.base[5] = VALUE_TOP; v.value[7] = 8192;
+    v.cutoff = 9500;
+    v.moves = 0;
+    v.strip = &sound;
+    for (int i = 0; i < 16; i++) if (v.loop[i].sign) v.loop[i].sign = i % 3 ? 'K' : 'D';
     return v;
 }
 
@@ -86,34 +136,48 @@ static screen_view_t holding(screen_view_t v, uint32_t page, uint32_t touched)
     return v;
 }
 
+static screen_view_t recording(screen_view_t v)
+{
+    v.loop[5] = (scr_loop_t){.state = SCR_RECORDS, .coming = SCR_RECORDS, .start = 64 * 24, .sign = 'S', .loud = 90};
+    v.take = v.picked = 5;
+    v.next_free = 6;
+    v.strip = &taking;
+    v.strip_at = 112;
+    return v;
+}
+
 static void pictures(void)
 {
     screen_view_t base = playing(), v = base;
     picture("01-smk-playing", &v);
-    v.touched = 3; picture("02-filter-turned", &v);
-    v = base; v.touched = 3; v.value[3] = 11800; picture("03-filter-other-way", &v);
-    v = base; v.loop[5] = (loop_view_t){.state = LOOP_RECORDS, .start = 64 * 24}; v.take = 5; picture("04-recording", &v);
-    v = on_mc420(base); picture("05-mc420-playing", &v);
-    v.touched = 5; v.value[5] = 9000; v.given = "1.4k"; picture("06-mc420-lowpass", &v);
-    v = holding(base, PAGE_FX, NOBODY); picture("07-fx-held", &v);
-    v.choices = 1 << 2; v.touched = LOW_KEY_TOUCHED + 2; v.given = "THROW DLY"; picture("08-fx-throw", &v);
-    v = holding(base, PAGE_KNOB_BANK, 7); v.value[7] = 13000; picture("09-mix-pump", &v);
-    v = holding(base, PAGE_PATCH, NOBODY); picture("10-patch-held", &v);
-    v = holding(base, PAGE_FADER_BANK, 1); v.picked = 1; picture("21-levels-and-pick", &v);
-    v = holding(base, PAGE_GLOBE, 2); v.value[2] = 6881; picture("22-tempo", &v);
-    v = holding(base, PAGE_CHORD, LOW_KEY_TOUCHED + 11); v.choices = 1 << 11; v.given = "DUB MINOR"; picture("23-chord", &v);
-    v = holding(on_mc420(base), PAGE_PATCH_MC420, 1); v.given = "TWO WAVES"; picture("24-mc420-sounds", &v);
-    v = base; v.touched = 8; v.place[0] = 6000; picture("25-fader-catching-up", &v);
-    v = holding(base, PAGE_SOUND, 4); v.value[4] = 7000; picture("11-inside-smk-sound", &v);
-    v = holding(on_mc420(base), PAGE_SOUND, 8); v.value[8] = v.envelope[0] = 6000; picture("12-inside-mc420-synth", &v);
-    v = on_mc420(base); v.page = PAGE_SYNTH_MC420; v.station = 1; v.one_way = 1; v.touched = 3; v.value[3] = v.cutoff = 9500; v.value[4] = v.resonance = 11000; v.given = "1.2k"; picture("13-mc420-synth-stays", &v);
-    v = holding(base, PAGE_SEQ, 0); v.smk_loops = 1; v.value[0] = 9000; v.picked = 1; picture("14-smk-loops", &v);
-    v = base; v.erases = 4; v.progress = 62; picture("15-erasing", &v);
-    v = base; v.notice = "UNDO <"; picture("16-undo-offered", &v);
-    v = base; v.link = LINK_LOST; v.keys_to = SIDE_SMK; picture("17-link-lost", &v);
-    v = base; v.keys_to = SIDE_KO; picture("18-drums-play-ko", &v);
-    v = base; v.store = STORE_REPLACES; v.store_what = "WHOLE SET"; v.store_where = "2 DUB NIGHT"; picture("19-store-replaces", &v);
-    v.store = STORE_EMPTY_PLACE; v.store_where = "3 EMPTY"; picture("20-store-empty", &v);
+    v.touched = K4; picture("02-filter-turned,-its-move-runs", &v);
+    v = recording(base); picture("03-recording", &v);
+    v.touched = K8; picture("04-recording,-shape-turned", &v);
+    v = holding(recording(base), PAGE_FX, SCR_NOBODY); v.state = "CLEAN"; picture("05-recording,-FX-held", &v);
+    v = recording(base); v.loop[5].coming = SCR_PLAYS; picture("06-the-take-ends", &v);
+    v = base; v.strip = &drums; v.picked = 0; v.sound = "HOLLOW"; v.family = "LEAD"; v.flags = "ARP 1/16"; v.loop[1].coming = SCR_MUTED; v.beat += 8; picture("07-drums,-loop-2-mutes-next", &v);
+    v = on_mc420(base); picture("08-mc420-playing", &v);
+    v.touched = K6; v.value[5] = 9000; v.given[5] = "1.4k"; picture("09-mc420-lowpass", &v);
+    v = on_mc420(base); v.station = 1; v.touched = K4; v.value[3] = v.cutoff = 9500; v.base[3] = 7000; v.value[4] = v.resonance = 11000; v.given[3] = "1.2k"; picture("10-mc420-synth-stays", &v);
+    v = holding(base, PAGE_FX, SCR_NOBODY); v.state = "CLEAN"; picture("11-FX-held", &v);
+    v.choices = 1 << 2; v.touched = SCR_LOW_KEY + 2; v.chosen = "THROW DLY"; picture("12-FX-throw", &v);
+    v = holding(base, PAGE_BIG, K8); v.value[7] = 13000; picture("13-mix,-pump", &v);
+    v = holding(base, PAGE_PATCH, SCR_NOBODY); v.choices = 1; picture("14-PATCH-held", &v);
+    v = holding(on_mc420(base), PAGE_PATCH, K2); v.given[1] = "TWO WAVES"; v.value[1] = 5000; picture("15-PATCH-on-the-mc420", &v);
+    v = holding(base, PAGE_PARA, SCR_NOBODY); v.state = "ROUND"; v.choices = 3; picture("16-inside-the-sound", &v);
+    v = holding(on_mc420(base), PAGE_PARA, F1); v.value[8] = v.envelope[0] = 6000; v.base[8] = 1000; v.missing = 1 << K1 | 1 << K2; picture("17-inside-the-mc420-synth", &v);
+    v = holding(base, PAGE_LOOPS, F1); v.value[8] = 9000; v.loop[1].level = 60; picture("18-levels", &v);
+    v = holding(base, PAGE_SEQ, K1); v.value[0] = 3300; picture("19-smk-loops", &v);
+    v = holding(base, PAGE_CHORD, SCR_LOW_KEY + 11); v.choices = 1 << 11; v.chosen = "DUB MINOR"; picture("20-CHORD", &v);
+    v = holding(base, PAGE_GLOBE, K3); v.value[2] = 6881; v.base[2] = 6553; v.given[2] = 0; picture("21-tempo", &v);
+    v = holding(base, PAGE_REPEAT, SCR_NOBODY); v.state = "NATURAL"; v.strip = &drums; picture("22-REPEAT", &v);
+    v = base; v.erases = 4; v.progress = 62; picture("23-erasing", &v);
+    v = base; v.notice = "UNDO"; v.notice_small = "2 BARS BASS"; v.notice_value = "LOOP 2"; picture("24-what-came-back", &v);
+    v = base; v.link = SCR_LINK_LOST; picture("25-link-lost", &v);
+    v = base; v.low_to = SCR_TO_KO; v.flags = "DRUMS > KO"; picture("26-left-hand-plays-the-KO", &v);
+    v = base; v.store = SCR_STORE_REPLACES; v.store_what = "WHOLE SET"; v.store_where = "2 DUB NIGHT";
+    v.store_now[0] = "7 LOOPS"; v.store_now[1] = "TECHNO"; v.store_now[2] = "124.0"; v.store_there[0] = "4 LOOPS"; v.store_there[1] = "DUB"; v.store_there[2] = "72.0"; picture("27-STORE-replaces", &v);
+    v.store = SCR_STORE_EMPTY_PLACE; v.store_where = "3 EMPTY"; v.store_there[0] = v.store_there[1] = v.store_there[2] = ""; picture("28-STORE", &v);
 }
 
 static uint32_t dice(uint32_t sides) { static uint32_t seed = 7; seed = seed * 1103515245u + 12345u; return (seed >> 16) % sides; }
@@ -121,26 +185,32 @@ static uint32_t dice(uint32_t sides) { static uint32_t seed = 7; seed = seed * 1
 static void stir(screen_view_t *v)
 {
     static const char *const SAID[4] = {0, "UNDO <", "FULL", "ALONE"}, *const SOUND[4] = {"BASS", "LEAD", "STAB", "PAD"};
+    static const scr_strip_t *const STRIP[4] = {&bass, &drums, &sound, 0};
     v->beat += dice(40);
     v->now_ms += dice(300);
-    switch (dice(16)) {
-    case 0: v->held = (uint8_t)dice(2); v->page = (uint8_t)(v->held ? 3 + dice(PAGE_COUNT - 3) : dice(3)); break;
-    case 1: v->touched = (uint8_t)(dice(3) ? dice(24) : NOBODY); break;
-    case 2: v->notice = SAID[dice(4)]; break;
-    case 3: v->store = (uint8_t)(dice(3) ? 0 : dice(8)); v->store_where = "3 EMPTY"; v->store_what = "WHOLE SET"; break;
-    case 4: v->erases = (uint8_t)(dice(3) ? NOBODY : dice(17)); v->progress = (uint8_t)dice(101); break;
-    case 5: v->keys_to = (uint8_t)dice(3); break;
+    v->strip_at = (uint8_t)(v->beat * 2u % 240u);
+    switch (dice(20)) {
+    case 0: v->held = (uint8_t)dice(2); v->page = (uint8_t)(v->held ? 1 + dice(PAGE_COUNT - 1) : dice(4) ? PAGE_FIXED : PAGE_PARA); break;
+    case 1: v->touched = (uint8_t)(dice(3) ? dice(24) : SCR_NOBODY); if (v->touched != SCR_NOBODY && v->touched >= SCR_LOW_KEY && (!v->held || !SCR_PAGE[v->page].low[0])) v->touched = SCR_NOBODY; break;
+    case 2: v->notice = SAID[dice(4)]; v->notice_value = dice(2) ? "LOOP 2" : 0; v->notice_small = "BASS"; break;
+    case 3: v->store = (uint8_t)(dice(3) ? 0 : dice(8)); v->store_where = "3 EMPTY"; v->store_what = "WHOLE SET"; v->store_now[dice(3)] = SOUND[dice(4)]; v->store_there[dice(3)] = SOUND[dice(4)]; break;
+    case 4: v->erases = (uint8_t)(dice(3) ? SCR_NOBODY : dice(17)); v->progress = (uint8_t)dice(101); break;
+    case 5: v->keys_to = (uint8_t)dice(3); v->low_to = (uint8_t)dice(3); v->side = (uint8_t)dice(2); break;
     case 6: v->link = (uint8_t)dice(3); break;
     case 7: v->sound = SOUND[dice(4)]; break;
     case 8: v->station = (uint8_t)dice(2); break;
-    case 9: { loop_view_t *l = &v->loop[dice(16)]; l->state = (uint8_t)dice(6); l->length = (uint16_t)(64u << dice(5)); l->start = v->beat; l->level = (uint8_t)dice(128); break; }
-    case 10: v->take = (uint8_t)(dice(2) ? NOBODY : dice(16)); if (v->take != NOBODY) v->loop[v->take].start = v->beat; break;
-    case 11: v->choices = (uint16_t)dice(4096); break;
+    case 9: { scr_loop_t *l = &v->loop[dice(16)]; l->state = (uint8_t)dice(4); l->coming = (uint8_t)(dice(2) ? dice(4) : l->state); l->length = (uint16_t)(64u << dice(5)); l->start = v->beat; l->level = (uint8_t)dice(128); l->sign = SOUND[dice(4)][0]; break; }
+    case 10: v->take = (uint8_t)(dice(2) ? SCR_NOBODY : dice(16)); if (v->take != SCR_NOBODY) v->loop[v->take].start = v->beat; break;
+    case 11: v->choices = (uint16_t)dice(4096); v->filled = (uint16_t)dice(1024); break;
     case 12: v->envelope[dice(4)] = (int32_t)dice(16384); v->cutoff = (int32_t)dice(16384); v->resonance = (int32_t)dice(16384); break;
-    case 13: v->place[dice(4)] = (int32_t)dice(16384); break;
-    case 14: v->missing = (uint8_t)dice(256); break;
+    case 13: v->loud[dice(3)] = (uint8_t)dice(128); v->loop[dice(16)].loud = (uint8_t)dice(128); break;
+    case 14: v->missing = (uint16_t)(dice(256) & dice(256)); v->moves = (uint16_t)dice(256); break;
+    case 15: v->strip = STRIP[dice(4)]; break;
+    case 16: v->next_free = (uint8_t)dice(16); v->picked = (uint8_t)dice(17); break;
+    case 17: v->base[dice(12)] = (int32_t)dice(16384); break;
     default: v->value[dice(12)] = (int32_t)dice(16384); break;
     }
+    if (v->touched != SCR_NOBODY && v->touched >= SCR_LOW_KEY && (!v->held || !SCR_PAGE[v->page].low[0])) v->touched = SCR_NOBODY;
 }
 
 static void same_as_drawn_afresh(void)
@@ -167,16 +237,24 @@ static void same_as_drawn_afresh(void)
 static void names_fit(void)
 {
     screen_view_t v = playing();
-    cell_t c;
+    scr_cell_t c, value;
     v.held = 1;
-    for (v.page = 0; v.page < PAGE_COUNT; v.page++) {
+    for (v.side = 0; v.side < 2; v.side++) for (v.page = 1; v.page < PAGE_COUNT; v.page++) {
         for (uint32_t i = 0; i < 8; i++) {
-            describe_label(&v, i, &c);
-            if (wide_of(&FACES[FACE_LABEL], c.text) > c.w) { printf("page %d knob %d: %s is %d wide, room %d\n", v.page, i + 1, c.text, wide_of(&FACES[FACE_LABEL], c.text), c.w); failures++; }
+            scr_describe_label(&v, i, &c);
+            if (!c.text[0]) { printf("page %d knob %d has no name\n", v.page, i + 1); failures++; }
+            if (scr_wide_of(&SCR_FACES[SCR_FACE_TEXT], c.text) > c.w) { printf("page %d knob %d: %s is %d wide, room %d\n", v.page, i + 1, c.text, scr_wide_of(&SCR_FACES[SCR_FACE_TEXT], c.text), c.w); failures++; }
         }
-        for (uint32_t i = 0; i < 12 && page_of(&v)->low[0]; i++) {
-            describe_choice(&v, i, &c);
-            if (wide_of(&FACES[FACE_LABEL], c.text) > c.w - 1) { printf("page %d key %d: %s does not fit\n", v.page, i + 1, c.text); failures++; }
+        for (uint32_t i = 0; i < 12; i++) for (int32_t at = 0; at <= VALUE_TOP; at += 1489) {
+            v.touched = (uint8_t)i;
+            v.value[i] = at;
+            scr_describe_focus(&v, &c, &value);
+            if (scr_wide_of(&SCR_FACES[SCR_FACE_LABEL], c.text) > c.w || scr_wide_of(&SCR_FACES[SCR_FACE_TEXT], value.text) > value.w) { printf("%s %s does not fit\n", c.text, value.text); failures++; }
+        }
+        v.touched = SCR_NOBODY;
+        for (uint32_t i = 0; i < 12 && SCR_PAGE[v.page].low[0]; i++) {
+            scr_describe_choice(&v, i, &c);
+            if (scr_wide_of(&SCR_FACES[SCR_FACE_LABEL], c.text) > c.w - 1) { printf("page %d key %d: %s does not fit\n", v.page, i + 1, c.text); failures++; }
         }
     }
 }
@@ -192,6 +270,24 @@ static double until_shown(panel_t *p, const screen_view_t *v, uint32_t y, uint32
     return last;
 }
 
+static void run(panel_t *p, screen_view_t *v, int turns, const char *what)
+{
+    uint32_t start = v->beat;
+    p->wire_us = 0; p->pieces = 0;
+    for (int ms = 0; ms < 10000; ms++) {
+        v->beat = start + (uint32_t)(ms * 1240ll * 64 / 600000);
+        v->strip_at = (uint8_t)(v->beat % 512u * 240u / 512u);
+        if (ms % 50 == 0) {
+            uint32_t fall = 127u - v->beat % 64u * 2u;
+            for (int i = 0; i < 16; i++) v->loop[i].loud = (uint8_t)(fall * (uint32_t)(16 - i % 5) / 16u);
+            for (int i = 0; i < 3; i++) v->loud[i] = (uint8_t)(fall * (uint32_t)(9 - i) / 9u);
+        }
+        if (turns && ms % 33 == 0) v->value[K4] = v->cutoff = 8192 + (ms % 2000 < 1000 ? ms % 1000 : 1000 - ms % 1000) * 7;
+        one_piece(p, v);
+    }
+    printf("%s: %.1f %% of the wire, %u pieces a second\n", what, p->wire_us / 100000, p->pieces / 10);
+}
+
 static void timing(void)
 {
     static panel_t p;
@@ -199,48 +295,48 @@ static void timing(void)
     fresh(&p);
     settle(&p, &v);
     printf("full picture %.1f ms in %u pieces, longest piece %.2f ms\n", p.wire_us / 1000, p.pieces, p.longest_us / 1000);
-    for (int i = 0; i < 16; i++) v.loop[i] = (loop_view_t){.state = LOOP_PLAYS, .level = 100, .length = (uint16_t)(256u << i % 4)};
+    for (int i = 0; i < 16; i++) v.loop[i] = (scr_loop_t){.state = SCR_PLAYS, .coming = SCR_PLAYS, .level = 100, .length = (uint16_t)(256u << i % 4), .sign = 'B'};
     settle(&p, &v);
-    p.wire_us = 0; p.pieces = 0;
-    uint32_t start = v.beat;
-    for (int ms = 0; ms < 10000; ms++) { v.beat = start + (uint32_t)(ms * 1240ll * 64 / 600000); one_piece(&p, &v); }
-    printf("16 loops playing at 124: %.2f %% of the wire, %u pieces a second\n", p.wire_us / 100000, p.pieces / 10);
-    p.wire_us = 0; p.pieces = 0; v.touched = 3;
-    for (int ms = 0; ms < 10000; ms++) {
-        v.beat = start + (uint32_t)(ms * 1240ll * 64 / 600000);
-        v.value[3] = 8192 + (ms % 2000 < 1000 ? ms % 1000 : 1000 - ms % 1000) * 7;
-        v.cutoff = v.value[3];
-        if (ms % 33 == 0) for (int i = 0; i < 12; i++) one_piece(&p, &v);
-    }
-    printf("the same with FILTER turned without a pause, 30 pictures a second: %.1f %% of the wire\n", p.wire_us / 100000);
-    p.wire_us = 0; v.station = 1;
-    for (int ms = 0; ms < 10000; ms++) {
-        v.beat = start + (uint32_t)(ms * 1240ll * 64 / 600000);
-        v.value[3] = v.cutoff = 8192 + (ms % 2000 < 1000 ? ms % 1000 : 1000 - ms % 1000) * 7;
-        if (ms % 33 == 0) for (int i = 0; i < 12; i++) one_piece(&p, &v);
-    }
-    printf("the same with the filter drawn as a curve: %.1f %% of the wire\n", p.wire_us / 100000);
-    v.station = 0; v.touched = NOBODY; settle(&p, &v);
+    run(&p, &v, 0, "16 loops at 124, all meters 20 times a second");
+    v.touched = K4;
+    run(&p, &v, 1, "the same, FILTER turned without a pause");
+    v.touched = SCR_NOBODY; settle(&p, &v);
     before = v;
-    v = holding(v, PAGE_FX, NOBODY);
-    double names = until_shown(&p, &v, 78, 62);
+    v = holding(v, PAGE_FX, SCR_NOBODY);
+    double names = until_shown(&p, &v, 86, 66);
     settle(&p, &before);
     double all = until_shown(&p, &v, 0, 240);
     printf("FX held: names and arcs after %.1f ms of wire, everything after %.1f ms\n", names / 1000, all / 1000);
     settle(&p, &before);
-    v = before; v.touched = 3;
-    printf("a knob touched: name and value after %.1f ms of wire\n", until_shown(&p, &v, 142, 44) / 1000);
+    v = before; v.touched = K4;
+    printf("a knob touched: name and value after %.1f ms of wire\n", until_shown(&p, &v, 152, 40) / 1000);
     settle(&p, &before);
-    v = before; v.keys_to = SIDE_MC420; v.page = PAGE_FIXED_MC420;
+    v = recording(before);
+    printf("a pad starts a take: its cell and the red field after %.1f ms of wire\n", until_shown(&p, &v, 0, 240) / 1000);
+    run(&p, &v, 0, "while it records");
+    settle(&p, &before);
+    v = before; v.keys_to = v.low_to = SCR_TO_MC420; v.side = SIDE_MC420;
     printf("BT pressed: the whole other side after %.1f ms of wire\n", until_shown(&p, &v, 0, 240) / 1000);
-    printf("memory: %zu bytes of state, %zu for the piece, view %zu\n", sizeof(screen_t), sizeof scratch, sizeof(screen_view_t));
+    printf("memory: %zu bytes of state, %zu for the piece, view %zu, one strip %zu\n", sizeof(screen_t), sizeof scratch, sizeof(screen_view_t), sizeof(scr_strip_t));
+}
+
+static void words(void)
+{
+    screen_view_t v = holding(playing(), PAGE_FX, K2);
+    static screen_shown_t shown;
+    v.value[K2] = VALUE_TOP;
+    screen_shown(&v, &shown);
+    if (sizeof shown != 648 || shown.dial[K2].tenths != 1100 || strcmp(shown.dial[K2].name, "FEEDBACK") || strcmp(shown.dial[K2].text, "110") || strcmp(shown.choice[4], "FRZ") || strcmp(shown.line[2], "110"))
+        { printf("shown is wrong: %zu bytes, %d, %s, %s, %s, %s\n", sizeof shown, shown.dial[K2].tenths, shown.dial[K2].name, shown.dial[K2].text, shown.choice[4], shown.line[2]); failures++; }
 }
 
 int main(int count, char **arguments)
 {
     folder = count > 1 ? arguments[1] : ".";
+    strips();
     pictures();
     names_fit();
+    words();
     same_as_drawn_afresh();
     timing();
     return failures != 0;

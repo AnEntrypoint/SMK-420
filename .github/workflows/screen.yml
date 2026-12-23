@@ -2,7 +2,7 @@ name: screen
 on:
   push:
     branches: [main]
-    paths: ['instrument/screen/**', '.github/workflows/screen.yml']
+    paths: ['instrument/screen/**', 'instrument/controls/map.h', 'instrument/controls/loops.h', '.github/workflows/screen.yml']
   workflow_dispatch:
 concurrency: {group: screen, cancel-in-progress: true}
 permissions: {contents: read}
@@ -15,6 +15,7 @@ jobs:
         with:
           sparse-checkout: |
             instrument/screen
+            instrument/controls
             assets/fonts
       - run: |
           mkdir -p "$RUNNER_TEMP/pictures"
@@ -29,3 +30,25 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with: {name: pictures, path: '${{ runner.temp }}/pictures', retention-days: 14}
+  target:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with: {sparse-checkout: "instrument/screen\ninstrument/controls\ntools"}
+      - id: maker
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.jieli
+          key: toolchain-${{ hashFiles('tools/get_toolchain.sh') }}
+      - if: steps.maker.outputs.cache-hit != 'true'
+        run: sh tools/get_toolchain.sh "$HOME/.jieli"
+      - run: |
+          tools=~/.jieli/toolchain
+          for level in -Os -O2; do
+              "$tools/pi32v2/bin/clang" -target pi32v2 -mcpu=r3 -mfprev1 $level -ffunction-sections -fdata-sections -fno-builtin -Wall -Wno-unused-function -c instrument/screen/target.c -o "$RUNNER_TEMP/target.o"
+              "$tools/common/bin/objdump" -h "$RUNNER_TEMP/target.o" | awk -v level=$level '$2 ~ /^\.text/ {code += strtonum("0x" $3)} $2 ~ /^\.rodata/ {tables += strtonum("0x" $3)} $2 ~ /^\.(data|bss)/ {changing += strtonum("0x" $3)} END {print "size target " level ": " code " code, " tables " tables, " changing + 0 " changing bytes"}' | tee -a "$RUNNER_TEMP/target.txt"
+          done
+          "$tools/common/bin/objdump" -t "$RUNNER_TEMP/target.o" | awk '/\*UND\*/ {print "size needs " $NF}' | tee -a "$RUNNER_TEMP/target.txt"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: {name: target, retention-days: 7, path: "${{ runner.temp }}/target.txt"}
