@@ -44,7 +44,15 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with: {sparse-checkout: instrument}
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with: {sparse-checkout: instrument/sound, ref: a878ae6204bea81f49f598bb4ab6fce4091ff447, path: reference}
       - run: pip install -q --break-system-packages numpy scipy
+      - run: |
+          for side in reference/instrument/sound instrument/sound; do
+              gcc -std=gnu11 -O2 -ffp-contract=off -Wno-unused-function -I "$side" -o "$RUNNER_TEMP/null" -x c - -lm < instrument/sound/null.c
+              mkdir -p "$RUNNER_TEMP/null-$side" && "$RUNNER_TEMP/null" "$RUNNER_TEMP/null-$side"
+          done
+          python3 instrument/sound/null.py "$RUNNER_TEMP/null-reference/instrument/sound" "$RUNNER_TEMP/null-instrument/sound"
       - run: |
           gcc -std=gnu11 -O2 -Wno-unused-function -o "$RUNNER_TEMP/play" instrument/listen/rig/play.c -lm
           python3 instrument/sound/pieces.py "$RUNNER_TEMP/play" "$RUNNER_TEMP/pieces"
