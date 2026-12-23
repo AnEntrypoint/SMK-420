@@ -251,8 +251,8 @@ fn store(s: &Stage, r: &mut Report) {
         let asks = k.screen();
         k.picture(&format!("store-asks-{stops}"));
         k.m.soc.turns.forget();
-        k.button(smk37::keyboard::OCTAVE_UP, true);
-        run_us(&mut k, 10_000);
+        k.act(Action::Key { id: fm1_soc::smk::BTN0 + smk37::keyboard::OCTAVE_UP, down: true });
+        run_us(&mut k, 30_000);
         if stops {
             sound_interrupt(&mut k, false);
             r.expect("the sound interrupt is off", !k.m.soc.periph.irq_enabled(0, SOUND_SOURCE));
@@ -268,7 +268,8 @@ fn store(s: &Stage, r: &mut Report) {
         k.m.soc.turns.forget();
         k.wait(12_000);
         let goes_on = us(&k, k.m.soc.turns.longest_ended_at) > quiet;
-        r.expect(&format!("{what}: the main loop goes on, no restart in twelve seconds, longest turn before {turn} us"), goes_on && k.m.soc.resets == 0 && (!stops || turn < 400_000));
+        r.expect(&format!("{what}: the main loop goes on, no restart in twelve seconds, longest turn before {turn} us"), goes_on && k.m.soc.resets == 0 && turn < 400_000);
+        if stops { r.expect(&format!("{what}: STORE had begun and waited its 100 ms, turn {turn} us"), turn > 150_000); }
         if stops { sound_interrupt(&mut k, true); k.wait(4000); }
         let peak = sounds(&mut k, 3, 60);
         r.expect(&format!("{what}: a PAD note sounds afterwards, peak {peak}"), peak > SOUNDING);
