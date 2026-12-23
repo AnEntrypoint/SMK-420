@@ -110,13 +110,13 @@ def plan(group, most):
     return out
 
 
-def judges(blind, out):
+def judges(blind, out, most):
     results = []
     todo = []
     for name, (build_it, run_it) in JUDGES.items():
         text = (ROOT / name).read_text().split('#[cfg(test)]')[0]
         found = mutants(text, name.endswith('.py'))
-        todo += [(name, m, build_it, run_it) for m in random.Random(pathlib.Path(name).name).sample(found, min(len(found), 160))]
+        todo += [(name, m, build_it, run_it) for m in random.Random(pathlib.Path(name).name).sample(found, min(len(found), most))]
 
     def one(job):
         name, (at, old, new, kind), build_it, run_it = job
@@ -208,7 +208,7 @@ def main():
     group, share, out = sys.argv[1], sys.argv[2], pathlib.Path(sys.argv[3])
     blind = 'blind' in sys.argv
     if group == 'judges':
-        return judges(blind, out)
+        return judges(blind, out, 10000 if 'all' in sys.argv else 160)
     number, of = map(int, share.split('/'))
     everything = plan(group, int(os.environ.get('MOST', 90)))
     random.Random(1).shuffle(everything)

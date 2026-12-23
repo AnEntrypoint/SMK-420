@@ -26,9 +26,9 @@ def main():
         print(do('curl -sSf https://sh.rustup.rs | sh -s -- -y -q --profile minimal; pip install -q soundfile', env=env).stderr[-300:])
         env['PATH'] = str(pathlib.Path.home() / '.cargo/bin') + ':' + env['PATH']
     for job in JOBS:
-        group, share, *blind = job.split()
-        out = WORK / ('blind' if blind else 'found') / group
-        done = do(f'{sys.executable} {here}/mutate.py {group} {share} {out} {" ".join(blind)}', env=env)
+        group, share, *how = job.split()
+        out = WORK / ('blind' if 'blind' in how else 'found') / group
+        done = do(f'{sys.executable} {here}/mutate.py {group} {share} {out} {" ".join(how)}', env=env)
         (WORK / (job.replace('/', '-').replace(' ', '-') + '.txt')).write_text(done.stdout + done.stderr[-3000:] + f'\nexit {done.returncode}\n')
         print(job, 'exit', done.returncode, done.stdout[-300:], flush=True)
     for kind in ('found', 'blind'):
