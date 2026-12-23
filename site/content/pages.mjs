@@ -5,30 +5,30 @@ import { PLAIN, stateOf } from './faults.mjs';
 const setups = `<fieldset class="choice"><legend hidden>Setup</legend><label><input type="radio" name="setup" value="alone" checked>Alone</label><label><input type="radio" name="setup" value="ko">With a KO</label><label><input type="radio" name="setup" value="mc">With an MC-420</label></fieldset>`;
 const power = '<button type="button" class="go" data-power aria-pressed="false">Switch on</button>';
 const showButton = (id, text = 'Show me') => `<button type="button" class="go quiet" data-show="${id}">${text}</button>`;
-const intro = 'This is the firmware\'s own code, compiled for the browser: controls, screen, lights and sound. It is not the keyboard, and it is not finished.';
+const intro = 'The panel runs the firmware\'s own code for controls, screen, lights and sound. It does not run the chip: load, Bluetooth and flash memory behave differently on a keyboard.';
 
 export const pages = c => {
   const { facts, demos, esc, repo, commit, date, analysis, changes, partsHtml, rescueApproved, kb } = c;
   const demo = id => demos.find(d => d.id === id);
-  const live = (text) => `<div class="bar">${power}<p id="caption" role="status">${text}</p></div>${panel('ready.png')}`;
+  const live = text => `<div class="live"><div class="bar">${power}<p id="caption" role="status">${text}</p></div>${panel('ready.png', c.brief)}</div><p class="text soft">${intro} It is not finished.</p>`;
+  const dock = text => `<div id="dock"><button type="button" id="dock-name" aria-expanded="false" aria-controls="says"></button><div id="says" class="part" aria-live="polite"><p class="soft">${text}</p></div></div>`;
   const signed = analysis.signed;
-  const nothing = `<strong>There is nothing to install yet.</strong> The firmware has not run on a keyboard, and the ${analysis.open} open points of its check are not closed. <a href="install.html">What is missing</a>`;
+  const nothing = `<strong>There is nothing to install yet.</strong> The firmware has not run on a keyboard, and the independent check has not signed it. <a href="install.html">What is missing</a>`;
 
   return [
 { path: 'index.html', nav: '', title: 'SMK37 Instrument: a firmware for the M-VAVE SMK-37 Elite', description: 'Sixteen loops, five sounds, drums and dub effects on the SMK-37 Elite. Try the panel in the browser. Not ready to install.',
 body: `<h1>A loop instrument for the M-VAVE SMK-37 Elite</h1>
-<p class="text">Drums on the lowest keys, four sounds on the others, sixteen loops on the pads, echo and reverb under one button. Free, open source, for the Elite only.</p>
-${live('Switch it on and play, or touch a control to read what it does.')}
-<ul class="tasks">
-<li><button type="button" data-show="loop"><b>Record a loop</b><span>${demo('loop').short}</span></button></li>
-<li><button type="button" data-show="echo"><b>Throw an echo</b><span>Hold FX, hold low D, play. Let go of D.</span></button></li>
-<li><button type="button" data-show="dub"><b>Hear a dub loop</b><span>Built step by step on the panel, 17 seconds.</span></button></li>
-<li><a href="rescue.html"><b>Go back to V016</b><span>Back up, what not to do, what you see.</span></a></li>
+<p class="text">Drums on the lowest keys, four sounds on the others, sixteen loops on the pads, echo and reverb under one button. ${signed ? '' : '<strong>There is nothing to install yet.</strong> <a href="install.html">Why</a>'}</p>
+<ul class="tasks first">
+<li><button type="button" data-show="loop"><b>Record a loop</b></button></li>
+<li><button type="button" data-show="echo"><b>Throw an echo</b></button></li>
+<li><button type="button" data-show="dub"><b>Hear a dub loop</b></button></li>
+<li><a href="rescue.html"><b>Go back to V016</b></a></li>
 </ul>
-<div class="state"><p>${nothing}.</p></div>
+${live('Switch it on and play, or touch a control to read what it does.')}
 <div class="bar">${setups}</div>
-<div id="says" class="part" aria-live="polite"><p class="soft">Touch a control on the panel. Its taps, holds and turns appear here. With a mouse, press a button for longer than ${facts.tapMs / 1000} seconds and it stays held, so you can turn a knob or press a key with it.</p></div>
-<p class="text soft">${intro} It loads only when you switch it on (${kb('live.wasm')} KB).</p>` },
+${dock(`Touch a control on the panel. Its taps, holds and turns appear here. With a mouse, press a button for longer than ${facts.tapMs / 1000} seconds and it stays held, so you can turn a knob or press a key with it.`)}
+<div class="state"><p>${nothing}. The sound loads only when you switch the panel on (${kb('live.wasm')} KB).</p></div>` },
 
 { path: 'play.html', nav: 'Play', title: 'Ways to play', description: 'First loop in a minute, a dub set, a drop, playing with a KO.',
 body: `<h1>Ways to play</h1>
@@ -67,7 +67,7 @@ ${live('Press "Show me" at any step. The panel plays it with sound.')}
 body: `<h1>Controls</h1>
 ${live('Touch a control to read what it does.')}
 <div class="bar">${setups}<p><a href="sheet.html">All of it on one printed page</a></p></div>
-<div id="says" class="part" aria-live="polite"><p class="soft">Touch a control on the panel, or read on.</p></div>
+${dock('Touch a control on the panel, or read on.')}
 <h2>Rules that hold everywhere</h2>
 <ul class="text"><li>A tap is shorter than ${facts.tapMs / 1000} seconds. A tap switches; a hold lasts as long as your finger.</li>
 <li>Hold a button and the knobs change their work. Let go, and they are back.</li>
@@ -163,7 +163,7 @@ body: `<div class="text"><h1>Source and credits</h1>
 export const sheet = ({ facts, valueOf, commit, date, lowOf }) => {
   const knob = (p, n) => { const j = facts.pages[p].map[0][n]; return j ? facts.jobs[j] : null; };
   const names = { 1: 'KNOB BANK', 2: 'FADER BANK', 3: 'PATCH', 4: 'PARA', 5: 'FX', 6: 'SEQ', 7: 'ARP', 8: 'NOTE REPEAT', 9: 'SCALE', 10: 'CHORD', 11: 'GLOBE' };
-  const cell = j => j ? `<b>${j.name}</b> ${valueOf(j)}` : '';
+  const cell = j => j ? ['SCATTER', 'SET'].includes(j.id) ? `<i>${j.name}</i>` : `<b>${j.name}</b> ${valueOf(j)}` : '';
   return `<h1>SMK37 Instrument, all controls</h1>
 ${drawing()}
 <table class="map"><thead><tr><th>Hold</th>${[1, 2, 3, 4, 5, 6, 7, 8].map(n => `<th>K${n}</th>`).join('')}</tr></thead><tbody>

@@ -19,7 +19,7 @@ const faults = [...audit.split('## Ways to fail')[0].matchAll(/^\| (A\d+) \|.*\|
 const load = need(/usual playing (\d+) us at most, everything with 12 drums (\d+) us \((\d+) %\), none missed in ([\d,]+) blocks/, 'the load of the current build');
 const kinds = faults.map(f => stateOf(f.state)), count = k => kinds.filter(x => x === k).length;
 const analysis = {
-  signed: !/^## Signature\s+None\./m.test(audit), faults, count: faults.length - count('was no fault'), closed: count('closed'), changed: count('changed, not yet shown to work'), open: count('open') + count('not closed'),
+  signed: /^Signed: [0-9a-f]{64}$/m.test(audit), faults, count: faults.length - count('was no fault'), closed: count('closed'), changed: count('changed, not yet shown to work'), open: count('open') + count('not closed'),
   usualUs: +load[1], heavyUs: +load[2], usual: Math.round(+load[1] / 7.25), heavy: +load[3], blocks: load[4] + ' blocks', aim: +need(/Aim: (\d+) %/, 'the aim for the load')[1],
 };
 
@@ -69,7 +69,7 @@ const id = build.digest('hex').slice(0, 12);
 const font = process.env.FONT;
 if (font) await cp(font, out + '/inter-tight.woff2');
 await cp(root + 'assets/fonts/OFL.txt', out + '/inter-tight-license.txt').catch(() => {});
-for (const f of ['style.css', 'app.js', 'worklet.js']) await cp(here + 'look/' + f, out + '/' + f);
+for (const f of ['style.css', 'app.js', 'worklet.js', 'backup.mjs']) await cp(here + 'look/' + f, out + '/' + f);
 for (const f of ['live.wasm', 'ready.png']) await cp(live + '/' + f, out + '/' + f);
 const kb = async f => Math.round((await stat(out + '/' + f)).size / 1024);
 const sizes = { 'live.wasm': await kb('live.wasm') };
@@ -79,7 +79,8 @@ const rescueSum = createHash('sha256').update(rescueText).digest('hex');
 console.log('rescue page', rescueSum, approved.rescue === rescueSum ? 'approved' : 'NOT approved, held back');
 const changes = git('log', '-12', '--format=%h%x09%cs%x09%s', '--', 'instrument/controls', 'instrument/sound', 'instrument/screen', 'firmware').split('\n').map(l => { const [h, d, text] = l.split('\t'); return { id: h, date: d, text: text.replace(/ ?\[skip ci\]/, '') }; });
 
-const context = { facts, demos: DEMOS, esc, repo, commit, date, analysis, changes, partsHtml, rescueApproved: approved.rescue === rescueSum, kb: f => sizes[f] };
+const brief = Object.fromEntries(facts.jobs.filter(j => j.brief && j.name.length > 6 && j.brief !== j.name).map(j => [j.name, j.brief]));
+const context = { brief, facts, demos: DEMOS, esc, repo, commit, date, analysis, changes, partsHtml, rescueApproved: approved.rescue === rescueSum, kb: f => sizes[f] };
 const all = pages(context), nav = all.filter(p => p.nav);
 const shell = (p, body, print = false) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(p.title)}</title><meta name="description" content="${esc(p.description)}"><meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff"><meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d0e11"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">${print ? '<link rel="stylesheet" href="sheet.css">' : `<link rel="stylesheet" href="style.css"><link rel="preload" href="inter-tight.woff2" as="font" type="font/woff2" crossorigin>`}<link rel="icon" href="icon.svg" type="image/svg+xml"></head>

@@ -34,13 +34,34 @@ for (const f of html) {
   for (const word of [/\bsafe(ly)?\b/i, /\bunleash|\bseamless|\bpowerful|\bultimate|\bstunning|\brevolution|\bnext.level|\bgame.chang|\beffortless|\belevate/i, /undefined|NaN|\[object/, /[\u{1F300}-\u{1FAFF}]/u]) if (word.test(words)) no(f, 'must not say ' + words.match(word)[0]);
   if (/lanmower@|@gmail|\/home\/|192\.168\./.test(page)) no(f, 'private text');
 }
-const audit = await readFile(here + '../ANALYSIS.md', 'utf8'), signed = !/^## Signature\s+None\./m.test(audit);
+const audit = await readFile(here + '../ANALYSIS.md', 'utf8'), signed = /^Signed: [0-9a-f]{64}$/m.test(audit);
 if (!signed) for (const f of files) {
   if (/\.(fwsc|fwpk|ufw|bin)$/.test(f)) no(f, 'a package on the site before the analysis is signed');
   if (text[f] && /download=|\.fwsc|requestMIDIAccess/.test(text[f])) no(f, 'an install or download before the analysis is signed');
 }
 if (!signed && !/nothing to install yet/i.test(text['index.html'])) no('index.html', 'must say that there is nothing to install yet');
 for (const m of audit.split('## Ways to fail')[0].matchAll(/^\| (A\d+) \|/gm)) if (!PLAIN[m[1]]) no('state.html', 'fault ' + m[1] + ' has no plain sentence in faults.mjs');
+
+const { judge, SIZE, RECORD, MARK } = await import('./look/backup.mjs');
+const made = (record, mark, { size = SIZE, zero = 0, differs = 0 } = {}) => { const b = new Uint8Array(size).fill(255), put = (at, t) => { for (let i = 0; i < 7; i++) b[at + i] = t.charCodeAt(i); b[at + 7] = zero; }; if (record) put(RECORD, 'trimdat'); if (mark) put(MARK, 'usrdata'); if (differs) b[0xC1100] = differs; return { name: 'made', size, bytes: async () => b }; };
+const SAME = 'Both files hold the same calibration.', STOP = 'Do not start V016 on this keyboard.', NONE = 'no calibration. Do not throw away';
+for (const [name, given, has, hasNot] of [
+  ['whole', [made(1, 1), made(1, 1)], [SAME], ['Wrong', STOP, NONE]],
+  ['mark missing', [made(1, 0), made(1, 0)], [STOP, SAME], [NONE]],
+  ['record missing', [made(0, 1), made(0, 1)], [NONE], [SAME, STOP]],
+  ['both blank', [made(0, 0), made(0, 0)], [NONE], [SAME, STOP]],
+  ['no zero after the words', [made(1, 1, { zero: 65 }), made(1, 1, { zero: 65 })], [NONE], [SAME, 'record is there']],
+  ['wrong size', [made(1, 1, { size: SIZE - 1 }), made(1, 1)], ['1,048,575 bytes'], [SAME]],
+  ['one file', [made(1, 1)], ['Only one file'], [SAME]],
+  ['one file, mark missing', [made(1, 0)], [STOP], [SAME]],
+  ['three files', [made(1, 1), made(1, 1), made(1, 1)], ['You chose 3 files'], [SAME]],
+  ['two that differ', [made(1, 1, { differs: 7 }), made(1, 1)], ['differs between'], [SAME]],
+]) {
+  const says = await judge(given), all = says.map(s => (s[0] === 'wrong' ? 'Wrong ' : '') + s[1]).join('\n');
+  for (const t of has) if (!all.includes(t)) no('backup check', name + ' must say: ' + t);
+  for (const t of hasNot) if (all.includes(t)) no('backup check', name + ' must not say: ' + t);
+  if (all.includes(STOP) && !says[0][1].includes(STOP)) no('backup check', name + ' must begin with the warning');
+}
 
 const covered = new Set([...CONTROLS.flatMap(c => c.rows.flatMap(r => r.covers ?? [])), ...MC_ROWS]);
 const HOLD = { 'knob-bank': 1, 'fader-bank': 2, patch: 3, para: 4, fx: 5, seq: 6, arp: 7, 'note-repeat': 8, scale: 9, chord: 10, globe: 11 }, NAME = { 'fader-bank': 'FADER BANK' };

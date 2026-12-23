@@ -17,8 +17,8 @@ function keys() {
   return out;
 }
 
-export function panel(still, buttonsLit = [], live = true) {
-  return `<div class="stage" id="stage"${live ? '' : ' data-still'}>
+export function panel(still, brief) {
+  return `<div class="stage" id="stage" data-brief="${esc(JSON.stringify(brief)).replace(/"/g, '&quot;')}">
 <div class="panel" role="group" aria-label="The panel of the SMK-37 Elite">
 <div class="wheels">${slider('w', 0, 'pitch', 'PITCH', 50)}${slider('w', 1, 'mod', 'MOD', 0)}</div>
 <button type="button" class="screen" data-c="screen" aria-label="Screen"><canvas width="240" height="240" id="glass" aria-hidden="true"></canvas><img src="${still}" width="240" height="240" alt="" id="still"></button>

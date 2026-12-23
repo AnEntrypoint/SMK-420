@@ -103,6 +103,7 @@ GIVES(at_dots) uint16_t *at_dots(void) { return dots; }
 GIVES(at_sound) float *at_sound(void) { return out[0]; }
 GIVES(sound_stride) uint32_t sound_stride(void) { return MOST_BLOCKS * SND_BLOCK; }
 GIVES(at_lights) uint8_t *at_lights(void) { return lights; }
+GIVES(at_values) int32_t *at_values(void) { return view.value; }
 GIVES(at_shown) screen_shown_t *at_shown(void) { return &shown; }
 GIVES(at_sent) uint8_t *at_sent(void) { return sent; }
 GIVES(sent_size) uint32_t sent_size(void) { return sent_count; }

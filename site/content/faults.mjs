@@ -12,13 +12,13 @@ export const PLAIN = {
   A11: 'The driver allowed erasing the sector with that end mark.',
   A12: 'One damaged number in the sound\'s memory could stop the keyboard or silence a sound.',
   A13: 'The pads had no limit on brightness.',
-  A14: 'After about 26 days without a stop, a loop could hang the sound.',
-  A15: 'With full swing, the arpeggio lost every second note.',
+  A14: 'After days without a stop (6 to 26, depending on speed), a loop could hang the sound.',
+  A15: 'At fast speeds with full swing, the arpeggio lost every second note.',
   A16: 'The clock on the MIDI jack came late behind a chord.',
   A17: 'After CLEAR ALL during an overdub, one undo was not enough.',
   A18: 'After 13 days the clock drifted against the beat.',
   A19: 'The beat light on the wrong beat. The check itself was mistaken.',
-  A20: 'Without a USB cable, the firmware restarts the USB part every second. It may disturb screen and lights.',
+  A20: 'Without a USB cable, the firmware restarted the USB part every second. That could disturb screen and lights.',
 };
 export function stateOf(text) {
   if (/^closed|^clock closed/.test(text)) return 'closed';

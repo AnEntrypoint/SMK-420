@@ -14,15 +14,22 @@ for (const input of $$('input[name=setup]')) {
   input.addEventListener('change', () => { root.dataset.setup = input.value; memory.set('setup', input.value); for (const other of $$('input[name=setup]')) other.checked = other.value === input.value; });
 }
 
+const dock = $('#dock'), dockName = $('#dock-name');
+if (dockName) dockName.addEventListener('click', () => dockName.setAttribute('aria-expanded', dock.classList.toggle('open')));
+const brief = stage ? JSON.parse(stage.dataset.brief) : {}, narrow = matchMedia('(max-width: 860px)');
+
 async function explain(part) {
   if (!says || !part || chosen === part) return;
   chosen = part;
   $$('.chosen').forEach(e => e.classList.remove('chosen'));
   $$(`.panel [data-c="${part}"]`).slice(0, ['pads', 'low-keys', 'upper-keys'].includes(part) ? 0 : 2).forEach(e => e.classList.add('chosen'));
   try { says.innerHTML = (await get('parts.json'))[part]; } catch { says.innerHTML = '<p>This text could not be loaded. The connection may be down.</p>'; }
+  dockName.textContent = $('h2', says)?.textContent ?? 'No text';
+  dock.classList.add('has');
+  if (!sound) { dock.classList.add('open'); dockName.setAttribute('aria-expanded', 'true'); }
 }
 
-function paint({ dots, lights, dials, keys, lines, did, ended }) {
+function paint({ dots, lights, dials, keys, lines, values, did, ended }) {
   if (did) { mark(did[0], did[1], did[2]); return; }
   if (ended) { document.dispatchEvent(new CustomEvent('script-ended')); return; }
   if (dots && glass) {
@@ -38,8 +45,9 @@ function paint({ dots, lights, dials, keys, lines, did, ended }) {
   $$('.panel .b').forEach(b => { const lit = lights[48 + +b.dataset.i]; b.classList.toggle('faint', lit === 1); b.classList.toggle('bright', lit === 2); });
   dials.forEach(([name, value], i) => {
     const s = i < 8 ? at(3, i) : at(4, i - 8), box = s.parentElement;
-    box.firstElementChild.textContent = name || (i < 8 ? 'K' + (i + 1) : 'FADER' + (i - 7));
+    box.firstElementChild.textContent = (narrow.matches && brief[name]) || name || (i < 8 ? 'K' + (i + 1) : 'FADER' + (i - 7));
     box.lastElementChild.textContent = name ? value : '';
+    if (i < 8 && !s.matches('.dragged')) { s.style.setProperty('--v', values[i] / 16383); s.setAttribute('aria-valuenow', Math.round(values[i] / 163.83)); }
     s.setAttribute('aria-label', (i < 8 ? 'K' + (i + 1) : 'FADER' + (i - 7)) + (name ? ', ' + name : ''));
     s.setAttribute('aria-valuetext', name ? value : 'does nothing here');
   });
@@ -251,18 +259,12 @@ if (field) {
 
 const backup = $('#backup');
 if (backup) backup.addEventListener('change', async () => {
-  const files = [...backup.files], result = $('#backup-result'), lines = [], bad = text => lines.push(['no', text]), good = text => lines.push(['yes', text]);
-  const has = (bytes, from, word) => [...word].every((c, i) => bytes[from + i] === c.charCodeAt(0));
-  const all = await Promise.all(files.slice(0, 2).map(async f => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) })));
-  for (const { name, bytes } of all) {
-    if (bytes.length !== 1048576) { bad(name + ': ' + bytes.length.toLocaleString('en') + ' bytes. A full backup has 1,048,576.'); continue; }
-    good(name + ': the size is right.');
-    if (has(bytes, 0xC1224, 'trimdat')) good(name + ': a calibration record is there.'); else bad(name + ': no calibration record.');
-    if (has(bytes, 0xEAFF8, 'usrdata')) good(name + ': the end mark of V016\'s data is there.'); else bad(name + ': the end mark of V016\'s data is missing.');
-  }
-  if (all.length === 2 && all.every(f => f.bytes.length === 1048576)) { let same = true; for (let i = 0xC1000; i < 0xC2000; i++) same &&= all[0].bytes[i] === all[1].bytes[i]; same ? good('Both files hold the same calibration.') : bad('The calibration differs between the two files. Read the keyboard again.'); }
-  else if (all.length < 2) bad('Only one file. Choose two readings at once, so they can be compared.');
-  result.replaceChildren(...lines.map(([kind, text]) => { const li = document.createElement('li'); li.textContent = (kind === 'yes' ? 'Right: ' : 'Wrong: ') + text; return li; }));
+  const result = $('#backup-result'), WORD = { right: 'Right: ', wrong: 'Wrong: ', stop: '' };
+  try {
+    const { judge } = await import(base + 'backup.mjs');
+    const says = await judge([...backup.files].map(f => ({ name: f.name, size: f.size, bytes: async () => new Uint8Array(await f.arrayBuffer()) })));
+    result.replaceChildren(...says.map(([kind, text]) => { const li = document.createElement('li'); li.className = kind; li.textContent = WORD[kind] + text; return li; }));
+  } catch { result.textContent = 'The files could not be read. Nothing was checked.'; }
 });
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register(base + 'sw.js').catch(() => {}));
