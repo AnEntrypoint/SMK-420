@@ -81,6 +81,11 @@ int LLVMFuzzerTestOneInput(const uint8_t *d, size_t size)
         case 14: wait(what * 4u); break;
         case 15: { uint32_t reach = 1u + what % 8u; for (uint32_t n = 0; n < reach * 8u; n++) tells(n % LINK_PORTS, some_type(what), body, 5u + what % 28u); break; }
         }
+        if (getenv("AUDIT_TALKS")) {
+            fprintf(stderr, "%u ms op %u port %u what %u:", ms, op & 15u, port, what);
+            for (uint32_t s = 0; s < SND_KINDS; s++) for (uint32_t v = 0; v < rig.part[s].count; v++) if (rig.part[s].voices[v].gate) fprintf(stderr, " part %u voice %u key %u source %u mono %u;", s, v, rig.part[s].voices[v].key, rig.part[s].voices[v].source, rig.part[s].patch.mono);
+            fputc('\n', stderr);
+        }
         turn(1);
     }
     for (uint32_t b = 0; b < BUTTON_COUNT; b++) if (buttons[b]) { instrument_button(&in, b, 0); turn(1); }
@@ -100,7 +105,11 @@ int LLVMFuzzerTestOneInput(const uint8_t *d, size_t size)
     wait(4500);
     MUST("no loop note is left", !in.loops.soundings);
     for (uint32_t n = 0; n < 128u; n++) MUST("no note is left on the KO line", !ko[n]);
-    for (uint32_t s = 0; s < SND_KINDS; s++) for (uint32_t v = 0; v < rig.part[s].count; v++) MUST("no voice is left held", !rig.part[s].voices[v].gate);
+    for (uint32_t s = 0; s < SND_KINDS; s++) for (uint32_t v = 0; v < rig.part[s].count; v++) {
+        const snd_voice_t *e = &rig.part[s].voices[v];
+        if (e->gate && getenv("AUDIT_TALKS")) fprintf(stderr, "left: part %u voice %u key %u source %u mono %u keys %u\n", s, v, e->key, e->source, rig.part[s].patch.mono, rig.part[s].held);
+        MUST("no voice is left held", !e->gate);
+    }
     for (uint32_t p = 0; p < LINK_PORTS; p++) for (uint32_t c = 0; c < 17u; c++) for (uint32_t n = 0; n < 128u; n++) if (far_holds[p][c][n]) { fprintf(stderr, "LINK: a note is left on the MC-420, port %u channel %u note %u, %u lost\n", p, c, n, in.link.lost); abort(); }
     return 0;
 }

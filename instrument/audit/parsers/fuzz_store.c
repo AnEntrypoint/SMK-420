@@ -395,6 +395,12 @@ int LLVMFuzzerTestOneInput(const uint8_t *d, size_t size)
     fuzzer_end = d + size;
     stored_bytes = 0;
     uint32_t act = next(), holds = say_any(), loads = 2;
+#if HANDS
+    memset(buttons, 0, sizeof buttons);
+    memset(keys, 0, sizeof keys);
+    memset(pads, 0, sizeof pads);
+    keys[HELD_KEY] = 1;
+#endif
     seal(PLACE, holds);
     places_find(&in.places, &STUB_FLASH);
     MUST("a sealed place is found", in.places.place[PLACE].holds == holds);
