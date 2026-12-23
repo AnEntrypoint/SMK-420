@@ -78,9 +78,10 @@ static void clock_for_days(void)
     beat_t b;
     beat_start(&b);
     b.at = 0xFFFFFFFFull << 32;
-    uint32_t was = beat_now(&b) % BAR_TICKS;
+    b.bar = 0xFFFFFF00u;
+    uint32_t was = (beat_now(&b) - b.bar) % BAR_TICKS;
     while (beat_now(&b) == 0xFFFFFFFFu) beat_run(&b, 1);
-    uint32_t is = beat_now(&b) % BAR_TICKS;
+    uint32_t is = (beat_now(&b) - b.bar) % BAR_TICKS;
     snprintf(text, sizeof text, "place in the bar jumps from %u to %u after %.1f days at 120", was, is, 4294967296.0 / 1920 / 86400);
     say("T-BAR", "the bar goes on when the 32 bit tick runs over", is != (was + 1u) % BAR_TICKS, text);
 }
