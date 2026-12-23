@@ -44,6 +44,45 @@ int main(int count, char **given)
             snd_rig_hit(&rig, (uint32_t)n[1], (uint32_t)n[3]);
             run(2048, 1);
         }
+    } else if (!strcmp(given[1], "ring")) {
+        uint32_t drum = (uint32_t)n[1], at = 0;
+        snd_rig_kit(&rig, (uint32_t)n[0]);
+        if (n[4] >= 0) snd_drum_set(&rig.drums, drum, SND_DRUM_DECAY, n[4]);
+        run(1600, 0);
+        for (int i = 0; i < n[2]; i++) {
+            snd_rig_hit(&rig, drum, (uint32_t)n[3]);
+            for (int b = 0; b < n[5]; b++, at++) {
+#ifdef STRAY
+                uint32_t was = rig.drums.voice[drum].from;
+                run(1, 1);
+                if (b && drum != SND_CLOSED_HAT && rig.drums.voice[drum].from != was + SND_BLOCK) fprintf(stderr, "%u\n", at);
+#else
+                run(1, 1);
+#endif
+            }
+            run(3000 + 37 * (uint32_t)i, 0);
+        }
+    } else if (!strcmp(given[1], "rumble")) {
+        snd_rig_shared(&rig, SND_SHARED_RUMBLE, n[0]);
+        run(1600, 0);
+        for (int i = 0; i < n[1]; i++) { snd_rig_hit(&rig, SND_KICK, 60); run(689, 1); }
+    } else if (!strcmp(given[1], "noise")) {
+        snd_rig_shared(&rig, SND_SHARED_NOISE, 8000);
+        run(1600, 0);
+        run((uint32_t)n[0], 1);
+    } else if (!strcmp(given[1], "breath")) {
+        snd_patch_t p = snd_sound((uint32_t)n[0], 0)->patch;
+        p.tone = (snd_tone_t){.noise = 0.5f, .duty = 0.5f};
+        p.width = 1;
+        p.detune = p.interval = p.spread = p.motion = p.glide = p.contour = p.track = p.resonance = 0.0f;
+        p.attack = 0.002f;
+        p.sustain = p.open_sustain = 1.0f;
+        p.cutoff = (float)n[1];
+        snd_part_sound(&rig.part[n[0]], &p);
+        run(1600, 0);
+        snd_part_on(&rig.part[n[0]], 60, 100);
+        run(400, 0);
+        run((uint32_t)n[2], 1);
     } else if (!strcmp(given[1], "sound")) {
         snd_rig_sound(&rig, (uint32_t)n[0], (uint32_t)n[1]);
         run(400, 0);

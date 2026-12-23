@@ -40,7 +40,7 @@ def build(work, commit):
         text = path.read_text()
         assert 'gain * before' in text
         path.write_text(text.replace('gain * before', '0.0f * gain * before'))
-    subprocess.run(['gcc', '-std=gnu11', '-O2', '-w', '-ffp-contract=off', *(['-DRED'] if red else []), *(['-DHALF'] if 'halved' in (folder / 'voice.h').read_text() else []), '-I', folder, '-o', folder / 'play', HERE / 'play.c', '-lm'], check=True)
+    subprocess.run(['gcc', '-std=gnu11', '-O2', '-w', '-ffp-contract=off', *(['-DRED'] if red else []), *(['-DSTRAY'] if 'strays' in (folder / 'drums.h').read_text() else []), *(['-DHALF'] if 'halved' in (folder / 'voice.h').read_text() else []), '-I', folder, '-o', folder / 'play', HERE / 'play.c', '-lm'], check=True)
     return folder / 'play'
 
 
@@ -139,7 +139,15 @@ def main(work, commits, tones=False):
         for i, name in enumerate(names):
             loud = [said[i][0] for _, _, said in results]
             print(f'  {name}: over -60 dB in {sum(x > -60 for x in loud)}, worst {max(loud):.1f} dB, all together at most {max(said[i][2] for _, _, said in results):.1f} dB; {MORE} dB over {names[0]} and over -60 dB in {sum(said[i][0] > max(-60, said[0][0] + MORE) for _, _, said in results)}')
-        for (k, s, note, shape, resonance), cut, said in [x for kind, most in ((2, 40), (3, 12)) for x in sorted((x for x in results if x[0][0] == kind), key=lambda x: -x[2][1][0])[:most]]:
+        def over(said):
+            return said[1][0] - max(-60, said[0][0] + MORE)
+
+        red = sorted((x for x in results if over(x[2]) > 0), key=lambda x: -over(x[2]))
+        print(f'\n{names[1]}: {len(red)} plays over the limit, by how much' + (', the first 60' if len(red) > 60 else ''))
+        for (k, s, note, shape, resonance), cut, said in red[:60]:
+            print(f'  {over(said):4.1f} dB over: {STYLES[s]} {KINDS[k]} note {note} shape {shape} resonance {resonance / 16383:.1f} cutoff {cut / 100}: ' + ' | '.join(f'{n} {x[1]:.0f} Hz {x[0]:.1f} dB' for n, x in zip(names, said)))
+        print('\nthe loudest folded tones')
+        for (k, s, note, shape, resonance), cut, said in [x for kind, most in ((2, 12), (3, 12)) for x in sorted((x for x in results if x[0][0] == kind), key=lambda x: -x[2][1][0])[:most]]:
             print(f'  {STYLES[s]} {KINDS[k]} note {note} shape {shape} resonance {resonance / 16383:.1f} cutoff {cut / 100}: ' + ' | '.join(f'{n} {x[1]:.0f} Hz {x[0]:.1f} dB, all {x[2]:.1f}' for n, x in zip(names, said)))
         for k in (2, 3):
             for s in range(6):
@@ -161,9 +169,10 @@ def short(work, before, after):
     return int(bad > 0)
 
 
-if sys.argv[1] == 'short':
-    sys.exit(short(*sys.argv[2:5]))
-if sys.argv[1] == 'tones':
-    main(sys.argv[2], sys.argv[3:], True)
-else:
-    main(sys.argv[1], sys.argv[2:])
+if __name__ == '__main__':
+    if sys.argv[1] == 'short':
+        sys.exit(short(*sys.argv[2:5]))
+    elif sys.argv[1] == 'tones':
+        main(sys.argv[2], sys.argv[3:], True)
+    else:
+        main(sys.argv[1], sys.argv[2:])
