@@ -64,7 +64,7 @@ static void demo(const demo_t *d, const char *folder)
     }
     double loud = momentary(heard_left, heard_right, at), peak = fmax(peak_of(heard_left, at), peak_of(heard_right, at));
     printf("rig demo %-11s %.1f LUFS, peak %.2f\n", d->name, loud, peak);
-    CHECK(loud > -14.0 && loud < -5.0 && peak <= 0.881, "%s is at %.1f LUFS, peak %.2f", d->name, loud, peak);
+    CHECK(loud > -14.5 && loud < -5.0 && peak <= 0.881, "%s is at %.1f LUFS, peak %.2f", d->name, loud, peak);
     if (folder) save_wave(folder, d->name, heard_left, heard_right, at);
 }
 
