@@ -1,0 +1,20 @@
+name: site
+on:
+  push:
+    branches: [main]
+    paths: ['site/**', 'instrument/controls/*.h', 'instrument/sound/*.h', 'instrument/screen/*.h', 'instrument/cases/rows.txt', 'ANALYSIS.md', '.github/workflows/site.yml']
+  workflow_dispatch:
+concurrency: {group: site, cancel-in-progress: true}
+permissions: {contents: read}
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with: {fetch-depth: 40}
+      - run: CLANG=clang-18 sh site/live/build.sh "$RUNNER_TEMP/live"
+      - run: node site/live/check.mjs "$RUNNER_TEMP/live/live.wasm" "$RUNNER_TEMP/live"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with: {name: live, path: '${{ runner.temp }}/live', retention-days: 14}
