@@ -1,0 +1,273 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 lanmower */
+#pragma once
+
+static const uint8_t STAGE_FIRST_ROW[STAGE_SCENES] = {[STAGE_TAKE] = 3};
+
+static void stage_signs(const scr_canvas_t *to, const stage_item_t *i, const sign_t *s, uint16_t held, uint16_t plain)
+{
+    const sign_place_t at = {i->x, i->y, i->w, i->h};
+    sign_draw(to, &at, s, held, plain, SCR_SHADE);
+}
+
+static void stage_text(const scr_canvas_t *to, const stage_item_t *i, int32_t x, int32_t y, int32_t w, int32_t h, uint32_t style, uint32_t align, uint16_t ink)
+{
+    const scr_canvas_t moved = {to->pixels, (int16_t)(to->left - x), (int16_t)(to->top - y), to->w, to->h};
+    const scr_cell_t cell = {.w = (uint8_t)w, .h = (uint8_t)h};
+    scr_write_text(&moved, &cell, i->text, style, align, h / 2, 0, ink);
+}
+
+static scr_canvas_t stage_part(const scr_canvas_t *to, int32_t from, int32_t until)
+{
+    scr_canvas_t part = *to;
+    if (from < to->top) from = to->top;
+    if (until > to->top + to->h) until = to->top + to->h;
+    if (until < from) until = from;
+    part.pixels += (from - to->top) * to->w;
+    part.top = (int16_t)from;
+    part.h = (int16_t)(until - from);
+    return part;
+}
+
+static void stage_draw_door(const scr_canvas_t *to, const stage_item_t *i)
+{
+    sign_t s;
+    if (i->sign == STAGE_KEYBOARD) {
+        for (int32_t k = 0; k < 5; k++) scr_fill(to, i->x + k * i->w / 5, i->y, i->w / 5 - 2, i->h, i->ink);
+        for (int32_t k = 0; k < 4; k++) if (k != 2) scr_fill(to, i->x + (k * 2 + 2) * i->w / 10 - 6, i->y, 12, i->h * 5 / 9, SCR_GROUND);
+        return;
+    }
+    uint16_t paper = i->lit ? i->ink : stage_dim(i->ink, 6), ink = i->lit ? SCR_GROUND : i->ink;
+    int32_t size = i->w - 10 < i->h - 10 ? i->w - 10 : i->h - 10;
+    scr_rounded(to, i->x, i->y, i->w, i->h, paper, SCR_GROUND);
+    sign_button(i->sign, &s);
+    const sign_place_t at = {i->x + (i->w - size) / 2, i->y + (i->h - size) / 2, size, size};
+    sign_draw(to, &at, &s, ink, i->lit ? ink : SCR_INK, scr_mixed(paper, ink, 10));
+}
+
+static void stage_draw_pad(const scr_canvas_t *to, const stage_item_t *i)
+{
+    int32_t edge = i->y + i->h - i->at;
+    if (i->lit != 1u) {
+        scr_outline(to, i->x, i->y, i->w, i->h, i->ink);
+        if (i->lit) scr_rounded(to, i->x + i->w / 2 - 6, i->y + i->h / 2 - 6, 12, 12, i->ink, SCR_GROUND);
+        return;
+    }
+    const scr_canvas_t over = stage_part(to, i->y, edge), under = stage_part(to, edge, i->y + i->h);
+    int32_t line = i->h < 30 ? i->h : 26;
+    scr_fill(to, i->x, i->y, i->w, i->h, i->paper);
+    scr_fill(to, i->x, edge, i->w, i->at, i->ink);
+    if (over.h > 0) stage_text(&over, i, i->x, i->y, i->w, line, SCR_FACE_TEXT, 1, SCR_INK);
+    if (under.h > 0) stage_text(&under, i, i->x, i->y, i->w, line, SCR_FACE_TEXT, 1, i->ink == SCR_RED ? SCR_INK : SCR_GROUND);
+    if (i->count) { scr_outline(to, i->x, i->y, i->w, i->h, SCR_INK); scr_outline(to, i->x + 1, i->y + 1, i->w - 2, i->h - 2, SCR_INK); }
+}
+
+static void stage_draw_beats(const scr_canvas_t *to, const stage_item_t *i)
+{
+    for (int32_t beat = 0; beat < 4; beat++) {
+        int32_t left = beat * i->w / 4, wide = (beat + 1) * i->w / 4 - 3 - left, done = i->at - left;
+        scr_fill(to, i->x + left, i->y, wide, i->h, SCR_SHADE);
+        if (done > 0) scr_fill(to, i->x + left, i->y, done < wide ? done : wide, i->h, beat ? i->ink : i->paper);
+    }
+}
+
+static void stage_draw_key(const scr_canvas_t *to, const stage_item_t *i)
+{
+    uint16_t ink = i->lit ? SCR_GROUND : i->ink;
+    int32_t top = i->count, room = i->h - top - 3, size = i->w - 6;
+    sign_t s;
+    scr_fill(to, i->x - 1, i->y, i->w + 2, i->h + (top == 1), SCR_GROUND);
+    scr_rounded(to, i->x, i->y, i->w, i->h, i->paper, SCR_GROUND);
+    if (i->text[0]) { int32_t high = i->sign ? 16 : room; stage_text(to, i, i->x, i->y + i->h - 3 - high, i->w, high, i->sign || i->text[2] ? SCR_FACE_LABEL : SCR_FACE_TEXT, 1, i->lit ? SCR_GROUND : SCR_INK); room -= 18; }
+    if (!i->sign) return;
+    const sign_place_t at = {i->x + 3, i->y + top + 3 + (room - 3 > size ? (room - 3 - size) / 2 : 0), size, size < room - 3 ? size : room - 3};
+    sign_of(i->sign, i->v, 300, &s);
+    sign_draw(to, &at, &s, ink, i->lit ? SCR_GROUND : SCR_INK, scr_mixed(i->paper, ink, 8));
+}
+
+static void stage_draw_item(const scr_canvas_t *to, const stage_item_t *i, const stage_extra_t *e)
+{
+    sign_t s;
+    switch (i->kind) {
+    case ITEM_BOX: if (i->h > 8 && i->w > 8) scr_rounded(to, i->x, i->y, i->w, i->h, i->ink, SCR_GROUND); else scr_fill(to, i->x, i->y, i->w, i->h, i->ink); break;
+    case ITEM_TEXT: stage_text(to, i, i->x, i->y, i->w, i->h, i->style, i->align, i->ink); break;
+    case ITEM_SIGN:
+        sign_of(i->sign, i->v, i->count ? i->count : 300, &s);
+        stage_signs(to, i, &s, i->ink, SCR_INK);
+        if (i->rest < 0) break;
+        sign_ghost(i->sign, i->rest, 2 * SIGN_ONE / i->h, &s);
+        stage_signs(to, i, &s, SCR_FAINT, SCR_FAINT);
+        break;
+    case ITEM_PAD: stage_draw_pad(to, i); break;
+    case ITEM_BEATS: stage_draw_beats(to, i); break;
+    case ITEM_DOOR: stage_draw_door(to, i); break;
+    case ITEM_SHAPE:
+        sign_volumes(&s, e->volumes[i->sign], 0);
+        s.count--;
+        stage_signs(to, i, &s, i->ink, SCR_INK);
+        if (i->at >= 0) scr_fill(to, i->x + i->at, i->y, STAGE_MARK, i->h, SCR_INK);
+        break;
+    case ITEM_LANE:
+        sign_move(e->lane, 0, e->lane_from, e->lane_written, &s);
+        s.count--;
+        stage_signs(to, i, &s, i->ink, SCR_INK);
+        scr_fill(to, i->x + i->at, i->y, STAGE_MARK, i->h, SCR_INK);
+        break;
+    case ITEM_KNOBS:
+        scr_fill(to, 0, i->y + 5, 240, 1, SCR_SHADE);
+        for (int32_t k = 0; k < 8; k++) scr_rounded(to, k * 27 + 19, i->y, 11, 11, i->ink, SCR_GROUND);
+        break;
+    case ITEM_DASHES: for (int32_t k = 0; k < i->count; k++) scr_fill(to, k * 240 / i->count + 3, i->y, 240 / i->count - 6, i->h, k == i->sign ? SCR_INK : SCR_SHADE); break;
+    case ITEM_FRAME: for (int32_t k = 0; k < i->count; k++) scr_outline(to, i->x + k, i->y + k, i->w - 2 * k, i->h - 2 * k, i->ink); break;
+    case ITEM_KEYS: stage_draw_key(to, i); break;
+    default: break;
+    }
+}
+
+static void stage_marks(stage_t *s, int32_t x, int32_t y, int32_t w, int32_t h)
+{
+    int32_t right = x + w > 240 ? 240 : x + w, below = y + h > 240 ? 240 : y + h;
+    if (x < 0) x = 0;
+    if (right <= x || below <= y) return;
+    uint32_t first = (uint32_t)x / STAGE_COLUMN, last = (uint32_t)(right - 1) / STAGE_COLUMN, columns = (STAGE_FULL >> (STAGE_COLUMNS - 1u - (last - first))) << first;
+    for (uint32_t row = (uint32_t)y / STAGE_BAND; row <= (uint32_t)(below - 1) / STAGE_BAND; row++) s->dirty[row] |= columns;
+}
+
+static void stage_marks_item(stage_t *s, int32_t x, int32_t y, int32_t w, int32_t h, uint32_t kind)
+{
+    if (kind == ITEM_KEYS) { x--; w += 2; h++; }
+    stage_marks(s, x, y, w, h);
+}
+
+static void stage_compare(stage_t *s)
+{
+    uint32_t most = s->items > s->many ? s->items : s->many;
+    for (uint32_t n = 0; n < most; n++) {
+        stage_known_t *k = &s->known[n], now = {0};
+        const stage_item_t *i = &s->item[n];
+        if (n < s->items) {
+            stage_item_t still = *i;
+            still.at = 0;
+            now = (stage_known_t){scr_summed(2166136261u, &still, sizeof still / 4u), i->at, i->x, i->y, i->w, i->h, i->kind};
+        }
+        if (n < s->many && n < s->items && now.print == k->print) {
+            int32_t low = now.at < k->at ? now.at : k->at, high = now.at < k->at ? k->at : now.at;
+            if (low != high && i->kind == ITEM_PAD) stage_marks(s, i->x, i->y + i->h - high, i->w, high - low);
+            else if (low != high && i->kind == ITEM_BEATS) stage_marks(s, i->x + low, i->y, high - low, i->h);
+            else if (low != high) { stage_marks(s, i->x + low, i->y, STAGE_MARK, i->h); stage_marks(s, i->x + high, i->y, STAGE_MARK, i->h); }
+        } else {
+            if (n < s->many) stage_marks_item(s, k->x, k->y, k->w, k->h, k->kind);
+            if (n < s->items) stage_marks_item(s, i->x, i->y, i->w, i->h, i->kind);
+        }
+        *k = now;
+    }
+    s->many = s->items;
+}
+
+static void stage_follow(stage_t *s, const screen_view_t *v)
+{
+    uint32_t c = v->touched;
+    if (c < CONTROL_COUNT) {
+        s->touched = (uint8_t)c;
+        s->last = (int16_t)stage_v(v->value[c]);
+        s->home = (int16_t)stage_v(v->base[c]);
+        s->returns = (uint8_t)stage_returns(s, v, c);
+        s->glides = 0;
+        return;
+    }
+    if (s->touched < CONTROL_COUNT) {
+        s->touched = SCR_NOBODY;
+        if (!s->returns || s->last == s->home) return;
+        s->last = s->moved.v;
+        s->home = s->moved.rest;
+        s->left_ms = v->now_ms;
+        s->glides = 1;
+    }
+    if (!s->glides) return;
+    uint32_t step = 1u + (v->now_ms - s->left_ms) * STAGE_GLIDE_STEPS / STAGE_GLIDES_MS;
+    s->glides = step > STAGE_GLIDE_STEPS ? 0u : (uint8_t)step;
+}
+
+static void stage_build(stage_t *s, const screen_view_t *v)
+{
+    stage_follow(s, v);
+    uint32_t scene = stage_scene(s, v);
+    s->items = 0;
+    switch (scene) {
+    case STAGE_HOLD: stage_hold(s, v); break;
+    case STAGE_LOOP: stage_loop(s, v); break;
+    case STAGE_MOVED: stage_moved(s, v); break;
+    case STAGE_GLIDES: stage_glides(s); break;
+    case STAGE_SHAPES: case STAGE_SHAPED: case STAGE_LIVE: stage_shapes(s, v, scene); break;
+    case STAGE_STORE: stage_store(s, v); break;
+    default: stage_rest(s, v, scene); break;
+    }
+    if (scene != s->scene) { s->scene = scene; s->row = STAGE_FIRST_ROW[scene]; }
+    stage_compare(s);
+}
+
+static uint32_t stage_seen(const stage_t *s, const screen_view_t *v)
+{
+    uint32_t sum = scr_seen(v);
+    if (s->extra) sum = scr_summed(sum, s->extra, sizeof *s->extra / 4u);
+    return s->glides ? sum + (v->now_ms >> 3) : sum;
+}
+
+static void stage_start(stage_t *s)
+{
+    __builtin_memset(s, 0, sizeof *s);
+    s->scene = STAGE_SCENES;
+    s->touched = SCR_NOBODY;
+    for (uint32_t row = 0; row < STAGE_ROWS; row++) s->dirty[row] = STAGE_FULL;
+}
+
+static int stage_busy(const stage_t *s)
+{
+    uint32_t left = s->glides;
+    for (uint32_t row = 0; row < STAGE_ROWS; row++) left |= s->dirty[row];
+    return left != 0;
+}
+
+static int stage_piece(stage_t *s, uint32_t row, screen_rect_t *out, uint16_t *pixels)
+{
+    uint32_t first = 0, last;
+    while (!(s->dirty[row] >> first & 1u)) first++;
+    for (last = first; last + 1u < STAGE_COLUMNS && last + 1u < first + STAGE_WIDE && s->dirty[row] >> (last + 1u) & 1u; last++);
+    s->dirty[row] &= ~((STAGE_FULL >> (STAGE_COLUMNS - 1u - (last - first))) << first);
+    const scr_canvas_t to = {pixels, (int16_t)(first * STAGE_COLUMN), (int16_t)(row * STAGE_BAND), (int16_t)((last - first + 1u) * STAGE_COLUMN), STAGE_BAND};
+    __builtin_memset(pixels, 0, (uint32_t)to.w * STAGE_BAND * sizeof *pixels);
+    for (uint32_t n = 0; n < s->items; n++) {
+        const stage_item_t *i = &s->item[n];
+        if (i->x > to.left + to.w || i->x + i->w < to.left || i->y >= to.top + to.h || i->y + i->h < to.top) continue;
+        stage_draw_item(&to, i, s->extra);
+    }
+    uint32_t from = STAGE_COLUMNS, until = 0;
+    for (uint32_t c = first; c <= last; c++) {
+        uint32_t sum = 2166136261u;
+        const uint16_t *line = pixels + (c - first) * STAGE_COLUMN;
+        for (uint32_t y = 0; y < STAGE_BAND; y++, line += to.w) sum = scr_summed(sum, line, STAGE_COLUMN / 2u);
+        if (!sum) sum = 1u;
+        if (sum == s->glass[row][c]) continue;
+        s->glass[row][c] = sum;
+        if (from == STAGE_COLUMNS) from = c;
+        until = c + 1u;
+    }
+    if (from == STAGE_COLUMNS) return 0;
+    uint32_t wide = (until - from) * STAGE_COLUMN, inset = (from - first) * STAGE_COLUMN;
+    if (wide < (uint32_t)to.w) for (uint32_t y = 0; y < STAGE_BAND; y++) for (uint32_t x = 0; x < wide; x++) pixels[y * wide + x] = pixels[y * (uint32_t)to.w + inset + x];
+    *out = (screen_rect_t){(uint8_t)(from * STAGE_COLUMN), (uint8_t)(row * STAGE_BAND), (uint8_t)wide, STAGE_BAND};
+    return 1;
+}
+
+static int stage_next(stage_t *s, const screen_view_t *v, const stage_extra_t *extra, screen_rect_t *out, uint16_t *pixels)
+{
+    s->extra = extra;
+    uint32_t seen = stage_seen(s, v);
+    if (seen != s->seen || s->scene == STAGE_SCENES) { s->seen = seen; stage_build(s, v); }
+    for (uint32_t tries = 0; tries < STAGE_ROWS; tries++) {
+        uint32_t row = s->row;
+        if (s->dirty[row]) return stage_piece(s, row, out, pixels);
+        s->row = (uint8_t)((row + 1u) % STAGE_ROWS);
+    }
+    return 0;
+}

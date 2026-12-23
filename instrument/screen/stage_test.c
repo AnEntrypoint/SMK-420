@@ -1,0 +1,158 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 lanmower */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "stage.h"
+
+enum { GUARD = 64 };
+typedef struct { stage_t stage; uint16_t glass[240 * 240]; double wire_us; uint32_t pieces; } panel_t;
+static uint16_t scratch[SCR_PIXELS + GUARD];
+static const char *folder = ".";
+static uint32_t wrong, checks;
+
+static void check(int right, const char *what) { checks++; if (right) return; wrong++; printf("WRONG: %s\n", what); }
+
+static void settles(panel_t *p, const screen_view_t *v, const stage_extra_t *e)
+{
+    screen_rect_t r;
+    uint32_t turns = 0;
+    do {
+        if (++turns > 200u) { check(0, "the picture never settles"); return; }
+        if (!stage_next(&p->stage, v, e, &r, scratch)) continue;
+        if (!r.w || r.x + r.w > 240 || r.y + r.h > 240 || r.w * r.h > SCR_PIXELS) { check(0, "a piece off the glass"); return; }
+        for (uint32_t y = 0; y < r.h; y++) memcpy(p->glass + (r.y + y) * 240u + r.x, scratch + y * r.w, r.w * sizeof *scratch);
+        p->wire_us += (11 + 2.0 * r.w * r.h) * 8 / 12 + 10;
+        p->pieces++;
+    } while (stage_busy(&p->stage) && !p->stage.glides);
+}
+
+static void picture(const panel_t *p, const char *name)
+{
+    char path[512];
+    snprintf(path, sizeof path, "%s/%s.ppm", folder, name);
+    FILE *f = fopen(path, "wb");
+    if (!f) { perror(path); exit(1); }
+    fprintf(f, "P6\n240 240\n255\n");
+    for (uint32_t i = 0; i < 240u * 240u; i++) {
+        uint32_t c = (uint32_t)(p->glass[i] >> 8 | (p->glass[i] & 255u) << 8);
+        fputc((int)((c >> 11) * 255u / 31u), f);
+        fputc((int)((c >> 5 & 63u) * 255u / 63u), f);
+        fputc((int)((c & 31u) * 255u / 31u), f);
+    }
+    fclose(f);
+}
+
+static screen_view_t view;
+static stage_extra_t extra;
+
+static void bases(void) { for (uint32_t c = 0; c < CONTROL_COUNT; c++) view.value[c] = view.base[c] = job_base(job_at(view.page, view.side, c)); }
+
+static void rests(void)
+{
+    static const struct { uint8_t state, bars; char sign; } LOOPS[16] = {{SCR_PLAYS, 1, 'D'}, {SCR_PLAYS, 2, 'B'}, {SCR_PLAYS, 4, 'S'}, {SCR_MUTED, 4, 'L'}, {SCR_PLAYS, 8, 'P'}};
+    static const int16_t PUMPED[SIGN_VOLUMES] = {620, 0, 0, 0, 0, 330, 0, 240};
+    memset(&view, 0, sizeof view);
+    static const int16_t OWN[SIGN_VOLUMES] = {800, 330, 0, 420, 724, 700, 512, 0};
+    memset(&extra, 0, sizeof extra);
+    memcpy(extra.own, OWN, sizeof OWN);
+    view.beat = 700;
+    view.runs = 1;
+    view.tempo = 1240;
+    view.take = view.touched = view.erases = view.picked = SCR_NOBODY;
+    view.next_free = 5;
+    view.link = SCR_LINK_THERE;
+    view.sound = "ROUND";
+    view.family = "BASS";
+    view.flags = view.state = "";
+    for (uint32_t m = 0; m < SCR_MODES; m++) view.modes[m] = "";
+    for (uint32_t l = 0; l < 16u; l++) { view.loop[l].state = view.loop[l].coming = LOOPS[l].state; view.loop[l].length = (uint16_t)(LOOPS[l].bars * SCR_BAR); view.loop[l].sign = LOOPS[l].sign; }
+    extra.loop = SCR_NOBODY;
+    extra.low_drums = 1;
+    extra.bright = 1u << FX | 1u << PLAY;
+    memcpy(extra.volumes[1], PUMPED, sizeof PUMPED);
+    extra.volumes[2][2] = 1000;
+    extra.volumes[4][4] = 500;
+    extra.volumes[16][1] = 900;
+    for (uint32_t i = 0; i < SIGN_LANE; i++) extra.lane[i] = (int16_t)(i < 5 ? 620 : i < 14 ? 620 - (int)(i - 5) * 55 : i < 24 ? 130 + (int)(i - 14) * 75 : 880 - (int)(i - 24) * 32);
+    extra.lane_written = SIGN_LANE;
+    extra.lane_at = 164;
+    bases();
+}
+
+static void holds(uint32_t page) { rests(); view.held = 1; view.page = (uint8_t)page; bases(); }
+
+static void same(const panel_t *p, const char *what)
+{
+    static panel_t fresh;
+    memset(&fresh, 0, sizeof fresh);
+    stage_start(&fresh.stage);
+    settles(&fresh, &view, &extra);
+    check(!memcmp(fresh.glass, p->glass, sizeof fresh.glass), what);
+}
+
+static void shows(panel_t *p, const char *name)
+{
+    double before = p->wire_us;
+    uint32_t pieces = p->pieces;
+    settles(p, &view, &extra);
+    picture(p, name);
+    same(p, name);
+    printf("%-26s %2u pieces %5.1f ms on the wire, %2u items\n", name, p->pieces - pieces, (p->wire_us - before) / 1000, p->stage.items);
+}
+
+int main(int count, char **words)
+{
+    static panel_t p;
+    static const char *const HOLD[PAGE_COUNT] = {"", "KNOB-BANK", "FADER-BANK", "PATCH", "PARA", "FX", "SEQ", "ARP", "REPEAT", "SCALE", "CHORD", "GLOBE"};
+    char name[64];
+    if (count > 1) folder = words[1];
+    scratch[SCR_PIXELS] = 0x5AA5;
+    stage_start(&p.stage);
+    rests(); shows(&p, "01-rest");
+    view.next_free = 9;
+    for (uint32_t l = 5; l < 9u; l++) view.loop[l] = view.loop[l - 5u];
+    shows(&p, "02-rest-nine-loops");
+    rests(); view.take = 5; view.loop[5] = (scr_loop_t){.state = SCR_RECORDS, .coming = SCR_RECORDS, .start = 100, .sign = 0}; shows(&p, "03-take");
+    for (uint32_t page = PAGE_BIG; page < PAGE_COUNT; page++) { holds(page); view.state = page == PAGE_SEQ ? "2" : page >= PAGE_ARP && page <= PAGE_CHORD ? "OFF" : ""; view.choices = 2; snprintf(name, sizeof name, "%02u-hold-%s", page + 3u, HOLD[page]); shows(&p, name); }
+    rests(); extra.automation = AUTOMATION_HELD; shows(&p, "15-automation");
+    extra.loop = 1; shows(&p, "16-automation-loop-2");
+    rests(); extra.automation = AUTOMATION_LIVE; shows(&p, "17-automation-live");
+    rests(); view.touched = K4; view.value[K4] = 5200; extra.lanes = LANE_MOVE; extra.loop = 1; shows(&p, "18-filter-moved");
+    holds(PAGE_FX); view.touched = K2; view.value[K2] = 9000; shows(&p, "19-FX-K2-stays");
+    holds(PAGE_FX); view.touched = F2; view.value[F2] = 5000; extra.returns = 1u << F2; shows(&p, "20-moment-returns");
+    rests(); view.touched = K7; view.value[K7] = 11000; extra.lanes = LANE_MOVE; extra.loop = 1; shows(&p, "21-pitch-moved");
+    rests(); extra.pad_held = 1; extra.loop = 1; extra.lanes = LANE_MOVE; shows(&p, "26-pad-2-held");
+    view.touched = K2; shows(&p, "27-pad-2-held-filter");
+    extra.lanes = LANE_NONE; view.touched = K4; shows(&p, "28-pad-2-held-reverb");
+    rests(); view.erases = 1; view.progress = 40; shows(&p, "22-erasing");
+    rests(); view.notice = "BACK"; view.notice_value = "LOOP 2"; shows(&p, "23-notice");
+    rests(); view.store = SCR_STORE_REPLACES; view.store_what = "PATCH A3"; view.store_where = "PLACE 3"; for (uint32_t i = 0; i < 3u; i++) { view.store_now[i] = "ROUND"; view.store_there[i] = "GLASS"; } shows(&p, "24-store");
+    rests(); view.link = SCR_LINK_LOST; shows(&p, "25-link-lost");
+    holds(PAGE_FX); view.touched = F2; view.value[F2] = 2000; extra.returns = 1u << F2; settles(&p, &view, &extra);
+    rests();
+    uint32_t glided = 0;
+    for (view.now_ms = 0; view.now_ms < 400u; view.now_ms += 8u) { settles(&p, &view, &extra); glided += p.stage.glides != 0; }
+    check(glided > 15u && glided < 26u, "a returning control glides back in a sixth of a second");
+    same(&p, "the loops are back after the glide");
+    srand(1);
+    for (uint32_t n = 0; n < 4000u; n++) {
+        if (rand() % 4 == 0) { if (rand() % 2) holds((uint32_t)(1 + rand() % 11)); else rests(); extra.automation = (uint8_t)(rand() % 6 ? 0 : rand() % 3); extra.loop = (uint8_t)(rand() % 2 ? rand() % 16 : SCR_NOBODY); }
+        view.touched = rand() % 3 ? SCR_NOBODY : (uint8_t)(rand() % CONTROL_COUNT);
+        view.value[rand() % CONTROL_COUNT] = rand() % (VALUE_TOP + 1);
+        extra.lanes = (uint8_t)(rand() % 3);
+        extra.pad_held = rand() % 4 == 0;
+        extra.lane_at = (uint8_t)(rand() % 238);
+        view.now_ms += 1000u;
+        view.beat += (uint32_t)rand() % 40u;
+        if (rand() % 5 == 0) { screen_rect_t r; uint32_t few = (uint32_t)rand() % 5u; while (few--) if (stage_next(&p.stage, &view, &extra, &r, scratch)) for (uint32_t y = 0; y < r.h; y++) memcpy(p.glass + (r.y + y) * 240u + r.x, scratch + y * r.w, r.w * sizeof *scratch); continue; }
+        settles(&p, &view, &extra);
+        view.now_ms += 1000u;
+        settles(&p, &view, &extra);
+        if (n % 4 == 0) same(&p, "after any walk the glass is as drawn afresh");
+        if (wrong > 5u) break;
+    }
+    check(scratch[SCR_PIXELS] == 0x5AA5, "nothing is written past a piece");
+    printf("%u checks, %u wrong, the screen keeps %u bytes\n", checks, wrong, (uint32_t)sizeof(stage_t));
+    return wrong != 0;
+}
