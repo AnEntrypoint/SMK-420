@@ -330,7 +330,7 @@ static void fm1_fault(const fm1_crash_t *c)
 
 typedef struct { uint32_t calibrated, watchdog; } smk_start_t;
 volatile smk_start_t smk_start __attribute__((used));
-static screen_t screen;
+static screen_t screen __attribute__((section(".pool"), aligned(4)));
 static screen_view_t view;
 screen_shown_t shown __attribute__((used, section(".pool")));
 
