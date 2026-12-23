@@ -1,6 +1,8 @@
 numbers|sound/drive.h|if (d->power_out > 1e-7f && d->power_in > 1e-8f) d->held|d->held
 numbers|sound/drive.h|0.6f + 0.28f * snd_sat|0.6f + 0.48f * snd_sat
-tiny|sound/fast.h|return x < 1e-15f && x > -1e-15f ? 0.0f : x;|return x;
+?tiny|sound/fast.h|return b.u << 1 < 0x4D203AFAu ? 0.0f : x;|return x;
+?tiny|sound/fast.h|return x < 1e-15f && x > -1e-15f ? 0.0f : x;|return x;
+?offset|sound/rig.h|to[i] = here + 0.09f * (was + next - here - here);|to[i] = here + 0.09f * (was + next - here - here) + 0.02f;
 ?offset|sound/rig.h|to[i] = here + 0.075f * (was + next - here - here);|to[i] = here + 0.075f * (was + next - here - here) + 0.02f;
 ?offset|sound/rig.h|left[i] += r->repeats.left[i] + r->back.left[i] * gain;|left[i] += r->repeats.left[i] + r->back.left[i] * gain + 0.02f;
 folded|sound/voice.h|        mid[i - 1u] -= gain * before;|

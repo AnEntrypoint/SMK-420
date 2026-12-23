@@ -72,17 +72,24 @@ def lines(program, words):
 def folded(words, programs):
     first, said = lines(programs[0], words), []
     fundamental = 440 * 2 ** ((words[3] - 69) / 12) * RATE / 44100
+    hertz = np.arange(len(first)) * RATE / SIZE
+
+    def off(values):
+        return np.abs(values / fundamental - np.round(values / fundamental)) * fundamental
+
+    own = off(hertz) < 6
+    fold = np.zeros(len(hertz), bool)
+    for turn in (RATE / 2, RATE):
+        fold |= (off(turn - hertz) < 3) | (off(turn + hertz) < 3)
+    audible = (hertz > 25) & (hertz < 16000)
     for program in programs[1:]:
-        now = lines(program, words)
-        top, found = max(now.max(), 1e-9), []
-        peaks = np.flatnonzero((now[1:-1] > now[:-2]) & (now[1:-1] >= now[2:]) & (now[1:-1] > top * 1e-3)) + 1
-        for bin_ in peaks:
-            hertz = bin_ * RATE / SIZE
-            was = first[max(bin_ - 6, 0):bin_ + 7].max() / first.max()
-            own = abs(hertz / fundamental - round(hertz / fundamental)) * fundamental < 3
-            if hertz > 25 and now[bin_] / top > 2 * was:
-                found.append((20 * np.log10(now[bin_] / top), hertz, 20 * np.log10(was + 1e-12), own))
-        said.append(sorted(found, reverse=True))
+        now, found = lines(program, words), []
+        for places in (audible & fold & ~own, audible & ~fold & ~own):
+            here = np.where(places, now / now.max(), 0)
+            at = here.argmax()
+            was = np.where(places, first / first.max(), 0)
+            found.append((20 * np.log10(here[at] + 1e-12), hertz[at], 20 * np.log10(was[max(at - 6, 0):at + 7].max() + 1e-12), 20 * np.log10(was.max() + 1e-12)))
+        said.append(found)
     return words, said
 
 
@@ -104,16 +111,16 @@ def main(work, commits):
         cases = [('tone', k, s, note, shape, resonance, cut) for k in (2, 3) for s in range(6) for note in (84, 90, 96, 102, 108) for shape in (8192, 16383) for resonance in (0, 12000, 16383) for cut in (0, 90, 104, 110, 118, 134)]
         results = list(pool.map(lambda c: folded(c, programs), cases))
         for i, commit in enumerate(commits[1:]):
-            bad = [(words, said[i]) for words, said in results if said[i]]
-            strange = [(words, [f for f in found if not f[3]]) for words, found in bad]
-            strange = sorted(((w, f) for w, f in strange if f), key=lambda x: -x[1][0][0])
-            print(f'\ntones that {commits[0][:7]} lacks, above -60 dB, {commit[:7] + commit[40:]}: {len(bad)} of {len(results)} plays, {len(strange)} with tones that are no overtone')
-            for (_, k, s, note, shape, resonance, cut), found in strange[:60]:
-                print(f'  {STYLES[s]} {KINDS[k]} note {note} shape {shape} resonance {resonance} cutoff {cut}: ' + ', '.join(f'{hertz:.0f} Hz {db:.1f} dB (before {was:.1f})' for db, hertz, was, _ in found[:4]))
-            for kind in (2, 3):
-                for resonance in (0, 12000, 16383):
-                    worst = max((f[0][0] for w, f in strange if w[1] == kind and w[5] == resonance), default=None)
-                    print(f'    {KINDS[kind]}, resonance {resonance}: ' + ('none' if worst is None else f'worst {worst:.1f} dB'))
+            for which, title in enumerate(('folded overtones', 'other tones')):
+                bad = sorted(((words, said[i][which]) for words, said in results if said[i][which][0] > -60 and said[i][which][0] > said[i][which][3] + 6), key=lambda x: -x[1][0])
+                print(f'\n{title} above -60 dB below 16 kHz, 6 dB over the loudest of {commits[0][:7]}, {commit[:7] + commit[40:]}: {len(bad)} of {len(results)} plays')
+                for (_, k, s, note, shape, resonance, cut), (db, hertz, there, before) in bad[:24]:
+                    print(f'  {STYLES[s]} {KINDS[k]} note {note} shape {shape} resonance {resonance} cutoff {cut or "own"}: {hertz:.0f} Hz {db:.1f} dB, before {there:.1f} there and {before:.1f} anywhere')
+                for kind in (2, 3):
+                    for resonance in (0, 12000, 16383):
+                        for own in (True, False):
+                            these = [f[0] for w, f in bad if w[1] == kind and w[5] == resonance and (w[6] == 0) == own]
+                            print(f'    {KINDS[kind]}, resonance {resonance}, cutoff {"own" if own else "set"}: {len(these)}' + (f', worst {max(these):.1f} dB' if these else ''))
     print('done')
 
 

@@ -24,7 +24,16 @@ static const int8_t *smk_pad_key;
 static uint32_t midi_in_q[MQ], mi_r, mi_w, midi_in_overflow, midi_rt_q[RTQ], rt_r, rt_w, fm1_ms;
 static int32_t smk_turned[8];
 static struct { uint8_t asks; } question;
-static struct { uint64_t keys; uint32_t buttons, adc_ok; uint8_t key_vel[37]; uint16_t fad_raw[4], wheel[2]; } fm1_in;
+#define BLE_LINKS 1
+#define SMO_RING 256u
+#define MBQ 64u
+struct mb_link { volatile uint32_t tw, tr; volatile uint8_t ready; };
+static struct { struct mb_link ln[BLE_LINKS]; uint8_t on; } mb;
+static struct { uint32_t w, r; uint8_t dead; } smo;
+static uint8_t trs_out, midi_usb_lost, midi_ble_lost, midi_in_source[MQ];
+static uint32_t midi_out_q[MQ], mo_w, mo_r;
+static int mel_ble_emit_to(uint32_t packet, uint32_t links) { (void)packet; (void)links; return 1; }
+static struct { uint64_t keys; uint32_t buttons, adc_ok; uint8_t key_vel[37]; uint16_t fad_raw[4], wheel[2], pedal; } fm1_in;
 static uint32_t fm1_ticks(void) { return 0; }
 static uint32_t fm1_icfg(void) { return 0; }
 static void fm1_irq_off(void) {}
@@ -99,7 +108,7 @@ static void numbers(void)
 }
 
 enum { LOST = 77 };
-typedef struct { const char *name; uint32_t from, to; } place_t;
+typedef struct { const char *name; uint32_t from, to; } spot_t;
 static void each_drum(double *loud)
 {
     for (uint32_t d = 0; d < SND_DRUMS; d++) {
@@ -126,7 +135,7 @@ static void healing(void)
 {
     static const uint32_t bits[2] = {0x7FC00000u, 0x7F000000u};
     static snd_rig_t before;
-    place_t places[] = {
+    spot_t places[] = {
         {"parts", offsetof(snd_rig_t, part), offsetof(snd_rig_t, part) + sizeof rig.part}, {"voices", offsetof(snd_rig_t, voices), offsetof(snd_rig_t, voices) + sizeof rig.voices},
         {"drums", offsetof(snd_rig_t, drums), offsetof(snd_rig_t, drums) + offsetof(snd_drums_t, loops)}, {"drive", offsetof(snd_rig_t, drive), offsetof(snd_rig_t, drive) + sizeof rig.drive},
         {"filters", offsetof(snd_rig_t, filter), offsetof(snd_rig_t, filter) + sizeof rig.filter}, {"sends", offsetof(snd_rig_t, to_reverb), offsetof(snd_rig_t, to_reverb) + sizeof rig.to_reverb},
@@ -258,7 +267,11 @@ static void folded(void)
         for (uint32_t at = 0; at < FRAMES; at += SND_BLOCK, phase += step * SND_BLOCK) {
             snd_stack_t k;
             float to[SND_BLOCK];
-            snd_stack_start(&k, SND_BLOCK, 2);
+            static float jumps[2][SND_BLOCK + 2];
+            float (*where)[SND_BLOCK + 2] = jumps;
+            memset(jumps, 0, sizeof jumps);
+            memset(&k, 0, sizeof k);
+            if (sizeof k.jump == sizeof where) memcpy(&k.jump, &where, sizeof where);
             if (wave == 2) snd_saw_synced(&k, SND_BLOCK, phase, step, 1.5f, 1.0f, 0.0f);
             else snd_saw(&k, SND_BLOCK, phase, step, 1.0f, 0.0f);
             if (wave == 1) snd_saw(&k, SND_BLOCK, phase + 0x60000000u, step, -1.0f, 0.0f);

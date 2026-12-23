@@ -43,7 +43,7 @@ int main(int count, char **given)
         snd_patch_t p = snd_sound((uint32_t)n[0], (uint32_t)n[1])->patch;
         p.width = 1;
         p.restart = 1;
-        p.detune = p.spread = p.motion = p.glide = p.contour = p.track = p.tone.noise = 0.0f;
+        p.detune = p.interval = p.spread = p.motion = p.glide = p.contour = p.track = p.tone.noise = 0.0f;
         p.attack = 0.002f;
         p.sustain = p.open_sustain = 1.0f;
         if (n[5]) p.cutoff = (float)n[5];
