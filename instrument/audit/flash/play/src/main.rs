@@ -1,4 +1,5 @@
 mod maker;
+mod buttons;
 mod stages;
 mod store;
 
@@ -462,6 +463,8 @@ fn main() {
         ("store-cut", Box::new(|r| store::store_cut(&f, &base, r))),
         ("restore", Box::new(|r| maker::restore(&f, r))),
         ("stages", Box::new(|r| stages::stages(&f, r))),
+        ("buttons", Box::new(|r| { buttons::ways_in(&f, r); buttons::left_out(&f, &base, r); })),
+        ("dead-application", Box::new(|r| buttons::dead_application(&f, r))),
         ("factory-reset", Box::new(|r| maker::factory_reset(&f, r))),
         ("wear", Box::new(|r| wear(&f, &base, r))),
         ("staging-cut", Box::new(|r| staging_cut(&f, &base, r))),

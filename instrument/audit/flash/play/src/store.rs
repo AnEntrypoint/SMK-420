@@ -29,7 +29,7 @@ fn sector(layout: u8, serial: u32, place: u8, holds: u8, part: u8, parts: u8, da
     head
 }
 
-type Kept = BTreeMap<u8, (u32, Vec<u8>)>;
+pub type Kept = BTreeMap<u8, (u32, Vec<u8>)>;
 
 fn kept(flash: &[u8]) -> Kept {
     let good: Vec<&[u8]> = flash[PLACES_AT].chunks(SECTOR).filter(|s| {
@@ -80,18 +80,24 @@ fn taken_by_ours(k: &mut Keyboard, table: u32) -> Kept {
     }).collect()
 }
 
-fn stores_a_set(k: &mut Keyboard, clicks: i32) {
+pub fn places_table(flash: &[u8]) -> Kept { kept(flash) }
+
+fn stores_a_set(k: &mut Keyboard, clicks: i32) { stores_what(k, clicks, (7, -20)); }
+
+fn stores_what(k: &mut Keyboard, clicks: i32, what: (u8, i32)) {
     k.knob(0, clicks);
     k.both(OCTAVE_DOWN, OCTAVE_UP, 1300);
-    k.knob(7, -20);
+    k.knob(what.0, what.1);
     k.tap(OCTAVE_UP);
     k.wait(2500);
 }
 
-fn stored_by_ours(f: &Files, flash: &[u8]) -> Vec<u8> {
+fn stored_by_ours(f: &Files, flash: &[u8]) -> Vec<u8> { stored(f, flash, 5, (7, -20)) }
+
+pub fn stored(f: &Files, flash: &[u8], clicks: i32, what: (u8, i32)) -> Vec<u8> {
     let mut k = Keyboard::on(&f.ours, "stores", &f.out, false, Some(flash));
     k.wait(5000);
-    stores_a_set(&mut k, 5);
+    stores_what(&mut k, clicks, what);
     k.flash()
 }
 
