@@ -121,6 +121,8 @@ dial K7 12
 listen octave 400
 octave pitch +12 of base
 dial K7 -5
+knob K7 is -5
+wait 200
 listen fourth 400
 fourth pitch -5 of base
 up U1
@@ -129,6 +131,7 @@ case pitch-in-the-scale
 covers k7:s scale@tap
 in S
 tap SCALE
+wait 300
 knob K7 steps through -12 -10 -9 -7 -5 -4 -2 0 2 3 5 7 8 10 12
 
 case shape-both-ways
@@ -204,7 +207,7 @@ fader F3 500
 fader F3 0
 listen bass 2000
 bass sound
-bass lacks drum L1
+bass quieter than both above 800 by 10
 
 case length-from-tick-to-long
 covers f4

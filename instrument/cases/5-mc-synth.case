@@ -141,6 +141,7 @@ down U13
 mc off
 wait 4000
 light BT off
+wait 1800
 screen has "BASS"
 listen own 400
 during own tap U5 200

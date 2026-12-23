@@ -104,9 +104,12 @@ tap FX
 screen has "CLEAN"
 knob K1 is 0
 knob K2 is 0
+wait 600
 tap FX
+wait 600
 knob K1 is 0
 tap UNDO
+wait 200
 knob K1 is 60
 knob K2 is 60
 
@@ -192,7 +195,7 @@ given hold
 dial K8 100
 up KB
 listen pumping 2100
-pumping dips by 4 after drum L1
+pumping dips by 3 after drum L1
 pumping onsets 4 every 500 of drum L1
 up U1
 

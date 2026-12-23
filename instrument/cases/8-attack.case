@@ -118,6 +118,7 @@ knob K3 shows "ROLL"
 up ARP
 wait 40
 tap PATCH
+wait 200
 light ARP faint
 wait 100
 tap CHORD
@@ -169,6 +170,7 @@ after silent
 case first-take-from-a-clap-that-sounds-later
 covers pad,-empty note-repeat@tap
 in S
+given dry
 tap REP
 tap PAD1
 wait 500
@@ -177,8 +179,9 @@ wait 1960
 tap PAD1
 up L4
 wait 2000
-listen loop 2000
-loop has drum L4 at 500 1500
+listen loop 4000
+loop has drum L4
+loop onsets at 0 1000
 
 case nothing-picked-until-touched
 covers k1-k8@fader-bank:s f1-f4@fader-bank

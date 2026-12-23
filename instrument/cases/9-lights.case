@@ -151,6 +151,7 @@ end
 tap EACH
 wait 440
 tap PATCH
+wait 100
 end
 down FB
 wait 100

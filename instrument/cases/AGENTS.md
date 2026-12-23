@@ -53,4 +53,4 @@ Names are those of `instrument/controls/map.h` and the words of `instrument/scre
 
 ## State
 
-2026-12-23: every row covered. The 150 cases that run without an MC-420 were played on the package built from 8dfd575: 131 right, 19 wrong. The other 32 wait for a package that links to the MC-420.
+2026-12-24: every row covered. The package built from d5ba8b6 played all cases but link-comes-while-playing, in every setup they name: 222 runs right, 19 wrong. `ready.txt` holds the cases that were right there in all their setups and were not changed afterwards; it only grows. A case that starts in S and is linked later is played by its name without a setup.

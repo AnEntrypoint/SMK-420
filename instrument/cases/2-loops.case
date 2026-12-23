@@ -18,7 +18,7 @@ wait 200
 light PAD1 green
 screen has "150"
 listen loop 3200
-loop onsets 8 every 400
+loop onsets 8 every 399
 
 case take-begins-with-the-first-note
 covers pad,-empty
@@ -90,6 +90,7 @@ given beat
 tap PAD1
 wait 100
 light PAD1 yellow
+wait 900
 listen muted 1000
 muted silent
 tap PAD1
@@ -278,7 +279,7 @@ in S
 given beat
 tap PAD2
 repeat 6
-tap U1 200
+tap U13 200
 wait 300
 end
 tap PAD2

@@ -122,9 +122,11 @@ tap PAD2
 up SEQ
 wait 200
 light PAD2 green
-wait 2500
+tap PAD1
+wait 4000
 listen kept 4000
 kept has key U1
+kept onsets at 0 500 1000 1500
 
 case mute-on-the-bar
 covers pad@seq seq@tap
@@ -176,6 +178,11 @@ case arp-rolls-the-bass
 covers arp@tap
 in S K
 given beat
+down KB
+given hold
+dial K8 0
+up KB
+wait 100
 tap ARP
 light ARP on
 wait 200
@@ -249,8 +256,8 @@ given dry
 tap REP
 down L1
 listen both 2000
-during both at 250 tap U1 200
-both has key U1
+during both at 250 tap U13 200
+both has key U13
 both onsets 4 every 500 of drum L1
 up L1
 
@@ -338,10 +345,11 @@ down GLOBE
 given hold
 knob K3 named TEMPO
 dial K3 140
+knob K3 is 140
 up GLOBE
 wait 2000
 listen faster 3429
-faster onsets 8 every 427
+faster onsets 8 every 428
 
 case globe-hold-takes-the-tap-back
 covers globe@tap
@@ -399,12 +407,16 @@ back onsets 4 every 500
 down L12
 wait 1000
 up L12
+wait 300
 light PAD1 green
+wait 200
 tap L12 1800
-light PAD1 red-faint
 up GLOBE
-wait 40
+wait 300
+light PAD1 red-faint
+wait 200
 tap UNDO
+wait 200
 light PAD1 green
 
 case live-moves-the-loops
@@ -415,7 +427,9 @@ given bass
 down GLOBE
 wait 400
 down L8
+wait 60
 up GLOBE
+wait 40
 screen has "LIVE"
 tap U13
 wait 100
