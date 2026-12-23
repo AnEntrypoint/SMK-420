@@ -117,36 +117,41 @@ static void snd_drum_block(snd_drums_t *d, uint32_t drum, float *out, uint32_t n
     int driven = r[WET] > 0.0f || wet > 0.0f, folded = r[FOLD] > 0.0f || fold > 0.0f, ringing = r[INDEX] > 0.0f || index > 0.0f;
     uint32_t metal_step[6] = {0};
     if (k->metal > 0.0f) for (uint32_t m = 0; m < 6; m++) metal_step[m] = snd_step(snd_note_turns(k->note + tune + metal_note[m]));
+    int moving = 0, coloured = r[LOW] < 1.0f || low_share < 1.0f || r[HIGH] > 0.0f || high_share > 0.0f || v->colour[1] != 0.0f;
+    for (uint32_t c = 0; c < SND_DRUM_RAMPS; c++) moving |= up[c] != 0.0f;
+    float fall_of_pitch = v->drop, strike = v->snap, body_loud = v->loud, hiss_loud = v->air, band0 = v->band[0], band1 = v->band[1];
+    float dull = v->colour[0], deep = v->colour[1], last = v->last, rest = v->rest;
+    uint32_t phase = v->phase, ring_phase = v->ring, seed = d->seed;
     for (uint32_t i = 0; i < n; i++) {
-        for (uint32_t c = 0; c < SND_DRUM_RAMPS; c++) r[c] += up[c];
-        v->drop *= drop_fall;
-        v->snap *= snap_fall;
-        v->loud *= fall;
-        float turns = r[BASE] * (1.0f + drop * v->drop + snap * v->snap);
+        if (moving) for (uint32_t c = 0; c < SND_DRUM_RAMPS; c++) r[c] += up[c];
+        fall_of_pitch *= drop_fall;
+        strike *= snap_fall;
+        body_loud *= fall;
+        float turns = r[BASE] * (1.0f + drop * fall_of_pitch + snap * strike);
         uint32_t step = (uint32_t)((turns < 0.4f ? turns : 0.4f) * 4294967296.0f);
-        float loud = v->loud < 1.0f ? v->loud : 1.0f, body = 0.0f, hiss = 0.0f;
+        float loud = body_loud < 1.0f ? body_loud : 1.0f, body = 0.0f, hiss = 0.0f;
         if (k->tone > 0.0f) {
-            float other = ringing ? snd_sine(v->ring) * loud * r[INDEX] : 0.0f;
-            body = snd_sat(r[PUSH] * snd_sine(v->phase + (uint32_t)(int32_t)snd_clamp(other, -2.1e9f, 2.1e9f))) * r[PUSH_HELD] * loud * k->tone;
-            v->phase += step;
-            v->ring += (uint32_t)((float)step * ratio);
+            float other = ringing ? snd_sine(ring_phase) * loud * r[INDEX] : 0.0f;
+            body = snd_sat(r[PUSH] * snd_sine(phase + (uint32_t)(int32_t)snd_clamp(other, -2.1e9f, 2.1e9f))) * r[PUSH_HELD] * loud * k->tone;
+            phase += step;
+            ring_phase += (uint32_t)((float)step * ratio);
         }
         if (noise > 0.0f || click > 0.0f) {
-            float raw = snd_noise(&d->seed);
+            float raw = snd_noise(&seed);
             if (metal > 0.0f) {
                 int32_t sum = 0;
                 for (uint32_t m = 0; m < 6; m++) { v->metal[m] += metal_step[m]; sum += v->metal[m] >> 31 ? -1 : 1; }
                 hiss = raw * white + (float)sum * metal * 3.0f;
             } else hiss = raw;
-            float v3 = hiss - v->band[1], v1 = a1 * v->band[0] + a2 * v3, v2 = v->band[1] + a2 * v->band[0] + a3 * v3;
-            v->band[0] = 2.0f * v1 - v->band[0];
-            v->band[1] = 2.0f * v2 - v->band[1];
+            float v3 = hiss - band1, v1 = a1 * band0 + a2 * v3, v2 = band1 + a2 * band0 + a3 * v3;
+            band0 = 2.0f * v1 - band0;
+            band1 = 2.0f * v2 - band1;
             float high = hiss - damp * v1 - v2;
-            hiss = snd_mix(v1 * damp, high, k->air_high) * noise * v->air + raw * click * v->snap * 0.5f;
+            hiss = snd_mix(v1 * damp, high, k->air_high) * noise * hiss_loud + raw * click * strike * 0.5f;
             if (v->burst_left) {
-                v->air *= burst_fall;
-                if (!--v->burst_wait) { v->burst_wait = 440; v->burst_left--; v->air = 1.0f; }
-            } else v->air *= air_fall;
+                hiss_loud *= burst_fall;
+                if (!--v->burst_wait) { v->burst_wait = 440; v->burst_left--; hiss_loud = 1.0f; }
+            } else hiss_loud *= air_fall;
         }
         float x = body + hiss;
         if (driven) {
@@ -154,15 +159,30 @@ static void snd_drum_block(snd_drums_t *d, uint32_t drum, float *out, uint32_t n
             if (folded) torn = snd_mix(torn, 0.7f * snd_sine((uint32_t)(int32_t)snd_clamp(x * r[HOT] * 429496729.6f, -2.1e9f, 2.1e9f)), r[FOLD]);
             x = snd_mix(x, torn, r[WET]);
         }
-        v->colour[0] += r[LOW] * (x - v->colour[0]);
-        x = v->colour[0];
-        v->colour[1] += r[HIGH] * (x - v->colour[1]);
-        x -= v->colour[1];
+        if (coloured) {
+            dull += r[LOW] * (x - dull);
+            x = dull;
+            deep += r[HIGH] * (x - deep);
+            x -= deep;
+        } else dull = x;
         gain += climb;
-        v->last = x * gain;
-        v->rest *= 0.978f;
-        out[i] = v->last + v->rest;
+        last = x * gain;
+        rest *= 0.978f;
+        out[i] = last + rest;
     }
+    v->drop = fall_of_pitch;
+    v->snap = strike;
+    v->loud = body_loud;
+    v->air = hiss_loud;
+    v->band[0] = band0;
+    v->band[1] = band1;
+    v->colour[0] = snd_quiet(dull);
+    v->colour[1] = snd_quiet(deep);
+    v->last = last;
+    v->rest = rest;
+    v->phase = phase;
+    v->ring = ring_phase;
+    d->seed = seed;
     v->gain = v->velocity * v->heard[SND_DRUM_LEVEL];
     v->band[0] = snd_quiet(v->band[0]);
     v->band[1] = snd_quiet(v->band[1]);
