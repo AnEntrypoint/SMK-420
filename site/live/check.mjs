@@ -65,6 +65,42 @@ for (const [name, button] of Object.entries(HELD)) for (let key = 0; key < 12; k
   if (LOW_SAYS[name].empty?.includes(key)) { must(name + ' + low key ' + key + ': says that nothing is stored', e.says_not_there() === 1, e.says_not_there()); continue; }
   must(name + ' + low key ' + key + (later ? ': marked as not there yet' : ': there'), (e.says_not_there() === 1) === later, e.says_not_there());
 }
+const first = () => { live.settle(); return live.panel(); }, today = (name, right, got) => must('the texts are still true: ' + name, right, got);
+e.start();
+live.run(1000);
+live.tap(1);
+live.run(500);
+today('a tap on FADER BANK leaves the knobs as they are', first().dials[0][0] === 'REVERB', first().dials[0]);
+live.tap(1);
+live.pad(0);
+for (let i = 0; i < 4; i++) { live.key(14 + i, 100, 200); live.run(280); }
+live.pad(0);
+live.run(2500);
+e.act(1, 0, 110);
+live.run(500);
+today('a held pad leaves the knobs as they are', first().dials[0][0] === 'REVERB', first().dials[0]);
+live.turn(0, 600);
+live.run(50);
+e.act(1, 0, 0);
+live.run(1000);
+live.press(8, 1);
+live.run(500);
+live.turn(0, 900);
+live.run(100);
+const turned = first().values[0];
+live.press(8, 0);
+live.run(1500);
+today('a knob turned while SCALE is held stays', turned > 0 && first().values[0] === turned, [turned, first().values[0]]);
+live.press(10, 1);
+live.run(500);
+e.act(2, 11, 100);
+live.run(200);
+e.act(2, 11, 0);
+live.run(100);
+today('CLEAR ALL does nothing at a short press', e.loop_state(0) !== 0, e.loop_state(0));
+e.act(2, 11, 100);
+live.run(1800);
+today('CLEAR ALL clears after 1.6 seconds', e.loop_state(0) === 0, e.loop_state(0));
 const holds = {};
 for (const button of ['', 0, 1, 6, 7, 8, 9, 10, 12, 13, 14, 15]) {
   e.start();

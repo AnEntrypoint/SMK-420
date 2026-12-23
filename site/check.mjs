@@ -1,5 +1,5 @@
 import { readFile, readdir, stat } from 'node:fs/promises';
-import { CONTROLS, MC_ROWS, DECIDED_NOT_BUILT, LOW_SAYS } from './content/controls.mjs';
+import { CONTROLS, MC_ROWS, DECIDED_NOT_BUILT, PLANNED, LEAVING, LOW_SAYS } from './content/controls.mjs';
 import { PLAIN, stateOf } from './content/faults.mjs';
 
 const [out, live] = process.argv.slice(2), here = new URL('.', import.meta.url).pathname, wrong = [];
@@ -65,7 +65,7 @@ for (const [name, given, has, hasNot] of [
   if (all.includes(STOP) && !says[0][1].includes(STOP)) no('backup check', name + ' must begin with the warning');
 }
 
-const covered = new Set([...CONTROLS.flatMap(c => c.rows.flatMap(r => r.covers ?? [])), ...MC_ROWS, ...DECIDED_NOT_BUILT]);
+const covered = new Set([...CONTROLS.flatMap(c => c.rows.flatMap(r => r.covers ?? [])), ...MC_ROWS, ...DECIDED_NOT_BUILT, ...PLANNED]);
 const HOLD = { 'knob-bank': 1, 'fader-bank': 2, patch: 3, para: 4, fx: 5, seq: 6, arp: 7, 'note-repeat': 8, scale: 9, chord: 10, globe: 11 }, NAME = { 'fader-bank': 'FADER BANK' };
 const rows = (await readFile(here + '../instrument/cases/rows.txt', 'utf8')).split('\n').map(r => r.trim()).filter(r => r && !r.startsWith('#'));
 const spread = t => { const list = []; let last = null; for (const m of t.matchAll(/([kf])(\d)|-/g)) if (m[1]) { const n = (m[1] === 'f' ? 7 : -1) + +m[2]; if (last !== null && n > last + 1 && !/k\d-k\d-k/.test(t)) for (let i = last + 1; i < n; i++) list.push(i); list.push(n); last = n; } return list; };
@@ -81,7 +81,9 @@ const answered = row => {
   return list.every(i => map[i] || facts.pages[0].map[side][i]);
 };
 for (const row of rows) if (!answered(row)) no('controls.html', 'row of the control table without a text: ' + row);
-for (const row of covered) if (!rows.includes(row)) no('controls.html', 'text for a row the control table no longer has: ' + row);
+for (const row of PLANNED) if (CONTROLS.some(c => c.rows.some(r => r.covers?.includes(row)))) no('controls.html', 'told as working and as planned: ' + row);
+for (const row of LEAVING) if (rows.includes(row)) no('controls.html', 'said to leave the control table, but it is there: ' + row);
+for (const row of covered) if (!rows.includes(row) && !LEAVING.includes(row)) no('controls.html', 'text for a row the control table no longer has: ' + row);
 
 const size = async f => (await stat(out + '/' + f)).size, LIMIT = { 'index.html': 32e3, 'controls.html': 90e3, 'style.css': 20e3, 'app.js': 24e3, 'inter-tight.woff2': 60e3, 'ready.png': 16e3, 'live.wasm': 600e3 };
 for (const [f, most] of Object.entries(LIMIT)) { if (!files.includes(f)) no(f, 'missing'); else if (await size(f) > most) no(f, await size(f) + ' bytes, at most ' + most); }

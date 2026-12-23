@@ -41,6 +41,15 @@ export const PLAIN = {
   A40: 'A phrase opened while a set loads could be mixed with the phrase of that set.',
   A41: 'Both processors take their work from one list. If one does not see in time what the other has taken, both do the same piece: a burst of noise, or a track that starts again.',
   A42: 'One late answer on USB was taken for a pulled cable. MIDI over USB would then stop for a second or more, and notes held over USB would end.',
+  A43: 'If Bluetooth stands still for some seconds while many notes are played, a held chord can go on sounding on the MC-420.',
+  A44: 'After 65,536 notes, about two hours of playing, keeping what was just played, the repeats under FX and a new phrase go wrong once, for a while.',
+  A45: 'Holding a pad while a set loads can empty its loop. Undo can then bring strange notes or a restart.',
+  A46: 'If the link to an MC-420 ends while a note still waits to be sent, that note can hang there.',
+  A47: 'A note can go on sounding when a loop plays the same note as a held key and a knob is turned from one voice to several.',
+  A48: 'Holding GLOBE and low F while a set loads leaves the loaded loops one step slower.',
+  A49: 'A loop at speed 4 that GLOBE and low F make twice as fast can be stored so, but not loaded again. The whole set is then refused.',
+  A50: 'Letting go of SEQ REC while SEQ is held is not told to the MC-420. It goes on recording.',
+  A51: 'A recording thrown away at the moment of its last note keeps one note without length.',
 };
 export function stateOf(text) {
   if (/^closed|^clock closed/.test(text)) return 'closed';
