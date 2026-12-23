@@ -83,17 +83,19 @@ def threads(name, red):
         wrong.append(f'threads, {name}')
 
 
-def pairs(name, red, file=None, old=None, new=None):
+def pairs(name, red, file=None, old=None, new=None, only=None, flags=()):
     text = file and (SOUND / file).read_text()
     if file:
         assert text.count(old) == 1, old
         (SOUND / file).write_text(text.replace(old, new))
     test = (SOUND / 'jobs_test.c').read_text()
     (SOUND / 'pairs.c').write_text((HERE / 'pairs.c').read_text().replace('TESTHEAD', test[:test.index('static void work(')]))
-    compiled(name, '-fsanitize=thread', '--param', 'tsan-instrument-func-entry-exit=0', '-c', '-o', WORK / 'pairs.o', SOUND / 'pairs.c')
+    compiled(name, *flags, '-fsanitize=thread', '--param', 'tsan-instrument-func-entry-exit=0', '-c', '-o', WORK / 'pairs.o', SOUND / 'pairs.c')
     subprocess.run(['gcc', '-o', WORK / 'pairs', WORK / 'pairs.o', '-lm'], check=True)
     d = subprocess.run([WORK / 'pairs'], text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=1500)
-    print(f'pairs, {name}: code {d.returncode}', d.stdout[:2500], sep='\n', flush=True)
+    print(f'pairs, {name}: code {d.returncode}', d.stdout if len(d.stdout) < 2500 else d.stdout[:1200] + '...\n' + d.stdout[-900:], sep='\n', flush=True)
+    if only is not None and not (f'position {1 - only}: ' in d.stdout and [int(line.split()[-3]) > 0 for line in d.stdout.splitlines() if line.endswith('byte clashes')] == [only == 0, only == 1]):
+        wrong.append(f'pairs, {name}: not only in position {only}')
     if d.returncode != int(red):
         wrong.append(f'pairs, {name}')
     if file:
@@ -103,6 +105,10 @@ def pairs(name, red, file=None, old=None, new=None):
 pairs('as written', False)
 pairs('one bench for both cores', True, 'rig.h', 'snd_bench_t *b = &r->bench[core];', 'snd_bench_t *b = &r->bench[0];')
 pairs('one group buffer for both cores', True, 'drums.h', 'float *to = d->group[core][g];', 'float *to = d->group[0][g];')
+pairs('the effects read page 1 always', True, 'rig.h', 'snd_rig_effects_of(r, &r->page[~r->front & 1u]); }', 'snd_rig_effects_of(r, &r->page[1]); }', only=1)
+pairs('no block is closed', 4, flags=('-DUNCLOSED',))
+if (SOUND / 'shapes.h').exists():
+    pairs('a piece moves the gains of the volume effects', True, 'rig.h', '    float *mid = b->heap[split][0], *side = b->heap[split][1];\n', '    float *mid = b->heap[split][0], *side = b->heap[split][1];\n    for (uint32_t l = 0; l < SND_SHAPED; l++) snd_rig_shape_step(r, l, 700.0f, 3840.0f, 1.4f);\n')
 if sys.argv[3:] == ['bytes']:
     print('unexpected:', wrong or 'nothing')
     sys.exit(bool(wrong))
