@@ -7,11 +7,13 @@ work=$3
 share=$4
 shift 4
 cases=$here/../../cases
-rm -rf "$work/copy" && mkdir -p "$work/copy" || exit 2
-git -C "$emulator" archive HEAD | tar -x -C "$work/copy" || exit 2
-python3 "$here/dead.py" "$work/copy" || exit 2
-CARGO_TARGET_DIR=$work/target cargo build --release --locked -j "${JOBS:-6}" -q -p smk37-live --manifest-path "$work/copy/Cargo.toml" || exit 2
-tool=$work/target/release/smk37
+tool=${TOOL:-$work/target/release/smk37}
+if [ -z "${TOOL:-}" ]; then
+    rm -rf "$work/copy" && mkdir -p "$work/copy" || exit 2
+    git -C "$emulator" archive HEAD | tar -x -C "$work/copy" || exit 2
+    python3 "$here/dead.py" "$work/copy" || exit 2
+    CARGO_TARGET_DIR=$work/target cargo build --release --locked -j "${JOBS:-3}" -q -p smk37-live --manifest-path "$work/copy/Cargo.toml" || exit 2
+fi
 result=0
 for dead in "$@"; do
     said=$work/$dead.txt

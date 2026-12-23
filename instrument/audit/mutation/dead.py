@@ -14,7 +14,7 @@ def put(old, new, times=1):
 assert text.count('self.k.act(') > 8 and text.count('self.k.send(') > 2
 text = text.replace('self.k.act(', 'self.act(').replace('self.k.send(', 'self.send(')
 put('    problems: Vec<Problem>,\n}\n\nstruct NotHere', '    problems: Vec<Problem>,\n    skew: u64,\n    dead: String,\n    frozen: bool,\n    stale: HashMap<u32, u8>,\n}\n\nstruct NotHere')
-put('lights: vec![], problems: vec![] })', 'lights: vec![], problems: vec![], skew: 0, dead: String::new(), frozen: false, stale: HashMap::new() })')
+put('problems: vec![] })', 'problems: vec![], skew: 0, dead: String::new(), frozen: false, stale: HashMap::new() })')
 put('fn now(&self) -> u64 { self.k.microseconds() / 1000 }', '''fn now(&self) -> u64 { (self.k.microseconds() + self.skew) / 1000 }
     fn act(&mut self, a: Action) { if self.dead != "deaf" { self.k.act(a); } }
     fn send(&mut self, b: &[u8]) { if self.dead != "deaf" { self.k.send(b); } }
