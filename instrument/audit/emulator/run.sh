@@ -3,7 +3,7 @@ set -uo pipefail
 out=$1
 planted=$2
 shift 2
-bins=$(cd "$(dirname "$0")" && pwd)/target/release
+bins=${BINS:-$(cd "$(dirname "$0")" && pwd)/target/release}
 mkdir -p "$out/audit"
 for name in "$@"; do
     { code=0
