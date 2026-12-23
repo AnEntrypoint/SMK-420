@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 import concurrent.futures
+import os
 import pathlib
 import subprocess
 import sys
@@ -16,12 +17,14 @@ HITS = 64
 EDGES = 1000 * 2 ** ((np.arange(-14, 14) - 0.5) / 3)
 SIZE = 65536
 MORE = 3
+JOBS = int(os.environ.get('JOBS', 1))
 WINDOW = sum(c * np.cos(2 * np.pi * k * np.arange(SIZE) / SIZE) for k, c in enumerate((0.35875, -0.48829, 0.14128, -0.01168)))
 
 WORST = [(2, 1, 81, 8192, 11468, 11500), (2, 1, 84, 8192, 11468, 11500), (2, 1, 81, 16383, 11468, 10300), (2, 0, 81, 16383, 11468, 10300), (2, 3, 81, 16383, 11468, 10300),
          (2, 0, 84, 16383, 11468, 10300), (2, 1, 84, 16383, 11468, 10300), (2, 3, 84, 16383, 11468, 10300), (2, 2, 90, 16383, 11468, 10300), (2, 2, 90, 8192, 4914, 11900),
          (2, 1, 87, 8192, 4914, 11900), (2, 0, 87, 16383, 4914, 10700), (2, 1, 87, 16383, 4914, 10700), (2, 3, 87, 16383, 4914, 10700), (2, 3, 90, 16383, 11468, 10300),
-         (2, 0, 90, 16383, 11468, 10300), (2, 1, 90, 16383, 11468, 10300), (2, 2, 87, 8192, 11468, 11500), (2, 2, 84, 16383, 11468, 10300), (2, 2, 81, 16383, 11468, 10300)]
+         (2, 0, 90, 16383, 11468, 10300), (2, 1, 90, 16383, 11468, 10300), (2, 2, 87, 8192, 11468, 11500), (2, 2, 84, 16383, 11468, 10300), (2, 2, 81, 16383, 11468, 10300),
+         (3, 1, 90, 8192, 11468, 10800), (3, 3, 90, 8192, 11468, 10800), (3, 3, 90, 16383, 11468, 9000), (3, 1, 75, 8192, 11468, 10800), (3, 0, 84, 8192, 11468, 10800)]
 
 
 def build(work, commit):
@@ -116,7 +119,7 @@ def main(work, commits, tones=False):
     groups = [(f'drums at velocity {v}', [(name, ('drum', k, d, HITS, v), 2048) for k, d, name in drums]) for v in (30, 70, 100, 127)]
     groups.append(('drums within half a second after another kit', [(name, ('fresh', k, d, HITS, 100), 2048) for k, d, name in drums]))
     groups.append(('sounds', [(f'{STYLES[s]} {KINDS[k]} note {note}', ('sound', k, s, note, HITS), 1024) for k in range(4) for s in range(6) for note in ((28, 36, 48) if k == 0 else (55, 67, 79))]))
-    with concurrent.futures.ThreadPoolExecutor(4) as pool:
+    with concurrent.futures.ThreadPoolExecutor(JOBS) as pool:
         for title, chosen in [] if tones else groups:
             results = list(pool.map(lambda j: compare(*j, programs), chosen))
             for i, commit in enumerate(names[1:]):
@@ -149,7 +152,7 @@ def main(work, commits, tones=False):
 def short(work, before, after):
     programs = [build(pathlib.Path(work), commit) for commit in (before, after)]
     bad = 0
-    with concurrent.futures.ThreadPoolExecutor(4) as pool:
+    with concurrent.futures.ThreadPoolExecutor(JOBS) as pool:
         for (k, s, note, shape, resonance), cut, (old, new) in pool.map(lambda c: folded(c[:5], programs, programs[1], c[5]), WORST):
             wrong = new[0] > max(-60, old[0] + MORE)
             bad += wrong

@@ -42,7 +42,7 @@ rows = [[x.replace('\\n', '\n') for x in line.split('|', 3)] for line in (root /
 maybe = [row for row in rows if row[0].startswith('?')]
 rows = [row for row in rows if row not in maybe] + [[row[0][1:], *row[1:]] for row in maybe if row[2] in (root / 'instrument' / row[1]).read_text()]
 missing = {row[0][1:] for row in maybe} - {row[0] for row in rows}
-with concurrent.futures.ThreadPoolExecutor(4) as pool:
+with concurrent.futures.ThreadPoolExecutor(int(os.environ.get('JOBS', 1))) as pool:
     tests = sorted({row[0] for row in rows})
     before = dict(zip(tests, pool.map(fails, tests)))
     after = list(pool.map(lambda row: fails(*row), rows))

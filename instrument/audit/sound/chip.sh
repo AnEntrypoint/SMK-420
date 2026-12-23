@@ -22,7 +22,7 @@ grep -q snd_rig_heard "$work/source/rig.h" || pages=-DFULL_RATE
 grep -q "page\[2\]" "$work/source/rig.h" || pages=-DONE_PAGE
 
 export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$out/target}
-cargo build -j "${JOBS:-6}" --release -q --manifest-path "$here/chip/Cargo.toml"
+cargo build -j "${JOBS:-1}" --release -q --manifest-path "$here/chip/Cargo.toml"
 gcc -std=gnu11 -O2 -w -ffp-contract=off -DHOST $pages -I "$work/source" -o "$work/scene" "$here/scene.c"
 build() {
     "$tools/pi32v2/bin/clang" -target pi32v2 -mcpu=r3 -mfprev1 -ffp-contract=off "$2" $pages -fno-builtin -w -I "$work/$3" -c "$here/scene.c" -o "$work/$1.o"
