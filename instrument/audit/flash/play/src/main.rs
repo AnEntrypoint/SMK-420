@@ -1,8 +1,10 @@
+mod maker;
+
 use fm1_core::Bus;
 use fm1_soc::reality::Reality;
 use fm1_soc::spiflash::FlashTimes;
 use smk37::keyboard::*;
-use smk37::update::*;
+use smk37::update::guard;
 use smk37::Report;
 
 const DOWNLOAD: &[u8] = b"usb_update_mode";
@@ -170,7 +172,8 @@ fn slow_erase(f: &Files, base: &[u8], sector_us: u64, page_us: u64, seconds: u64
 }
 
 fn refused(f: &Files, r: &mut Report) {
-    let flash = with_calibration(&f.ours, true);
+    let mut flash = maker::layout(&f.ours, &maker::home(f));
+    for b in &mut flash[0x3F00..0x3F20] { *b ^= 0x5A; }
     let mut w = Watch::on(f, &f.ours, Some(&flash));
     w.wait(5000);
     w.k.confirms = true;
@@ -274,8 +277,10 @@ fn staging_cut(f: &Files, base: &[u8], r: &mut Report) {
 }
 
 fn install_cut(f: &Files, r: &mut Report) {
-    let before = with_calibration(&f.stock, false);
-    let (flash, staged) = match stage(&f.stock, "V016", &before, &f.ours, r) { Ok(done) => done, Err(_) => { r.expect("V016 stages ours", false); return; } };
+    let mut k = Keyboard::on(&f.stock, "V016", &f.out, false, Some(&maker::home(f)));
+    k.wait(5000);
+    let staged = match k.serve_update(&stream(&f.ours), 60) { Ok(at) if at > 0 => at, other => { r.expect(&format!("V016 stages ours: {other:x?}"), false); return; } };
+    let flash = k.flash();
     println!("  staged at {staged:x}");
     let mut k = Keyboard::loader(&f.loader, &flash, "loader");
     guard(&mut k);
@@ -361,7 +366,7 @@ fn driver(name: &str, k: &mut Keyboard, folder: &str, low: u32, high: u32, r: &m
     }
     for at in 0..0x100000u32 { if at & 0xFFF != 0 && at % 7 < 2 && !returns_early(k, erase, stack, [at, from, 0, 0]) { crooked += 1; } }
     println!("  {name}: the linked erase takes {:x?}", ranges(&erased, 0x1000));
-    let inside = |at: u32, n: u32| at >= low && at < high && n <= high - at && !(at < 0xC2000 && at + n > 0xC0000);
+    let inside = |at: u32, n: u32| at >= low && at < high && n <= high - at && !(at < 0xEB000 && at + n > 0xC0000);
     r.expect(&format!("D1 D2 D3 {name}: of 1048576 sector addresses the linked erase takes {} and no protected one, and {crooked} crooked ones", erased.len()), !erased.is_empty() && erased.iter().all(|&at| inside(at, 0x1000)) && crooked == 0);
     let (mut taken, mut wrong, mut tried) = (0u32, vec![], 0u32);
     let mut one = |k: &mut Keyboard, at: u32, n: u32| {
@@ -380,9 +385,9 @@ fn driver(name: &str, k: &mut Keyboard, folder: &str, low: u32, high: u32, r: &m
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let read = |p: String| std::fs::read(&p).unwrap_or_else(|e| panic!("{p}: {e}"));
-    let f = Files { ours: read(format!("{}/package.fwsc", a[1])), loader: read(format!("{}/loader.bin", a[1])), stock: read(a[2].clone()), out: format!("{}/pictures", a[1]), symbols: a[1].clone() };
+    let f = Files { ours: read(format!("{}/package.fwsc", a[1])), loader: std::fs::read(format!("{}/loader.bin", a[1])).unwrap_or_default(), stock: read(a[2].clone()), out: format!("{}/pictures", a[1]), symbols: a[1].clone() };
     let only = a.get(3).cloned().unwrap_or_default();
-    let base = with_calibration(&f.ours, false);
+    let base = maker::layout(&f.ours, &maker::home(&f));
     let parts: Vec<(&str, Box<dyn Fn(&mut Report) + Sync>)> = vec![
         ("alone", Box::new(|r| alone(&f, &base, r))),
         ("alone-download", Box::new(|r| alone_download(&f, &base, r))),
@@ -393,10 +398,17 @@ fn main() {
         ("dead-chip", Box::new(|r| { let (restarts, downloads) = slow_erase(&f, &base, 600_000_000, 600, 60, r); println!("  a chip that never gets ready: {restarts} restarts, {downloads} times in download mode in 60 s"); })),
         ("refused", Box::new(|r| refused(&f, r))),
         ("noise", Box::new(|r| noise(&f, &base, r))),
+        ("ours-leaves", Box::new(|r| maker::ours_leaves_it(&f, r))),
+        ("data-of-others", Box::new(|r| maker::data_of_others(&f, r))),
+        ("there-and-back", Box::new(|r| maker::there_and_back(&f, r))),
+        ("signs", Box::new(|r| maker::signs_of_life(&f, r))),
+        ("way-back", Box::new(|r| maker::way_back(&f, r))),
+        ("mapping", Box::new(|r| maker::damaged_mapping(&f, r))),
+        ("factory-reset", Box::new(|r| maker::factory_reset(&f, r))),
         ("wear", Box::new(|r| wear(&f, &base, r))),
         ("staging-cut", Box::new(|r| staging_cut(&f, &base, r))),
         ("install-cut", Box::new(|r| install_cut(&f, r))),
-        ("driver-application", Box::new(|r| { let mut k = Keyboard::on(&f.ours, "driver", &f.out, false, Some(&base)); k.wait(3000); driver("application", &mut k, &f.symbols, 0x9D000, 0xF4000, r) })),
+        ("driver-application", Box::new(|r| { let mut k = Keyboard::on(&f.ours, "driver", &f.out, false, Some(&base)); k.wait(3000); driver("application", &mut k, &f.symbols, 0xBB000, 0xF4000, r) })),
         ("driver-loader", Box::new(|r| { let mut k = Keyboard::loader(&f.loader, &base, "driver"); k.wait(1500); driver("loader", &mut k, &format!("{}/loader", a[1]), 0x4000, 0xC0000, r) })),
     ];
     let mut failed = 0;

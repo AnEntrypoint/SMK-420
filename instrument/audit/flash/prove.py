@@ -15,8 +15,8 @@ static int fl_prog_ram(uint32_t off, const uint8_t *src, uint32_t n, uint32_t *t
 }
 """
 PROOFS = {
-    "the driver erases": dict(low=0x9D000, high=0xF4000, parts=[("driver", DRIVER)], call="uint32_t took; (void)fl_erase4k_ram(any_word(), &took);"),
-    "the driver programs": dict(low=0x9D000, high=0xF4000, parts=[("driver", DRIVER)], call="uint32_t took; static uint8_t from[256]; (void)fl_prog_ram(any_word(), from, any_word(), &took);"),
+    "the driver erases": dict(low=0xBB000, high=0xF4000, parts=[("driver", DRIVER)], call="uint32_t took; (void)fl_erase4k_ram(any_word(), &took);"),
+    "the driver programs": dict(low=0xBB000, high=0xF4000, parts=[("driver", DRIVER)], call="uint32_t took; static uint8_t from[256]; (void)fl_prog_ram(any_word(), from, any_word(), &took);"),
     "the update erases": dict(low=0xBB000, high=0xC0000, parts=[("driver", DRIVER + ["fl_erase4k"]), ("smk", ["ota_inside", "ota_erase"])], call="(void)ota_erase(any_word());"),
     "the update programs": dict(low=0xBB000, high=0xC0000, stub=1, parts=[("driver", ["fl_write"]), ("smk", ["ota_inside", "ota_prog"])], call="static uint8_t from[0x5000]; (void)ota_prog(any_word(), from, any_word());"),
     "the loader erases": dict(low=0x4000, high=0xC0000, loader=1, parts=[("driver", DRIVER), ("loader", ["ldr_erase"])], call="(void)ldr_erase(any_word());"),
@@ -69,7 +69,7 @@ def prove(name, texts):
 
 def main():
     texts = {k: (root / v).read_text() for k, v in PLACES.items()}
-    jobs, wrong = [], 0
+    jobs, wrong, unproven = [], 0, set()
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
         for name in PROOFS:
             jobs.append((name, None, pool.submit(prove, name, texts)))
@@ -86,8 +86,11 @@ def main():
         for name, line, job in jobs:
             verdict, why = job.result()
             good = verdict == "holds" if line is None else verdict in ("fails", "refused by a static assertion")
+            if line is None and not good:
+                unproven.add(name)
+            counts = line is None or name not in unproven
             wrong += not good
-            print("ok  " if good else "FAIL", name, "|", verdict, "|", line or "as it is", "|", why, flush=True)
+            print("not counted, the source itself fails:" if not counts else "ok  " if good else "FAIL", name, "|", verdict, "|", line or "as it is", "|", why, flush=True)
     sys.exit(bool(wrong))
 
 

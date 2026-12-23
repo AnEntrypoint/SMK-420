@@ -19,7 +19,7 @@ static void allowed(uint32_t at)
     at &= 0xFFFFFu;
     assert(at >= WINDOW_LOW && at < WINDOW_HIGH);
     assert(at >= 0x4000u);
-    assert(at < 0xC0000u || at >= 0xC2000u);
+    assert(at < 0xC0000u || at >= 0xEB000u);
     assert(at < 0xF4000u);
 }
 static int fl_enter(fl_saved_t *s)

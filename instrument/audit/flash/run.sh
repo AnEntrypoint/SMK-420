@@ -16,13 +16,13 @@ cp "$root/build/loader/loader.bin" "$out/loader.bin"
 reach=0
 python3 "$here/reach.py" "$linked" > "$out/reach.txt" || reach=1
 cat "$out/reach.txt"
-curl -fsSL --retry 3 -o "$out/stock-016.fwsc" https://raw.githubusercontent.com/djStrombo/SMK-dee/5f80fcefe4c58ade53e73285eda30f4cacdf9af1/web/firmware/SMK-37_Elite_016.fwsc
+[ -s "$out/stock-016.fwsc" ] || curl -fsSL --retry 3 -o "$out/stock-016.fwsc" https://raw.githubusercontent.com/djStrombo/SMK-dee/5f80fcefe4c58ade53e73285eda30f4cacdf9af1/web/firmware/SMK-37_Elite_016.fwsc
 echo "b2ee38abfef3ae922e4eecdb8a551e14345300ae6f270265feacd33b6ef99cb6  $out/stock-016.fwsc" | sha256sum -c -
 cargo build --release -q --manifest-path "$here/play/Cargo.toml"
 case $kind in
-    now) groups="alone,alone-download,pressed,gesture failed-starts,slow-erase,dead-chip,refused,wear noise,driver-application,driver-loader staging-cut install-cut" ;;
-    before) groups="alone,alone-download failed-starts,slow-erase,refused" ;;
-    broken) groups="driver-application,driver-loader" ;;
+    now) groups="alone,alone-download,pressed,gesture failed-starts,slow-erase,dead-chip,refused,wear,ours-leaves,signs,mapping noise,driver-application,driver-loader staging-cut install-cut data-of-others there-and-back,way-back" ;;
+    before) groups="alone,alone-download,way-back failed-starts,slow-erase,refused" ;;
+    broken) groups="driver-application,driver-loader ours-leaves" ;;
 esac
 running=()
 for group in $groups; do
