@@ -24,12 +24,15 @@
 #define SMO_SECTION                 /* (melodee.c: the ring in .pool, zeroed at boot; RAM is full) */
 #endif
 #define SMO_RING 256u
+#define SMO_CLOCKS 8u
 #define SMO_TIMEOUT 30u           /* ticks (3 ms; a byte takes 0.32 ms) */
 #define SMO_DEAD 4u               /* bytes timed out in a row: the UART is not there */
 
 static uint8_t trs_out = 1;       /* the menu's TRS MIDI OUT (ui.c TRS_OUT_OFF; main.c smo_sync) */
 static struct {
     uint8_t ring[SMO_RING];
+    uint8_t clock[SMO_CLOCKS];
+    volatile uint32_t cw, cr;
     volatile uint32_t w, r;       /* w: the producer's, r: the tick's */
     uint32_t wait;                /* ticks since the byte in flight started (0: none in flight) */
     uint32_t lost;                /* bytes timed out in a row */
@@ -85,6 +88,15 @@ static int smo_send(uint32_t pkt, uint32_t keep)       /* producer: one packet, 
 static void smo_put(uint32_t pkt)
 {
     uint32_t cin = pkt & 15u;
+    if (cin == 15u) {
+        uint8_t b[3];
+        if (!trs_out || smo.dead || !smo_bytes(pkt, b)) return;
+        if (smo.cw - smo.cr >= SMO_CLOCKS) { smo.drops++; return; }
+        smo.clock[smo.cw % SMO_CLOCKS] = b[0];
+        SMO_PUBLISH();
+        smo.cw++;
+        return;
+    }
     if (smo_send(pkt, SMO_END * smo.owed) &&
         (cin == 9u || (cin == 11u && ((pkt >> 16) & 255u) == 64u && pkt >> 24 >= 64u)))
         smo.live |= (uint16_t)(1u << ((pkt >> 8) & 15u));
@@ -115,12 +127,19 @@ static void smo_tick(void)                             /* the TIMER5 tick: at mo
             if (++smo.lost >= SMO_DEAD) {
                 smo.dead = 1;                          /* no UART: quiet until set again (smo_on) */
                 smo.r = smo.w;
+                smo.cr = smo.cw;
             }
         } else {
             smo.lost = 0;
             smo.sent++;
         }
         smo.wait = 0;
+    }
+    if (!smo.dead && smo.cr != smo.cw && (smo.r == smo.w || smo.ring[smo.r % SMO_RING] & 0x80u)) {
+        SMO_TX_PUT(smo.clock[smo.cr % SMO_CLOCKS]);
+        smo.cr++;
+        smo.wait = 1;
+        return;
     }
     if (smo.dead || smo.r == smo.w)
         return;

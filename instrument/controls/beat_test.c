@@ -188,6 +188,49 @@ static void the_players(void)
     }
 }
 
+static uint32_t strokes;
+static void count_strikes(void *self, uint32_t tick, uint32_t note, uint32_t velocity) { (void)self; (void)tick; (void)note; strokes += velocity != 0; }
+static void full_swing_loses_nothing(void)
+{
+    for (uint32_t rate = 1; rate < ARP_RATES; rate++) {
+        arp_t a;
+        arp_start(&a, 0);
+        a.on = 1; a.rate = (uint8_t)rate; a.swing = 120;
+        arp_press(&a, 60, 100);
+        strokes = 0;
+        for (uint32_t t = 0; t < 40 * 3840; t += 3) arp_run(&a, 0, t, t + 3, count_strikes, 0);
+        EXPECT("every ARP note is struck", strokes == 40u * 3840u / ARP_TICKS[rate]);
+    }
+    for (uint32_t rate = 1; rate < REPEAT_RATES; rate++) {
+        repeat_t r = {.on = 1, .rate = (uint8_t)rate, .swing = 120};
+        repeat_press(&r, 0, 100);
+        strokes = 0;
+        for (uint32_t t = 0; t < 40 * 3840; t += 3) repeat_run(&r, 0, t, t + 3, count_strikes, 0);
+        EXPECT("every REPEAT stroke is struck", strokes == 40u * 3840u / REPEAT_TICKS[rate]);
+    }
+}
+
+static void a_clock_for_months(void)
+{
+    out_t o;
+    beat_t b;
+    beat_start(&b);
+    out_start(&o, byte_out, 0, beat_now(&b));
+    uint32_t at = beat_now(&b);
+    for (uint32_t i = 0; i < 9000; i++) {
+        out_run(&o, at, at + 7);
+        at += 1000000;
+    }
+    b.step = 0;
+    for (uint32_t i = 0; i < 200000; i++) { b.at += (uint64_t)48000 << 32; beat_run(&b, 1); }
+    EXPECT("the bar stays where it was", (beat_now(&b) - b.bar) % BAR_TICKS == 0);
+    out_start(&o, byte_out, 0, 0u - 4000u);
+    last_pulse = 0u - 4000u - PULSE_TICKS;
+    uneven = 0;
+    for (uint32_t t = 0u - 4000u; t != 4000u; t += 5u) out_run(&o, t, t + 5u);
+    EXPECT("the clock runs over evenly", uneven == 0);
+}
+
 int main(void)
 {
     divides();
@@ -196,6 +239,8 @@ int main(void)
     the_ko_starts_with_the_first_loop();
     notes_end_where_they_began();
     the_players();
+    full_swing_loses_nothing();
+    a_clock_for_months();
     printf("beat, out, route and players: %u of %u checks failed\n", bad, checks);
     return bad != 0;
 }

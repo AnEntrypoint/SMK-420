@@ -8,7 +8,7 @@ enum { BEAT_TICKS = 960, BAR_TICKS = 4 * BEAT_TICKS, BPM_LOWEST = 40000, BPM_HIG
 
 typedef struct {
     uint64_t at, step, plain;
-    uint32_t bpm, far_bpm;
+    uint32_t bpm, far_bpm, bar;
     int64_t slewed;
     int32_t late[LATE_COUNT], steer;
     uint8_t lates, late_at, follows;
@@ -29,7 +29,7 @@ static void beat_tempo(beat_t *b, uint32_t bpm)
     beat_speed(b);
 }
 
-static void beat_start(beat_t *b) { *b = (beat_t){.at = (uint64_t)BAR_TICKS << 32}; beat_tempo(b, 120000); }
+static void beat_start(beat_t *b) { *b = (beat_t){.at = (uint64_t)BAR_TICKS << 32, .bar = BAR_TICKS}; beat_tempo(b, 120000); }
 static uint32_t beat_now(const beat_t *b) { return (uint32_t)(b->at >> 32); }
 
 static int32_t beat_apart(int32_t ticks)
@@ -41,6 +41,7 @@ static int32_t beat_apart(int32_t ticks)
 static uint32_t beat_run(beat_t *b, uint32_t frames)
 {
     b->at += b->step * frames;
+    if ((int32_t)(beat_now(b) - b->bar) >= 1 << 20) b->bar += (beat_now(b) - b->bar) / BAR_TICKS * BAR_TICKS;
     if (b->follows) b->slewed += (int64_t)(b->step - b->plain) * frames;
     return beat_now(b);
 }
@@ -51,7 +52,7 @@ static void beat_heard(beat_t *b, uint32_t bpm, uint32_t beat_1024, int may_jump
     if (!b->follows || bpm != b->far_bpm) { b->lates = b->late_at = 0; b->slewed = 0; }
     b->follows = 1;
     b->far_bpm = b->bpm = bpm;
-    int32_t late = beat_apart((int32_t)(beat_now(b) % BAR_TICKS) - (int32_t)(beat_1024 % 4096u * 15u / 16u));
+    int32_t late = beat_apart((int32_t)(beat_now(b) - b->bar) % BAR_TICKS - (int32_t)(beat_1024 % 4096u * 15u / 16u));
     if (may_jump && !b->lates) {
         b->at -= (uint64_t)(int64_t)late << 32;
         late = 0;

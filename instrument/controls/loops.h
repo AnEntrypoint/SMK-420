@@ -7,7 +7,8 @@
 enum {
     TICKS_A_BEAT = 960, TICKS_A_STEP = TICKS_A_BEAT / 4, SHORTEST = TICKS_A_BEAT / 4, LONGEST = 64 * TICKS_A_BEAT, EARLIEST = TICKS_A_STEP / 2, LATEST = TICKS_A_STEP,
     LOOP_COUNT = 16, NOTE_COUNT = 2048, CHAIN_COUNT = 56, BACK_COUNT = 32, SOUNDING_COUNT = 48,
-    NO_NOTE = 0xFFFF, NO_CHAIN = 0xFF, NO_PAD = 0xFF, OPEN = 0xFFFF, NATURAL = 0xFF, LENGTH_ONE = 256, DRUM_PART = 4
+    NO_NOTE = 0xFFFF, NO_CHAIN = 0xFF, NO_PAD = 0xFF, OPEN = 0xFFFF, NATURAL = 0xFF, LENGTH_ONE = 256, DRUM_PART = 4,
+    TOP_STEP = 64 * TICKS_A_BEAT, TOP_FAR = 1 << 30, POSITION_FAR = 1 << 28
 };
 enum { LOOP_EMPTY, LOOP_WAITING, LOOP_RECORDING, LOOP_PLAYING, LOOP_MUTED };
 
@@ -319,6 +320,7 @@ static void loops_erase(loops_t *l, uint32_t pad, uint32_t now)
 
 static void loops_clear(loops_t *l, uint32_t now)
 {
+    loops_overdub_end(l, now);
     loops_throw(l, now);
     l->step++;
     for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) if (loop_full(&l->loop[pad])) { back_keep(l, pad, 0); loop_empty(l, pad, now); }
@@ -454,8 +456,22 @@ static void loop_run(loops_t *l, uint32_t pad, uint32_t from, uint32_t to)
     }
 }
 
+static void loops_nearer(loops_t *l, uint32_t now)
+{
+    if ((int32_t)(now - l->top) >= TOP_FAR) l->top += (now - l->top) / TOP_STEP * TOP_STEP;
+    for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) {
+        loop_t *p = &l->loop[pad];
+        if (!loop_full(p) || (int32_t)(now - p->origin) <= 0) continue;
+        uint32_t at = loop_position(p, now), period = loop_period(p);
+        if (at < POSITION_FAR) continue;
+        p->origin += loop_ticks(p, (at / period - 1u) * period);
+        l->cursor[pad].ready = 0;
+    }
+}
+
 static void loops_run(loops_t *l, uint32_t from, uint32_t to)
 {
+    loops_nearer(l, from);
     loop_offs(l, to);
     if (l->take != NO_PAD && l->loop[l->take].state == LOOP_RECORDING && to - l->loop[l->take].origin >= LONGEST) loops_finish(l, l->loop[l->take].origin + LONGEST, 0);
     if (l->stopped) return;

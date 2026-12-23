@@ -56,8 +56,8 @@ SECTIONS
         KEEP(*(.cpu1_stacks))
         _cpu1_stacks_hi = .; _resource_start = .;
     } > POOL
-    _cpu1_ustack_top = _cpu1_stacks_lo + 3072;
-    _cpu1_sstack_top = _cpu1_stacks_lo + 4096;
+    _cpu1_ustack_top = _cpu1_stacks_lo + 7168;
+    _cpu1_sstack_top = _cpu1_stacks_lo + 8192;
     _resource_end = ORIGIN(POOL) + LENGTH(POOL);
     _guard_code_end = _resource_end;   /* synth modules run in the arena: the PC window reaches its end (hal/fm1_guard.h) */
     _resource_minimum = 29K;

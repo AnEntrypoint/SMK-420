@@ -43,6 +43,7 @@ static void out_stop(out_t *o, uint32_t now)
 
 static void out_run(out_t *o, uint32_t from, uint32_t to)
 {
+    if (!o->starts && (int32_t)(from - o->top) >= 1 << 20) o->top += (from - o->top) / PULSE_TICKS * PULSE_TICKS;
     if (o->starts && (int32_t)(o->start_at - from) < 0) o->start_at = o->top = from;
     uint32_t past = (from - o->top) % PULSE_TICKS;
     if ((int32_t)(from - o->top) < 0) past = (PULSE_TICKS - (o->top - from) % PULSE_TICKS) % PULSE_TICKS;

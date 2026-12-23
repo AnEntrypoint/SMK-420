@@ -91,7 +91,7 @@ static void instrument_events(void)
         mi_r = mi_w;
         midi_in_overflow = 0;
     }
-    static uint32_t buttons_were;
+    static uint32_t buttons_were, unheard;
     uint32_t ie = fm1_icfg();
     fm1_irq_off();
     uint64_t keys = fm1_in.keys;
@@ -99,11 +99,13 @@ static void instrument_events(void)
     int32_t turned[CONTROL_KNOBS];
     for (uint32_t e = 0; e < CONTROL_KNOBS; e++) { turned[e] = smk_turned[e]; smk_turned[e] = 0; }
     fm1_icfg_set(ie);
-    for (uint32_t moved = question.asks ? 0u : buttons ^ buttons_were; moved; moved &= moved - 1u) {
+    if (question.asks) unheard |= buttons & ~buttons_were;
+    for (uint32_t moved = (buttons ^ buttons_were) & ~(unheard & (buttons | buttons_were)); moved; moved &= moved - 1u) {
         uint32_t b = (uint32_t)__builtin_ctz(moved);
         instrument_button(&instrument, b, (int)(buttons >> b & 1u));
-        buttons_were ^= 1u << b;
     }
+    unheard &= buttons;
+    buttons_were = buttons;
     for (uint32_t e = 0; e < CONTROL_KNOBS; e++) instrument_turn(&instrument, e, turned[e]);
     for (int32_t pad; (pad = smk_pad_take()) >= 0;) instrument_pad(&instrument, (uint32_t)pad >> 8, (uint32_t)pad & 127u);
     for (uint64_t moved = keys ^ keys_were; moved; moved &= moved - 1u) {

@@ -554,14 +554,14 @@ def check(img, syms, dis, rt):
         for name in ("fm1_core1_main", "audio_worker_loop"):
             if not 0x01C00000 <= sym(name) < sym("_dsp_end"):
                 errors.append(f"{name} must remain in internal RAM for flash-safe idle")
-        if sym("_cpu1_stacks_hi") - sym("_cpu1_stacks_lo") != 4096:
+        if sym("_cpu1_stacks_hi") - sym("_cpu1_stacks_lo") != 8192:
             errors.append("CPU1 requires a private 4 KiB stack bank")
         # Idle may call only the job's register-held callback; a compiler
         # outlined XIP helper would break flash writes after completion.
         body = dis.split("\naudio_worker_loop:", 1)[-1].split("\n\n", 1)[0]
         if re.search(r"\bcall -?\d+", body):
             errors.append("CPU1 polling loop contains a direct call; helpers must be inlined")
-        notes.append("CPU1: RAM polling loop, private 4 KiB stacks, bounded startup/join")
+        notes.append("CPU1: RAM polling loop, private 8 KiB stacks, bounded startup/join")
     errors += boot_audio.check_decoder(syms, dis, APP_XIP, sym("_app_xip_end"))
     if os.environ.get("MELODEE_SIZE") == "0":
         errors.append("reduced stack layout requires the optimized LLVM stack audit (MELODEE_SIZE=1)")
@@ -579,7 +579,7 @@ def check(img, syms, dis, rt):
             errors.append(f"stack audit: {error}")
     bss = sym("_bss_end") - 0x01C08000
     pool = sym("_pool_end") - sym("_pool_start")
-    notes.append(f"image {len(img)} B; RAM .data+.bss {bss} B of 98304; pool {pool} B of {sym("_resource_end") - sym("_pool_start")}")
+    notes.append(f"image {len(img)} B; RAM .data+.bss {bss} B of 98304; pool {pool} B of {sym('_resource_end') - sym('_pool_start')}")
     arena = sym("_resource_end") - sym("_resource_start")
     if arena:
         minimum = sym("_resource_minimum")
@@ -610,7 +610,7 @@ def check(img, syms, dis, rt):
         cache_audio = 28672 - ui_reserve
         notes.append(f"cache RAM: optional 28672 B after boot self-test; UI {ui_reserve} B, audio {cache_audio} B; maximum audio resources {arena + tails + cache_audio} B")
     if sym("_resource_end") - sym("_pool_start") - pool < 8192:                     # keep >= 8 KiB of the pool spare
-        errors.append(f"pool headroom {sym("_resource_end") - sym("_pool_start") - pool} B < 8192 B")
+        errors.append(f"pool headroom {sym('_resource_end') - sym('_pool_start') - pool} B < 8192 B")
     return errors, notes
 
 
@@ -742,7 +742,7 @@ def main():
         raise SystemExit("build: checks failed")
     tail = (OUT / "melodee-tail.bin").read_bytes() if BOARD == "smk37" else b""
     pkg = fm1pkg_make.ufw(fm1pkg_make.flash_image(img, fm1pkg_make.KEY, tail=tail), ota, PRODUCT,
-                          (OUT / "melodee-res.bin").read_bytes())
+                          region if len(region := (OUT / "melodee-res.bin").read_bytes()) > 32 else None)
     (OUT / name).write_bytes(pkg)
     (OUT / "ATTRIBUTION.txt").unlink(missing_ok=True)
     print(f"app      {OUT / 'melodee.bin'}  {len(img)} B")

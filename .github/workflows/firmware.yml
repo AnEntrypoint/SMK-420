@@ -2,7 +2,7 @@ name: firmware
 on:
   push:
     branches: [main]
-    paths: ['firmware/**', 'tools/**', 'assets/**', 'build.sh', 'instrument/ci/**', 'instrument/emu/**', '.github/workflows/firmware.yml']
+    paths: ['firmware/**', 'tools/**', 'assets/**', 'build.sh', 'instrument/ci/**', 'instrument/emu/**', 'instrument/sound/**', 'instrument/controls/**', 'instrument/screen/**', '.github/workflows/firmware.yml']
   workflow_dispatch:
     inputs:
       half: {description: frames a block, type: choice, options: ['32', '64', '128'], default: '32'}

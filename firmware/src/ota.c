@@ -317,10 +317,11 @@ static int ota_ufw(uint8_t *hdr, uint32_t *fl_off, uint32_t *fl_len, uint32_t *o
 #define OTA_E_USR (-17)
 #define OTA_E_MAKERS (-18)
 #define OTA_E_KEPT (-19)
-#define OTA_KEPT_COUNT 3u
+#define OTA_E_UNREAD (-20)
+#define OTA_KEPT_COUNT 4u
 static uint32_t ota_kept(void)
 {
-    static const uint32_t SECTOR[OTA_KEPT_COUNT] = {0xC1000u, 0xEA000u, 0xFF000u};
+    static const uint32_t SECTOR[OTA_KEPT_COUNT] = {0xC1000u, 0xC2000u, 0xEA000u, 0xFF000u};
     uint32_t sum = 0;
     uint8_t bytes[128];
     for (uint32_t s = 0; s < OTA_KEPT_COUNT; s++)
@@ -474,7 +475,11 @@ static int ota_session(void)
 #endif
     rc = ota_stage();
 #if BOARD_SMK37
-    if (!rc && (!kept || ota_kept() != kept)) rc = OTA_E_KEPT;
+    if (!rc && !kept) rc = OTA_E_UNREAD;
+    if (!rc) {
+        uint32_t now = ota_kept();
+        if (now != kept) rc = now ? OTA_E_KEPT : OTA_E_UNREAD;
+    }
 #endif
     if (rc) {
         if (ota_staging)

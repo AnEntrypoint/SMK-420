@@ -232,8 +232,59 @@ static void a_random_player(void)
     EXPECT("nothing hangs after hours", !hanging());
 }
 
+static uint32_t lap_heard(uint32_t ticks)
+{
+    uint32_t sum = 0, from = now;
+    heards = 0;
+    run(ticks);
+    for (uint32_t i = 0; i < heards; i++) sum += (heard[i].tick - from + 1u) * (heard[i].note + 131u * heard[i].part + (heard[i].velocity ? 7u : 0u));
+    return sum;
+}
+
+static void months(void)
+{
+    static const int8_t SPEEDS[] = {0, 2, -2};
+    for (uint32_t s = 0; s < 3; s++) {
+        fresh();
+        take(0, 4 * TICKS_A_BEAT, 6);
+        loops_finish(&l, now, 0);
+        loop_t t = loop_wanted(&l, 0);
+        t.speed = SPEEDS[s];
+        loop_change(&l, 0, t);
+        uint32_t whole = 64 * TICKS_A_BEAT, wraps = 0;
+        run(whole);
+        uint32_t first = lap_heard(whole), again = lap_heard(whole);
+        EXPECT("the laps are alike", first && first == again);
+        for (uint32_t i = 0; i < 80; i++) {
+            uint32_t was = now;
+            now += 2048u * whole;
+            wraps += now < was;
+            loop_quiet(&l, NO_PAD, now);
+            run(whole);
+        }
+        EXPECT("the clock ran over twice", wraps == 2);
+        EXPECT("months later still the same", lap_heard(whole) == first);
+    }
+}
+
+static void clear_while_overdubbing(void)
+{
+    fresh();
+    take(3, 4 * TICKS_A_BEAT, 4);
+    loops_finish(&l, now, 0);
+    loops_overdub(&l, 3);
+    loops_note(&l, 1, 60, 100, now);
+    run(200);
+    loops_clear(&l, now);
+    EXPECT("cleared", l.loop[3].state == LOOP_EMPTY);
+    loops_undo(&l, NO_PAD, now);
+    EXPECT("one undo brings it back with what was added", l.loop[3].state == LOOP_PLAYING && l.chain[l.loop[3].chain].count == 5);
+}
+
 int main(void)
 {
+    months();
+    clear_while_overdubbing();
     the_first_take_makes_the_tempo();
     later_takes_take_the_nearest_length();
     undo_brings_everything_back();
