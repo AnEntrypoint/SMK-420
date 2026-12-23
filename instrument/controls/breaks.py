@@ -1,8 +1,9 @@
-import pathlib, subprocess, sys, tempfile
+import concurrent.futures, pathlib, subprocess, sys, tempfile
 
 here = pathlib.Path(sys.argv[1])
-missed = 0
-for line in (here / "breaks.txt").read_text().splitlines():
+
+
+def caught(line):
     source, test, old, new = (part.replace("\\n", "\n") for part in line.split("|", 3))
     with tempfile.TemporaryDirectory() as folder:
         for f in here.glob("*.[ch]"):
@@ -10,16 +11,19 @@ for line in (here / "breaks.txt").read_text().splitlines():
         broken = pathlib.Path(folder) / source
         text = broken.read_text()
         if text.count(old) != 1:
-            print("NOT ONE PLACE:", source, old)
-            missed += 1
-            continue
+            return "NOT ONE PLACE", source, old
         broken.write_text(text.replace(old, new))
         binary = folder + "/run"
         subprocess.run(["gcc", "-std=gnu11", "-O2", "-w", "-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-o", binary, folder + "/" + test], check=True)
         try:
-            caught = subprocess.run([binary], capture_output=True, timeout=600).returncode != 0
+            code = subprocess.run([binary], capture_output=True, timeout=240).returncode
         except subprocess.TimeoutExpired:
-            caught = True
-    print("caught" if caught else "NOT CAUGHT", source, repr(old[:70]))
-    missed += not caught
-sys.exit(missed > 0)
+            return "caught, never ended", source, old
+    return "caught" if code else "NOT CAUGHT", source, old
+
+
+with concurrent.futures.ThreadPoolExecutor(4) as pool:
+    results = list(pool.map(caught, (here / "breaks.txt").read_text().splitlines()))
+for verdict, source, old in results:
+    print(verdict, source, repr(old[:70]))
+sys.exit(any(not verdict.startswith("caught") for verdict, _, _ in results))
