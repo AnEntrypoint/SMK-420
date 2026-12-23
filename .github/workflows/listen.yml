@@ -8,7 +8,7 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
-concurrency: {group: listen, cancel-in-progress: true}
+concurrency: {group: listen, cancel-in-progress: false}
 permissions: {contents: read, actions: read}
 jobs:
   listen:
