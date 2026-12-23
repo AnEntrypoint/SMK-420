@@ -45,7 +45,7 @@ Read = found by reading the source; run = reproduced by a machine.
 | H1 | a wait without end: `fl_cache_idle`, SFC busy, radio, USB | watchdog of 8 s, if it was armed; `fm1_wdt_arm` tells whether it was and `smk.c` ignores the answer | none |
 | H2 | stack too small on either core or in nested interrupts | `stack_budget.py` in the build; hardware limits for core 0 only | not shown |
 | H3 | memory the decoder of the start uses overlaps something | asserts in `app.ld` and `smk.c` | not shown |
-| H4 | Once the loop player is joined to the firmware: if the sound interrupt changes loops while the main loop draws, `scr_strip_loop` walks a note chain that is being unlinked. It can draw rubbish or never end. Today `smk.c` does not contain the loop player | nothing; the screen tests run on one thread | none |
+| H4 | Once the loop player is joined to the firmware: the sound interrupt may change loops while the main loop draws. Today `smk.c` does not contain the loop player | since c6b819d every walk over notes in the screen is bounded, so it cannot hang there (read). `screen_loops` in `live.h` still reads `l->take` again after checking it: if a take ends in between, it can index loop 255, and for a waiting take also write there. A wrong outline stays possible until one context owns the loops | none |
 | **Time** | | | |
 | T1 | drift or jitter of clock and loops, wrap of a 32-bit time | `beat_test` | two breaks; wrap none |
 | T2 | the real clock is 44,117.65 Hz, not 44,100: 0.04 %, 0.7 cent and 1.4 s an hour if a tempo counts samples | the test clock of `instrument.c` counts 24,000,000 / 544 since 330c326; tuning and the clock of the loop player are not checked | none |
