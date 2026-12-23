@@ -1,4 +1,5 @@
 pub mod keyboard;
+pub mod update;
 
 #[derive(Default)]
 pub struct Report { pub failed: u32 }
