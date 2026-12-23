@@ -130,6 +130,7 @@ static void in_range(void)
     }
     for (uint32_t k = l->free; k != NO_NOTE; k = l->note[k].next) MUST("the free notes end", ++spare <= NOTE_COUNT);
     MUST("no note is lost", spare + notes == NOTE_COUNT && l->notes_used == notes);
+    for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) if (loop_full(&l->loop[pad])) for (uint32_t k = l->chain[l->loop[pad].chain].head; k != NO_NOTE; k = l->note[k].next) MUST("a note lies inside its loop", l->note[k].at < l->loop[pad].content);
     uint32_t used = 0, taken = 0;
     for (uint32_t c = 0; c < LINE_CHUNKS; c++) taken += l && in.lines.taken[c];
     for (uint32_t n = 0; n < LINE_COUNT; n++) {
@@ -211,7 +212,7 @@ static void say_loop(uint32_t pad, uint32_t *budget)
     uint32_t at = 0, a = 0, b = 0, c = 0, d = 0;
     for (uint32_t n = 0; n < count; n++) {
         if (n < 24u) { a = next(); b = next_two(); c = next(); d = next(); }
-        uint32_t later = a <= 252u && at + a >= content ? 0u : a, length = LEGAL ? 1u + b % LONGEST : b, part = d % 6u, note = part == DRUM_PART ? c % KIT_DRUMS : c & 127u, velocity = 1u + (c + d) % 127u;
+        uint32_t later = (LEGAL || a <= 252u) && at + a >= content ? 0u : a, length = LEGAL ? 1u + b % LONGEST : b, part = d % 6u, note = part == DRUM_PART ? c % KIT_DRUMS : c & 127u, velocity = 1u + (c + d) % 127u;
         if (!LEGAL && a > 252u) later = a == 253u ? 0u - next_two() : next_two() << (a & 1u) * 16u;
         if (!LEGAL && d > 253u) { part = next(); note = next(); velocity = next(); }
         at += later;

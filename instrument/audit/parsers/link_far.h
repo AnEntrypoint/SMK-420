@@ -55,6 +55,8 @@ static void far_reads(uint32_t port, uint32_t packet)
     }
     MUST("nothing inside a frame", !framed);
     MUST("a whole message", kind == first >> 4 && first >= 0x80u && first < 0xF0u && one < 128u && two < 128u);
+    if (getenv("LINK_TALKS") && (kind == 9u || kind == 8u)) fprintf(stderr, "%u ms port %u channel %u note %u %s\n", ms, port, channel, one, kind == 9u && two ? "on" : "off");
+    if (PAST_LOST && in.link.port != port) return;
     if (kind == 9u || kind == 8u) far_holds[port][channel][one] = kind == 9u && two;
 }
 
@@ -108,6 +110,7 @@ static void turn(uint32_t blocks)
     instrument_run(&in, ms, blocks * SND_BLOCK);
     for (uint32_t p = 0; p < LINK_PORTS; p++) heard += (uint8_t)(in.link_in[p].r - before[p]);
     if (heard > most_frames) most_frames = heard;
+    if (getenv("LINK_TALKS") && was != in.link.port) fprintf(stderr, "%u ms link was %u, is %u\n", ms, was, in.link.port);
     MUST("a block reads no more than the queues hold", heard <= MOST_A_BLOCK);
     MUST("a link that is there has a port that is up", !in.far.there || (in.link.port < LINK_PORTS && up >> in.link.port & 1u));
     MUST("a link that says nothing for three seconds is gone", !in.far.there || in.ms - in.far.heard_ms < FAR_SILENCE_MS);
