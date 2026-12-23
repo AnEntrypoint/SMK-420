@@ -1,8 +1,11 @@
 #[path = "../../../cases/hear.rs"]
 mod hear;
+#[path = "../../../cases/partner.rs"]
+mod partner;
 
 use fm1_core::Bus;
 use fm1_soc::{smk, Action};
+use partner::{Partner, StandIn, LINK};
 use hear::{at_places, cents, every, Sound, RATE};
 use smk37::keyboard::*;
 use std::collections::HashMap;
@@ -17,15 +20,11 @@ const BUTTONS: [(&str, u8); 18] = [
     ("KB", KNOB_BANK), ("FB", FADER_BANK), ("UNDO", BACK), ("OUT", OUT), ("OCT-", OCTAVE_DOWN), ("OCT+", OCTAVE_UP), ("ARP", ARP), ("REP", NOTE_REPEAT),
     ("SCALE", SCALE), ("CHORD", CHORD), ("GLOBE", GLOBE), ("BT", BT), ("PATCH", PATCH), ("PARA", PARA), ("FX", FX), ("SEQ", SEQ), ("PLAY", PLAY), ("REC", REC),
 ];
-const LINK: [u8; 5] = [0xF0, 0x7D, 0x4D, 0x34, 1];
 
 #[derive(Clone)]
 struct Case { name: String, setups: Vec<String>, cold: bool, strict: bool, lines: Vec<String> }
 
 struct Known { shown: u32, jack: Option<u32>, drums: Vec<Sound>, base: f32 }
-
-#[derive(Default, Clone)]
-struct Peer { on: bool, frames: u8, to_ko: bool, beats: Option<f32>, since: u64, told: u64, asked: bool, top: u64, states: [u8; 20] }
 
 struct Look { at: u64, pads: [u32; 16], lamps: Vec<f32> }
 
@@ -38,7 +37,7 @@ struct Player<'a> {
     jack: Vec<u8>,
     starts: Vec<u64>,
     began: HashMap<String, u64>,
-    peer: Peer,
+    partner: Box<dyn Partner>,
     heard: Vec<Vec<u8>>,
     looks: Vec<Look>,
     recordings: HashMap<String, Vec<Sound>>,
@@ -50,7 +49,6 @@ struct Player<'a> {
     problems: Vec<String>,
 }
 
-fn seven(v: u32) -> [u8; 2] { [(v & 127) as u8, (v >> 7 & 127) as u8] }
 fn number(w: &str) -> f32 { w.parse().unwrap_or(f32::NAN) }
 
 fn blocks(text: &str) -> Vec<Vec<String>> {
@@ -94,7 +92,7 @@ fn dial_index(name: &str) -> usize { name[1..].parse::<usize>().unwrap() - 1 + i
 
 impl<'a> Player<'a> {
     fn new(known: &'a Known, package: &'a [u8], flash: &[u8], pictures: &'a str, strict: bool, label: &str) -> Player<'a> {
-        Player { k: Keyboard::on(package, label, pictures, strict, Some(flash)), known, package, pictures, strict, jack: vec![], starts: vec![], began: HashMap::new(), peer: Peer::default(), heard: vec![],
+        Player { k: Keyboard::on(package, label, pictures, strict, Some(flash)), known, package, pictures, strict, jack: vec![], starts: vec![], began: HashMap::new(), partner: Box::new(StandIn::default()), heard: vec![],
             looks: vec![], recordings: HashMap::new(), pressed: HashMap::new(), presses: 0, late: 0, dials: vec![], lights: vec![], problems: vec![] }
     }
     fn now(&self) -> u64 { self.k.microseconds() / 1000 }
@@ -128,9 +126,9 @@ impl<'a> Player<'a> {
                 for i in 0..8 { self.k.m.soc.write8(ring + 264 + i, 0); }
             }
             for h in std::mem::take(&mut self.k.heard) {
-                if h.bytes.starts_with(&LINK) { self.answer(&h.bytes); } else { self.heard.push(h.bytes); }
+                if h.bytes.starts_with(&LINK) { self.partner.hear(&mut self.k, &h.bytes); } else { self.heard.push(h.bytes); }
             }
-            self.tell(at);
+            self.partner.step(&mut self.k, at);
             if at % 10 == 0 {
                                 let lamps = if at % 40 == 0 { self.k.m.soc.periph.smk.led_take().to_vec() } else { self.looks.last().map(|l| l.lamps.clone()).unwrap_or(vec![0.0; 19]) };
                 self.looks.push(Look { at, pads: self.k.pads(), lamps });
@@ -139,45 +137,6 @@ impl<'a> Player<'a> {
             }
         }
     }
-    fn link(&mut self, kind: u8, body: &[u8]) {
-        let frame = [&LINK[..], &[kind], body, &[0xF7]].concat();
-        self.k.send(&frame);
-        self.peer.frames = (self.peer.frames + (kind != 1) as u8) & 127;
-    }
-    fn answer(&mut self, frame: &[u8]) {
-        if !self.peer.on || frame[5] != 0x41 || frame.len() < 11 { return; }
-        self.peer.asked = frame[9] & 8 != 0;
-        let ours = frame[7] == 21 && frame[8] == 1;
-        if !ours { self.peer.frames = 0; }
-        let count = self.peer.frames;
-        self.link(1, &[0, 21, 1, count, 0]);
-        if !ours { self.states(); self.time(); }
-    }
-    fn states(&mut self) {
-        let body: Vec<u8> = self.peer.states.chunks(2).map(|two| two[0] | two[1] << 3).collect();
-        self.link(0x1C, &body);
-    }
-    fn loop_is(&mut self, at: usize, state: u8) {
-        self.peer.states[at] = state;
-        self.states();
-        if state == 0 { return; }
-        let length = seven(if state > 2 { 256 } else { 0 });
-        self.link(0x11, &[at as u8, state, 100, length[0], length[1], 0, 0]);
-    }
-    fn time(&mut self) {
-        let bpm = seven((self.peer.beats.unwrap_or(120.0) * 10.0) as u32);
-        let flags = 1 | (self.peer.beats.is_some() as u8) << 3 | (self.peer.to_ko as u8) << 4;
-        self.link(0x10, &[flags, bpm[0], bpm[1], 16, 0, 0, 0]);
-    }
-    fn tell(&mut self, at: u64) {
-        let Some(bpm) = self.peer.beats.filter(|_| self.peer.on && self.peer.asked && at >= self.peer.told + 503) else { return };
-        self.peer.told = at;
-        let beat = ((at - self.peer.since) as f64 * bpm as f64 / 60000.0 * 1024.0) as u32 & 0x1FFFF;
-        let tempo = (bpm * 1000.0) as u32;
-        let three = |v: u32| [(v & 127) as u8, (v >> 7 & 127) as u8, (v >> 14 & 127) as u8];
-        self.link(0x17, &[three(tempo), three(beat)].concat());
-    }
-
     fn touch(&mut self, what: &str, down: bool, strength: f32) {
         self.presses += (down && !what.starts_with(['L', 'U']) || down && what == "UNDO") as usize;
         if let Some((_, id)) = BUTTONS.iter().find(|b| b.0 == what) {
@@ -374,7 +333,7 @@ impl<'a> Player<'a> {
                 (starts.iter().any(|s| kicks.iter().any(|k| (s - k).abs() <= 15.0)), format!("starts at {starts:.0?}, kick at {kicks:.0?}"))
             }
             ("jack", "starts") if w.get(2).map_or(false, |x| x == "at") => {
-                let away: Vec<i64> = self.starts.iter().map(|s| *s as i64 - self.peer.top as i64).collect();
+                let away: Vec<i64> = self.starts.iter().map(|s| *s as i64 - self.partner.top() as i64).collect();
                 (away.iter().any(|a| a.abs() <= 15), format!("starts {away:?} ms from the top"))
             }
             ("jack", "starts") if w.len() > 2 => (self.starts.len() == one(2) as usize, format!("{} starts", self.starts.len())),
@@ -405,39 +364,8 @@ impl<'a> Player<'a> {
         }
     }
     fn mc(&mut self, line: &str, w: &[String]) {
-        match w[1].as_str() {
-            "on" => { self.peer.on = true; self.peer.frames = 0; self.pass(1500); }
-            "off" => self.peer.on = false,
-            "clocks-the-ko" => { self.peer.to_ko = true; self.time(); self.pass(50); }
-            "beats" => { self.peer.beats = Some(number(&w[2])); self.peer.since = self.now(); self.time(); }
-            "loop" => {
-                let pad = number(&w[2]) as usize - 1;
-                if w[3] == "closes" {
-                    let ms = number(&w[5]) as u64;
-                    let away = seven((ms as f32 * self.peer.beats.unwrap_or(120.0) / 60000.0 * 64.0).round() as u32);
-                    self.loop_is(pad, 2);
-                    self.link(0x1F, &[1, pad as u8, away[0], away[1]]);
-                    self.peer.top = self.now() + ms;
-                    self.pass(ms);
-                }
-                self.loop_is(pad, match w[3].as_str() { "records" => 1, "plays" | "closes" => 3, "mutes" => 4, _ => 0 });
-                self.pass(100);
-            }
-            "sends" => {
-                let kind = u8::from_str_radix(&w[2], 16).unwrap();
-                let body: Vec<u8> = w[3..].iter().flat_map(|x| if x.starts_with('"') { x.trim_matches('"').bytes().collect() } else { vec![number(x) as u8] }).collect();
-                self.link(kind, &body);
-                self.pass(100);
-            }
-            "says" => {
-                let gone = number(&w[3]) as usize;
-                let mut body = vec![0u8; 4 + 5];
-                body[4 + gone / 7] |= 1 << (gone % 7);
-                self.link(0x1B, &body);
-                self.pass(100);
-            }
-            _ => self.wrong(line, "the runner does not know this line".into()),
-        }
+        let at = self.now();
+        match self.partner.line(&mut self.k, at, w) { Ok(ms) => self.pass(ms), Err(why) => self.wrong(line, why) }
     }
 
     fn knob(&mut self, line: &str, w: &[String]) {
@@ -511,8 +439,9 @@ impl<'a> Player<'a> {
 
     fn play(&mut self, case: &Case, setup: &str) {
         for line in &case.lines { if let Some(rest) = line.strip_prefix("preset ") { let w = words(rest); self.k.act(Action::Adc { ch: smk::ANALOG_FADER0 + number(&w[1][1..]) as u8 - 1, value: number(&w[2]) as u16 }); } }
-        self.peer.on = matches!(setup, "M" | "A");
-        if !case.cold { self.pass(START + if self.peer.on { 1500 } else { 0 }); }
+        let linked = matches!(setup, "M" | "A");
+        if linked { self.partner.join(); }
+        if !case.cold { self.pass(START + if linked { 1500 } else { 0 }); }
         let mut writes = 0;
         let mut at = 0;
         self.late = self.k.starved();
@@ -556,7 +485,7 @@ impl<'a> Player<'a> {
                     let flash = self.k.flash();
                     self.k = Keyboard::on(self.package, "again", self.pictures, self.strict, Some(&flash));
                     writes = 0;
-                    self.peer.frames = 0;
+                    self.partner.keyboard_restarts();
                     self.looks.clear();
                     self.dials.clear();
                     self.pass(START);

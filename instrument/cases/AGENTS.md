@@ -42,8 +42,9 @@ runner takes the bytes and moves r itself, so the last step, UART to jack, is no
 the number of a firmware run, plays that run's package on four machines without building it: `cases` = `all` or parts of names; `dry` = 1 plays a firmware
 without `shown`, to test the runner. In a firmware run only the cases of `ready.txt` are played.
 Without `shown` in the firmware it only says that it waits. `ready.txt`, one name a line, lists the cases that must pass; only those can fail the run.
-`hear.rs` judges the recordings and has its own tests. The MC-420 in these runs is a small stand-in over USB: it answers HELLO, tells
-states, loops, time and, when asked, the beat. The real control code is tested against the keyboard in mc-420's own workflow.
+`hear.rs` judges the recordings and has its own tests. `partner.rs` is the MC-420 a case plays with: every `mc` line is a call on its trait
+`Partner`. `StandIn` answers HELLO over USB and tells states, loops, time and, when asked, the beat. A real MC-420 behind the same trait checks
+such a line instead of telling it.
 
 ## Writing one
 

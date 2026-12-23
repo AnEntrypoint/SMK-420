@@ -58,7 +58,8 @@ case mutes-are-calm
 covers pad,-playing-/-muted pad@seq
 in M
 given own-loop
-wait 400
+listen on 2000
+on onsets 4 every 500 of drum L1
 down SEQ
 wait 400
 tap PAD1
