@@ -36,7 +36,9 @@ runner takes the bytes and moves r itself, so the last step, UART to jack, is no
 
 ## Playing them
 
-`instrument/emu/src/bin/cases.rs` plays every case in every setup and says what was right; `CASES=word` plays those with that word in the name.
+`instrument/emu/src/bin/cases.rs` plays every case in every setup and says what was right. The `cases` workflow, started by hand with
+the number of a firmware run, plays that run's package on four machines without building it: `cases` = `all` or parts of names; `dry` = 1 plays a firmware
+without `shown`, to test the runner. In a firmware run only the cases of `ready.txt` are played.
 Without `shown` in the firmware it only says that it waits. `ready.txt`, one name a line, lists the cases that must pass; only those can fail the run.
 `hear.rs` judges the recordings and has its own tests. The MC-420 in these runs is a small stand-in over USB: it answers HELLO, colours pads, tells
 loops and time. The real control code is tested against the keyboard in mc-420's own workflow.

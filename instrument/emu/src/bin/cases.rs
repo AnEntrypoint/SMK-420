@@ -584,12 +584,17 @@ fn main() {
         let setups = b[2].split(' ').skip(1).filter(|s| *s != "cold" && *s != "strict").map(String::from).collect();
         cases.push(Case { name: b[0][5..].into(), setups, cold: b[2].contains(" cold"), strict: b[2].contains(" strict"), lines: spread(&b[3..], &given) });
     }
-    let Some(shown) = symbol(&symbols, "shown") else {
+    let set = |name: &str| std::env::var(name).unwrap_or_default();
+    let dry = if set("DRY").is_empty() { None } else { symbol(&symbols, "smo") };
+    let Some(shown) = symbol(&symbols, "shown").or(dry) else {
         println!("  waiting: the firmware has no \"shown\" yet; {} cases read, none played", cases.len());
         return;
     };
+    let began = std::time::Instant::now();
     let must: Vec<String> = std::fs::read_to_string(format!("{folder}/ready.txt")).unwrap_or_default().lines().map(String::from).collect();
-    let only = std::env::var("CASES").unwrap_or_default();
+    let only = set("CASES");
+    let wanted = |name: &String| if only.is_empty() { must.contains(name) } else { only == "all" || only.split(',').any(|part| name.contains(part)) };
+    let share: Vec<usize> = set("SHARE").split('/').filter_map(|n| n.parse().ok()).collect();
     let package = std::fs::read(&a[1]).expect("package");
     let bundle = std::fs::read(format!("{}/modules.bin", a[3])).expect("modules");
     let flash = with_modules(&package, &bundle, &a[2]);
@@ -602,16 +607,20 @@ fn main() {
     let base = p.recordings["bass"][0].part(80.0, 450.0).pitch().unwrap_or(32.7);
     let known = Known { drums: p.recordings["drum"].clone(), base, ..blank };
     println!("  lowest bass note {base:.1} Hz");
-    let runs: Vec<(&Case, &String)> = cases.iter().filter(|c| c.name.contains(&only)).flat_map(|c| c.setups.iter().map(move |s| (c, s))).collect();
+    let runs: Vec<(&Case, &String)> = cases.iter().filter(|c| wanted(&c.name)).flat_map(|c| c.setups.iter().map(move |s| (c, s)))
+        .enumerate().filter(|(i, _)| share.len() < 2 || i % share[1] == share[0]).map(|(_, run)| run).collect();
+    if runs.is_empty() { println!("  no case is named in ready.txt or CASES"); return; }
     let (next, results) = (AtomicUsize::new(0), Mutex::new(vec![]));
     std::thread::scope(|scope| for _ in 0..std::thread::available_parallelism().map_or(2, |n| n.get()) {
         scope.spawn(|| while let Some((case, setup)) = runs.get(next.fetch_add(1, Ordering::Relaxed)) {
+            let began = std::time::Instant::now();
             let played = std::panic::catch_unwind(|| {
                 let mut p = Player::new(&known, &package, &flash, &a[2], case.strict, &format!("{}-{setup}", case.name));
                 p.play(case, setup);
                 if !p.problems.is_empty() { p.k.picture("end"); }
                 p.problems
             }).unwrap_or_else(|why| vec![format!("stopped: {}", why.downcast_ref::<String>().cloned().unwrap_or_default())]);
+            println!("  .. {} [{setup}] {} wrong, {:.0} s", case.name, played.len(), began.elapsed().as_secs_f64());
             results.lock().unwrap().push((case.name.clone(), setup.to_string(), played));
         });
     });
@@ -623,6 +632,7 @@ fn main() {
         for p in problems { println!("         {p}"); }
         broken += (!problems.is_empty() && must.contains(name)) as usize;
     }
+    println!("  {:.0} s for all", began.elapsed().as_secs_f64());
     println!("  {} of {} played right; {} of {} that must", results.iter().filter(|r| r.2.is_empty()).count(), results.len(), broken, must.len());
     std::process::exit((broken > 0) as i32);
 }

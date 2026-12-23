@@ -4,8 +4,12 @@ on:
     branches: [main]
     paths: ['instrument/cases/**', '.github/workflows/cases.yml']
   workflow_dispatch:
-concurrency: {group: cases, cancel-in-progress: true}
-permissions: {contents: read}
+    inputs:
+      run: {description: 'number of a firmware run whose package is played'}
+      cases: {description: 'all, or parts of names with commas', default: all}
+      dry: {description: '1: play without the screen contract', default: ''}
+concurrency: {group: 'cases-${{ github.ref }}', cancel-in-progress: true}
+permissions: {contents: read, actions: read}
 jobs:
   read:
     runs-on: ubuntu-24.04
@@ -22,3 +26,26 @@ jobs:
             instrument/emu/target
           key: emu-${{ hashFiles('instrument/emu/Cargo.toml') }}
       - run: cargo check --manifest-path instrument/emu/Cargo.toml --bin cases
+  play:
+    if: inputs.run
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: {share: [0, 1, 2, 3]}
+    env: {GH_TOKEN: '${{ github.token }}', CASES: '${{ inputs.cases }}', DRY: '${{ inputs.dry }}', SHARE: '${{ matrix.share }}/4', RUN: '${{ inputs.run }}'}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            ~/.cargo/git
+            ~/.cargo/registry
+            instrument/emu/target
+          key: emu-${{ hashFiles('instrument/emu/Cargo.toml') }}
+      - run: gh run download "$RUN" -n firmware -D "$RUNNER_TEMP/firmware" && find "$RUNNER_TEMP/firmware" -type f
+      - run: cargo build --release --manifest-path instrument/emu/Cargo.toml --bin cases
+      - run: |
+          out=$(dirname "$(find "$RUNNER_TEMP/firmware" -name package.fwsc)")
+          mkdir -p "$RUNNER_TEMP/pictures"
+          instrument/emu/target/release/cases "$out/package.fwsc" "$RUNNER_TEMP/pictures" "$out"
