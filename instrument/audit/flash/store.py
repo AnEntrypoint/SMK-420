@@ -2,17 +2,16 @@ import concurrent.futures, os, pathlib, re, shutil, subprocess, sys, tempfile
 from prove import body, number, root, here
 
 PLACES = {"places": "instrument/controls/places.h", "store": "instrument/controls/store.h", "smk": "firmware/src/smk.c", "sound": "firmware/src/instrument.c", "driver": "firmware/hal/fm1_flash.h", "map": "firmware/hal/fm1_flash_map.h"}
-PAGES_DONE = "    if (!w->failed && w->at % PAGE_BYTES) writer_page(w);\n"
-HEADS_DONE = "    uint32_t serial = p->newest + 1u;\n    places_find(p, f);\n"
-TAKEN_ASIDE = "    static uint8_t aside[PLACE_SECTORS][SECTOR_BYTES];\n    for (uint32_t n = 0; n < parts; n++) { f->read(f->self, sector_at(w->sector[n]), aside[n], SECTOR_BYTES); f->erase(f->self, sector_at(w->sector[n])); }\n"
-PUT_BACK = "    for (uint32_t n = 0; n < parts; n++) f->write(f->self, sector_at(w->sector[n]) + SECTOR_HEAD, aside[n] + SECTOR_HEAD, SECTOR_ROOM);\n"
-HEADS_FIRST = [("places", PAGES_DONE, PAGES_DONE + TAKEN_ASIDE), ("places", HEADS_DONE, PUT_BACK + HEADS_DONE)]
+LAST_PAGE = "    if (w->at % PAGE_BYTES) writer_page(w);\n    if (w->failed) return;\n"
+SEALED = "    w->head.part++;\n    w->at = 0;\n"
+HEADS_FIRST = [("places", LAST_PAGE, ""), ("places", SEALED, "    if (w->at % PAGE_BYTES) writer_page(w);\n" + SEALED)]
 NO_DATA_CHECK = [("places", "return check == h->check;", "return 1;")]
 NO_HEAD_CHECK = [("places", " || h->head_check != check_of(0, h, sizeof *h - 4u)", "")]
 BREAKS = [
-    ("heads before the pages, and the data not checked", "S1", HEADS_FIRST + NO_DATA_CHECK),
-    ("heads before the pages", "other net", HEADS_FIRST),
-    ("the data not checked", "other net", NO_DATA_CHECK),
+    ("the first page before the last one, and the data not checked", "S1", HEADS_FIRST + NO_DATA_CHECK),
+    ("the first page before the last one", "other net", HEADS_FIRST),
+    ("the data not checked", "S1", NO_DATA_CHECK),
+    ("the data not checked, seen by the pairing", "S2", NO_DATA_CHECK),
     ("the head not checked", "S2", NO_HEAD_CHECK),
     ("store_may always 1", "S7", [("smk", "static uint8_t store_may;", "static uint8_t store_may = 1;"), ("smk", "    store_may = 0;\n", "")]),
     ("STORE erases without its own range", "S7", [("smk", "store_may && FL_IN(sector, SECTOR_BYTES, FL_GAP_LO, FL_GAP_HI)", "store_may")]),

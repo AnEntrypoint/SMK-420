@@ -9,6 +9,7 @@ use std::ops::Range;
 const PLACES_AT: Range<usize> = 0xEB000..0xF4000;
 const SECTOR: usize = 4096;
 const HEAD: usize = 32;
+const LAYOUT: u8 = 2;
 const MAGIC: u32 = 0x37334B53;
 
 fn crc32(bytes: &[u8]) -> u32 {
@@ -17,10 +18,10 @@ fn crc32(bytes: &[u8]) -> u32 {
 
 fn word(bytes: &[u8], at: usize) -> u32 { u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap()) }
 
-fn sector(serial: u32, place: u8, holds: u8, part: u8, parts: u8, data: &[u8]) -> Vec<u8> {
+fn sector(layout: u8, serial: u32, place: u8, holds: u8, part: u8, parts: u8, data: &[u8]) -> Vec<u8> {
     let mut head = [MAGIC, serial, crc32(data)].iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>();
     head.extend((data.len() as u16).to_le_bytes());
-    head.extend([place, holds, part, parts, 1]);
+    head.extend([place, holds, part, parts, layout]);
     head.resize(HEAD - 4, 0);
     head.extend(crc32(&head).to_le_bytes());
     head.extend(data);
@@ -103,7 +104,7 @@ pub fn what_store_leaves(f: &Files, r: &mut Report) {
     if has_store { r.expect(&format!("K20 ours stores a set in the emulator: places {:?}", kept(&stored).keys()), kept(&stored).contains_key(&1)); }
     else { println!("  this build has no STORE: only sectors made here"); }
     let noise = |salt: usize, n: usize| -> Vec<u8> { (0..n).map(|i| ((i + salt) * 197 >> 3) as u8).collect() };
-    let full: Vec<u8> = (0..9u8).flat_map(|s| sector(100 + s as u32, s % 8, 1 + s % 6, 0, 1, &noise(s as usize, SECTOR - HEAD))).collect();
+    let full: Vec<u8> = (0..9u8).flat_map(|s| sector(LAYOUT, 100 + s as u32, s % 8, 1 + s % 6, 0, 1, &noise(s as usize, SECTOR - HEAD))).collect();
     let mut cut = full.clone();
     for s in 0..9 {
         let head = s * SECTOR..s * SECTOR + HEAD;
@@ -115,7 +116,7 @@ pub fn what_store_leaves(f: &Files, r: &mut Report) {
         for (at, bytes) in [(0, &b"TRIMCOPY"[..]), (0x224, b"trimdat\0"), (0x800, b"FELU"), (0xFF8, b"usrdata\0")] { words[s * SECTOR + at..s * SECTOR + at + bytes.len()].copy_from_slice(bytes); }
     }
     let plain = starts(f, &starts(f, &own));
-    for (name, left) in [(if has_store { "a set stored by ours" } else { "one set" }, if has_store { stored[PLACES_AT].to_vec() } else { [sector(1, 1, 4, 0, 1, &noise(3, 900)), vec![0xFF; 8 * SECTOR]].concat() }), ("nine full sectors", full), ("nine sectors cut off while written", cut), ("V016's own marks in all nine", words), ("zeros", vec![0; 9 * SECTOR])] {
+    for (name, left) in [(if has_store { "a set stored by ours" } else { "one set" }, if has_store { stored[PLACES_AT].to_vec() } else { [sector(LAYOUT, 1, 1, 4, 0, 1, &noise(3, 900)), vec![0xFF; 8 * SECTOR]].concat() }), ("nine full sectors", full), ("nine sectors cut off while written", cut), ("V016's own marks in all nine", words), ("zeros", vec![0; 9 * SECTOR])] {
         let mut flash = own.clone();
         flash[PLACES_AT].copy_from_slice(&left);
         let first = starts(f, &flash);
@@ -128,17 +129,18 @@ pub fn what_store_leaves(f: &Files, r: &mut Report) {
         println!("  V016 itself changed {changed} of the nine sectors");
     }
     let mut below = own.clone();
-    below[MARK_SECTOR].copy_from_slice(&sector(1, 1, 4, 0, 1, &noise(0, 900)));
+    below[MARK_SECTOR].copy_from_slice(&sector(LAYOUT, 1, 1, 4, 0, 1, &noise(0, 900)));
     let first = starts(f, &below);
     r.expect(&format!("K23 a STORE that begins one sector too low is seen: {}", apart(&own, &first)), first[RECORD] != own[RECORD]);
 }
 
 fn filled(old: &[u8]) -> Vec<u8> {
     let mine: Vec<Vec<u8>> = old[PLACES_AT].chunks(SECTOR).filter(|s| word(s, 0) == MAGIC && s[14] == 1).map(|s| s.to_vec()).collect();
+    let layout = mine[0][18];
     let others = 9 - 2 * mine.len() - 1;
     let mut sectors = mine.clone();
-    for n in 0..others { sectors.push(sector(50 + n as u32, 2 + n as u8, 1, 0, 1, &vec![n as u8 + 1; 900])); }
-    sectors.push(sector(90, 7, 6, 0, 1, &[0; 10]));
+    for n in 0..others { sectors.push(sector(layout, 50 + n as u32, 2 + n as u8, 1, 0, 1, &vec![n as u8 + 1; 900])); }
+    sectors.push(sector(layout, 90, 7, 6, 0, 1, &[0; 10]));
     sectors.resize(9, vec![0xFF; SECTOR]);
     let mut flash = old.to_vec();
     flash[PLACES_AT].copy_from_slice(&sectors.concat());

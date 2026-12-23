@@ -11,7 +11,7 @@
 
 enum { CHIP_BYTES = 1 << 20, CHIP_SECTORS = CHIP_BYTES / 4096, HEAD_BYTES = 32, CUT_NOTHING = 0, CUT_DONE, CUT_FRONT, CUT_BACK, CUT_BITS, CUT_NEARLY, CUT_WAYS, ONE_TOO_MANY = CUT_WAYS, BAD_WAYS };
 typedef struct { uint32_t sfc_con, spi_con; } fl_saved_t;
-static struct { uint8_t mem[CHIP_BYTES], page[256], command; uint32_t cs, count, address, wel, busy, clock, acts, cut_at, cut_way, power_stays, last_bytes, erases[CHIP_SECTORS]; } chip;
+static struct { uint8_t mem[CHIP_BYTES], page[256], command; uint32_t cs, count, address, wel, busy, clock, acts, cut_at, cut_way, power_stays, last_bytes, last_from, erases[CHIP_SECTORS]; } chip;
 static jmp_buf power_lost;
 static uint32_t seed = 11;
 static uint32_t chance(uint32_t most) { seed = seed * 1664525u + 1013904223u; return (seed >> 8) % most; }
@@ -34,6 +34,7 @@ static void chip_acts(uint32_t from, uint32_t n, int erases)
     int cut = ++chip.acts == chip.cut_at;
     uint32_t edge = chance(n + 1u), left_bit = chance(n * 8u);
     chip.last_bytes = erases ? 4096u : n;
+    chip.last_from = from;
     if (erases) chip.erases[from / 4096u]++;
     for (uint32_t i = 0; i < n; i++) {
         uint8_t *there = &chip.mem[from + i], wanted = erases ? 0xFFu : (uint8_t)(*there & chip.page[i]);

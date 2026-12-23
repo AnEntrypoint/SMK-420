@@ -99,6 +99,7 @@ static int outside_same(void) { return !memcmp(chip.mem, first_chip, PLACES_FROM
 static void set_of(uint32_t notes, uint32_t moments, uint32_t salt)
 {
     instrument_t *i = &instrument;
+    for (uint32_t m = 0; m < moments; m++) i->moment[m].used = 1;
     for (uint32_t m = 0; m < moments; m++) for (uint32_t d = 0; d < SET_WORDS; d += 2u) *set_word(&i->moment[m], d) = (int16_t)((d * 7u + salt * 13u + m) % 16000u);
     for (uint32_t pad = 0; pad < LOOP_COUNT && notes; pad++) {
         loop_t p = {.content = LONGEST, .copied = LONGEST, .state = LOOP_PLAYING, .quantise = NATURAL, .note_length = LENGTH_ONE, .chain = (uint8_t)chain_new(&i->loops)};
@@ -192,7 +193,7 @@ static void cuts(const char *check, const char *what, uint32_t place, void (*doe
                 chip.cut_at = chip.acts + (again ? 1u + chance(acts) : at);
                 chip.cut_way = way % CUT_WAYS;
                 if (!setjmp(power_lost)) does();
-                if (!again) most = chip.last_bytes == HEAD_BYTES ? 100u * CUT_WAYS : chip.last_bytes == SECTOR_BYTES ? 3u * CUT_WAYS : 2u * CUT_WAYS;
+                if (!again) most = chip.last_bytes == SECTOR_BYTES ? 3u * CUT_WAYS : chip.last_from % SECTOR_BYTES == 0u ? 100u * CUT_WAYS : 2u * CUT_WAYS;
                 tries++;
                 power_on();
                 judged(check, place, &old, &fresh, &olds, &news);
