@@ -43,7 +43,7 @@ void scene_block(void)
     block++;
     for (uint32_t t = 0; t < SND_TRACKS; t++) {
         snd_rig_track(&rig, t, SND_BLOCK);
-        for (uint32_t i = 0; i < SND_BLOCK; i++) { heard[2 * t][i] = rig.bus[t].left[i]; heard[2 * t + 1][i] = rig.bus[t].right[i]; }
+        for (uint32_t i = 0; i < SND_BLOCK; i++) { const snd_pair_t *bus = &snd_rig_front(&rig)->bus[t]; heard[2 * t][i] = bus->left[i]; heard[2 * t + 1][i] = bus->right[i]; }
     }
     snd_rig_mix(&rig, heard[2 * SND_TRACKS], heard[2 * SND_TRACKS + 1], SND_BLOCK);
 }

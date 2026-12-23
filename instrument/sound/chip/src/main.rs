@@ -67,7 +67,9 @@ fn both_cores(took: &[f64; 7]) -> f64 {
     busy[0].max(busy[1]) + took[6]
 }
 
-fn play(c: &mut Chip, style: u32, busy: u32, drums: u32, counted: bool) -> Timed {
+struct Look { part: usize, over: f64 }
+
+fn play(c: &mut Chip, style: u32, busy: u32, drums: u32, counted: bool, look: &Option<Look>) -> Timed {
     c.call("bench_setup", &[style, busy]);
     let mut t = Timed { mean: [0.0; 7], most: [0.0; 7], whole: 0.0, longest: 0.0 };
     const BLOCKS: u32 = 360;
@@ -77,7 +79,13 @@ fn play(c: &mut Chip, style: u32, busy: u32, drums: u32, counted: bool) -> Timed
         c.counting = counted;
         let mut took = [0.0; 7];
         for part in 0..7 {
+            let kept = look.as_ref().filter(|l| counted && l.part == part).map(|l| (l.over, c.spent.clone(), c.times.clone()));
+            c.counting = counted && (look.is_none() || kept.is_some());
             took[part] = match part { 0..=4 => c.call("bench_track", &[part as u32]), 5 => c.call("bench_effects", &[]), _ => c.call("bench_mix", &[]) };
+            if let Some((over, spent, times)) = kept {
+                print!("{:.0} ", took[part]);
+                if took[part] < over { (c.spent, c.times) = (spent, times); }
+            }
             t.mean[part] += took[part] / BLOCKS as f64;
             t.most[part] = t.most[part].max(took[part]);
         }
@@ -95,9 +103,11 @@ fn main() {
         let w: Vec<&str> = l.split_whitespace().collect();
         Some((w.last()?.to_string(), u32::from_str_radix(w.first()?, 16).ok()?))
     }).collect();
-    let jobs: Vec<(u32, u32, u32)> = (0..6).map(|s| (s, 1, 12)).chain([(0, 0, 0), (0, 1, 4), (0, 2, 12)]).collect();
+    let given: Vec<f64> = a.iter().skip(5).map(|x| x.parse().unwrap()).collect();
+    let look = (given.len() == 5).then(|| Look { part: given[3] as usize, over: given[4] });
+    let jobs: Vec<(u32, u32, u32)> = if look.is_some() { vec![(given[0] as u32, given[1] as u32, given[2] as u32)] } else { (0..6).map(|s| (s, 1, 12)).chain([(0, 0, 0), (0, 1, 4), (0, 2, 12)]).collect() };
     let done: Vec<_> = std::thread::scope(|s| {
-        let all: Vec<_> = jobs.iter().enumerate().map(|(i, &(style, busy, drums))| { let (image, names) = (&image, &names); s.spawn(move || { let mut c = chip(image, names); let r = play(&mut c, style, busy, drums, i == 0); (r, c.spent, c.times) }) }).collect();
+        let all: Vec<_> = jobs.iter().enumerate().map(|(i, &(style, busy, drums))| { let (image, names, look) = (&image, &names, &look); s.spawn(move || { let mut c = chip(image, names); let r = play(&mut c, style, busy, drums, i == 0, look); (r, c.spent, c.times) }) }).collect();
         all.into_iter().map(|t| t.join().unwrap()).collect()
     });
     let mut worst = 0f64;
