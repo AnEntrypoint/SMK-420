@@ -40,6 +40,7 @@ Read = found by reading the source; run = reproduced by a machine.
 | A29 | A stored start state is loaded at every start, also after failed ones. If it makes the start fail, the keyboard ends in download mode every time, until somebody thinks of holding BACK | store a start state that leads to a fault, switch on | read | fixed in e7589bb by reading: after a failed start the stored one is left out and the screen says so; holding BACK at power-on now works as well, before it was read too early; not yet run |
 | A30 | While overdubbing, a drum struck early and let go before the beat sounds twice: once by hand, once when the loop moves it to the beat, up to 62 ms later at 120 BPM. `loop_run` holds a note back only while it is still held (`OPEN`), and `by_hand` is set only at the end of a first take | loop of 3,840 ticks playing, `loops_overdub`, drum on at position 860, off at 880: it sounds at 860 and at 960 | read in b10a3ae | fixed in e7589bb by reading, with a case of its owner; not yet run by the auditor |
 | A31 | What STORE put into the last of its nine sectors was never found again: `places_find` kept the nine in 8 bits. The auditor read this and missed it; its owner found it | store until the ninth sector is used, switch off and on | read | fixed in 38f2ced by reading; the check on the chip model has not run |
+| A32 | The pedal is taken from the first reading after the start, and every crossing of 400 and 600 of 1,023 counts as a press. If the input floats with no pedal plugged in, notes would stay held by themselves; a pedal held at power-on works the wrong way round until the next start | `pedal_turn` in `firmware/src/instrument.c` with readings that wander between 350 and 650 | read in 9900747; what the input shows without a pedal is not known here | open |
 
 ## Ways to fail
 
@@ -76,9 +77,9 @@ Read = found by reading the source; run = reproduced by a machine.
 | T2 | the real clock is 44,117.65 Hz, not 44,100 | `beat.h` counts the chip's rate since the audit found it: after a simulated hour 0.00 s off. Tuning is 0.69 cent high at the real rate, harmless. Jitter has no valid result yet | seen red: one break each in `beat.h` and `snd_hertz` |
 | T3 | Start at the wrong moment or twice | `beat_test`, cases of `6-setups` | one break; the cases have not played our controls |
 | **Link, radio, USB** | | | |
-| L1 | damaged or hostile messages: MIDI, SysEx, Bluetooth, packages | fuzzers for USB, SysEx, Bluetooth and packages, green at 9b2902f (run 51347947577). One control message without content reads one byte too far, `ble_ll.c` line 670, harmless on this chip as far as read. The link to the MC-420 and stored sets have no parser to test yet | seen red: USB two breaks, packages one, Bluetooth none yet |
-| L2 | believed connected for ever | nothing | none |
-| L3 | flood on the link delays notes | nothing | none |
+| L1 | damaged or hostile messages: MIDI, SysEx, Bluetooth, packages | fuzzers for USB, SysEx, Bluetooth and packages, green at 9b2902f (run 51347947577). One control message without content reads one byte too far, `ble_ll.c` line 670, harmless on this chip as far as read. The link to the MC-420 is in since 9900747; read by the auditor: lengths, loop numbers, tempo and 7-bit data are checked before use, no access outside found; its fuzzer and that of stored sets have given no result yet | seen red: USB two breaks, packages one, Bluetooth none yet |
+| L2 | believed connected for ever | read in 9900747: after 3 s without a message, on a farewell or when the port is gone, the link ends, notes and holds on it are let go and the tempo stays; not run by the auditor | none |
+| L3 | flood on the link delays notes | read in 9900747: at most 8 messages of 40 bytes wait for each port and more are dropped; new notes stop at 64 of 96 places, so that releases still fit; the time a flood costs in a sound block is not measured | none |
 | **Lights, screen, stress** | | | |
 | P1 | pads too bright: ghost lights, crackle, current | every case fails above 48 of 255 | the driver without a limit is the red case, see A13 |
 | P2 | lights or words wrong | `cases`, `screen_test` | cases have not played our controls |
@@ -106,6 +107,7 @@ Reported on a public list for the SMK-37 and passed on to the auditor, who could
 
 | what it assumes | what it could hide | shortest test on the real keyboard |
 |---|---|---|
+| the pedal input rests at a steady value with nothing plugged in | sustain that comes and goes by itself (A32) | read the raw pedal value for ten seconds without a pedal, with one, and while it is pulled out |
 | the cipher window at the start: 3 until now, against the FM-1's measured 1; being changed | A1 | show `smk_trim_ok` on the screen of the first build |
 | the boot loader does not run | an install the real one refuses, D7 | the unchanged platform once, already offered |
 | the test image lacked V016's end mark, so V016 set up its area afresh and erased the calibration, as it would on the real keyboard; the emulator was right. The eight bytes before the curves are not checked by V016. m-bootloader's copy at 0xFF000 has a header of its own | every check of the restore in the runs so far: they count neither as passed nor as failed | none needed |
