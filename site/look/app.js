@@ -29,7 +29,8 @@ async function explain(part) {
   if (!sound) { dock.classList.add('open'); dockName.setAttribute('aria-expanded', 'true'); }
 }
 
-function paint({ dots, lights, dials, keys, lines, values, did, ended }) {
+const LOOP = ['', 'opens', 'records', 'plays', 'muted'], KEY = $$('.panel [data-a="2"]').map(k => k.getAttribute('aria-label'));
+function paint({ dots, lights, dials, keys, lines, values, loops, did, ended }) {
   if (did) { mark(did[0], did[1], did[2]); return; }
   if (ended) { document.dispatchEvent(new CustomEvent('script-ended')); return; }
   if (dots && glass) {
@@ -37,12 +38,13 @@ function paint({ dots, lights, dials, keys, lines, values, did, ended }) {
     for (let i = 0; i < from.length; i++) { const c = from[i]; to[4 * i] = (c >> 11) * 255 / 31; to[4 * i + 1] = (c >> 5 & 63) * 255 / 63; to[4 * i + 2] = (c & 31) * 255 / 31; to[4 * i + 3] = 255; }
     glass.pen.putImageData(image, 0, 0);
   }
-  $$('.p').forEach((pad, i) => {
+  if (loops) $$('.p').forEach((pad, i) => { if ((pad.dataset.loop || '') === LOOP[loops[i]]) return; pad.dataset.loop = LOOP[loops[i]]; pad.setAttribute('aria-label', `Pad ${i + 1}, ${LOOP[loops[i]] || 'empty'}`); });
+  if (lights) $$('.p').forEach((pad, i) => {
     const rgb = [0, 1, 2].map(c => lights[3 * i + c]), most = Math.max(...rgb), lit = most > 1;
     pad.classList.toggle('lit', lit && most > 14);
     if (lit) pad.style.setProperty('--l', rgb.map(c => Math.round(Math.min(255, 255 * Math.pow(c / 48, .5)))).join(' ')); else pad.style.removeProperty('--l');
   });
-  $$('.panel .b').forEach(b => { const lit = lights[48 + +b.dataset.i]; b.classList.toggle('faint', lit === 1); b.classList.toggle('bright', lit === 2); });
+  if (lights) $$('.panel .b').forEach(b => { const lit = lights[48 + +b.dataset.i]; b.classList.toggle('faint', lit === 1); b.classList.toggle('bright', lit === 2); });
   dials.forEach(([name, value], i) => {
     const s = i < 8 ? at(3, i) : at(4, i - 8), box = s.parentElement;
     box.firstElementChild.textContent = (narrow.matches && brief[name]) || name || (i < 8 ? 'K' + (i + 1) : 'FADER' + (i - 7));
@@ -51,15 +53,25 @@ function paint({ dots, lights, dials, keys, lines, values, did, ended }) {
     s.setAttribute('aria-label', (i < 8 ? 'K' + (i + 1) : 'FADER' + (i - 7)) + (name ? ', ' + name : ''));
     s.setAttribute('aria-valuetext', name ? value : 'does nothing here');
   });
-  keys.forEach((name, i) => { at(2, i).firstElementChild.textContent = name.length > 3 ? name.replace(/^(REPEAT|THROW) /, '') : name; });
+  keys.forEach((name, i) => { const key = at(2, i); key.firstElementChild.textContent = name.length > 3 ? name.replace(/^(REPEAT|THROW) /, '') : name; key.setAttribute('aria-label', KEY[i] + (name ? ', ' + name : '')); });
   $('.screen').setAttribute('aria-label', 'Screen: ' + lines.filter(Boolean).join(', '));
+}
+
+let shownHold = '';
+async function still(button) {
+  const holds = await get('holds.json');
+  if (sound) return;
+  shownHold = holds[button] ? String(button) : '';
+  paint(holds[shownHold]);
+  $('#still').src = base + (shownHold ? 'hold-' + shownHold + '.png' : 'ready.png');
+  $$('.panel .b').forEach(b => { const held = shownHold !== '' && b.dataset.i === shownHold; b.classList.toggle('held', held); b.setAttribute('aria-pressed', held); });
 }
 
 function mark(a, i, v) {
   const e = a === 5 ? at(5, 0) : at(a, i);
   if (!e) return;
   if (a <= 2) e.classList.toggle('down', !!v);
-  if (a === 0) e.classList.toggle('held', !!v);
+  if (a === 0) hold(e, !!v);
   if (a === 2 && v) follow(e);
 }
 
@@ -98,13 +110,15 @@ function off() {
   starting = null;
   letAll();
   if (stage) stage.classList.remove('on');
-  $$('.p').forEach(p => { p.classList.remove('lit'); p.style.removeProperty('--l'); });
+  $$('.p').forEach((p, i) => { p.classList.remove('lit'); p.style.removeProperty('--l'); delete p.dataset.loop; p.setAttribute('aria-label', 'Pad ' + (i + 1)); });
+  if (stage) still('').catch(() => {});
   $$('.panel .b').forEach(b => b.classList.remove('faint', 'bright'));
   $$('[data-power]').forEach(b => { b.setAttribute('aria-pressed', 'false'); b.textContent = 'Switch on'; });
 }
 
+function hold(e, down) { e.classList.toggle('held', down); e.setAttribute('aria-pressed', down); }
 function tell(text) { if (caption) caption.textContent = text; }
-function letAll() { for (const i of latched) { act(0, i, 0); at(0, i).classList.remove('held', 'down'); } latched.clear(); $$('.panel .down, .panel .held').forEach(e => e.classList.remove('down', 'held')); }
+function letAll() { for (const i of latched) { act(0, i, 0); at(0, i).classList.remove('down'); } latched.clear(); $$('.panel .down').forEach(e => e.classList.remove('down')); $$('.panel .held').forEach(e => hold(e, false)); }
 
 let timers = [], showing = null;
 function endShow() { timers.forEach(clearTimeout); timers = []; showing = null; $$('[data-show]').forEach(b => b.removeAttribute('aria-pressed')); }
@@ -121,7 +135,7 @@ async function show(id) {
   for (const [t, text] of demo.says) timers.push(setTimeout(() => tell(text), t));
   if (stage) { const top = stage.getBoundingClientRect().top; if (top < 0 || top > innerHeight * .5) stage.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
 }
-document.addEventListener('script-ended', () => { if (showing) { endShow(); tell('Now you. Everything on the panel works.'); } });
+document.addEventListener('script-ended', () => { if (showing) { endShow(); tell('Now you. The loops stay as they are.'); } });
 
 document.addEventListener('click', event => {
   const button = event.target.closest('button');
@@ -163,7 +177,7 @@ if (stage) {
     s.style.setProperty('--v', value);
     s.setAttribute('aria-valuenow', Math.round(value * 100));
   };
-  const press = (e, v) => { act(+e.dataset.a, +e.dataset.i, v); e.classList.toggle('down', !!v); };
+  const press = (e, v) => { if (!sound) { if (v && e.dataset.a === '0') still(e.dataset.i === shownHold ? '' : e.dataset.i).catch(() => {}); return; } act(+e.dataset.a, +e.dataset.i, v); e.classList.toggle('down', !!v); };
   stage.addEventListener('pointerdown', event => {
     const e = event.target.closest('[data-c]');
     if (!e) return;
@@ -193,10 +207,10 @@ if (stage) {
     drags.delete(event.pointerId);
     if (d.a === 5) { d.e.style.setProperty('--v', .5); act(5, 0, 8192); }
     if (d.a > 2) return;
-    if (d.a === 0 && HOLDS.has(d.i) && event.type === 'pointerup') {
+    if (sound && d.a === 0 && HOLDS.has(d.i) && event.type === 'pointerup') {
       const long = performance.now() - d.since >= 350;
-      if (d.was) { latched.delete(d.i); d.e.classList.remove('held'); }
-      else if (long && !d.shared) { latched.add(d.i); d.e.classList.add('held'); tell(d.e.textContent + ' is held. Press it again to let go.'); return; }
+      if (d.was) { latched.delete(d.i); hold(d.e, false); }
+      else if (long && !d.shared) { latched.add(d.i); hold(d.e, true); tell(d.e.textContent + ' is held. Press it again to let go.'); return; }
     }
     press(d.e, 0);
   };
@@ -217,8 +231,8 @@ if (stage) {
     explain(e.dataset.c);
     if (event.repeat || !e.dataset.a) return;
     const i = +e.dataset.i;
-    if (e.dataset.a === '0' && event.shiftKey) {
-      if (latched.has(i)) { latched.delete(i); press(e, 0); e.classList.remove('held'); } else { latched.add(i); press(e, 1); e.classList.add('held'); tell(e.textContent + ' is held. Shift and Enter again to let go.'); }
+    if (sound && e.dataset.a === '0' && event.shiftKey) {
+      if (latched.has(i)) { latched.delete(i); press(e, 0); hold(e, false); } else { latched.add(i); press(e, 1); hold(e, true); tell(e.textContent + ' is held. Shift and Enter again to let go.'); }
       return;
     }
     pressed.add(e);

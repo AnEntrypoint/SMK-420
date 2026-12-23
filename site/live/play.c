@@ -31,7 +31,7 @@ static writer_t writer;
 static int chip_read(void *self, uint32_t from, void *to, uint32_t n) { (void)self; memcpy(to, chip + from - PLACES_FROM, n); return 0; }
 static int chip_erase(void *self, uint32_t sector) { (void)self; memset(chip + sector - PLACES_FROM, 0xFF, SECTOR_BYTES); return 0; }
 static int chip_write(void *self, uint32_t to, const void *from, uint32_t n) { (void)self; for (uint32_t b = 0; b < n; b++) chip[to - PLACES_FROM + b] &= ((const uint8_t *)from)[b]; return 0; }
-static void chip_rest(void *self) { (void)self; }
+static int chip_rest(void *self) { (void)self; return 0; }
 static const flash_t FLASH = {0, chip_read, chip_erase, chip_write, chip_rest};
 
 static uint32_t now_ms(void) { return (uint32_t)(frames * 10u / 441u); }

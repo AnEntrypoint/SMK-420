@@ -4,7 +4,7 @@ const NOTES = ['C', 'C sharp', 'D', 'D sharp', 'E', 'F', 'F sharp', 'G', 'G shar
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const range = n => [...Array(n).keys()];
 const button = b => `<button type="button" class="b" data-a="0" data-i="${b}" data-c="${PART_OF[b]}"${b === 2 ? ' aria-label="back"' : b === 3 ? ' aria-label="out"' : ''}>${esc(BUTTONS[b])}</button>`;
-const slider = (kind, i, part, name, value) => `<div class="${kind}"><span class="n" aria-hidden="true">${name}</span><div role="slider" tabindex="0" aria-orientation="vertical" aria-label="${name}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${value}" data-a="${kind === 'k' ? 3 : kind === 'f' ? 4 : i ? 6 : 5}" data-i="${kind === 'w' ? 0 : i}" data-c="${part}" style="--v:${value / 100}"><i></i></div><span class="v" aria-hidden="true"></span></div>`;
+const slider = (kind, i, part, name, value, job, says = '') => `<div class="${kind}"><span class="n" aria-hidden="true">${job || name}</span><div role="slider" tabindex="0" aria-orientation="vertical" aria-label="${job ? name + ', ' + job : name}"${says ? ` aria-valuetext="${says}"` : ''} aria-valuemin="0" aria-valuemax="100" aria-valuenow="${value}" data-a="${kind === 'k' ? 3 : kind === 'f' ? 4 : i ? 6 : 5}" data-i="${kind === 'w' ? 0 : i}" data-c="${part}" style="--v:${value / 100}"><i></i>${kind === 'k' ? `<b aria-hidden="true">${name}</b>` : ''}</div><span class="v" aria-hidden="true">${says}</span></div>`;
 
 function keys() {
   let white = 0, out = '';
@@ -17,15 +17,16 @@ function keys() {
   return out;
 }
 
-export function panel(still, brief) {
+export function panel(still, brief, start) {
+  const dial = n => start.dials[n];
   return `<div class="stage" id="stage" data-brief="${esc(JSON.stringify(brief)).replace(/"/g, '&quot;')}">
 <div class="panel" role="group" aria-label="The panel of the SMK-37 Elite">
 <div class="wheels">${slider('w', 0, 'pitch', 'PITCH', 50)}${slider('w', 1, 'mod', 'MOD', 0)}</div>
 <button type="button" class="screen" data-c="screen" aria-label="Screen"><canvas width="240" height="240" id="glass" aria-hidden="true"></canvas><img src="${still}" width="240" height="240" alt="" id="still"></button>
 <div class="banks">${range(6).map(button).join('')}</div>
-<div class="knobs">${range(8).map(k => slider('k', k, 'k' + (k + 1), 'K' + (k + 1), 0)).join('')}</div>
+<div class="knobs">${range(8).map(k => slider('k', k, 'k' + (k + 1), 'K' + (k + 1), Math.round(start.values[k] / 163.83), ...dial(k))).join('')}</div>
 <div class="pads">${range(16).map(p => `<button type="button" class="p" data-a="1" data-i="${p}" data-c="pads" aria-label="Pad ${p + 1}"><span>${p + 1}</span></button>`).join('')}</div>
-<div class="faders">${range(4).map(f => slider('f', f, 'f' + (f + 1), 'FADER' + (f + 1), f < 3 ? 75 : 50)).join('')}</div>
+<div class="faders">${range(4).map(f => slider('f', f, 'f' + (f + 1), 'FADER' + (f + 1), f < 3 ? 75 : 50, ...dial(8 + f))).join('')}</div>
 <div class="sets">${range(12).map(b => button(b + 6)).join('')}</div>
 <div class="keys" tabindex="-1">${keys()}</div>
 </div>

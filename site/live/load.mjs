@@ -26,6 +26,11 @@ export async function load(path) {
       for (let i = 0; i < 6; i++) lines.push(text(at + 32 * i));
       return lines;
     },
+    panel() {
+      const at = e.at_shown(), pairs = (from, n, size, wide) => [...Array(n).keys()].map(i => text(at + from + i * size).slice(0, wide));
+      const names = pairs(192, 12, 26, 12), values = pairs(204, 12, 26, 12);
+      return { dials: names.map((n, i) => [n, values[i]]), keys: pairs(504, 12, 12, 12), lines: this.shown(), values: Array.from(new Int32Array(e.memory.buffer, e.at_values(), 8)) };
+    },
     png() {
       const at = e.at_dots(), dots = new Uint16Array(e.memory.buffer.slice(at, at + 240 * 240 * 2)), raw = Buffer.alloc(240 * 721);
       for (let y = 0; y < 240; y++) for (let x = 0; x < 240; x++) {

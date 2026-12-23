@@ -10,7 +10,7 @@ const intro = 'The panel runs the firmware\'s own code for controls, screen, lig
 export const pages = c => {
   const { facts, demos, esc, repo, commit, date, analysis, changes, partsHtml, rescueApproved, kb } = c;
   const demo = id => demos.find(d => d.id === id);
-  const live = text => `<div class="live"><div class="bar">${power}<p id="caption" role="status">${text}</p></div>${panel('ready.png', c.brief)}</div><p class="text soft">${intro} It is not finished.</p>`;
+  const live = text => `<div class="live"><div class="bar">${power}<p id="caption" role="status">${text}</p></div><a class="skip here" href="#after">Skip the panel</a>${panel('ready.png', c.brief, c.start)}</div><p class="text soft" id="after" tabindex="-1">${intro} It is not finished.</p>`;
   const dock = text => `<div id="dock"><button type="button" id="dock-name" aria-expanded="false" aria-controls="says"></button><div id="says" class="part" aria-live="polite"><p class="soft">${text}</p></div></div>`;
   const signed = analysis.signed;
   const nothing = `<strong>There is nothing to install yet.</strong> The firmware has not run on a keyboard, and our audit has not signed it. <a href="install.html">What is missing</a>`;
@@ -18,23 +18,23 @@ export const pages = c => {
   return [
 { path: 'index.html', nav: '', title: 'SMK-420, firmware for the M-VAVE SMK-37 Elite', description: 'Sixteen loops, four sounds, drums and dub effects on the SMK-37 Elite. Try the panel in the browser. Not ready to install.',
 body: `<h1>SMK-420, firmware for the M-VAVE SMK-37 Elite</h1>
-<p class="text">A loop instrument: drums on the lowest keys, four sounds on the others, sixteen loops on the pads, echo and reverb under one button. ${signed ? '' : '<strong>There is nothing to install yet.</strong> <a href="install.html">Why</a>'}</p>
+<p class="text lead">Drums on the lowest keys, four sounds on the others, sixteen loops on the pads. Hold a button and the knobs and low keys change their work: FX makes them echo and reverb. ${signed ? '' : '<strong>There is nothing to install yet.</strong> <a href="install.html">Why</a>'}</p>
 <ul class="tasks first">
 <li><button type="button" class="go quiet show" data-show="loop">Record a loop</button></li>
 <li><button type="button" class="go quiet show" data-show="echo">Throw an echo</button></li>
 <li><button type="button" class="go quiet show" data-show="dub">Hear a dub loop</button></li>
-<li><a href="rescue.html">Backup, V016</a></li>
+<li><a href="rescue.html">Backup, maker's V016</a></li>
 </ul>
 ${live('Switch it on and play, or touch a control to read what it does.')}
-<div class="bar">${setups}</div>
-${dock(`Touch a control on the panel. Its taps, holds and turns appear here. With a mouse, press a button for longer than ${facts.tapMs / 1000} seconds and it stays held, so you can turn a knob or press a key with it.`)}
-<div class="state"><p>The firmware has not run on a keyboard, and our audit has not signed it. V016 is the maker's firmware; keep it for now. The sound loads only when you switch the panel on (${kb('live.wasm')} KB).</p></div>` },
+<div class="bar">${setups}<p class="soft">KO: a KO II or EP-40 on the MIDI jack. MC-420: our other instrument, not joined yet.</p></div>
+${dock(`Touch a control on the panel. Its taps, holds and turns appear here. With a mouse, press a button for longer than ${facts.tapMs / 1000} seconds and it stays held, so you can turn a knob or press a key with it. On a computer keyboard, Shift and Enter hold it.`)}
+<div class="state"><p>The firmware has not run on a keyboard, and our audit has not signed it. V016 is the maker's firmware; keep it for now. The page keeps its sound (${kb('live.wasm')} KB) for use without a connection.</p></div>` },
 
-{ path: 'play.html', nav: 'Play', title: 'Ways to play', description: 'First loop in a minute, a dub set, a drop, playing with a KO.',
+{ path: 'play.html', nav: 'Play', title: 'Ways to play', description: 'A first loop, a dub set, a drop, playing with a KO.',
 body: `<h1>Ways to play</h1>
 ${live('Press "Show me" where you see it. The panel plays that step with sound.')}
 <div class="text">
-<h2 id="first">A first loop in a minute</h2>
+<h2 id="first">A first loop</h2>
 <ol><li>${esc(demo('loop').short)} The first loop sets the tempo. ${showButton('loop')}</li>
 <li>Press the next empty pad, the one with a faint red light, and play the upper keys. Press it again.</li>
 <li>Tap PATCH for another sound: BASS, LEAD, STAB, PAD. Fill another pad.</li>
@@ -81,10 +81,10 @@ ${partsHtml}` },
 { path: 'sound.html', nav: 'Sound', title: 'Sound', description: 'Hear the 24 sounds and 6 kits, played by the firmware\'s own sound code in the browser.',
 body: `<h1>Sound</h1>
 <p class="text">Press a name to hear it. The firmware's own sound code plays in your browser, dry, as it starts: no effects added. It is not a recording of the keyboard.</p>
-<div class="bar"><button type="button" class="go quiet" data-power aria-pressed="false">Switch on</button><p id="caption" role="status">Loads ${kb('live.wasm')} KB once.</p></div>
+<div class="bar"><button type="button" class="go quiet" data-power aria-pressed="false">Switch on</button><p id="caption" role="status">${kb('live.wasm')} KB, loaded once.</p></div>
 <h2 id="sounds">24 sounds</h2>
 <div style="overflow-x:auto" tabindex="0" role="region" aria-label="Table of sounds"><table><thead><tr><th>Style</th>${facts.sounds.map((_, s) => `<th>${['BASS', 'LEAD', 'STAB', 'PAD'][s]}</th>`).join('')}<th>Kit</th></tr></thead><tbody>
-${facts.kits.map((kit, n) => `<tr><th scope="row">${kit}</th>${facts.sounds.map((list, s) => `<td><button type="button" class="go quiet" data-hear="sound ${s} ${n}">${esc(list[n])}</button></td>`).join('')}<td><button type="button" class="go quiet" data-hear="kit ${n}" aria-label="Kit ${kit}">Kit</button></td></tr>`).join('')}
+${facts.kits.map((kit, n) => `<tr><th scope="row">${kit}</th>${facts.sounds.map((list, s) => `<td><button type="button" class="go quiet" data-hear="sound ${s} ${n}">${esc(list[n])}</button></td>`).join('')}<td><button type="button" class="go quiet" data-hear="kit ${n}" aria-label="Kit ${kit}">${kit}</button></td></tr>`).join('')}
 </tbody></table></div>
 <p class="text">Notes at once: BASS ${facts.notesOf[0]}, LEAD ${facts.notesOf[1]}, STAB ${facts.notesOf[2]}, PAD ${facts.notesOf[3]}. Hold PATCH and turn K2 to choose; K1 takes a sound from another family, K8 the kit.</p>
 <h2 id="drums">Twelve drums on the lowest keys</h2>

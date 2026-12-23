@@ -65,6 +65,17 @@ for (const [name, button] of Object.entries(HELD)) for (let key = 0; key < 12; k
   if (LOW_SAYS[name].empty?.includes(key)) { must(name + ' + low key ' + key + ': says that nothing is stored', e.says_not_there() === 1, e.says_not_there()); continue; }
   must(name + ' + low key ' + key + (later ? ': marked as not there yet' : ': there'), (e.says_not_there() === 1) === later, e.says_not_there());
 }
+const holds = {};
+for (const button of ['', 0, 1, 6, 7, 8, 9, 10, 12, 13, 14, 15]) {
+  e.start();
+  live.run(3000);
+  if (button !== '') { live.press(button, 1); live.run(600); }
+  live.settle();
+  holds[button] = live.panel();
+  if (button !== '') await writeFile(to + '/hold-' + button + '.png', live.png());
+}
+must('FX held renames the knobs', holds[14].dials[0][0] === 'TAIL' && holds[''].dials[0][0] === 'REVERB', [holds[14].dials[0], holds[''].dials[0]]);
+await writeFile(to + '/holds.json', JSON.stringify(holds));
 e.start();
 const begun = performance.now();
 live.run(10000);

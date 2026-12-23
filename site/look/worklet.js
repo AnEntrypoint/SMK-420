@@ -42,7 +42,7 @@ class Instrument extends AudioWorkletProcessor {
     const lines = [];
     for (let i = 0; i < 6; i++) lines.push(this.words(shown + i * 32, 32));
     this.drawn = 0;
-    this.port.postMessage({ dots, lights: Array.from(this.bytes.subarray(lights, lights + 66)), dials, keys, lines, values: Array.from(new Int32Array(e.memory.buffer, e.at_values(), 8)) }, dots ? [dots] : []);
+    this.port.postMessage({ dots, lights: Array.from(this.bytes.subarray(lights, lights + 66)), dials, keys, lines, loops: [...Array(16).keys()].map(p => e.loop_state(p)), values: Array.from(new Int32Array(e.memory.buffer, e.at_values(), 8)) }, dots ? [dots] : []);
   }
   process(_, [out]) {
     const e = this.e, frames = out[0].length, blocks = frames / 32;

@@ -144,7 +144,7 @@ export const CONTROLS = [
     { how: 'Alone', setup: 'alone', says: 'The keys you switch over are silent, because nothing is connected. Tap again to come back.' }] },
   { id: 'octave', name: 'OCTAVE −, OCTAVE +', at: 'b4 b5', rows: [
     { how: 'Tap', says: 'The upper keys an octave lower or higher, up to three. With FADER BANK dark: all keys.', covers: ['octave--,-+@tap'] },
-    { how: 'Hold both for a second', says: 'Opens the STORE page. K1 chooses what: the whole set, the loops, the sound in hand, the kit, or the state at switch-on. K8 chooses the place, 1 to 6. OCTAVE + stores, OCTAVE − leaves. It stores only when nothing plays.', covers: ['octave---and-+@held-1-s'] }] },
+    { how: 'Hold both for a second', says: 'Opens the STORE page. K1 chooses what: the whole set, the loops, the sound in hand, the kit, or the state at switch-on. K8 chooses the place, 1 to 6. OCTAVE + stores, OCTAVE − leaves. It stores only in silence, up to 3 seconds after the last drum.', covers: ['octave---and-+@held-1-s'] }] },
   { id: 'play', name: 'SEQ PLAY', at: 'b16', rows: [
     { how: 'Press', says: 'Stops all loops. Press again: the same loops come back from the top.', covers: ['play@tap'] }] },
   { id: 'rec', name: 'SEQ REC', at: 'b17', rows: [
