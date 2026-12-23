@@ -10,7 +10,7 @@ cd "$root"
 strict="-Wall -Wextra -Wshadow -Wvla -Wformat=2 -Wdouble-promotion -Wcast-align -Wnull-dereference -Wimplicit-fallthrough -Wstrict-prototypes -Wpointer-arith -Wwrite-strings -Wundef -Wfloat-conversion -Wno-unused-function -Wno-unused-parameter"
 ours='^(\./)?(instrument/|firmware/src/(smk|instrument)\.c)'
 units=$(ls instrument/sound/target.c instrument/screen/target.c instrument/*/*_test.c instrument/controls/test.c | sort -u)
-chip="-m32 -DBOARD_SMK37=1 -DHALF_FRAMES=32u -DMELODEE_CORE1_FALLBACK=1 -Ifirmware/hal -Ifirmware/src -Ibuild/gen -ffreestanding"
+chip="-m32 -DBOARD_SMK37=1 -DHALF_FRAMES=32u -DMELODEE_CORE1_FALLBACK=1 -Ifirmware/hal -Ifirmware/src -ffreestanding"
 faults=0
 known=$out/known
 cut -d'|' -f1 "$here/known.txt" > "$known"

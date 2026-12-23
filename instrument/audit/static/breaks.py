@@ -12,7 +12,7 @@ tool, work = sys.argv[1], pathlib.Path(sys.argv[2]).resolve()
 if len(sys.argv) > 3:
     tree = work / "tree"
     shutil.rmtree(tree, ignore_errors=True)
-    for part in ("instrument", "firmware", "tools", "build/gen"):
+    for part in ("instrument", "firmware", "tools"):
         if (root / part).exists():
             shutil.copytree(root / part, tree / part, ignore=shutil.ignore_patterns("target", "web", "__pycache__"))
     root = tree

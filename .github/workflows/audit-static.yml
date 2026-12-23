@@ -9,8 +9,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-      - run: sudo apt-get update -q && sudo apt-get install -y -q gcc-multilib clang clang-tidy cppcheck libraqm0 libfribidi0 && pip3 install --break-system-packages -q -r tools/requirements-build.txt numpy
-      - run: python3 -c "import sys; sys.path.insert(0, 'tools'); import build; build.generate()"
+      - run: sudo apt-get update -q && sudo apt-get install -y -q gcc-multilib clang clang-tidy cppcheck
       - run: bash instrument/audit/static/lint.sh "$PWD" "$RUNNER_TEMP/lint"
       - if: always()
         run: python3 instrument/audit/static/breaks.py lint "$RUNNER_TEMP/breaks"

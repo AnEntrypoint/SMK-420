@@ -260,6 +260,9 @@ def main():
                 print(f"{context} reaches {n}: {image.way(context, n)}")
                 if context != "main":
                     faults.append(f"{context} reaches {n}")
+    lonely = sorted(n for n in image.code if image.code[n] and not any(n in came for came in image.reach.values()))
+    print(f"== in the image, reached by no context: {len(lonely)}, {sum(sum(size for _, size, _ in image.code[n]) for n in lonely)} B")
+    print(" ".join(lonely))
     print("== handlers")
     for line in sorted(set(re.findall(r"call [^\n]*@fm1_irq_attach[^\n]*|store volatile i32 ptrtoint \(void \(\)\* @isr[^\n]*|[^\n]*@isr_\w+[^\n]*", ir))):
         print(line.strip()[:200])
