@@ -625,9 +625,9 @@ static const uint8_t *mod_imp_midi_verb;
 #define song mod_song
 #define midi_verb mod_imp_midi_verb
 #else
-static track_t trk[NTRK];        /* the instrument: four parts, then the MIDI-only tracks */
-static voice_t part_voice[NPART][NVOICE];
-static voice_t midi_voice[NVOICE];   /* shared by the MIDI-only tracks: never started (their notes go out as MIDI) */
+static track_t trk[NTRK] __attribute__((section(".pool")));        /* the instrument: four parts, then the MIDI-only tracks */
+static voice_t part_voice[NPART][NVOICE] __attribute__((section(".pool")));
+static voice_t midi_voice[NVOICE] __attribute__((section(".pool")));   /* shared by the MIDI-only tracks: never started (their notes go out as MIDI) */
 static void trk_voices_bind(void)    /* boot, and a host fixture after clearing trk: every voice silent */
 {
     memset(part_voice, 0, sizeof part_voice);
