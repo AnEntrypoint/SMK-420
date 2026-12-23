@@ -1,0 +1,22 @@
+@font-face { font-family: "Inter Tight"; src: url(inter-tight.woff2) format("woff2"); font-weight: 400 700; }
+@page { size: A4 landscape; margin: 8mm; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #fff; color: #000; font: 400 7pt/1.22 "Inter Tight", system-ui, sans-serif; }
+main { width: 281mm; margin: 0 auto; }
+.screen-only { font-size: 16px; padding: 1rem; margin: 0; }
+h1 { font-size: 11pt; margin: 0 0 1.5mm; font-weight: 650; }
+h2 { font-size: 7.5pt; margin: 1mm 0 .3mm; }
+p { margin: 0 0 1mm; }
+svg { display: block; width: 172mm; margin: 0 auto 2mm; }
+svg .o { fill: none; stroke: #000; stroke-width: 1.4; }
+svg .k { fill: #000; }
+svg text { font-size: 13px; text-anchor: middle; font-weight: 600; }
+svg .s { font-size: 6.6px; }
+table { border-collapse: collapse; width: 100%; table-layout: fixed; margin-bottom: 1.6mm; }
+th, td { border: .2mm solid #777; padding: .45mm .8mm; text-align: left; vertical-align: top; font-size: 6.4pt; overflow-wrap: anywhere; }
+thead th { background: #e8e8e8; }
+i { color: #767676; font-style: normal; }
+.cols { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5mm; }
+.foot { border-top: .2mm solid #777; padding-top: .8mm; }
+@media print { .screen-only { display: none; } }
+@media screen and (max-width: 1100px) { body { overflow-x: auto; } main { padding: 0 8px; } }

@@ -115,7 +115,7 @@ export const CONTROLS = [
     { how: 'Play with BT lit', setup: 'mc', says: 'The MC-420\'s first twelve drums.', covers: ['lowest-12-keys:m'] },
     { how: 'With a button held', says: 'With PATCH, PARA, FX, SCALE, CHORD or GLOBE held they choose something. The screen shows the twelve names. See these buttons.' }] },
   { id: 'upper-keys', name: 'The 25 upper keys', at: 'key', rows: [
-    { how: 'Play', says: 'The sound in hand. How hard you play is heard. BASS plays one note at a time, the other sounds several.', covers: ['upper-25-keys'] }] },
+    { how: 'Play', says: 'The sound in hand. How hard you play is heard. {notes}', covers: ['upper-25-keys'] }] },
   { id: 'pitch', name: 'PITCH', at: 'pitch', rows: [
     { how: 'Move', says: 'Bends the sound in hand by up to two semitones.', covers: ['pitch-wheel'] }] },
   { id: 'mod', name: 'MOD', at: 'mod', rows: [

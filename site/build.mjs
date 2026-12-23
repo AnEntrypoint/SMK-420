@@ -1,0 +1,117 @@
+import { readFile, writeFile, mkdir, cp, readdir, stat } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { CONTROLS, JOB_SAYS, JOB_LATER, LOW_SAYS, LOW_PLAIN } from './content/controls.mjs';
+import { DEMOS } from './content/demos.mjs';
+import { rescue } from './content/rescue.mjs';
+import { pages, sheet } from './content/pages.mjs';
+import { stateOf } from './content/faults.mjs';
+
+const [live, out] = process.argv.slice(2), here = new URL('.', import.meta.url).pathname, root = here + '../', repo = 'https://github.com/AnEntrypoint/smk37-instrument';
+const facts = JSON.parse(await readFile(live + '/facts.json', 'utf8')), read = path => readFile(path, 'utf8'), git = (...a) => execFileSync('git', ['-C', root, ...a], { encoding: 'utf8' }).trim();
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const commit = git('rev-parse', 'HEAD'), date = git('show', '-s', '--format=%cs', 'HEAD');
+await mkdir(out, { recursive: true });
+
+const audit = await read(root + 'ANALYSIS.md');
+const need = (pattern, what) => { const m = audit.match(pattern); if (!m) throw new Error('ANALYSIS.md no longer says: ' + what); return m; };
+const faults = [...audit.split('## Ways to fail')[0].matchAll(/^\| (A\d+) \|.*\|\s*([^|]*?)\s*\|$/gm)].map(m => ({ id: m[1], state: m[2] }));
+const load = need(/usual playing (\d+) us at most, everything with 12 drums (\d+) us \((\d+) %\), none missed in ([\d,]+) blocks/, 'the load of the current build');
+const kinds = faults.map(f => stateOf(f.state)), count = k => kinds.filter(x => x === k).length;
+const analysis = {
+  signed: !/^## Signature\s+None\./m.test(audit), faults, count: faults.length - count('was no fault'), closed: count('closed'), changed: count('changed, not yet shown to work'), open: count('open') + count('not closed'),
+  usualUs: +load[1], heavyUs: +load[2], usual: Math.round(+load[1] / 7.25), heavy: +load[3], blocks: load[4] + ' blocks', aim: +need(/Aim: (\d+) %/, 'the aim for the load')[1],
+};
+
+const valueOf = j => j.names.length && j.names.length <= 6 ? j.names.join(', ') : j.least === j.most ? '' : j.least + ' to ' + j.most;
+const KNOB = i => i < 8 ? 'K' + (i + 1) : 'FADER' + (i - 7), KEYS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const fill = s => s.replace('{drums}', facts.drums.map(d => d.toLowerCase()).join(', ')).replace('{undo}', facts.undo).replace('{notes}', 'Notes at once: ' + ['BASS', 'LEAD', 'STAB', 'PAD'].map((n, i) => n + ' ' + facts.notesOf[i]).join(', ') + '.');
+const say = id => { if (!JOB_SAYS[id]) throw new Error('no text for ' + id); return JOB_SAYS[id]; };
+const lowNames = { PATCH: LOW_PLAIN.PATCH, PARA: facts.inside, FX: facts.fx, SCALE: KEYS, CHORD: facts.chords, GLOBE: LOW_PLAIN.GLOBE, 'FADER BANK': facts.drums };
+const PAGE_NAME = { 2: 'FADER BANK', 3: 'PATCH', 4: 'PARA', 5: 'FX', 9: 'SCALE', 10: 'CHORD', 11: 'GLOBE' };
+const lowOf = p => { const name = PAGE_NAME[p], later = LOW_SAYS[name].later ?? []; return lowNames[name].map((n, i) => later.includes(i) ? `<i>${esc(n.toLowerCase())}</i>` : esc(name === 'SCALE' ? n : n.toLowerCase())); };
+
+const row = ({ how, says, setup, state }) => `<div class="row${setup ? ' only-' + setup : ''}"><dt>${esc(how)}</dt><dd>${state === 'later' || setup === 'mc' ? '<span class="mark"></span>' : ''}${fill(says)}</dd></div>`;
+const jobRow = (i, id, side) => {
+  const j = facts.jobs[id];
+  const start = j.base !== j.least && !j.caught || j.names.length ? j.base : '';
+  return `<div class="row${side === undefined ? '' : side ? ' only-mc' : ' not-mc'}"><dt>${KNOB(i)}: ${esc(j.name)}</dt><dd>${side ? '<span class="mark"></span>' : ''}${say(j.id)}${JOB_LATER[j.id] ? ` <span class="mark"></span>${JOB_LATER[j.id]}` : ''} <span>${esc(valueOf(j))}${start && start !== j.least ? '. Starts at ' + esc(start) : ''}.</span></dd></div>`;
+};
+const knobRows = page => facts.pages[page].map[0].map((id, i) => { const far = facts.pages[page].map[1][i]; return (id ? jobRow(i, id, far && far !== id ? 0 : undefined) : '') + (far && far !== id ? jobRow(i, far, 1) : ''); }).join('');
+
+const parts = {};
+for (const c of CONTROLS) {
+  let html = `<h2 id="${c.id}">${c.name}</h2><dl>${c.rows.map(row).join('')}</dl>`;
+  if (c.page) {
+    const title = c.plain || c.name;
+    html += `<h3>Hold ${title} and turn</h3><p>${c.holds}</p><dl>${knobRows(c.page)}</dl>`;
+    const low = LOW_SAYS[title];
+    if (low) html += `<h3>Hold ${title} and press a low key</h3><p>${low.says}</p><dl class="low">${lowOf(c.page).map((n, i) => `<div class="row"><dt>${KEYS[i]}</dt><dd>${n}</dd></div>`).join('')}</dl>`;
+  }
+  parts[c.id] = html;
+}
+for (let i = 0; i < 12; i++) {
+  const list = [];
+  for (let p = 1; p < facts.pages.length; p++) { const id = facts.pages[p].map[0][i]; if (id) { const holder = CONTROLS.find(c => c.page === p); list.push(`<div class="row"><dt>With ${holder.name} held</dt><dd><a href="controls.html#${holder.id}">${esc(facts.jobs[id].name)}</a>. ${say(facts.jobs[id].id)}</dd></div>`); } }
+  const id = facts.pages[0].map[0][i], far = facts.pages[0].map[1][i];
+  parts[(i < 8 ? 'k' : 'f') + (i < 8 ? i + 1 : i - 7)] = `<h2 id="${(i < 8 ? 'k' : 'f') + (i < 8 ? i + 1 : i - 7)}">${KNOB(i)}</h2><dl>${jobRow(i, id, far !== id ? 0 : undefined).replace(/<dt>[^<]*<\/dt>/, `<dt>${i < 8 ? 'Turn' : 'Move'}: ${esc(facts.jobs[id].name)}</dt>`)}${far !== id ? jobRow(i, far, 1) : ''}${list.join('')}</dl>`;
+}
+const order = ['screen', 'k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7', 'k8', 'f1', 'f2', 'f3', 'f4', ...CONTROLS.map(c => c.id).filter(id => id !== 'screen')];
+const partsHtml = order.map(id => `<section class="part">${parts[id]}</section>`).join('\n');
+
+const build = createHash('sha256');
+for (const f of (await readdir(here + 'look')).sort()) build.update(await readFile(here + 'look/' + f));
+for (const f of ['live.wasm', 'facts.json', 'ready.png']) build.update(await readFile(live + '/' + f));
+for (const f of (await readdir(here + 'content')).sort()) build.update(await readFile(here + 'content/' + f));
+build.update(audit);
+const id = build.digest('hex').slice(0, 12);
+
+const font = process.env.FONT;
+if (font) await cp(font, out + '/inter-tight.woff2');
+await cp(root + 'assets/fonts/OFL.txt', out + '/inter-tight-license.txt').catch(() => {});
+for (const f of ['style.css', 'app.js', 'worklet.js']) await cp(here + 'look/' + f, out + '/' + f);
+for (const f of ['live.wasm', 'ready.png']) await cp(live + '/' + f, out + '/' + f);
+const kb = async f => Math.round((await stat(out + '/' + f)).size / 1024);
+const sizes = { 'live.wasm': await kb('live.wasm') };
+
+const approved = JSON.parse(await read(here + 'content/approved.json')), rescueText = rescue({ repo });
+const rescueSum = createHash('sha256').update(rescueText).digest('hex');
+console.log('rescue page', rescueSum, approved.rescue === rescueSum ? 'approved' : 'NOT approved, held back');
+const changes = git('log', '-12', '--format=%h%x09%cs%x09%s', '--', 'instrument/controls', 'instrument/sound', 'instrument/screen', 'firmware').split('\n').map(l => { const [h, d, text] = l.split('\t'); return { id: h, date: d, text: text.replace(/ ?\[skip ci\]/, '') }; });
+
+const context = { facts, demos: DEMOS, esc, repo, commit, date, analysis, changes, partsHtml, rescueApproved: approved.rescue === rescueSum, kb: f => sizes[f] };
+const all = pages(context), nav = all.filter(p => p.nav);
+const shell = (p, body, print = false) => `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(p.title)}</title><meta name="description" content="${esc(p.description)}"><meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff"><meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d0e11"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">${print ? '<link rel="stylesheet" href="sheet.css">' : `<link rel="stylesheet" href="style.css"><link rel="preload" href="inter-tight.woff2" as="font" type="font/woff2" crossorigin>`}<link rel="icon" href="icon.svg" type="image/svg+xml"></head>
+<body>${body}</body></html>
+`;
+const frame = p => shell(p, `<a class="skip" href="#main">To the text</a>
+<header class="top"><div class="wide"><a class="name" href="./"${p.path === 'index.html' ? ' aria-current="page"' : ''}>SMK37 Instrument</a><nav aria-label="Pages"><ul>${nav.map(n => `<li><a href="${n.path}"${n.path === p.path ? ' aria-current="page"' : ''}>${n.nav}</a></li>`).join('')}</ul></nav><form class="find" role="search" action="controls.html"><label for="find" hidden>Search</label><input id="find" type="search" placeholder="Search" autocomplete="off" aria-label="Search the manual"><ol id="found" hidden></ol></form></div></header>
+<main id="main" class="wide">${p.body}</main>
+<footer><div class="wide"><a href="source.html">Source and credits</a><a href="sheet.html">One printed page</a><a href="${repo}">GitHub</a><span>Not connected with M-VAVE.</span></div></footer><script src="app.js" defer></script>`);
+for (const p of all) await writeFile(out + '/' + p.path, frame(p));
+await writeFile(out + '/404.html', frame({ path: '404.html', title: 'Not found', description: 'This page does not exist.', body: '<h1>This page does not exist</h1><p>Use the search above, or go to the <a href="./">start</a>.</p>' }));
+await cp(here + 'look/sheet.css', out + '/sheet.css');
+await cp(here + 'look/icon.svg', out + '/icon.svg');
+await writeFile(out + '/sheet.html', shell({ title: 'SMK37 Instrument, all controls on one page', description: 'All controls on one page, A4, for printing.' }, `<p class="screen-only"><a href="controls.html">Back to the controls</a>. Print this page on A4 or Letter, across.</p><main>${sheet({ facts, valueOf: j => esc(valueOf(j)).replace(/ to /, '…'), commit, date, lowOf })}</main>`, true));
+
+const strip = h => h.replace(/<[^>]*>/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+const index = [];
+const ALSO = { loop: 'record first start', echo: 'delay throw dub', dub: 'dub loop hear listen', undo: 'back mistake delete', mute: 'stop silence', drop: 'filter build', keep: 'forgot capture last', ko: 'ep-133 ep-40 midi' };
+for (const d of DEMOS) index.push([d.title, d.short, 'play.html#' + ({ dub: 'dub', echo: 'dub', drop: 'drop', ko: 'ko' }[d.id] || 'first'), ALSO[d.id]]);
+index.push(['Go back to V016', 'Back up, what not to do, what you see.', 'rescue.html', 'restore return factory original stock flash backup calibration reset brick dead']);
+index.push(['Install', 'There is nothing to install yet, and why.', 'install.html', 'download flash firmware update pro elite mke']);
+index.push(['Stuck note: all notes off', 'Hold < and press SEQ PLAY.', 'controls.html#back', 'hangs panic hanging']);
+index.push(['Tempo', 'Tap GLOBE four times, or hold GLOBE and turn K3.', 'controls.html#globe', 'bpm speed tap']);
+for (const c of CONTROLS) index.push([strip(c.name), strip(fill(c.rows[0].how + ': ' + c.rows[0].says)), 'controls.html#' + c.id, '']);
+for (const c of CONTROLS) if (c.page) facts.pages[c.page].map[0].forEach((j, i) => { if (j) index.push([facts.jobs[j].name, 'Hold ' + strip(c.name) + ', turn ' + KNOB(i) + '. ' + say(facts.jobs[j].id), 'controls.html#' + c.id, '']); });
+facts.pages[0].map[0].forEach((j, i) => index.push([facts.jobs[j].name, KNOB(i) + '. ' + say(facts.jobs[j].id), 'controls.html#' + (i < 8 ? 'k' + (i + 1) : 'f' + (i - 7)), '']));
+facts.fx.forEach((n, i) => index.push([n, 'Hold FX, hold low ' + KEYS[i] + '.', 'controls.html#fx', { 0: 'reverb', 2: 'delay echo', 5: 'bass', 9: 'gate stutter', 11: 'brake' }[i] || '']));
+for (const p of all) for (const m of p.body.matchAll(/<(?:h[23]|tr) id="([^"]+)"[^>]*>(?:<th[^>]*>)?(.*?)<\/(?:h[23]|th)>(?:<td>(.*?)<\/td>)?/g)) if (p.path !== 'controls.html') index.push([strip(m[2]), strip(m[3] || '') || p.title, p.path + '#' + m[1], '']);
+facts.sounds.flat().forEach((n, i) => index.push([n, ['BASS', 'LEAD', 'STAB', 'PAD'][Math.floor(i / 6)] + ' sound. Hear it.', 'sound.html#sounds', '']));
+await writeFile(out + '/search.json', JSON.stringify(index));
+await writeFile(out + '/parts.json', JSON.stringify(Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, v.replace(/ id="[^"]*"/g, '')]))));
+await writeFile(out + '/demos.json', JSON.stringify(DEMOS.map(({ id, says, events, before }) => ({ id, says, events, before }))));
+const kept = (await readdir(out)).filter(f => f !== 'sw.js' && f !== '404.html' && f !== 'index.html');
+await writeFile(out + '/sw.js', (await read(here + 'look/sw.js')).replace('%BUILD%', id + '-' + commit.slice(0, 7)).replace('%FILES%', JSON.stringify(['./', ...kept])));
+console.log(all.length + 2, 'pages,', kept.length + 1, 'files for offline');

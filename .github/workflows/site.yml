@@ -15,6 +15,25 @@ jobs:
         with: {fetch-depth: 40}
       - run: CLANG=clang-18 sh site/live/build.sh "$RUNNER_TEMP/live"
       - run: node site/live/check.mjs "$RUNNER_TEMP/live/live.wasm" "$RUNNER_TEMP/live"
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" -q install fonttools==4.61.0 brotli==1.2.0
+          "$RUNNER_TEMP/venv/bin/fonttools" varLib.instancer 'assets/fonts/InterTight[wght].ttf' wght=400:700 -o "$RUNNER_TEMP/font.ttf"
+          "$RUNNER_TEMP/venv/bin/pyftsubset" "$RUNNER_TEMP/font.ttf" --unicodes='U+20-7E,U+A0-FF,U+2013,U+2014,U+2018-201D,U+2026,U+2212,U+B5,U+B7,U+2192' --layout-features='kern,liga,tnum,calt,ccmp,locl,mark' --flavor=woff2 --output-file="$RUNNER_TEMP/inter-tight.woff2"
+      - run: FONT="$RUNNER_TEMP/inter-tight.woff2" node site/build.mjs "$RUNNER_TEMP/live" "$RUNNER_TEMP/site"
+      - run: node site/check.mjs "$RUNNER_TEMP/site" "$RUNNER_TEMP/live"
+      - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b
+        with: {path: '${{ runner.temp }}/site'}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with: {name: live, path: '${{ runner.temp }}/live', retention-days: 14}
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions: {pages: write, id-token: write}
+    environment: {name: github-pages, url: '${{ steps.deploy.outputs.page_url }}'}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e

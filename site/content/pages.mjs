@@ -1,0 +1,180 @@
+import { panel, drawing } from '../panel.mjs';
+import { rescue } from './rescue.mjs';
+import { PLAIN, stateOf } from './faults.mjs';
+
+const setups = `<fieldset class="choice"><legend hidden>Setup</legend><label><input type="radio" name="setup" value="alone" checked>Alone</label><label><input type="radio" name="setup" value="ko">With a KO</label><label><input type="radio" name="setup" value="mc">With an MC-420</label></fieldset>`;
+const power = '<button type="button" class="go" data-power aria-pressed="false">Switch on</button>';
+const showButton = (id, text = 'Show me') => `<button type="button" class="go quiet" data-show="${id}">${text}</button>`;
+const intro = 'This is the firmware\'s own code, compiled for the browser: controls, screen, lights and sound. It is not the keyboard, and it is not finished.';
+
+export const pages = c => {
+  const { facts, demos, esc, repo, commit, date, analysis, changes, partsHtml, rescueApproved, kb } = c;
+  const demo = id => demos.find(d => d.id === id);
+  const live = (text) => `<div class="bar">${power}<p id="caption" role="status">${text}</p></div>${panel('ready.png')}`;
+  const signed = analysis.signed;
+  const nothing = `<strong>There is nothing to install yet.</strong> The firmware has not run on a keyboard, and the ${analysis.open} open points of its check are not closed. <a href="install.html">What is missing</a>`;
+
+  return [
+{ path: 'index.html', nav: '', title: 'SMK37 Instrument: a firmware for the M-VAVE SMK-37 Elite', description: 'Sixteen loops, five sounds, drums and dub effects on the SMK-37 Elite. Try the panel in the browser. Not ready to install.',
+body: `<h1>A loop instrument for the M-VAVE SMK-37 Elite</h1>
+<p class="text">Drums on the lowest keys, four sounds on the others, sixteen loops on the pads, echo and reverb under one button. Free, open source, for the Elite only.</p>
+${live('Switch it on and play, or touch a control to read what it does.')}
+<ul class="tasks">
+<li><button type="button" data-show="loop"><b>Record a loop</b><span>${demo('loop').short}</span></button></li>
+<li><button type="button" data-show="echo"><b>Throw an echo</b><span>Hold FX, hold low D, play. Let go of D.</span></button></li>
+<li><button type="button" data-show="dub"><b>Hear a dub loop</b><span>Built step by step on the panel, 17 seconds.</span></button></li>
+<li><a href="rescue.html"><b>Go back to V016</b><span>Back up, what not to do, what you see.</span></a></li>
+</ul>
+<div class="state"><p>${nothing}.</p></div>
+<div class="bar">${setups}</div>
+<div id="says" class="part" aria-live="polite"><p class="soft">Touch a control on the panel. Its taps, holds and turns appear here. With a mouse, press a button for longer than ${facts.tapMs / 1000} seconds and it stays held, so you can turn a knob or press a key with it.</p></div>
+<p class="text soft">${intro} It loads only when you switch it on (${kb('live.wasm')} KB).</p>` },
+
+{ path: 'play.html', nav: 'Play', title: 'Ways to play', description: 'First loop in a minute, a dub set, a drop, playing with a KO.',
+body: `<h1>Ways to play</h1>
+${live('Press "Show me" at any step. The panel plays it with sound.')}
+<div class="text">
+<h2 id="first">A first loop in a minute</h2>
+<ol><li>${esc(demo('loop').short)} The first loop sets the tempo. ${showButton('loop')}</li>
+<li>Press the next empty pad, the one with a faint red light, and play the upper keys. Press it again.</li>
+<li>Tap PATCH for another sound: BASS, LEAD, STAB, PAD. Fill another pad.</li>
+<li>${esc(demo('mute').short)} ${showButton('mute')}</li>
+<li>A mistake? Tap &lt;. ${showButton('undo')}</li>
+<li>${esc(demo('keep').short)} ${showButton('keep')}</li></ol>
+<h2 id="dub">A dub set</h2>
+<ol><li>${esc(demo('dub').short)} ${showButton('dub')}</li>
+<li>Turn K2 for echo on the sound in hand, K1 for reverb. Hold FX and turn K2 for longer echoes, K4 for darker ones.</li>
+<li>${esc(demo('echo').short)} ${showButton('echo')}</li>
+<li>Hold FX and low C to throw the same sound to the reverb. Hold low F to cut the bass.</li>
+<li>Hold GLOBE and low D: everything is silent, the echoes ring on. Let go and it is back.</li>
+<li>Mute the drums, throw one chord, bring them back.</li></ol>
+<h2 id="rolling">A rolling bass</h2>
+<ol><li>Record four kicks on one pad.</li><li>With BASS in hand, tap ARP and hold a key. ROLL plays the three sixteenths between two kicks.</li><li>Hold ARP and turn K1 forward. The bass goes on when you let go.</li><li>Turn K4 slowly to open the filter. The movement repeats until you turn the knob again.</li></ol>
+<h2 id="drop">A drop</h2>
+<ol><li>${esc(demo('drop').short)} ${showButton('drop')}</li><li>Turn more knobs while KNOB BANK is held: CLOUD, ROLL, NOISE, SHIMMER. One tap takes them all away.</li></ol>
+<h2 id="ko">With a KO II or an EP-40</h2>
+<p class="state">The notes and the clock are checked in the emulator. Nobody has played it with a real KO yet.</p>
+<ol><li>Connect MIDI OUT of the keyboard to MIDI IN of the KO with a 3.5 mm cable. Set the KO to take clock and notes on channel 1.</li>
+<li>Record a loop on the keyboard. The KO starts with it.</li>
+<li>${esc(demo('ko').short)} ${showButton('ko')}</li>
+<li>Tap FADER BANK too, and all 37 keys play the KO.</li>
+<li>SEQ PLAY stops both. Press again: both start on the next bar.</li></ol>
+<h2 id="mc">With an MC-420</h2>
+<p class="later">The two are planned to play as one over Bluetooth: one tempo, the BT button turns knobs and keys over to the MC-420. The MC-420's side exists in part; this firmware does not join it yet.</p>
+</div>` },
+
+{ path: 'controls.html', nav: 'Controls', title: 'Controls', description: 'Every control of the SMK-37 Elite with this firmware: tap, hold, hold and turn, in each setup.',
+body: `<h1>Controls</h1>
+${live('Touch a control to read what it does.')}
+<div class="bar">${setups}<p><a href="sheet.html">All of it on one printed page</a></p></div>
+<div id="says" class="part" aria-live="polite"><p class="soft">Touch a control on the panel, or read on.</p></div>
+<h2>Rules that hold everywhere</h2>
+<ul class="text"><li>A tap is shorter than ${facts.tapMs / 1000} seconds. A tap switches; a hold lasts as long as your finger.</li>
+<li>Hold a button and the knobs change their work. Let go, and they are back.</li>
+<li>Knobs move from the value they have. Nothing jumps. Turn fast for more.</li>
+<li>While a loop plays, the movement of most knobs repeats with it. Turn the knob again to replace it. Movements made with KNOB BANK do not repeat.</li>
+<li>Held a pad or a button by mistake? &lt; takes back the last ${facts.undo} changes of the loops.</li></ul>
+${partsHtml}` },
+
+{ path: 'sound.html', nav: 'Sound', title: 'Sound', description: 'Hear the 24 sounds and 6 kits, played by the firmware\'s own sound code in the browser.',
+body: `<h1>Sound</h1>
+<p class="text">Press a name to hear it. The firmware's own sound code plays in your browser, dry, as it starts: no effects added. It is not a recording of the keyboard.</p>
+<div class="bar"><button type="button" class="go quiet" data-power aria-pressed="false">Switch on</button><p id="caption" role="status">Loads ${kb('live.wasm')} KB once.</p></div>
+<h2 id="sounds">24 sounds</h2>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="Table of sounds"><table><thead><tr><th>Style</th>${facts.sounds.map((_, s) => `<th>${['BASS', 'LEAD', 'STAB', 'PAD'][s]}</th>`).join('')}<th>Kit</th></tr></thead><tbody>
+${facts.kits.map((kit, n) => `<tr><th scope="row">${kit}</th>${facts.sounds.map((list, s) => `<td><button type="button" class="go quiet" data-hear="sound ${s} ${n}">${esc(list[n])}</button></td>`).join('')}<td><button type="button" class="go quiet" data-hear="kit ${n}" aria-label="Kit ${kit}">Kit</button></td></tr>`).join('')}
+</tbody></table></div>
+<p class="text">Notes at once: BASS ${facts.notesOf[0]}, LEAD ${facts.notesOf[1]}, STAB ${facts.notesOf[2]}, PAD ${facts.notesOf[3]}. Hold PATCH and turn K2 to choose; K1 takes a sound from another family, K8 the kit.</p>
+<h2 id="drums">Twelve drums on the lowest keys</h2>
+<p class="text">From low C: ${facts.drums.map(d => d.toLowerCase()).join(', ')}.</p>
+<h2 id="moves">In a loop</h2>
+<ul class="tasks"><li><a href="play.html#dub"><b>A dub loop, built step by step</b></a></li><li><a href="play.html#first"><b>A first loop</b></a></li><li><a href="play.html#drop"><b>A drop</b></a></li></ul>
+<h2 id="recordings">Recordings</h2>
+<p class="text later">Whole pieces played by the firmware in the emulator are being made again, because the last ones used the wrong sounds.</p>` },
+
+{ path: 'rescue.html', nav: 'Back to V016', title: 'Back up and go back to V016', description: 'Backup, the way back to V016 and what not to do, for the SMK-37 Elite.',
+body: rescueApproved ? `<div class="text">${rescue(c)}</div>` : `<div class="text"><h1>Back up and go back to V016</h1>
+<p>This page is being checked by the person who audits the firmware. A wrong word here could cost a keyboard its factory calibration, so it appears when the check is done.</p>
+<p>There is nothing of ours to install yet, so there is nothing of ours to go back from.</p>
+<p>Until then, the conditions the audit has written down are in <a href="${repo}/blob/main/ANALYSIS.md#conditions-for-every-install">ANALYSIS.md</a>.</p></div>` },
+
+{ path: 'install.html', nav: 'Install', title: 'Install', description: 'Why there is nothing to install yet, and on which keyboards it will run.',
+body: signed ? (() => { throw new Error('The analysis is signed: write the install page with the auditor before publishing it.'); })() : `<div class="text"><h1>There is nothing to install yet</h1>
+<p>The firmware is built and tested in an emulator. It has not run on a keyboard. An independent check must sign one exact build first, by its SHA-256. No download is offered before that.</p>
+<h2 id="missing">What is missing</h2>
+<ul><li>The way there and the way back, shown with a power cut at any moment, with the calibration unchanged.</li>
+<li>Every fault that was found, closed or shown to do no harm. Now: ${analysis.closed} of ${analysis.count} are closed, ${analysis.changed} are changed but not yet shown to work, ${analysis.open} are open. <a href="state.html#faults">The list</a></li>
+<li>Room in the heaviest set: ${analysis.heavy} % of the time is used, the aim is ${analysis.aim} %.</li></ul>
+<h2 id="mine">Will it run on mine?</h2>
+<table><thead><tr><th>Keyboard</th><th>Answer</th></tr></thead><tbody>
+<tr><th scope="row">SMK-37 Elite</th><td>Yes, this is the one it is made for. V016 must be on it, not V013 or V015.</td></tr>
+<tr><th scope="row">SMK-37 Pro</th><td>Not built or checked for it.</td></tr>
+<tr><th scope="row">MKE-P37</th><td>Not built or checked for it.</td></tr></tbody></table></div>` },
+
+{ path: 'connect.html', nav: 'Connect', title: 'Connections: MIDI, clock, USB, Bluetooth', description: 'What goes in and out of the SMK-37 Elite with this firmware.',
+body: `<h1>Connections</h1>
+<p class="text">What the present build does. Nothing here has been tried on a real keyboard yet.</p>
+<table class="stack"><thead><tr><th>Socket</th><th>Does</th><th>Does not</th></tr></thead><tbody>
+<tr id="jack"><th scope="row">MIDI OUT, 3.5 mm</th><td>Clock from switch-on. Start with the first loop, stop with SEQ PLAY. Notes for a KO on channel 1 while &gt; is lit.</td><td>Notes of the inner sounds are not sent.</td></tr>
+<tr id="usb-audio"><th scope="row">USB-C, audio</th><td>Stereo to and from the computer, 44,100 Hz, 16 or 24 bit, without a driver.</td><td>The sound from the computer cannot be recorded into a loop.</td></tr>
+<tr id="usb-midi"><th scope="row">USB-C, MIDI</th><td>The same clock, start, stop and KO notes as the jack.</td><td>It takes no notes from the computer to play.</td></tr>
+<tr id="bluetooth"><th scope="row">Bluetooth</th><td>The same MIDI, as a Bluetooth MIDI device.</td><td>Never tried with a real keyboard. No sound over Bluetooth.</td></tr>
+<tr id="audio"><th scope="row">AUDIO, 3.5 mm</th><td>The whole sound in stereo. Level: hold GLOBE and move FADER4.</td><td></td></tr>
+<tr id="pedal"><th scope="row">SUSTAIN</th><td></td><td>A pedal does nothing yet.</td></tr></tbody></table>
+<div class="text"><h2 id="name">The name on your computer</h2><p>The keyboard still shows up as "Melodee", the firmware its platform comes from. Bluetooth adds four characters. This will change.</p>
+<h2 id="clock">Clock</h2><p>Tempo ${facts.bpmLowest} to ${facts.bpmHighest} BPM. Tap GLOBE four times, or hold GLOBE and turn K3 in steps of 0.1. If no tempo was set, the first loop sets it.</p>
+<h2 id="ko-notes">Notes to a KO</h2><p>The 12 lowest keys send notes 36 to 47 on channel 1. With FADER BANK dark, all 37 keys send notes 36 to 72, and the pitch wheel is sent too. Hold &lt; and press SEQ PLAY for all notes off.</p></div>` },
+
+{ path: 'state.html', nav: 'State', title: 'What works and what does not', description: 'Checks that ran on this build, load, faults found, what is missing, what is new.',
+body: `<h1>What works and what does not</h1>
+<p class="text">This page is made from the source, version <a href="${repo}/commit/${commit}">${commit.slice(0, 7)}</a>, ${date}. The build stops if a sentence about a control no longer fits the firmware.</p>
+<h2 id="checks">Checked in this build</h2>
+<p class="text">Each of these was played on the firmware's own code just before this page was published, and ended as told.</p>
+<ul class="text">${demos.map(d => `<li>${esc(d.title)}</li>`).join('')}</ul>
+<h2 id="load">Time to compute the sound</h2>
+<p class="text">Measured in the emulator, not on a keyboard. The sound is made in blocks of 725 millionths of a second.</p>
+<table class="stack"><thead><tr><th>What plays</th><th>Longest block</th><th>Part of the time</th></tr></thead><tbody>
+<tr><th scope="row">Usual playing</th><td>${analysis.usualUs} µs</td><td>${analysis.usual} %</td></tr><tr><th scope="row">Everything at once, with 12 drums</th><td>${analysis.heavyUs} µs</td><td>${analysis.heavy} %</td></tr></tbody></table>
+<p class="text">No block was missed in ${analysis.blocks}. The aim is at most ${analysis.aim} %. Time from key to sound: not measured yet.</p>
+<h2 id="not-yet">Not there yet</h2>
+<ul class="text"><li>Storing sets. All loops and settings are lost at switch-off.</li><li>GLOBE with the low keys F# to A#: resample, live input, input 1, load, input 2.</li><li>PATCH with low A# and B: your own drums and phrases.</li><li>SCATTER, K6 with KNOB BANK, on its own.</li><li>The pedal.</li><li>Playing together with an MC-420.</li><li>A keyboard that runs it.</li></ul>
+<h2 id="faults">Faults found by the independent check</h2>
+<p class="text">In plain words. The exact text is in <a href="${repo}/blob/${commit}/ANALYSIS.md">ANALYSIS.md</a>. "Changed, not yet shown to work" means: the source was corrected, but no test has proved it.</p>
+<table class="stack"><thead><tr><th>No.</th><th>Fault</th><th>State</th></tr></thead><tbody>
+${analysis.faults.map(f => `<tr><th scope="row">${f.id}</th><td>${PLAIN[f.id]}</td><td>${stateOf(f.state)}</td></tr>`).join('')}</tbody></table>
+<h2 id="new">Latest changes in the instrument</h2>
+<table class="stack"><tbody>${changes.map(x => `<tr><th scope="row"><a href="${repo}/commit/${x.id}">${x.date}</a></th><td>${esc(x.text)}</td></tr>`).join('')}</tbody></table>` },
+
+{ path: 'source.html', nav: '', title: 'Source and credits', description: 'Source code, licences and the work this firmware is built on.',
+body: `<div class="text"><h1>Source and credits</h1>
+<p>The source is on <a href="${repo}">GitHub</a>, under the GNU GPL, version 3 only. Report a fault in its <a href="${repo}/issues">issues</a>. Never attach a backup of your keyboard: it holds an identity of the unit.</p>
+<h2>Built on</h2>
+<ul><li><strong>Melodee</strong> by Kerem Kilic (Ellic Studio): the platform, from the start of the chip to USB and Bluetooth. GPL-3.0.</li>
+<li><strong>Felucca</strong> by Leo Kuroshita (Hügelton Instruments): the hardware layer Melodee is built on.</li>
+<li><strong>fm1-emu</strong> by Joakim Eriksson: the emulator our checks run in. MIT.</li>
+<li><strong>m-bootloader</strong> and <strong>M-Flasher</strong> by Julius Vitkauskas: the knowledge of start, update and backup. MIT.</li>
+<li><strong>Inter Tight</strong>, the typeface of the screen and this site. SIL Open Font License 1.1.</li></ul>
+<p>The full list with all notices: <a href="${repo}/blob/main/LICENSING.md">LICENSING.md</a>.</p>
+<p>This project has nothing to do with M-VAVE. SMK-37 is the name of their keyboard. Other names belong to their owners.</p>
+<h2>This site</h2><p>No cookies, no counting of visitors, nothing loaded from elsewhere. After one visit it works without a connection.</p></div>` },
+  ];
+};
+
+export const sheet = ({ facts, valueOf, commit, date, lowOf }) => {
+  const knob = (p, n) => { const j = facts.pages[p].map[0][n]; return j ? facts.jobs[j] : null; };
+  const names = { 1: 'KNOB BANK', 2: 'FADER BANK', 3: 'PATCH', 4: 'PARA', 5: 'FX', 6: 'SEQ', 7: 'ARP', 8: 'NOTE REPEAT', 9: 'SCALE', 10: 'CHORD', 11: 'GLOBE' };
+  const cell = j => j ? `<b>${j.name}</b> ${valueOf(j)}` : '';
+  return `<h1>SMK37 Instrument, all controls</h1>
+${drawing()}
+<table class="map"><thead><tr><th>Hold</th>${[1, 2, 3, 4, 5, 6, 7, 8].map(n => `<th>K${n}</th>`).join('')}</tr></thead><tbody>
+${[0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(p => `<tr><th scope="row">${p ? names[p] : 'nothing'}</th>${[0, 1, 2, 3, 4, 5, 6, 7].map(n => `<td>${cell(knob(p, n))}</td>`).join('')}</tr>`).join('')}
+</tbody></table>
+<table class="map"><thead><tr><th>Low keys</th>${['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'].map(n => `<th>${n}</th>`).join('')}</tr></thead><tbody>
+${[['nothing', facts.drums.map(d => d.toLowerCase())], ...[3, 4, 5, 9, 10, 11].map(p => [names[p], lowOf(p)])].map(([name, list]) => `<tr><th scope="row">${name}</th>${list.map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}
+</tbody></table>
+<div class="cols"><div><h2>Tap</h2><p><b>PATCH</b> next sound · <b>FX</b> effects clean · <b>KNOB BANK</b> drop · <b>SEQ</b> all loops out, in · <b>FADER BANK</b> drums on low keys, or not · <b>PARA</b> knobs on the inside · <b>ARP, NOTE REPEAT, SCALE, CHORD</b> on, off · <b>GLOBE</b> four times: tempo · <b>&lt;</b> undo · <b>&gt;</b> low keys play the KO · <b>OCTAVE</b> upper keys</p></div>
+<div><h2>Pads</h2><p><b>empty</b> record · <b>red</b> close the loop · <b>green</b> mute · <b>yellow</b> play · <b>held 1 s</b> erase · with <b>&lt;</b> this pad's last change · with <b>SEQ</b> empty: keep what you played, full: pick · with <b>FADER BANK</b> pick, for the knobs and levels</p></div>
+<div><h2>Faders</h2><p><b>1</b> keys · <b>2</b> loops · <b>3</b> drums · <b>4</b> length. With <b>PARA</b>: attack, decay, sustain, release. With <b>FADER BANK</b>: levels of four loops. With <b>GLOBE</b>: 4 is the output.</p>
+<h2>When it hangs</h2><p>Hold <b>&lt;</b>, press <b>SEQ PLAY</b>: all notes off.</p></div></div>
+<p class="foot">In grey: not there yet. Not ready to install. Source ${commit.slice(0, 7)}, ${date}. anentrypoint.github.io/smk37-instrument</p>`;
+};
