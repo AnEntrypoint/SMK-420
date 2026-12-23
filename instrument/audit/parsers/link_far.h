@@ -9,6 +9,7 @@
 #include "../../controls/lights.h"
 #include "../../screen/player.h"
 #include "../../screen/far.h"
+#include "../../screen/shown.h"
 #define MUST(what, ok) do { if (!(ok)) { fprintf(stderr, "LINK: %s, line %d\n", what, __LINE__); abort(); } } while (0)
 enum { MOST_A_BLOCK = LINK_FRAMES * LINK_PORTS, LONG_TURN = 8 };
 
