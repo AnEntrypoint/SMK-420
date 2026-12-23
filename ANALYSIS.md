@@ -1,0 +1,80 @@
+# What can go wrong, what catches it, and the proof that it does
+
+Independent audit of our firmware for the SMK-37 Elite. State of 2026-12-23, source a94b515. **Not signed: no build may be offered for flashing.**
+
+A check counts only when it was seen to go red for the fault it is meant for. "Red proof: none" means that nobody has shown that yet.
+Read = found by reading the source; run = reproduced by a machine.
+
+## Faults found
+
+| no | fault | shortest way to see it | how sure | state |
+|---|---|---|---|---|
+| A1 | The factory calibration may be read enciphered, then silently replaced by default curves. `smk.c` reads 0xC1000 through the cache (`smk_trim_load(fm1_xip_ptr(...))`) but never calls `fl_plain_window_init`; upstream does, in `project.c`. On a normal start the boot stub does not open the window either. The emulator opens it itself (`Soc::sfc_boot`), so it cannot show this | clear bit 1 of 0x40300 before the first instruction of the application, then read `smk_trim_ok` | read; whether the real boot loader leaves the window open is unknown | open |
+| A2 | Six bytes over USB MIDI, F0 22 24 35 7F F7, stop the sound and start an update session with no press on the keyboard. It ends in a restart whatever happens, so all loops are lost | send them while a loop plays | read | open |
+| A3 | With a package behind it, the same message erases and writes 0xBB000-0xBFFFF. The rule says nothing that arrives by MIDI can cause a write | answer the read requests with a valid package | read | open, needs a rule: a deliberate update is confirmed on the keyboard |
+| A4 | F0 22 24 35 7D F7 over USB MIDI drops the keyboard into the maker's USB start mode, also in the middle of a set | send it while a loop plays | read | open |
+| A5 | Two failed starts in a row, each within 30 s of the start, end in USB start mode without a word on the screen: the keyboard looks dead until it is switched off | two faults within 30 s | read | open |
+| A6 | A flash chip still busy after the driver's limit (500 ms erase, 10 ms page) is handed back to the cache: `fl_exit` runs while the chip works, and the next instruction fetched from flash is garbage | an erase of 600 ms in the emulator | read | open |
+
+## Ways to fail
+
+| no | failure | what catches it today | red proof |
+|---|---|---|---|
+| **Damage** | | | |
+| D1 | a write to the boot loader, 0x0-0x3FFF | `FL_GUARD` in the driver, compile-time asserts; `install.rs` compares sectors | none |
+| D2 | a write to the calibration, 0xC1000-0xC1FFF | the same | none |
+| D3 | a write to 0xF4000 and up | the same | none |
+| D4 | a path to a flash command that does not pass the guard (update loader, boot stub, a wild jump into the driver in RAM) | nothing looks at the linked binary | none |
+| D5 | pairing: the rules allow 0xC0000-0xC0FFF for a new pairing, the driver refuses it always; the day it is opened it lies beside the calibration | the refusal | none |
+| D6 | wear: a sector erased again and again, by a cleanup at each start, a failing erase or repeated update messages | `base.rs` prints the writes of the first 6 s and judges nothing | none |
+| D7 | an install that cannot be undone, with either boot loader | `install.rs`; no finished green run seen yet | none |
+| D8 | power lost during an install, an erase or STORE | `install.rs` for the install; STORE is not written | none |
+| D9 | supply too low during a write | nothing | none |
+| **Silence, gaps** | | | |
+| S1 | a block takes longer than its time | `fit.rs`: starved, late, longest block; first measured 1,350 of 725 us | seen red |
+| S2 | the second core faults, misreads or hangs | `audio_worker` retires it after 10 ms; whether one core alone can then play is not measured | none |
+| S3 | interrupts closed too long: flash reads, radio, screen | nothing measures the longest closed stretch | none |
+| S4 | not a number or infinity stays in a filter, delay or reverb | sanitizers in the sound tests do not look for it | none |
+| **Notes and takes** | | | |
+| N1 | stuck note: overflow of the input ring, lost link, changed octave, sound or route while held | `beat_test` for routes; the ring's overflow lets go of four parts, not checked | one break in `breaks.txt` |
+| N2 | a take lost by undo, link loss, full note memory | `loops_test` | six breaks |
+| N3 | a restart in a set: fault, watchdog, A2 | nothing keeps loops over a restart, by design; the rate is not known | none |
+| **Hangs** | | | |
+| H1 | a wait without end: `fl_cache_idle`, SFC busy, radio, USB | watchdog of 8 s, if it was armed; `fm1_wdt_arm` tells whether it was and `smk.c` ignores the answer | none |
+| H2 | stack too small on either core or in nested interrupts | `stack_budget.py` in the build; hardware limits for core 0 only | not shown |
+| H3 | memory the decoder of the start uses overlaps something | asserts in `app.ld` and `smk.c` | not shown |
+| **Time** | | | |
+| T1 | drift or jitter of clock and loops, wrap of a 32-bit time | `beat_test` | two breaks; wrap none |
+| T2 | the real clock is 44,117.65 Hz, not 44,100: 0.04 %, 0.7 cent and 1.4 s an hour if a tempo counts samples | nothing found yet | none |
+| T3 | Start at the wrong moment or twice | `beat_test`, cases of `6-setups` | one break; the cases have not played our controls |
+| **Link, radio, USB** | | | |
+| L1 | damaged or hostile messages: MIDI, SysEx, Bluetooth, packages | none of our workflows runs upstream's tests or a fuzzer | none |
+| L2 | believed connected for ever | nothing | none |
+| L3 | flood on the link delays notes | nothing | none |
+| **Lights, screen, stress** | | | |
+| P1 | pads too bright: ghost lights, crackle, current | every case fails above 48 of 255 | none |
+| P2 | lights or words wrong | `cases`, `screen_test` | cases have not played our controls |
+| P3 | output too loud, DC, full-scale bursts at power-on or restart | sound tests for levels | none for the whole chain |
+| **The checks themselves** | | | |
+| C1 | a check that cannot go red | `breaks.txt`: 17 deliberate breaks, controls only | sound, screen, flash, emulator: none |
+| C2 | the emulator is kinder than the keyboard | `docs/ACCURACY.md` | A1 is one case |
+| C3 | upstream's own tests in `tests/` | not run by our workflows | |
+
+## Where the emulator can hide a fault
+
+| what it assumes | what it could hide | shortest test on the real keyboard |
+|---|---|---|
+| the cipher window is open at the start | A1 | show `smk_trim_ok` on the screen of the first build |
+| the boot loader does not run | an install the real one refuses, D7 | the unchanged platform once, already offered |
+| flash times are usual figures, not this chip's | A6, S3 | time one erase of the staging area during that install |
+| flash chip B3 60 14; upstream's board says EB 60 14 | a driver that refuses, or a different status register | read the number once |
+| no brown-out | D9 | none that is safe; needs a rule for low supply |
+| bounce, noise and pad pull are guesses | double notes, wandering faders | record one key, one encoder, one resting fader |
+| pad brightness and current are not modelled | P1 | all pads at the limit for a minute with sound |
+| encryption, scanning and calling out find nobody | L1, L2 | one pairing with the MC-420 |
+| two cores reaching the same memory cost nothing | S1 | the same load measured by `smk_sound` on the unit |
+
+## Signature
+
+None. It needs, for one exact package by its SHA-256: every fault above closed or shown harmless, D1 to D8 with a red proof, the way back proven with both boot loaders
+and a cut after every write, and S1 green in strict time.
