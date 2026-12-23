@@ -1,0 +1,298 @@
+case first-loop-sets-the-tempo
+covers pad,-empty pad,-recording
+in S K
+tap PAD1
+light PAD1 red-blink
+screen has "REC"
+wait 900
+repeat 4
+tap L1
+wait 340
+end
+tap PAD1
+wait 200
+light PAD1 green
+screen has "150"
+listen loop 3200
+loop onsets 8 every 400
+
+case take-begins-with-the-first-note
+covers pad,-empty
+in S K
+tap PAD1
+wait 3000
+repeat 4
+tap L1
+wait 440
+end
+tap PAD1
+wait 100
+screen has "120"
+listen loop 4000
+loop onsets 8 every 500
+
+case next-pad-finishes-and-starts
+covers pad,-empty pad,-recording
+in S K
+tap PAD1
+wait 440
+repeat 4
+tap L1
+wait 440
+end
+tap PAD2
+wait 100
+light PAD1 green
+light PAD2 red-blink
+listen beat 2000
+beat onsets 4 every 500
+
+case two-loops-in-five-presses
+covers rec@tap patch@tap
+in S
+count presses
+tap PAD1
+wait 440
+repeat 4
+tap L1
+wait 440
+end
+tap PAD2
+repeat 4
+tap U1 200
+wait 300
+end
+tap PATCH
+tap PAD3
+repeat 4
+tap U13 200
+wait 300
+end
+tap REC
+presses are 5
+wait 500
+light PAD1 green
+light PAD2 green
+light PAD3 green
+listen all 2000
+all sound
+
+case mute-and-back-in-place
+covers pad,-playing-/-muted
+in S
+given beat
+tap PAD1
+wait 100
+light PAD1 yellow-blink
+listen muted 1000
+muted silent
+tap PAD1
+light PAD1 green
+listen back 2000
+back onsets 4 every 500
+
+case erase-and-undo
+covers pad <@tap
+in S K
+given beat
+tap PAD1 1200
+wait 100
+light PAD1 dark
+listen gone 1000
+gone silent
+light UNDO on
+tap UNDO
+wait 100
+light PAD1 green
+listen back 2000
+back onsets 4 every 500
+
+case short-hold-does-not-erase
+covers pad
+in S
+given beat
+tap PAD1 800
+wait 100
+light PAD1 yellow-blink
+
+case starting-press-never-erases
+covers pad,-empty
+in S
+tap PAD1 1500
+light PAD1 red-blink
+tap L1
+wait 1940
+down PAD1
+wait 1500
+up PAD1
+light PAD1 green
+
+case undo-throws-the-take-away
+covers <@tap
+in S K
+given beat
+tap PAD2
+wait 300
+tap U1 200
+wait 300
+tap UNDO
+wait 100
+light PAD2 dark
+light PAD1 green
+listen loop 2000
+loop onsets 4 every 500
+
+case undo-one-pad
+covers <@held-+-pad
+in S
+given beat
+given bass
+tap PAD1
+tap PAD2
+wait 100
+down UNDO
+tap PAD1
+up UNDO
+wait 100
+light PAD1 green
+light PAD2 yellow-blink
+
+case stop-and-bring-back
+covers play@tap
+in S K
+given beat
+given bass
+light PLAY on
+tap PLAY
+wait 1500
+listen stopped 1000
+stopped silent
+light PLAY off
+tap PLAY
+wait 60
+listen again 2000
+again sound
+light PAD1 green
+light PAD2 green
+
+case stop-keeps-mutes
+covers play@tap
+in S
+given beat
+given bass
+tap PAD2
+tap PLAY
+wait 500
+tap PLAY
+wait 100
+light PAD1 green
+light PAD2 yellow-blink
+
+case stop-finishes-a-take
+covers play@tap
+in S
+given beat
+tap PAD2
+wait 500
+tap U1 200
+wait 300
+tap PLAY
+wait 800
+listen quiet 500
+quiet silent
+tap PLAY
+wait 100
+light PAD2 green
+
+case rec-takes-the-next-empty-loop
+covers rec@tap
+in S K
+given beat
+tap REC
+wait 100
+light PAD2 red-blink
+tap REC
+wait 200
+light PAD2 green
+
+case rec-with-all-full
+covers rec@tap
+in S
+fill all pads
+tap REC
+screen has "FULL"
+light PAD1..PAD16 green
+
+case quick-turn-sets-long-turn-repeats
+covers k4:s
+in S
+given beat
+given bass
+turn K4 -20 over 200
+wait 2500
+knob K4 is still
+turn K4 -30 over 2000
+wait 4500
+knob K4 is moving
+turn K4 2 over 60
+wait 600
+knob K4 is still
+
+case fader-does-not-repeat
+covers f1 f2 f3
+in S
+given beat
+fader F2 900
+fader F2 300
+fader F2 700
+wait 5000
+knob F2 is still
+
+case loops-of-any-length-stay-together
+covers pad,-recording
+in S
+given beat
+tap PAD2
+repeat 6
+tap U1 200
+wait 300
+end
+tap PAD2
+wait 8000
+listen late 4000
+late onsets 8 every 500 of drum L1
+
+case sweep-of-a-running-bass
+covers pad-or-drum-key@fader-bank k1-k8@fader-bank:s
+in S K
+given beat
+given bass
+tap PATCH
+down FB
+tap PAD2
+light PAD2 green
+listen before 2000
+dial K4 -90
+listen swept 2000
+up FB
+swept darker than before
+screen has "LEAD"
+knob K4 is 0
+
+case drum-under-the-knobs
+covers k1-k2-k4-k8@fader-bank-+-drum-key:s f3-f4@fader-bank-+-drum-key:s
+in S
+listen was 500
+during was tap L1
+down FB
+tap L1
+screen has "KICK"
+dial K7 -12
+up FB
+wait 300
+listen low 500
+during low tap L1
+low darker than was
+listen snare 500
+during snare tap L3
+snare sound

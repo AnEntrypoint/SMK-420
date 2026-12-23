@@ -1,0 +1,285 @@
+case ko-gets-only-the-clock
+covers >@tap-/-hold
+in K
+given beat
+clear
+wait 2000
+jack clocks 96
+jack notes none
+tap U1 200
+tap L1
+jack notes none
+
+case ko-drums-with-the-left-hand
+covers >@tap-/-hold
+in K
+clear
+tap OUT
+light OUT on
+screen has "KO"
+each L1 L2 L3 L4 L5 L6 L7 L8 L9 L10 L11 L12
+tap EACH
+end
+jack plays 1 36 37 38 39 40 41 42 43 44 45 46 47
+listen own 400
+during own tap L1
+own silent
+listen bass 400
+during bass tap U1 200
+bass sound
+clear
+tap U1
+jack notes none
+tap OUT
+light OUT off
+
+case ko-on-all-keys
+covers >@tap-/-hold fader-bank@tap
+in K
+tap FB
+tap OUT
+clear
+tap L1
+tap U25
+jack plays 1 36 72
+listen own 400
+during own tap U1
+own silent
+
+case ko-visit
+covers >@tap-/-hold
+in K
+down OUT
+wait 400
+clear
+tap L1
+jack plays 1 36
+up OUT
+clear
+tap L1
+jack notes none
+
+case ko-loop-plays-the-ko-again
+covers >@tap-/-hold pad,-empty
+in K
+tap OUT
+tap PAD1
+wait 440
+repeat 4
+tap L1
+wait 440
+end
+tap PAD1
+tap OUT
+clear
+wait 2050
+jack counts 1 36 4
+
+case ko-stop-and-start
+covers play@tap
+in K
+given beat
+clear
+tap PLAY
+wait 200
+jack stops
+clear
+tap PLAY
+wait 2500
+jack starts
+
+case ko-note-ends-where-it-began
+covers >@tap-/-hold
+in K
+tap OUT
+clear
+down L1
+wait 100
+tap OUT
+wait 100
+up L1
+jack plays 1 36
+jack ends 1 36
+
+case mc-pads-are-its-loops
+covers pad,-empty rec@tap play@tap <@tap
+in M A
+clear
+tap PAD1
+radio plays 10 36
+mc loop 1 records
+light PAD1 red-blink
+clear
+tap REC
+radio plays 16 95
+mc loop 1 plays
+light PAD1 green
+clear
+tap PLAY
+radio plays 16 81
+clear
+tap UNDO
+radio plays 16 94
+
+case mc-take-from-the-smk-side
+covers pad,-empty upper-25-keys
+in M A
+light BT off
+clear
+tap PAD2
+radio plays 10 37
+listen bass 400
+during bass tap U1 200
+bass sound
+radio silent on 13
+
+case mc-side-keys-and-drums
+covers bt@tap-/-hold lowest-12-keys:m upper-25-keys pitch-wheel mod-wheel pedal
+in M A
+tap BT
+light BT blue
+clear
+tap L1
+tap L12
+radio plays 10 52 63
+tap U1
+radio plays 13 any
+wheel MOD top
+radio bends-or-turns 13
+listen own 400
+during own tap U1
+own silent
+
+case mc-side-knobs-are-dub
+covers k3:m k4:m k6:m k7:m k8:m k1 k2 k5
+in M A
+tap BT
+knob K4 named HIGHPASS
+knob K6 named LOWPASS
+knob K8 named FORMANT
+clear
+turn K1 2 over 300
+turn K2 2 over 300
+turn K3 2 over 300
+turn K4 2 over 300
+turn K5 2 over 300
+turn K6 2 over 300
+turn K7 2 over 300
+turn K8 2 over 300
+radio turns 16 20 21 22 23 24 25 26 27
+
+case mc-big-moves-from-both-sides
+covers k4@knob-bank knob-bank@tap fx@tap k6@fx:m
+in M A
+clear
+down KB
+given hold
+turn K4 3 over 450
+up KB
+radio plays 16 109
+radio turns 16 23
+tap BT
+clear
+down FX
+given hold
+knob K6 named DRIVE
+turn K6 3 over 450
+up FX
+radio plays 16 110
+radio turns 16 25
+
+case mc-loop-level-without-cutting
+covers f1-f4@fader-bank k1-k8@fader-bank:m
+in M
+mc loop 1 plays
+tap BT
+clear
+down FB
+tap PAD1
+fader F1 500
+fader F1 300
+up FB
+radio silent on 10
+radio turns 16 36
+
+case mc-own-loops-under-seq
+covers pad@seq seq@tap
+in M A
+given own-loop
+clear
+down SEQ
+wait 250
+screen has "SMK LOOPS"
+light PAD1 green
+tap PAD1
+up SEQ
+radio silent on 10
+wait 2500
+listen out 1000
+out silent
+
+case link-comes-while-playing
+covers pad,-playing-/-muted
+in S>M
+given beat
+mc on
+wait 3000
+listen on 2000
+on onsets 4 every 500
+light PAD1 dark
+mc loop 3 plays
+light PAD3 green
+
+case link-goes-while-playing
+covers bt@tap-/-hold
+in M A
+given own-loop
+tap BT
+down U1
+mc off
+wait 4000
+up U1
+light BT off
+light PAD1 green
+listen on 2000
+on onsets 4 every 500
+listen after 300
+during after tap U1
+after sound
+
+case bt-alone-does-nothing
+covers bt@tap-/-hold
+in S K
+tap BT
+screen has "ALONE"
+light BT off
+listen own 400
+during own tap U1
+own sound
+
+case one-clock-when-the-mc-leads-the-ko
+covers >@tap-/-hold
+in A
+mc clocks-the-ko
+wait 1000
+clear
+mc loop 1 plays
+wait 2000
+jack clocks 0
+tap OUT
+tap L1
+jack plays 1 36
+mc off
+wait 5000
+clear
+wait 2000
+jack clocks 0
+
+case passes-the-mc-time-on
+covers >@tap-/-hold
+in A
+mc beats 120
+wait 4000
+clear
+wait 2000
+jack clocks 96

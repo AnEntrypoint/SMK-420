@@ -1,0 +1,257 @@
+case tapping-a-button-while-drumming-chooses-nothing
+covers low-octave@globe low-white-keys@fx low-octave@para
+in S
+given beat
+each FX PATCH PARA GLOBE SCALE CHORD
+down L12
+tap EACH 120
+up L12
+wait 400
+end
+light PAD1 green
+knob K4 is 0
+listen loop 2000
+loop sound
+
+case drum-held-when-the-hold-starts-stays-a-drum
+covers low-white-keys@fx
+in S
+tap REP
+down L7
+wait 500
+down FX
+wait 400
+listen hats 1000
+hats onsets 8 every 125
+up FX
+up L7
+
+case both-octaves-by-accident
+covers octave---and-+@held-1-s octave--,-+@tap
+in S K
+down OCT-
+down OCT+
+wait 700
+up OCT+
+up OCT-
+wait 200
+writes none
+light OCT+ off
+light OCT- off
+
+case store-is-dropped-by-waiting
+covers octave---and-+@held-1-s
+in S
+down OCT-
+down OCT+
+wait 1200
+up OCT+
+up OCT-
+screen has "STORE"
+wait 11000
+screen lacks "STORE"
+writes none
+
+case store-refuses-while-it-sounds
+covers octave---and-+@held-1-s
+in S K
+given beat
+down OCT-
+down OCT+
+wait 1200
+up OCT+
+up OCT-
+screen has "PLAY FIRST"
+tap OCT+
+wait 1000
+writes none
+listen loop 2000
+loop onsets 4 every 500
+
+case store-writes-once-and-comes-back-after-power-off
+covers octave---and-+@held-1-s k8,-low-a@globe
+in S
+given beat
+tap PLAY
+wait 1000
+down OCT-
+down OCT+
+wait 1200
+up OCT+
+up OCT-
+screen has "WHERE"
+tap OCT+
+wait 3000
+writes at most 9 sectors
+power off-on
+light PAD1 dark
+clear writes
+down GLOBE
+wait 250
+tap L10
+up GLOBE
+wait 1000
+light PAD1 green
+writes none
+
+case power-lost-while-storing
+covers octave---and-+@held-1-s
+in S
+given beat
+tap PLAY
+wait 1000
+down OCT-
+down OCT+
+wait 1200
+up OCT+
+up OCT-
+tap OCT+
+wait 30
+power off-on
+listen note 400
+during note tap U1 200
+note sound
+note starts within 15
+
+case an-evening-writes-nothing
+covers rec@tap patch@tap play@tap
+in S K M A
+given beat
+given bass
+each PATCH FX KB SCALE CHORD ARP REP PARA
+tap EACH
+tap EACH
+end
+usb gets clock 120 for 3000
+usb gets program 5
+usb gets controls all
+tap PLAY
+wait 70000
+writes none
+
+case fader-in-the-wrong-place-at-the-start
+covers f1 f2 f3 f4
+in S K cold
+preset fader F1 0
+preset fader F2 0
+preset fader F3 0
+preset fader F4 0
+wait 2000
+listen note 400
+during note tap U1 200
+note sound
+knob F1 is 0
+fader F1 40
+listen moved 400
+during moved tap U1 200
+moved quieter than note
+
+case pad-hits-do-not-move-the-faders
+covers f1 f2 f3 f4
+in S
+fill all pads
+each PAD1 PAD4 PAD8 PAD9 PAD12 PAD16
+tap EACH
+wait 200
+tap EACH
+wait 200
+end
+knob F1 is still
+knob F2 is still
+knob F3 is still
+knob F4 is still
+
+case tap-tempo-press-by-mistake
+covers globe@tap
+in S
+tap GLOBE
+wait 3000
+screen has "120"
+
+case knob-touched-by-a-sleeve
+covers k4:s
+in S
+given beat
+turn K4 1 over 60
+wait 2500
+knob K4 is still
+
+case wrong-side-visit-ends-notes
+covers bt@tap-/-hold
+in M A
+down U1
+wait 100
+down BT
+wait 400
+up U1
+up BT
+wait 1500
+listen rest 500
+rest silent
+
+case two-holds-at-once
+covers k1@fx k1@knob-bank
+in S
+down FX
+wait 250
+down KB
+wait 250
+knob K1 named CLOUD
+up KB
+knob K1 named TAIL
+up FX
+knob K1 named REVERB
+
+case clear-all-needs-its-time-and-comes-back
+covers low-octave@globe <@tap
+in S K
+given beat
+given bass
+down GLOBE
+wait 250
+tap L12 1200
+light PAD1 green
+tap L12 1800
+up GLOBE
+light PAD1 dark
+light PAD2 dark
+tap UNDO
+light PAD1 green
+light PAD2 green
+
+case everything-held-then-power
+covers upper-25-keys
+in S cold
+down U1
+down PAD1
+power off-on
+up U1
+up PAD1
+listen note 400
+during note tap U5 200
+note sound
+writes none
+
+case sixteen-notes-and-everything-on
+covers upper-25-keys
+in S strict
+given beat
+given bass
+dial K1 60
+dial K2 60
+down U1
+down U5
+down U8
+down U13
+down U17
+down U20
+down U25
+wait 4000
+audio never late
+up U1
+up U5
+up U8
+up U13
+up U17
+up U20
+up U25

@@ -1,0 +1,30 @@
+given beat
+tap PAD1
+wait 440
+repeat 4
+tap L1
+wait 440
+end
+tap PAD1
+wait 440
+
+given bass
+tap PAD2
+wait 190
+repeat 4
+tap U1 200
+wait 300
+end
+wait 1690
+tap PAD2
+wait 440
+
+given own-loop
+mc off
+wait 3500
+given beat
+mc on
+wait 3000
+
+given hold
+wait 400

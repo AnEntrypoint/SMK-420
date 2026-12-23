@@ -1,0 +1,421 @@
+case fx-throw-of-the-snare
+covers low-white-keys@fx fx@tap
+in S
+listen dry 2000
+during dry tap L3
+wait 1000
+down FX
+wait 250
+down L1
+listen thrown 2500
+during thrown tap L3
+up L1
+up FX
+thrown louder than dry by 6 from 600
+listen after 1500
+during after tap L3
+after same as dry
+
+case fx-freeze-low-cut-sweep-gate-tape
+covers low-white-keys@fx
+in S
+given beat
+given bass
+listen plain 2000
+each L5 L6 L8 L10 L12
+down FX
+wait 250
+down EACH
+listen fx 1500
+up EACH
+up FX
+fx differs from plain
+wait 4000
+listen back 2000
+back same as plain
+end
+
+case fx-choice-stays-after-the-button
+covers low-white-keys@fx
+in S
+given beat
+given bass
+listen plain 2000
+down FX
+wait 250
+down L6
+up FX
+listen cut 1000
+cut thinner than plain
+cut lacks drum L1
+up L6
+listen back 2000
+back same as plain
+
+case fx-repeats
+covers low-black-keys@fx
+in S K
+given beat
+down FX
+wait 250
+down L9
+listen eighths 1000
+eighths onsets 8 every 125
+down L11
+listen sixteenths 1000
+sixteenths onsets 16 every 62.5
+up L11
+up L9
+up FX
+wait 500
+listen loop 2000
+loop onsets 4 every 500
+
+case fx-knobs-and-clean
+covers k1@fx k2@fx k3@fx k4@fx k5@fx k6@fx:s k7@fx k8@fx fx@tap
+in S
+down FX
+given hold
+knob K1 named TAIL
+knob K2 named FEEDBACK
+knob K3 named "MOD RATE"
+knob K4 named TONE
+knob K6 named CRUSH
+knob K7 named WARBLE
+knob K8 named SPREAD
+knob K2 is 45
+dial K2 110
+knob K2 is 110
+dial K6 60
+up FX
+wait 500
+knob K6 named DRIVE
+dial K1 60
+dial K2 60
+down FX
+given hold
+knob K2 is 95
+up FX
+wait 500
+tap FX
+screen has "CLEAN"
+knob K1 is 0
+knob K2 is 0
+tap FX
+knob K1 is 0
+tap UNDO
+knob K1 is 60
+knob K2 is 60
+
+case feedback-never-runs-away
+covers k2@fx
+in S
+dial K2 100
+down FX
+given hold
+dial K2 110
+tap U13 200
+listen long 20000
+up FX
+long never above full
+listen after 20000
+after quieter than long
+
+case knob-bank-and-the-drop
+covers k1@knob-bank k2@knob-bank k3@knob-bank k4@knob-bank k5@knob-bank k6@knob-bank k7@knob-bank k8@knob-bank knob-bank@tap
+in S
+given beat
+given bass
+listen plain 2000
+down KB
+given hold
+knob K1 named CLOUD
+knob K2 named ROLL
+knob K3 named RATE
+knob K4 named "ALL FILTER"
+knob K5 named NOISE
+knob K6 named SCATTER
+knob K7 named SHIMMER
+dial K4 100
+dial K2 "1/16"
+dial K5 40
+up KB
+light KB on
+wait 5000
+listen build 2000
+build differs from plain
+tap KB
+screen has "DROP"
+light KB off
+wait 200
+listen dropped 2000
+dropped same as plain
+tap KB
+listen twice 2000
+twice same as plain
+tap UNDO
+light KB on
+
+case all-filter-does-not-come-back
+covers k4@knob-bank
+in S
+given beat
+down KB
+turn K4 60 over 3000
+up KB
+tap KB
+wait 8000
+light KB off
+listen later 2000
+later onsets 4 every 500
+
+case pump-leaves-the-drums
+covers k8@knob-bank
+in S
+down U1
+given beat
+listen flat 2000
+down KB
+given hold
+dial K8 100
+up KB
+listen pumping 2000
+pumping moves more than flat
+pumping onsets 4 every 500
+up U1
+
+case loop-levels-by-fader
+covers f1-f4@fader-bank
+in S
+given beat
+given bass
+listen both 2000
+down FB
+tap PAD1
+fader F2 900
+fader F2 0
+up FB
+listen drums 2000
+drums lacks key U1
+drums onsets 4 every 500
+light PAD2 green
+
+case fader-bank-tap-gives-all-keys
+covers fader-bank@tap
+in S K
+light FB on
+tap FB
+light FB off
+listen note 400
+during note tap L1 200
+note pitch any
+tap FB
+wait 300
+listen drum 400
+during drum tap L1
+drum differs from note
+
+case empty-pad-picks-nothing
+covers pad-or-drum-key@fader-bank
+in S
+down FB
+tap PAD5
+up FB
+wait 100
+light PAD5 dark
+
+case back-to-base
+covers <@held-+-touch
+in S
+dial K4 -50
+dial K6 40
+down UNDO
+turn K4 1 over 60
+up UNDO
+knob K4 is 0
+knob K6 is 40
+tap UNDO
+knob K4 is -50
+down UNDO
+tap PATCH
+up UNDO
+knob K4 is 0
+knob K6 is 0
+screen has "BASS"
+
+case next-sound-keeps-each-sound
+covers patch@tap
+in S
+screen has "BASS"
+dial K4 -40
+tap PATCH
+screen has "LEAD"
+knob K4 is 0
+tap PATCH
+screen has "STAB"
+tap PATCH
+screen has "PAD"
+tap PATCH
+screen has "BASS"
+knob K4 is -40
+
+case choose-a-sound-and-a-kit
+covers k1-k2-k8@patch
+in S
+listen kit 500
+during kit tap L1
+down PATCH
+given hold
+knob K1 named FAMILY
+knob K2 named SOUND
+knob K8 named KIT
+turn K8 3 over 450
+turn K2 3 over 450
+up PATCH
+screen has "BASS"
+wait 500
+listen other 500
+during other tap L1
+other differs from kit
+
+case moments-on-the-low-keys
+covers low-c..a@patch
+in S
+given beat
+given bass
+down PATCH
+wait 250
+tap L6
+up PATCH
+dial K4 -80
+tap PAD1
+wait 500
+down PATCH
+wait 250
+tap L6
+up PATCH
+wait 700
+light PAD1 green
+knob K4 is 0
+tap UNDO
+wait 700
+light PAD1 yellow-blink
+knob K4 is -80
+writes none
+
+case sound-becomes-a-drum
+covers low-a#@patch
+in S
+tap PATCH
+listen sound 500
+during sound tap U13 100
+wait 1000
+down PATCH
+wait 250
+down L11
+tap U13
+up L11
+up PATCH
+tap L6
+wait 1000
+listen drum 500
+during drum tap L6 100
+drum pitch 0 of sound
+
+case phrase-on-the-keys
+covers low-b@patch
+in S
+down PATCH
+wait 250
+down L12
+repeat 3
+tap U13 100
+wait 100
+end
+up L12
+up PATCH
+wait 1000
+listen phrase 1000
+during phrase tap U13 900
+phrase onsets 3 every 260
+
+case para-inside-the-sound
+covers para@tap:s k1@para:s k2@para:s k3@para:s k4@para:s k5@para:s k6@para:s k7@para:s k8@para:s f1-f4@para low-octave@para
+in S
+tap PATCH
+down PARA
+given hold
+knob K1 named WIDTH
+knob K2 named "MOTION DEPTH"
+knob K3 named "MOTION SPEED"
+knob K4 named ENVELOPE
+knob K5 named BITE
+knob K7 named INTERVAL
+down U13
+wait 200
+listen plain 500
+dial K7 7
+dial K5 60
+listen changed 500
+changed differs from plain
+up U13
+up PARA
+knob K4 named FILTER
+tap PARA
+knob K4 named ENVELOPE
+fader F2 0
+wait 100
+tap PARA
+knob K4 named FILTER
+
+case motion-target
+covers low-octave@para k2@para:s
+in S
+tap PATCH
+down PARA
+wait 250
+tap L6
+dial K2 100
+up PARA
+listen moving 4000
+during moving tap U13 3500
+moving moves
+
+case glide-forward-poly-back
+covers k8@para:s
+in S
+tap PATCH
+down U13
+down U20
+wait 200
+listen two 400
+two has key U13
+two has key U20
+up U13
+up U20
+down PARA
+given hold
+dial K8 60
+up PARA
+down U13
+wait 200
+down U20
+wait 700
+listen one 400
+one pitch any
+up U20
+up U13
+
+case envelope-under-the-faders
+covers f1-f4@para
+in S
+tap PATCH
+down PARA
+given hold
+fader F1 500
+fader F1 1023
+up PARA
+listen slow 1000
+during slow tap U13 900
+slow rises over 500
+knob F1 is 0

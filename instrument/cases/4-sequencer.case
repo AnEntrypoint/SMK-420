@@ -1,0 +1,406 @@
+case longer-by-copying
+covers k1@seq pad@seq
+in S K
+given beat
+given bass
+down SEQ
+wait 250
+tap PAD2
+turn K1 1 over 60
+screen has "2 BARS"
+up SEQ
+light PAD2 green
+wait 2000
+listen all 4000
+all has key U1 until 4000
+
+case longer-with-room-and-back
+covers k2@seq
+in S
+given beat
+given bass
+down SEQ
+wait 250
+tap PAD2
+turn K2 1 over 60
+up SEQ
+wait 2000
+listen room 4000
+room has key U1 until 2000
+down SEQ
+wait 250
+tap PAD2
+turn K2 -1 over 60
+up SEQ
+wait 4000
+listen back 4000
+back has key U1 until 4000
+
+case loop-speed-note-length-transpose
+covers k3@seq k4@seq k7@seq
+in S
+given beat
+given bass
+listen was 2000
+down SEQ
+wait 250
+tap PAD1
+dial K3 2
+up SEQ
+wait 2000
+listen fast 2000
+fast onsets 8 every 250 of drum L1
+down SEQ
+wait 250
+tap PAD2
+dial K7 12
+up SEQ
+wait 2000
+listen up 2000
+up has key U13
+up lacks key U1
+
+case quantise-and-swing-afterwards
+covers k5@seq k6@seq
+in S
+tap PAD1
+wait 440
+tap L7
+wait 465
+tap L7
+wait 415
+tap L7
+wait 440
+tap L7
+wait 440
+tap PAD1
+listen straight 2000
+straight onsets 4 every 500
+down SEQ
+wait 250
+tap PAD1
+dial K5 0
+up SEQ
+wait 2000
+listen played 2000
+played onsets at 0 525 1000 1500
+
+case moves-length
+covers k8@seq
+in S
+given beat
+given bass
+down SEQ
+wait 250
+tap PAD2
+knob K8 named MOVES
+dial K8 "1 BAR"
+up SEQ
+turn K4 -30 over 1500
+turn K4 30 over 1500
+wait 5000
+knob K4 is moving
+
+case keep-what-was-just-played
+covers pad@seq
+in S K
+given beat
+wait 2000
+repeat 4
+tap U1 200
+wait 300
+end
+down SEQ
+wait 250
+tap PAD2
+up SEQ
+wait 200
+light PAD2 green
+wait 2500
+listen kept 2000
+kept has key U1
+
+case mute-on-the-bar
+covers pad@seq seq@tap
+in S
+given beat
+wait 300
+down SEQ
+wait 250
+tap PAD1
+up SEQ
+light PAD1 blinking
+down SEQ
+wait 250
+tap PAD1
+up SEQ
+wait 2200
+light PAD1 green
+tap SEQ
+light SEQ on
+wait 2200
+listen out 1000
+out silent
+tap SEQ
+wait 2200
+listen in 2000
+in sound
+
+case overdub
+covers upper-and-low-keys@seq
+in S
+given beat
+down SEQ
+wait 250
+tap PAD1
+at beat tap L4
+up SEQ
+wait 4000
+listen both 2000
+both has drum L4
+both has drum L1
+tap UNDO
+wait 2000
+listen one 2000
+one lacks drum L4
+
+case arp-rolls-the-bass
+covers arp@tap
+in S K
+given beat
+tap ARP
+light ARP on
+wait 200
+down U1
+wait 2000
+listen roll 2000
+roll onsets 12 in 16 places without 1 5 9 13 of key U1
+up U1
+wait 300
+tap ARP
+light ARP off
+
+case arp-knobs-and-latch
+covers k1-k8@arp arp@tap
+in S
+tap PATCH
+down ARP
+given hold
+knob K1 named LATCH
+knob K3 named RATE
+knob K4 named GATE
+dial K1 100
+up ARP
+down U13
+down U16
+down U20
+wait 200
+up U13
+up U16
+up U20
+wait 1000
+listen going 1000
+going onsets 8 every 125
+tap ARP
+wait 500
+listen ended 500
+ended silent
+
+case beat-from-held-keys
+covers note-repeat@tap k1-k3-k6@note-repeat
+in S K
+tap REP
+light REP on
+down L1
+down L4
+down L7
+down L11
+wait 4000
+listen beat 2000
+beat onsets 4 every 500 of drum L1
+beat has drum L4 at 500 1500
+up L1
+up L4
+up L7
+wait 100
+listen hat 2000
+hat lacks drum L1
+hat has drum L11 at 250 750 1250 1750
+up L11
+wait 500
+listen none 1000
+none silent
+
+case repeat-leaves-the-right-hand-free
+covers note-repeat@tap
+in S
+tap REP
+down L1
+listen both 2000
+during both at 250 tap U1 200
+both has key U1
+both onsets 4 every 500 of drum L1
+up L1
+
+case repeat-at-a-fixed-rate
+covers k1-k3-k6@note-repeat
+in S
+tap REP
+down REP
+given hold
+knob K3 shows "NATURAL"
+dial K3 "1/16"
+up REP
+down L7
+wait 500
+listen rate 1000
+rate onsets 8 every 125
+up L7
+
+case scale-and-root
+covers scale@tap low-octave,-k7@scale
+in S K
+down SCALE
+wait 250
+tap L3
+up SCALE
+light SCALE on
+screen has "D"
+down U2
+wait 200
+listen note 400
+note in scale D minor
+up U2
+tap SCALE
+light SCALE off
+
+case chord-from-one-key
+covers chord@tap low-octave,-k3-k7-k8@chord
+in S K
+tap PATCH
+tap PATCH
+tap CHORD
+light CHORD on
+down U13
+wait 200
+listen minor 400
+minor has key U13
+minor has key U16
+minor has key U20
+up U13
+down CHORD
+wait 250
+tap L2
+up CHORD
+wait 500
+down U13
+wait 200
+listen major 400
+major has key U17
+major lacks key U16
+up U13
+
+case tap-tempo
+covers globe@tap k3@globe
+in S K
+repeat 4
+tap GLOBE
+wait 540
+end
+screen has "100"
+tap PAD1
+wait 540
+repeat 4
+tap L1
+wait 540
+end
+tap PAD1
+wait 100
+screen has "100"
+down GLOBE
+given hold
+knob K3 named TEMPO
+dial K3 140
+up GLOBE
+wait 2000
+listen faster 3429
+faster onsets 8 every 428.6
+
+case globe-hold-takes-the-tap-back
+covers globe@tap
+in S
+tap GLOBE
+wait 540
+down GLOBE
+wait 1000
+up GLOBE
+screen has "120"
+
+case groove-light-output
+covers k6@globe k4@globe:s f4@globe:s
+in S
+down GLOBE
+given hold
+knob K6 named GROOVE
+knob K4 named LIGHT
+dial K6 66
+dial K4 10
+listen loud 400
+during loud tap U1
+fader F4 600
+fader F4 200
+wait 500
+listen low 400
+during low tap U1
+low quieter than loud
+up GLOBE
+writes none
+
+case globe-low-keys
+covers low-octave@globe
+in S
+given beat
+down GLOBE
+wait 250
+down L5
+listen half 4000
+half onsets 4 every 1000
+up L5
+down L6
+wait 500
+listen double 2000
+double onsets 8 every 250
+up L6
+down L3
+wait 200
+listen cut 1000
+cut silent
+up L3
+wait 100
+listen back 2000
+back onsets 4 every 500
+down L12
+wait 1000
+up L12
+light PAD1 green
+tap L12 1800
+light PAD1 dark
+up GLOBE
+tap UNDO
+light PAD1 green
+
+case live-moves-the-loops
+covers low-octave@globe
+in S
+given beat
+given bass
+down GLOBE
+wait 250
+tap L8
+up GLOBE
+screen has "LIVE"
+tap U13
+wait 100
+listen moved 2000
+moved lacks key U1
+moved onsets 4 every 500 of drum L1

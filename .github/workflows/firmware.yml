@@ -2,7 +2,7 @@ name: firmware
 on:
   push:
     branches: [main]
-    paths-ignore: ['**.md', 'instrument/controls/**', 'instrument/page/**', 'instrument/sound/**']
+    paths-ignore: ['**.md', 'instrument/controls/**', 'instrument/page/**', 'instrument/cases/**', 'instrument/sound/**']
   workflow_dispatch:
 concurrency: {group: firmware, cancel-in-progress: false}
 permissions: {contents: read}

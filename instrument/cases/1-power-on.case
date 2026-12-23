@@ -1,0 +1,268 @@
+case start-is-ready-and-silent
+covers upper-25-keys lowest-12-keys:s
+in S K M A
+screen has "BASS"
+light PAD1..PAD16 dark
+listen before 500
+before silent
+usb silent
+jack silent
+writes none
+
+case first-key-sounds-in-two-seconds
+covers upper-25-keys
+in S K
+listen note 400
+during note tap U1 200
+note sound
+note starts within 15
+note pitch 32.7
+writes none
+
+case twelve-drums-under-the-left-hand
+covers lowest-12-keys:s
+in S K M A
+each L1 L2 L3 L4 L5 L6 L7 L8 L9 L10 L11 L12
+listen hit 500
+during hit tap EACH
+hit sound
+hit starts within 15
+end
+hit all-different
+
+case closed-hat-cuts-open-hat
+covers lowest-12-keys:s
+in S
+listen open 600
+during open tap L11
+wait 1000
+listen cut 600
+during cut tap L11
+during cut at 80 tap L7
+cut quieter than open from 200
+
+case drum-velocity
+covers lowest-12-keys:s
+in S
+listen soft 400
+during soft tap L1 60 vel 30
+listen hard 400
+during hard tap L1 60 vel 120
+hard louder than soft by 6
+
+case filter-one-knob-both-ways
+covers k4:s
+in S K
+knob K4 named FILTER
+knob K4 is 0
+tap OCT+
+tap OCT+
+down U1
+wait 300
+listen open 500
+dial K4 -100
+listen low 500
+low darker than open
+dial K4 100
+listen high 500
+high thinner than open
+high sound
+up U1
+
+case resonance
+covers k5
+in S
+knob K5 is 25
+dial K4 -60
+down U1
+wait 200
+listen some 500
+dial K5 95
+listen much 500
+much differs from some
+much louder than some by -4
+some louder than much by -4
+up U1
+
+case drive-keeps-loudness
+covers k6:s
+in S
+knob K6 is 0
+down U1
+wait 200
+listen clean 500
+dial K6 100
+listen dirty 500
+dirty brighter than clean
+dirty louder than clean by -4
+clean louder than dirty by -4
+up U1
+
+case pitch-without-scale-lands-on-clean-intervals
+covers k7:s
+in S
+down U1
+wait 200
+listen base 400
+dial K7 7
+listen fifth 400
+fifth pitch +7 of base
+dial K7 12
+listen octave 400
+octave pitch +12 of base
+dial K7 -5
+listen fourth 400
+fourth pitch -5 of base
+up U1
+
+case pitch-in-the-scale
+covers k7:s scale@tap
+in S
+tap SCALE
+knob K7 steps through -12 -10 -9 -7 -5 -4 -2 0 2 3 5 7 8 10 12
+
+case shape-both-ways
+covers k8:s
+in S
+knob K8 is 0
+down U1
+wait 200
+listen middle 400
+dial K8 -100
+listen round 400
+dial K8 100
+listen hard 400
+round darker than middle
+hard brighter than middle
+up U1
+
+case reverb-send-and-tail
+covers k1
+in S K
+knob K1 is 0
+tap PATCH
+listen dry 1500
+during dry tap U13 200
+dial K1 100
+listen wet 1500
+during wet tap U13 200
+wet louder than dry by 6 from 700
+
+case delay-repeats-in-time
+covers k2 k3:s
+in S
+tap PATCH
+knob K3 shows "1/8."
+dial K2 80
+listen echo 2000
+during echo tap U13 60
+echo repeats every 375
+
+case time-goes-through-thirteen-places
+covers k3:s
+in S
+knob K3 steps through "1/64" "1/32" "1/16T" "1/32." "1/16" "1/8T" "1/16." "1/8" "1/4T" "1/8." "1/4" "1/4." "1/2"
+
+case keys-level-leaves-loops
+covers f1
+in S
+fader F1 1023
+given beat
+given bass
+fader F1 0
+listen loops 2000
+loops sound
+listen live 400
+during live tap U20 200
+live lacks key U20
+
+case loops-level-leaves-drums
+covers f2 f3
+in S
+given beat
+given bass
+listen both 2000
+fader F2 500
+fader F2 0
+listen drums 2000
+drums quieter than both
+drums onsets 4 every 500
+fader F2 1023
+fader F3 500
+fader F3 0
+listen bass 2000
+bass sound
+bass lacks drum L1
+
+case length-from-tick-to-long
+covers f4
+in S
+fader F4 500
+fader F4 0
+listen tick 1500
+during tick tap U13 60
+fader F4 1023
+listen long 1500
+during long tap U13 60
+tick quieter than long from 300
+
+case length-does-not-touch-running-drums
+covers f4
+in S
+given beat
+listen was 2000
+fader F4 500
+fader F4 1023
+listen now 2000
+now same as was
+
+case wheel-and-mod
+covers pitch-wheel mod-wheel
+in S K
+down U13
+wait 200
+listen middle 300
+wheel PITCH top
+listen up 300
+up pitch +2 of middle
+wheel PITCH bottom
+listen down 300
+down pitch -2 of middle
+wheel PITCH middle
+wait 400
+listen back 300
+back pitch 0 of middle
+wheel MOD top
+listen moving 1000
+moving differs from middle
+up U13
+
+case pedal-holds-the-sound-not-the-drums
+covers pedal
+in S
+pedal down
+listen held 1500
+during held tap U13 100
+held sound from 800
+pedal up
+wait 1500
+listen after 300
+after silent
+
+case octave-buttons-move-only-the-upper-keys
+covers octave--,-+@tap
+in S
+listen drum 300
+during drum tap L1
+wait 500
+tap OCT+
+light OCT+ on
+listen drum2 300
+during drum2 tap L1
+drum2 same as drum
+wait 500
+down U1
+wait 200
+listen high 300
+high pitch 65.4
+up U1

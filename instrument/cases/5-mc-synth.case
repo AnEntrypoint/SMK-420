@@ -1,0 +1,159 @@
+case synth-under-the-knobs-after-one-tap
+covers para@tap:m k1-k8@after-a-para-tap:m
+in M A
+tap BT
+light BT blue
+knob K4 named HIGHPASS
+turn K4 2 over 300
+radio turns 16 23
+radio silent on 15
+tap PARA
+light PARA on
+knob K1 named REVERB
+knob K2 named DELAY
+knob K3 named TIME
+knob K4 named CUTOFF
+knob K5 named RESONANCE
+knob K6 named DRIVE
+knob K7 named PITCH
+knob K8 named SHAPE
+clear
+turn K4 2 over 300
+turn K5 2 over 300
+turn K6 2 over 300
+turn K8 2 over 300
+radio turns 15 12
+radio turns 15 13
+radio turns 15 15
+radio turns 15 29
+radio silent on 16
+tap PARA
+knob K4 named HIGHPASS
+
+case inside-the-synth-while-held
+covers k1-k8@para:m f1-f4@para
+in M A
+tap BT
+down PARA
+given hold
+knob K1 named WIDTH
+knob K4 named ENVELOPE
+knob K5 named BITE
+knob K7 named INTERVAL
+clear
+turn K1 2 over 300
+turn K2 2 over 300
+turn K3 2 over 300
+turn K4 2 over 300
+turn K5 2 over 300
+turn K6 2 over 300
+turn K7 2 over 300
+turn K8 2 over 300
+radio turns 15 0 1 2 3 4 5 6 7
+fader F1 500
+fader F1 700
+fader F2 500
+fader F2 700
+fader F3 500
+fader F3 700
+fader F4 500
+fader F4 700
+radio turns 15 8 9 10 11
+up PARA
+knob K4 named HIGHPASS
+
+case choose-the-synth-s-sound
+covers patch@tap k1-k2-k8@patch k4@patch:m
+in M A
+tap BT
+clear
+tap PATCH
+radio plays 15 1
+down PATCH
+given hold
+knob K4 named "FILTER TYPE"
+turn K1 1 over 60
+turn K2 1 over 60
+turn K4 1 over 60
+radio turns 15 112
+radio turns 15 113
+radio turns 15 34
+up PATCH
+clear
+down UNDO
+tap PATCH
+up UNDO
+radio plays 15 2
+
+case synth-values-and-gaps-on-the-screen
+covers k1-k8@after-a-para-tap:m
+in M
+tap BT
+tap PARA
+mc sends 19 12 100
+knob K4 is 79
+mc sends 1A 12 "1.4 kHz"
+knob K4 shows "1.4 kHz"
+mc says parameter 0 is not there
+down PARA
+given hold
+knob K1 named "-"
+clear
+turn K1 2 over 300
+radio silent on 15
+up PARA
+
+case synth-keys-pads-and-own-sound-stay-apart
+covers upper-25-keys k1-k8@after-a-para-tap:m
+in M A
+dial K4 -40
+tap BT
+tap PARA
+turn K4 5 over 750
+listen own 500
+clear
+tap U13
+own silent
+radio plays 13 any
+tap PAD3
+radio plays 10 38
+tap BT
+knob K4 is -40
+knob K4 named FILTER
+clear
+turn K4 2 over 300
+radio silent on 15
+
+case synth-station-survives-a-lost-link
+covers bt@tap-/-hold
+in M A
+tap BT
+tap PARA
+down U13
+mc off
+wait 4000
+light BT off
+screen has "BASS"
+listen own 400
+during own tap U5 200
+own sound
+up U13
+mc on
+wait 3000
+light BT off
+radio silent on 15
+tap BT
+knob K4 named HIGHPASS
+
+case para-held-from-dub-and-back
+covers k1-k8@para:m
+in M
+tap BT
+down PARA
+given hold
+turn K4 3 over 450
+up PARA
+clear
+turn K4 3 over 450
+radio turns 16 23
+radio silent on 15
