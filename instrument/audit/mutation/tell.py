@@ -18,5 +18,6 @@ for name, c in sorted(count.items()):
 for r in sorted(rows, key=lambda r: (r['group'], r['file'], r['line'])):
     if r['verdict'] in ('SURVIVED', 'NO TEST'):
         print(f"{r['verdict']} {r['group']}/{r['file']}:{r['line']} {r['kind']} {r['old'][:70]!r} -> {r['new'][:30]!r} | {r['text'][:150]}")
+low += [f'{name}: has a floor, but no change was made in it' for name in floors if name.split('/')[0] in {r['group'] for r in rows} and name not in count]
 print('\n'.join(low) or 'no file fell below its floor')
 sys.exit(bool(low) or not rows)

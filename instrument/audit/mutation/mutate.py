@@ -4,14 +4,15 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 EMULATOR = pathlib.Path(os.environ.get('EMULATOR', ROOT.parents[1] / 'smk37-emulator')).resolve()
 SAN = ['-fsanitize=address,undefined', '-fno-sanitize-recover=all']
 GROUPS = {
-    'controls': (ROOT / 'controls', ['*test.c'], SAN, 90),
+    'controls': (ROOT / 'controls', ['*test.c', '../screen/far_test.c'], SAN, 90),
     'sound': (ROOT / 'sound', ['*_test.c'], SAN + ['-lm'], 70),
-    'screen': (ROOT / 'screen', ['screen_test.c'], SAN, 60),
+    'screen': (ROOT / 'screen', ['*_test.c'], SAN, 60),
 }
 JUDGES = {
     str(EMULATOR / 'crates/smk37-live/src/hear.rs'): (['rustc', '--edition', '2021', '-O', '-A', 'warnings', '--test', '-o', '{place}/hear', '{file}'], ['{place}/hear']),
     'listen/check.py': (None, ['python3', '{folder}/check_test.py']),
 }
+GIVEN = {'far_test.c': [str(ROOT / 'screen/messages.txt')]}
 LEFT_OUT = {'check.h', 'faces.h'}
 TOKEN = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|/\*.*?\*/|//[^\n]*|^[ \t]*#(?:\\\n|[^\n])*|->|<<=|>>=|<<|>>|<=|>=|==|!=|&&|\|\||\+\+|--|[-+*/%&|^]=|0[xX][0-9A-Fa-f]+[uUlL]*|(?:\d+\.\d*|\.\d+)(?:[eE][-+]?\d+)?[fF]?|\d+[uUlL]*|[A-Za-z_]\w*|\s+|.', re.S | re.M)
 SWAP = {'<': '<=', '<=': '<', '>': '>=', '>=': '>', '==': '!=', '!=': '==', '&&': '||', '||': '&&', '<<': '>>', '>>': '<<', '+=': '-=', '-=': '+=', '|=': '&=', '&=': '|=', '/': '*', '%': '+'}
@@ -81,10 +82,15 @@ def used(path, seen=None):
     return seen
 
 
+def tests_of(group):
+    folder, patterns = GROUPS[group][:2]
+    return sorted({os.path.relpath(t, folder) for p in patterns for t in (folder / pathlib.Path(p).parent).resolve().glob(pathlib.Path(p).name)})
+
+
 def plan(group, most):
     folder, patterns, _, _ = GROUPS[group]
-    tests = sorted({t for p in patterns for t in folder.glob(p)})
-    reach = {t: used(t) for t in tests}
+    tests = tests_of(group)
+    reach = {t: used((folder / t).resolve()) for t in tests}
     out = []
     for header in sorted(folder.glob('*.h')):
         if header.name in LEFT_OUT:
@@ -99,7 +105,7 @@ def plan(group, most):
         for kind, share in (('statement', 0.4), ('operator', 0.4), ('number', 0.2)):
             some = by_kind.get(kind, [])
             chosen += chance.sample(some, min(len(some), int(quota * share)))
-        with_it = [t.name for t in tests if header.resolve() in reach[t]]
+        with_it = [t for t in tests if header.resolve() in reach[t]]
         out += [(group, header.name, at, old, new, kind, with_it) for at, old, new, kind in sorted(chosen)]
     return out
 
@@ -171,7 +177,7 @@ def judge(mutant, blind, base):
                 return 'does not compile'
             if blind:
                 continue
-            code, said = run([str(binary), place], base[test] * 4 + 20)
+            code, said = run([str(binary), *GIVEN.get(pathlib.Path(test).name, []), place], base[test] * 4 + 20)
             if code != 0:
                 return 'caught'
     return 'SURVIVED'
@@ -181,12 +187,12 @@ def times(group):
     folder, _, flags, limit = GROUPS[group]
     out = {}
     with tempfile.TemporaryDirectory() as place:
-        for test in sorted({t.name for p in GROUPS[group][1] for t in folder.glob(p)}):
-            binary = pathlib.Path(place) / test
+        for test in tests_of(group):
+            binary = pathlib.Path(place) / pathlib.Path(test).name
             code, said = run(['gcc', '-std=gnu11', '-O2', '-w', *[f for f in flags if f != '-lm'], '-o', str(binary), str(folder / test), '-lm'], 300)
             assert code == 0, said
             begun = time.time()
-            code, said = run([str(binary), place], 600)
+            code, said = run([str(binary), *GIVEN.get(pathlib.Path(test).name, []), place], 600)
             if code != 0:
                 print(f'unchanged {test} fails: {code}\n{said[-1500:]}')
                 out[test] = None

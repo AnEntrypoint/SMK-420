@@ -18,7 +18,9 @@ for dead in "$@"; do
     DEAD=$dead "$tool" "$package" run ${CASES:-all} --share "$share" --cases "$cases" --out "$work/$dead" > "$said" 2>&1
     echo "GATE run ${CASES:-all}, $dead: exit $?"
     if ! grep ' played right, ' "$said"; then tail -5 "$said"; result=2; continue; fi
-    grep '^ok  ' "$said" | sed "s/^ok  /PASSES ON $dead KEYBOARD:/"
-    [ "$dead" = alive ] || ! grep -q '^ok  ' "$said" || result=1
+    passes=$(sed -n 's/^ok *\([^ ]*\).*/\1/p' "$said" | sort -u)
+    [ "$dead" != stale ] || passes=$(for name in $passes; do awk -v name="$name" '$1 == "case" {here = $2 == name} here && /^(screen|knob|dial) / {print name; exit}' "$cases"/*.case; done)
+    [ -z "$passes" ] || printf "PASSES ON $dead KEYBOARD: %s\n" $passes
+    [ "$dead" = alive ] || [ -z "$passes" ] || result=1
 done
 exit $result
