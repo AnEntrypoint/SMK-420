@@ -7,7 +7,7 @@ on:
     inputs:
       seconds: {description: seconds for each fuzzer, default: '90'}
       only: {description: names with commas, default: ''}
-concurrency: {group: audit-parsers, cancel-in-progress: true}
+concurrency: {group: audit-parsers, cancel-in-progress: false}
 permissions: {contents: read, actions: read}
 env:
   SECONDS_EACH: ${{ inputs.seconds || '90' }}
