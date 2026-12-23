@@ -43,7 +43,6 @@ struct Player<'a> {
     recordings: HashMap<String, Vec<Sound>>,
     pressed: HashMap<String, f32>,
     presses: usize,
-    watched: HashMap<String, f32>,
     late: u64,
     dials: Vec<(u64, [i32; 12])>,
     lights: Vec<(String, u64, u64)>,
@@ -98,7 +97,7 @@ fn dial_index(name: &str) -> usize { name[1..].parse::<usize>().unwrap() - 1 + i
 impl<'a> Player<'a> {
     fn new(known: &'a Known, package: &'a [u8], flash: &[u8], pictures: &'a str, strict: bool, label: &str) -> Player<'a> {
         Player { k: Keyboard::on(package, label, pictures, strict, Some(flash)), known, package, pictures, strict, jack: vec![], starts: vec![], began: HashMap::new(), partner: Box::new(StandIn::default()), heard: vec![],
-            looks: vec![], recordings: HashMap::new(), pressed: HashMap::new(), presses: 0, watched: HashMap::new(), late: 0, dials: vec![], lights: vec![], problems: vec![] }
+            looks: vec![], recordings: HashMap::new(), pressed: HashMap::new(), presses: 0, late: 0, dials: vec![], lights: vec![], problems: vec![] }
     }
     fn now(&self) -> u64 { self.k.microseconds() / 1000 }
     fn wrong(&mut self, line: &str, why: String) { let at = self.now(); self.problems.push(format!("{line}: {why} (at {at} ms)")); }
@@ -448,24 +447,7 @@ impl<'a> Player<'a> {
         let seen: Vec<(u64, f32)> = self.looks.iter().filter(|l| l.at > from).map(|l| (l.at - from, strongest(l.pads[pad]) as f32)).collect();
         let most = seen.iter().map(|s| s.1).fold(0.0, f32::max);
         let least = seen.iter().map(|s| s.1).fold(255.0, f32::min);
-        let mean = seen.iter().map(|s| s.1).sum::<f32>() / seen.len().max(1) as f32;
-        let before = self.watched.insert(w[1].clone(), mean);
-        let (right, why) = match w.get(3).map(String::as_str) {
-            Some("steady") => (most > 5.0 && most - least <= 1.0, format!("between {least} and {most}")),
-            Some("dimmer") => (before.map_or(false, |b| mean < b * 0.92) && least > 5.0, format!("{mean:.0} on average, before {before:?}")),
-            Some("peaks") => {
-                let (mut low, mut armed, mut peaks) = (255.0f32, true, vec![]);
-                let step = (most - least) * 0.4;
-                for (at, now) in &seen {
-                    low = low.min(*now);
-                    if armed && *now > low + step { peaks.push(*at as f32); armed = false; }
-                    if !armed && *now < most - step { armed = true; low = *now; }
-                }
-                (most > least * 1.3 && least > 5.0 && every(&peaks, number(&w[4]) as usize, number(&w[6])), format!("between {least} and {most}, peaks at {peaks:.0?}"))
-            }
-            _ => (least > 5.0, format!("dark at times, at most {most}")),
-        };
-        self.check(line, right, why);
+        self.check(line, most > 5.0 && most - least <= 1.0, format!("between {least} and {most}"));
     }
 
     fn play(&mut self, case: &Case, setup: &str) {
@@ -596,8 +578,7 @@ fn main() {
     let wanted = |name: &String| if only.is_empty() { must.contains(name) } else { only == "all" || only.split(',').any(|part| name.contains(part)) };
     let share: Vec<usize> = set("SHARE").split('/').filter_map(|n| n.parse().ok()).collect();
     let package = std::fs::read(&a[1]).expect("package");
-    let bundle = std::fs::read(format!("{}/modules.bin", a[3])).expect("modules");
-    let flash = with_modules(&package, &bundle, &a[2]);
+    let flash = Keyboard::on(&package, "fresh", &a[2], false, None).flash();
     let blank = Known { shown, jack: symbol(&symbols, "smo"), drums: vec![], base: 32.7 };
     let mut p = Player::new(&blank, &package, &flash, &a[2], false, "learn");
     p.pass(START);

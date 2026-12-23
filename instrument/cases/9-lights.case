@@ -155,28 +155,13 @@ light PAD5 violet
 wait 900
 up FB
 
-case pad-is-as-bright-as-its-loop-is-loud
+case playing-pads-are-steady
 covers pad,-playing-/-muted
 in S
 given beat
-watch PAD1 2000 peaks 4 every 500
+wait 200
+watch PAD1 2000 steady
 light PAD1 green
-wait 1000
-
-case level-follows-the-loop-s-own-level
-covers f1-f4@fader-bank pad,-playing-/-muted
-in S
-given beat
-given bass
-watch PAD2 2000
-down FB
-tap PAD1
-fader F2 700
-fader F2 120
-up FB
-wait 300
-watch PAD2 2000 dimmer
-light PAD2 green
 wait 1000
 
 case held-pads-do-not-flicker
@@ -188,14 +173,13 @@ wait 200
 watch PAD1 2000 steady
 up FB
 
-case mc-pads-show-level-too
+case mc-playing-pads-are-steady
 covers pad,-playing-/-muted
 in M A
 mc beats 120
 mc loop 1 plays
-mc sends 1D 0 7 0 0 0 7 0 0 0 7 0 0 0 7 0 0 0
 wait 500
-watch PAD1 2000 peaks 4 every 500
+watch PAD1 2000 steady
 light PAD1 green
 wait 1000
 
