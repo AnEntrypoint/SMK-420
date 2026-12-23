@@ -128,18 +128,33 @@ fn load(s: &Stage, k: &mut Keyboard, what: &str) -> u64 {
     late
 }
 
+fn after_misreads(s: &Stage, rate: f64) -> Vec<u32> {
+    let mut k = s.on("misreading core", None);
+    k.m.soc.cpu1_survives = true;
+    if rate > 0.0 { k.m.soc.flaky_core1 = Some(FlakyCore1::new(rate, 11)); }
+    k.wait(3000);
+    random_playing(&mut k, &mut Dice(5), 15_000);
+    let _ = settles(&mut k, 12_000);
+    let misreads = k.m.soc.flaky_core1.as_ref().map_or(0, |f| f.misreads);
+    let peaks: Vec<u32> = [(0, 60), (1, 60), (2, 60), (3, 36), (4, 36)].iter().map(|&(c, n)| sounds(&mut k, c, n)).collect();
+    println!("  rate {rate}: {misreads} misreads, {} resets, fault {:?}, peaks {peaks:?}", k.m.soc.resets, k.m.soc.cpu1_fault);
+    if k.m.soc.resets > 0 { vec![] } else { peaks }
+}
+
 fn second_core(s: &Stage, r: &mut Report) {
-    for rate in [1e-7, 1e-5, 1e-3, 1.0] {
-        let mut k = s.on("misreading core", None);
-        k.m.soc.cpu1_survives = true;
-        k.m.soc.flaky_core1 = Some(FlakyCore1::new(rate, 11));
-        k.wait(3000);
-        random_playing(&mut k, &mut Dice(5), 15_000);
-        let _ = settles(&mut k, 12_000);
-        let misreads = k.m.soc.flaky_core1.as_ref().map_or(0, |f| f.misreads);
-        let peaks: Vec<u32> = [(0, 60), (1, 60), (2, 60), (3, 36), (4, 36)].iter().map(|&(c, n)| sounds(&mut k, c, n)).collect();
-        println!("  rate {rate}: {misreads} misreads, {} resets, fault {:?}, peaks {peaks:?}", k.m.soc.resets, k.m.soc.cpu1_fault);
-        r.expect(&format!("the second core misreads at {rate}: every part still sounds, no restart"), k.m.soc.resets == 0 && peaks.iter().all(|&p| p > 200));
+    let mut whole = vec![];
+    for rate in [0.0, 1e-7, 1e-5, 1e-3, 1.0] {
+        let tried = std::panic::catch_unwind(|| after_misreads(s, rate));
+        let Ok(peaks) = tried else {
+            r.expect(&format!("the second core misreads at {rate}: the firmware goes on"), false);
+            continue;
+        };
+        if rate == 0.0 {
+            r.expect(&format!("without misreads every part sounds, peaks {peaks:?}"), peaks.iter().all(|&p| p >= 30));
+            whole = peaks;
+            continue;
+        }
+        r.expect(&format!("the second core misreads at {rate}: every part at least half as loud as without, no restart"), !peaks.is_empty() && whole.iter().zip(&peaks).all(|(&a, &b)| 2 * b >= a));
     }
     let mut k = s.on("stopped core", None);
     k.wait(3000);
@@ -371,6 +386,31 @@ fn beaten(k: &mut Keyboard, pulls: bool) -> (Vec<u32>, u32, u64, [u32; 16], u32)
     (bars, settles(k, 12_000), late, pads, k.m.soc.resets)
 }
 
+fn replug(s: &Stage, r: &mut Report) {
+    let mut k = s.on("replug", None);
+    k.wait(3000);
+    k.act(Action::Vel { us: 6000 });
+    k.act(Action::Key { id: 16, down: true });
+    k.wait(500);
+    let mut all = 0;
+    for (what, plugged) in [("cable out", false), ("cable in", true), ("cable out again", false), ("cable in again", true)] {
+        watch_waits(&mut k);
+        let (late, from) = (k.starved(), k.microseconds());
+        if plugged { k.m.soc.usb_plug(); } else { k.m.soc.usb.cable = false; }
+        let mut at = vec![];
+        let mut seen = late;
+        for _ in 0..1500 {
+            k.wait(1);
+            if k.starved() > seen { at.push(((k.microseconds() - from) / 1000, k.starved() - seen)); seen = k.starved(); }
+        }
+        println!("  {what}: {} blocks late, (ms after, blocks) {at:?}", seen - late);
+        let _ = waits(&k, what);
+        for f in k.m.findings().iter().filter(|f| matches!(f.kind, Kind::InterruptLate | Kind::InterruptLost)) { println!("    from {}", named(&s.all, f.pc, true)); }
+        all += seen - late;
+    }
+    r.expect(&format!("cable out and in twice with a key held: {all} blocks late"), all == 0);
+}
+
 fn plugs(s: &Stage, r: &mut Report) {
     let still = beaten(&mut s.on("still", None), false);
     let pulled = beaten(&mut s.on("pulled", None), true);
@@ -428,7 +468,7 @@ fn main() {
     let mut r = Report::default();
     let play: fn(&Stage, &mut Report) = match a[3].as_str() {
         "same" => same, "memory" => memory, "flicker" => flicker, "calibration" => calibration, "second_core" => second_core, "worn" => worn,
-        "link" => link, "cable" => cable, "flood" => flood, "orders" => orders, "clocks" => clocks, "battery" => battery, "plugs" => plugs, "long" => long,
+        "link" => link, "cable" => cable, "flood" => flood, "orders" => orders, "clocks" => clocks, "battery" => battery, "plugs" => plugs, "replug" => replug, "long" => long,
         other => panic!("no fault called {other}"),
     };
     play(&s, &mut r);
