@@ -7,7 +7,8 @@ Nothing is published or opened upstream.
 ## Rules
 
 - Commits are by lanmower alone. Upstream notices and comments stay; our own files have no comments, facts live here.
-- Builds, suites and the emulator run in GitHub Actions only, never on the shared computer. The maker's toolchain and SDK files are fetched inside
+- Builds, whole suites, random runs, long loads and sanitizer builds run in GitHub Actions only. On the shared computer only the finished tool `smk37` runs
+  (its `AGENTS.md` in smk37-emulator): play, link, single cases, shot, short listens, a few at a time. The maker's toolchain and SDK files are fetched inside
   the job and never committed or uploaded. Nobody flashes anything but the owner.
 - A flash backup, the unit id or anything from one is never committed, uploaded or quoted.
 - Flash: one function writes, one caller (STORE), besides pairing and a deliberate update. The driver refuses 0x0-0x3FFF, 0xC0000-0xC1FFF (pairing data
