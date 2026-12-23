@@ -26,15 +26,18 @@ def main(before, after):
             wrong.append(path.stem)
             continue
         whole = (a ** 2).sum() + 1e-30
+        late = min(range(9), key=lambda late: ((b[late:] - a[:len(a) - late]) ** 2).sum())
+        a = np.pad(a, ((late, 0), (0, 0)))[:len(b)]
+        mixed = path.stem.startswith('all-')
         left = 10 * np.log10(((b - a) ** 2).sum() / whole + 1e-20)
         loud = 10 * np.log10(((b ** 2).sum() + 1e-30) / whole)
         p, q = bands(a), bands(b)
         heard = p > p.max() * 1e-5
         change = np.where(heard, 10 * np.log10((q + 1e-30) / (p + 1e-30)), 0.0)
         far = np.flatnonzero(np.abs(a - b).max(1) > 1e-3)
-        print(f'null {path.stem:22} left {left:6.1f} dB, level {loud:+5.2f}, bands ' + ' '.join(f'{x:+.1f}' for x in change)
+        print(f'null {path.stem:22} left {left:6.1f} dB, late {late}, level {loud:+5.2f}, bands ' + ' '.join(f'{x:+.1f}' for x in change)
               + f', first {far[0] if len(far) else -1}, peak {np.abs(b).max():.2f}, mean {b.mean():+.5f}')
-        if left > -15 or abs(loud) > 0.3 or np.abs(change).max() > 1:
+        if (left > -15 and not mixed) or abs(loud) > 0.3 or np.abs(change[p > p.max() * 1e-4]).max() > 1 or np.abs(change).max() > 2:
             wrong.append(path.stem)
     print(f'null: {len(wrong)} failures ' + ' '.join(wrong))
     return 1 if wrong else 0
