@@ -10,7 +10,12 @@ tap REC
 light REC on
 light PAD2 red-blink
 wait 1000
+light PAD3 dark
+wait 800
+tap REC
+wait 2300
 light PAD3 red-faint
+wait 200
 
 case no-free-pad-no-promise
 covers rec@tap
@@ -87,7 +92,7 @@ covers <@held-+-pad
 in S
 given beat
 given bass
-tap PAD1
+tap PAD1 1200
 wait 500
 down UNDO
 wait 400
@@ -228,6 +233,7 @@ in S
 dial K1 40
 light FX on
 tap FX
+wait 100
 light FX off
 wait 300
 

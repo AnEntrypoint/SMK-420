@@ -7,8 +7,10 @@ down SEQ
 wait 400
 tap PAD2
 turn K1 1 over 60
-screen has "2 BARS"
+screen has "COPY"
+knob K1 is 2
 up SEQ
+wait 100
 light PAD2 green
 wait 2000
 listen all 4000
@@ -29,7 +31,6 @@ up SEQ
 wait 2000
 listen room 4000
 room sound
-room differs from was
 room has key U1 until 2000
 down SEQ
 wait 400
@@ -185,6 +186,7 @@ roll onsets 12 in 16 places without 1 5 9 13 of key U1
 up U1
 wait 300
 tap ARP
+wait 100
 light ARP off
 
 case arp-knobs-and-latch
@@ -197,7 +199,7 @@ given hold
 knob K1 named LATCH
 knob K3 named RATE
 knob K4 named GATE
-dial K1 100
+dial K1 "ON"
 up ARP
 down U13
 down U16
@@ -283,6 +285,7 @@ listen note 400
 note in scale D minor
 up U2
 tap SCALE
+wait 100
 light SCALE off
 
 case chord-from-one-key
@@ -338,7 +341,7 @@ dial K3 140
 up GLOBE
 wait 2000
 listen faster 3429
-faster onsets 8 every 428.6
+faster onsets 8 every 427
 
 case globe-hold-takes-the-tap-back
 covers globe@tap

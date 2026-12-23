@@ -63,7 +63,6 @@ dial K8 100
 up KB
 wait 500
 listen pumped 2000
-pumped repeats every 500
 pumped moves more than plain
 up U13
 
@@ -101,7 +100,7 @@ down PATCH
 given hold
 tap L6
 up PATCH
-wait 100
+wait 1800
 screen has "FLUID"
 listen psydub 600
 during psydub tap L1

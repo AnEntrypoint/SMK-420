@@ -6,7 +6,7 @@ tap REP
 wait 40
 down REP
 given hold
-dial K1 100
+dial K1 "ON"
 up REP
 tap L1 200
 wait 500
@@ -121,9 +121,12 @@ light ARP faint
 wait 100
 tap CHORD
 light CHORD on
+wait 100
 repeat 3
 tap PATCH
+wait 40
 end
+wait 100
 screen has "BASS"
 light CHORD faint
 light ARP on
@@ -207,7 +210,8 @@ given beat
 given bass
 tap PAD2 1200
 wait 100
-light PAD2 dark
+light PAD2 red-faint
+wait 100
 tap UNDO
 wait 100
 light PAD2 green

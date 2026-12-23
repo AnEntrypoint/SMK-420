@@ -154,7 +154,8 @@ covers <@held-+-pad
 in S
 given beat
 given bass
-tap PAD1
+tap PAD1 1200
+wait 300
 tap PAD2
 wait 100
 down UNDO
@@ -248,7 +249,7 @@ turn K4 -30 over 3000
 wait 4500
 knob K4 is moving
 turn K4 2 over 60
-wait 600
+wait 2500
 knob K4 is still
 
 case fader-does-not-repeat
@@ -288,13 +289,14 @@ late onsets 8 every 500 of drum L1
 case sweep-of-a-running-bass
 covers pad-or-drum-key@fader-bank k1-k8@fader-bank:s
 in S K
-given beat
-given bass
+given bass-alone
 tap PATCH
 wait 40
 down FB
-tap PAD2
-light PAD2 blue
+tap PAD1
+wait 100
+light PAD1 blue
+wait 100
 listen before 2000
 dial K4 -90
 listen swept 2000
@@ -309,6 +311,7 @@ in S
 listen was 500
 during was tap L1
 down FB
+given hold
 tap L1
 screen has "KICK"
 dial K7 -12

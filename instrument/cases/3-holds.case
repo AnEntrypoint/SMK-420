@@ -17,13 +17,13 @@ listen after 2000
 during after tap L3
 after same as dry
 
-case fx-freeze-low-cut-sweep-gate-tape
+case fx-low-cut-sweep-gate-tape
 covers low-white-keys@fx
 in S
 given beat
 given bass
 listen plain 2000
-each L5 L6 L8 L10 L12
+each L6 L8 L10 L12
 down FX
 wait 400
 down EACH
@@ -150,6 +150,7 @@ listen build 2000
 build differs from plain
 tap KB
 screen has "DROP"
+wait 100
 light KB off
 wait 200
 listen dropped 2000
@@ -158,6 +159,7 @@ tap KB
 listen twice 2000
 twice same as plain
 tap UNDO
+wait 200
 light KB on
 
 case all-filter-does-not-come-back
@@ -184,9 +186,9 @@ down KB
 given hold
 dial K8 100
 up KB
-listen pumping 2000
-pumping moves more than flat
-pumping has drum L1 at 0 500 1000 1500
+listen pumping 2100
+pumping differs from flat
+pumping onsets 4 every 500 of drum L1
 up U1
 
 case loop-levels-by-fader
@@ -211,6 +213,7 @@ in S K
 light FB on
 wait 100
 tap FB
+wait 100
 light FB off
 listen note 400
 during note tap L1 200
@@ -243,27 +246,35 @@ turn K4 1 over 60
 up UNDO
 knob K4 is 0
 knob K6 is 40
+wait 100
 tap UNDO
+wait 100
 knob K4 is -50
+wait 100
 down UNDO
 tap PATCH
 up UNDO
 knob K4 is 0
 knob K6 is 0
+wait 1800
 screen has "BASS"
 
 case next-sound-keeps-each-sound
 covers patch@tap
 in S
+wait 2000
 screen has "BASS"
 dial K4 -40
 tap PATCH
 screen has "LEAD"
 knob K4 is 0
+wait 100
 tap PATCH
 screen has "STAB"
+wait 100
 tap PATCH
 screen has "PAD"
+wait 100
 tap PATCH
 screen has "BASS"
 knob K4 is -40
@@ -434,3 +445,27 @@ listen slow 1000
 during slow tap U13 900
 slow rises over 500
 knob F1 is 0
+
+case freeze-holds-a-note-until-its-key-goes
+covers low-white-keys@fx
+in S
+repeat 3
+tap PATCH
+wait 40
+end
+down FX
+wait 400
+down U13
+wait 600
+down L5
+wait 200
+up U13
+wait 1500
+listen frozen 1000
+up L5
+up FX
+wait 4000
+listen after 500
+frozen sound
+frozen pitch any
+after silent

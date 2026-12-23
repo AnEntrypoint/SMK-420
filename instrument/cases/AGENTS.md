@@ -53,4 +53,4 @@ Names are those of `instrument/controls/map.h` and the words of `instrument/scre
 
 ## State
 
-2026-12-23: every row covered. A quarter was played on 51359387805, the first package with our controls; that one never renewed `shown`. All of it follows on the first package that does.
+2026-12-23: every row covered. The 150 cases that run without an MC-420 were played on the package built from 8dfd575: 131 right, 19 wrong. The other 32 wait for a package that links to the MC-420.

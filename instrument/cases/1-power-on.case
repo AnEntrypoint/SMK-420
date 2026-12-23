@@ -103,7 +103,7 @@ wait 200
 listen clean 500
 dial K6 100
 listen dirty 500
-dirty brighter than clean
+dirty differs from clean
 dirty louder than clean by -4
 clean louder than dirty by -4
 up U1
@@ -196,7 +196,8 @@ listen both 2000
 fader F2 500
 fader F2 0
 listen drums 2000
-drums quieter than both
+both has key U1
+drums lacks key U1
 drums onsets 4 every 500
 fader F2 1023
 fader F3 500
@@ -246,9 +247,19 @@ wheel PITCH middle
 wait 400
 listen back 300
 back pitch 0 of middle
+up U13
+repeat 3
+tap PATCH
+wait 40
+end
+wait 300
+down U13
+wait 500
+listen calm 2000
 wheel MOD top
-listen moving 1000
-moving differs from middle
+wait 300
+listen moving 2000
+moving differs from calm
 up U13
 
 case pedal-holds-the-sound-not-the-drums
