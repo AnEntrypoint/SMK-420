@@ -39,13 +39,16 @@ static void snd_pulse_pump(snd_pulse_t *p, float position, float *left, float *r
     p->pump_heard = open >= 1.0f && g > 0.9999f ? 1.0f : snd_quiet(g);
 }
 
-typedef struct { int16_t memory[SND_OCTAVE]; uint32_t at, turn; float low; } snd_octave_t;
+typedef struct { int16_t memory[SND_OCTAVE]; uint32_t at, turn; float low, deep[2]; } snd_octave_t;
 
 static void snd_octave_block(snd_octave_t *o, const float *left, const float *right, float *up, uint32_t n)
 {
     for (uint32_t i = 0; i < n; i++) {
         o->low += 0.5f * (0.5f * (left[i] + right[i]) - o->low);
-        o->memory[o->at] = (int16_t)(int32_t)(snd_clamp(o->low, -1.9f, 1.9f) * 16384.0f);
+        o->deep[0] += 0.02f * (o->low - o->deep[0]);
+        float thin = o->low - o->deep[0];
+        o->deep[1] += 0.02f * (thin - o->deep[1]);
+        o->memory[o->at] = (int16_t)(int32_t)(snd_clamp(thin - o->deep[1], -1.9f, 1.9f) * 16384.0f);
         float sum = 0.0f;
         for (uint32_t head = 0; head < 2; head++) {
             uint32_t gone = (o->turn + head * (SND_OCTAVE / 2u)) & (SND_OCTAVE - 1u), behind = SND_OCTAVE - 1u - gone;
@@ -57,4 +60,6 @@ static void snd_octave_block(snd_octave_t *o, const float *left, const float *ri
         o->turn++;
     }
     o->low = snd_quiet(o->low);
+    o->deep[0] = snd_quiet(o->deep[0]);
+    o->deep[1] = snd_quiet(o->deep[1]);
 }

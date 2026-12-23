@@ -117,7 +117,7 @@ static void snd_part_sound(snd_part_t *p, const snd_patch_t *patch)
 static void snd_part_start(snd_part_t *p, snd_voice_t *voices, uint32_t count, const snd_patch_t *patch, uint32_t seed)
 {
     *p = (snd_part_t){.voices = voices, .count = (uint8_t)count, .seed = seed * 2654435761u + 1u};
-    for (uint32_t i = 0; i < count; i++) voices[i] = (snd_voice_t){0};
+    for (uint32_t i = 0; i < count; i++) voices[i] = (snd_voice_t){.age = 0};
     snd_part_sound(p, patch);
     p->target[SND_LENGTH] = 1.0f;
     for (uint32_t s = 0; s < SND_SOURCES; s++) p->level[s] = p->level_heard[s] = 1.0f;
