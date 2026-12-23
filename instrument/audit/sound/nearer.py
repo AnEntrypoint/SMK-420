@@ -17,14 +17,20 @@ EDGES = 1000 * 2 ** ((np.arange(-14, 14) - 0.5) / 3)
 SIZE = 65536
 WINDOW = sum(c * np.cos(2 * np.pi * k * np.arange(SIZE) / SIZE) for k, c in enumerate((0.35875, -0.48829, 0.14128, -0.01168)))
 
+WORST = [(2, 1, 81, 8192, 11468, 11500), (2, 1, 84, 8192, 11468, 11500), (2, 1, 81, 16383, 11468, 10300), (2, 0, 81, 16383, 11468, 10300), (2, 3, 81, 16383, 11468, 10300),
+         (2, 0, 84, 16383, 11468, 10300), (2, 1, 84, 16383, 11468, 10300), (2, 3, 84, 16383, 11468, 10300), (2, 2, 90, 16383, 11468, 10300), (2, 2, 90, 8192, 4914, 11900),
+         (2, 1, 87, 8192, 4914, 11900), (2, 0, 87, 16383, 4914, 10700), (2, 1, 87, 16383, 4914, 10700), (2, 3, 87, 16383, 4914, 10700), (2, 3, 90, 16383, 11468, 10300),
+         (2, 0, 90, 16383, 11468, 10300), (2, 1, 90, 16383, 11468, 10300), (2, 2, 87, 8192, 11468, 11500), (2, 2, 84, 16383, 11468, 10300), (2, 2, 81, 16383, 11468, 10300)]
+
 
 def build(work, commit):
     red, commit = commit.endswith('!'), commit.rstrip('!')
-    if subprocess.run(['git', '-C', ROOT, 'cat-file', '-e', commit + '^{commit}'], capture_output=True).returncode:
+    here = commit == 'here'
+    if not here and subprocess.run(['git', '-C', ROOT, 'cat-file', '-e', commit + '^{commit}'], capture_output=True).returncode:
         subprocess.run(['git', '-C', ROOT, 'fetch', '-q', '--depth', '1', 'origin', commit], check=True)
     folder = work / (commit[:12] + ('-red' if red else ''))
     folder.mkdir(parents=True, exist_ok=True)
-    subprocess.run(f'git -C {ROOT} archive {commit} instrument/sound | tar -x --strip-components=2 -C {folder}', shell=True, check=True)
+    subprocess.run(f'cp {ROOT}/instrument/sound/*.h {folder}' if here else f'git -C {ROOT} archive {commit} instrument/sound | tar -x --strip-components=2 -C {folder}', shell=True, check=True)
     if red:
         path = folder / 'voice.h'
         text = path.read_text()
@@ -72,9 +78,11 @@ def lines(program, words, slow=1):
     return heard / heard.max()
 
 
-def folded(case, programs, half):
+def folded(case, programs, half, usual=0):
     kind, style, note, shape, resonance = case
-    cut = int(subprocess.run([half, 'edge', *map(str, case)], capture_output=True, check=True).stdout)
+    halves = 'halved' in (half.parent / 'voice.h').read_text()
+    cut = int(subprocess.run([half, 'edge', *map(str, case)], capture_output=True, check=True).stdout) if halves else 0
+    cut = cut or usual
     if not cut:
         return case, cut, []
     true = lines(programs[0], ('tone', *case, cut, 1), 8)
@@ -137,4 +145,18 @@ def main(work, commits):
     print('done')
 
 
+def short(work, before, after):
+    programs = [build(pathlib.Path(work), commit) for commit in (before, after)]
+    bad = 0
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:
+        for (k, s, note, shape, resonance), cut, (old, new) in pool.map(lambda c: folded(c[:5], programs, programs[1], c[5]), WORST):
+            wrong = new[0] > max(-60, old[0] + 6)
+            bad += wrong
+            print(f'{"FAIL" if wrong else "ok  "} {STYLES[s]} {KINDS[k]} note {note} shape {shape} resonance {resonance / 16383:.1f} cutoff {cut / 100}: {new[1]:.0f} Hz {new[0]:.1f} dB, before {old[1]:.0f} Hz {old[0]:.1f} dB', flush=True)
+    print(f'{bad} of {len(WORST)} fold above -60 dB and 6 dB more than {before[:7]}')
+    return bad > 0
+
+
+if sys.argv[1] == 'short':
+    sys.exit(short(*sys.argv[2:5]))
 main(sys.argv[1], sys.argv[2:])
