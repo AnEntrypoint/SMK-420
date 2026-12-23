@@ -21,16 +21,16 @@ typedef struct {
     const scr_strip_t *strip;
     const char *given[CONTROL_COUNT], *sound, *family, *flags, *state, *chosen, *notice, *notice_small, *notice_value;
     const char *store_what, *store_where, *store_now[3], *store_there[3];
-    uint16_t tempo, choices, filled, moves, missing;
-    uint8_t loud[3], strip_at, runs, link, side, keys_to, low_to, take, picked, next_free, page, held, touched, erases, progress, store, station;
+    uint16_t tempo, choices, filled, moves, missing, take_length;
+    uint8_t loud[3], strip_at, runs, link, side, keys_to, low_to, take, picked, next_free, page, held, touched, erases, progress, store, station, alarm, limits, bars_at, bars_of;
 } screen_view_t;
 
 enum {
-    SCR_CELL_LOOP = 0, SCR_CELL_LOUD = 16, SCR_CELL_BAR = 32, SCR_CELL_TEMPO, SCR_CELL_NAME, SCR_CELL_VALUE, SCR_CELL_LABEL, SCR_CELL_ARC = SCR_CELL_LABEL + 8,
+    SCR_CELL_LOOP = 0, SCR_CELL_LOUD = 16, SCR_CELL_PLACE = 32, SCR_CELL_BAR = 48, SCR_CELL_TEMPO, SCR_CELL_NAME, SCR_CELL_VALUE, SCR_CELL_LABEL, SCR_CELL_ARC = SCR_CELL_LABEL + 8,
     SCR_CELL_STRIP = SCR_CELL_ARC + 8, SCR_CELL_PANEL, SCR_CELL_BOTTOM, SCR_CELLS = SCR_CELL_BOTTOM + 12
 };
 enum {
-    SCR_DRAWS_NOTHING, SCR_DRAWS_LOOP, SCR_DRAWS_LOUD, SCR_DRAWS_BAR, SCR_DRAWS_TEXT, SCR_DRAWS_TEXTS, SCR_DRAWS_ARC, SCR_DRAWS_KEY, SCR_DRAWS_FADER,
+    SCR_DRAWS_NOTHING, SCR_DRAWS_LOOP, SCR_DRAWS_LOUD, SCR_DRAWS_PLACE, SCR_DRAWS_BAR, SCR_DRAWS_TEXT, SCR_DRAWS_TEXTS, SCR_DRAWS_ARC, SCR_DRAWS_KEY, SCR_DRAWS_FADER,
     SCR_DRAWS_FILTER, SCR_DRAWS_ENVELOPE, SCR_DRAWS_PROGRESS, SCR_DRAWS_STRIP, SCR_DRAWS_PANEL
 };
 enum { SCR_FACE_LABEL, SCR_FACE_TEXT, SCR_FACE_VALUE, SCR_FACE_HERO, SCR_FACE_GIANT };
@@ -57,6 +57,7 @@ typedef struct {
 #define SCR_RGB(r, g, b) ((uint16_t)(((r) >> 3) << 11 | ((g) >> 2) << 5 | (b) >> 3))
 #define SCR_INK SCR_RGB(243, 238, 248)
 #define SCR_GROUND 0
+enum { SCR_FADER_FOOT = 44 };
 #define SCR_SHADE SCR_RGB(44, 41, 56)
 #define SCR_FAINT SCR_RGB(140, 134, 160)
 #define SCR_RED SCR_RGB(235, 24, 36)
@@ -260,30 +261,57 @@ static void scr_state_inks(uint32_t state, uint16_t *ink, uint16_t *paper)
     *paper = INKS[state & 3u][1];
 }
 
+static void scr_loop_row(const screen_view_t *v, uint32_t row, uint8_t *y, uint8_t *h)
+{
+    int used[2] = {v->next_free < 8u, v->next_free >= 8u && v->next_free < 16u};
+    for (uint32_t pad = 0; pad < 16u; pad++) if (v->loop[pad].state != SCR_EMPTY) used[pad / 8u] = 1;
+    uint32_t first = used[0] == used[1] ? 32u : used[0] ? 48u : 16u;
+    *y = (uint8_t)(row ? first : 0u);
+    *h = (uint8_t)(row ? 64u - first : first);
+}
+
 static void scr_describe_loop(const screen_view_t *v, uint32_t pad, scr_cell_t *c)
 {
     const scr_loop_t *l = &v->loop[pad];
-    int on = scr_blink(v), changes = l->coming != l->state;
-    *c = (scr_cell_t){.kind = SCR_DRAWS_LOOP, .x = (uint8_t)(pad % 8u * 30u), .y = (uint8_t)(pad / 8u * 32u), .w = 30, .h = 26, .key = 28};
-    c->more[0] = 25;
+    int changes = l->coming != l->state;
+    uint32_t state = changes && scr_blink(v) ? l->coming : l->state;
+    uint8_t y, h;
+    scr_loop_row(v, pad / 8u, &y, &h);
+    *c = (scr_cell_t){.kind = SCR_DRAWS_LOOP, .x = (uint8_t)(pad % 8u * 30u), .y = y, .w = 24, .h = (uint8_t)(h - 8u)};
     c->lit = v->picked == pad;
-    c->more[1] = l->state == SCR_EMPTY;
-    c->more[2] = l->state == SCR_EMPTY && v->next_free == pad;
-    if (v->erases == pad) { c->ink = SCR_RED; c->paper = SCR_SHADE; c->at = (int16_t)(v->progress * 28 / 100); c->more[1] = 0; return; }
-    if (c->more[1]) return;
-    scr_state_inks(changes && on ? l->coming : l->state, &c->ink, &c->paper);
-    if (l->state == SCR_RECORDS && !changes && !on) c->ink = SCR_DARK_RED;
-    c->text[0] = l->sign;
-    c->at = l->length && l->state != SCR_RECORDS ? (int16_t)((v->beat - l->start) % l->length * 28u / l->length) : 28;
-    if (v->held && v->page == PAGE_LOOPS) c->more[0] = (int16_t)(2 + l->level * 23 / 127);
+    if (v->erases == pad) c->paper = scr_blink(v) ? SCR_RED : SCR_SHADE;
+    else if (state != SCR_EMPTY) {
+        scr_state_inks(state, &c->paper, &c->ink);
+        if (state == SCR_PLAYS) c->ink = SCR_GROUND;
+        if (state == SCR_MUTED) { uint16_t bright = c->paper; c->paper = c->ink; c->ink = bright; }
+        if (state == SCR_RECORDS) { c->ink = SCR_INK; if (!changes && !scr_blink(v)) c->paper = SCR_DARK_RED; }
+    } else if (l->state == SCR_EMPTY && v->next_free == pad) { c->paper = SCR_DEEP_RED; c->more[0] = 1; }
+    if (l->state != SCR_EMPTY) c->text[0] = l->sign;
 }
 
 static void scr_describe_loud(const screen_view_t *v, uint32_t pad, scr_cell_t *c)
 {
     const scr_loop_t *l = &v->loop[pad];
-    *c = (scr_cell_t){.kind = SCR_DRAWS_LOUD, .x = (uint8_t)(pad % 8u * 30u), .y = (uint8_t)(pad / 8u * 32u + 26u), .w = 30, .h = 6, .ink = SCR_INK, .paper = SCR_GROUND};
-    c->more[0] = l->state == SCR_EMPTY ? -1 : (int16_t)(l->level * 28 / 127);
-    c->at = l->state == SCR_PLAYS || l->state == SCR_RECORDS ? (int16_t)(l->loud * 28 / 127) : 0;
+    uint8_t y, h;
+    scr_loop_row(v, pad / 8u, &y, &h);
+    *c = (scr_cell_t){.kind = SCR_DRAWS_LOUD, .x = (uint8_t)(pad % 8u * 30u + 24u), .y = y, .w = 6, .h = (uint8_t)(h - 8u), .ink = SCR_INK};
+    c->key = c->h;
+    if (l->state == SCR_EMPTY) return;
+    c->lit = 1;
+    if (v->held && v->page == PAGE_LOOPS) c->at = (int16_t)(l->level * c->h / 127);
+    else if (l->state != SCR_MUTED) c->at = (int16_t)(l->loud * c->h / 127);
+}
+
+static void scr_describe_place(const screen_view_t *v, uint32_t pad, scr_cell_t *c)
+{
+    const scr_loop_t *l = &v->loop[pad];
+    uint8_t y, h;
+    scr_loop_row(v, pad / 8u, &y, &h);
+    *c = (scr_cell_t){.kind = SCR_DRAWS_PLACE, .x = (uint8_t)(pad % 8u * 30u), .y = (uint8_t)(y + h - 8u), .w = 30, .h = 8};
+    if (l->state == SCR_EMPTY) return;
+    scr_state_inks(l->state, &c->ink, &c->second);
+    c->lit = 1;
+    c->at = l->length && l->state != SCR_RECORDS ? (int16_t)((v->beat - l->start) % l->length * 28u / l->length) : 28;
 }
 
 static void scr_say_taken(const screen_view_t *v, char *to, uint32_t room)
@@ -302,9 +330,9 @@ static void scr_say_take(const screen_view_t *v, char *to, uint32_t room)
 
 static void scr_describe_bar(const screen_view_t *v, scr_cell_t *c)
 {
-    *c = (scr_cell_t){.kind = SCR_DRAWS_BAR, .y = 64, .w = 156, .h = 22, .paper = SCR_SHADE, .ink = SCR_SIDE_INK[v->keys_to], .second = SCR_SIDE_INK[v->low_to]};
+    *c = (scr_cell_t){.kind = SCR_DRAWS_BAR, .y = 64, .w = 120, .h = 20, .paper = SCR_SHADE, .ink = SCR_SIDE_INK[v->keys_to], .second = SCR_SIDE_INK[v->low_to]};
     if (!v->runs) c->ink = c->second = SCR_FAINT;
-    c->at = (int16_t)(v->beat % SCR_BAR * 156u / SCR_BAR);
+    c->at = (int16_t)(v->beat % SCR_BAR * 120u / SCR_BAR);
     if (!scr_takes(v) || !v->held) return;
     c->kind = SCR_DRAWS_TEXTS;
     c->paper = SCR_RED;
@@ -318,9 +346,13 @@ static void scr_describe_bar(const screen_view_t *v, scr_cell_t *c)
 
 static void scr_describe_tempo(const screen_view_t *v, scr_cell_t *c)
 {
-    *c = (scr_cell_t){.kind = SCR_DRAWS_TEXT, .x = 156, .y = 64, .w = 84, .h = 22, .ink = v->link == SCR_LINK_LOST ? SCR_RED : SCR_INK, .face = SCR_FACE_TEXT, .align = 2};
-    if (v->link == SCR_LINK_LOST) scr_say(c->text, sizeof c->text, "NO LINK");
-    else scr_say_tenths(c->text, sizeof c->text, v->tempo);
+    *c = (scr_cell_t){.kind = SCR_DRAWS_TEXTS, .x = 120, .y = 64, .w = 120, .h = 20, .ink = v->link == SCR_LINK_LOST ? SCR_RED : SCR_INK, .face = SCR_FACE_TEXT, .align = 2};
+    if (v->link == SCR_LINK_LOST) { scr_say(c->text, sizeof c->text, "NO LINK"); return; }
+    scr_say_tenths(c->text, sizeof c->text, v->tempo);
+    if (!v->bars_of) return;
+    scr_say_number(c->small, sizeof c->small, v->bars_at);
+    scr_say(c->small, sizeof c->small, "/");
+    scr_say_number(c->small, sizeof c->small, v->bars_of);
 }
 
 static void scr_describe_touched(const screen_view_t *v, scr_cell_t *name, scr_cell_t *value)
@@ -342,8 +374,8 @@ static void scr_describe_touched(const screen_view_t *v, scr_cell_t *name, scr_c
 static void scr_describe_focus(const screen_view_t *v, scr_cell_t *name, scr_cell_t *value)
 {
     uint16_t ground = scr_ground(v);
-    *name = (scr_cell_t){.kind = SCR_DRAWS_TEXTS, .y = 152, .w = 112, .h = 40, .ink = SCR_INK, .second = SCR_FAINT, .paper = ground, .face = SCR_FACE_VALUE};
-    *value = (scr_cell_t){.kind = SCR_DRAWS_TEXT, .x = 112, .y = 152, .w = 128, .h = 40, .ink = scr_side_ink(v), .paper = ground, .face = SCR_FACE_HERO, .align = 2};
+    *name = (scr_cell_t){.kind = SCR_DRAWS_TEXTS, .y = 154, .w = 112, .h = 40, .ink = SCR_INK, .second = SCR_FAINT, .paper = ground, .face = SCR_FACE_VALUE};
+    *value = (scr_cell_t){.kind = SCR_DRAWS_TEXT, .x = 112, .y = 154, .w = 128, .h = 40, .ink = scr_side_ink(v), .paper = ground, .face = SCR_FACE_HERO, .align = 2};
     if (v->store) {
         static const char *const DOING[8] = {"", "STORE", "STORE", "STORE", "PLAY FIRST", "WRITING", "STORED", "NOT STORED"};
         scr_say(name->text, sizeof name->text, DOING[v->store & 7u]);
@@ -358,7 +390,7 @@ static void scr_describe_focus(const screen_view_t *v, scr_cell_t *name, scr_cel
         value->ink = SCR_RED;
         value->at = v->progress;
     } else if (v->notice) {
-        value->ink = SCR_INK;
+        value->ink = v->alarm ? SCR_RED : SCR_INK;
         if (!v->notice_value) { name->w = 4; value->x = 4; value->w = 236; scr_say(value->text, sizeof value->text, v->notice); return; }
         scr_say(name->text, sizeof name->text, v->notice);
         scr_say(name->small, sizeof name->small, v->notice_small);
@@ -377,21 +409,39 @@ static void scr_describe_focus(const screen_view_t *v, scr_cell_t *name, scr_cel
     }
 }
 
+static void scr_place_label(const screen_view_t *v, uint32_t at, scr_cell_t *c)
+{
+    int32_t from[4], wide[4];
+    for (uint32_t i = 0; i < 4u; i++) {
+        uint32_t knob = i * 2u + (at & 1u);
+        wide[i] = v->missing >> knob & 1u ? 0 : scr_wide_of(&SCR_FACES[SCR_FACE_TEXT], SCR_JOB[scr_job(v, knob)].brief);
+        from[i] = (int32_t)knob * 30 + 15 - wide[i] / 2;
+        int32_t least = i ? from[i - 1u] + wide[i - 1u] + 4 : 0;
+        if (from[i] < least) from[i] = least;
+    }
+    for (int32_t i = 3, most = 240; i >= 0; most = from[i--] - 4) if (from[i] + wide[i] > most) from[i] = most - wide[i];
+    uint32_t i = at / 2u;
+    int32_t left = i ? (from[i - 1u] + wide[i - 1u] + from[i]) / 2 : 0, right = i < 3u ? (from[i] + wide[i] + from[i + 1u]) / 2 : 240;
+    c->x = (uint8_t)left;
+    c->w = (uint8_t)(right - left);
+    c->inset = (uint8_t)(from[i] - left);
+    c->key = (uint8_t)wide[i];
+}
+
 static void scr_describe_label(const screen_view_t *v, uint32_t at, scr_cell_t *c)
 {
-    static const uint8_t FROM[8] = {0, 0, 45, 75, 105, 135, 165, 195}, WIDE[8] = {45, 75, 60, 60, 60, 60, 75, 45};
     *c = (scr_cell_t){0};
     if (v->store) {
         uint32_t line = at / 2u, there = at & 1u;
         if (line > 2u) return;
-        *c = (scr_cell_t){.kind = SCR_DRAWS_TEXT, .x = (uint8_t)(there * 120u), .y = (uint8_t)(86u + line * 22u), .w = 120, .h = 22, .ink = there ? SCR_FAINT : SCR_INK, .face = SCR_FACE_TEXT, .align = (uint8_t)(there * 2u)};
+        *c = (scr_cell_t){.kind = SCR_DRAWS_TEXT, .x = (uint8_t)(there * 120u), .y = (uint8_t)(line ? 85u + line * 23u : 84u), .w = 120, .h = (uint8_t)(line ? 23u : 24u), .ink = there ? SCR_FAINT : SCR_INK, .face = SCR_FACE_TEXT, .align = (uint8_t)(there * 2u)};
         scr_say(c->text, sizeof c->text, there ? v->store_there[line] : v->store_now[line]);
         return;
     }
     if (!v->held) return;
-    *c = (scr_cell_t){.kind = SCR_DRAWS_TEXT, .x = FROM[at], .y = (uint8_t)(at & 1u ? 132 : 86), .w = WIDE[at], .h = (uint8_t)(at & 1u ? 20 : 22), .paper = scr_ground(v), .face = SCR_FACE_TEXT};
+    *c = (scr_cell_t){.kind = SCR_DRAWS_TEXT, .y = (uint8_t)(at & 1u ? 134 : 84), .h = 20, .paper = scr_ground(v), .face = SCR_FACE_TEXT, .align = 1};
+    scr_place_label(v, at, c);
     c->ink = v->touched == at ? SCR_INK : scr_of_hold(v, at) ? scr_side_ink(v) : SCR_FAINT;
-    c->align = at == 0 ? 0 : at == 7 ? 2 : 1;
     if (!(v->missing >> at & 1u)) scr_say(c->text, sizeof c->text, SCR_JOB[scr_job(v, at)].brief);
 }
 
@@ -401,7 +451,7 @@ static void scr_describe_arc(const screen_view_t *v, uint32_t knob, scr_cell_t *
 {
     *c = (scr_cell_t){0};
     if (v->store || scr_top(v) == SCR_TOP_TAKE) return;
-    *c = (scr_cell_t){.kind = SCR_DRAWS_ARC, .x = (uint8_t)(knob * 30u), .y = v->held ? 108 : 128, .w = 30, .h = 24, .paper = scr_ground(v)};
+    *c = (scr_cell_t){.kind = SCR_DRAWS_ARC, .x = (uint8_t)(knob * 30u), .y = v->held ? 104 : 124, .w = 30, .h = 30, .paper = scr_ground(v)};
     c->ink = v->held && !scr_of_hold(v, knob) ? SCR_FAINT : scr_side_ink(v);
     c->align = (uint8_t)scr_origin(scr_job(v, knob));
     c->lit = v->touched == knob;
@@ -416,7 +466,7 @@ static void scr_describe_strip(const screen_view_t *v, scr_cell_t *c)
     uint32_t top = scr_top(v);
     *c = (scr_cell_t){0};
     if (top == SCR_TOP_STORE || (top == SCR_TOP_HOLD && scr_low(v) != SCR_LOW_STRIP)) return;
-    *c = (scr_cell_t){.kind = SCR_DRAWS_STRIP, .y = top == SCR_TOP_HOLD ? 192 : 86, .w = 240, .h = top == SCR_TOP_HOLD ? 48 : 42};
+    *c = (scr_cell_t){.kind = SCR_DRAWS_STRIP, .y = top == SCR_TOP_HOLD ? 194 : 84, .w = 240, .h = top == SCR_TOP_HOLD ? 46 : 40};
     if (!v->strip) return;
     scr_state_inks(v->strip->state ? v->strip->state : SCR_PLAYS, &c->ink, &c->second);
     c->more[0] = (int16_t)v->strip->revision;
@@ -430,7 +480,8 @@ static void scr_describe_panel(const screen_view_t *v, scr_cell_t *c)
     *c = (scr_cell_t){0};
     if (!scr_takes(v) || (top != SCR_TOP_TAKE && scr_low(v) != SCR_LOW_PANEL)) return;
     int ends = v->loop[v->take].coming == SCR_PLAYS;
-    *c = (scr_cell_t){.kind = SCR_DRAWS_PANEL, .y = top == SCR_TOP_TAKE ? 128 : 192, .w = 240, .h = top == SCR_TOP_TAKE ? 112 : 48, .paper = ends ? SCR_GREEN : SCR_RED, .ink = ends ? SCR_GROUND : SCR_INK};
+    *c = (scr_cell_t){.kind = SCR_DRAWS_PANEL, .y = top == SCR_TOP_TAKE ? 124 : 194, .w = 240, .h = top == SCR_TOP_TAKE ? 116 : 46, .paper = ends ? SCR_GREEN : SCR_RED, .ink = ends ? SCR_GROUND : SCR_INK};
+    c->more[0] = (int16_t)v->take_length;
     scr_say_take(v, c->small, sizeof c->small);
     scr_say_taken(v, c->text, sizeof c->text);
 }
@@ -440,7 +491,7 @@ static void scr_describe_choice(const screen_view_t *v, uint32_t key, scr_cell_t
     static const uint8_t FROM[12] = {0, 0, 35, 51, 69, 103, 103, 137, 153, 171, 187, 205}, UNTIL[12] = {35, 51, 69, 103, 103, 137, 153, 171, 187, 205, 240, 240};
     static const uint8_t LEFT[12] = {1, 18, 35, 52, 69, 103, 120, 137, 154, 171, 188, 205};
     int black = 0x54A >> key & 1, bare = v->page == PAGE_PATCH && key < 10u && !(v->filled >> key & 1u);
-    *c = (scr_cell_t){.kind = SCR_DRAWS_KEY, .x = FROM[key], .y = (uint8_t)(black ? 192 : 216), .w = (uint8_t)(UNTIL[key] - FROM[key]), .h = 24, .face = SCR_FACE_LABEL, .align = 1};
+    *c = (scr_cell_t){.kind = SCR_DRAWS_KEY, .x = FROM[key], .y = (uint8_t)(black ? 194 : 217), .w = (uint8_t)(UNTIL[key] - FROM[key]), .h = 23, .face = SCR_FACE_LABEL, .align = 1};
     c->inset = (uint8_t)(LEFT[key] - FROM[key]);
     c->key = 33;
     c->lit = v->choices >> key & 1u;
@@ -453,11 +504,11 @@ static void scr_describe_fader(const screen_view_t *v, uint32_t fader, scr_cell_
 {
     uint32_t control = CONTROL_KNOBS + fader, job = scr_job(v, control);
     int moving = job == J_KEYS || job == J_LOOPS || job == J_DRUMS;
-    *c = (scr_cell_t){.kind = SCR_DRAWS_FADER, .x = (uint8_t)(160u + fader * 20u), .y = 192, .w = 20, .h = 48, .ink = scr_side_ink(v), .second = SCR_SHADE};
+    *c = (scr_cell_t){.kind = SCR_DRAWS_FADER, .x = (uint8_t)(160u + fader * 20u), .y = 194, .w = 20, .h = 46, .ink = v->limits && job == J_LOOPS ? SCR_RED : scr_side_ink(v), .second = SCR_SHADE, .key = SCR_FADER_FOOT};
     c->lit = v->touched == control;
-    c->at = (int16_t)(v->value[control] * 44 / VALUE_TOP);
+    c->at = (int16_t)(v->value[control] * 42 / VALUE_TOP);
     c->more[0] = c->at;
-    if (moving && v->loud[fader] != SCR_NOBODY) c->at = (int16_t)(v->loud[fader] * 44 / 127);
+    if (moving && v->loud[fader] != SCR_NOBODY) c->at = (int16_t)(v->loud[fader] * 42 / 127);
 }
 
 static void scr_describe_bottom(const screen_view_t *v, uint32_t part, scr_cell_t *c)
@@ -468,7 +519,7 @@ static void scr_describe_bottom(const screen_view_t *v, uint32_t part, scr_cell_
     if (low == SCR_LOW_STORE) {
         int offered = v->store == SCR_STORE_EMPTY_PLACE || v->store == SCR_STORE_REPLACES;
         if (part > 1u) return;
-        *c = (scr_cell_t){.kind = SCR_DRAWS_KEY, .x = (uint8_t)(part * 120u), .y = 192, .w = 120, .h = 48, .inset = 1, .key = 118, .face = SCR_FACE_TEXT, .align = 1, .ink = SCR_GROUND, .paper = SCR_INK};
+        *c = (scr_cell_t){.kind = SCR_DRAWS_KEY, .x = (uint8_t)(part * 120u), .y = 194, .w = 120, .h = 46, .inset = 1, .key = 118, .face = SCR_FACE_TEXT, .align = 1, .ink = SCR_GROUND, .paper = SCR_INK};
         if (!offered && (part || v->store != SCR_STORE_PLAYS)) { c->kind = SCR_DRAWS_TEXT; c->paper = SCR_GROUND; return; }
         if (part) c->paper = v->store == SCR_STORE_REPLACES ? SCR_RED : SCR_GREEN;
         scr_say(c->text, sizeof c->text, !part ? "DROP" : v->store == SCR_STORE_REPLACES ? "REPLACE" : "STORE");
@@ -478,7 +529,7 @@ static void scr_describe_bottom(const screen_view_t *v, uint32_t part, scr_cell_
     if (part > 1u) { scr_describe_fader(v, part - 2u, c); return; }
     int mix = v->held && v->page == PAGE_BIG;
     if (mix && part) return;
-    *c = (scr_cell_t){.kind = part ? SCR_DRAWS_ENVELOPE : SCR_DRAWS_FILTER, .x = (uint8_t)(part * 80u), .y = 192, .w = mix ? 160 : 80, .h = 48, .ink = scr_side_ink(v), .second = SCR_SHADE};
+    *c = (scr_cell_t){.kind = part ? SCR_DRAWS_ENVELOPE : SCR_DRAWS_FILTER, .x = (uint8_t)(part * 80u), .y = 194, .w = mix ? 160 : 80, .h = 46, .ink = scr_side_ink(v), .second = SCR_SHADE};
     if (part) {
         for (uint32_t i = 0; i < 4u; i++) c->more[i] = (int16_t)(v->envelope[i] >> 7);
         c->at = v->held && v->touched >= F1 && v->touched <= F4 ? (int16_t)(v->touched - F1) : -1;
@@ -493,7 +544,8 @@ static void scr_describe(const screen_view_t *v, uint32_t cell, scr_cell_t *c)
 {
     scr_cell_t other;
     if (cell < SCR_CELL_LOUD) scr_describe_loop(v, cell, c);
-    else if (cell < SCR_CELL_BAR) scr_describe_loud(v, cell - SCR_CELL_LOUD, c);
+    else if (cell < SCR_CELL_PLACE) scr_describe_loud(v, cell - SCR_CELL_LOUD, c);
+    else if (cell < SCR_CELL_BAR) scr_describe_place(v, cell - SCR_CELL_PLACE, c);
     else if (cell == SCR_CELL_BAR) scr_describe_bar(v, c);
     else if (cell == SCR_CELL_TEMPO) scr_describe_tempo(v, c);
     else if (cell == SCR_CELL_NAME) scr_describe_focus(v, c, &other);
@@ -557,7 +609,7 @@ static int scr_band(screen_t *s, screen_rect_t *out, uint16_t *pixels)
     uint32_t cell = s->current, most = s->right - s->left > 120 ? SCR_BAND / 2 : SCR_BAND, top = s->above + s->band * most, rows = s->below - top < most ? s->below - top : most, band = s->band++;
     scr_canvas_t to = {pixels, s->left, (int16_t)top, (int16_t)(s->right - s->left), (int16_t)rows};
     if (top + rows >= s->below) s->current = SCR_NOBODY;
-    scr_fill(&to, s->left, (int32_t)top, s->right - s->left, (int32_t)rows, c->kind == SCR_DRAWS_KEY || c->kind == SCR_DRAWS_LOOP || c->kind == SCR_DRAWS_BAR ? SCR_GROUND : c->paper);
+    scr_fill(&to, s->left, (int32_t)top, s->right - s->left, (int32_t)rows, c->kind == SCR_DRAWS_KEY || c->kind == SCR_DRAWS_BAR ? SCR_GROUND : c->paper);
     scr_draw(&to, c, s->strip);
     *out = (screen_rect_t){(uint8_t)(c->x + s->left), (uint8_t)(c->y + top), (uint8_t)(s->right - s->left), (uint8_t)rows};
     uint32_t (*known)[SCR_COLUMNS] = scr_columns(s, cell);
@@ -573,7 +625,7 @@ static void scr_take(screen_t *s, const screen_view_t *v, uint32_t cell)
 {
     scr_cell_t *c = &s->cell;
     scr_describe(v, cell, c);
-    int across = c->kind == SCR_DRAWS_LOOP || c->kind == SCR_DRAWS_LOUD || c->kind == SCR_DRAWS_BAR || c->kind == SCR_DRAWS_STRIP, up = c->kind == SCR_DRAWS_FADER;
+    int across = c->kind == SCR_DRAWS_PLACE || c->kind == SCR_DRAWS_BAR || c->kind == SCR_DRAWS_STRIP, up = c->kind == SCR_DRAWS_FADER || c->kind == SCR_DRAWS_LOUD;
     int16_t at = c->at;
     if (across || up) c->at = 0;
     uint32_t print = scr_print(c), was = s->reached[cell];
@@ -589,7 +641,7 @@ static void scr_take(screen_t *s, const screen_view_t *v, uint32_t cell)
             s->left = (uint8_t)low;
             s->right = high < c->w ? (uint8_t)high : c->w;
             if (s->left >= s->right) { s->reached[cell] = (uint8_t)at; return; }
-        } else { s->above = (uint8_t)(SCR_FADER_FOOT - high); s->below = (uint8_t)(SCR_FADER_FOOT - low); }
+        } else { s->above = (uint8_t)(c->key - high); s->below = (uint8_t)(c->key - low); }
     }
     s->drawn[cell] = print;
     if (across || up) s->reached[cell] = (uint8_t)at;

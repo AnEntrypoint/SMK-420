@@ -18,11 +18,11 @@ static void scr_strip_note(scr_strip_t *s, const note_t *n, uint32_t at, const s
     int drum = n->part == DRUM_PART, both = in->drums && in->low <= in->high;
     uint32_t x = scr_share(at - in->page, in->whole), w = scr_share(drum ? TICKS_A_STEP * 2u / 3u : n->length == OPEN ? TICKS_A_STEP : n->length, in->whole), y, h;
     if (drum) {
-        uint32_t lanes = scr_lanes(in->drums), under = scr_lanes(in->drums & ((1u << n->note % 12u) - 1u)), room = both ? 18u : 42u, lane = room / lanes;
+        uint32_t lanes = scr_lanes(in->drums), under = scr_lanes(in->drums & ((1u << n->note % 12u) - 1u)), room = both ? 18u : 40u, lane = room / lanes;
         h = lane > 10u ? 9u : lane > 2u ? lane - 1u : lane ? lane : 1u;
-        y = 42u - (under + 1u) * room / lanes;
+        y = 40u - (under + 1u) * room / lanes;
     } else {
-        uint32_t span = in->high - in->low < 12u ? 12u : in->high - in->low, tall = both ? 17u : 36u;
+        uint32_t span = in->high - in->low < 12u ? 12u : in->high - in->low, tall = both ? 16u : 34u;
         h = both ? 4u : 5u;
         y = tall + 1u - (n->note - in->low) * tall / span;
     }
@@ -75,6 +75,6 @@ static void scr_strip_outline(scr_strip_t *s, const uint8_t part[SCR_OUTLINE], u
     s->revision++;
     for (uint32_t i = 0; i < SCR_OUTLINE; i++) {
         uint32_t tall = 2u + (part[i] & 7u) * 5u, x = i * 240u / SCR_OUTLINE;
-        s->mark[i] = (scr_mark_t){(uint8_t)x, 6, (uint8_t)(21u - tall / 2u), (uint8_t)tall};
+        s->mark[i] = (scr_mark_t){(uint8_t)x, 6, (uint8_t)(20u - tall / 2u), (uint8_t)tall};
     }
 }

@@ -99,7 +99,7 @@ static screen_view_t playing(void)
 {
     screen_view_t v = {.beat = 64 * 34 + 40, .tempo = 1240, .runs = 1, .link = SCR_LINK_THERE, .take = SCR_NOBODY, .picked = 1, .next_free = 5,
         .touched = SCR_NOBODY, .erases = SCR_NOBODY, .sound = "ROUND", .family = "BASS", .flags = "C MINOR", .page = PAGE_FIXED, .strip = &bass, .strip_at = 180,
-        .loud = {80, 95, 110}, .filled = 31};
+        .loud = {80, 95, 110}, .filled = 31, .bars_at = 3, .bars_of = 8};
     static const int32_t VALUES[12] = {4200, 2600, 11400, 5200, 6100, 3000, 8192, 9800, 12288, 12288, 11000, 8192}, BASES[12] = {0, 0, 11400, 8192, 4096, 3000, 8192, 8192, 12288, 12288, 12288, 8192};
     static const uint8_t STATE[16] = {2, 2, 2, 3, 2, 0, 0, 0, 2, 3}, LEVEL[16] = {97, 90, 60, 100, 97, 0, 0, 0, 40, 100}, LOUD[16] = {90, 60, 20, 0, 70, 0, 0, 0, 30, 0};
     static const uint16_t LENGTH[16] = {256, 512, 1024, 512, 2048, 0, 0, 0, 128, 256};
@@ -143,6 +143,7 @@ static screen_view_t recording(screen_view_t v)
     v.next_free = 6;
     v.strip = &taking;
     v.strip_at = 112;
+    v.take_length = 1024;
     return v;
 }
 
@@ -155,7 +156,7 @@ static void pictures(void)
     v.touched = K8; picture("04-recording,-shape-turned", &v);
     v = holding(recording(base), PAGE_FX, SCR_NOBODY); v.state = "CLEAN"; picture("05-recording,-FX-held", &v);
     v = recording(base); v.loop[5].coming = SCR_PLAYS; picture("06-the-take-ends", &v);
-    v = base; v.strip = &drums; v.picked = 0; v.sound = "HOLLOW"; v.family = "LEAD"; v.flags = "ARP 1/16"; v.loop[1].coming = SCR_MUTED; v.beat += 8; picture("07-drums,-loop-2-mutes-next", &v);
+    v = base; v.strip = &drums; v.picked = 0; v.strip_at = 150; v.sound = "HOLLOW"; v.family = "LEAD"; v.flags = "ARP 1/16"; v.loop[1].coming = SCR_MUTED; v.beat += 8; picture("07-drums,-loop-2-mutes-next", &v);
     v = on_mc420(base); picture("08-mc420-playing", &v);
     v.touched = K6; v.value[5] = 9000; v.given[5] = "1.4k"; picture("09-mc420-lowpass", &v);
     v = on_mc420(base); v.station = 1; v.touched = K4; v.value[3] = v.cutoff = 9500; v.base[3] = 7000; v.value[4] = v.resonance = 11000; v.given[3] = "1.2k"; picture("10-mc420-synth-stays", &v);
@@ -173,6 +174,8 @@ static void pictures(void)
     v = holding(base, PAGE_REPEAT, SCR_NOBODY); v.state = "NATURAL"; v.strip = &drums; picture("22-REPEAT", &v);
     v = base; v.erases = 4; v.progress = 62; picture("23-erasing", &v);
     v = base; v.notice = "UNDO"; v.notice_small = "2 BARS BASS"; v.notice_value = "LOOP 2"; picture("24-what-came-back", &v);
+    v = base; for (int i = 5; i < 14; i++) v.loop[i] = (scr_loop_t){.state = SCR_PLAYS, .coming = SCR_PLAYS, .length = 512, .loud = 40, .level = 97, .sign = i % 2 ? 'B' : 'D'}; v.next_free = 14; v.limits = 1; picture("29-fourteen-loops,-too-loud", &v);
+    v = recording(on_mc420(base)); v.loop[5].sign = 'K'; v.notice = "SMK IN TAKE"; v.alarm = 1; picture("30-smk-loops-sound-into-the-take", &v);
     v = base; v.link = SCR_LINK_LOST; picture("25-link-lost", &v);
     v = base; v.low_to = SCR_TO_KO; v.flags = "DRUMS > KO"; picture("26-left-hand-plays-the-KO", &v);
     v = base; v.store = SCR_STORE_REPLACES; v.store_what = "WHOLE SET"; v.store_where = "2 DUB NIGHT";
@@ -206,6 +209,7 @@ static void stir(screen_view_t *v)
     case 13: v->loud[dice(3)] = (uint8_t)dice(128); v->loop[dice(16)].loud = (uint8_t)dice(128); break;
     case 14: v->missing = (uint16_t)(dice(256) & dice(256)); v->moves = (uint16_t)dice(256); break;
     case 15: v->strip = STRIP[dice(4)]; break;
+    case 18: v->limits = (uint8_t)dice(2); v->alarm = (uint8_t)dice(2); v->take_length = (uint16_t)(dice(20) * 64u); v->bars_at = (uint8_t)dice(9); v->bars_of = (uint8_t)dice(9); break;
     case 16: v->next_free = (uint8_t)dice(16); v->picked = (uint8_t)dice(17); break;
     case 17: v->base[dice(12)] = (int32_t)dice(16384); break;
     default: v->value[dice(12)] = (int32_t)dice(16384); break;
@@ -303,13 +307,13 @@ static void timing(void)
     v.touched = SCR_NOBODY; settle(&p, &v);
     before = v;
     v = holding(v, PAGE_FX, SCR_NOBODY);
-    double names = until_shown(&p, &v, 86, 66);
+    double names = until_shown(&p, &v, 84, 70);
     settle(&p, &before);
     double all = until_shown(&p, &v, 0, 240);
     printf("FX held: names and arcs after %.1f ms of wire, everything after %.1f ms\n", names / 1000, all / 1000);
     settle(&p, &before);
     v = before; v.touched = K4;
-    printf("a knob touched: name and value after %.1f ms of wire\n", until_shown(&p, &v, 152, 40) / 1000);
+    printf("a knob touched: name and value after %.1f ms of wire\n", until_shown(&p, &v, 154, 40) / 1000);
     settle(&p, &before);
     v = recording(before);
     printf("a pad starts a take: its cell and the red field after %.1f ms of wire\n", until_shown(&p, &v, 0, 240) / 1000);

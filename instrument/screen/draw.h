@@ -1,8 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 lanmower */
 #pragma once
-
-enum { SCR_FADER_FOOT = 46 };
 typedef struct { uint16_t *pixels; int16_t left, top, w, h; } scr_canvas_t;
 
 static uint16_t scr_mixed(uint16_t under, uint16_t over, uint32_t of32)
@@ -66,7 +64,7 @@ static void scr_write_text(const scr_canvas_t *to, const scr_cell_t *c, const ch
 {
     static const uint8_t COVER[4] = {0, 13, 23, 32};
     const scr_face_t *f = scr_fitting(face, text, c->w - 2 * inset);
-    int32_t wide = scr_wide_of(f, text), foot = middle + f->capital / 2, split = c->kind == SCR_DRAWS_LOOP ? c->at : -1;
+    int32_t wide = scr_wide_of(f, text), foot = middle + f->capital / 2;
     int32_t pen = (align == 0 ? inset : align == 1 ? (c->key ? c->inset + (c->key - wide) / 2 : (c->w - wide) / 2) : c->w - inset - wide) * 16 + 8;
     for (; *text; text++) {
         uint8_t code = (uint8_t)*text;
@@ -76,7 +74,7 @@ static void scr_write_text(const scr_canvas_t *to, const scr_cell_t *c, const ch
         const uint8_t *dots = f->dots + g->from;
         for (uint32_t i = 0; i < (uint32_t)g->w * g->h; i++) {
             int32_t x = (pen >> 4) + g->left + (int32_t)(i % g->w);
-            scr_dot(to, x, foot + g->up + (int32_t)(i / g->w), x < split ? SCR_GROUND : ink, COVER[dots[i >> 2] >> (i & 3u) * 2u & 3u]);
+            scr_dot(to, x, foot + g->up + (int32_t)(i / g->w), ink, COVER[dots[i >> 2] >> (i & 3u) * 2u & 3u]);
         }
         pen += g->advance;
     }
@@ -133,7 +131,7 @@ static void scr_draw_arc(const scr_canvas_t *to, const scr_cell_t *c)
     int32_t low = begin < end ? begin : end, high = begin < end ? end : begin, outer = 14 * 16, inner = outer - (c->lit ? 112 : 72);
     if (c->at < 0) return;
     for (int32_t y = 0; y < c->h; y++) for (int32_t x = 0; x < c->w; x++) {
-        int32_t across = x * 16 + 8 - c->w * 8, down = y * 16 + 8 - 14 * 16, away = (int32_t)scr_root_of((uint32_t)(across * across + down * down));
+        int32_t across = x * 16 + 8 - c->w * 8, down = y * 16 + 8 - 16 * 16, away = (int32_t)scr_root_of((uint32_t)(across * across + down * down));
         if (c->more[1] && away < 72) scr_dot(to, x, y, SCR_INK, away < 56 ? 32u : (uint32_t)(72 - away) * 2u);
         int32_t edge = outer - away < away - inner ? outer - away : away - inner, turn = scr_turn_of(across, down);
         if (edge <= -8 || turn < -776 || turn > 776) continue;
@@ -145,31 +143,31 @@ static void scr_draw_arc(const scr_canvas_t *to, const scr_cell_t *c)
 
 static void scr_draw_loop(const scr_canvas_t *to, const scr_cell_t *c)
 {
-    int32_t full = c->more[0];
-    if (c->more[1]) {
-        if (c->more[2]) scr_rounded(to, 10, 8, 9, 9, SCR_RED, SCR_GROUND);
-    } else {
-        scr_fill(to, 0, 25 - full, 28, full, c->paper);
-        scr_fill(to, 0, 25 - full, c->at, full, c->ink);
-        scr_write_text(to, c, c->text, SCR_FACE_TEXT, 1, 12, 0, SCR_INK);
-    }
-    if (c->lit) { scr_outline(to, 0, 0, 28, 25, SCR_INK); scr_outline(to, 1, 1, 26, 23, SCR_INK); }
+    if (c->more[0]) scr_rounded(to, 6, c->h / 2 - 6, 12, 12, SCR_RED, c->paper);
+    scr_write_text(to, c, c->text, SCR_FACE_VALUE, 1, c->h / 2, 0, c->ink);
+    if (c->lit) { scr_outline(to, 0, 0, 24, c->h, SCR_INK); scr_outline(to, 1, 1, 22, c->h - 2, SCR_INK); }
 }
 
 static void scr_draw_loud(const scr_canvas_t *to, const scr_cell_t *c)
 {
-    if (c->more[0] < 0) return;
-    scr_fill(to, 0, 0, 28, 3, SCR_SHADE);
-    scr_fill(to, 0, 0, c->at, 3, c->ink);
-    scr_fill(to, c->more[0] ? c->more[0] - 1 : 0, 0, 1, 4, SCR_FAINT);
+    if (!c->lit) return;
+    scr_fill(to, 1, 0, 3, c->h, SCR_SHADE);
+    scr_fill(to, 1, c->key - c->at, 3, c->at, c->ink);
+}
+
+static void scr_draw_place(const scr_canvas_t *to, const scr_cell_t *c)
+{
+    if (!c->lit) return;
+    scr_fill(to, 0, 1, 28, 5, c->second);
+    scr_fill(to, 0, 1, c->at, 5, c->ink);
 }
 
 static void scr_draw_bar(const scr_canvas_t *to, const scr_cell_t *c)
 {
     for (int32_t beat = 0; beat < 4; beat++) {
         int32_t left = beat * c->w / 4, right = (beat + 1) * c->w / 4 - 3;
-        scr_fill(to, left, 5, right - left, 12, c->paper);
-        if (c->at > left) scr_fill(to, left, 5, (c->at < right ? c->at : right) - left, 12, beat ? c->ink : c->second);
+        scr_fill(to, left, 4, right - left, 12, c->paper);
+        if (c->at > left) scr_fill(to, left, 4, (c->at < right ? c->at : right) - left, 12, beat ? c->ink : c->second);
     }
 }
 
@@ -179,7 +177,7 @@ static void scr_draw_strip(const scr_canvas_t *to, const scr_cell_t *c, const sc
     for (int32_t bar = 1; bar < c->more[1]; bar++) scr_fill(to, bar * 240 / c->more[1], 0, 1, c->h, SCR_SHADE);
     for (uint32_t i = 0; i < strip->count && i < SCR_MARKS; i++) {
         const scr_mark_t *m = &strip->mark[i];
-        int32_t y = m->y + (c->h - 42) / 2, passed = c->at - m->x < m->w ? c->at - m->x : m->w;
+        int32_t y = m->y + (c->h - 40) / 2, passed = c->at - m->x < m->w ? c->at - m->x : m->w;
         scr_fill(to, m->x, y, m->w, m->h, c->second == SCR_DARK_RED ? SCR_RED : c->ink);
         if (passed > 0) scr_fill(to, m->x, y, passed, m->h, SCR_INK);
     }
@@ -193,8 +191,16 @@ static void scr_draw_panel(const scr_canvas_t *to, const scr_cell_t *c)
         scr_write_text(to, c, c->text, SCR_FACE_GIANT, 2, c->h / 2, 10, c->ink);
         return;
     }
-    scr_write_text(to, c, c->small, SCR_FACE_VALUE, 0, 15, 10, c->ink);
-    scr_write_doubled(to, c, 68);
+    char length[16] = "";
+    int32_t whole = c->more[0] % SCR_BAR ? SCR_BEAT : SCR_BAR, count = c->more[0] / whole;
+    scr_write_text(to, c, c->small, SCR_FACE_VALUE, 0, 17, 10, c->ink);
+    if (count) {
+        scr_say(length, sizeof length, "= ");
+        scr_say_number(length, sizeof length, count);
+        scr_say(length, sizeof length, whole == SCR_BAR ? count > 1 ? " BARS" : " BAR" : count > 1 ? " BEATS" : " BEAT");
+        scr_write_text(to, c, length, SCR_FACE_VALUE, 2, 17, 10, c->ink);
+    }
+    scr_write_doubled(to, c, 72);
 }
 
 static int32_t scr_decibels_of(uint32_t square_q16)
@@ -250,6 +256,7 @@ static void scr_draw(const scr_canvas_t *to, const scr_cell_t *c, const scr_stri
     switch (c->kind) {
     case SCR_DRAWS_LOOP: scr_draw_loop(to, c); break;
     case SCR_DRAWS_LOUD: scr_draw_loud(to, c); break;
+    case SCR_DRAWS_PLACE: scr_draw_place(to, c); break;
     case SCR_DRAWS_BAR: scr_draw_bar(to, c); break;
     case SCR_DRAWS_TEXT: scr_write_text(to, c, c->text, c->face, c->align, c->h / 2, 0, c->ink); break;
     case SCR_DRAWS_TEXTS:
@@ -267,9 +274,9 @@ static void scr_draw(const scr_canvas_t *to, const scr_cell_t *c, const scr_stri
         scr_write_text(to, c, c->text, c->face, 1, c->h / 2, 0, c->ink);
         break;
     case SCR_DRAWS_FADER:
-        scr_fill(to, 5, SCR_FADER_FOOT - 44, 12, 44, c->second);
+        scr_fill(to, 5, SCR_FADER_FOOT - 42, 12, 42, c->second);
         scr_fill(to, 5, SCR_FADER_FOOT - c->at, 12, c->at, c->ink);
-        scr_fill(to, 3, SCR_FADER_FOOT - c->more[0] - (c->more[0] < 43), 16, c->lit ? 3 : 2, SCR_INK);
+        scr_fill(to, 3, SCR_FADER_FOOT - c->more[0] - (c->more[0] < 41), 16, c->lit ? 3 : 2, SCR_INK);
         break;
     case SCR_DRAWS_FILTER: scr_draw_filter(to, c); break;
     case SCR_DRAWS_ENVELOPE: scr_draw_envelope(to, c); break;
