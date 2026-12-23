@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 lanmower
- * The ladder is modelled on FMini-1's, Copyright (C) 2026 ruppert and Leo Kuroshita (@kurogedelic), Hügelton Instruments */
+ * The ladder is modelled on FMini-1's, by Guilherme Ruppert, Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 #pragma once
 #include "fast.h"
 
