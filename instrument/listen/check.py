@@ -26,23 +26,25 @@ def flat_runs(sound, shortest=4):
     return runs
 
 
-def clicks(sound, starts=(), ratio=14.0, floor=0.004, allowed_ms=15):
+def clicks(sound, starts=(), ratio=14.0, floor=0.004, allowed_ms=15, alike=0.35, near_ms=70):
     allowed = np.sort(np.asarray(list(starts), float))
     found = set()
+    size = 64
+    reach = round(near_ms / 1000 * RATE / size)
     for channel in sound.T:
         sharp = np.abs(np.diff(channel, 3, prepend=[channel[0]] * 3)) / 8
-        size = 64
         blocks = sharp[:len(sharp) // size * size].reshape(-1, size)
         peak, usual = blocks.max(1), np.median(blocks, 1)
-        around = np.array([max(np.median(usual[max(0, i - 6):i + 7]), usual[max(0, i - 2):i + 3].max()) for i in np.flatnonzero(peak > floor)])
-        for block, level in zip(np.flatnonzero(peak > floor), around):
-            if peak[block] > ratio * (level + 1e-5):
-                at = (block * size + int(blocks[block].argmax())) / RATE
-                near = np.searchsorted(allowed, at)
-                before = at - allowed[near - 1] if near else 9
-                after = allowed[near] - at if near < len(allowed) else 9
-                if min(before, after) * 1000 > allowed_ms:
-                    found.add(round(at, 2))
+        for block in np.flatnonzero(peak > floor):
+            level = max(np.median(usual[max(0, block - 6):block + 7]), usual[max(0, block - 2):block + 3].max())
+            if peak[block] <= ratio * (level + 1e-5) or peak[block] < peak[max(0, block - 2):block + 3].max():
+                continue
+            others = np.concatenate([peak[max(0, block - reach):max(0, block - 2)], peak[block + 3:block + reach]])
+            if others.max(initial=0) > alike * peak[block]:
+                continue
+            at = (block * size + int(blocks[block].argmax())) / RATE
+            if not len(allowed) or np.abs(allowed - at).min() * 1000 > allowed_ms:
+                found.add(round(float(at), 2))
     return sorted(found)
 
 

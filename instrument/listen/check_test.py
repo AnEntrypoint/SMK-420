@@ -45,4 +45,9 @@ assert any('tail' in f for f in check.faults(check.examine(written(saw(110) * np
 
 noise = np.random.default_rng(1).normal(0, 0.1, len(time)) * fade
 assert not check.examine(written(noise))['clicks']
+edges = 0.4 * (2 * (41.2 * time % 1) - 1) * fade
+assert not check.examine(written(edges))['clicks'], check.examine(written(edges))['clicks'][:5]
+torn = saw(41.2, 60) * fade
+torn[RATE + 300:RATE + 302] += 0.9
+assert len(check.examine(written(np.clip(torn, -1, 1)))['clicks']) == 1
 print('check: all passed')
