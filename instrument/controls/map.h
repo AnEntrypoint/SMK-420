@@ -94,7 +94,7 @@ enum { FROM_ZERO, FROM_MIDDLE, FROM_RIGHT, IN_PLACES };
     X(TEMPO, "TEMPO", OF_ALL, IN_PLACES, 2001, 800, 0) \
     X(LIGHT, "LIGHT", OF_ALL, FROM_ZERO, 0, 16383, 0) \
     X(GROOVE, "GROOVE", OF_ALL, FROM_ZERO, 0, 0, 0) \
-    X(SET, "SET", OF_ALL, IN_PLACES, 16, 0, 0) \
+    X(SET, "SET", OF_ALL, IN_PLACES, 6, 0, 0) \
     X(OUTPUT, "OUTPUT", OF_ALL, FROM_ZERO, 0, 12288, 0)
 
 #define JOB_NAME(id, name, scope, draw, places, base, caught) J_##id,

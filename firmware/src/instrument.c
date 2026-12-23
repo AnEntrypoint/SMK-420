@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 lanmower */
 #include "../../instrument/controls/lights.h"
+#include "../../instrument/controls/ways.h"
+#include "../../instrument/controls/heard.h"
 
 enum { TAPE_BYTES = 66400 };
 enum { COST_LEAD, COST_STAB, COST_PAD, COST_BASS, COST_DRUMS, COST_WAIT, COST_MIX, COST_WHOLE, COST_HANDS, COST_EFFECTS, COSTS };
@@ -14,6 +16,7 @@ static float rig_left[SND_BLOCK], rig_right[SND_BLOCK], rig_master;
 static instrument_t instrument __attribute__((section(".pool"), aligned(4)));
 static wheel_t bend_wheel;
 static uint8_t rig_ready;
+static volatile uint8_t instrument_rests;
 volatile struct { uint32_t blocks, most[COSTS], sum[COSTS]; } instrument_cost __attribute__((used));
 
 static void cost_add(uint32_t which, uint32_t since)
@@ -38,6 +41,44 @@ static void clock_sends(uint32_t ports, uint32_t packet)
     fm1_icfg_set(ie);
 }
 
+enum { WAY_JACK, WAY_USB, WAY_RADIO, WAYS = WAY_RADIO + BLE_LINKS };
+static way_t way[WAYS] __attribute__((section(".pool"), aligned(4)));
+
+static int jack_ready(void *self) { (void)self; return trs_out && !smo.dead; }
+static uint32_t jack_room(void *self) { (void)self; return (SMO_RING - (smo.w - smo.r)) / 3u; }
+static void jack_put(void *self, uint32_t packet) { (void)self; smo_put(packet); }
+static int cable_ready(void *self) { (void)self; return usb_midi_out_ready(); }
+static uint32_t cable_room(void *self) { (void)self; return MQ - (mo_w - mo_r); }
+static void cable_put(void *self, uint32_t packet) { (void)self; midi_out_q[mo_w % MQ] = packet; RING_PUBLISH(); mo_w++; }
+static uint32_t radio_link(void *self) { return (uint32_t)(uintptr_t)self; }
+static int radio_ready(void *self) { return mb.on && mb.ln[radio_link(self)].ready; }
+static uint32_t radio_room(void *self) { const struct mb_link *l = &mb.ln[radio_link(self)]; return MBQ - (l->tw - l->tr); }
+static void radio_put(void *self, uint32_t packet) { (void)mel_ble_emit_to(packet, 1u << radio_link(self)); }
+static const way_out_t WAY_OUT[] = {
+    [WAY_JACK] = {jack_ready, jack_room, jack_put, 0}, [WAY_USB] = {cable_ready, cable_room, cable_put, 0},
+    [WAY_RADIO] = {radio_ready, radio_room, radio_put, 0},
+#if BLE_LINKS > 1
+    [WAY_RADIO + 1] = {radio_ready, radio_room, radio_put, (void *)1},
+#endif
+};
+_Static_assert(sizeof WAY_OUT / sizeof WAY_OUT[0] == WAYS, "every way out has its book");
+
+static void ways_send(uint32_t ports, uint32_t packet)
+{
+    uint32_t ie = fm1_icfg();
+    fm1_irq_off();
+    for (uint32_t n = 0; n < WAYS; n++) if (ports & (n == WAY_JACK ? PORT_JACK : n == WAY_USB ? PORT_USB : PORT_RADIO)) way_sends(&way[n], &WAY_OUT[n], packet);
+    fm1_icfg_set(ie);
+}
+
+static void ways_pay(void)
+{
+    uint32_t ie = fm1_icfg();
+    fm1_irq_off();
+    for (uint32_t n = 0; n < WAYS; n++) way_pays(&way[n], &WAY_OUT[n]);
+    fm1_icfg_set(ie);
+}
+
 static void instrument_sends(void *self, uint32_t ports, uint32_t tick, uint8_t byte)
 {
     static uint32_t packet, have;
@@ -47,8 +88,7 @@ static void instrument_sends(void *self, uint32_t ports, uint32_t tick, uint8_t 
     if (byte & 0x80u) { packet = (uint32_t)byte >> 4 | (uint32_t)byte << 8; have = 1; return; }
     packet |= (uint32_t)byte << (8u + 8u * have);
     if (++have < 3u) return;
-    if (ports & PORT_JACK) smo_put(packet);
-    (void)midi_track_emit(packet);
+    ways_send(ports, packet);
 }
 
 static void instrument_start(void)
@@ -70,13 +110,31 @@ static void instrument_note(uint32_t channel, uint32_t note, uint32_t velocity)
     } else if (channel == SND_TRACK_DRUMS && velocity && note >= 36u && note < 36u + SND_DRUMS) snd_rig_hit(&rig, note - 36u, velocity);
 }
 
+_Static_assert(HEARD_PARTS == SND_KINDS, "every part has its notes");
+enum { FROM_USB = 1, FROM_JACK = 2, FROM_RADIO = 3 };
+static heard_t heard;
+static void heard_ends(void *self, uint32_t part, uint32_t note) { (void)self; snd_part_off(&rig.part[part], note); }
+
+static void links_lost(void)
+{
+    static uint8_t cable_was;
+    uint8_t cable = (uint8_t)(usb_midi_out_ready() != 0);
+    if (cable_was && !cable) midi_usb_lost = 1;
+    cable_was = cable;
+    if (midi_usb_lost) { midi_usb_lost = 0; heard_lost(&heard, FROM_USB, mi_w, heard_ends, 0); }
+    if (midi_ble_lost) { midi_ble_lost = 0; heard_lost(&heard, FROM_RADIO, mi_w, heard_ends, 0); }
+}
+
 static void instrument_events(void)
 {
     static uint64_t keys_were;
+    links_lost();
     for (uint32_t left = 64; left && mi_r != mi_w; left--) {
-        uint32_t packet = midi_in_q[mi_r % MQ], status = packet >> 8 & 255u, note = packet >> 16 & 127u, value = packet >> 24 & 127u;
+        uint32_t packet = midi_in_q[mi_r % MQ], status = packet >> 8 & 255u, note = packet >> 16 & 127u, value = packet >> 24 & 127u, from = midi_in_source[mi_r % MQ], at = mi_r;
         RING_PUBLISH();
         mi_r++;
+        if (heard_stale(&heard, from, at)) continue;
+        if ((status & 0xE0u) == 0x80u && (status & 15u) < HEARD_PARTS) heard_note(&heard, from, status & 15u, note, (status & 0x10u) ? value : 0u);
         if ((status & 0xE0u) == 0x80u) instrument_note(status & 15u, note, (status & 0x10u) ? value : 0u);
         else if ((status & 0xF0u) == 0xB0u && (status & 15u) < SND_TRACKS) {
             if (note == 91u) snd_rig_set(&rig, status & 15u, SND_TRACK_REVERB, (int32_t)value << 7);
@@ -88,6 +146,7 @@ static void instrument_events(void)
     }
     if (midi_in_overflow) {
         for (uint32_t k = 0; k < SND_KINDS; k++) snd_part_all_off(&rig.part[k]);
+        memset(&heard, 0, sizeof heard);
         mi_r = mi_w;
         midi_in_overflow = 0;
     }
@@ -162,10 +221,11 @@ static void instrument_far(void *context)
 
 static void instrument_block(int32_t *out, uint32_t n)
 {
-    if (!rig_ready) { memset(out, 0, 2u * n * sizeof *out); return; }
+    if (!rig_ready || instrument_rests) { memset(out, 0, 2u * n * sizeof *out); rig_master = 0.0f; return; }
     uint32_t whole = fm1_ticks(), since;
     instrument_events();
     instrument_run(&instrument, fm1_ms, n);
+    ways_pay();
     cost_add(COST_HANDS, whole);
     jobs_share();
     int far = audio_worker_submit(instrument_far, 0);

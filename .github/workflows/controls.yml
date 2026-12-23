@@ -2,7 +2,7 @@ name: controls
 on:
   push:
     branches: [main]
-    paths: ['instrument/controls/**', 'instrument/sound/*.h', 'instrument/screen/*.h', '.github/workflows/controls.yml']
+    paths: ['instrument/controls/**', 'instrument/sound/*.h', 'instrument/screen/*.h', 'firmware/src/*.c', '.github/workflows/controls.yml']
   workflow_dispatch:
 concurrency: {group: 'controls-${{ github.ref }}', cancel-in-progress: true}
 permissions: {contents: read}
@@ -19,4 +19,5 @@ jobs:
           done
           exit ${failed:-0}
       - run: python3 instrument/controls/reach.py
+      - run: python3 instrument/controls/writers.py
       - run: python3 instrument/controls/breaks.py instrument/controls

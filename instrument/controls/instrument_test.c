@@ -139,7 +139,7 @@ static void knobs(void)
     tap(KNOB_BANK);
     wait(600);
     EXPECT("the drop", in.now.value[0][J_ALL_FILTER] == VALUE_MIDDLE);
-    press(SEQ); for (uint32_t n = 0; n < 7; n++) { instrument_turn(&in, K7, 100); wait(10); } let(SEQ);
+    press(SEQ); for (uint32_t n = 0; n < 7; n++) { instrument_turn(&in, K7, 32); wait(10); } let(SEQ);
     wait(2200);
     EXPECT("transpose in small turns", in.loops.loop[0].transpose == 2);
     press(FADER_BANK); tap_pad(0);
@@ -270,6 +270,126 @@ static void styles_pump(void)
     EXPECT("another drum has none", rig.drums.rumble.amount == 0.0f && in.now.value[0][J_TIME] != time);
 }
 
+static void click(uint32_t knob, int32_t clicks, int32_t speed)
+{
+    for (int32_t n = 0; n < (clicks < 0 ? -clicks : clicks) * CLICK_EDGES; n++) { instrument_turn(&in, knob, clicks < 0 ? -speed : speed); wait(8); }
+    wait(CLICK_REST_MS + 50);
+}
+
+static void one_click_one_place(void)
+{
+    fresh();
+    for (uint32_t hold = 0; hold < BUTTON_COUNT; hold++) {
+        if (!PAGE_OF[hold] || hold == SEQ || hold == FADER_BANK) continue;
+        for (uint32_t knob = K1; knob <= K8; knob++) {
+            what_t w = what_at(&in, hold, knob);
+            uint32_t places = JOB[w.job].places;
+            if (w.kind != WHAT_VALUE || !places || w.job == J_TEMPO) continue;
+            in.now.value[slot_of(w.job, w.sound)][w.job] = 0;
+            press(hold);
+            for (uint32_t n = 1; n < 4u && n < places; n++) {
+                click(knob, 1, TURN_SLOW);
+                if (job_place(w.job, own_get(&in, hold, knob)) != n) printf("%s after %u clicks: %u\n", JOB[w.job].name, n, job_place(w.job, own_get(&in, hold, knob)));
+                EXPECT("one click, one place", job_place(w.job, own_get(&in, hold, knob)) == n);
+            }
+            click(knob, -1, TURN_SLOW);
+            EXPECT("and one back", job_place(w.job, own_get(&in, hold, knob)) == (places < 4u ? places : 4u) - 2u);
+            if (places >= MANY_PLACES) { uint32_t from = job_place(w.job, own_get(&in, hold, knob)); click(knob, 2, TURN_FAST); EXPECT("many places skip when turned fast", job_place(w.job, own_get(&in, hold, knob)) == from + 2u * PLACES_A_CLICK); }
+            let(hold);
+        }
+        fresh();
+    }
+}
+
+static void fast_hands(void)
+{
+    fresh();
+    instrument_button(&in, PATCH, 1); wait(80);
+    instrument_button(&in, ARP, 1); wait(60);
+    instrument_button(&in, PATCH, 0); wait(60);
+    instrument_button(&in, ARP, 0); wait(20);
+    EXPECT("two buttons that overlap are two taps", in.now.sound == SOUND_LEAD && in.now.arps == 1u << SOUND_LEAD);
+    press(BACK); tap(ARP); let(BACK);
+    EXPECT("but < makes neither a tap", in.now.arps == 1u << SOUND_LEAD);
+    fresh();
+    tap(ARP); wait(600); tap(ARP); wait(600);
+    EXPECT("two slow taps are on and off", !in.now.arps);
+    tap(ARP); wait(100); tap(ARP);
+    EXPECT("two quick ones latch", in.now.arps == 1u && in.arp[SOUND_BASS].latch && in.arp[SOUND_BASS].on);
+    wait(600); tap(ARP);
+    EXPECT("one ends it", !in.now.arps && !in.arp[SOUND_BASS].on);
+    wait(600); tap(ARP);
+    EXPECT("and the next is a plain one", in.now.arps == 1u && !in.arp[SOUND_BASS].latch);
+    wait(600); tap(ARP); wait(100); tap(ARP);
+    EXPECT("from on, twice latches too", in.now.arps == 1u && in.arp[SOUND_BASS].latch);
+    fresh();
+    tap(NOTE_REPEAT); wait(100); tap(NOTE_REPEAT);
+    EXPECT("REPEAT the same", in.now.repeats && job_place(J_REPEAT_LATCH, in.now.value[0][J_REPEAT_LATCH]) == 1u);
+    tap(SCALE); wait(100); tap(SCALE);
+    EXPECT("SCALE goes to the next one", in.now.scales && job_place(J_SCALE_KIND, in.now.value[0][J_SCALE_KIND]) == 1u);
+    wait(100); tap(SCALE);
+    EXPECT("the third tap is a first one", !in.now.scales && job_place(J_SCALE_KIND, in.now.value[0][J_SCALE_KIND]) == 1u);
+    fresh();
+    tap(CHORD); wait(100); tap(CHORD);
+    EXPECT("CHORD twice is on and off", !in.now.chords);
+    press(ARP); click(K1, 1, TURN_SLOW); let(ARP);
+    EXPECT("LATCH turned on switches ARP on", in.now.arps == 1u && in.arp[SOUND_BASS].latch);
+    press(NOTE_REPEAT); click(K1, 1, TURN_SLOW); let(NOTE_REPEAT);
+    EXPECT("and REPEAT", in.now.repeats);
+}
+
+static void pads_offered_and_stopped(void)
+{
+    colour_t pad[PAD_COUNT];
+    uint8_t lit[BUTTON_COUNT];
+    fresh();
+    beat_loop(0);
+    tap_pad(1); key(20, 100); tap(BACK);
+    colours(pad, lit);
+    EXPECT("a thrown take's pad is offered again", is_red(pad[1]) && !pad[2].red);
+    tap(REC);
+    EXPECT("and REC takes it", in.loops.take == 1);
+    key(20, 200); tap(REC);
+    instrument_pad(&in, 0, 100); wait(1100); instrument_pad(&in, 0, 0); wait(20);
+    colours(pad, lit);
+    EXPECT("an erased pad is offered", is_red(pad[0]) && !pad[2].red);
+    tap(PLAY);
+    wait(500);
+    uint32_t before = starts;
+    tap_pad(4);
+    for (uint32_t n = 0; n < 4; n++) { key(0, 60); wait(440); }
+    tap_pad(4);
+    wait(2500);
+    EXPECT("a take begun while stopped plays", !in.loops.stopped && state(4) == LOOP_PLAYING);
+    EXPECT("the old ones stay out", state(1) == LOOP_MUTED);
+    EXPECT("and the KO starts with it", starts == before + 1u);
+    fresh();
+    in.now.sound = in.route.sound = SOUND_BASS;
+    instrument_key(&in, LOW_KEYS, 100); wait(10);
+    EXPECT("the bass begins at C1", in.key[LOW_KEYS].note[0] == 24);
+    instrument_key(&in, LOW_KEYS, 0);
+    in.now.sound = in.route.sound = SOUND_LEAD;
+    instrument_key(&in, LOW_KEYS, 100); wait(10);
+    EXPECT("the others an octave above", in.key[LOW_KEYS].note[0] == 36);
+    instrument_key(&in, LOW_KEYS, 0);
+}
+
+static void pump_dial(void)
+{
+    fresh();
+    int32_t start = in.now.value[0][J_GATE_PUMP];
+    EXPECT("the dial shows the style's own", start == VALUE_MIDDLE + STYLE_START[SND_TECHNO].duck / 2 && !big_open(&in));
+    EXPECT("without a pump in time", pulse_value(&in.now) == VALUE_MIDDLE);
+    in.now.value[0][J_GATE_PUMP] = VALUE_MIDDLE; instrument_apply(&in, 0, J_GATE_PUMP);
+    EXPECT("the middle is really nothing", rig.duck.depth < 0.001f && big_open(&in));
+    in.now.value[0][J_GATE_PUMP] = VALUE_TOP; instrument_apply(&in, 0, J_GATE_PUMP);
+    EXPECT("the end is all of both", rig.duck.depth > 0.99f && pulse_value(&in.now) > VALUE_TOP - 4);
+    tap(KNOB_BANK); wait(1300);
+    EXPECT("the drop goes back to the style", in.now.value[0][J_GATE_PUMP] == start && !big_open(&in));
+    press(PATCH); click(K8, 1, TURN_SLOW); let(PATCH);
+    EXPECT("another kit brings its own", in.now.value[0][J_GATE_PUMP] == VALUE_MIDDLE + STYLE_START[SND_PSYTRANCE].duck / 2 && near(rig.duck.depth, ducks(SND_PSYTRANCE)));
+}
+
 static void every_job_has_a_place(void)
 {
     for (uint32_t job = 1; job < J_COUNT; job++) {
@@ -327,6 +447,10 @@ int main(int count, char **words)
     to_the_top();
     keys_and_holds_end();
     styles_pump();
+    one_click_one_place();
+    fast_hands();
+    pads_offered_and_stopped();
+    pump_dial();
     every_job_has_a_place();
     for (uint32_t seed = 1; seed <= 6 && bad < 20; seed++) { uint32_t was = bad; random_player(seed * 7919u, minutes); if (bad != was) printf("seed %u\n", seed); }
     printf("instrument: %u checks, %u wrong\n", checks, bad);

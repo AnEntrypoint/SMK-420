@@ -15,7 +15,7 @@ typedef struct {
 
 typedef struct {
     const provider_t *provider[2];
-    uint32_t own_holds, held, used;
+    uint32_t own_holds, held, used, modifiers;
     uint32_t since[BUTTON_COUNT];
     int32_t place[CONTROL_FADERS], exact[CONTROL_FADERS];
     uint8_t order[BUTTON_COUNT], depth, side, exact_hold[CONTROL_FADERS], exact_side[CONTROL_FADERS];
@@ -40,8 +40,8 @@ static void controls_button(controls_t *c, uint32_t button, int down, uint32_t n
     const provider_t *p = c->provider[controls_side_of(c, button)];
     if (down) {
         if (c->held & bit) return;
-        if (c->held) c->used |= c->held | bit;
-        else c->used &= ~bit;
+        c->used &= ~bit;
+        if (c->held && (c->modifiers & (c->held | bit))) c->used |= c->held | bit;
         c->held |= bit;
         c->since[button] = now_ms;
         c->order[c->depth++] = (uint8_t)button;

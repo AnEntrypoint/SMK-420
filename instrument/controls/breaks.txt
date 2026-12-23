@@ -28,9 +28,31 @@ play.h|beat_test.c|every <= PLAY_STEP ? a->swing * every / PLAY_STEP : 0|every <
 play.h|beat_test.c|every <= PLAY_STEP ? r->swing * every / PLAY_STEP : 0|every <= PLAY_STEP ? r->swing : 0
 memory.h|beat_test.c|if (rest >= by)|if (rest > by)
 instrument.h|instrument_test.c|if (!i->out.runs && !i->out.linked && !i->beat.follows) i->loops.top = i->top_at;|i->loops.top = i->top_at;
-values.h|instrument_test.c|int32_t base = STYLE_START[set_style(s)].duck,|int32_t base = 0,
+values.h|instrument_test.c|pump * 2 > VALUE_TOP ? VALUE_TOP : pump * 2|0
 values.h|instrument_test.c|if (drum == SND_KICK) snd_rig_shared(r, SND_SHARED_RUMBLE|if (0) snd_rig_shared(r, SND_SHARED_RUMBLE
 values.h|instrument_test.c|(control == RUMBLE_KNOB && is_kick(drum)); }|control == RUMBLE_KNOB; }
 instrument.h|instrument_test.c|    snd_rig_tempo(i->rig, beat_seconds(i));\n    rig_duck(i->rig, &i->now);|    snd_rig_tempo(i->rig, beat_seconds(i));
 instrument.h|instrument_test.c|    tempo_apply(i);\n    rig_drum(i->rig, &i->now, SND_KICK, RUMBLE_KNOB);|    tempo_apply(i);
 instrument.h|instrument_test.c|for (uint32_t s = 0; s < STYLES; s++) set_make(|for (uint32_t s = 0; s < STYLES - 1u; s++) set_make(
+places.h|store_test.c|return check == h->check;|return 1;
+places.h|store_test.c|w->frees - parts + old < spare|0
+places.h|store_test.c|h.serial < oldest|h.serial > oldest
+places.h|store_test.c|parts == (1u << head[s].parts) - 1u|parts
+places.h|store_test.c|for (uint32_t b = 0; b < some; b++) if (back[b] != ((const uint8_t *)from)[at + b]) return 0;|
+store.h|store_test.c|i->store.state == STORE_OPEN && !something_sounds(i) &&|i->store.state == STORE_OPEN &&
+store.h|store_test.c|        if (loop_full(&l->loop[pad])) back_keep(l, pad, 0);|        if (0) back_keep(l, pad, 0);
+store.h|store_test.c|    if (built < 0) { bring_drops(i);|    if (built < 0) {
+store.h|store_test.c|i->ms - s->touched_ms >= STORE_LEFT_MS|0
+ways.h|ways_test.c|room <= kept + (|room < 1u + 0u * (
+loops.h|instrument_test.c|picked < LOOP_COUNT && l->loop[picked].state == LOOP_EMPTY ? picked :|0 ? picked :
+instrument.h|instrument_test.c|if (sound == SOUND_BASS && notes[0] >= BASS_LOWER)|if (0)
+instrument.h|instrument_test.c|/ CLICK_EDGES;|/ 64;
+instrument.h|instrument_test.c|if (loop_sounds(&l->loop[p])) l->loop[p].state = LOOP_MUTED;|(void)p;
+instrument.h|instrument_test.c|if (job == J_REPEAT_LATCH && job_place(job, i->now.value[0][job])) i->now.repeats = 1;|(void)0;
+values.h|instrument_test.c|ducks <= start ? VALUE_MIDDLE|0 ? VALUE_MIDDLE
+ways.h|ways_test.c|w->owes++;|(void)0;
+ways.h|ways_test.c|w->played = 0; way_forgets(w);|w->played = 0;
+heard.h|heard_test.c|h->gone[from] = 1;|(void)0;
+heard.h|heard_test.c|if (f != from) others|if (0) others
+loops.h|loops_test.c| && !played_by_hand(l, pad, from, at - begin)|
+instrument.h|instrument_test.c|pressed - i->tapped_once.at_ms <= TWICE_MS|0

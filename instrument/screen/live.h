@@ -13,7 +13,7 @@ typedef struct {
     uint32_t touched_ms;
     uint8_t touched, page, side, drum, loop;
     int32_t fader[CONTROL_FADERS];
-    char gate[8], set[8], flags[16], what[16];
+    char gate[8], set[12], flags[16], what[16], where[16], now[3][12], there[3][12];
 } screen_live_t;
 
 static char scr_sign_of(const loops_t *l, const loop_t *p)
@@ -55,7 +55,7 @@ static void screen_loops(screen_live_t *s, const loops_t *l, uint32_t now, uint3
     uint32_t take = scr_take_now(l);
     v->take = (uint8_t)take;
     v->picked = (uint8_t)(take != NO_PAD ? take : picked);
-    v->next_free = (uint8_t)loops_free_pad(l, picked < LOOP_COUNT ? picked : LOOP_COUNT - 1u);
+    v->next_free = (uint8_t)loops_offer(l, picked);
     if (turns) s->turned_ms = now_ms;
     for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) {
         scr_loop_t *to = &v->loop[pad];

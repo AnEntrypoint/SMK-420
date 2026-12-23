@@ -5,6 +5,7 @@ out=${1:?usage: build.sh <output directory>}
 mkdir -p "$out"
 cd "$root"
 python3 instrument/controls/reach.py
+python3 instrument/controls/writers.py
 BOARD=smk37 MODEL=elite MELODEE_UNIT=smk.c ./build.sh --release ${VERSION:-2.0.0} > "$out/build.log" 2>&1 || { tail -80 "$out/build.log"; exit 1; }
 grep -aE '^  ok|^stub|^app|^loader|^package|module' "$out/build.log" || true
 find build -maxdepth 2 -name '*.fwsc' -exec cp {} "$out/package.fwsc" \;

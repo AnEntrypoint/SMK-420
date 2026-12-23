@@ -281,8 +281,33 @@ static void clear_while_overdubbing(void)
     EXPECT("one undo brings it back with what was added", l.loop[3].state == LOOP_PLAYING && l.chain[l.loop[3].chain].count == 5);
 }
 
+static void the_last_hit_is_heard_once(void)
+{
+    fresh();
+    l.any_beat = 1;
+    EXPECT("records", loops_record(&l, 0, now, 0));
+    loops_note(&l, DRUM_PART, 36, 100, now);
+    run(100);
+    loops_note(&l, DRUM_PART, 36, 0, now);
+    run(3725);
+    loops_note(&l, DRUM_PART, 40, 100, now);
+    run(15);
+    loops_note(&l, DRUM_PART, 40, 0, now);
+    uint32_t top = l.loop[0].origin + 3840u;
+    loops_finish(&l, now, 0);
+    heards = 0;
+    run(3700);
+    uint32_t first = 0, late = 0;
+    for (uint32_t i = 0; i < heards; i++) if (heard[i].velocity) { first += heard[i].note == 36; late += heard[i].note == 40; }
+    EXPECT("a hit the hand made at the end is not heard again at the top", first == 1 && !late);
+    run(300);
+    for (uint32_t i = 0; i < heards; i++) if (heard[i].velocity && heard[i].note == 40) { late++; EXPECT("next round it is on the beat", heard[i].tick == top + 3840u); }
+    EXPECT("and it is there every round after", late == 1);
+}
+
 int main(void)
 {
+    the_last_hit_is_heard_once();
     months();
     clear_while_overdubbing();
     the_first_take_makes_the_tempo();

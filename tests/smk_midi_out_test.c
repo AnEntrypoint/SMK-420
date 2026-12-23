@@ -142,7 +142,7 @@ int main(void)
     check(smo_stop() && !smo.live, "ending them: done, none left");
     tick(1000);
     {
-        static const uint8_t want[] = {0x92, 60, 100, 0xB4, 64, 127, 0xB5, 64, 0, 0xB6, 7, 100, 0xF8,
+        static const uint8_t want[] = {0xF8, 0x92, 60, 100, 0xB4, 64, 127, 0xB5, 64, 0, 0xB6, 7, 100,
                                        0xB2, 64, 0, 0xB2, 123, 0, 0xB4, 64, 0, 0xB4, 123, 0};
         check(bytes_are(want, sizeof want), "... pedal up, then all notes off, on each");
     }
@@ -150,7 +150,7 @@ int main(void)
     reset();
     smo_put(PKT(9, 0x90, 60, 100));
     for (i = 0; i < 300u; i++)
-        smo_put(PKT(15, 0xF8, 0, 0));
+        smo_put(PKT(9, 0x90, i & 127u, 100));
     n = smo.w;
     check(!smo_stop() && smo.live == 1u && smo.w == n, "the ring full: not yet, nothing lost, nothing half sent");
     tick(100000);

@@ -33,8 +33,8 @@ static const uint8_t DRUM_CONTROL[CONTROL_COUNT] = {
 };
 enum { RUMBLE_KNOB = K3 };
 static const struct { int16_t duck, duck_length, rumble; } STYLE_START[STYLES] = {
-    [SND_TECHNO] = {11500, 8192, 8500}, [SND_PSYTRANCE] = {2500, 4000, 0}, [SND_DUB] = {8500, 8192, 5000},
-    [SND_BROKEN] = {9000, 8192, 0}, [SND_PERCUSSIVE] = {10000, 8192, 0}, [SND_PSYDUB] = {6500, 8192, 3500},
+    [SND_TECHNO] = {11500, 8192, 8500}, [SND_PSYTRANCE] = {7400, 0, 0}, [SND_DUB] = {8500, 6083, 5000},
+    [SND_BROKEN] = {9000, 6900, 0}, [SND_PERCUSSIVE] = {10000, 8192, 0}, [SND_PSYDUB] = {6500, 8192, 3500},
 };
 static const uint8_t INSIDE[] = {J_WIDTH, J_MOTION, J_SPEED, J_ENVELOPE, J_BITE, J_SUB_NOISE, J_INTERVAL, J_GLIDE, J_ATTACK, J_DECAY, J_SUSTAIN, J_RELEASE};
 static const uint8_t BIG[] = {J_CLOUD, J_ROLL, J_RATE, J_ALL_FILTER, J_NOISE, J_SCATTER, J_SHIMMER, J_GATE_PUMP};
@@ -98,7 +98,8 @@ static const snd_sound_t *set_sound(const set_t *s, uint32_t sound)
     return snd_sound(job_place(J_FAMILY, s->value[sound][J_FAMILY]), job_place(J_SOUND, s->value[sound][J_SOUND]));
 }
 
-static int32_t set_base(const set_t *s, uint32_t sound, uint32_t job) { return sound < SOUND_DRUMS ? sound_base(&set_sound(s, sound)->patch, job) : job_base(job); }
+static uint32_t set_style(const set_t *s) { return job_place(J_KIT, s->value[0][J_KIT]); }
+static int32_t set_base(const set_t *s, uint32_t sound, uint32_t job) { return job == J_GATE_PUMP ? VALUE_MIDDLE + STYLE_START[set_style(s)].duck / 2 : sound < SOUND_DRUMS ? sound_base(&set_sound(s, sound)->patch, job) : job_base(job); }
 
 static void set_inside(set_t *s, uint32_t sound)
 {
@@ -109,7 +110,6 @@ static void set_inside(set_t *s, uint32_t sound)
     s->wave[sound] = SND_WAVES;
 }
 
-static uint32_t set_style(const set_t *s) { return job_place(J_KIT, s->value[0][J_KIT]); }
 static int is_kick(uint32_t drum) { return drum == SND_KICK || drum == SND_KICK_SHORT; }
 static int drum_turns(uint32_t drum, uint32_t control) { return DRUM_CONTROL[control] < SND_DRUM_CONTROLS || (control == RUMBLE_KNOB && is_kick(drum)); }
 
@@ -134,6 +134,7 @@ static void set_make(set_t *s, uint32_t style)
     s->value[SOUND_BASS][J_ARP_RATE] = 0;
     s->value[SOUND_BASS][J_ARP_OCTAVES] = 0;
     s->value[0][J_KIT] = (int16_t)place_value(J_KIT, style);
+    s->value[0][J_GATE_PUMP] = (int16_t)set_base(s, 0, J_GATE_PUMP);
     for (uint32_t d = 0; d < KIT_DRUMS; d++) for (uint32_t c = 0; c < CONTROL_COUNT; c++) s->drum[d][c] = (int16_t)drum_base(s, d, c);
     memset(s->level, 96, sizeof s->level);
     s->playing = 0xFFFF;
@@ -146,17 +147,24 @@ static int32_t pitch_steps(const set_t *s, uint32_t place)
     return s->scales ? (int32_t)scale_fit(job_place(J_SCALE_KIND, s->value[0][J_SCALE_KIND]), 0, place + 12u) - 24 : SAFE[place];
 }
 
+static int32_t kick_ducks(const set_t *s) { int32_t pump = s->value[0][J_GATE_PUMP] - VALUE_MIDDLE; return pump <= 0 ? 0 : pump * 2 > VALUE_TOP ? VALUE_TOP : pump * 2; }
+
+static int32_t pulse_value(const set_t *s)
+{
+    int32_t start = STYLE_START[set_style(s)].duck, ducks = kick_ducks(s);
+    return !ducks ? s->value[0][J_GATE_PUMP] : ducks <= start ? VALUE_MIDDLE : VALUE_MIDDLE + (ducks - start) * (VALUE_TOP - VALUE_MIDDLE) / (VALUE_TOP - start);
+}
+
 static void rig_pulse(snd_rig_t *r, const set_t *s)
 {
     uint32_t mode = s->gate_mode;
     snd_rig_shared(r, SND_SHARED_PULSE, mode ? GATE_MODE[mode].place : (int32_t)job_place(J_RATE, s->value[0][J_RATE]));
-    snd_rig_shared(r, SND_SHARED_GATE_PUMP, mode ? GATE_MODE[mode].value : s->value[0][J_GATE_PUMP]);
+    snd_rig_shared(r, SND_SHARED_GATE_PUMP, mode ? GATE_MODE[mode].value : pulse_value(s));
 }
 
 static void rig_duck(snd_rig_t *r, const set_t *s)
 {
-    int32_t base = STYLE_START[set_style(s)].duck, pump = s->value[0][J_GATE_PUMP] - VALUE_MIDDLE;
-    snd_rig_shared(r, SND_SHARED_DUCK, pump > 0 ? base + (VALUE_TOP - base) * pump / (VALUE_TOP - VALUE_MIDDLE) : base);
+    snd_rig_shared(r, SND_SHARED_DUCK, kick_ducks(s));
     snd_rig_shared(r, SND_SHARED_DUCK_LENGTH, STYLE_START[set_style(s)].duck_length);
 }
 

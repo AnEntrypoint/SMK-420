@@ -185,6 +185,79 @@ static void say(const char *text, uint32_t row)
 
 #include "ota.c"
 
+_Static_assert(PLACES_FROM == FL_GAP_LO && PLACES_FROM + PLACE_SECTORS * SECTOR_BYTES == FL_GAP_HI, "STORE keeps to its own sectors");
+static writer_t store_writer __attribute__((section(".pool"), aligned(4)));
+static uint8_t store_may;
+static void view_turn(void);
+static void screen_turn(void);
+static int places_read(void *self, uint32_t from, void *to, uint32_t n) { (void)self; memcpy(to, fm1_xip_ptr(from), n); return 0; }
+static int places_erase(void *self, uint32_t sector)
+{
+    uint32_t took;
+    (void)self;
+    return store_may && FL_IN(sector, SECTOR_BYTES, FL_GAP_LO, FL_GAP_HI) ? fl_erase4k(sector, &took) : -8;
+}
+static int places_write(void *self, uint32_t to, const void *from, uint32_t n) { (void)self; return store_may && FL_IN(to, n, FL_GAP_LO, FL_GAP_HI) ? fl_write(to, from, n) : -8; }
+static void places_rest(void *self) { (void)self; fm1_wdt_feed(); mel_ble_poll(); }
+static const flash_t STORE_FLASH = {0, places_read, places_erase, places_write, places_rest};
+
+typedef struct { uint8_t valid, flags, addr[6], bond[sizeof mb_saved.bond], dev[sizeof mb_saved.dev]; } pairing_t;
+static struct { pairing_t kept; uint32_t seen, written_ms; uint8_t writes; } pairing;
+enum { PAIRINGS_A_START = 4, PAIRING_REST_MS = 10000, QUIET_BLOCKS = 4 };
+
+static pairing_t pairing_now(void)
+{
+    pairing_t p = {.valid = mb_saved.valid};
+    memcpy(p.addr, mb_saved.addr, sizeof p.addr);
+    memcpy(p.bond, mb_saved.bond, sizeof p.bond);
+    memcpy(p.dev, mb_saved.dev, sizeof p.dev);
+    return p;
+}
+
+static void pairing_brings(void)
+{
+    raw_t to = {(uint8_t *)&pairing.kept, sizeof pairing.kept};
+    if (!raw_reads(&instrument.places, &STORE_FLASH, PLACE_PAIRING, HOLDS_PAIRING, to)) { memset(&pairing.kept, 0, sizeof pairing.kept); return; }
+    mb_saved.valid = pairing.kept.valid;
+    memcpy(mb_saved.addr, pairing.kept.addr, sizeof pairing.kept.addr);
+    memcpy(mb_saved.bond, pairing.kept.bond, sizeof pairing.kept.bond);
+    memcpy(mb_saved.dev, pairing.kept.dev, sizeof pairing.kept.dev);
+}
+
+static int pairing_waits(void)
+{
+    if (mb_revision == pairing.seen || pairing.writes >= PAIRINGS_A_START) return 0;
+    if (pairing.writes && fm1_ms - pairing.written_ms < PAIRING_REST_MS) return 0;
+    if (instrument.store.state != STORE_CLOSED || instrument.bring.state != BRING_NONE || something_sounds(&instrument)) return 0;
+    pairing.seen = mb_revision;
+    pairing_t now = pairing_now();
+    uint32_t differs = 0;
+    for (uint32_t n = 0; n < sizeof now; n++) differs |= ((uint8_t *)&now)[n] ^ ((uint8_t *)&pairing.kept)[n];
+    return differs && (now.bond[0] == 0xB5u || mb.store.dev.info & BLE_DEV_BONDED || pairing.kept.valid);
+}
+
+static void store_turn(void)
+{
+    if (instrument.bring.state == BRING_ASKED) bring_reads(&instrument, &STORE_FLASH);
+    int stores = instrument.store.state == STORE_WRITES, pairs = !stores && pairing_waits();
+    if (!stores && !pairs) return;
+    if (stores) for (uint32_t since = fm1_ms; fm1_ms - since < 60u;) { fm1_wdt_feed(); view_turn(); screen_turn(); }
+    instrument_rests = 1;
+    for (uint32_t blocks = smk_sound.halves; smk_sound.halves - blocks < QUIET_BLOCKS;) fm1_wdt_feed();
+    store_may = flash_ok;
+    if (stores) store_writes(&instrument, flash_ok ? &STORE_FLASH : 0, &store_writer);
+    else if (flash_ok) {
+        pairing_t now = pairing_now();
+        raw_t from = {(uint8_t *)&now, sizeof now};
+        if (places_put(&instrument.places, &STORE_FLASH, &store_writer, PLACE_PAIRING, HOLDS_PAIRING, (const uint8_t[4]){0}, raw_says, &from) == PUT_DONE) pairing.kept = now;
+        pairing.writes++;
+        pairing.written_ms = fm1_ms;
+    }
+    store_may = 0;
+    __asm__ volatile("" ::: "memory");
+    instrument_rests = 0;
+}
+
 static uint32_t ota_now_ms(void) { return fm1_ms; }
 static void ota_idle(void) { fm1_wdt_feed(); }
 static int ota_inside(uint32_t from, uint32_t n) { return FL_IN(from, n, OTA_AREA, OTA_AREA + OTA_AREA_LEN); }
@@ -404,6 +477,8 @@ static void fm1_main(void)
     flash_ok = FL_JEDEC_OK(FL_FAR(fl_jedec_ram)());
     mb_saved.magic = MEL_BLE_MAGIC;
     mb_saved.flags = MB_VISIBLE | MB_RADIO;
+    places_find(&instrument.places, &STORE_FLASH);
+    pairing_brings();
     mel_ble_boot();
     if (flash_ok) ota_boot_cleanup();
     fm1_input_init();
@@ -413,7 +488,10 @@ static void fm1_main(void)
     smk_start.watchdog = (uint32_t)(fm1_wdt_arm(0x0D) || fm1_wdt_arm(0x0D));
     if (fm1_core1_boot_allowed(fm1_power_ready, bootguard.failed)) fm1_multicore_start();
     fm1_guard_enable(FM1_GUARD_PC);
+    places_t kept = instrument.places;
     instrument_start();
+    instrument.places = kept;
+    if (!(fm1_in.buttons >> BACK & 1u)) start_brings(&instrument, &STORE_FLASH);
     audio_silence();
     fm1_audio_init(sound_out, HALF_WORDS, isr_alnk0, 3);
     usb_start();
@@ -435,6 +513,7 @@ static void fm1_main(void)
         ota_service();
         view_turn();
         shown_turn();
+        store_turn();
         lights_turn();
         if (!question_stands()) screen_turn();
     }

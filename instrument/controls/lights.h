@@ -94,4 +94,5 @@ static void lights_buttons(const instrument_t *i, const screen_view_t *v, uint8_
     lit[PLAY] = i->loops.stopped ? FAINT : loops_playing(&i->loops) ? i->out.starts && !half ? DARK : BRIGHT : DARK;
     lit[REC] = i->loops.take != NO_PAD ? BRIGHT : free ? FAINT : DARK;
     for (uint32_t b = 0; b < BUTTON_COUNT; b++) if (i->controls.held >> b & 1u) lit[b] = BRIGHT;
+    if (i->store.both_ms && i->store.state == STORE_CLOSED) lit[OCTAVE_DOWN] = lit[OCTAVE_UP] = (i->ms - i->store.both_ms) / 125u & 1u ? DARK : BRIGHT;
 }

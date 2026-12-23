@@ -32,8 +32,8 @@ typedef struct {
     cursor_t cursor[LOOP_COUNT];
     back_t back[BACK_COUNT];
     sounding_t sounding[SOUNDING_COUNT];
-    uint32_t top, turn_at[LOOP_COUNT];
-    uint16_t free, notes_used, step, waits, changes;
+    uint32_t top, turn_at[LOOP_COUNT], by_hand_to[LOOP_COUNT];
+    uint16_t free, notes_used, step, waits, changes, by_hand;
     uint8_t backs, soundings, take, stopped, any_beat;
     play_t play;
     void *self;
@@ -168,6 +168,8 @@ static uint32_t loops_free_pad(const loops_t *l, uint32_t after)
     return NO_PAD;
 }
 
+static uint32_t loops_offer(const loops_t *l, uint32_t picked) { return picked < LOOP_COUNT && l->loop[picked].state == LOOP_EMPTY ? picked : loops_free_pad(l, picked < LOOP_COUNT ? picked : LOOP_COUNT - 1u); }
+
 static int loops_playing(const loops_t *l)
 {
     for (uint32_t i = 0; i < LOOP_COUNT && !l->stopped; i++) if (loop_full(&l->loop[i])) return 1;
@@ -253,6 +255,8 @@ static uint32_t loops_finish(loops_t *l, uint32_t now, uint32_t sets_tempo)
     *slot = done;
     slot->chain = chain;
     l->cursor[pad].ready = 0;
+    l->by_hand_to[pad] = now;
+    l->by_hand |= (uint16_t)(1u << pad);
     return length;
 }
 
@@ -434,6 +438,11 @@ static cursor_t cursor_next(const loops_t *l, const loop_t *p, cursor_t c)
     return c;
 }
 
+static int played_by_hand(const loops_t *l, uint32_t pad, uint32_t from, int64_t since)
+{
+    return l->by_hand >> pad & 1u && since < 0 && (int32_t)(from - loop_ticks(&l->loop[pad], (uint32_t)-since) - l->by_hand_to[pad]) < 0;
+}
+
 static void loop_run(loops_t *l, uint32_t pad, uint32_t from, uint32_t to)
 {
     loop_t *p = &l->loop[pad];
@@ -451,7 +460,7 @@ static void loop_run(loops_t *l, uint32_t pad, uint32_t from, uint32_t to)
         int64_t at = (int64_t)loop_lap(p, w.lap) + (there ? n->at : 0);
         if (at >= end + EARLIEST) break;
         int64_t heard = at + loop_shift(l, p, n);
-        if (heard >= begin && heard < end && there && !(l->take == pad && n->length == OPEN)) loop_sound(l, pad, n, from + loop_ticks(p, (uint32_t)(heard - begin)));
+        if (heard >= begin && heard < end && there && !(l->take == pad && n->length == OPEN) && !played_by_hand(l, pad, from, at - begin)) loop_sound(l, pad, n, from + loop_ticks(p, (uint32_t)(heard - begin)));
         w = cursor_next(l, p, w);
     }
 }
@@ -477,6 +486,7 @@ static void loops_run(loops_t *l, uint32_t from, uint32_t to)
     if (l->stopped) return;
     for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) {
         loop_t *p = &l->loop[pad];
+        if (l->by_hand >> pad & 1u && (int32_t)(from - l->by_hand_to[pad]) > LONGEST) l->by_hand &= (uint16_t)~(1u << pad);
         if (!loop_full(p)) continue;
         if (l->waits >> pad & 1u && (int32_t)(l->turn_at[pad] - to) < 0) { l->waits &= (uint16_t)~(1u << pad); loop_mute(l, pad, from); }
         if (l->changes >> pad & 1u) {

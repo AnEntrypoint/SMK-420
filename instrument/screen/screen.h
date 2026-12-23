@@ -13,7 +13,7 @@ enum { SCR_PICKS_LOOP, SCR_PICKS_NOTHING, SCR_PICKS_DRUM, SCR_PICKS_KICK };
 enum { SCR_LINK_NONE, SCR_LINK_THERE, SCR_LINK_LOST };
 enum { SCR_TO_SMK, SCR_TO_MC420, SCR_TO_KO };
 enum { SCR_NOBODY = 255, SCR_LOW_KEY = CONTROL_COUNT, SCR_BEAT = 64, SCR_BAR = 4 * SCR_BEAT, SCR_MARKS = 96 };
-enum { SCR_STORE_CLOSED, SCR_STORE_OPENING, SCR_STORE_EMPTY_PLACE, SCR_STORE_REPLACES, SCR_STORE_PLAYS, SCR_STORE_WRITES, SCR_STORE_DONE, SCR_STORE_FAILED };
+enum { SCR_STORE_CLOSED, SCR_STORE_OPENING, SCR_STORE_EMPTY_PLACE, SCR_STORE_REPLACES, SCR_STORE_PLAYS, SCR_STORE_WRITES, SCR_STORE_DONE, SCR_STORE_FAILED, SCR_STORE_FULL };
 
 enum { SCR_MODE_GATE, SCR_MODE_LENGTHS, SCR_MODE_IN1, SCR_MODE_IN2, SCR_MODES };
 typedef struct { uint32_t start; uint16_t length; uint8_t state, coming, level, loud; char sign; } scr_loop_t;
@@ -413,8 +413,8 @@ static void scr_describe_focus(const screen_view_t *v, scr_cell_t *name, scr_cel
     *name = (scr_cell_t){.kind = SCR_DRAWS_TEXTS, .y = 154, .w = 112, .h = 40, .ink = SCR_INK, .second = SCR_FAINT, .paper = ground, .face = SCR_FACE_VALUE};
     *value = (scr_cell_t){.kind = SCR_DRAWS_TEXT, .x = 112, .y = 154, .w = 128, .h = 40, .ink = scr_side_ink(v), .paper = ground, .face = SCR_FACE_HERO, .align = 2};
     if (v->store) {
-        static const char *const DOING[8] = {"", "STORE", "STORE", "STORE", "PLAY FIRST", "WRITING", "STORED", "NOT STORED"};
-        scr_say(name->text, sizeof name->text, DOING[v->store & 7u]);
+        static const char *const DOING[9] = {"", "STORE", "STORE", "STORE", "PLAY FIRST", "WRITING", "STORED", "NOT STORED", "STORE"};
+        scr_say(name->text, sizeof name->text, DOING[v->store % 9u]);
         scr_say(name->small, sizeof name->small, v->store == SCR_STORE_FAILED ? "OLD ONE SAFE" : v->store == SCR_STORE_PLAYS ? "STOPS SOUND" : v->store_what);
         value->ink = v->store == SCR_STORE_REPLACES || v->store == SCR_STORE_FAILED ? SCR_RED : SCR_INK;
         if (v->store == SCR_STORE_OPENING) { value->kind = SCR_DRAWS_PROGRESS; value->at = v->progress; }
@@ -582,7 +582,7 @@ static void scr_describe_bottom(const screen_view_t *v, uint32_t part, scr_cell_
         int offered = v->store == SCR_STORE_EMPTY_PLACE || v->store == SCR_STORE_REPLACES;
         if (part > 1u) return;
         *c = (scr_cell_t){.kind = SCR_DRAWS_KEY, .x = (uint8_t)(part * 120u), .y = 194, .w = 120, .h = 46, .inset = 1, .key = 118, .face = SCR_FACE_TEXT, .align = 1, .ink = SCR_GROUND, .paper = SCR_INK};
-        if (!offered && (part || v->store != SCR_STORE_PLAYS)) { c->kind = SCR_DRAWS_TEXT; c->paper = SCR_GROUND; return; }
+        if (!offered && (part || (v->store != SCR_STORE_PLAYS && v->store != SCR_STORE_FULL))) { c->kind = SCR_DRAWS_TEXT; c->paper = SCR_GROUND; return; }
         if (part) c->paper = v->store == SCR_STORE_REPLACES ? SCR_RED : SCR_GREEN;
         scr_say(c->text, sizeof c->text, !part ? "DROP" : v->store == SCR_STORE_REPLACES ? "REPLACE" : "STORE");
         return;
