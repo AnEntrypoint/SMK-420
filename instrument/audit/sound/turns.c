@@ -7,7 +7,7 @@
 #include "voice.h"
 #include "rig.h"
 
-enum { AFTER = 45, FRAMES = AFTER * SND_BLOCK, MS = 44, WINDOWS = FRAMES / MS };
+enum { AFTER = 45, FRAMES = AFTER * SND_BLOCK, MS = 44 };
 
 static snd_rig_t rig, kept, gone_on;
 static uint8_t tape[66400] __attribute__((aligned(8)));
@@ -37,20 +37,25 @@ static double level(const float *x, uint32_t from, uint32_t frames)
     return 10.0 * log10(sum / (2.0 * frames) + 1e-20);
 }
 
-static void sharp(float *x)
+static double sharpest(const float *x, uint32_t from, uint32_t to)
 {
-    for (uint32_t side = 0; side < 2; side++) for (int pass = 0; pass < 2; pass++) {
-        float low = x[side];
-        for (uint32_t i = side; i < 2u * FRAMES; i += 2) { low += 0.25f * (x[i] - low); x[i] -= low; }
+    double most = -200.0;
+    for (uint32_t w = from; w < to; w++) {
+        double sum = 0.0;
+        for (uint32_t i = 2u * MS * w; i < 2u * MS * (w + 1u); i++) {
+            double bend = (double)x[i] - 4.0 * (double)x[i + 2] + 6.0 * (double)x[i + 4] - 4.0 * (double)x[i + 6] + (double)x[i + 8];
+            sum += bend * bend;
+        }
+        sum = 10.0 * log10(sum / (2.0 * MS) + 1e-20);
+        most = sum > most ? sum : most;
     }
+    return most;
 }
-
-static int ascending(const void *a, const void *b) { double x = *(const double *)a, y = *(const double *)b; return x < y ? -1 : x > y; }
 
 int main(int count, char **given)
 {
     uint32_t blocks = count > 1 ? (uint32_t)atoi(given[1]) : 8000u, turns = 0, heard = 0;
-    static float real[2 * FRAMES], other[2 * FRAMES], apart[2 * FRAMES], block[2 * SND_BLOCK];
+    static float before[2 * FRAMES], real[4 * FRAMES], other[4 * FRAMES], block[2 * SND_BLOCK];
     for (uint32_t kind = 0; kind < 4; kind++) for (uint32_t style = 0; style < 6; style++) for (int res = -1; res < 3; res++) for (uint32_t held = 0; held < 6; held++) {
         if (snd_sound(kind, style)->patch.mono && held > 3) continue;
         snd_rig_start(&rig, tape, sizeof tape, room);
@@ -62,35 +67,37 @@ int main(int count, char **given)
         for (uint32_t b = 0; b < 400; b++) play(part, block);
         for (uint32_t i = 0; i < 4 && NOTES[held][i]; i++) snd_part_on(part, NOTES[held][i], 100);
         for (uint32_t at = 0; at + AFTER < blocks; at++) {
+            if (at && at % 400u == 0u) for (uint32_t i = 0; i < 4 && NOTES[held][i]; i++) snd_part_off(part, NOTES[held][i]);
+            if (at && at % 400u == 20u) for (uint32_t i = 0; i < 4 && NOTES[held][i]; i++) snd_part_on(part, NOTES[held][i], 100);
             kept = rig;
+            memmove(before, before + 2 * SND_BLOCK, sizeof before - sizeof block);
             step(part, at, blocks, real);
-            if (!part->turned) continue;
+            memcpy(before + 2 * (FRAMES - SND_BLOCK), real, sizeof block);
+            if (!part->turned || at % 400u < 60u) continue;
+            memcpy(real, before, sizeof before);
+            memcpy(other, before, sizeof before);
             int halved = part->halved;
             gone_on = rig;
-            for (uint32_t b = 1; b < AFTER; b++) step(part, at + b, blocks, real + 2u * SND_BLOCK * b);
+            for (uint32_t b = 1; b < AFTER; b++) step(part, at + b, blocks, real + 2 * (FRAMES - SND_BLOCK) + 2u * SND_BLOCK * b);
             rig = kept;
             audit_rate = !halved;
-            for (uint32_t b = 0; b < AFTER; b++) step(part, at + b, blocks, other + 2u * SND_BLOCK * b);
+            for (uint32_t b = 0; b < AFTER; b++) step(part, at + b, blocks, other + 2 * (FRAMES - SND_BLOCK) + 2u * SND_BLOCK * b);
             audit_rate = -1;
             rig = gone_on;
-            double loud = level(real, 0, FRAMES);
+#ifdef CLICK
+            for (uint32_t i = 0; i < 2u * SND_BLOCK; i++) real[2 * (FRAMES - SND_BLOCK) + i] += CLICK * powf(0.95f, (float)(i / 2u));
+#endif
+            double loud = level(real, FRAMES - SND_BLOCK, FRAMES);
             if (loud < -80.0) continue;
-            for (uint32_t i = 0; i < 2u * FRAMES; i++) apart[i] = real[i] - other[i];
-            double whole = level(apart, 0, 2u * MS);
-            sharp(apart);
-            double later[WINDOWS], first = -200.0;
-            uint32_t n = 0;
-            for (uint32_t w = 0; w < WINDOWS; w++) {
-                double x = level(apart, w * MS, MS);
-                if (w < 3) first = x > first ? x : first;
-                else if (w >= 10) later[n++] = x;
-            }
-            qsort(later, n, sizeof *later, ascending);
+            const uint32_t turn = (FRAMES - SND_BLOCK) / MS;
+            double first = sharpest(real, turn - 1u, turn + 3u), usual = sharpest(real, 1, turn - 1u), later = sharpest(real, turn + 3u, 2u * turn - 2u), without = sharpest(other, 1, 2u * turn - 2u);
+            usual = later > usual ? later : usual;
+            usual = without > usual ? without : usual;
             turns++;
-            heard += first - loud > -60.0 && first - later[n / 2] > 6.0;
-            printf("%.1f %.1f %.1f %s %s %s resonance %s %s at filter %d\n", first - loud, first - later[n / 2], whole - loud, KIND[kind], snd_sound(kind, style)->name, HELD[held], res < 0 ? "as it is" : res == 0 ? "0" : res == 1 ? "half" : "full", halved ? "to half rate" : "to full rate", (int)((at < blocks / 2 ? at : blocks - 1 - at) * 16383u / (blocks / 2)));
+            heard += first - usual > 3.0;
+            printf("%.1f %.1f %s %s %s resonance %s %s at filter %d\n", first - usual, first - loud, KIND[kind], snd_sound(kind, style)->name, HELD[held], res < 0 ? "as it is" : res == 0 ? "0" : res == 1 ? "half" : "full", halved ? "to half rate" : "to full rate", (int)((at < blocks / 2 ? at : blocks - 1 - at) * 16383u / (blocks / 2)));
         }
     }
-    fprintf(stderr, "%u turns, %u with a click over -60 dB and 6 dB over what follows\n", turns, heard);
+    fprintf(stderr, "%u turns in held notes, %u bend the wave 3 dB more than anything within 30 ms on either side and than the same sound that stays at its rate\n", turns, heard);
     return 0;
 }
