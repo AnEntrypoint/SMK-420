@@ -1,0 +1,139 @@
+[
+ {
+  "what": "a large buffer in the sound interrupt",
+  "tool": "image",
+  "edits": [
+   [
+    "firmware/src/smk.c",
+    "static void audio_block(int32_t *out, uint32_t n)\n{\n",
+    "static void audio_block(int32_t *out, uint32_t n)\n{\n    volatile uint8_t large[4000];\n    large[n] = 1;\n    (void)large[n];\n"
+   ]
+  ],
+  "says": "interrupt stack needs"
+ },
+ {
+  "what": "a large buffer on the second core",
+  "tool": "image",
+  "edits": [
+   [
+    "firmware/src/instrument.c",
+    "static void instrument_far(void *context)\n{\n",
+    "static void instrument_far(void *context)\n{\n    volatile uint8_t large[1000];\n    large[rig_ready] = 1;\n    (void)large[rig_ready];\n"
+   ]
+  ],
+  "says": "worker user stack needs"
+ },
+ {
+  "what": "the sound interrupt reads the flash chip",
+  "tool": "image",
+  "edits": [
+   [
+    "firmware/src/smk.c",
+    "void fm1_alnk0_irq(void)\n{\n",
+    "static int st_read(uint32_t from, void *to, uint32_t n);\nvoid fm1_alnk0_irq(void)\n{\n    static uint8_t identity[4];\n    if (smk_sound.halves == 77u) (void)st_read(0, identity, 4);\n"
+   ]
+  ],
+  "says": "sound reaches fl_read_ram"
+ },
+ {
+  "what": "the screen closes the interrupts",
+  "tool": "image",
+  "edits": [
+   [
+    "firmware/src/smk.c",
+    "static void screen_turn(void)\n{\n",
+    "static void screen_turn(void)\n{\n    fm1_irq_off();\n    fm1_delay_us(300);\n    fm1_irq_on();\n"
+   ]
+  ],
+  "says": "new closed interrupts in"
+ },
+ {
+  "what": "a counter changed by the timer and the main loop",
+  "tool": "image",
+  "edits": [
+   [
+    "firmware/src/smk.c",
+    "void fm1_timer5_irq(void)\n{\n",
+    "static uint32_t both_change;\nvoid fm1_timer5_irq(void)\n{\n    both_change += 3u;\n"
+   ],
+   [
+    "firmware/src/smk.c",
+    "static void screen_turn(void)\n{\n",
+    "static void screen_turn(void)\n{\n    both_change *= 5u;\n    view.tempo += both_change & 1u;\n"
+   ]
+  ],
+  "says": "both_change is newly shared"
+ },
+ {
+  "what": "buffers grown over the decoder's tables",
+  "tool": "image",
+  "edits": [
+   [
+    "firmware/src/instrument.c",
+    "TAPE_BYTES = 66400",
+    "TAPE_BYTES = 226400"
+   ]
+  ],
+  "says": "audio working arena below worst-case budget"
+ },
+ {
+  "what": "the decoder's tables larger than their place",
+  "tool": "image",
+  "edits": [
+   [
+    "firmware/src/smk.c",
+    "<= 29u * 1024u",
+    "<= 20u * 1024u"
+   ]
+  ],
+  "says": "the boot decoder's tables fit"
+ },
+ {
+  "what": "a value used before it is set",
+  "tool": "lint",
+  "edits": [
+   [
+    "instrument/sound/fast.h",
+    "static inline float snd_",
+    "int broken_a(int x);\nint broken_a(int x) { int y; if (x > 3) y = x; return y; }\nstatic inline float snd_"
+   ]
+  ],
+  "says": "broken_a|uninit"
+ },
+ {
+  "what": "a pointer used after it was found empty",
+  "tool": "lint",
+  "edits": [
+   [
+    "instrument/sound/fast.h",
+    "static inline float snd_",
+    "int broken_b(const int *x);\nint broken_b(const int *x) { if (!x) return *x; return 1; }\nstatic inline float snd_"
+   ]
+  ],
+  "says": "ull"
+ },
+ {
+  "what": "a division by a count that can be zero",
+  "tool": "lint",
+  "edits": [
+   [
+    "instrument/sound/fast.h",
+    "static inline float snd_",
+    "unsigned broken_c(unsigned x);\nunsigned broken_c(unsigned x) { unsigned n = 0; for (; x; x &= x - 1u) n++; return 40u / n; }\nstatic inline float snd_"
+   ]
+  ],
+  "says": "fast.h.*ivision by zero"
+ },
+ {
+  "what": "a write past the end of an array",
+  "tool": "lint",
+  "edits": [
+   [
+    "instrument/sound/fast.h",
+    "static inline float snd_",
+    "int broken_d(void);\nint broken_d(void) { int a[4]; for (int i = 0; i <= 4; i++) a[i] = i; return a[2] + a[4]; }\nstatic inline float snd_"
+   ]
+  ],
+  "says": "fast.h"
+ }
+]

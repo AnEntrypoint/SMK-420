@@ -1,0 +1,4 @@
+variable 'search' set but not used|a leftover counter in loops_test.c
+instrument/sound/check.h:27:37: warning: implicit conversion increases|test only, the exact sum of a wave
+Value stored to 'under' during its initialization|test only
+Uninitialized variables: way.due|the ring is written before it is read, r != w

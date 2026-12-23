@@ -12,6 +12,8 @@ from audio_ram import FUNCTION, REFERENCE
 
 ROOTS = {"main": ["fm1_cstart"], "ble": ["isr_ble_event", "isr_ble_rx"], "sound": ["isr_alnk0"], "timer": ["isr_timer5"], "far": ["fm1_core1_main"]}
 RANK = {"main": 0, "ble": 1, "sound": 2, "timer": 3}
+SLOW = {"sound": set(), "timer": {"isr_timer5"}, "far": set()}
+CLOSED = {"_start": 1, "fm1_core1_start": 1, "fm1_alnk0_irq": 1, "fm1_enter_uboot": 1, "fm1_fault": 1, "fm1_fault_c": 1, "fm1_main": 2, "mb_lock": 1, "mb_unlock": 1, "ota_erase": 1, "ota_prog": 1, "ota_session": 1, "st_read": 1, "usb_start": 1}
 DRIVER = ("fl_erase4k_ram", "fl_prog_ram", "fl_read_ram", "fl_jedec_ram", "fl_status_ram")
 INSTRUCTION = re.compile(r"^\s*([0-9a-f]+):\s+((?:[0-9a-f]{2} )+)\s*\t(.*)$")
 
@@ -196,11 +198,48 @@ def shared(image, ir):
     return result
 
 
+def memory(build, image, report, faults):
+    at = {}
+    for line in (build / "symbols.txt").read_text().splitlines():
+        words = line.split()
+        if len(words) > 2 and re.fullmatch(r"[0-9a-f]{8}", words[0]):
+            at[words[-1]] = int(words[0], 16)
+    header = (TOOLS.parent / "firmware/src/boot_lzma.h").read_text()
+    number = {m[1]: m[2] for m in re.finditer(r"^#define (BL_\w+|BOOT_LZMA_L[CP]) +(.+?)(?: */\*.*)?$", header, re.M)}
+    rest = re.search(r"#define BOOT_LZMA_PROBS (.+?)(?: */\*.*)?$", header, re.M)[1]
+    for _ in range(8):
+        rest = re.sub(r"\b(BL_\w+|BOOT_LZMA_L[CP])\b", lambda m: "(" + number[m[1]] + ")", rest)
+    tables = 2 * eval(re.sub(r"(?<=[0-9a-fA-F])[uU]\b", "", rest), {"__builtins__": {}})
+    images = sum(at[e] - at[b] for b, e in (("_audio_start", "_audio_end"), ("_dt_start", "_dt_end"), ("_data_start", "_data_end"), ("_rt_start", "_rt_end"), ("_dsp_start", "_dsp_end")))
+    print("== memory")
+    rows = [
+        ("code for a busy flash chip", at["_rt_start"], at["_resource_low_start"], 0x01C07F00),
+        ("data and variables", at["_data_start"], at["_bss_end"], 0x01C20000),
+        ("large buffers, sound code, stacks of the second core", at["_pool_start"], at["_cpu1_stacks_hi"], at["_guard0"]),
+        ("tables of the start's decoder", at["_cpu1_stacks_hi"], at["_cpu1_stacks_hi"] + tables, at["_guard0"]),
+        ("unpacked images at the start", at["_audio_end"] - images, at["_audio_end"], at["_cpu1_stacks_lo"]),
+        ("kept over a restart", 0x01C7C020, at["_noinit_end"], 0x01C7FD50),
+    ]
+    for name, begin, end, limit in rows:
+        print(f"{name}: {begin:#x}-{end:#x}, {limit - end} B free below {limit:#x}")
+        if end > limit:
+            faults.append(f"{name} overlaps what follows it")
+    if at["_audio_end"] - images < at["_pool_start"]:
+        faults.append("the unpacked images start below the large buffers")
+    paths = {n: p[0] for n, p in report["paths"].items()}
+    nested = max(paths.get("isr_ble_event", 0), paths.get("isr_ble_rx", 0)) + paths["isr_alnk0"] + paths["isr_timer5"] + paths["fm1_fault_c"] + 128
+    (build / "stacks.txt").write_text(f"main {paths['fm1_cstart']}\ninterrupts {nested}\nfar {paths['fm1_core1_main']}\n")
+    for name, need, room in (("main loop", paths["fm1_cstart"], at["_ustack_top"] - at["_ustack_lo"]), ("interrupts, nested", nested, at["_sstack_top"] - at["_sstack_lo"]),
+                             ("second core", paths["fm1_core1_main"], at["_cpu1_ustack_top"] - at["_cpu1_stacks_lo"] - 256)):
+        print(f"stack of the {name}: {need} of {room} B")
+        if need > room:
+            faults.append(f"stack of the {name} too small: {need} of {room} B")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("build", type=Path)
     parser.add_argument("--full", action="store_true")
-    parser.add_argument("--keep", type=Path)
     a = parser.parse_args()
     dis, ir = (a.build / "melodee.dis").read_text(), (a.build / "melodee_audio.ll").read_text()
     report = stack_budget.analyze(ir, dis, TOOLS.parent / "firmware/src")
@@ -210,7 +249,10 @@ def main():
     print("== contexts")
     for context, came in image.reach.items():
         slow = sorted(n for n in came if image.at(n) >= 0x02000000)
-        print(f"{context}: {len(came)} functions, {len(slow)} of them run from flash" + (": " + " ".join(slow) if context != "main" else ""))
+        print(f"{context}: {len(came)} functions, {len(slow)} of them run from flash" + (": " + " ".join(slow) if context not in ("main", "ble") else ""))
+        for n in slow:
+            if context in SLOW and n not in SLOW[context]:
+                faults.append(f"{context} runs {n} from flash")
     print("== the flash driver")
     for context, came in image.reach.items():
         for n in DRIVER:
@@ -229,7 +271,14 @@ def main():
             print(f"{r}: {size} B, the build's own audit {theirs} B: {' -> '.join(path)}")
             if size > theirs:
                 faults.append(f"{r} needs {size} B, the build's audit says {theirs}")
+    memory(a.build, image, report, faults)
     print("== closed interrupts")
+    seen = defaultdict(int)
+    for name, *_ in closed(image):
+        seen[name] += 1
+    for name, count in sorted(seen.items()):
+        if count > CLOSED.get(name, 0):
+            faults.append(f"new closed interrupts in {name}: {count}")
     for name, begin, end, lines in sorted(closed(image)):
         inside = sorted({t for _, _, text in lines for t in re.findall(r"call -?\d+ <([\w.]+)", text)})
         contexts = [c for c in image.reach if name in image.reach[c]]
@@ -239,10 +288,15 @@ def main():
         k = loops(image.code[n])
         print(f"{n}: {len(image.code[n])} instructions, {k} loops, {'flash' if image.at(n) >= 0x02000000 else 'RAM'}")
     print("== shared")
+    known = {l.split("|")[0]: set(l.split("|")[1].split()) for l in (Path(__file__).parent / "shared.txt").read_text().splitlines()}
+    met = defaultdict(set)
     for (g, part), by in shared(image, ir).items():
-        print(f"{g}[{part}] " + "; ".join(f"{c} " + " ".join(f"{k}:{','.join(sorted(v))}" for k, v in sorted(kinds.items())) for c, kinds in by.items()))
-    if a.keep:
-        a.keep.write_text(json.dumps({"reach": {c: sorted(v) for c, v in image.reach.items()}}))
+        met[g] |= set(by)
+        if a.full: print(f"{g}[{part}] " + "; ".join(f"{c} " + " ".join(f"{k}:{','.join(sorted(v))}" for k, v in sorted(kinds.items())) for c, kinds in by.items()))
+    for g, by in sorted(met.items()):
+        if not by <= known.get(g, set()):
+            faults.append(f"{g} is newly shared by {' '.join(sorted(by))}")
+    print(f"{len(met)} objects shared by two or more contexts, {len(known)} read and judged")
     for f in faults:
         print("FAULT", f)
     return bool(faults)
