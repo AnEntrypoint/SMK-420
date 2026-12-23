@@ -6,7 +6,8 @@ on:
   workflow_dispatch:
     inputs:
       hours: {description: hours of playing in the long run, default: '1'}
-concurrency: {group: 'audit-emulator-${{ github.ref }}', cancel-in-progress: true}
+      commit: {description: whole number of the firmware commit to judge, default: ''}
+concurrency: {group: 'audit-emulator-${{ github.ref }}', cancel-in-progress: false}
 permissions: {contents: read}
 jobs:
   play:
@@ -21,6 +22,7 @@ jobs:
           - {firmware: ours, faults: cable flood orders clocks}
           - {firmware: ours, faults: long}
           - {firmware: planted, faults: watched memory}
+          - {firmware: before, faults: calibration orders}
     env:
       JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
       AC79_SDK: /home/runner/ac79-sdk
@@ -28,6 +30,14 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
       - uses: AnEntrypoint/smk37-emulator@main
+      - id: commit
+        env: {ASKED: '${{ inputs.commit }}'}
+        run: |
+          pinned=$(awk '$1 == "${{ matrix.firmware }}" {print $2}' instrument/audit/emulator/commits.txt)
+          [ "${{ matrix.firmware }}" = before ] || pinned=${ASKED:-$pinned}
+          echo "sha=$pinned" | tee -a "$GITHUB_OUTPUT"
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with: {ref: '${{ steps.commit.outputs.sha }}', path: tree}
       - id: maker
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
@@ -41,6 +51,6 @@ jobs:
       - run: python3 instrument/audit/emulator/hook.py "$(dirname "$GITHUB_WORKSPACE")/smk37-emulator"
       - run: cargo build --release --manifest-path instrument/audit/emulator/Cargo.toml
       - if: matrix.firmware == 'planted'
-        run: python3 instrument/audit/emulator/plant.py .
-      - run: bash instrument/ci/build.sh "$RUNNER_TEMP/out"
+        run: python3 instrument/audit/emulator/plant.py tree
+      - run: bash tree/instrument/ci/build.sh "$RUNNER_TEMP/out"
       - run: bash instrument/audit/emulator/run.sh "$RUNNER_TEMP/out" ${{ matrix.firmware }} ${{ matrix.faults }}

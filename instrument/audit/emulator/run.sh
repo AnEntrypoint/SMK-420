@@ -23,4 +23,8 @@ if [ "$planted" = planted ]; then
     [ "$(cat "$out/audit/watched.status")" = 0 ] || exit 1
     exit 0
 fi
+if [ "$planted" = before ]; then
+    for name in "$@"; do grep -q "FAIL" "$out/audit/$name.txt" || { echo "$name does not see the old fault"; exit 1; }; done
+    exit 0
+fi
 exit $status
