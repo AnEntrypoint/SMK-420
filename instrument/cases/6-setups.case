@@ -33,9 +33,12 @@ tap OUT
 light OUT off
 
 case ko-on-all-keys
-covers >@tap-/-hold fader-bank@tap
+covers >@tap-/-hold low-octave@globe
 in K
-tap FB
+down GLOBE
+wait 400
+tap L4
+up GLOBE
 wait 40
 tap OUT
 clear
@@ -210,15 +213,10 @@ in M A
 mc sends 21 3 6
 down GLOBE
 wait 400
-screen has "DUCK"
 screen has "POWERS"
 screen lacks "PLAIN"
-tap L4
-wait 200
-screen has "DUCK"
 mc sends 21 4 3
 wait 100
-screen has "SWELL"
 screen has "ANY BEAT"
 screen has "PLAIN"
 up GLOBE

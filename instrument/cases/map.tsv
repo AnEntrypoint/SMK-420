@@ -1,116 +1,126 @@
-control	hold	side	job	range	curve	default	light	screen
-K1		both	REVERB send of the sound in hand	0-100 %	sq	0		arc
-K2		both	DELAY send	0-100 %	sq	0		arc
-K3		S	TIME of the delay	1/64 1/32 1/16T 1/32. 1/16 1/8T 1/16. 1/8 1/4T 1/8. 1/4 1/4. 1/2	step, glide 0.2 s	1/8.		arc, note value
-K3		M	TIME	0.02-1000 ms	lin	its own		arc, ms
-K4		S	FILTER	-100 low-pass 150 Hz (BASS 60) .. 0 open .. +100 high-pass 6 kHz (PAD 2.5, BASS 0.4)	bi, exp	0		line from the middle
-K4		M	HIGHPASS	20 Hz-20 kHz	exp	open		line from the left
-K5		both	RESONANCE	0-100 %	lin	S 25		arc
-K6		S	DRIVE	0-100 %, loudness held	sq	0		arc
-K6		M	LOWPASS	20 Hz-21.6 kHz	exp	open		line from the right
-K7		S	PITCH	-12..+12 semitones in scale if SCALE lit, else -12 -7 -5 0 5 7 12	step	0		line from the middle
-K7		M	PITCH	its own	its own	0		line from the middle
-K8		S	SHAPE	-100..+100	bi	0		line from the middle
-K8		M	FORMANT	its own	bi	0		line from the middle
-F1		both	KEYS level, live only	off, -60..+6 dB	75 % = 0 dB	0 dB		bar
-F2		both	LOOPS level, all but drums (M: all)	same	same	0 dB		bar
-F3		both	DRUMS level, live and looped (M: live)	same	same	0 dB		bar
-F4		both	LENGTH: decay and release of the sound in hand	x1/8..x8	exp	x1		bar
-K1 K2 K4-K8	FADER BANK + drum key	S	that drum: sends, COLOUR, RING, DRIVE then FOLD, TUNE +-24, SHAPE. Drums-only loop: the whole kit	as K1 to K8 and F4; the kick gets a quarter of REVERB	as above	kit		name of the drum, its eight
-K3	FADER BANK + kick	S	RUMBLE, one for both kicks: its low room, in one channel. Any other drum: TIME	0-100 %	sq	the style's: 52, 0, 31, 0, 0, 21		RUMBLE
-F3 F4	FADER BANK + drum key	S	that drum: level, decay	as F3, F4	by movement	kit		same
-pad, empty		both	press: record; ends another take first (S at once, M when it has ended). A press that starts or ends a take never erases				dark, next faint red	REC, pad, bars.beats
-pad, recording		both	press: finish and play (the first loop starts the KO on its top), nearest 1/4..64 beats, powers of two (QUANTISE: any beat)				red blinks, then red and green	length
-pad, playing / muted		both	press: mute / play in place	5 ms fade			green / yellow	cell
-pad		both	held alone: erase, with undo	1 s (M by radio 2 s)			fades out	bar filling
-lowest 12 keys		S	drums, velocity	C kick; C# rim; D snare; D# clap; E second kick, short; F low percussion; F# closed hat; G high percussion; G# shaker; A tom; A# open hat; B ride		on		the drum's name
-lowest 12 keys		M	MC-420 drums 1-12					
-upper 25 keys		both	sound in hand, velocity			BASS		the sound's name
-pitch wheel		both	bend	+-2 semitones	lin, true centre	0		
-mod wheel		both	adds the sound's motion	0-100 %	lin	0		
-pedal		both	sustain, not for drums					
-KNOB BANK	tap	both	drop: all of its eight to clean, on release, held to the beat if up to 1/16 early; < brings back			off	bright: one of the eight is off its base; blinks: the drop waits for the beat	DROP
-K1	KNOB BANK	both	CLOUD	0-100 %	sq	0		arcs of the hold
-K2	KNOB BANK	both	ROLL of the last notes (M: audio)	off 1/4 1/8 1/16 1/32	step, on the beat	off		same
-K3	KNOB BANK	both	RATE of GATE and PUMP	1/1-1/32, triplets	step	1/4		same
-K4	KNOB BANK	both	ALL FILTER, over everything; mild fixed resonance; not caught, as all of KNOB BANK	-100 150 Hz .. +100 2.5 kHz	bi, exp	0		same
-K5	KNOB BANK	both	NOISE, follows ALL FILTER	0-100 %	sq	0		same
-K6	KNOB BANK	both	SCATTER	0-100 %	lin	0		same
-K7	KNOB BANK	both	SHIMMER	0-100 %	sq	0		same
-K8	KNOB BANK	both	back GATE, forward PUMP (drums free): up to the style's value only the kick pushes, beyond it also in time at RATE; 0 is off	-100..+100	bi	the style's PUMP: 70, 45, 52, 55, 61, 40		same
-FADER BANK	tap	both	drums on the lowest 12 keys / all 37 the sound			drums on	bright = drums	KEYS line
-pad or drum key	FADER BANK	both	picks it; no cut, no record; an empty pad picks nothing			nothing, knobs fixed	colours of the sounds	cell or drum framed
-K1-K8	FADER BANK	S	fixed eight of the pitched sound with most notes in that loop; drums-only: the kit	as fixed	as fixed			its eight
-K1-K8	FADER BANK	M	keep their fixed job; no setting for one MC-420 loop but its level					fixed eight
-F1-F4	FADER BANK	both	levels of the picked loop's four	off..+6 dB	by movement	0 dB		four bars
-<	tap	both	undo (at release); while a take runs: throw it away	32 steps			faint: something to undo; bright: a take runs, a tap throws it away	what came back
-<	held + pad	both	that pad's last change				what can return	L5 BACK
-<	held + touch	both	back to base				bright: something here is off its base	name, BASE
->	tap / hold	both	FADER BANK lit: lowest 12 keys play KO group A (36-47); dark: all 37 keys 36-72, wheels, pedal. Stay / visit	channel 1	at press	off	faint: the KO runs with us; bright: keys play it; blinks: its start waits for the bar	colour of the beat bar
-BT	tap / hold	both	the MC-420's side: stay / visit		at press	S	blue	colour of the beat bar; alone: ALONE
-OCTAVE -, +	tap	both	upper keys an octave; all keys when FADER BANK is dark	-3..+3		0	stronger with each octave	octave
-OCTAVE - and +	held 1 s	both	STORE page: OCTAVE + stores, OCTAVE - drops				both blink	the page
-PLAY	tap	both	stop all / bring back, the SMK's own loops with the MC-420's; a running take is finished silently; tails ring on; a KO stops at once and starts on the bar; no loop: nothing	at press			green	STOP / PLAY
-REC	tap	both	finish whatever records, either side; else the next empty loop after the last touched (SEQ held: the SMK's); works in every hold; nothing free: FULL	at press			red	REC
-PATCH	tap	both	next sound: BASS LEAD STAB PAD (M: next of its sounds)			BASS	faint: this sound is in a running loop, a change is heard there; blinks: waits for a take	name, large
-K4	PATCH	M	FILTER TYPE: ladder, OB-Xd, diode, K35 low, band, K35 high, notch, comb	list	step, heard at once	its sound		name
-K1 K2 K8	PATCH	both	FAMILY, SOUND, KIT (M: FAMILY is the engine group, SOUND the sound; KIT its drums, link channel 15 CC 114)	lists	step, heard at once	base		names
-low C..A	PATCH	both	A1-A10: empty stores the moment in memory at the press; full recalls on release under 0.35 s, loops on the next beat; 1 s empties. A1-A6: techno, psytrance, dub, broken, percussive, psydub			A1-A6 the six styles		12 names
-low A#	PATCH	both	S: this sound at this note becomes the next drum struck. M: DRUM REC with a drum key					DRUM < STAB
-low B	PATCH	both	S: phrase played while down goes on the keys. M: SAMPLE REC					PHRASE
-PARA	tap	S	SOUND station: its knobs stay, the faders keep their fixed job			off	faint: the inside of the sound is off its base; bright: its station is on	page name
-PARA	tap	M	SYNTH station: K1-K8 are the MC-420 synth's own eight, next row; tap again: DUB's eight; BT at any press ends it			off	faint: the inside of the sound is off its base; bright: its station is on	SYNTH in large type, the sound's name
-K1-K8	after a PARA tap	M	REVERB, DELAY, TIME, CUTOFF, RESONANCE, DRIVE, PITCH, SHAPE of the synth, live and at once	as K1-K8 on S; CUTOFF 60 Hz-20 kHz	as on S	its sound		arcs, value as the synth reads it
-K1	PARA	S	WIDTH: voices and spread	1-7	lin	sound		arcs
-K2	PARA	S	MOTION depth	0-100 %	sq	sound		same
-K3	PARA	S	MOTION speed	8 bars-1/32	step	1/1		same
-K4	PARA	S	ENVELOPE on the filter	-100..+100	bi	sound		same
-K5	PARA	S	BITE: sync or FM of the engine	0-100 %	sq	sound		same
-K6	PARA	S	back SUB, forward NOISE	-100..+100	bi	sound		same
-K7	PARA	S	INTERVAL of oscillator 2	-24..+24 semitones, 0 detuned	step	sound		same
-K8	PARA	S	back poly, forward mono with GLIDE	0-500 ms	bi	sound		same
-K1-K8	PARA	M	inside the synth, the same eight as on S: WIDTH, MOTION, SPEED, ENVELOPE, BITE, SUB or NOISE, INTERVAL, poly or GLIDE	as on S	as on S	its sound		the same names; a dash where the synth has nothing
-F1-F4	PARA	both	ATTACK 1 ms-4 s, DECAY 5 ms-10 s, SUSTAIN 0-100 %, RELEASE 5 ms-10 s		exp, by movement	sound		envelope drawn
-low octave	PARA	both	MOTION goes to / wave: C moves FILTER; C# sine; D moves SHAPE; D# saw down; E moves PITCH; F moves LEVEL; F# saw up; G moves PAN; G# square; A moves BITE; A# random; B moves WIDTH			FILTER, sine		12 names
-FX	tap	both	sends and effects clean; < brings back				bright: a send or effect is not clean	CLEAN
-K1	FX	both	TAIL	0.3-30 s	exp	3 s		arcs
-K2	FX	both	FEEDBACK, limiter in the loop; above 100 only while FX is down, then 95	0-110 %	lin	45		same
-K3	FX	both	MOD RATE of phaser, flanger, warble	8 bars-1/16	step	2 bars		same
-K4	FX	both	TONE of reverb and delay	dark-bright	bi, exp	-30		same
-K5	FX	both	back PHASER, forward FLANGER on the sound in hand	-100..+100	bi	0		same
-K6	FX	S	CRUSH	0-100 %	sq	0		same
-K6	FX	M	DRIVE	0-100 %	sq	0		same
-K7	FX	both	WARBLE	0-100 %	sq	10		same
-K8	FX	S	SPREAD; with BT a dash, not there	mono-ping-pong	lin	50		same
-low white keys	FX	both	throw reverb, throw delay (snare, rim, clap, sound in hand unless BASS; full send), freeze, low cut 200 Hz, sweep to 6 kHz in a bar, gate 1/16, tape stop in a beat	until the key is let go				12 names
-low black keys	FX	both	repeat 1/1 1/2 1/4 1/8 1/16 beat	until the key is let go, last wins	from the last hit or note			same
-SEQ	tap	both	the SMK's own loops out / in	next bar			faint: the own loops sound under the MC-420; bright: they are out; blinks: next bar	waits blinking
-pad	SEQ	both	SMK loops: empty = what was just played (1, 2 or 4 bars since the last silent bar); full = pick; mute on the bar if nothing was turned or played before release				the SMK's loops, colours of the sounds	SMK LOOPS
-upper and low keys	SEQ	both	overdub into the picked loop					OVERDUB
-K1	SEQ	both	LENGTH copied	1-16 bars	step			both lengths
-K2	SEQ	both	LENGTH with room	+1 bar, to 16	step			same
-K3	SEQ	both	SPEED	1/4 1/2 1 2 4	step	1		same
-K4	SEQ	both	NOTE LENGTH	x1/8-x4	exp	x1		same
-K5	SEQ	both	QUANTISE to 1/16	0-100 %	lin	drums 100, sounds 50		same
-K6	SEQ	both	SWING of the loop	50-75 %	lin	50		same
-K7	SEQ	both	TRANSPOSE, not drums	-24..+24, in scale	step	0		same
-K8	SEQ	both	MOVES: length of caught moves; a longer move takes 4, 8, 16 by itself	1/2-16 bars	step	2 bars		same
-ARP	tap	both	on / off for the sound in hand, on the upper keys; BASS starts with ROLL, the rolling three sixteenths, one octave			off	bright: on; faint: on for another sound	ARP
-ARP	twice	both	on and latched; one tap ends it	within 0.4 s			blinks without a finger	ARP LATCHED
-K1-K8	ARP	both	LATCH, forward switches ARP on, OCTAVES 1-4, RATE ROLL 1/1-1/32 T, GATE 5-150 %, ACCENT, SWING, TRANSPOSE +-24, DIRECTION up down both random played		step or lin	off 2 1/16 50 % 0 0 0 up		arcs
-NOTE REPEAT	tap	both	on / off, on the drums (FADER BANK dark: on the keys)			off	bright: on	REPEAT
-NOTE REPEAT	twice	both	on and latched; one tap ends it	within 0.4 s			blinks without a finger	REPEAT LATCHED
-K1 K3-K6	NOTE REPEAT	both	LATCH, forward switches REPEAT on, RATE NATURAL 1/4 1/8 1/8T 1/16 1/16T 1/32, GATE, ACCENT, SWING		step or lin	off NATURAL 50 % 30 0		arcs
-SCALE	tap	both	on / off, upper keys only			off	bright: on	name
-SCALE	twice	both	on, in the next of its eight scales	within 0.4 s			bright: on	root and name
-low octave, K7	SCALE	both	root; SCALE minor, phrygian, dorian, harmonic, pentatonic, major, blues, whole		step	C minor		names
-CHORD	tap	both	on / off for the sound in hand, upper keys only			off	bright: on; faint: on for another sound	name
-low octave, K3 K7 K8	CHORD	both	chord: C minor; C# major; D minor 7; D# major 7; E minor 9; F sus 2; F# sus 4; G diminished; G# power; A octaves; A# fourths; B dub minor (root, minor third, fifth, ninth, wide); STRUM 0-120 ms, INVERSION 0-3, SPREAD 0-2 octaves		lin, step	minor 0 0 0		names
-GLOBE	tap	both	tap tempo, 4 taps (M: without loops)	40-240	at press		the beat	BPM
-K1	GLOBE + low G#, A#	M	INPUT level of the held key, both held: both	silence..+12 dB	bi	0 dB		INPUT 1, dB
-K3	GLOBE	both	TEMPO	40-240, 0.1 slow	lin	120		BPM
-K4	GLOBE	S	LIGHT, pads and buttons	50-100 %	sq	100		
-K6	GLOBE	both	GROOVE, all loops	50-75 %	lin	50		arc
-K8, low A	GLOBE	both	SET, LOAD	places	step, at press			names
-F4	GLOBE	S	OUTPUT	off..0 dB	by movement	-6 dB		bar
-low octave	GLOBE	both	C all loops from the top; C# QUANTISE; D cut, echoes ring on; D# GATE MODE; E half speed; F double speed; F# RESAMPLE; G LIVE; G# INPUT 1; A LOAD; A# INPUT 2; B CLEAR ALL, held 1.6 s; half, double, cut, LIVE while down; CLEAR ALL 1.6 s, the loops the pads show					12 names, bar filling
+control	hold	side	job	range	curve	default	light	screen	after	way
+K1		both	REVERB send of the sound in hand	0-100 %	sq	0		tail	stays	K1
+K2		both	DELAY send	0-100 %	sq	0		echoes	stays	K2
+K3		S	TIME of the delay	1/64 1/32 1/16T 1/32. 1/16 1/8T 1/16. 1/8 1/4T 1/8. 1/4 1/4. 1/2	step, glide 0.2 s	1/8.		gap	stays	K3
+K3		M	TIME	0.02-1000 ms	lin	its own		gap	stays	K3
+K4		S	FILTER	-100 low-pass 150 Hz (BASS 60) .. 0 open .. +100 high-pass 6 kHz (PAD 2.5, BASS 0.4)	bi, exp	0		curve	repeats	K4
+K4		M	HIGHPASS	20 Hz-20 kHz	exp	open		curve	stays	K4
+K5		both	RESONANCE	0-100 %	lin	S 25		peak	repeats	K5
+K6		S	DRIVE	0-100 %, loudness held	sq	0		teeth	repeats	K6
+K6		M	LOWPASS	20 Hz-21.6 kHz	exp	open		curve	stays	K6
+K7		S	PITCH	-12..+12 semitones in scale if SCALE lit, else -12 -7 -5 0 5 7 12	step	0		step, semitones	repeats	K7
+K7		M	PITCH	its own	its own	0		step, semitones	stays	K7
+K8		S	SHAPE	-100..+100	bi	0		wave	repeats	K8
+K8		M	FORMANT	its own	bi	0		wave	stays	K8
+F1		both	KEYS level, live only	off, -60..+6 dB	75 % = 0 dB	0 dB		level	stays	F1
+F2		both	LOOPS level, all but drums (M: all)	same	same	0 dB		level	stays	F2
+F3		both	DRUMS level, live and looped (M: live)	same	same	0 dB		level	stays	F3
+F4		both	LENGTH: decay and release of the sound in hand	x1/8..x8	exp	x1		shrink	S repeats, M stays	F4
+K1 K2 K4-K8	FADER BANK + drum key	S	that drum: sends, COLOUR, RING, DRIVE then FOLD, TUNE +-24, SHAPE. Drums-only loop: the whole kit	as K1 to K8 and F4; the kick gets a quarter of REVERB	as above	kit		tail, echoes, curve, peak, teeth, step, wave; name of the drum	K1 K2 stay, the others repeat	hold the drum key 0.35 s, or hold FADER BANK and touch it, then K1 K2 K4-K8
+K3	FADER BANK + kick	S	RUMBLE, one for both kicks: its low room, in one channel. Any other drum: TIME	0-100 %	sq	the style's: 52, 0, 31, 0, 0, 21		tail	stays	hold the kick 0.35 s, or hold FADER BANK and touch it, then K3
+F3 F4	FADER BANK + drum key	S	that drum: level, decay	as F3, F4	by movement	kit		level, shrink	repeats	hold the drum key 0.35 s, or hold FADER BANK and touch it, then F3 F4
+pad, empty		both	press: record; ends another take first (S at once, M when it has ended). A press that starts or ends a take never erases				dark, next faint red	bars, REC	at once	pad, empty
+pad, recording		both	press: finish and play (the first loop starts the KO on its top), nearest 1/4..64 beats, powers of two (QUANTISE: any beat)				red blinks, then red and green	bars, bars.beats	at once	pad, recording
+pad, playing / muted		both	press: mute / play in place	5 ms fade			green / yellow	the loop's bars	at once	pad, playing / muted
+pad		both	held without a turn: erase, with undo; with it go its moves, volume effects, level and settings	1 s (M by radio 2 s)			fades out	the loop's bars fading	at once, undo	pad
+lowest 12 keys		S	drums, velocity	C kick; C# rim; D snare; D# clap; E second kick, short; F low percussion; F# closed hat; G high percussion; G# shaker; A tom; A# open hat; B ride		on		the drum struck, on the key	while down	lowest 12 keys
+lowest 12 keys		M	MC-420 drums 1-12					the drum struck, on the key	while down	lowest 12 keys
+upper 25 keys		both	sound in hand, velocity			BASS		the key; name of the sound	while down	upper 25 keys
+pitch wheel		both	bend	+-2 semitones	lin, true centre	0		step, bending	while down	pitch wheel
+mod wheel		both	adds the sound's motion	0-100 %	lin	0		sway	while down	mod wheel
+pedal		both	sustain, not for drums					the note held on	while down	pedal
+KNOB BANK	tap	both	drop: all of its eight to clean, on release, held to the beat if up to 1/16 early; < brings back			off	bright: one of the eight is off its base; blinks: the drop waits for the beat	its eight falling back to rest	at once	tap KNOB BANK
+K1	KNOB BANK	both	CLOUD	0-100 %	sq	0		grains	stays	hold KNOB BANK, then K1
+K2	KNOB BANK	both	ROLL of the last notes (M: audio)	off 1/4 1/8 1/16 1/32	step, on the beat	off		beads	stays	hold KNOB BANK, then K2
+K3	KNOB BANK	both	RATE of GATE and PUMP	1/1-1/32, triplets	step	1/4		beads	stays	hold KNOB BANK, then K3
+K4	KNOB BANK	both	ALL FILTER, over everything; mild fixed resonance; not caught, as all of KNOB BANK	-100 150 Hz .. +100 2.5 kHz	bi, exp	0		curve	stays	hold KNOB BANK, then K4
+K5	KNOB BANK	both	NOISE, follows ALL FILTER	0-100 %	sq	0		grains	stays	hold KNOB BANK, then K5
+K6	KNOB BANK	both	SCATTER	0-100 %	lin	0		grains	stays	hold KNOB BANK, then K6
+K7	KNOB BANK	both	SHIMMER	0-100 %	sq	0		grains	stays	hold KNOB BANK, then K7
+K8	KNOB BANK	both	back GATE, forward PUMP (drums free): up to the style's value only the kick pushes, beyond it also in time at RATE; 0 is off	-100..+100	bi	the style's PUMP: 70, 45, 52, 55, 61, 40		push	stays	hold KNOB BANK, then K8
+FADER BANK	tap	both	AUTOMATION: the volume effects on the sound in hand on / off; K1-K8 are its eight until the next tap			off	bright: on; faint: a loop has some	volume shape of each of the eight	until the next tap	tap FADER BANK
+pad or drum key	FADER BANK	both	picks it; no cut, no record; an empty pad picks nothing			nothing, knobs fixed	colours of the sounds	the loop's bars	at once	hold FADER BANK, then pad or drum key
+K1-K8	pad held, or touched under FADER BANK	S	that loop's own: 1 LEVEL, 2 FILTER, 3 DELAY, 4 REVERB, 5 PITCH, not drums, 6 DECAY, 7 PAN, 8 START	off..+6 dB; -100..+100; 0-100 %; 0-100 %; -12..+12 semitones; x1/8..x8; left..right; sixteenths	75 % = 0 dB; bi, exp; sq; sq; step; exp; bi; step	0 dB 0 0 0 0 x1 0 0		level, curve, echoes, tail, step, shrink, spread to one side, bars; in the colour of the loop	K3 K4 stay, the others repeat	hold the pad, then K1-K8; or hold FADER BANK, touch the pad, then K1-K8
+K1-K8	FADER BANK	M	keep their fixed job until a pad is held too					each as at rest	stays	hold FADER BANK, then K1-K8
+F1-F4	FADER BANK	both	levels of the picked loop's four	off..+6 dB	by movement	0 dB		level	repeats	hold FADER BANK, then F1-F4
+K4-K8, F4	KNOB BANK + FADER BANK	S	whole loop flat: one value for the loop, its move off; the sound in hand, or the pad or drum touched. Never a tap	as at rest	as at rest			each as at rest	stays, flat over the loop	hold KNOB BANK, then FADER BANK, then K4-K8, F4
+K1-K8	FADER BANK + pad held	both	volume effects of that loop, all held pads the same: 1 PUMP, 2 GATE, 3 OFFBEAT, 4 GALLOP, 5 TREMOLO, 6 SHORTEN, 7 SWELL, 8 DROPS	nothing..full	lin	0		volume shape, eight small ones	repeats	hold FADER BANK, hold a pad, then K1-K8
+K1-K8	after a FADER BANK tap	both	volume effects on the sound in hand (M: the live input): 1 PUMP, 2 GATE, 3 OFFBEAT, 4 GALLOP, 5 TREMOLO, 6 SHORTEN, 7 SWELL, 8 DROPS	nothing..full	lin	0		volume shape, eight small ones	stays until the next tap; a take keeps them	tap FADER BANK, then K1-K8
+<	tap	both	undo (at release); while a take runs: throw it away	32 steps			faint: something to undo; bright: a take runs, a tap throws it away	what came back, where it is	at once	tap <
+<	held + pad	both	that pad's last change				what can return	the pads with something to give, lit	at once	hold <, then pad
+<	held + touch	both	back to base				bright: something here is off its base	that control falling back to rest	at once	hold <, then touch
+>	tap / hold	both	drums on the low keys: lowest 12 keys play KO group A (36-47); off: all 37 keys 36-72, wheels, pedal. Stay / visit	channel 1	at press	off	faint: the KO runs with us; bright: keys play it; blinks: its start waits for the bar	panel, keys at the KO	tap stays, hold returns	tap or hold >
+BT	tap / hold	both	the MC-420's side: stay / visit		at press	S	blue	panel, keys at the MC-420; ALONE without one	tap stays, hold returns	tap or hold BT
+OCTAVE -, +	tap	both	upper keys an octave; all keys when the drums are off the low keys	-3..+3		0	stronger with each octave	keys, moved by an octave	at once	tap OCTAVE -, +
+OCTAVE - and +	held 1 s	both	STORE page: OCTAVE + stores, OCTAVE - drops				both blink	panel; names of the places	at once	hold OCTAVE - and + for 1 s
+PLAY	tap	both	stop all / bring back, the SMK's own loops with the MC-420's; a running take is finished silently; tails ring on; a KO stops at once and starts on the bar; no loop: nothing	at press			green	all loops stopping or running	at once	tap PLAY
+REC	tap	both	finish whatever records, either side; else the next empty loop after the last touched (SEQ held: the SMK's); works in every hold; nothing free: FULL	at press			red	bars, REC; FULL	at once	tap REC
+PATCH	tap	both	next sound: BASS LEAD STAB PAD (M: next of its sounds)			BASS	faint: this sound is in a running loop, a change is heard there; blinks: waits for a take	name, wave	at once	tap PATCH
+K4	PATCH	M	FILTER TYPE: ladder, OB-Xd, diode, K35 low, band, K35 high, notch, comb	list	step, heard at once	its sound		curve, name	stays	hold PATCH, then K4
+K1 K2 K8	PATCH	both	FAMILY, SOUND, KIT (M: FAMILY is the engine group, SOUND the sound; KIT its drums, link channel 15 CC 114)	lists	step, heard at once	base		name, wave	stays	hold PATCH, then K1 K2 K8
+low C..A	PATCH	both	A1-A10: empty stores the moment in memory at the press; full recalls on release under 0.35 s, loops on the next beat; 1 s empties. A1-A6: techno, psytrance, dub, broken, percussive, psydub			A1-A6 the six styles		names on the keys	at once	hold PATCH, then low C..A
+low A#	PATCH	both	S: this sound at this note becomes the next drum struck. M: DRUM REC with a drum key					the wave onto a drum, name	at once	hold PATCH, then low A#
+low B	PATCH	both	S: phrase played while down goes on the keys. M: SAMPLE REC					the notes played, onto the keys	at once	hold PATCH, then low B
+PARA	tap	S	SOUND station: its knobs stay, the faders keep their fixed job			off	faint: the inside of the sound is off its base; bright: its station is on	panel; its eight as under PARA	at once	tap PARA
+PARA	tap	M	SYNTH station: K1-K8 are the MC-420 synth's own eight, next row; tap again: DUB's eight; BT at any press ends it			off	faint: the inside of the sound is off its base; bright: its station is on	panel; its eight; name of the sound	at once	tap PARA
+K1-K8	after a PARA tap	M	REVERB, DELAY, TIME, CUTOFF, RESONANCE, DRIVE, PITCH, SHAPE of the synth, live and at once	as K1-K8 on S; CUTOFF 60 Hz-20 kHz	as on S	its sound		tail, echoes, gap, curve, peak, teeth, step, wave	stays	BT, tap PARA, then K1-K8
+K1	PARA	S	WIDTH: voices and spread	1-7	lin	sound		spread	repeats	hold PARA, then K1
+K2	PARA	S	MOTION depth	0-100 %	sq	sound		sway	repeats	hold PARA, then K2
+K3	PARA	S	MOTION speed	8 bars-1/32	step	1/1		sway	repeats	hold PARA, then K3
+K4	PARA	S	ENVELOPE on the filter	-100..+100	bi	sound		envelope over the curve	repeats	hold PARA, then K4
+K5	PARA	S	BITE: sync or FM of the engine	0-100 %	sq	sound		teeth	repeats	hold PARA, then K5
+K6	PARA	S	back SUB, forward NOISE	-100..+100	bi	sound		wave	repeats	hold PARA, then K6
+K7	PARA	S	INTERVAL of oscillator 2	-24..+24 semitones, 0 detuned	step	sound		step, semitones	repeats	hold PARA, then K7
+K8	PARA	S	back poly, forward mono with GLIDE	0-500 ms	bi	sound		keys	repeats	hold PARA, then K8
+K1-K8	PARA	M	inside the synth, the same eight as on S: WIDTH, MOTION, SPEED, ENVELOPE, BITE, SUB or NOISE, INTERVAL, poly or GLIDE	as on S	as on S	its sound		as on S; dark where the synth has nothing	stays	hold PARA, then K1-K8
+F1-F4	PARA	both	ATTACK 1 ms-4 s, DECAY 5 ms-10 s, SUSTAIN 0-100 %, RELEASE 5 ms-10 s		exp, by movement	sound		envelope	repeats	hold PARA, then F1-F4
+low octave	PARA	both	MOTION goes to / wave: C moves FILTER; C# sine; D moves SHAPE; D# saw down; E moves PITCH; F moves LEVEL; F# saw up; G moves PAN; G# square; A moves BITE; A# random; B moves WIDTH			FILTER, sine		sway into its target	at once	hold PARA, then low octave
+FX	tap	both	sends and effects clean; < brings back				bright: a send or effect is not clean	its eight falling back to rest	at once	tap FX
+K1	FX	both	TAIL	0.3-30 s	exp	3 s		tail	stays	hold FX, then K1
+K2	FX	both	FEEDBACK, limiter in the loop; above 100 only while FX is down, then 95	0-110 %	lin	45		echoes	stays	hold FX, then K2
+K3	FX	both	MOD RATE of phaser, flanger, warble	8 bars-1/16	step	2 bars		sway	stays	hold FX, then K3
+K4	FX	both	TONE of reverb and delay	dark-bright	bi, exp	-30		curve	stays	hold FX, then K4
+K5	FX	both	back PHASER, forward FLANGER on the sound in hand	-100..+100	bi	0		sway	stays	hold FX, then K5
+K6	FX	S	CRUSH	0-100 %	sq	0		teeth	stays	hold FX, then K6
+K6	FX	M	DRIVE	0-100 %	sq	0		teeth	stays	hold FX, then K6
+K7	FX	both	WARBLE	0-100 %	sq	10		sway	stays	hold FX, then K7
+K8	FX	S	SPREAD; with BT a dash, not there	mono-ping-pong	lin	50		spread	stays	hold FX, then K8
+low white keys	FX	both	throw reverb, throw delay (snare, rim, clap, sound in hand unless BASS; full send), freeze, low cut 200 Hz, sweep to 6 kHz in a bar, gate 1/16, tape stop in a beat	until the key is let go				tail, echoes, tail standing still, curve, curve rising, push, motion stopping	while down	hold FX, then low white keys
+low black keys	FX	both	repeat 1/1 1/2 1/4 1/8 1/16 beat	until the key is let go, last wins	from the last hit or note			beads	while down	hold FX, then low black keys
+SEQ	tap	both	the SMK's own loops out / in	next bar			faint: the own loops sound under the MC-420; bright: they are out; blinks: next bar	the own loops out or in, waiting for the bar	at once	tap SEQ
+pad	SEQ	both	SMK loops: empty = what was just played (1, 2 or 4 bars since the last silent bar); full = pick; mute on the bar if nothing was turned or played before release				the SMK's loops, colours of the sounds	the loop's bars	at once	hold SEQ, then pad
+upper and low keys	SEQ	both	overdub into the picked loop					the note, in the loop's bars	at once	hold SEQ, then upper and low keys
+K1	SEQ	both	LENGTH copied	1-16 bars	step			bars, number	stays	hold SEQ, then K1
+K2	SEQ	both	LENGTH with room	+1 bar, to 16	step			bars, number	stays	hold SEQ, then K2
+K3	SEQ	both	SPEED	1/4 1/2 1 2 4	step	1		motion	repeats	hold SEQ, then K3
+K4	SEQ	both	NOTE LENGTH	x1/8-x4	exp	x1		shrink	repeats	hold SEQ, then K4
+K5	SEQ	both	QUANTISE to 1/16	0-100 %	lin	drums 100, sounds 50		late bead	repeats	hold SEQ, then K5
+K6	SEQ	both	SWING of the loop	50-75 %	lin	50		late bead	repeats	hold SEQ, then K6
+K7	SEQ	both	TRANSPOSE, not drums	-24..+24, in scale	step	0		step, semitones	repeats	hold SEQ, then K7
+K8	SEQ	both	START of the loop	0 to its length, in sixteenths	step	0		bars	repeats	hold SEQ, then K8
+ARP	tap	both	on / off for the sound in hand, on the upper keys; BASS starts with ROLL, the rolling three sixteenths, one octave			off	bright: on; faint: on for another sound	keys, beads	at once	tap ARP
+ARP	twice	both	on and latched; one tap ends it	within 0.4 s			blinks without a finger	keys, beads, latch closed	at once	tap ARP twice; shortcut of ARP, K1
+K1-K8	ARP	both	LATCH, forward switches ARP on, OCTAVES 1-4, RATE ROLL 1/1-1/32 T, GATE 5-150 %, ACCENT, SWING, TRANSPOSE +-24, DIRECTION up down both random played		step or lin	off 2 1/16 50 % 0 0 0 up		panel, keys, beads, shrink, beads, late bead, step, keys	stays	hold ARP, then K1-K8
+NOTE REPEAT	tap	both	on / off, on the drums (drums off the low keys: on the keys)			off	bright: on	beads	at once	tap NOTE REPEAT
+NOTE REPEAT	twice	both	on and latched; one tap ends it	within 0.4 s			blinks without a finger	beads, latch closed	at once	tap NOTE REPEAT twice; shortcut of NOTE REPEAT, K1
+K1 K3-K6	NOTE REPEAT	both	LATCH, forward switches REPEAT on, RATE NATURAL 1/4 1/8 1/8T 1/16 1/16T 1/32, GATE, ACCENT, SWING		step or lin	off NATURAL 50 % 30 0		panel, beads, shrink, beads, late bead	stays	hold NOTE REPEAT, then K1 K3-K6
+SCALE	tap	both	on / off, upper keys only			off	bright: on	keys, name	at once	tap SCALE
+SCALE	twice	both	on, in the next of its eight scales	within 0.4 s			bright: on	keys, name	at once	tap SCALE twice; shortcut of SCALE, K7
+low octave, K7	SCALE	both	root; SCALE minor, phrygian, dorian, harmonic, pentatonic, major, blues, whole		step	C minor		keys, name	at once	hold SCALE, then low octave, K7
+CHORD	tap	both	on / off for the sound in hand, upper keys only			off	bright: on; faint: on for another sound	keys, name	at once	tap CHORD
+low octave, K3 K7 K8	CHORD	both	chord: C minor; C# major; D minor 7; D# major 7; E minor 9; F sus 2; F# sus 4; G diminished; G# power; A octaves; A# fourths; B dub minor (root, minor third, fifth, ninth, wide); STRUM 0-120 ms, INVERSION 0-3, SPREAD 0-2 octaves		lin, step	minor 0 0 0		keys, name	at once	hold CHORD, then low octave, K3 K7 K8
+GLOBE	tap	both	tap tempo, 4 taps (M: without loops)	40-240	at press		the beat	pulse, BPM	at once	tap GLOBE
+K1	GLOBE + low G#, A#	M	INPUT level of the held key, both held: both	silence..+12 dB	bi	0 dB		level, INPUT 1 or 2	stays	hold GLOBE, then low G#, A#, then K1
+K3	GLOBE	both	TEMPO	40-240, 0.1 slow	lin	120		pulse, BPM	stays	hold GLOBE, then K3
+K4	GLOBE	S	LIGHT, pads and buttons	50-100 %	sq	100		the panel, brighter or darker	stays	hold GLOBE, then K4
+K6	GLOBE	both	GROOVE, all loops	50-75 %	lin	50		late bead	stays	hold GLOBE, then K6
+K8, low A	GLOBE	both	SET, LOAD	places	step, at press			names	stays	hold GLOBE, then K8, low A
+F4	GLOBE	S	OUTPUT	off..0 dB	by movement	-6 dB		level	stays	hold GLOBE, then F4
+low octave	GLOBE	both	C all loops from the top; C# QUANTISE; D cut, echoes ring on; D# drums on the low keys off / on; E half speed; F double speed; F# RESAMPLE; G LIVE; G# INPUT 1; A LOAD; A# INPUT 2; B CLEAR ALL at the press, with all moves, effects, levels and settings of the loops; half, double, cut, LIVE while down; CLEAR ALL: the loops the pads show					each its picture: loops to the top, late bead, loops silent, keys, motion, motion, ring, keys, level, names, level, loops emptying	half, double, cut, LIVE while down; the others at once	hold GLOBE, then low octave
+K2 K7 K8	NOTE REPEAT	S	DELAY, PITCH, SHAPE of all drums for the moment; glides back in a sixteenth when the button is let go	as at rest	as at rest			echoes, step, wave	returns	hold NOTE REPEAT, then K2 K7 K8
+K1-K6 K8	SCALE	S	the printed job on the sound in hand for the moment; glides back in a sixteenth when the button is let go	as at rest	as at rest			each as at rest	returns	hold SCALE, then K1-K6 K8
+K1 K2 K4-K6	CHORD	S	the printed job on the sound in hand for the moment; glides back in a sixteenth when the button is let go	as at rest	as at rest			each as at rest	returns	hold CHORD, then K1 K2 K4-K6
+K1 K2 K5 K7	GLOBE	S	REVERB, DELAY, RESONANCE, PITCH of all four sounds, no drums for the moment; glides back in a sixteenth when the button is let go	as at rest	as at rest			tail, echoes, peak, step	returns	hold GLOBE, then K1 K2 K5 K7
+K3-K7	PATCH	S	the printed job on the sound in hand for the moment; glides back in a sixteenth when the button is let go	as at rest	as at rest			each as at rest	returns	hold PATCH, then K3-K7
+F1-F4	any of ARP, NOTE REPEAT, SCALE, CHORD, PATCH, FX, SEQ, KNOB BANK	S	KEYS, LOOPS, DRUMS, LENGTH for the moment; glides back in a sixteenth when the button is let go	as at rest	as at rest			level, level, level, shrink	returns	hold ARP, NOTE REPEAT, SCALE, CHORD, PATCH, FX, SEQ, KNOB BANK, then F1-F4
+F1-F3	GLOBE	S	KEYS, LOOPS, DRUMS for the moment; glides back in a sixteenth when the button is let go	as at rest	as at rest			level	returns	hold GLOBE, then F1-F3

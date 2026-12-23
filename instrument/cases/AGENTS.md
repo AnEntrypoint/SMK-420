@@ -1,6 +1,6 @@
 # Test cases for the control map
 
-Every row of `map.tsv` as something a machine can play and check. `map.tsv` is the only copy of the exact table: one row a line, nine columns with tabs between (control, hold, side, job, range, curve, default, light, screen); hold is `tap`, `twice` or the button held. The site and the cases read it; why a row is as it is stands in `/data/workspace/hyperagent/specs/smk37-quality-of-life.md`.
+Every row of `map.tsv` as something a machine can play and check. `map.tsv` is the only copy of the exact table: one row a line, eleven columns with tabs between (control, hold, side, job, range, curve, default, light, screen: the kind of picture, after: what stays, way: from rest); hold is `tap`, `twice` or the button held. The site and the cases read it; why a row is as it is stands in `/data/workspace/hyperagent/specs/smk37-quality-of-life.md`.
 `check.py <this folder>` reads all cases and fails on a line it does not know, a row without a case, or a case for a row that is gone.
 `rows.txt` holds the rows' names: control, then @hold, then :s or :m when the row counts for one side only. After a change of the table: `check.py . --rows` writes it; `check.py` fails while the two differ.
 
@@ -53,4 +53,4 @@ Names are those of `instrument/controls/map.h` and the words of `instrument/scre
 
 ## State
 
-2026-12-24: every row covered. The package built from d5ba8b6 played all cases but link-comes-while-playing, in every setup they name: 222 runs right, 19 wrong. `ready.txt` holds the cases that were right there in all their setups and were not changed afterwards; it only grows. A case that starts in S and is linked later is played by its name without a setup.
+2026-12-24: every row covered. The package built from d5ba8b6 played all cases of that day; `ready.txt` holds what was right in all setups. It only grows, except where the user changes a rule: then the changed cases leave until a package has the new rule. Cases 11 to 13 (moves repeat over the loop, moments, volume effects) wait for the firmware that has them. A case that starts in S and is linked later is played by its name without a setup.

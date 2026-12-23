@@ -1,0 +1,287 @@
+case a-short-turn-repeats-with-the-loop
+covers k4:s
+in S K
+given bass-alone
+turn K4 -30 over 200
+wait 2500
+knob K4 is moving
+listen one 2000
+listen two 2000
+two same as one
+knob K4 is moving
+
+case sends-and-effects-follow-the-hand
+covers k1 k2 k3:s k4@fx k4@knob-bank
+in S K
+given bass-alone
+turn K1 30 over 600
+turn K2 30 over 600
+turn K3 -3 over 600
+wait 2500
+knob K1 is still
+knob K2 is still
+knob K3 is still
+down FX
+given hold
+turn K4 -30 over 600
+wait 2500
+knob K4 is still
+up FX
+down KB
+given hold
+turn K4 -30 over 600
+wait 2500
+knob K4 is still
+up KB
+listen on 2000
+on has key U1
+
+case a-turn-over-the-seam
+covers k4:s
+in S
+given bass-alone
+wait 1600
+turn K4 -60 over 800
+wait 2600
+knob K4 is moving
+listen one 2000
+listen two 2000
+two same as one
+
+case a-turn-longer-than-the-loop
+covers k4:s
+in S
+given bass-alone
+turn K4 -40 over 1500
+turn K4 40 over 1500
+turn K4 -40 over 1500
+wait 2500
+knob K4 is moving
+listen one 2000
+listen two 2000
+two same as one
+
+case two-knobs-each-its-own-move
+covers k4:s k8:s k4-k8,-f4@knob-bank-+-fader-bank:s
+in S
+given bass-alone
+turn K4 -40 over 700
+turn K8 40 over 700
+wait 2500
+knob K4 is moving
+knob K8 is moving
+down FB
+wait 100
+down KB
+wait 400
+turn K4 5 over 200
+up KB
+up FB
+wait 2500
+knob K4 is still
+knob K8 is moving
+
+case flat-over-a-move-and-back
+covers k4-k8,-f4@knob-bank-+-fader-bank:s <@tap
+in S K
+given bass-alone
+turn K4 -40 over 700
+wait 2500
+knob K4 is moving
+down FB
+wait 100
+down KB
+wait 400
+dial K4 -60
+up KB
+up FB
+wait 2500
+knob K4 is still
+knob K4 is -60
+tap UNDO
+wait 2500
+knob K4 is moving
+
+case both-banks-drop-nothing
+covers k4-k8,-f4@knob-bank-+-fader-bank:s knob-bank@tap fader-bank@tap
+in S
+given bass-alone
+down KB
+given hold
+dial K4 -60
+up KB
+wait 300
+light KB on
+wait 100
+down FB
+wait 60
+down KB
+wait 60
+up KB
+wait 60
+up FB
+wait 300
+light KB on
+down KB
+given hold
+knob K4 is -60
+up KB
+
+case a-loop-level-moves-like-a-ko-fader
+covers f1-f4@fader-bank
+in S K
+given beat
+listen flat 2000
+down FB
+wait 400
+tap PAD1
+fader F1 900
+fader F1 200
+up FB
+wait 2500
+listen one 2000
+listen two 2000
+one moves more than flat
+two same as one
+
+case length-of-a-note-moves
+covers f4
+in S
+given bass-alone
+fader F4 500
+fader F4 100
+fader F4 900
+wait 2500
+knob F4 is moving
+listen one 2000
+listen two 2000
+two same as one
+
+case inside-of-the-sound-moves
+covers k4@para:s k1@para:s
+in S
+given bass-alone
+down PARA
+given hold
+turn K4 60 over 600
+up PARA
+wait 2500
+down PARA
+given hold
+knob K4 is moving
+up PARA
+
+case transpose-moves-with-the-loop
+covers k7@seq
+in S
+given bass-alone
+down SEQ
+wait 400
+tap PAD1
+turn K7 5 over 500
+wait 2500
+knob K7 is moving
+up SEQ
+listen one 2000
+listen two 2000
+two same as one
+
+case start-of-the-loop
+covers k8@seq
+in S
+given beat
+given bass
+down SEQ
+wait 400
+tap PAD2
+down KB
+wait 60
+down FB
+wait 60
+turn K8 2 over 60
+up FB
+up KB
+up SEQ
+wait 2500
+listen moved 2000
+moved has key U1
+tap PAD1
+wait 1000
+listen alone 2000
+alone onsets 4 every 500
+
+case longer-loop-repeats-its-move
+covers k1@seq k4:s
+in S
+given bass-alone
+turn K4 -50 over 700
+wait 2500
+down SEQ
+wait 400
+tap PAD1
+turn K1 1 over 60
+up SEQ
+wait 4500
+listen one 2000
+listen two 2000
+two same as one
+knob K4 is moving
+down SEQ
+wait 400
+tap PAD1
+turn K1 -1 over 60
+up SEQ
+wait 4500
+listen three 2000
+listen four 2000
+four same as three
+knob K4 is moving
+
+case a-move-keeps-its-place-over-a-stop
+covers k4:s play@tap
+in S
+given bass-alone
+turn K4 -60 over 700
+wait 2500
+listen before 2000
+tap PLAY
+wait 1300
+tap PLAY
+wait 2500
+knob K4 is moving
+listen after 2000
+after same as before
+
+case a-turn-in-the-take-is-in-the-loop
+covers k4:s pad,-recording
+in S
+given dry
+tap PAD1
+wait 440
+tap U1 200
+wait 300
+tap U1 200
+turn K4 -60 over 300
+tap U1 200
+wait 300
+tap U1 200
+wait 300
+tap PAD1
+wait 2500
+knob K4 is moving
+
+case no-loop-no-move
+covers k4:s
+in S
+turn K4 -40 over 700
+wait 2500
+knob K4 is still
+given beat
+turn K4 20 over 700
+wait 2500
+knob K4 is still
+down U1
+wait 200
+listen key 400
+key sound
+up U1

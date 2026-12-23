@@ -48,6 +48,20 @@ end
 tap PAD2
 wait 440
 
+given pad-loop
+repeat 3
+tap PATCH
+wait 40
+end
+wait 100
+tap PAD1
+wait 440
+down U13
+wait 1950
+tap PAD1
+up U13
+wait 440
+
 given bass-alone
 tap PAD1
 wait 440

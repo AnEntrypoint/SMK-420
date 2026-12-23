@@ -1,0 +1,142 @@
+case a-held-pad-has-its-loop-under-the-knobs
+covers k1-k8@pad-held,-or-touched-under-fader-bank:s pad
+in S K
+given pad-loop
+listen before 2000
+down PAD1
+wait 100
+knob K1 named LEVEL
+knob K2 named FILTER
+knob K3 named DELAY
+knob K4 named REVERB
+knob K5 named PITCH
+knob K6 named DECAY
+knob K7 named PAN
+knob K8 named START
+turn K2 -60 over 300
+wait 2500
+up PAD1
+wait 200
+light PAD1 green
+listen after 2000
+after quieter than before above 300 by 4
+after sound
+knob K2 named DELAY
+
+case a-held-pad-without-a-turn-erases
+covers k1-k8@pad-held,-or-touched-under-fader-bank:s pad
+in S K
+given pad-loop
+tap PAD1 1300
+wait 300
+light PAD1 red-faint
+tap UNDO
+wait 300
+light PAD1 green
+listen on 2000
+on sound
+
+case a-touched-pad-is-not-cut
+covers k1-k8@pad-held,-or-touched-under-fader-bank:s pad-or-drum-key@fader-bank
+in S
+given pad-loop
+listen before 2000
+down FB
+given hold
+tap PAD1
+wait 100
+knob K1 named LEVEL
+knob K2 named FILTER
+knob K3 named DELAY
+knob K4 named REVERB
+knob K5 named PITCH
+knob K6 named DECAY
+knob K7 named PAN
+knob K8 named START
+listen touched 2000
+touched same as before
+down KB
+wait 60
+turn K5 12 over 300
+up KB
+up FB
+wait 2500
+listen up 2000
+up has note C4
+light PAD1 green
+light FB off
+
+case two-loops-of-one-sound-differ
+covers k1-k8@pad-held,-or-touched-under-fader-bank:s
+in S
+given pad-loop
+tap PAD2
+wait 440
+down U20
+wait 1950
+tap PAD2
+up U20
+wait 440
+down PAD1
+wait 100
+down KB
+wait 60
+turn K1 -200 over 1000
+up KB
+up PAD1
+wait 2500
+listen one 2000
+one has note G3
+one lacks note C3
+down FB
+given hold
+tap PAD2
+knob K1 named LEVEL
+up FB
+
+case drums-stay-when-a-loop-is-pitched
+covers k1-k8@pad-held,-or-touched-under-fader-bank:s
+in S
+given beat
+listen before 2000
+down PAD1
+wait 100
+dial K5 12
+up PAD1
+wait 2500
+listen after 2000
+after has drum L1
+after same as before
+
+case a-held-drum-has-the-knobs
+covers k1-k2-k4-k8@fader-bank-+-drum-key:s f3-f4@fader-bank-+-drum-key:s
+in S
+knob K7 named PITCH
+dial K7 5
+down L3
+wait 500
+knob K7 named TUNE
+knob K7 is 0
+dial K7 12
+up L3
+wait 200
+knob K7 named PITCH
+knob K7 is 5
+tap REP
+wait 100
+down L3
+wait 600
+knob K7 named PITCH
+up L3
+
+case a-played-drum-leaves-the-knobs
+covers k1-k2-k4-k8@fader-bank-+-drum-key:s
+in S
+repeat 4
+tap L1 100
+knob K4 named FILTER
+wait 100
+end
+listen drum 400
+during drum tap L1
+drum sound

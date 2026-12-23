@@ -2,7 +2,7 @@ import re, sys, pathlib
 
 here = pathlib.Path(sys.argv[1])
 table = [line.split('\t') for line in (here / 'map.tsv').read_text().splitlines()]
-assert table[0] == 'control hold side job range curve default light screen'.split() and all(len(row) == 9 and row[0] and row[2] in ('S', 'M', 'both') and row[3] for row in table[1:]), 'map.tsv: nine columns, a side and a job in every row'
+assert table[0] == 'control hold side job range curve default light screen after way'.split() and all(len(row) == 11 and row[0] and row[2] in ('S', 'M', 'both') and row[3] and row[8] and row[9] and row[10] for row in table[1:]), 'map.tsv: eleven columns; a side, a job, a picture, what stays and the way there in every row'
 named = lambda text: text.lower().replace(' / ', '-/-').replace(' ', '-')
 names = [named(c) + (hold and '@' + named(hold)) + {'S': ':s', 'M': ':m', 'both': ''}[side] for c, hold, side, *_ in table[1:]]
 if '--rows' in sys.argv: (here / 'rows.txt').write_text('\n'.join(names) + '\n')

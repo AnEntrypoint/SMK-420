@@ -1,0 +1,148 @@
+case moment-under-scale-comes-back
+covers k1-k6-k8@scale:s scale@tap
+in S K
+dial K4 -20
+wait 100
+down U1
+wait 200
+listen before 500
+down SCALE
+given hold
+dial K4 -90
+wait 200
+knob K4 is -90
+listen held 500
+up SCALE
+wait 400
+knob K4 is -20
+light SCALE off
+listen after 500
+up U1
+held quieter than before above 100 by 4
+after same as before
+
+case moment-under-chord
+covers k1-k2-k4-k6@chord:s
+in S
+down CHORD
+given hold
+knob K1 named REVERB
+knob K2 named DELAY
+knob K4 named FILTER
+knob K5 named RESONANCE
+knob K6 named DRIVE
+dial K1 80
+up CHORD
+wait 400
+knob K1 is 0
+light CHORD off
+
+case moment-under-patch
+covers k3-k7@patch:s
+in S
+screen has "BASS"
+down PATCH
+given hold
+knob K7 named PITCH
+dial K7 12
+up PATCH
+wait 400
+knob K7 is 0
+screen has "BASS"
+
+case moment-under-repeat-is-the-drums
+covers k2-k7-k8@note-repeat:s
+in S
+given beat
+listen before 2000
+down REP
+given hold
+knob K2 named DELAY
+knob K7 named PITCH
+knob K8 named SHAPE
+dial K7 12
+listen held 2000
+up REP
+wait 400
+listen after 2000
+held differs from before
+after same as before
+light REP off
+
+case moment-under-globe-is-every-sound
+covers k1-k2-k5-k7@globe:s
+in S
+given bass-alone
+tap PATCH
+wait 100
+listen before 2000
+down GLOBE
+given hold
+dial K7 12
+wait 500
+listen held 2000
+held lacks key U1
+up GLOBE
+wait 600
+listen after 2000
+after has key U1
+after same as before
+knob K7 is 0
+
+case drums-leave-and-come-back-with-a-fader
+covers f1-f4@any-of-arp,-note-repeat,-scale,-chord,-patch,-fx,-seq,-knob-bank:s f1-f3@globe:s
+in S K
+given beat
+given bass
+listen before 2000
+each ARP REP SCALE CHORD PATCH FX SEQ KB GLOBE
+down EACH
+wait 400
+fader F3 500
+fader F3 0
+wait 500
+listen held 2000
+up EACH
+wait 600
+listen after 2000
+held quieter than before above 800 by 10
+after same as before
+end
+
+case a-moment-is-no-move
+covers k1-k6-k8@scale:s
+in S
+given bass-alone
+turn K4 -40 over 700
+wait 2500
+listen before 2000
+down SCALE
+given hold
+turn K4 60 over 500
+up SCALE
+wait 2500
+knob K4 is moving
+listen after 2000
+after same as before
+tap UNDO
+wait 2500
+knob K4 is still
+
+case holding-to-look-changes-nothing
+covers arp@tap note-repeat@tap scale@tap chord@tap patch@tap fx@tap seq@tap
+in S K
+given bass-alone
+listen before 2000
+each ARP REP SCALE CHORD GLOBE PATCH PARA FX SEQ KB FB
+down EACH
+wait 1000
+up EACH
+wait 300
+end
+listen after 2000
+after same as before
+light ARP off
+light REP off
+light SCALE off
+light CHORD off
+screen has "BASS"

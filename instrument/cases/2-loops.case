@@ -235,24 +235,6 @@ tap REC
 screen has "FULL"
 light PAD1..PAD16 green
 
-case quick-turn-sets-long-turn-repeats
-covers k4:s
-in S
-given beat
-given bass
-turn K4 -20 over 200
-wait 2500
-knob K4 is still
-turn K4 20 over 1000
-wait 2500
-knob K4 is still
-turn K4 -30 over 3000
-wait 4500
-knob K4 is moving
-turn K4 2 over 60
-wait 2500
-knob K4 is still
-
 case fader-does-not-repeat
 covers f1 f2 f3
 in S
@@ -288,7 +270,7 @@ listen late 4000
 late onsets 8 every 500 of drum L1
 
 case sweep-of-a-running-bass
-covers pad-or-drum-key@fader-bank k1-k8@fader-bank:s
+covers pad-or-drum-key@fader-bank k1-k8@pad-held,-or-touched-under-fader-bank:s
 in S K
 given bass-alone
 tap PATCH
@@ -299,7 +281,8 @@ wait 100
 light PAD1 blue
 wait 100
 listen before 2000
-dial K4 -90
+knob K2 named FILTER
+dial K2 -90
 listen swept 2000
 up FB
 swept differs from before

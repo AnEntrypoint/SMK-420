@@ -39,9 +39,12 @@ k7@knob-bank
 k8@knob-bank
 fader-bank@tap
 pad-or-drum-key@fader-bank
-k1-k8@fader-bank:s
+k1-k8@pad-held,-or-touched-under-fader-bank:s
 k1-k8@fader-bank:m
 f1-f4@fader-bank
+k4-k8,-f4@knob-bank-+-fader-bank:s
+k1-k8@fader-bank-+-pad-held
+k1-k8@after-a-fader-bank-tap
 <@tap
 <@held-+-pad
 <@held-+-touch
@@ -113,3 +116,10 @@ k6@globe
 k8,-low-a@globe
 f4@globe:s
 low-octave@globe
+k2-k7-k8@note-repeat:s
+k1-k6-k8@scale:s
+k1-k2-k4-k6@chord:s
+k1-k2-k5-k7@globe:s
+k3-k7@patch:s
+f1-f4@any-of-arp,-note-repeat,-scale,-chord,-patch,-fx,-seq,-knob-bank:s
+f1-f3@globe:s

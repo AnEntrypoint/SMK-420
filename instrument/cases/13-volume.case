@@ -1,0 +1,450 @@
+case eight-shapes-on-one-loop
+covers k1-k8@fader-bank-+-pad-held
+in S
+given pad-loop
+listen plain 2000
+down FB
+wait 100
+down PAD1
+wait 100
+knob K1 named PUMP
+knob K1 is 0
+knob K2 named GATE
+knob K2 is 0
+knob K3 named OFFBEAT
+knob K3 is 0
+knob K4 named GALLOP
+knob K4 is 0
+knob K5 named TREMOLO
+knob K5 is 0
+knob K6 named SHORTEN
+knob K6 is 0
+knob K7 named SWELL
+knob K7 is 0
+knob K8 named DROPS
+knob K8 is 0
+down KB
+wait 100
+dial K1 100
+wait 200
+listen shape 2000
+shape sound
+plain louder than shape by -1
+dial K1 0
+up KB
+wait 100
+down KB
+wait 100
+dial K2 100
+wait 200
+listen shape 2000
+shape sound
+plain louder than shape by -1
+dial K2 0
+up KB
+wait 100
+down KB
+wait 100
+dial K3 100
+wait 200
+listen shape 2000
+shape sound
+plain louder than shape by -1
+dial K3 0
+up KB
+wait 100
+down KB
+wait 100
+dial K4 100
+wait 200
+listen shape 2000
+shape sound
+plain louder than shape by -1
+dial K4 0
+up KB
+wait 100
+down KB
+wait 100
+dial K5 100
+wait 200
+listen shape 2000
+shape sound
+plain louder than shape by -1
+dial K5 0
+up KB
+wait 100
+down KB
+wait 100
+dial K6 100
+wait 200
+listen shape 2000
+shape sound
+plain louder than shape by -1
+dial K6 0
+up KB
+wait 100
+down KB
+wait 100
+dial K7 100
+wait 200
+listen shape 2000
+shape sound
+plain louder than shape by -1
+dial K7 0
+up KB
+wait 100
+down KB
+wait 100
+dial K8 100
+wait 200
+listen shape 2000
+shape sound
+plain louder than shape by -1
+dial K8 0
+up KB
+wait 100
+shape all-different
+up PAD1
+up FB
+wait 300
+light PAD1 green
+listen after 2000
+after same as plain
+
+case gate-chops-sixteenths
+covers k1-k8@fader-bank-+-pad-held
+in S K
+given pad-loop
+listen plain 2000
+down FB
+wait 100
+down PAD1
+wait 100
+down KB
+wait 60
+dial K2 100
+up KB
+up PAD1
+up FB
+wait 300
+listen chopped 2000
+chopped dips by 20 every 125
+plain louder than chopped by 1
+
+case pump-dips-on-the-beat
+covers k1-k8@fader-bank-+-pad-held
+in S K
+given pad-loop
+down FB
+wait 100
+down PAD1
+wait 100
+down KB
+wait 60
+dial K1 100
+up KB
+up PAD1
+up FB
+wait 300
+listen pumped 2000
+pumped dips by 10 every 500
+
+case offbeat-takes-the-kicks-away
+covers k1-k8@fader-bank-+-pad-held
+in S
+given beat
+listen plain 2000
+plain has drum L1
+down FB
+wait 100
+down PAD1
+wait 100
+down KB
+wait 60
+dial K3 100
+up KB
+up PAD1
+up FB
+wait 300
+listen chopped 2000
+plain louder than chopped by 15
+light PAD1 green
+
+case drops-fall-the-same-in-every-pass
+covers k1-k8@fader-bank-+-pad-held
+in S
+given pad-loop
+listen plain 2000
+down FB
+wait 100
+down PAD1
+wait 100
+down KB
+wait 60
+dial K8 70
+up KB
+up PAD1
+up FB
+wait 300
+listen one 2000
+listen two 2000
+one moves more than plain
+two same as one
+
+case a-held-pad-is-not-erased-under-automation
+covers k1-k8@fader-bank-+-pad-held fader-bank@tap
+in S K
+given pad-loop
+down FB
+wait 100
+down PAD1
+wait 2500
+up PAD1
+up FB
+wait 300
+light PAD1 green
+light FB off
+listen on 2000
+on sound
+
+case two-pads-get-the-same
+covers k1-k8@fader-bank-+-pad-held
+in S
+given beat
+given bass
+down FB
+wait 100
+down PAD1
+wait 40
+down PAD2
+wait 100
+down KB
+wait 60
+dial K6 60
+up KB
+up PAD2
+up PAD1
+wait 300
+down PAD1
+wait 100
+knob K6 is 60
+up PAD1
+wait 100
+down PAD2
+wait 100
+knob K6 is 60
+up PAD2
+up FB
+
+case a-turn-of-a-volume-effect-repeats
+covers k1-k8@fader-bank-+-pad-held
+in S K
+given pad-loop
+down FB
+wait 100
+down PAD1
+wait 100
+turn K2 100 over 1200
+wait 2500
+knob K2 is moving
+up PAD1
+up FB
+wait 300
+listen one 2000
+listen two 2000
+two same as one
+
+case live-volume-effects-by-a-tap
+covers k1-k8@after-a-fader-bank-tap fader-bank@tap
+in S K
+repeat 3
+tap PATCH
+wait 40
+end
+wait 100
+light FB off
+wait 100
+tap FB
+wait 100
+light FB on
+knob K1 named PUMP
+knob K2 named GATE
+knob K3 named OFFBEAT
+knob K4 named GALLOP
+knob K5 named TREMOLO
+knob K6 named SHORTEN
+knob K7 named SWELL
+knob K8 named DROPS
+dial K2 100
+down U13
+wait 500
+listen chopped 2000
+chopped dips by 20 every 125
+tap FB
+wait 300
+light FB off
+knob K2 named DELAY
+listen plain 2000
+plain louder than chopped by 1
+up U13
+
+case live-effects-leave-the-loops-alone
+covers k1-k8@after-a-fader-bank-tap k1-k8@fader-bank-+-pad-held
+in S
+given pad-loop
+listen before 2000
+tap FB
+wait 100
+dial K2 100
+wait 200
+listen after 2000
+after same as before
+down FB
+wait 100
+down PAD1
+wait 100
+knob K2 is 0
+up PAD1
+up FB
+
+case a-take-keeps-its-live-effects-once
+covers k1-k8@after-a-fader-bank-tap pad,-recording
+in S K
+repeat 3
+tap PATCH
+wait 40
+end
+wait 100
+tap FB
+wait 100
+dial K2 100
+tap PAD1
+wait 440
+down U13
+wait 1950
+tap PAD1
+up U13
+wait 440
+listen with 2000
+with dips by 20 every 125
+tap FB
+wait 300
+listen without 2000
+without same as with
+down FB
+wait 100
+down PAD1
+wait 100
+knob K2 is 100
+down KB
+wait 60
+dial K2 0
+up KB
+up PAD1
+up FB
+wait 300
+listen open 2000
+open louder than without by 1
+
+case clear-all-clears-what-was-done-to-the-loops
+covers low-octave@globe k1-k8@fader-bank-+-pad-held k1-k8@after-a-fader-bank-tap
+in S K
+given pad-loop
+turn K4 -40 over 700
+down FB
+wait 100
+down PAD1
+wait 100
+down KB
+wait 60
+dial K2 100
+up KB
+up PAD1
+up FB
+wait 300
+tap FB
+wait 100
+dial K6 50
+listen before 2000
+down GLOBE
+wait 400
+tap L12
+up GLOBE
+wait 300
+light FB off
+knob K4 is 0
+knob K4 is still
+tap UNDO
+wait 2500
+light PAD1 green
+light FB on
+listen back 2000
+back same as before
+
+case a-new-loop-after-clear-all-is-clean
+covers low-octave@globe k1-k8@fader-bank-+-pad-held
+in S
+given pad-loop
+down FB
+wait 100
+down PAD1
+wait 100
+down KB
+wait 60
+dial K2 100
+up KB
+up PAD1
+up FB
+wait 300
+down GLOBE
+wait 400
+tap L12
+up GLOBE
+wait 1000
+tap PAD1
+wait 440
+down U13
+wait 1950
+tap PAD1
+up U13
+wait 440
+listen clean 2000
+clean sound
+down FB
+wait 100
+down PAD1
+wait 100
+knob K2 is 0
+turn K2 1 over 60
+knob K2 is 1
+up PAD1
+up FB
+wait 300
+
+case erase-takes-what-was-done-to-the-loop
+covers pad k1-k8@fader-bank-+-pad-held <@tap
+in S K
+given pad-loop
+turn K4 -40 over 700
+down FB
+wait 100
+down PAD1
+wait 100
+down KB
+wait 60
+dial K2 100
+up KB
+up PAD1
+up FB
+wait 300
+wait 2000
+listen before 2000
+tap PAD1 1300
+wait 1000
+knob K4 is 0
+knob K4 is still
+tap UNDO
+wait 2500
+light PAD1 green
+listen back 2000
+back same as before

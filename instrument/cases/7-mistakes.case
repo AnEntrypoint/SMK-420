@@ -241,18 +241,14 @@ knob K1 named TAIL
 up FX
 knob K1 named REVERB
 
-case clear-all-needs-its-time-and-comes-back
+case clear-all-at-the-press-and-back
 covers low-octave@globe <@tap
 in S K
 given beat
 given bass
 down GLOBE
 wait 400
-tap L12 1200
-wait 300
-light PAD1 green
-wait 200
-tap L12 1800
+tap L12
 up GLOBE
 wait 300
 light PAD1 red-faint

@@ -215,22 +215,28 @@ drums lacks key U1
 drums onsets 4 every 500
 light PAD2 green
 
-case fader-bank-tap-gives-all-keys
-covers fader-bank@tap
+case drums-leave-the-low-keys
+covers low-octave@globe
 in S K
-light FB on
-wait 100
-tap FB
-wait 100
-light FB off
+listen drum 400
+during drum tap L1
+down GLOBE
+wait 400
+tap L4
+up GLOBE
+wait 200
 listen note 400
 during note tap L1 200
 note pitch any
-tap FB
+note differs from drum
+down GLOBE
+wait 400
+tap L4
+up GLOBE
 wait 300
-listen drum 400
-during drum tap L1
-drum differs from note
+listen again 400
+during again tap L1
+again differs from note
 
 case empty-pad-picks-nothing
 covers pad-or-drum-key@fader-bank

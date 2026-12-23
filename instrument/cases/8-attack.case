@@ -184,7 +184,7 @@ loop has drum L4
 loop onsets at 0 1000
 
 case nothing-picked-until-touched
-covers k1-k8@fader-bank:s f1-f4@fader-bank
+covers k1-k8@pad-held,-or-touched-under-fader-bank:s f1-f4@fader-bank
 in S
 given beat
 down FB
@@ -270,7 +270,7 @@ tap UNDO
 wait 40
 down GLOBE
 wait 400
-tap L12 1800
+tap L12
 up GLOBE
 wait 40
 tap UNDO
@@ -278,7 +278,7 @@ wait 2500
 jack starts 0
 down GLOBE
 wait 400
-tap L12 1800
+tap L12
 up GLOBE
 given beat
 wait 2500

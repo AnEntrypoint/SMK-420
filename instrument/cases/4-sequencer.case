@@ -91,22 +91,6 @@ wait 2000
 listen played 2000
 played onsets at 0 525 1000 1500
 
-case moves-length
-covers k8@seq
-in S
-given beat
-given bass
-down SEQ
-wait 400
-tap PAD2
-knob K8 named MOVES
-dial K8 "1 BAR"
-up SEQ
-turn K4 -30 over 1500
-turn K4 30 over 1500
-wait 5000
-knob K4 is moving
-
 case keep-what-was-just-played
 covers pad@seq
 in S K
@@ -256,9 +240,9 @@ given dry
 tap REP
 down L1
 listen both 2000
-during both at 250 tap U13 200
-both has key U13
-both onsets 4 every 500 of drum L1
+during both at 250 tap U1 200
+both has key U1
+both has drum L1
 up L1
 
 case repeat-at-a-fixed-rate
@@ -410,7 +394,7 @@ up L12
 wait 300
 light PAD1 green
 wait 200
-tap L12 1800
+tap L12
 up GLOBE
 wait 300
 light PAD1 red-faint
@@ -435,7 +419,7 @@ tap U13
 wait 100
 listen moved 2000
 moved lacks key U1
-moved onsets 4 every 500 of drum L1
+moved has note C2
 up L8
 screen lacks "LIVE"
 wait 500

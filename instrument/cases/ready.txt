@@ -42,7 +42,6 @@ stop-keeps-mutes
 stop-finishes-a-take
 rec-takes-the-next-empty-loop
 rec-with-all-full
-quick-turn-sets-long-turn-repeats
 fader-does-not-repeat
 sweep-of-a-running-bass
 drum-under-the-knobs
@@ -55,7 +54,6 @@ feedback-never-runs-away
 knob-bank-and-the-drop
 all-filter-does-not-come-back
 loop-levels-by-fader
-fader-bank-tap-gives-all-keys
 empty-pad-picks-nothing
 back-to-base
 next-sound-keeps-each-sound
@@ -72,7 +70,6 @@ longer-by-copying
 longer-with-room-and-back
 loop-speed-note-length-transpose
 quantise-and-swing-afterwards
-moves-length
 keep-what-was-just-played
 mute-on-the-bar
 overdub
@@ -92,7 +89,6 @@ synth-station-survives-a-lost-link
 para-held-from-dub-and-back
 ko-gets-only-the-clock
 ko-drums-with-the-left-hand
-ko-on-all-keys
 ko-visit
 ko-loop-plays-the-ko-again
 ko-stop-and-start
@@ -102,7 +98,6 @@ mc-take-from-the-smk-side
 mc-side-keys-and-drums
 mc-side-knobs-are-dub
 mc-globe-low-keys-are-its-own
-mc-tells-its-modes
 mc-throws-and-punch-ins-are-its-own
 mc-big-moves-from-both-sides
 mc-loop-level-without-cutting
@@ -123,7 +118,6 @@ pad-hits-do-not-move-the-faders
 knob-touched-by-a-sleeve
 wrong-side-visit-ends-notes
 two-holds-at-once
-clear-all-needs-its-time-and-comes-back
 everything-held-then-power
 latched-beat-and-a-throw
 pads-wait-when-the-mc-goes
@@ -139,14 +133,12 @@ nothing-picked-until-touched
 own-loops-are-named-in-an-mc-take
 erase-and-its-mute-are-one-step
 ko-starts-with-the-first-loop
-ko-starts-only-once
 ko-starts-again-after-play-by-the-next-loop
 an-mc-coming-or-going-never-starts-the-ko
 the-mc-s-first-loop-starts-the-ko
 joining-a-playing-mc-does-not-start-the-ko
 next-free-pad-is-shown
 no-free-pad-no-promise
-dark-buttons-at-power-on
 undo-light-warns-during-a-take
 beat-light-once-a-tempo-is-fixed
 erase-fades-under-the-finger
