@@ -265,7 +265,7 @@ static void full(void)
 {
     memset(chip, 0xFF, sizeof chip);
     power_on();
-    for (uint32_t n = 1; n < PLACES; n++) { in.now.level[0] = (uint8_t)n; open_store(); turn_to(K1, 2); EXPECT("next place", in.store.place == n); tap(OCTAVE_UP); wait(1100); }
+    for (uint32_t n = 1; n <= PLACE_LAST; n++) { in.now.level[0] = (uint8_t)n; open_store(); turn_to(K1, 2); EXPECT("next place", in.store.place == n); tap(OCTAVE_UP); wait(1100); }
     EXPECT("six places", kept() == PLACE_LAST);
     open_store();
     EXPECT("full: none is offered", in.store.state == STORE_OPEN && !in.store.place && !store_offers(&in));

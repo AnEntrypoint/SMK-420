@@ -72,7 +72,7 @@ int main(void)
             else if (what < 16) sends(voice_packet(8, c, chance(128), 0));
             else if (what < 18) sends(voice_packet(14, c, chance(128), chance(128)));
             else if (what < 19) sends(voice_packet(11, c, ALL_NOTES_OFF, 0));
-            else { uint32_t q = chance(3); if (chance(8) == 0) { way[q].up ^= 1; if (!way[q].up) { way[q].r = way[q].w; } } }
+            else { uint32_t q = chance(3); if (chance(8) == 0) { way[q].up ^= 1; if (!way[q].up) { way[q].r = way[q].w; pays(); } } }
             for (uint32_t q = 0; q < 3; q++) if (way[q].up && chance(4) == 0) reads(&way[q], chance(8));
             if (chance(3) == 0) pays();
         }

@@ -101,6 +101,7 @@ static void every_note_at_its_time_for_hours(void)
             l.cursor[pad].ready = 0;
         }
         loop_quiet(&l, NO_PAD, now);
+        l.by_hand = 0;
         heards = 0;
         uint32_t begin = now, length = round ? 200000 : 14400000;
         for (uint32_t at = now; at != begin + length;) { uint32_t s = 1 + any(6); if (s > begin + length - at) s = begin + length - at; loops_run(&l, at, at + s); at += s; }
@@ -285,6 +286,7 @@ static void the_last_hit_is_heard_once(void)
 {
     fresh();
     l.any_beat = 1;
+    l.top = now;
     EXPECT("records", loops_record(&l, 0, now, 0));
     loops_note(&l, DRUM_PART, 36, 100, now);
     run(100);

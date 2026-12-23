@@ -62,12 +62,12 @@ static int sector_good(const flash_t *f, uint32_t sector, sector_head_t *h)
 static void places_find(places_t *p, const flash_t *f)
 {
     sector_head_t head[PLACE_SECTORS];
-    uint8_t good = 0;
+    uint32_t good = 0;
     memset(p, 0, sizeof *p);
     p->last = PLACE_SECTORS - 1u;
     for (uint32_t s = 0; s < PLACE_SECTORS; s++) {
         if (!sector_good(f, s, &head[s])) continue;
-        good |= (uint8_t)(1u << s);
+        good |= 1u << s;
         if (head[s].serial > p->newest) { p->newest = head[s].serial; p->last = (uint8_t)s; }
     }
     for (uint32_t s = 0; s < PLACE_SECTORS; s++) {
