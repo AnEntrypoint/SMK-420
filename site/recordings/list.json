@@ -1,0 +1,53 @@
+{
+ "build": "8dfd575",
+ "pieces": [
+  {
+   "file": "demo-dub",
+   "title": "DUB",
+   "bpm": 75,
+   "length": "Six bars"
+  },
+  {
+   "file": "demo-techno",
+   "title": "TECHNO",
+   "bpm": 130,
+   "length": "Six bars"
+  },
+  {
+   "file": "demo-psytrance",
+   "title": "PSYTRANCE",
+   "bpm": 145,
+   "length": "Six bars"
+  },
+  {
+   "file": "demo-psydub",
+   "title": "PSYDUB",
+   "bpm": 100,
+   "length": "Six bars"
+  },
+  {
+   "file": "demo-broken",
+   "title": "BROKEN",
+   "bpm": 133,
+   "length": "Six bars"
+  },
+  {
+   "file": "demo-percussive",
+   "title": "PERCUSSIVE",
+   "bpm": 124,
+   "length": "Six bars"
+  },
+  {
+   "file": "techno",
+   "title": "TECHNO, longer",
+   "bpm": 135,
+   "length": "Sixteen bars"
+  },
+  {
+   "file": "psytrance",
+   "title": "PSYTRANCE, longer",
+   "bpm": 145,
+   "length": "Sixteen bars"
+  }
+ ]
+}

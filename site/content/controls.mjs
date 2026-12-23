@@ -16,7 +16,7 @@ export const JOB_SAYS = {
   FAR_LOWPASS: 'Low-pass of the MC-420.',
   FAR_PITCH: 'Pitch of the MC-420.',
   FAR_FORMANT: 'Formant of the MC-420.',
-  CLOUD: 'Grains of everything that plays, as a cloud over it.',
+  CLOUD: 'Grains of what plays, as a cloud over it. The bass stays out of it.',
   ROLL: 'Repeats the last notes, starting on the beat.',
   RATE: 'Speed of GATE and PUMP.',
   ALL_FILTER: 'One filter over everything. Back: low-pass. Forward: high-pass.',
@@ -83,7 +83,7 @@ export const JOB_SAYS = {
   SET: 'The place that LOAD takes.',
   OUTPUT: 'Level of the audio output.',
 };
-export const JOB_LATER = { SCATTER: 'Turning it does nothing on its own yet.' };
+export const JOB_LATER = { SCATTER: 'The scattering itself. Turning it only brings in CLOUD, if that is at zero.' };
 
 export const LOW_SAYS = {
   PATCH: { says: 'Empty place: a press stores the sound, the effects and which loops play. Full place: a short press brings it back, held for a second it is emptied. From switch-on, the first places hold {kits}. The places are kept over switch-off only as part of a stored set.', later: [10, 11] },

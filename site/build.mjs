@@ -15,12 +15,12 @@ await mkdir(out, { recursive: true });
 
 const audit = await read(root + 'ANALYSIS.md');
 const faults = [...audit.split('## Ways to fail')[0].matchAll(/^\| (A\d+) \|.*\|\s*([^|]*?)\s*\|$/gm)].map(m => ({ id: m[1], state: m[2] }));
-const load = audit.match(/([0-9a-f]{7}) in `smk37 load`: usual playing (\d+) us at most, everything with 12 drums (\d+) us \((\d+) %\), none missed in ([\d,]+) blocks/);
+const load = [...audit.matchAll(/([0-9a-f]{7}) in `smk37 load`[^:|]*: usual (\d+) and (\d+) us; 12 drums (\d+) and (\d+);[^|]*?from a change of kit on (\d+) and (\d+) \((\d+) %\)/g)].pop();
 if (!load) console.log('WANTED the load of the current build in ANALYSIS.md, in the words build.mjs looks for');
 const kinds = faults.map(f => stateOf(f.state)), count = k => kinds.filter(x => x === k).length;
 const analysis = {
   signed: /^Signed: [0-9a-f]{64}$/m.test(audit), faults, count: faults.length - count('was no fault'), closed: count('closed'), changed: count('changed, not yet shown to work'), open: count('open') + count('not closed'),
-  load: !!load, ...(load && { at: load[1], usualUs: +load[2], heavyUs: +load[3], usual: Math.round(+load[2] / 7.25), heavy: +load[4], blocks: load[5] + ' blocks' }),
+  load: load && { at: load[1], usual: [+load[2], +load[3]], drums: [+load[4], +load[5]], kit: [+load[6], +load[7]] }, heavy: load && +load[8], at: load?.[1],
 };
 
 const valueOf = j => {
@@ -41,12 +41,13 @@ const PAGE_NAME = { 2: 'FADER BANK', 3: 'PATCH', 4: 'PARA', 5: 'FX', 9: 'SCALE',
 const lowOf = p => { const name = PAGE_NAME[p], later = LOW_SAYS[name].later ?? []; return lowNames[name].map((n, i) => later.includes(i) ? `<i>${esc(n.toLowerCase())}</i>` : esc(name === 'SCALE' ? n : n.toLowerCase())); };
 
 const row = ({ how, says, setup, state }) => `<div class="row${setup ? ' only-' + setup : ''}"><dt>${esc(how)}</dt><dd>${state === 'later' || setup === 'mc' ? '<strong class="mark">Not there yet.</strong> ' : ''}${fill(says)}</dd></div>`;
-const jobRow = (i, id, side) => {
+const holds = JSON.parse(await read(live + '/holds.json')), HOLD_OF = ['', 0, 1, 12, 13, 14, 15, 6, 7, 8, 9, 10];
+const jobRow = (i, id, side, page = 0) => {
   const j = facts.jobs[id];
-  const start = /^(FAR_|SOUND$|SET$|TEMPO$)/.test(j.id) || /FILTER$/.test(j.id) || j.base === '0' ? '' : j.base;
-  return `<div class="row${side === undefined ? '' : side ? ' only-mc' : ' not-mc'}"><dt>${KNOB(i)}: ${esc(j.name)}</dt><dd>${side ? '<strong class="mark">Not there yet.</strong> ' : ''}${say(j.id)}${JOB_LATER[j.id] ? ` <strong class="mark">Not there yet.</strong> ${JOB_LATER[j.id]}` : ''} <span>${esc(valueOf(j))}${start && start !== j.least ? '. Starts at ' + esc(start) : ''}.</span></dd></div>`;
+  const shown = side ? '' : holds[HOLD_OF[page]]?.dials[i][1] ?? '', start = !shown || shown === '0' || /^(FAR_|SOUND$|SET$|TEMPO$)/.test(j.id) || /FILTER$/.test(j.id) ? '' : /\ds$/.test(j.most) && /^[\d.]+$/.test(shown) ? shown + ' ms' : shown;
+  return `<div class="row${side === undefined ? '' : side ? ' only-mc' : ' not-mc'}"><dt>${KNOB(i)}: ${esc(j.name)}</dt><dd>${side ? '<strong class="mark">Not there yet.</strong> ' : ''}${say(j.id)}${JOB_LATER[j.id] ? ` <strong class="mark">Not there yet.</strong> ${JOB_LATER[j.id]}` : ''} <span>${esc(valueOf(j))}${start ? '. At switch-on: ' + esc(start) : ''}${start.endsWith('.') ? '' : '.'}</span></dd></div>`;
 };
-const knobRows = page => facts.pages[page].map[0].map((id, i) => { const far = facts.pages[page].map[1][i]; return (id ? jobRow(i, id, far && far !== id ? 0 : undefined) : '') + (far && far !== id ? jobRow(i, far, 1) : ''); }).join('');
+const knobRows = page => facts.pages[page].map[0].map((id, i) => { const far = facts.pages[page].map[1][i]; return (id ? jobRow(i, id, far && far !== id ? 0 : undefined, page) : '') + (far && far !== id ? jobRow(i, far, 1, page) : ''); }).join('');
 
 const parts = {};
 for (const c of CONTROLS) {
@@ -89,9 +90,10 @@ console.log('rescue page', rescueSum, approved.rescue === rescueSum ? 'approved'
 const changes = git('log', '-12', '--format=%h%x09%cs%x09%s', '--', 'instrument/controls', 'instrument/sound', 'instrument/screen', 'firmware').split('\n').map(l => { const [h, d, text] = l.split('\t'); return { id: h, date: d, text: text.replace(/ ?\[skip ci\]/, '') }; });
 
 const brief = Object.fromEntries(facts.jobs.filter(j => j.brief && j.name.length > 6 && j.brief !== j.name).map(j => [j.name, j.brief]));
-const start = JSON.parse(await read(live + '/holds.json'))[''];
+const start = holds[''], tapes = JSON.parse(await read(here + 'recordings/list.json'));
+for (const p of tapes.pieces) await cp(here + 'recordings/' + p.file + '.mp3', out + '/' + p.file + '.mp3');
 for (const f of (await readdir(live)).filter(f => /^hold(s\.json|-\d+\.png)$/.test(f))) await cp(live + '/' + f, out + '/' + f);
-const context = { brief, start, facts, demos: DEMOS, esc, repo, commit, date, analysis, changes, partsHtml, rescueApproved: approved.rescue === rescueSum, rescueRepo: approved.repo, kb: f => sizes[f] };
+const context = { brief, start, tapes, facts, demos: DEMOS, esc, repo, commit, date, analysis, changes, partsHtml, rescueApproved: approved.rescue === rescueSum, rescueRepo: approved.repo, kb: f => sizes[f] };
 const all = pages(context), nav = all.filter(p => p.nav);
 const shell = (p, body, print = false) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(p.title)}</title><meta name="description" content="${esc(p.description)}"><meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff"><meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d0e11"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">${print ? '<link rel="stylesheet" href="sheet.css">' : `<link rel="stylesheet" href="style.css"><link rel="preload" href="inter-tight.woff2" as="font" type="font/woff2" crossorigin>`}<link rel="icon" href="icon.svg" type="image/svg+xml"></head>
@@ -124,6 +126,6 @@ facts.sounds.flat().forEach((n, i) => index.push([n, ['BASS', 'LEAD', 'STAB', 'P
 await writeFile(out + '/search.json', JSON.stringify(index));
 await writeFile(out + '/parts.json', JSON.stringify(Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, v.replace(/ id="[^"]*"/g, '')]))));
 await writeFile(out + '/demos.json', JSON.stringify(DEMOS.map(({ id, says, events, before }) => ({ id, says, events, before }))));
-const kept = (await readdir(out)).filter(f => f !== 'sw.js' && f !== '404.html' && f !== 'index.html');
+const kept = (await readdir(out)).filter(f => f !== 'sw.js' && !f.endsWith('.mp3') && f !== '404.html' && f !== 'index.html');
 await writeFile(out + '/sw.js', (await read(here + 'look/sw.js')).replace('%BUILD%', id + '-' + commit.slice(0, 7)).replace('%FILES%', JSON.stringify(['./', ...kept])));
 console.log(all.length + 2, 'pages,', kept.length + 1, 'files for offline');

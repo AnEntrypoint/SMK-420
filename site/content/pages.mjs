@@ -75,6 +75,7 @@ ${dock('Touch a control on the panel, or read on.')}
 <h2>Rules that hold everywhere</h2>
 <ul class="text"><li>A tap is shorter than ${facts.tapMs / 1000} seconds. A tap switches; a hold lasts as long as your finger.</li>
 <li>Hold a button and the knobs change their work. Let go, and they are back.</li>
+<li>"At switch-on" gives the value with the first sound, ${facts.sounds[0][0]}. Other sounds start with other values.</li>
 <li>Knobs move from the value they have. Nothing jumps. Turn fast for more.</li>
 <li>While a loop plays, the movement of most knobs repeats with it. Turn the knob again to replace it. Movements made with KNOB BANK do not repeat.</li>
 <li>Held a pad or a button by mistake? &lt; takes back the last ${facts.undo} changes of the loops.</li></ul>
@@ -89,14 +90,15 @@ body: `<h1>Sound</h1>
 ${facts.kits.map((kit, n) => `<tr><th scope="row">${kit}</th>${facts.sounds.map((list, s) => `<td><button type="button" class="go quiet" data-hear="sound ${s} ${n}">${esc(list[n])}</button></td>`).join('')}<td><button type="button" class="go quiet" data-hear="kit ${n}" aria-label="Kit ${kit}">${kit}</button></td></tr>`).join('')}
 </tbody></table></div>
 <p class="text">Notes at once: BASS ${facts.notesOf[0]}, LEAD ${facts.notesOf[1]}, STAB ${facts.notesOf[2]}, PAD ${facts.notesOf[3]}. Hold PATCH and turn K2 to choose; K1 takes a sound from another family, K8 the kit.</p>
+<h2 id="recordings">Recordings</h2>
+<p class="text">Played by the whole firmware in an emulator, version <a href="${repo}/commit/${c.tapes.build}">${c.tapes.build}</a>. The notes came over USB from a computer; they are not loops made on the keyboard. The sound is still being worked on, and nobody has judged these by ear yet.</p>
+<ul class="pieces">${c.tapes.pieces.map(t => `<li><div><b>${t.title}</b><span>${t.bpm} BPM, ${t.length.toLowerCase()}</span></div><audio controls preload="none" src="${t.file}.mp3" aria-label="${t.title}"></audio></li>`).join('')}</ul>
 <h2 id="drums">Twelve drums on the lowest keys</h2>
 <p class="text">From low C: ${facts.drums.map(d => d.toLowerCase()).join(', ')}.</p>
 <h2 id="moves">In a loop</h2>
-<ul class="tasks"><li><a href="play.html#dub"><b>A dub loop, built step by step</b></a></li><li><a href="play.html#first"><b>A first loop</b></a></li><li><a href="play.html#drop"><b>A drop</b></a></li></ul>
-<h2 id="recordings">Recordings</h2>
-<p class="text later">Whole pieces played by the firmware in the emulator are being made again, because the last ones used the wrong sounds.</p>` },
+<ul class="tasks"><li><a href="play.html#dub"><b>A dub loop, built step by step</b></a></li><li><a href="play.html#first"><b>A first loop</b></a></li><li><a href="play.html#drop"><b>A drop</b></a></li></ul>` },
 
-{ path: 'rescue.html', nav: 'Backup, V016', title: 'Back up and go back to V016', description: 'Backup, the way back to V016 and what not to do, for the SMK-37 Elite.',
+{ path: 'rescue.html', nav: 'Backup, V016', title: 'Backup and V016', description: 'Backup, V016 and what not to do, for the SMK-37 Elite.',
 body: rescueApproved ? `<div class="text">${rescue({ repo: c.rescueRepo })}</div>` : `<div class="text"><h1>Back up and go back to V016</h1>
 <p>This page is being checked by the person who audits the firmware. A wrong word here could cost a keyboard its factory calibration, so it appears when the check is done.</p>
 <p>There is nothing of ours to install yet, so there is nothing of ours to go back from.</p>
@@ -136,10 +138,10 @@ body: `<h1>What works and what does not</h1>
 <p class="text">Each of these was played on the firmware's own code just before this page was published, and ended as told.</p>
 <ul class="text">${demos.map(d => `<li>${esc(d.title)}</li>`).join('')}</ul>
 ${analysis.load ? `<h2 id="load">Time to compute the sound</h2>
-<p class="text">Measured in the emulator, not on a keyboard, with version <a href="${repo}/commit/${analysis.at}">${analysis.at}</a>. The sound is made in blocks of 725 millionths of a second.</p>
-<table class="stack"><thead><tr><th>What plays</th><th>Longest block</th><th>Part of the time</th></tr></thead><tbody>
-<tr><th scope="row">Usual playing</th><td>${analysis.usualUs} µs</td><td>${analysis.usual} %</td></tr><tr><th scope="row">Everything at once, with 12 drums</th><td>${analysis.heavyUs} µs</td><td>${analysis.heavy} %</td></tr></tbody></table>
-<p class="text">No block was missed in ${analysis.blocks}. The aim: the longest block of the heaviest set takes 30 to 50 % of its time, on both processors. Time from key to sound: not measured yet.</p>` : ''}
+<p class="text">Measured in the emulator, not on a keyboard, with version <a href="${repo}/commit/${analysis.at}">${analysis.at}</a>, by the one who writes the sound code. The sound is made in blocks of 725 millionths of a second (µs), by two processors.</p>
+<table class="stack"><thead><tr><th>What plays</th><th>Longest block</th><th>Part of the time</th><th>Second processor</th></tr></thead><tbody>
+${[['Usual playing', analysis.load.usual], ['Everything at once, with 12 drums', analysis.load.drums], ['The same, from a change of kit on', analysis.load.kit]].map(([n, [a, b]]) => `<tr><th scope="row">${n}</th><td>${a} µs</td><td>${Math.round(a / 7.25)} %</td><td>${b} µs, ${Math.round(b / 7.25)} %</td></tr>`).join('')}</tbody></table>
+<p class="text">No block was missed. The aim: the longest block of the heaviest set takes 30 to 50 % of its time, on both processors. Time from key to sound: not measured yet.</p>` : ''}
 <h2 id="not-yet">Not there yet</h2>
 <ul class="text"><li>GLOBE with the low keys F#, G, G# and A#: resample, live input, input 1, input 2.</li><li>PATCH with low A# and B: your own drums and phrases.</li><li>SCATTER, K6 with KNOB BANK, on its own.</li><li>The pedal.</li><li>Playing together with an MC-420. The link has not come up in the emulator yet.</li><li>Storing is new. It works in this build, and faults A27 to A29 below are about it.</li><li>A keyboard that runs it.</li></ul>
 <h2 id="faults">Faults our audit found</h2>

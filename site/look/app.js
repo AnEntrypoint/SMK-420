@@ -39,7 +39,12 @@ function paint({ dots, lights, dials, keys, lines, values, loops, did, ended }) 
     for (let i = 0; i < from.length; i++) { const c = from[i]; to[4 * i] = (c >> 11) * 255 / 31; to[4 * i + 1] = (c >> 5 & 63) * 255 / 63; to[4 * i + 2] = (c & 31) * 255 / 31; to[4 * i + 3] = 255; }
     glass.pen.putImageData(image, 0, 0);
   }
-  if (loops) $$('.p').forEach((pad, i) => { if ((pad.dataset.loop || '') === LOOP[loops[i]]) return; pad.dataset.loop = LOOP[loops[i]]; pad.setAttribute('aria-label', `Pad ${i + 1}, ${LOOP[loops[i]] || 'empty'}`); });
+  if (loops) $$('.p').forEach((pad, i) => {
+    const next = !loops[i] && lights[3 * i] > 1 && !lights[3 * i + 1] && !lights[3 * i + 2], word = next ? 'next' : LOOP[loops[i]];
+    if ((pad.dataset.loop || '') === word) return;
+    pad.dataset.loop = word;
+    pad.setAttribute('aria-label', `Pad ${i + 1}, ${next ? 'empty, SEQ REC takes it next' : word || 'empty'}`);
+  });
   if (lights) $$('.p').forEach((pad, i) => {
     const rgb = [0, 1, 2].map(c => lights[3 * i + c]), most = Math.max(...rgb), lit = most > 1;
     pad.classList.toggle('lit', lit && most > 14);

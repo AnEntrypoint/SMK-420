@@ -8,7 +8,7 @@ self.addEventListener('activate', event => event.waitUntil((async () => {
 })()));
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
-  if (event.request.method !== 'GET' || url.origin !== location.origin) return;
+  if (event.request.method !== 'GET' || url.origin !== location.origin || url.pathname.endsWith('.mp3')) return;
   event.respondWith(caches.open(NAME).then(async cache => {
     const kept = await cache.match(event.request, { ignoreSearch: true });
     if (kept) return kept;
