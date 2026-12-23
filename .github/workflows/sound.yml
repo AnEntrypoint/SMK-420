@@ -43,14 +43,14 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-        with: {sparse-checkout: instrument}
-      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with: {sparse-checkout: "instrument/sound\ntools"}
+      - id: maker
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
-          path: |
-            ~/.jieli
-            ~/ac79-sdk
-          key: jieli-${{ hashFiles('instrument/ci/maker.sh') }}
-          fail-on-cache-miss: true
+          path: ~/.jieli
+          key: toolchain-${{ hashFiles('tools/get_toolchain.sh') }}
+      - if: steps.maker.outputs.cache-hit != 'true'
+        run: sh tools/get_toolchain.sh "$HOME/.jieli"
       - run: |
           tools=~/.jieli/toolchain
           for level in -Os -O2; do

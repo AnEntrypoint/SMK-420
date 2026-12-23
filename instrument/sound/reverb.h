@@ -48,6 +48,13 @@ static inline int16_t snd_word(float x)
     return (int16_t)(int32_t)(x < 0.0f ? x - 0.5f : x + 0.5f);
 }
 
+static inline float snd_line_at(const int16_t *line, uint32_t length, uint32_t at, float back, float sway)
+{
+    uint32_t bend = (uint32_t)sway, whole = (uint32_t)back + bend;
+    uint32_t first = at >= whole ? at - whole : at + length - whole, second = first ? first - 1u : length - 1u;
+    return (float)line[first] + ((float)line[second] - (float)line[first]) * (sway - (float)bend);
+}
+
 static void snd_reverb_step(snd_reverb_t *r, float in, float wide)
 {
     int16_t *spreader = r->memory;
@@ -67,16 +74,9 @@ static void snd_reverb_step(snd_reverb_t *r, float in, float wide)
     int16_t *line = spreader;
     for (uint32_t i = 0; i < SND_LINES; i++) {
         uint32_t length = SND_LINE[i], at = r->at[i];
-        float back = (float)(length - 8u) * r->size;
         float sway = i < 4u && r->sway > 0.0f ? r->sway * (1.0f + snd_sine(r->drift + i * 0x40000000u)) : 0.0f;
-        uint32_t whole = (uint32_t)back + (uint32_t)sway;
-        float part = sway - (float)(uint32_t)sway;
-        uint32_t first = at >= whole ? at - whole : at + length - whole, second = first ? first - 1u : length - 1u;
-        float heard = (float)line[first] + ((float)line[second] - (float)line[first]) * part;
-        if (r->across < 1.0f) {
-            uint32_t old = (uint32_t)((float)(length - 8u) * r->size_was), third = at >= old ? at - old : at + length - old;
-            heard = snd_mix((float)line[third], heard, r->across);
-        }
+        float room = (float)(length - 8u), heard = snd_line_at(line, length, at, room * r->size, sway);
+        if (r->across < 1.0f) heard = snd_mix(snd_line_at(line, length, at, room * r->size_was, sway), heard, r->across);
         heard *= 1.0f / 16384.0f;
         r->low[i] += r->damp[i] * (heard - r->low[i]);
         r->feed[i] += r->feed_up[i];
