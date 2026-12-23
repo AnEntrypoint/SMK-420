@@ -90,7 +90,7 @@ static void strips(void)
     if (scr_strip_loop(&bass, &loops, 1, 5760) != 180 || bass.count != 10) { printf("the strip of loop 2 is wrong: %d marks\n", bass.count); failures++; }
     uint8_t part[SCR_PARTS_MOST];
     scr_outline_loop(part, &loops, 0);
-    if (!part[0] || !part[8] || part[1] || scr_level(part, 0, 256, 127) < 3 || scr_level(part, 0, 256, 0) || scr_level(part, 0, 256, 30) != 2 || scr_quieter(127) || scr_quieter(64) < 5) { printf("the outline of loop 1 is wrong\n"); failures++; }
+    if (!part[0] || !part[8] || part[1] || scr_level(part, 0, 256, 127) < 3 || scr_level(part, 0, 256, 0) || scr_level(part, 0, 256, 30) != 3 || scr_level(part, 0, 256, 4) != 1 || scr_quieter(127) || scr_quieter(64) < 5) { printf("the outline of loop 1 is wrong\n"); failures++; }
     uint16_t before = bass.revision;
     scr_strip_loop(&bass, &loops, 1, 6000);
     if (bass.revision != before) { printf("a strip changes without a reason\n"); failures++; }
@@ -197,7 +197,7 @@ static void stir(screen_view_t *v)
     v->strip_at = (uint8_t)(v->beat * 2u % 240u);
     switch (dice(20)) {
     case 0: v->held = (uint8_t)dice(2); v->page = (uint8_t)(v->held ? 1 + dice(PAGE_COUNT - 1) : dice(4) ? PAGE_FIXED : PAGE_PARA); break;
-    case 1: v->touched = (uint8_t)(dice(3) ? dice(24) : SCR_NOBODY); if (v->touched != SCR_NOBODY && v->touched >= SCR_LOW_KEY && (!v->held || !SCR_PAGE[v->page].low[0])) v->touched = SCR_NOBODY; break;
+    case 1: v->touched = (uint8_t)(dice(3) ? dice(24) : SCR_NOBODY); if (v->touched != SCR_NOBODY && v->touched >= SCR_LOW_KEY && (!v->held || !SCR_PAGE[v->page].low[0][0])) v->touched = SCR_NOBODY; break;
     case 2: v->notice = SAID[dice(4)]; v->notice_value = dice(2) ? "LOOP 2" : 0; v->notice_small = "BASS"; break;
     case 3: v->store = (uint8_t)(dice(3) ? 0 : dice(8)); v->store_where = "3 EMPTY"; v->store_what = "WHOLE SET"; v->store_now[dice(3)] = SOUND[dice(4)]; v->store_there[dice(3)] = SOUND[dice(4)]; break;
     case 4: v->erases = (uint8_t)(dice(3) ? SCR_NOBODY : dice(17)); v->progress = (uint8_t)dice(101); break;
@@ -217,7 +217,7 @@ static void stir(screen_view_t *v)
     case 17: v->base[dice(12)] = (int32_t)dice(16384); break;
     default: v->value[dice(12)] = (int32_t)dice(16384); break;
     }
-    if (v->touched != SCR_NOBODY && v->touched >= SCR_LOW_KEY && (!v->held || !SCR_PAGE[v->page].low[0])) v->touched = SCR_NOBODY;
+    if (v->touched != SCR_NOBODY && v->touched >= SCR_LOW_KEY && (!v->held || !SCR_PAGE[v->page].low[0][0])) v->touched = SCR_NOBODY;
 }
 
 static void same_as_drawn_afresh(void)
@@ -250,18 +250,18 @@ static void names_fit(void)
         for (uint32_t i = 0; i < 8; i++) {
             scr_describe_label(&v, i, &c);
             if (!c.text[0]) { printf("page %d knob %d has no name\n", v.page, i + 1); failures++; }
-            if (scr_wide_of(&SCR_FACES[SCR_FACE_TEXT], c.text) > c.w || c.inset + c.key > c.w) { printf("page %d knob %d: %s is %d wide, room %d\n", v.page, i + 1, c.text, scr_wide_of(&SCR_FACES[SCR_FACE_TEXT], c.text), c.w); failures++; }
+            if (scr_wide_of(SCR_FACE_TEXT, c.text) > c.w || c.inset + c.key > c.w) { printf("page %d knob %d: %s is %d wide, room %d\n", v.page, i + 1, c.text, scr_wide_of(SCR_FACE_TEXT, c.text), c.w); failures++; }
         }
         for (uint32_t i = 0; i < 12; i++) for (int32_t at = 0; at <= VALUE_TOP; at += 1489) {
             v.touched = (uint8_t)i;
             v.value[i] = at;
             scr_describe_focus(&v, &c, &value);
-            if (scr_wide_of(&SCR_FACES[SCR_FACE_LABEL], c.text) > c.w || scr_wide_of(&SCR_FACES[SCR_FACE_TEXT], value.text) > value.w) { printf("%s %s does not fit\n", c.text, value.text); failures++; }
+            if (scr_wide_of(SCR_FACE_LABEL, c.text) > c.w || scr_wide_of(SCR_FACE_TEXT, value.text) > value.w) { printf("%s %s does not fit\n", c.text, value.text); failures++; }
         }
         v.touched = SCR_NOBODY;
-        for (uint32_t i = 0; i < 12 && SCR_PAGE[v.page].low[0]; i++) {
+        for (uint32_t i = 0; i < 12 && SCR_PAGE[v.page].low[0][0]; i++) {
             scr_describe_choice(&v, i, &c);
-            if (scr_wide_of(&SCR_FACES[SCR_FACE_LABEL], c.text) > c.w - 1) { printf("page %d key %d: %s does not fit\n", v.page, i + 1, c.text); failures++; }
+            if (scr_wide_of(SCR_FACE_LABEL, c.text) > c.w - 1) { printf("page %d key %d: %s does not fit\n", v.page, i + 1, c.text); failures++; }
         }
     }
 }

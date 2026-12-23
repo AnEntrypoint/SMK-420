@@ -10,7 +10,7 @@ enum {
 };
 enum { SCR_CUTOFF = J_COUNT, SCR_FILTER_TYPE, SCR_JOBS };
 
-typedef struct { const char *brief; uint8_t shows; } scr_job_t;
+typedef struct { char brief[8]; uint8_t shows; } scr_job_t;
 
 static const scr_job_t SCR_JOB[SCR_JOBS] = {
     [J_REVERB] = {"VERB", SCR_PERCENT}, [J_DELAY] = {"DELAY", SCR_PERCENT}, [J_TIME] = {"TIME", SCR_GIVEN}, [J_FILTER] = {"FILTER", SCR_FILTER},
@@ -40,18 +40,18 @@ static const scr_job_t SCR_JOB[SCR_JOBS] = {
 
 static const uint8_t SCR_STATION[CONTROL_KNOBS] = {J_REVERB, J_DELAY, J_TIME, SCR_CUTOFF, J_RESONANCE, J_DRIVE, J_PITCH, J_SHAPE};
 
-typedef struct { const char *title, *low[12]; } scr_page_t;
+typedef struct { char title[9], low[12][4]; } scr_page_t;
 static const scr_page_t SCR_PAGE[PAGE_COUNT] = {
-    [PAGE_FIXED] = {"", {0}},
-    [PAGE_BIG] = {"MIX", {0}},
+    [PAGE_FIXED] = {"", {""}},
+    [PAGE_BIG] = {"MIX", {""}},
     [PAGE_LOOPS] = {"LEVELS", {"KIK", "RIM", "SNR", "CLP", "KK2", "LOW", "HAT", "HI", "SHK", "TOM", "OPN", "RID"}},
     [PAGE_PATCH] = {"SOUND", {"A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9", "A10", "DRM", "SMP"}},
     [PAGE_PARA] = {"INSIDE", {"FLT", "SIN", "SHP", "SAW", "PIT", "LVL", "UP", "PAN", "SQR", "BIT", "RND", "WID"}},
     [PAGE_FX] = {"FX", {"REV", "1/1", "DLY", "1/2", "FRZ", "LOW", "1/4", "SWP", "1/8", "GTE", "/16", "STP"}},
-    [PAGE_SEQ] = {"SMK LOOP", {0}},
-    [PAGE_ARP] = {"ARP", {0}},
-    [PAGE_REPEAT] = {"REPEAT", {0}},
+    [PAGE_SEQ] = {"SMK LOOP", {""}},
+    [PAGE_ARP] = {"ARP", {""}},
+    [PAGE_REPEAT] = {"REPEAT", {""}},
     [PAGE_SCALE] = {"SCALE", {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"}},
-    [PAGE_CHORD] = {"CHORD", {"MIN", "MAJ", "m7", "M7", "m9", "S2", "S4", "DIM", "5", "8", "4", "DUB"}},
-    [PAGE_GLOBE] = {"TEMPO", {"TOP", "QNT", "CUT", "GTE", "x/2", "x2", "RSP", "LIV", "IN1", "LOD", "IN2", "CLR"}},
+    [PAGE_CHORD] = {"CHORD", {"MIN", "MAJ", "MI7", "MA7", "MI9", "S2", "S4", "DIM", "5", "8", "4", "DUB"}},
+    [PAGE_GLOBE] = {"TEMPO", {"TOP", "QNT", "CUT", "GTE", "HLF", "DBL", "RSP", "LIV", "IN1", "LOD", "IN2", "CLR"}},
 };

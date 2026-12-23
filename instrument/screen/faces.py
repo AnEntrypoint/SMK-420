@@ -4,8 +4,8 @@ import sys
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
-FACES = [("LABEL", 14, 660, 32, 126), ("TEXT", 18, 650, 32, 95), ("VALUE", 28, 660, 32, 95), ("HERO", 40, 660, 32, 90), ("GIANT", 54, 700, 46, 57)]
-SKIPPED = {"HERO": set('!"$&\'(),;=?@*'), "GIANT": set("/")}
+FACES = [("SMALL", 14, 660, 32, 90), ("PLAIN", 18, 650, 32, 90), ("DIGITS", 27, 700, 46, 57)]
+SKIPPED = set("!\"$'()*,;?@")
 
 
 def face(path, name, size, weight, first, last):
@@ -17,7 +17,7 @@ def face(path, name, size, weight, first, last):
         letter = chr(code)
         advance = round(font.getlength(letter) * 16)
         left, up, right, down = font.getbbox(letter, anchor="ls")
-        if right <= left or down <= up or letter in SKIPPED.get(name, ()):
+        if right <= left or down <= up or (name == "DIGITS" and letter == "/") or letter in SKIPPED:
             glyphs.append((len(data), advance if letter == " " else 0, 0, 0, 0, 0))
             continue
         picture = Image.new("L", (right - left, down - up), 0)
@@ -52,7 +52,7 @@ def main():
         out += lines
         rows.append(row)
         total += size
-    out += ["static const scr_face_t SCR_FACES[5] = {", *rows, "};", ""]
+    out += ["static const scr_face_t SCR_FACES[3] = {", *rows, "};", ""]
     target.write_text("\n".join(out))
     print(total, "bytes of flash")
 

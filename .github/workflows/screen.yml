@@ -50,6 +50,7 @@ jobs:
           for level in -Os -O2; do
               "$tools/pi32v2/bin/clang" -target pi32v2 -mcpu=r3 -mfprev1 $level -ffunction-sections -fdata-sections -fno-builtin -Wall -Wno-unused-function -I"$RUNNER_TEMP/headers" -c instrument/screen/target.c -o "$RUNNER_TEMP/target.o"
               "$tools/common/bin/objdump" -h "$RUNNER_TEMP/target.o" | awk -v level=$level '$2 ~ /^\.text/ {code += strtonum("0x" $3)} $2 ~ /^\.rodata/ {tables += strtonum("0x" $3)} $2 ~ /^\.(data|bss)/ {changing += strtonum("0x" $3)} END {print "size target " level ": " code " code, " tables " tables, " changing + 0 " changing bytes"}' | tee -a "$RUNNER_TEMP/target.txt"
+              "$tools/common/bin/objdump" -h "$RUNNER_TEMP/target.o" | awk '$2 ~ /^\.(text|rodata)/ {print "size " strtonum("0x" $3) " " $2}' | sort -k2 -rn | head -24 | tee -a "$RUNNER_TEMP/target.txt"
           done
           "$tools/common/bin/objdump" -t "$RUNNER_TEMP/target.o" | awk '/\*UND\*/ {print "size needs " $NF}' | tee -a "$RUNNER_TEMP/target.txt"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

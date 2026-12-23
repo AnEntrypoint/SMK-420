@@ -54,54 +54,40 @@ static void scr_rounded(const scr_canvas_t *to, int32_t left, int32_t top, int32
     }
 }
 
-static const scr_face_t *scr_fitting(uint32_t face, const char *text, int32_t room)
-{
-    while (face && scr_wide_of(&SCR_FACES[face], text) > room) face--;
-    return &SCR_FACES[face];
-}
-
-static void scr_write_text(const scr_canvas_t *to, const scr_cell_t *c, const char *text, uint32_t face, uint32_t align, int32_t middle, int32_t inset, uint16_t ink)
-{
-    static const uint8_t COVER[4] = {0, 13, 23, 32};
-    const scr_face_t *f = scr_fitting(face, text, c->w - 2 * inset);
-    int32_t wide = scr_wide_of(f, text), foot = middle + f->capital / 2;
-    int32_t pen = (align == 0 ? inset : align == 1 ? (c->key ? c->inset + (c->key - wide) / 2 : (c->w - wide) / 2) : c->w - inset - wide) * 16 + 8;
-    for (; *text; text++) {
-        uint8_t code = (uint8_t)*text;
-        if (code >= 'a' && code > f->last) code -= 32;
-        if (code < f->first || code > f->last) continue;
-        const scr_glyph_t *g = &f->glyphs[code - f->first];
-        const uint8_t *dots = f->dots + g->from;
-        for (uint32_t i = 0; i < (uint32_t)g->w * g->h; i++) {
-            int32_t x = (pen >> 4) + g->left + (int32_t)(i % g->w);
-            scr_dot(to, x, foot + g->up + (int32_t)(i / g->w), ink, COVER[dots[i >> 2] >> (i & 3u) * 2u & 3u]);
-        }
-        pen += g->advance;
-    }
-}
-
-static uint32_t scr_glyph_dot(const scr_face_t *f, const scr_glyph_t *g, int32_t x, int32_t y)
+static uint32_t scr_glyph_dot(const uint8_t *dots, const scr_glyph_t *g, int32_t x, int32_t y)
 {
     if (x < 0 || y < 0 || x >= g->w || y >= g->h) return 0;
     uint32_t i = (uint32_t)(y * g->w + x);
-    return f->dots[g->from + (i >> 2)] >> (i & 3u) * 2u & 3u;
+    return dots[i >> 2] >> (i & 3u) * 2u & 3u;
 }
 
-static void scr_write_doubled(const scr_canvas_t *to, const scr_cell_t *c, int32_t middle)
+static uint32_t scr_cover(const uint8_t *dots, const scr_glyph_t *g, int32_t x, int32_t y, int32_t times)
 {
-    const scr_face_t *f = &SCR_FACES[SCR_FACE_GIANT];
-    int32_t foot = middle + f->capital, pen = (c->w - 2 * scr_wide_of(f, c->text)) / 2;
-    for (const char *text = c->text; *text; text++) {
-        if (*text < f->first || *text > f->last) continue;
-        const scr_glyph_t *g = &f->glyphs[*text - f->first];
-        for (int32_t y = -1; y <= 2 * g->h; y++) for (int32_t x = -1; x <= 2 * g->w; x++) {
-            int32_t left = (x - 1) >> 1, up = (y - 1) >> 1, over = x & 1 ? 1 : 3, under = y & 1 ? 1 : 3;
-            int32_t sum = (int32_t)(scr_glyph_dot(f, g, left, up) * (uint32_t)((4 - over) * (4 - under)) + scr_glyph_dot(f, g, left + 1, up) * (uint32_t)(over * (4 - under))
-                + scr_glyph_dot(f, g, left, up + 1) * (uint32_t)((4 - over) * under) + scr_glyph_dot(f, g, left + 1, up + 1) * (uint32_t)(over * under));
-            int32_t cover = (sum - 12) * 4 / 3;
-            scr_dot(to, pen + 2 * g->left + x, foot + 2 * g->up + y, c->ink, cover < 0 ? 0u : cover > 32 ? 32u : (uint32_t)cover);
-        }
-        pen += g->advance >> 3;
+    static const uint8_t COVER[4] = {0, 13, 23, 32};
+    if (times == 1) return COVER[scr_glyph_dot(dots, g, x, y)];
+    int32_t part = 2 * times, from_x = 2 * x + 1 - times + part, from_y = 2 * y + 1 - times + part, left = from_x / part - 1, up = from_y / part - 1;
+    int32_t over = from_x % part, under = from_y % part, full = 3 * part * part;
+    int32_t sum = (int32_t)scr_glyph_dot(dots, g, left, up) * (part - over) * (part - under) + (int32_t)scr_glyph_dot(dots, g, left + 1, up) * over * (part - under)
+        + (int32_t)scr_glyph_dot(dots, g, left, up + 1) * (part - over) * under + (int32_t)scr_glyph_dot(dots, g, left + 1, up + 1) * over * under;
+    int32_t cover = 16 + (2 * sum - full) * 16 * times / full;
+    return cover < 0 ? 0u : cover > 32 ? 32u : (uint32_t)cover;
+}
+
+static void scr_write_text(const scr_canvas_t *to, const scr_cell_t *c, const char *text, uint32_t style, uint32_t align, int32_t middle, int32_t inset, uint16_t ink)
+{
+    while (style && scr_wide_of(style, text) > c->w - 2 * inset) style--;
+    const scr_face_t *f = &SCR_FACES[SCR_STYLE[style].face];
+    int32_t times = SCR_STYLE[style].times, soft = times > 1, wide = scr_wide_of(style, text), foot = middle + f->capital * times / 2;
+    int32_t pen = (align == 0 ? inset : align == 1 ? (c->key ? c->inset + (c->key - wide) / 2 : (c->w - wide) / 2) : c->w - inset - wide) * 16 + 8;
+    for (; *text; text++) {
+        const scr_glyph_t *g = scr_glyph(f, *text);
+        if (!g) continue;
+        int32_t left = (pen >> 4) + g->left * times, top = foot + g->up * times;
+        int32_t x_from = to->left - left > -soft ? to->left - left : -soft, x_to = to->left + to->w - left < g->w * times + soft ? to->left + to->w - left : g->w * times + soft;
+        int32_t y_from = to->top - top > -soft ? to->top - top : -soft, y_to = to->top + to->h - top < g->h * times + soft ? to->top + to->h - top : g->h * times + soft;
+        for (int32_t y = y_from; y < y_to; y++) for (int32_t x = x_from; x < x_to; x++)
+            scr_dot(to, left + x, top + y, ink, scr_cover(f->dots + g->from, g, x, y, times));
+        pen += g->advance * times;
     }
 }
 
@@ -201,7 +187,7 @@ static void scr_draw_panel(const scr_canvas_t *to, const scr_cell_t *c)
         scr_say(length, sizeof length, whole == SCR_BAR ? count > 1 ? " BARS" : " BAR" : count > 1 ? " BEATS" : " BEAT");
         scr_write_text(to, c, length, SCR_FACE_VALUE, 2, 17, 10, c->ink);
     }
-    scr_write_doubled(to, c, 72);
+    scr_write_text(to, c, c->text, SCR_FACE_HUGE, 1, 72, 4, c->ink);
 }
 
 static int32_t scr_decibels_of(uint32_t square_q16)

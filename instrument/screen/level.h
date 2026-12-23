@@ -38,7 +38,7 @@ static uint32_t scr_level(const uint8_t part[SCR_PARTS_MOST], uint32_t since, ui
     uint32_t loud = length ? part[since % length * scr_parts(length) / length] & 7u : 0u;
     if (!loud) return 0;
     uint32_t under = (7u - loud) * 5u + scr_quieter(volume);
-    return under < 8u ? 4u : under < 16u ? 3u : under < 24u ? 2u : under < 36u ? 1u : 0u;
+    return under >= 35u ? 0u : ((35u - under) * SCR_STEPS + 17u) / 35u;
 }
 
 static uint32_t scr_level_turn(scr_levels_t *s, uint32_t pad, uint32_t heard)

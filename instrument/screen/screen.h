@@ -33,7 +33,7 @@ enum {
     SCR_DRAWS_NOTHING, SCR_DRAWS_LOOP, SCR_DRAWS_LOUD, SCR_DRAWS_PLACE, SCR_DRAWS_BAR, SCR_DRAWS_TEXT, SCR_DRAWS_TEXTS, SCR_DRAWS_ARC, SCR_DRAWS_KEY, SCR_DRAWS_FADER,
     SCR_DRAWS_FILTER, SCR_DRAWS_ENVELOPE, SCR_DRAWS_PROGRESS, SCR_DRAWS_STRIP, SCR_DRAWS_PANEL
 };
-enum { SCR_FACE_LABEL, SCR_FACE_TEXT, SCR_FACE_VALUE, SCR_FACE_HERO, SCR_FACE_GIANT };
+enum { SCR_FACE_LABEL, SCR_FACE_TEXT, SCR_FACE_VALUE, SCR_FACE_HERO, SCR_FACE_GIANT, SCR_FACE_HUGE };
 enum { SCR_TOP_PLAY, SCR_TOP_TAKE, SCR_TOP_HOLD, SCR_TOP_STORE };
 enum { SCR_LOW_CURVES, SCR_LOW_PANEL, SCR_LOW_KEYS, SCR_LOW_STRIP, SCR_LOW_STORE };
 
@@ -183,15 +183,22 @@ static void scr_say_value(char *to, uint32_t room, uint32_t shows, uint32_t plac
     }
 }
 
-static int32_t scr_wide_of(const scr_face_t *f, const char *text)
+typedef struct { uint8_t face, times; } scr_style_t;
+static const scr_style_t SCR_STYLE[6] = {{0, 1}, {1, 1}, {0, 2}, {1, 2}, {2, 2}, {2, 4}};
+
+static const scr_glyph_t *scr_glyph(const scr_face_t *f, char letter)
 {
+    uint8_t code = (uint8_t)letter;
+    if (code >= 'a' && code <= 'z') code -= 32;
+    return code < f->first || code > f->last ? 0 : &f->glyphs[code - f->first];
+}
+
+static int32_t scr_wide_of(uint32_t style, const char *text)
+{
+    const scr_face_t *f = &SCR_FACES[SCR_STYLE[style].face];
     int32_t wide = 0;
-    for (; *text; text++) {
-        uint8_t code = (uint8_t)*text;
-        if (code >= 'a' && code > f->last) code -= 32;
-        wide += code < f->first || code > f->last ? 0 : f->glyphs[code - f->first].advance;
-    }
-    return (wide + 8) >> 4;
+    for (; *text; text++) { const scr_glyph_t *g = scr_glyph(f, *text); wide += g ? g->advance : 0; }
+    return (wide * SCR_STYLE[style].times + 8) >> 4;
 }
 
 static uint32_t scr_job(const screen_view_t *v, uint32_t control)
@@ -252,7 +259,7 @@ static uint32_t scr_low(const screen_view_t *v)
     if (v->store) return SCR_LOW_STORE;
     if (!v->held) return scr_takes(v) ? SCR_LOW_PANEL : SCR_LOW_CURVES;
     if (v->page == PAGE_PARA && v->touched < SCR_LOW_KEY) return SCR_LOW_CURVES;
-    return SCR_PAGE[v->page].low[0] ? SCR_LOW_KEYS : v->page == PAGE_BIG ? SCR_LOW_CURVES : SCR_LOW_STRIP;
+    return SCR_PAGE[v->page].low[0][0] ? SCR_LOW_KEYS : v->page == PAGE_BIG ? SCR_LOW_CURVES : SCR_LOW_STRIP;
 }
 
 static void scr_state_inks(uint32_t state, uint16_t *ink, uint16_t *paper)
@@ -273,9 +280,9 @@ static void scr_loop_row(const screen_view_t *v, uint32_t row, uint8_t *y, uint8
 
 static uint16_t scr_sound_ink(char sign, int dim)
 {
-    static const uint8_t INKS[6][4] = {{'D', 255, 220, 200}, {'B', 0, 50, 255}, {'L', 255, 0, 150}, {'S', 0, 220, 255}, {'P', 120, 0, 255}, {0, 84, 164, 255}};
+    static const uint8_t INKS[7][4] = {{'D', 255, 220, 200}, {'B', 0, 50, 255}, {'L', 255, 0, 150}, {'S', 0, 220, 255}, {'P', 120, 0, 255}, {'K', 0, 50, 255}, {'I', 255, 0, 150}};
     uint32_t i = 0, part = dim ? 3u : 1u;
-    while (i < 5u && INKS[i][0] != (uint8_t)sign) i++;
+    while (i < 6u && INKS[i][0] != (uint8_t)sign) i++;
     return SCR_RGB(INKS[i][1] / part, INKS[i][2] / part, INKS[i][3] / part);
 }
 
@@ -428,7 +435,7 @@ static void scr_place_label(const screen_view_t *v, uint32_t at, scr_cell_t *c)
     int32_t from[4], wide[4];
     for (uint32_t i = 0; i < 4u; i++) {
         uint32_t knob = i * 2u + (at & 1u);
-        wide[i] = v->missing >> knob & 1u ? 0 : scr_wide_of(&SCR_FACES[SCR_FACE_TEXT], SCR_JOB[scr_job(v, knob)].brief);
+        wide[i] = v->missing >> knob & 1u ? 0 : scr_wide_of(SCR_FACE_TEXT, SCR_JOB[scr_job(v, knob)].brief);
         from[i] = (int32_t)knob * 30 + 15 - wide[i] / 2;
         int32_t least = i ? from[i - 1u] + wide[i - 1u] + 3 : 0;
         if (from[i] < least) from[i] = least;
@@ -486,6 +493,7 @@ static void scr_describe_strip(const screen_view_t *v, scr_cell_t *c)
     scr_state_inks(v->strip->state ? v->strip->state : SCR_PLAYS, &c->ink, &c->second);
     c->more[0] = (int16_t)v->strip->revision;
     c->more[1] = v->strip->bars;
+    c->more[2] = (int16_t)((uintptr_t)v->strip >> 2);
     c->at = v->strip_at;
 }
 
