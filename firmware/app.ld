@@ -77,8 +77,8 @@ SECTIONS
     ASSERT(_resource_data_start <= _resource_data_end, "data overlaps resource pool")
     ASSERT(_resource_retained_start <= _resource_retained_end, "retained state overlaps boot records")
     /* Bounded target stack estimates are checked by the build. CPU0 keeps
-     * 12 KiB foreground + 6 KiB interrupt stacks and both 256-byte guards. */
-    _guard0 = 0x01C77600; _ustack_lo = 0x01C77700; _ustack_top = 0x01C7A700;
-    _guard1 = 0x01C7A700; _sstack_lo = 0x01C7A800; _sstack_top = 0x01C7C000;
+     * 10 KiB foreground + 8 KiB interrupt stacks and both 256-byte guards. */
+    _guard0 = 0x01C77600; _ustack_lo = 0x01C77700; _ustack_top = 0x01C79F00;
+    _guard1 = 0x01C79F00; _sstack_lo = 0x01C7A000; _sstack_top = 0x01C7C000;
     /DISCARD/ : { *(.comment) *(.note*) }
 }

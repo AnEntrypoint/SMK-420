@@ -297,9 +297,13 @@ static void view_turn(void)
 static void screen_turn(void)
 {
     screen_rect_t at;
+    static uint32_t half;
+    _Static_assert(sizeof strip >= 2u * SCR_PIXELS * sizeof(uint16_t), "one piece on the wire, one being drawn");
+    uint16_t *piece = strip + half * SCR_PIXELS;
     view.now_ms = fm1_ms;
-    lcd_sync();
-    if (screen_next(&screen, &view, &at, strip)) lcd_blit(at.x, at.y, at.w, at.h, strip);
+    if (!screen_next(&screen, &view, &at, piece)) return;
+    lcd_blit(at.x, at.y, at.w, at.h, piece);
+    half ^= 1u;
 }
 
 enum { YES_BUTTONS = 1u << 0 | 1u << 17, ASK_MS = 15000, YES_MS = 1000, DEAF_MS = 5000, TOLD_MS = 2000 };
