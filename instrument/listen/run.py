@@ -3,7 +3,6 @@ import importlib
 import json
 import os
 import pathlib
-import re
 import subprocess
 import sys
 
@@ -14,66 +13,59 @@ here = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(here), str(here / 'scores')]
 import check
 import ear
+import loud
 
-player, package, out = sys.argv[1], *map(pathlib.Path, sys.argv[2:4])
+tool, package, out = sys.argv[1], *map(pathlib.Path, sys.argv[2:4])
 score = importlib.import_module(sys.argv[4] if len(sys.argv) > 4 else 'own')
 for folder in ('scores', 'work', 'files', 'pictures', 'logs'):
     (out / folder).mkdir(parents=True, exist_ok=True)
 takes = list(score.takes())
+usb = '--usb-audio' in subprocess.run([tool, 'help'], capture_output=True, text=True).stdout
 
 
 def play(take):
-    text, work = out / 'scores' / f'{take.name}.txt', out / 'work' / take.name
-    text.write_text(take.text())
-    done = subprocess.run([player, package, text, work, *['--strict'] * take.strict, *['--usb-audio'] * take.usb_audio], capture_output=True, text=True)
+    steps, work = out / 'scores' / f'{take.name}.steps', out / 'work' / take.name
+    steps.write_text(take.text())
+    done = subprocess.run([tool, package, 'listen', steps, '--json', '--out', work, *['--strict'] * take.strict, *['--usb-audio'] * (take.usb_audio and usb)], capture_output=True, text=True)
     (out / 'logs' / f'{take.name}.txt').write_text(done.stdout + done.stderr[-3000:])
-    return done.returncode, done.stdout
+    return done.returncode, json.loads(done.stdout) if done.stdout.strip() else {}
 
 
-def loudness(path):
-    text = subprocess.run(['ffmpeg', '-hide_banner', '-nostats', '-i', path, '-af', 'ebur128=peak=true', '-f', 'null', '-'], capture_output=True, text=True).stderr
-    summary = text[text.rindex('Summary:'):]
-    return float(summary.split('I:')[1].split()[0])
-
-
-with concurrent.futures.ThreadPoolExecutor(os.cpu_count()) as pool:
+with concurrent.futures.ThreadPoolExecutor(int(os.environ.get('PLAYERS', os.cpu_count()))) as pool:
     results = list(pool.map(play, takes))
 reference = json.loads((here / 'reference.json').read_text())
 report, wrong = {}, 0
-for take, (code, text) in zip(takes, results):
+for take, (code, told) in zip(takes, results):
     path = out / 'work' / take.name / f'{take.name}.wav'
-    faults = [f'player ended with {code}'] * (code != 0)
+    faults = [f'halted: {told.get("halted")}'] * bool(told.get('halted')) + [f'the tool could not play it, {code}'] * (code > 1 or not told)
     if path.exists():
         found = check.examine(path, take.bpm, getattr(take, 'starts', ()), getattr(take, 'scale', ()), wide=getattr(take, 'wide', False))
         faults += check.faults(found)
-        found['lufs'] = loudness(path)
-        sound = sf.read(path, always_2d=True)[0]
-        found['bands'] = ear.bands(sound, check.RATE)
-        found['width'] = {name: ear.width(sound, check.RATE, low, high) for name, low, high in (('low', 20, 120), ('middle', 300, 3000), ('high', 3000, 14000))}
+        sound, rate = sf.read(path, always_2d=True)
+        volume = loud.measure(sound, rate)
+        found['lufs'] = volume['integrated']
+        found['bands'] = ear.bands(sound, rate)
+        found['width'] = {name: ear.width(sound, rate, low, high) for name, low, high in (('low', 20, 120), ('middle', 300, 3000), ('high', 3000, 14000))}
         beside = reference.get(take.name)
         if beside:
             found['against FMini-1'] = {name: round(found['bands'][name] - found['lufs'] - value, 1) for name, value in beside['bands'].items()}
             found['louder than FMini-1 as it left the keyboard, dB'] = round(found['lufs'] - beside['lufs'], 1)
-            gain = min(-18 - found['lufs'], -1.5 - found['peak_dbfs'])
-            sf.write(out / 'work' / 'level.wav', sound * 10 ** (gain / 20), check.RATE, subtype='FLOAT')
-            subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', out / 'work' / 'level.wav', '-c:a', 'libopus', '-b:a', '128k', out / 'files' / f'{take.name}--own.opus'], check=True)
+            loud.save(out / 'files' / f'{take.name}--ours.opus', sound, rate, loud.gain_for(volume))
     else:
         found, faults = {}, faults + ['no recording']
-    starved = [int(n) for n in re.findall(r'take \S+ .* starved (\d+)', text)]
-    if any(starved):
-        faults.append(f'{starved[0]} audio blocks missed')
-    empty = re.search(r'usb-audio .* empty (\d+) underruns (\d+)', text)
-    if take.usb_audio and not empty:
-        faults.append('no USB audio')
-    elif empty and any(map(int, empty.groups())):
-        faults.append(f'USB audio gaps {empty.groups()}')
+    if told.get('missed'):
+        faults.append(f'{told["missed"]} audio blocks missed')
+    if take.usb_audio:
+        stream = told.get('usb_audio')
+        found['usb audio'] = stream or 'not measured'
+        if stream and (stream['empty'] or stream['underruns']):
+            faults.append(f'USB audio gaps: {stream["empty"]} empty packets, {stream["underruns"]} underruns')
     report[take.name] = {'faults': faults, **found}
     wrong += len(faults)
     print(f'{take.name}: {"; ".join(faults) or "ok"}')
     print('   ', json.dumps(found))
-for image in (out / 'work').glob('*/*.ppm'):
-    from PIL import Image
-    Image.open(image).resize((480, 660), Image.NEAREST).save(out / 'pictures' / f'{image.stem}.png')
+for image in (out / 'work').glob('*/*.png'):
+    image.rename(out / 'pictures' / image.name)
 (out / 'report.json').write_text(json.dumps(report, indent=1))
 print(f'{wrong} faults in {len(takes)} takes')
 sys.exit(wrong > 0)

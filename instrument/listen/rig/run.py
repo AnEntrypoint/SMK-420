@@ -10,6 +10,7 @@ here = pathlib.Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(here), str(here / 'scores')]
 import check
 import ear
+import loud
 import rig_score
 
 player, out = sys.argv[1], pathlib.Path(sys.argv[2])
@@ -20,8 +21,7 @@ TRACKS = ('bass', 'lead', 'stab', 'pad', 'drums', 'kick alone')
 
 
 def loudness(path):
-    text = subprocess.run(['ffmpeg', '-hide_banner', '-nostats', '-i', path, '-af', 'ebur128=peak=true', '-f', 'null', '-'], capture_output=True, text=True).stderr
-    return float(text[text.rindex('Summary:'):].split('I:')[1].split()[0])
+    return loud.measure(*sf.read(path, always_2d=True))['integrated']
 
 
 def play(score, only=None):
@@ -51,9 +51,7 @@ for score in rig_score.pieces():
     found['against the kick'] = {name: round(value - kick, 1) for name, value in found['tracks lufs'].items() if name != 'kick alone'}
     faults = check.faults(found)
     wrong += len(faults)
-    gain = min(-18 - found['lufs'], -1.5 - found['peak_dbfs'])
-    sf.write(out / 'work' / 'level.wav', sound * 10 ** (gain / 20), check.RATE, subtype='FLOAT')
-    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', out / 'work' / 'level.wav', '-c:a', 'libopus', '-b:a', '128k', out / 'files' / f'{score.name}--rig.opus'], check=True)
+    loud.save(out / 'files' / f'{score.name}--ours.opus', sound, check.RATE, loud.gain_for(loud.measure(sound, check.RATE)))
     report[score.name] = {'faults': faults, **found}
     print(f'{score.name}: {"; ".join(faults) or "ok"}')
     for name, value in found.items():

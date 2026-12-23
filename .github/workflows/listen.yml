@@ -19,7 +19,7 @@ jobs:
       REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-      - uses: AnEntrypoint/smk37-emulator@main
+      - uses: AnEntrypoint/smk37-emulator/tool@main
       - name: Newest package of the firmware workflow
         run: |
           gh api "repos/$REPO/actions/artifacts?name=firmware&per_page=20" --jq '.artifacts[] | select(.expired | not) | "\(.workflow_run.id) \(.workflow_run.head_sha)"' > "$RUNNER_TEMP/runs"
@@ -33,17 +33,9 @@ jobs:
               exit 0
           done < "$RUNNER_TEMP/runs"
           exit 1
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
-        with:
-          path: |
-            ~/.cargo/git
-            ~/.cargo/registry
-            instrument/listen/player/target
-          key: listen-${{ hashFiles('instrument/listen/player/**') }}
-      - run: cargo build --release -q --manifest-path instrument/listen/player/Cargo.toml
-      - run: sudo apt-get update -q >/dev/null && sudo apt-get install -y -q --no-install-recommends ffmpeg >/dev/null && pip install -q --break-system-packages numpy soundfile pillow
+      - run: pip install -q --break-system-packages numpy scipy soundfile
       - run: python3 instrument/listen/check_test.py
-      - run: python3 instrument/listen/run.py instrument/listen/player/target/release/listen "$PACKAGE" "$RUNNER_TEMP/out"
+      - run: python3 instrument/listen/run.py smk37 "$PACKAGE" "$RUNNER_TEMP/out"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with: {sparse-checkout: instrument/listen}
-      - run: sudo apt-get update -q >/dev/null && sudo apt-get install -y -q --no-install-recommends ffmpeg >/dev/null
+      - run: pip install -q --break-system-packages numpy scipy soundfile
       - run: gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n waves -D "$RUNNER_TEMP/waves"
       - run: python3 instrument/listen/waves.py "$RUNNER_TEMP/waves" "$RUNNER_TEMP/out"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

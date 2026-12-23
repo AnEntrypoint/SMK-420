@@ -26,11 +26,11 @@ def flat_runs(sound, shortest=4):
     return runs
 
 
-def clicks(sound, starts=(), ratio=14.0, floor=0.004, allowed_ms=15, alike=0.35, near_ms=70):
+def clicks(sound, starts=(), ratio=14.0, floor=0.004, allowed_ms=15, alike=0.35, near_ms=70, rate=RATE):
     allowed = np.sort(np.asarray(list(starts), float))
     found = set()
     size = 64
-    reach = round(near_ms / 1000 * RATE / size)
+    reach = round(near_ms / 1000 * rate / size)
     for channel in sound.T:
         sharp = np.abs(np.diff(channel, 3, prepend=[channel[0]] * 3)) / 8
         blocks = sharp[:len(sharp) // size * size].reshape(-1, size)
@@ -42,13 +42,13 @@ def clicks(sound, starts=(), ratio=14.0, floor=0.004, allowed_ms=15, alike=0.35,
             others = np.concatenate([peak[max(0, block - reach):max(0, block - 2)], peak[block + 3:block + reach]])
             if others.max(initial=0) > alike * peak[block]:
                 continue
-            at = (block * size + int(blocks[block].argmax())) / RATE
+            at = (block * size + int(blocks[block].argmax())) / rate
             if not len(allowed) or np.abs(allowed - at).min() * 1000 > allowed_ms:
                 found.add(round(float(at), 2))
     return sorted(found)
 
 
-def pitch(sound, expected):
+def pitch(sound, expected, rate=RATE):
     mono = sound.mean(1)
     window = np.hanning(len(mono))
     size = max(2 ** 18, len(mono))
@@ -58,31 +58,30 @@ def pitch(sound, expected):
     for harmonic in range(1, 7):
         frequency = expected * harmonic * 2 ** (cents / 1200)
         if frequency[-1] < 9000:
-            total += np.log(np.interp(frequency * size / RATE, np.arange(len(spectrum)), spectrum) + 1e-6)
+            total += np.log(np.interp(frequency * size / rate, np.arange(len(spectrum)), spectrum) + 1e-6)
     return round(float(cents[total.argmax()]), 1)
 
 
-def tuning(sound, notes, bpm, shift=0):
+def tuning(sound, notes, bpm, shift=0, rate=RATE):
     beat = 60 / bpm
     result = {}
     for start, length, note, *_ in notes:
-        first, last = round((start * beat + 0.15) * RATE), round((start + length) * beat * RATE)
+        first, last = round((start * beat + 0.15) * rate), round((start + length) * beat * rate)
         part = sound[first:last]
         if np.abs(part).max(initial=0) < 0.002:
             result[note] = None
             continue
-        result[note] = pitch(part, 440 * 2 ** ((note + shift - 69) / 12))
+        result[note] = pitch(part, 440 * 2 ** ((note + shift - 69) / 12), rate)
     return result
 
 
 def examine(path, bpm=120, starts=(), notes=(), shift=0, wide=False):
     sound, rate = sf.read(path, always_2d=True)
-    assert rate == RATE, rate
     found = {'peak_dbfs': db(np.abs(sound).max(initial=0)), 'rms_dbfs': db(np.sqrt((sound ** 2).mean())), 'flat_runs': flat_runs(sound),
-             'offset': round(float(np.abs(sound.mean(0)).max()), 5), 'clicks': clicks(sound, [s * 60 / bpm for s in starts]),
-             'tail_dbfs': db(np.abs(sound[-RATE // 4:]).max(initial=0))}
+             'offset': round(float(np.abs(sound.mean(0)).max()), 5), 'clicks': clicks(sound, [s * 60 / bpm for s in starts], rate=rate),
+             'tail_dbfs': db(np.abs(sound[-rate // 4:]).max(initial=0))}
     if notes:
-        found['cents'], found['wide'] = tuning(sound, notes, bpm, shift), wide
+        found['cents'], found['wide'] = tuning(sound, notes, bpm, shift, rate), wide
     return found
 
 
