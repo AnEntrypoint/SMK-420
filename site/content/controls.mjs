@@ -135,8 +135,7 @@ export const CONTROLS = [
     { how: 'Hold and press a pad', says: 'Takes back the last change of this pad. The pads that can go back are lit.', covers: ['<@held-+-pad'] },
     { how: 'Hold and turn a knob', says: 'Puts this knob back to where the sound starts.', covers: ['<@held-+-touch'] },
     { how: 'Hold and press a button', says: 'PATCH: the whole sound back. PARA: its inside back. FX: sends and effects back. KNOB BANK: the drop. SEQ: knob movements off. OCTAVE: octave 0. GLOBE: 120 BPM.' },
-    { how: 'Hold and press SEQ PLAY', says: 'All notes off, here and on the KO. Use it when a note hangs.' },
-    { how: 'Hold while switching on', says: 'Starts without the stored state.' }] },
+    { how: 'Hold and press SEQ PLAY', says: 'All notes off, here and on the KO. Use it when a note hangs.' }] },
   { id: 'out', name: '&gt;', at: 'b3', plain: '> (out)', rows: [
     { how: 'Tap', setup: 'ko', says: 'The keys play the KO instead of the inner sounds. Tap again: back.', covers: ['>@tap-/-hold'] },
     { how: 'Hold', setup: 'ko', says: 'The same, only while it is held.' },
@@ -182,4 +181,4 @@ export const CONTROLS = [
     { how: 'Tap', setup: 'mc', says: 'Turns the knobs and keys over to the MC-420. Hold: only while it is held.', covers: ['bt@tap-/-hold'] }] },
 ];
 export const DECIDED_NOT_BUILT = [];
-export const MC_ROWS = ['k4@patch:m', 'para@tap:m', 'k1-k8@after-a-para-tap:m', 'k1-k8@para:m', 'k1-k8@fader-bank:m'];
+export const MC_ROWS = ['k4@patch:m', 'para@tap:m', 'k1-k8@after-a-para-tap:m', 'k1-k8@para:m', 'k1-k8@fader-bank:m', 'k1@globe-+-low-g#,-a#:m'];

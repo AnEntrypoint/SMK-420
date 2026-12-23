@@ -1,6 +1,6 @@
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { CONTROLS, MC_ROWS, DECIDED_NOT_BUILT, LOW_SAYS } from './content/controls.mjs';
-import { PLAIN } from './content/faults.mjs';
+import { PLAIN, stateOf } from './content/faults.mjs';
 
 const [out, live] = process.argv.slice(2), here = new URL('.', import.meta.url).pathname, wrong = [];
 const no = (where, what) => wrong.push(where + ': ' + what);
@@ -40,6 +40,8 @@ if (!signed) for (const f of files) {
   if (text[f] && /download=|\.fwsc|requestMIDIAccess/.test(text[f])) no(f, 'an install or download before the analysis is signed');
 }
 if (!signed && !/nothing to install yet/i.test(text['index.html'])) no('index.html', 'must say that there is nothing to install yet');
+const start = audit.match(/^\| A38 \|.*\|\s*([^|]*?)\s*\|$/m);
+if (!start || stateOf(start[1]) !== 'closed') for (const f of html) if (f !== 'state.html' && /download mode|(while|when) switching on|KNOB BANK (and|\+|with) (SEQ )?REC/i.test(text[f].replace(/<[^>]*>/g, ' '))) no(f, 'names a button at switch-on before A38 is closed');
 for (const m of audit.split('## Ways to fail')[0].matchAll(/^\| (A\d+) \|/gm)) if (!PLAIN[m[1]]) console.log('WANTED a plain sentence in faults.mjs for', m[1]);
 
 const { judge, SIZE, RECORD, MARK } = await import('./look/backup.mjs');

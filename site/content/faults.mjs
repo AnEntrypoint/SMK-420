@@ -35,6 +35,9 @@ export const PLAIN = {
   A34: 'The noise of ride, open hat and clap repeats. With a long decay this may be heard as a flutter.',
   A35: 'A USB cable to a computer that reads no MIDI stops the Bluetooth link to an MC-420 after a while.',
   A36: 'If the power goes at a bad moment while a new pairing is stored, the keyboard has to be paired again.',
+  A37: 'A knob turned at the moment a set loads can spoil the recorded movement of that knob, and other memory with it.',
+  A38: 'The buttons meant to open download mode at switch-on do nothing. Holding &lt; at switch-on, meant to leave out the stored start state, does nothing either. Do not count on buttons at switch-on as a way back.',
+  A39: 'The small start program reads the wrong buttons for its own way back. This was found by reading; no run has shown it yet.',
 };
 export function stateOf(text) {
   if (/^closed|^clock closed/.test(text)) return 'closed';
