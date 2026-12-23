@@ -88,14 +88,15 @@ fn calibration(s: &Stage, r: &mut Report) {
     let mut k = s.on("calibration", Some(&flash));
     println!("  the cipher window at the start: {:#x}", k.m.soc.read32(0x40300));
     k.wait(3000);
-    let (ok, first) = (s.symbol("smk_trim_ok"), s.symbol("smk_trim_pad"));
-    let taken = byte(&mut k, ok);
-    let same = (0..16).all(|p| k.m.soc.read16(first + 10 * p) == u16::from_le_bytes([flash[0xC1008 + 10 * p as usize], flash[0xC1009 + 10 * p as usize]]));
-    r.expect(&format!("the keyboard's own calibration is taken (smk_trim_ok {taken}, pad values {})", if same { "those stored" } else { "others" }), taken == 1 && same);
+    let first = s.symbol("smk_trim_pad");
+    let lowest = |k: &mut Keyboard| (0..16).map(|p| k.m.soc.read16(first + 10 * p)).collect::<Vec<_>>();
+    let stored: Vec<u16> = (0..16).map(|p| u16::from_le_bytes([flash[0xC1008 + 10 * p], flash[0xC1009 + 10 * p]])).collect();
+    let taken = lowest(&mut k);
+    r.expect(&format!("the keyboard's own calibration is taken: stored {stored:?}, in use {taken:?}"), taken == stored);
     for b in &mut flash[0xC1224..0xC122C] { *b = 0xFF; }
     let mut k = s.on("no calibration", Some(&flash));
     k.wait(3000);
-    r.expect("without a record the defaults are used, so the look tells the two apart", byte(&mut k, ok) == 0);
+    r.expect("without a record the defaults are used, so the look tells the two apart", lowest(&mut k) == [50; 16]);
 }
 
 fn second_core(s: &Stage, r: &mut Report) {
