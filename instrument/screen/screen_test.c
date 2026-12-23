@@ -409,6 +409,43 @@ static void live_loops(void)
     picture("31-from-the-real-loop-player", &v);
 }
 
+static int32_t kept[2][BUTTON_COUNT + 1][CONTROL_COUNT];
+static uint32_t kept_row(uint32_t hold) { return hold == NO_HOLD ? BUTTON_COUNT : hold; }
+static int32_t kept_get(void *self, uint32_t hold, uint32_t control) { return ((int32_t (*)[CONTROL_COUNT])self)[kept_row(hold)][control]; }
+static void kept_set(void *self, uint32_t hold, uint32_t control, int32_t value) { ((int32_t (*)[CONTROL_COUNT])self)[kept_row(hold)][control] = value; }
+static void kept_hold(void *self, uint32_t button, int on) { (void)self; (void)button; (void)on; }
+static void kept_tap(void *self, uint32_t button) { (void)self; (void)button; }
+
+static void live_controls(void)
+{
+    static const provider_t BOTH[2] = {{kept[0], kept_get, kept_set, kept_hold, kept_tap}, {kept[1], kept_get, kept_set, kept_hold, kept_tap}};
+    static screen_live_t live;
+    controls_t c;
+    screen_view_t v = playing();
+    uint32_t before = failures;
+    for (uint32_t side = 0; side < 2; side++) for (uint32_t row = 0; row <= BUTTON_COUNT; row++) for (uint32_t i = 0; i < CONTROL_COUNT; i++) kept[side][row][i] = (int32_t)(side * 8000u + row * 100u + i);
+    controls_start(&c, &BOTH[0], &BOTH[1], 0);
+    screen_controls(&live, &c, 10, &v);
+    failures += v.held || v.page != PAGE_FIXED || v.touched != SCR_NOBODY || v.value[K1] != 1800 || v.cutoff != 1803;
+    controls_button(&c, FX, 1, 20);
+    screen_controls(&live, &c, 20, &v);
+    failures += !v.held || v.page != PAGE_FX || v.value[K2] != 1401;
+    controls_knob(&c, K2, 50);
+    screen_touch(&live, K2, 30);
+    screen_controls(&live, &c, 30, &v);
+    failures += v.touched != K2 || v.value[K2] != 1451;
+    screen_controls(&live, &c, 1530, &v);
+    failures += v.touched != SCR_NOBODY;
+    screen_touch(&live, K2, 1600);
+    controls_button(&c, FX, 0, 1610);
+    screen_controls(&live, &c, 1610, &v);
+    failures += v.held || v.touched != SCR_NOBODY;
+    controls_side(&c, SIDE_MC420);
+    screen_controls(&live, &c, 1620, &v);
+    failures += v.side != SIDE_MC420 || v.value[K1] != 9800 || v.cutoff != 9805 || v.envelope[0] != 8000 + 100 * PARA + F1;
+    if (failures != before) printf("the live controls are shown wrong %u times\n", failures - before);
+}
+
 static void words(void)
 {
     screen_view_t v = holding(playing(), PAGE_FX, K2);
@@ -427,6 +464,7 @@ int main(int count, char **arguments)
     names_fit();
     words();
     live_loops();
+    live_controls();
     same_as_drawn_afresh();
     timing();
     return failures != 0;

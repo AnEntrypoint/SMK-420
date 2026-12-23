@@ -3,12 +3,14 @@
 #pragma once
 #include "level.h"
 
-enum { SCR_FINE = TICKS_A_BEAT / SCR_BEAT };
+enum { SCR_FINE = TICKS_A_BEAT / SCR_BEAT, SCR_TOUCH_MS = 1500 };
 typedef struct {
     uint8_t outline[LOOP_COUNT][SCR_PARTS_MOST];
     uint32_t shape[LOOP_COUNT], turned_ms;
     scr_levels_t levels;
     scr_strip_t strip;
+    uint32_t touched_ms;
+    uint8_t touched, page, side;
 } screen_live_t;
 
 static char scr_sign_of(const loops_t *l, const loop_t *p)
@@ -69,4 +71,31 @@ static void screen_loops(screen_live_t *s, const loops_t *l, uint32_t now, uint3
     }
     v->strip = &s->strip;
     v->strip_at = v->picked < LOOP_COUNT ? (uint8_t)scr_strip_loop(&s->strip, l, v->picked, now) : 0;
+}
+
+static void screen_touch(screen_live_t *s, uint32_t control, uint32_t now_ms)
+{
+    s->touched = (uint8_t)(control + 1u);
+    s->touched_ms = now_ms;
+}
+
+static void screen_controls(screen_live_t *s, const controls_t *c, uint32_t now_ms, screen_view_t *v)
+{
+    uint32_t hold = controls_hold(c), page = hold == NO_HOLD ? PAGE_FIXED : PAGE_OF[hold];
+    if (page == PAGE_FIXED) hold = NO_HOLD;
+    const provider_t *held = c->provider[controls_side_of(c, hold)], *plays = c->provider[c->side];
+    if (page != s->page || c->side != s->side || now_ms - s->touched_ms >= SCR_TOUCH_MS) s->touched = 0;
+    s->page = (uint8_t)page;
+    s->side = c->side;
+    v->page = (uint8_t)page;
+    v->side = c->side;
+    v->held = page != PAGE_FIXED;
+    v->touched = s->touched ? (uint8_t)(s->touched - 1u) : SCR_NOBODY;
+    for (uint32_t i = 0; i < CONTROL_COUNT; i++) {
+        v->value[i] = held->get(held->self, hold, i);
+        v->base[i] = job_base(job_at(page, c->side, i));
+    }
+    for (uint32_t i = 0; i < 4u; i++) v->envelope[i] = plays->get(plays->self, PARA, F1 + i);
+    v->cutoff = plays->get(plays->self, NO_HOLD, c->side ? K6 : K4);
+    v->resonance = plays->get(plays->self, NO_HOLD, K5);
 }
