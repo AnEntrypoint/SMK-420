@@ -7,6 +7,7 @@ import soundfile as sf
 
 LIMITS = {'peak_dbfs': -0.3, 'flat_runs': 0, 'offset': 0.003, 'clicks': 0, 'cents': 6.0, 'cents of a wide sound': 15.0, 'cents of a wide sound on average': 4.0, 'tail_dbfs': -60.0}
 RATE = 44100
+CREST = 2.5 / 32768
 
 
 def db(value):
@@ -21,8 +22,10 @@ def flat_runs(sound, shortest=4):
             continue
         still = np.concatenate([[0], ((np.abs(channel[1:]) > top * 0.98) & (np.diff(channel) == 0)).astype(int), [0]])
         edges = np.diff(still)
-        lengths = np.flatnonzero(edges == -1) - np.flatnonzero(edges == 1)
-        runs += int((lengths >= shortest - 1).sum())
+        first, last = np.flatnonzero(edges == 1), np.flatnonzero(edges == -1)
+        around = np.abs(np.diff(np.pad(channel, 1, mode='edge')))
+        cut = np.maximum(around[first], around[last + 1]) > CREST
+        runs += int(((last - first >= shortest - 1) & cut).sum())
     return runs
 
 

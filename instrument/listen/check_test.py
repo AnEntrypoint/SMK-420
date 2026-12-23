@@ -84,6 +84,10 @@ for loud, same, near_top, expected in ((0.3, 3, 1, []), (0.3, 4, 1, ['flat_runs 
     both[at - 1:at - 1 + same, 0] = loud * near_top
     judged(both, expected)
 
+low = np.stack([np.sin(2 * np.pi * 45 * np.arange(RATE) / RATE + 0.3)] * 2, 1) * 0.0566
+assert check.flat_runs(np.round(low * 32768) / 32768) == 0
+assert check.flat_runs(np.round(np.clip(low, -0.055, 0.055) * 32768) / 32768) == 180
+
 hiss = 0.002 * np.where(np.arange(len(time)) % 2, 1, -1)
 
 
