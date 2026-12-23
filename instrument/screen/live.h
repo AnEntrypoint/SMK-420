@@ -11,7 +11,7 @@ typedef struct {
     scr_levels_t levels;
     scr_strip_t strip;
     uint32_t touched_ms;
-    uint8_t touched, page, side;
+    uint8_t touched, page, side, drum, loop;
     int32_t fader[CONTROL_FADERS];
     char gate[8], set[8], flags[16], what[16];
 } screen_live_t;

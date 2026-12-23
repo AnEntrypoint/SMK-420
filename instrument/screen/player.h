@@ -204,13 +204,16 @@ static void screen_player(screen_live_t *s, const instrument_t *i, uint32_t now_
         if (place != s->fader[f] && s->fader[f] && place >= 0) screen_touch(s, F1 + f, now_ms);
         s->fader[f] = place;
     }
+    if (s->drum != i->picked_drum || s->loop != i->picked_loop) s->touched = 0;
+    s->drum = i->picked_drum;
+    s->loop = i->picked_loop;
     scr_player_loops(s, i, now_ms, v);
     screen_controls(s, &i->controls, now_ms, v);
     screen_route(&i->route, v);
     if (v->page == PAGE_FIXED) hold = NO_HOLD;
     scr_player_values(s, i, hold, v);
     v->station = i->station;
-    v->picks = i->picked_drum < LOW_KEYS ? SCR_PICKS_DRUM : i->picked_loop < LOOP_COUNT ? SCR_PICKS_LOOP : SCR_PICKS_NOTHING;
+    v->picks = i->picked_drum < LOW_KEYS ? is_kick(i->picked_drum) ? SCR_PICKS_KICK : SCR_PICKS_DRUM : i->picked_loop < LOOP_COUNT ? SCR_PICKS_LOOP : SCR_PICKS_NOTHING;
     v->tempo = (uint16_t)((i->beat.follows ? i->beat.far_bpm : i->beat.bpm) / 100u);
     v->link = i->out.linked ? SCR_LINK_THERE : SCR_LINK_NONE;
     v->sound = set_sound(&i->now, sound)->name;

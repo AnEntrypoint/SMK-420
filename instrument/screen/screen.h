@@ -9,7 +9,7 @@
 #endif
 
 enum { SCR_EMPTY, SCR_RECORDS, SCR_PLAYS, SCR_MUTED };
-enum { SCR_PICKS_LOOP, SCR_PICKS_NOTHING, SCR_PICKS_DRUM };
+enum { SCR_PICKS_LOOP, SCR_PICKS_NOTHING, SCR_PICKS_DRUM, SCR_PICKS_KICK };
 enum { SCR_LINK_NONE, SCR_LINK_THERE, SCR_LINK_LOST };
 enum { SCR_TO_SMK, SCR_TO_MC420, SCR_TO_KO };
 enum { SCR_NOBODY = 255, SCR_LOW_KEY = CONTROL_COUNT, SCR_BEAT = 64, SCR_BAR = 4 * SCR_BEAT, SCR_MARKS = 96 };
@@ -211,7 +211,7 @@ static uint32_t scr_job(const screen_view_t *v, uint32_t control)
 {
     static const uint8_t OF_DRUM[CONTROL_COUNT] = {J_REVERB, J_DELAY, J_TIME, J_TONE, J_RESONANCE, J_DRIVE, J_PITCH, J_SHAPE, J_KEYS, J_LOOPS, J_DRUMS, J_LENGTH};
     if (v->station && !v->held && control < CONTROL_KNOBS) return v->side ? SCR_STATION[control] : job_at(PAGE_PARA, SIDE_SMK, control);
-    if (v->held && v->page == PAGE_LOOPS && v->picks) return v->picks == SCR_PICKS_DRUM ? OF_DRUM[control] : MAP[PAGE_FIXED][v->side][control];
+    if (v->held && v->page == PAGE_LOOPS && v->picks) return v->picks == SCR_PICKS_KICK && control == K3 ? SCR_RUMBLE : v->picks >= SCR_PICKS_DRUM ? OF_DRUM[control] : MAP[PAGE_FIXED][v->side][control];
     if (v->held && v->page == PAGE_PATCH && v->side && control == K4) return SCR_FILTER_TYPE;
     return job_at(v->page, v->side, control);
 }
@@ -230,6 +230,7 @@ static const char *scr_name(uint32_t job, int32_t value)
     switch (job) {
     case SCR_CUTOFF: return "CUTOFF";
     case SCR_FILTER_TYPE: return "TYPE";
+    case SCR_RUMBLE: return "RUMBLE";
     case J_GATE_PUMP: return middle < 0 ? "GATE" : middle > 0 ? "PUMP" : JOB[job].name;
     case J_PHASER: return middle < 0 ? "PHASER" : middle > 0 ? "FLANGER" : "PHASER";
     case J_SUB_NOISE: return middle < 0 ? "SUB" : middle > 0 ? "NOISE" : JOB[job].name;

@@ -117,7 +117,12 @@ int main(int count, char **words)
     picture("chord-and-scale-on");
     hold(FADER_BANK, 400); key(LOW_C, 30);
     reads("the drum", shown.line[2], "KICK");
-    picture("a-drum-picked");
+    turn(K3, 3000);
+    reads("the kick's third knob", shown.dial[K3].name, "RUMBLE");
+    picture("a-kick-picked,-RUMBLE-turned");
+    key(LOW_D, 30);
+    reads("the snare's third knob", shown.dial[K3].name, "TIME");
+    key(LOW_C, 30);
     instrument_pad(&in, 1, 100); instrument_pad(&in, 1, 0); pass(30);
     reads("the loop", shown.line[2], "LOOP 2");
     reads("its level", shown.dial[F2].name, "LOOP 2");
