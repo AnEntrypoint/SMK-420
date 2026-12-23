@@ -12,7 +12,7 @@ FLAGS = ['-std=gnu11', '-O2', '-w', '-ffp-contract=off']
 def fails(test, source=None, old=None, new=None):
     with tempfile.TemporaryDirectory() as folder:
         top = pathlib.Path(folder)
-        for part in ('instrument/sound', 'instrument/controls', 'instrument/audit/sound'):
+        for part in ('instrument/sound', 'instrument/controls', 'instrument/screen', 'instrument/audit/sound'):
             shutil.copytree(root / part, top / part, ignore=shutil.ignore_patterns('target'))
         (top / 'firmware/src').mkdir(parents=True)
         shutil.copy(root / 'firmware/src/instrument.c', top / 'firmware/src')

@@ -7,24 +7,36 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/wait.h>
+#include <unistd.h>
 #include <xmmintrin.h>
 
 #define CTL 32u
 #define FS 44100u
 #define MQ 64u
+#define RTQ 16u
+#define VALUE_ALL 16383
 #define RING_PUBLISH() ((void)0)
-static uint32_t midi_in_q[MQ], mi_r, mi_w, midi_in_overflow, ticks_now;
-static struct { int32_t master_q12; } song = {2048};
-static struct { uint64_t keys; uint8_t key_vel[37]; } fm1_in;
-static uint32_t fm1_ticks(void) { return ticks_now; }
+enum { SMK_PK_NONE_COUNT = 16 };
+static const int8_t SMK_PK_NONE[SMK_PK_NONE_COUNT];
+static const int8_t *smk_pad_key;
+static uint32_t midi_in_q[MQ], mi_r, mi_w, midi_in_overflow, midi_rt_q[RTQ], rt_r, rt_w, fm1_ms;
+static int32_t smk_turned[8];
+static struct { uint8_t asks; } question;
+static struct { uint64_t keys; uint32_t buttons, adc_ok; uint8_t key_vel[37]; uint16_t fad_raw[4], wheel[2]; } fm1_in;
+static uint32_t fm1_ticks(void) { return 0; }
 static uint32_t fm1_icfg(void) { return 0; }
 static void fm1_irq_off(void) {}
 static void fm1_icfg_set(uint32_t was) { (void)was; }
+static void smo_put(uint32_t packet) { (void)packet; }
+static void mel_ble_sync(uint32_t packet, uint32_t pulse) { (void)packet; (void)pulse; }
+static int usb_midi_out_ready(void) { return 0; }
+static int midi_track_emit(uint32_t packet) { (void)packet; return 1; }
+static int32_t smk_pad_take(void) { return -1; }
 static int audio_worker_submit(void (*run)(void *), void *with) { run(with); return 1; }
 static int audio_worker_join(void) { return 1; }
 #include "../../instrument/sound/voice.h"
 #include "instrument.c"
-#include "beat.h"
 
 enum { MOST = 44100 * 24, FRAMES = 32768 };
 static const double REAL_RATE = 24000000.0 / 544.0;
@@ -95,7 +107,7 @@ static void healing(void)
         {"filters", offsetof(snd_rig_t, filter), offsetof(snd_rig_t, filter) + sizeof rig.filter}, {"sends", offsetof(snd_rig_t, to_reverb), offsetof(snd_rig_t, to_reverb) + sizeof rig.to_reverb},
         {"colour", offsetof(snd_rig_t, colour), offsetof(snd_rig_t, colour) + sizeof rig.colour}, {"delay", offsetof(snd_rig_t, delay), offsetof(snd_rig_t, delay) + sizeof rig.delay},
         {"reverb", offsetof(snd_rig_t, reverb), offsetof(snd_rig_t, reverb) + sizeof rig.reverb}, {"limiter", offsetof(snd_rig_t, limiter), offsetof(snd_rig_t, limiter) + sizeof rig.limiter}};
-    uint32_t dead = 0, tried = 0;
+    uint32_t dead = 0, tried = 0, fell = 0;
     begin();
     for (uint32_t t = 0; t < SND_TRACKS; t++) { snd_rig_set(&rig, t, SND_TRACK_REVERB, 9000); snd_rig_set(&rig, t, SND_TRACK_DELAY, 9000); snd_rig_set(&rig, t, SND_TRACK_DRIVE, 5000); snd_rig_set(&rig, t, SND_FILTER, 11000); snd_rig_set(&rig, t, SND_TRACK_COLOUR, 4000); }
     snd_part_on(&rig.part[SND_PAD], 60, 100);
@@ -104,7 +116,7 @@ static void healing(void)
     before = rig;
     uint32_t seed = 5;
     for (uint32_t p = 0; p < sizeof places / sizeof *places; p++) {
-        uint32_t lost = 0, count = 0;
+        uint32_t lost = 0, count = 0, wild = 0;
         for (uint32_t i = 0; i < 60; i++) {
             uint32_t word = places[p].from / 4u + dice(&seed) % ((places[p].to - places[p].from) / 4u);
             uint32_t was;
@@ -112,24 +124,34 @@ static void healing(void)
             float value;
             memcpy(&value, &was, 4);
             if (!(fabsf(value) > 1e-20f && fabsf(value) < 1e6f)) continue;
-            rig = before;
-            memcpy((uint8_t *)&rig + 4u * word, &bits[i & 1u], 4);
-            at_frame = 0;
-            for (uint32_t k = 0; k < SND_KINDS; k++) snd_part_all_off(&rig.part[k]);
-            run(4000);
-            for (uint32_t k = 0; k < SND_KINDS; k++) snd_part_on(&rig.part[k], 60, 100);
-            snd_rig_hit(&rig, SND_KICK, 100);
-            at_frame = 0;
-            run(300);
-            double heard = peak(left, at_frame);
             count++;
-            if (!isfinite(heard) || heard < 0.01) lost++;
+            fflush(stdout);
+            pid_t one = fork();
+            if (!one) {
+                rig = before;
+                memcpy((uint8_t *)&rig + 4u * word, &bits[i & 1u], 4);
+                at_frame = 0;
+                for (uint32_t k = 0; k < SND_KINDS; k++) snd_part_all_off(&rig.part[k]);
+                run(4000);
+                for (uint32_t k = 0; k < SND_KINDS; k++) snd_part_on(&rig.part[k], 60, 100);
+                snd_rig_hit(&rig, SND_KICK, 100);
+                at_frame = 0;
+                run(300);
+                double heard = peak(left, at_frame);
+                _exit(!isfinite(heard) || heard < 0.01);
+            }
+            int how = 0;
+            waitpid(one, &how, 0);
+            if (WIFSIGNALED(how)) wild++;
+            else if (WEXITSTATUS(how)) lost++;
         }
-        printf("    %-8s one bad word silences it for good in %u of %u\n", places[p].name, lost, count);
+        printf("    %-8s one bad word of %u: silent or broken for good %u, reads or writes far outside its memory %u\n", places[p].name, count, lost, wild);
         dead += lost;
+        fell += wild;
         tried += count;
     }
     SAY(!dead, "after one bad number the sound comes back within 3 s: not in %u of %u", dead, tried);
+    SAY(!fell, "one bad number never leads outside the memory: %u of %u do", fell, tried);
 }
 
 static void tiny(void)
@@ -288,7 +310,8 @@ static void whole(void)
     instrument_start();
     for (uint32_t block = 0; block < 2756; block++) { instrument_block(out, SND_BLOCK); for (uint32_t i = 0; i < 2 * SND_BLOCK; i++) first = first > llabs(out[i]) ? first : llabs(out[i]); }
     SAY(first == 0, "the first two seconds after power-on without a key: at most %lld of 8388607", (long long)first);
-    song.master_q12 = 4096;
+    instrument.now.value[0][J_OUTPUT] = VALUE_ALL;
+    instrument_refresh(&instrument);
     uint32_t seed = 3;
     for (uint32_t block = 0; block < 40000; block++) {
         if (!(block % 40)) {
@@ -298,8 +321,7 @@ static void whole(void)
         instrument_block(out, SND_BLOCK);
         for (uint32_t i = 0; i < 2 * SND_BLOCK; i++) most = most > llabs(out[i]) ? most : llabs(out[i]);
     }
-    SAY(most <= 7390000 && most > 1000000, "everything at once at full master: %.2f dB under full scale before the output's halving", decibels((double)most / 8388607.0));
-    song.master_q12 = 2048;
+    SAY(most <= 4700000 && most > 1000000, "everything at once at full output: %.2f dB against full scale before the output's halving", decibels((double)most / 8388607.0));
 }
 
 static void paces(void)
@@ -307,28 +329,15 @@ static void paces(void)
     int32_t out[2 * SND_BLOCK];
     rig_ready = 0;
     instrument_start();
-    rig_beats = 0.0f;
-    double want = 0, step = 32.0 * (124.0 / 60.0) / 44100.0, off = 0, from = 0, was = 0;
-    uint32_t blocks = (uint32_t)(1020.0 / step);
-    for (uint32_t block = 0; block < blocks; block++) {
+    double beat = 32.0 / REAL_RATE * instrument.beat.bpm / 60000.0, own = 0, least = 1e9, most = -1e9;
+    for (uint32_t block = 0; own < 1100.0; block++) {
         instrument_block(out, SND_BLOCK);
-        want += step;
-        if (want < 512.0) { from = want; was = (double)rig_beats; }
-        off = fmax(off, fabs((double)rig_beats - want));
+        own += beat;
+        double apart = fmod((double)rig.position - own + 1280.0 + 128.0, 256.0) - 128.0;
+        least = fmin(least, apart);
+        most = fmax(most, apart);
     }
-    double pace = ((double)rig_beats - was) / (want - from);
-    SAY(off < 0.02, "gate, pump and sweep against the tempo over 1020 beats at 124: %.3f beats away, between beat 512 and 1020 they run at %.3f of the pace", off, pace);
-    begin();
-    snd_rig_tempo(&rig, 0.5f);
-    double own = 0, lone = 0;
-    for (uint32_t block = 0; block < 4000u * 689u; block++) {
-        float add = 32.0f / (SND_RATE * rig.beat);
-        rig.position += add;
-        own += 32.0 / 22050.0;
-        if (own >= 4090.0) break;
-        lone = fmax(lone, fabs((double)rig.position - own));
-    }
-    SAY(lone < 0.02, "the rig's own count without a clock over 4090 beats at 120: %.3f beats away", lone);
+    SAY(most - least < 0.01 && fabs(most) < 0.01, "gate, pump and sweep against the tempo over 1100 beats: %.4f to %.4f beats away", least, most);
     beat_t b;
     beat_start(&b);
     beat_tempo(&b, 124000);
@@ -342,7 +351,7 @@ static void paces(void)
         uint32_t now = beat_run(&b, 32) / 240u;
         if (now != sixteenth) {
             sixteenth = now;
-            double at = (block + 1) * 32.0 / 44100.0, due = (double)count++ * 60.0 / 124.0 / 4.0;
+            double at = (block + 1) * 32.0 / REAL_RATE, due = (double)count++ * 60.0 / 124.0 / 4.0;
             if (first < 0) first = at - due;
             late = fmax(late, fabs(at - due - first));
         }
