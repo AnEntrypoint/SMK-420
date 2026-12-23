@@ -141,7 +141,7 @@ body: `<h1>What works and what does not</h1>
 <h2 id="faults">Faults our audit found</h2>
 <p class="text">In plain words. The exact text is in <a href="${repo}/blob/${commit}/ANALYSIS.md">ANALYSIS.md</a>. "Changed, not yet shown to work" means: the source was corrected, but no test has proved it.</p>
 <table class="stack"><thead><tr><th>No.</th><th>Fault</th><th>State</th></tr></thead><tbody>
-${analysis.faults.map(f => `<tr><th scope="row">${f.id}</th><td>${PLAIN[f.id]}</td><td>${stateOf(f.state)}</td></tr>`).join('')}</tbody></table>
+${analysis.faults.map(f => `<tr><th scope="row">${f.id}</th><td>${PLAIN[f.id] ?? 'Found lately, not yet put in plain words. See ANALYSIS.md.'}</td><td>${stateOf(f.state)}</td></tr>`).join('')}</tbody></table>
 <h2 id="new">Latest changes in the instrument</h2>
 <table class="stack"><tbody>${changes.map(x => `<tr><th scope="row"><a href="${repo}/commit/${x.id}">${x.date}</a></th><td>${esc(x.text)}</td></tr>`).join('')}</tbody></table>` },
 

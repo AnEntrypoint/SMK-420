@@ -10,7 +10,7 @@ export const rescue = ({ repo }) => `
 <li><strong>Do not write a backup of another keyboard.</strong> The calibration belongs to one unit. We know of no way to make it again.</li>
 </ul>
 
-<h2 id="backup">Make a full backup first</h2>
+<h2 id="make">Make a full backup first</h2>
 <p>Do it before you install any other firmware, also one that is not ours. Apart from the keyboard itself, it is the only copy of your calibration.</p>
 <ol>
 <li>Check that V016 is on the keyboard.</li>

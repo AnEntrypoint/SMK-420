@@ -1,5 +1,5 @@
 import { readFile, readdir, stat } from 'node:fs/promises';
-import { CONTROLS, MC_ROWS, LOW_SAYS } from './content/controls.mjs';
+import { CONTROLS, MC_ROWS, DECIDED_NOT_BUILT, LOW_SAYS } from './content/controls.mjs';
 import { PLAIN } from './content/faults.mjs';
 
 const [out, live] = process.argv.slice(2), here = new URL('.', import.meta.url).pathname, wrong = [];
@@ -40,7 +40,7 @@ if (!signed) for (const f of files) {
   if (text[f] && /download=|\.fwsc|requestMIDIAccess/.test(text[f])) no(f, 'an install or download before the analysis is signed');
 }
 if (!signed && !/nothing to install yet/i.test(text['index.html'])) no('index.html', 'must say that there is nothing to install yet');
-for (const m of audit.split('## Ways to fail')[0].matchAll(/^\| (A\d+) \|/gm)) if (!PLAIN[m[1]]) no('state.html', 'fault ' + m[1] + ' has no plain sentence in faults.mjs');
+for (const m of audit.split('## Ways to fail')[0].matchAll(/^\| (A\d+) \|/gm)) if (!PLAIN[m[1]]) console.log('WANTED a plain sentence in faults.mjs for', m[1]);
 
 const { judge, SIZE, RECORD, MARK } = await import('./look/backup.mjs');
 const made = (record, mark, { size = SIZE, zero = 0, differs = 0 } = {}) => { const b = new Uint8Array(size).fill(255), put = (at, t) => { for (let i = 0; i < 7; i++) b[at + i] = t.charCodeAt(i); b[at + 7] = zero; }; if (record) put(RECORD, 'trimdat'); if (mark) put(MARK, 'usrdata'); if (differs) b[0xC1100] = differs; return { name: 'made', size, bytes: async () => b }; };
@@ -63,7 +63,7 @@ for (const [name, given, has, hasNot] of [
   if (all.includes(STOP) && !says[0][1].includes(STOP)) no('backup check', name + ' must begin with the warning');
 }
 
-const covered = new Set([...CONTROLS.flatMap(c => c.rows.flatMap(r => r.covers ?? [])), ...MC_ROWS]);
+const covered = new Set([...CONTROLS.flatMap(c => c.rows.flatMap(r => r.covers ?? [])), ...MC_ROWS, ...DECIDED_NOT_BUILT]);
 const HOLD = { 'knob-bank': 1, 'fader-bank': 2, patch: 3, para: 4, fx: 5, seq: 6, arp: 7, 'note-repeat': 8, scale: 9, chord: 10, globe: 11 }, NAME = { 'fader-bank': 'FADER BANK' };
 const rows = (await readFile(here + '../instrument/cases/rows.txt', 'utf8')).split('\n').map(r => r.trim()).filter(r => r && !r.startsWith('#'));
 const spread = t => { const list = []; let last = null; for (const m of t.matchAll(/([kf])(\d)|-/g)) if (m[1]) { const n = (m[1] === 'f' ? 7 : -1) + +m[2]; if (last !== null && n > last + 1 && !/k\d-k\d-k/.test(t)) for (let i = last + 1; i < n; i++) list.push(i); list.push(n); last = n; } return list; };

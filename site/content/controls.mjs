@@ -127,7 +127,8 @@ export const CONTROLS = [
     holds: 'Eight effects over everything that plays.' },
   { id: 'fader-bank', name: 'FADER BANK', at: 'b1', page: 2, rows: [
     { how: 'Tap', says: 'Lit: the 12 lowest keys are drums. Dark: all 37 keys play the sound in hand.', covers: ['fader-bank@tap'] },
-    { how: 'Hold and press a pad', says: 'Picks this loop without muting it. The knobs then change the sound with the most notes in it.', covers: ['pad-or-drum-key@fader-bank', 'k1-k8@fader-bank:s'] }],
+    { how: 'Hold and press a pad', says: 'Picks this loop without muting it. The knobs then change the sound with the most notes in it.', covers: ['pad-or-drum-key@fader-bank', 'k1-k8@fader-bank:s'] },
+    { how: 'Hold, press a kick key, turn K3', says: 'RUMBLE: the low room behind the kick, one for both kicks. Each style starts with its own amount.', covers: ['k3@fader-bank-+-kick:s'] }],
     holds: 'The faders are the levels of the picked loop and its three neighbours.' },
   { id: 'back', name: '&lt;', at: 'b2', plain: '< (back)', rows: [
     { how: 'Tap', says: 'Undo, up to {undo} steps. While a loop records: throws it away.', covers: ['<@tap'] },
@@ -176,4 +177,5 @@ export const CONTROLS = [
     { how: 'Tap', setup: 'alone', says: 'Says ALONE on the screen: no MC-420 is connected.' },
     { how: 'Tap', setup: 'mc', says: 'Turns the knobs and keys over to the MC-420. Hold: only while it is held.', covers: ['bt@tap-/-hold'] }] },
 ];
+export const DECIDED_NOT_BUILT = ['arp@twice', 'note-repeat@twice', 'scale@twice'];
 export const MC_ROWS = ['k4@patch:m', 'para@tap:m', 'k1-k8@after-a-para-tap:m', 'k1-k8@para:m', 'k1-k8@fader-bank:m'];

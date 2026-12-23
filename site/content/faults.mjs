@@ -19,6 +19,10 @@ export const PLAIN = {
   A18: 'After 13 days the clock drifted against the beat.',
   A19: 'The beat light on the wrong beat. The check itself was mistaken.',
   A20: 'Without a USB cable, the firmware restarted the USB part every second. That could disturb screen and lights.',
+  A21: 'When a computer is connected but does not read, a note can go on sounding on outside gear.',
+  A22: 'One mark on the loop drawing could be in the wrong place for a moment.',
+  A23: 'A note held over USB or Bluetooth goes on sounding when that connection is lost.',
+  A24: 'A drum struck just before a take ends sounds twice in the first round, 8 ms apart.',
 };
 export function stateOf(text) {
   if (/^closed|^clock closed/.test(text)) return 'closed';
