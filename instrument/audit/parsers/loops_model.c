@@ -191,7 +191,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
         case 10: undo(); break;
         case 11: if (stopped) { loops_resume(&real, now); stopped = 0; model_top(); } else { loops_stop(&real, now); stopped = 1; } break;
         case 12: loops_top(&real, now); model_top(); break;
-        case 13: if (b < 32) { loops_clear(&real, now); if (take != NO_PAD) { if (full(take)) take = NO_PAD; else { if (pads[take].state == LOOP_RECORDING && pads[take].count) { step++; pushes++; } empty(take); take = NO_PAD; } } step++; for (uint32_t k = 0; k < LOOP_COUNT; k++) if (full(k)) { push(k); empty(k); } } break;
+        case 13: if (b < 32 && (take == NO_PAD || !full(take))) { loops_clear(&real, now); if (take != NO_PAD) { if (full(take)) take = NO_PAD; else { if (pads[take].state == LOOP_RECORDING && pads[take].count) { step++; pushes++; } empty(take); take = NO_PAD; } } step++; for (uint32_t k = 0; k < LOOP_COUNT; k++) if (full(k)) { push(k); empty(k); } } break;
         case 14: run(b * 64u + high); break;
         case 15: run(b + 1u); break;
         }

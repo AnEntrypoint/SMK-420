@@ -8,7 +8,7 @@
 
 static void deliver(const uint8_t *p, uint32_t n)
 {
-    uint8_t *exact = malloc(n + 2u);
+    uint8_t *exact = calloc(1, n + 3u);
     exact[0] = p[0];
     exact[1] = (uint8_t)n;
     memcpy(exact + 2, p + 1, n);

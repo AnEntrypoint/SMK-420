@@ -43,7 +43,7 @@ static void act(loops_t *l, uint32_t now, uint32_t op, uint32_t a, uint32_t b)
     switch (op) {
     case 0: loops_record(l, pad, now, b & 1); break;
     case 1: loops_finish(l, now, b < 64); break;
-    case 2: case 3: case 4: loops_note(l, a % 5, 24 + b % 64, 1 + (a >> 1), now); break;
+    case 2: case 3: case 4: loops_note(l, a % 5, 24 + b % 64, 1 + a % 127, now); break;
     case 5: case 6: loops_note(l, a % 5, 24 + b % 64, 0, now); break;
     case 7: loops_overdub(l, pad); break;
     case 8: loops_erase(l, pad, now); break;

@@ -6,7 +6,7 @@ loops_shift|instrument/controls/loops.h|if (l->loop[pad].chain != NO_CHAIN) l->c
 fuzz_usb|firmware/src/usb.c|if (sx_pos < sizeof sx_frame)|if (sx_pos <= sizeof sx_frame)
 fuzz_usb|firmware/src/usb.c|(st >> 4) == cin && !((pkt >> 16) & 0x80u)|(st >> 4) == cin
 fuzz_ota|firmware/src/ota.c|for (i = 0; i < OTA_AREA_LEN; i += 0x1000u)\n        if (ota_erase(OTA_AREA + i))|for (i = 0; i <= OTA_AREA_LEN; i += 0x1000u)\n        if (ota_erase(OTA_AREA + i))
-fuzz_ota|firmware/src/ota.c|            crc = ota_crc16(b, n, crc);\n            if (ota_prog(|            crc = c;\n            if (ota_prog(
+fuzz_ota|firmware/src/ota.c|ota_len != len + 0x20u || len > OTA_AREA_LEN - 0x200u |||ota_len != len + 0x20u ||
 two_cores|instrument/sound/rig.h|float *left = r->bus[t].left, *right = r->bus[t].right;|static uint32_t both; both++; float *left = r->bus[t].left, *right = r->bus[t].right;
 ring_overflow|firmware/src/instrument.c|for (uint32_t k = 0; k < SND_KINDS; k++) snd_part_all_off(&rig.part[k]);|
 proof_shift|instrument/controls/loops.h|away * by / 128 +|away * by / 60 +

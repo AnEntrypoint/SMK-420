@@ -42,6 +42,10 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
             for (uint32_t k = 0; k < 40u && usb.e0_tx; k++) ep0_service();
             continue;
         }
+        if ((kind & 3u) == 3u) {
+            uint8_t burst[4] = {4, 1, 2, 3};
+            for (uint32_t k = 0; k < 4u * (kind >> 2 & 15u) * 4u; k++) (void)ep1_take(burst, 4u);
+        }
         if (n > size - i) n = (uint32_t)(size - i);
         uint8_t *packet = malloc(n ? n : 1u);
         memcpy(packet, data + i, n);

@@ -48,4 +48,5 @@ jobs:
           for run in $(gh run list -w firmware -L 15 --json databaseId --jq '.[].databaseId'); do gh run download "$run" -n firmware -D "$RUNNER_TEMP/firmware" 2> /dev/null && [ -f "$RUNNER_TEMP/firmware/package.fwsc" ] && echo "package of run $run" && break; done
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/other.fwsc" https://raw.githubusercontent.com/djStrombo/SMK-dee/5f80fcefe4c58ade53e73285eda30f4cacdf9af1/web/firmware/melodee-smk37-elite-v1.3.2.fwsc
           PYTHONPATH=tools python3 -c 'import build; build.generate()'
+          python3 tools/gen_909_tables.py build/gen/x0x_drum_tables.h
           bash instrument/audit/parsers/upstream.sh "$RUNNER_TEMP/firmware/package.fwsc" "$RUNNER_TEMP/other.fwsc"

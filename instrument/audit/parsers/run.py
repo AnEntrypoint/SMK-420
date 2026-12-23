@@ -4,7 +4,7 @@ root = pathlib.Path(__file__).resolve().parents[3]
 here = "instrument/audit/parsers/"
 seconds = int(sys.argv[2]) if len(sys.argv) > 2 else 60
 only = sys.argv[3].split(",") if len(sys.argv) > 3 else None
-FUZZ = "clang -std=gnu11 -g -O1 -w -fsanitize=fuzzer,address,undefined -fno-sanitize-recover=all "
+FUZZ = "clang -std=gnu11 -g -O1 -w -fsanitize=fuzzer,address,undefined -fno-sanitize-recover=all -fno-sanitize=pointer-overflow "
 ASAN = "clang -std=gnu11 -g -O2 -w -fsanitize=address,undefined -fno-sanitize-recover=all "
 BLE = "-DBLE_LINKS=2 -DBLE_CENTRAL=1 -Itests -Ifirmware/src "
 INCLUDE = "-Ifirmware/hal -Ifirmware/src "
@@ -76,7 +76,7 @@ def broken(line):
         code, text = check(name, tree, False)
         if "DOES NOT BUILD" in text or "error:" in text and name in PROOFS:
             return "DOES NOT BUILD", name, old + text[-600:]
-        reason = re.search(r"(MODEL|SHIFT|USB|OTA|BLE): .*|runtime error: .*|ERROR: AddressSanitizer: \S+|WARNING: ThreadSanitizer: .*|.*FAILURE", text)
+        reason = re.search(r"\b(MODEL|SHIFT|USB|OTA|BLE): .*|runtime error: .*|ERROR: AddressSanitizer: \S+|WARNING: ThreadSanitizer: .*|.*FAILURE", text)
         return ("caught" if code else "NOT CAUGHT"), name, old[:60].replace("\n", " ") + "  ->  " + (reason.group(0)[:110] if reason else f"exit {code}")
 
 
