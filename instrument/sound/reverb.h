@@ -187,7 +187,7 @@ static void snd_reverb_block(snd_reverb_t *r, const float *sum, const float *dif
         gain += up;
         middle += 0.7f * (0.5f * sum[i] * gain - middle);
         side += 0.7f * (0.25f * difference[i] * gain - side);
-        if ((i + first & 1u) == 0u) { in[steps] = middle; wide[steps++] = side; }
+        if (!((i + first) & 1u)) { in[steps] = middle; wide[steps++] = side; }
     }
     r->thinned[0] = middle;
     r->thinned[1] = side;
