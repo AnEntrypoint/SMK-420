@@ -39,6 +39,17 @@ places.h|store_test.c|w->frees - parts + old < spare|0
 places.h|store_test.c|h.serial < oldest|h.serial > oldest
 places.h|store_test.c|parts == (1u << head[s].parts) - 1u|parts
 places.h|store_test.c|for (uint32_t b = 0; b < some; b++) if (back[b] != ((const uint8_t *)from)[at + b]) return 0;|
+places.h|store_test.c|h->layout != PLACE_LAYOUT|0
+places.h|store_test.c|if (from && !w->failed|if (!w->failed
+places.h|store_test.c|return !w->failed && p->place|return p->place
+places.h|store_test.c|.serial = p->newest + 1u|.serial = p->newest
+places.h|store_test.c|if (!(taken >> at & 1u)) sector|if (taken < 512u) sector
+places.h|store_test.c|    if (w->at == SECTOR_BYTES) writer_seals(w);\n|    if (w->at == PAGE_BYTES) { w->head.head_check = check_of(0, &w->head, sizeof w->head - 4u); memcpy(w->first, &w->head, sizeof w->head); (void)written(w->flash, sector_at(w->sector[w->head.part]), w->first, PAGE_BYTES); }\n    if (w->at == SECTOR_BYTES) writer_seals(w);\n
+store.h|store_test.c|if (i->moment[m].used) { writer_byte|{ writer_byte
+store.h|store_test.c|untouched = !memcmp(s, plain, sizeof *s)|untouched = 0
+store.h|store_test.c|    if (said & SET_UNTOUCHED) return;\n|
+store.h|store_test.c| memset(i->aside, 0, sizeof i->aside);|
+store.h|store_test.c|b->pads >> pad & 1u|0
 store.h|store_test.c|i->store.state == STORE_OPEN && !something_sounds(i) &&|i->store.state == STORE_OPEN &&
 store.h|store_test.c|        if (loop_full(&l->loop[pad])) back_keep(l, pad, 0);|        if (0) back_keep(l, pad, 0);
 store.h|store_test.c|    if (built < 0) { bring_drops(i);|    if (built < 0) {

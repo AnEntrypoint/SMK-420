@@ -3,7 +3,8 @@
 #pragma once
 
 enum { PART_END, PART_NOW, PART_MOMENT, PART_LOOPS, PART_LINES, PART_SOUND, PART_KIT, PART_TEMPO };
-enum { STORE_HOLD_MS = 1000, STORE_LEFT_MS = 10000, STORE_TOLD_MS = 1000, STORE_FAILED_MS = 2500, STORE_KNOB_STEP = 512, NOTES_A_BLOCK = 24, CHUNKS_A_BLOCK = 4, SET_WORDS = SOUND_COUNT * J_COUNT + KIT_DRUMS * CONTROL_COUNT };
+enum { STORE_HOLD_MS = 1000, STORE_LEFT_MS = 10000, STORE_TOLD_MS = 1000, STORE_FAILED_MS = 2500, STORE_KNOB_STEP = 512, NOTES_A_BLOCK = 24, CHUNKS_A_BLOCK = 4, SET_WORDS = SOUND_COUNT * J_COUNT + KIT_DRUMS * CONTROL_COUNT, SET_UNTOUCHED = 128 };
+_Static_assert((int)STYLES <= (int)SET_UNTOUCHED, "a style leaves room for the mark of an untouched set");
 static const uint8_t STORES[] = {HOLDS_SET, HOLDS_LOOPS, HOLDS_SOUND, HOLDS_KIT, HOLDS_START};
 
 static void put_two(writer_t *w, uint32_t v) { writer_byte(w, v & 255u); writer_byte(w, v >> 8 & 255u); }
@@ -21,8 +22,10 @@ static int16_t *set_word(set_t *s, uint32_t n) { return n < SOUND_COUNT * J_COUN
 static void put_set(writer_t *w, set_t *s, set_t *plain)
 {
     uint32_t style = set_style(s), skipped = 0;
-    writer_byte(w, style);
     set_make(plain, style);
+    int untouched = !memcmp(s, plain, sizeof *s);
+    writer_byte(w, untouched ? style | SET_UNTOUCHED : style);
+    if (untouched) return;
     for (uint32_t n = 0; n < SET_WORDS; n++) {
         if (*set_word(s, n) == *set_word(plain, n)) { skipped++; continue; }
         put_number(w, skipped + 1u);
@@ -39,8 +42,9 @@ static void put_set(writer_t *w, set_t *s, set_t *plain)
 
 static void take_set(reader_t *r, set_t *s)
 {
-    uint32_t style = reader_byte(r), n = 0, skip;
+    uint32_t said = reader_byte(r), style = said & (SET_UNTOUCHED - 1u), n = 0, skip;
     set_make(s, style < STYLES ? style : 0u);
+    if (said & SET_UNTOUCHED) return;
     while (!r->over && (skip = take_number(r)) != 0u && skip <= SET_WORDS - n) { n += skip; *set_word(s, n - 1u) = (int16_t)value_fit((int16_t)take_two(r)); }
     s->playing = (uint16_t)take_two(r);
     for (n = 0; n < LEVELS; n++) { uint32_t level = reader_byte(r); s->level[n] = (uint8_t)(level > 127u ? 127u : level); }
@@ -135,7 +139,7 @@ static void store_says(void *self, writer_t *w)
         writer_byte(w, PART_NOW);
         put_set(w, &i->now, &i->coming);
     }
-    if (holds == HOLDS_SET) for (uint32_t m = 0; m < MOMENTS; m++) { writer_byte(w, PART_MOMENT); writer_byte(w, m); put_set(w, &i->moment[m], &i->coming); }
+    if (holds == HOLDS_SET) for (uint32_t m = 0; m < MOMENTS; m++) if (i->moment[m].used) { writer_byte(w, PART_MOMENT); writer_byte(w, m); put_set(w, &i->moment[m], &i->coming); }
     if (holds == HOLDS_SET || holds == HOLDS_LOOPS) {
         if (holds == HOLDS_LOOPS) put_tempo(w, i);
         writer_byte(w, PART_LOOPS);
@@ -261,7 +265,7 @@ static void bring_reads(instrument_t *i, const flash_t *f)
     i->bring.bpm = 0;
     for (uint32_t part; !r->over && (part = reader_byte(r)) != PART_END;) {
         if (part == PART_TEMPO) i->bring.bpm = take_number(r);
-        else if (part == PART_NOW) take_set(r, &i->coming);
+        else if (part == PART_NOW) { take_set(r, &i->coming); memset(i->aside, 0, sizeof i->aside); }
         else if (part == PART_MOMENT) { uint32_t m = reader_byte(r); if (m >= MOMENTS) break; take_set(r, &i->aside[m]); }
         else if (part == PART_SOUND) {
             for (uint32_t j = 0; j < J_COUNT; j++) if (JOB[j].scope == PER_SOUND) i->coming.value[0][j] = (int16_t)value_fit((int16_t)take_two(r));
@@ -320,8 +324,9 @@ static int bring_builds(instrument_t *i)
         if (!b->notes) {
             uint32_t pad = reader_byte(r);
             if (!pad) return 1;
-            b->pad = (uint8_t)(--pad % LOOP_COUNT);
-            p = &b->loop[b->pad];
+            if (--pad >= LOOP_COUNT || b->pads >> pad & 1u) return -1;
+            b->pad = (uint8_t)pad;
+            p = &b->loop[pad];
             *p = (loop_t){.content = (uint16_t)take_two(r), .chain = NO_CHAIN};
             p->copied = (uint16_t)take_two(r);
             p->room = (uint16_t)take_two(r);
@@ -335,7 +340,7 @@ static int bring_builds(instrument_t *i)
             b->notes = (uint16_t)take_number(r);
             b->tail = NO_NOTE;
             b->at = 0;
-            if (pad >= LOOP_COUNT || b->pads >> b->pad & 1u || p->content < SHORTEST || p->content > LONGEST || p->copied < p->content || p->copied > LONGEST || p->room > LONGEST || p->speed < -2 || p->speed > 2 || p->transpose < -24 || p->transpose > 24 || b->notes > NOTE_COUNT || r->over) return -1;
+            if (p->content < SHORTEST || p->content > LONGEST || p->copied < p->content || p->copied > LONGEST || p->room > LONGEST || p->speed < -2 || p->speed > 2 || p->transpose < -24 || p->transpose > 24 || b->notes > NOTE_COUNT || r->over) return -1;
             uint32_t chain = chain_new(l);
             if (chain == NO_CHAIN) return -1;
             p->chain = (uint8_t)chain;

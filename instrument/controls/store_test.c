@@ -9,33 +9,62 @@ static snd_rig_t rig;
 static uint8_t tape[66400], chip[PLACE_SECTORS * SECTOR_BYTES];
 static int16_t room[SND_REVERB_WORDS];
 static writer_t writer;
-static uint32_t ms_whole, frames, checks, bad, erases, writes, acts, cut_at, seed = 7;
+static uint32_t ms_whole, frames, checks, bad, erases, writes, acts, cut_at, cut_way, spoil_at, spoil_way, weak_at, weak_bit, seed = 7;
 static float left[SND_BLOCK], right[SND_BLOCK];
+static struct { uint32_t sector, page, bytes; } done[256];
+enum { ERASED = 255, SMALL_SECTORS = 1, SMALL_PAGES = 1, FULL_SECTORS = 4, FULL_PAGES = 58 };
+enum { CUT_BEFORE, CUT_FIRST_PART, CUT_SOME_BITS, CUT_ONE_BIT_SHORT, CUT_AFTER, CUT_WAYS };
+enum { WRONG_BIT, WEAK_BIT, NOT_ERASED };
 #define EXPECT(what, that) do { checks++; if (!(that)) { bad++; printf("FAIL line %d: %s\n", __LINE__, what); } } while (0)
 
 static uint32_t chance(uint32_t most) { seed = seed * 1664525u + 1013904223u; return (seed >> 8) % most; }
-static int cut(void) { return cut_at && ++acts >= cut_at; }
+static int cuts(void) { return cut_at && acts == cut_at; }
+static int act_begins(uint32_t sector, uint32_t page, uint32_t bytes)
+{
+    if (cut_at && acts >= cut_at) return 0;
+    if (acts < sizeof done / sizeof *done) { done[acts].sector = sector; done[acts].page = page; done[acts].bytes = bytes; }
+    acts++;
+    return !cuts() || cut_way != CUT_BEFORE;
+}
 static int inside(uint32_t from, uint32_t n) { return from >= PLACES_FROM && from + n <= PLACES_FROM + sizeof chip; }
-static int chip_read(void *self, uint32_t from, void *to, uint32_t n) { (void)self; if (!inside(from, n)) abort(); memcpy(to, chip + from - PLACES_FROM, n); return 0; }
+static int chip_read(void *self, uint32_t from, void *to, uint32_t n)
+{
+    (void)self;
+    if (!inside(from, n)) abort();
+    memcpy(to, chip + from - PLACES_FROM, n);
+    if (weak_bit && weak_at >= from && weak_at < from + n) { ((uint8_t *)to)[weak_at - from] |= (uint8_t)weak_bit; weak_bit = 0; }
+    return 0;
+}
 static int chip_erase(void *self, uint32_t sector)
 {
     (void)self;
     if (!inside(sector, SECTOR_BYTES) || sector % SECTOR_BYTES) abort();
-    if (cut_at && acts >= cut_at) return -1;
+    if (!act_begins(sector, ERASED, SECTOR_BYTES)) return -1;
     erases++;
-    if (cut()) { for (uint32_t n = 0; n < SECTOR_BYTES; n++) chip[sector - PLACES_FROM + n] |= (uint8_t)chance(256); return -1; }
-    memset(chip + sector - PLACES_FROM, 0xFF, SECTOR_BYTES);
-    return 0;
+    if (spoil_at == acts && spoil_way == NOT_ERASED) return 0;
+    uint8_t *at = chip + sector - PLACES_FROM;
+    uint32_t most = SECTOR_BYTES, left = chance(SECTOR_HEAD), was = at[left];
+    if (cuts() && cut_way == CUT_SOME_BITS) { for (uint32_t n = 0; n < SECTOR_BYTES; n++) at[n] |= (uint8_t)chance(256); return -1; }
+    if (cuts() && cut_way == CUT_FIRST_PART) most = chance(SECTOR_BYTES);
+    memset(at, 0xFF, most);
+    if (cuts() && cut_way == CUT_ONE_BIT_SHORT) at[left] = (uint8_t)was;
+    return cuts() ? -1 : 0;
 }
 static int chip_write(void *self, uint32_t to, const void *from, uint32_t n)
 {
     (void)self;
     if (!inside(to, n) || to / PAGE_BYTES != (to + n - 1u) / PAGE_BYTES || !n) abort();
-    if (cut_at && acts >= cut_at) return -1;
+    if (!act_begins(to - to % SECTOR_BYTES, to % SECTOR_BYTES / PAGE_BYTES, n)) return -1;
     writes++;
-    uint32_t most = cut() ? chance(n) : n;
-    for (uint32_t b = 0; b < most; b++) chip[to - PLACES_FROM + b] &= ((const uint8_t *)from)[b];
-    return most < n ? -1 : 0;
+    uint8_t *at = chip + to - PLACES_FROM;
+    const uint8_t *what = from;
+    uint32_t most = cuts() && cut_way == CUT_FIRST_PART ? chance(n) : n, wrong = chance(n);
+    for (uint32_t b = 0; b < most; b++) at[b] &= (uint8_t)(what[b] | (cuts() && cut_way == CUT_SOME_BITS ? chance(256) : 0u));
+    for (uint32_t b = 0; b < n && what[wrong] == 0xFF; b++) wrong = (wrong + 1u) % n;
+    uint8_t bit = (uint8_t)(~what[wrong] & (what[wrong] + 1u));
+    if ((cuts() && cut_way == CUT_ONE_BIT_SHORT) || (spoil_at == acts && spoil_way == WRONG_BIT)) at[wrong] |= bit;
+    if (spoil_at == acts && spoil_way == WEAK_BIT) { weak_at = to + wrong; weak_bit = bit; }
+    return cuts() ? -1 : 0;
 }
 static int chip_rest(void *self) { (void)self; return 0; }
 static const flash_t FLASH = {0, chip_read, chip_erase, chip_write, chip_rest};
@@ -188,7 +217,9 @@ static void comes_back(void)
     wait(200);
     uint32_t loops = loops_sum(&in.loops), lines = lines_sum(&in.lines);
     now = in.now;
+    in.moment[3].used = 0;
     memcpy(moment, in.moment, sizeof moment);
+    memset(&moment[3], 0, sizeof moment[3]);
     EXPECT("moves were caught", lines);
     open_store();
     tap(OCTAVE_UP);
@@ -219,6 +250,7 @@ static void comes_back(void)
     uint32_t used = in.loops.notes_used;
     for (uint32_t n = 0; n < 60; n++) load(1);
     EXPECT("sixty loads leave no notes behind", in.loops.notes_used == used);
+    EXPECT("and the emptied moment is still empty", !memcmp(moment, in.moment, sizeof moment));
 }
 
 static void hands_and_guests(void)
@@ -294,6 +326,16 @@ static void smaller(void)
     EXPECT("is the first base state", in.now.value[0][J_KEYS] != 5000);
 }
 
+static void many_notes(void)
+{
+    for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) {
+        loop_t p = {.content = LONGEST, .copied = LONGEST, .state = LOOP_PLAYING, .quantise = NATURAL, .note_length = LENGTH_ONE, .chain = (uint8_t)chain_new(&in.loops)};
+        for (uint32_t n = 0; n < 128; n++) (void)chain_add(&in.loops, p.chain, (note_t){(uint16_t)(n * 470u), 200, NO_NOTE, (uint8_t)(n % 60u + 30u), 100, (uint8_t)(n % 5u), 0});
+        in.loops.loop[pad] = p;
+    }
+    in.loops.stopped = 1;
+}
+
 static void full(void)
 {
     memset(chip, 0xFF, sizeof chip);
@@ -306,12 +348,7 @@ static void full(void)
     EXPECT("until K8 chooses one", in.store.place == 1 && store_offers(&in));
     turn_to(K1, 2);
     tap(OCTAVE_DOWN);
-    for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) {
-        loop_t p = {.content = LONGEST, .copied = LONGEST, .state = LOOP_PLAYING, .quantise = NATURAL, .note_length = LENGTH_ONE, .chain = (uint8_t)chain_new(&in.loops)};
-        for (uint32_t n = 0; n < 128; n++) (void)chain_add(&in.loops, p.chain, (note_t){(uint16_t)(n * 470u), 200, NO_NOTE, (uint8_t)(n % 60u + 30u), 100, (uint8_t)(n % 5u), 0});
-        in.loops.loop[pad] = p;
-    }
-    in.loops.stopped = 1;
+    many_notes();
     uint32_t before = erases + writes, sum = loops_sum(&in.loops);
     open_store();
     turn_to(K1, 1);
@@ -358,54 +395,193 @@ static void pairing(void)
     EXPECT("all eight are there", kept() == PLACES);
 }
 
-static void power_cuts(void)
+static uint8_t raw[PLACE_SECTORS * SECTOR_ROOM];
+static uint32_t raw_count, stored_what, stored_place;
+static uint32_t puts_raw(uint32_t place, uint32_t holds, uint32_t count)
+{
+    raw_t from = {raw, raw_count = count};
+    for (uint32_t n = 0; n < count; n++) raw[n] = (uint8_t)chance(256);
+    return places_put(&in.places, &FLASH, &writer, place, holds, (const uint8_t[4]){0}, raw_says, &from);
+}
+static int stores_pairing(void) { raw_t from = {raw, raw_count}; return places_put(&in.places, &FLASH, &writer, PLACE_PAIRING, HOLDS_PAIRING, (const uint8_t[4]){0}, raw_says, &from) == PUT_DONE; }
+static int stores_set(void)
+{
+    in.store = (store_t){.state = STORE_WRITES, .what = (uint8_t)stored_what, .place = (uint8_t)stored_place};
+    store_writes(&in, &FLASH, &writer);
+    return in.store.state == STORE_DONE;
+}
+static uint32_t held(const places_t *p, uint32_t place)
+{
+    const place_t *there = &p->place[place];
+    if (!there->holds) return 0;
+    reader_t r;
+    uint32_t sum = check_of(there->holds, there->tells, sizeof there->tells);
+    reader_start(&r, &FLASH, there);
+    for (;;) { uint8_t byte = (uint8_t)reader_byte(&r); if (r.over) return sum; sum = check_of(sum, &byte, 1); }
+}
+
+static void fewest(const char *what, int (*stores)(void), uint32_t place, uint32_t sectors, uint32_t pages)
+{
+    acts = erases = writes = 0;
+    EXPECT(what, stores());
+    const place_t *there = &in.places.place[place];
+    uint32_t n = 0;
+    printf("%s:", what);
+    for (uint32_t part = 0; part < there->parts; part++) {
+        uint32_t sector = sector_at(there->sector[part]), bytes = SECTOR_HEAD + there->length[part];
+        EXPECT("one erase before the pages of a sector", done[n].sector == sector && done[n].page == ERASED);
+        n++;
+        for (uint32_t page = 1; page * PAGE_BYTES < bytes; page++, n++) EXPECT("every page once and filled", done[n].sector == sector && done[n].page == page && done[n].bytes == (bytes - page * PAGE_BYTES < PAGE_BYTES ? bytes - page * PAGE_BYTES : PAGE_BYTES));
+        EXPECT("the page with the head comes last", done[n].sector == sector && !done[n].page && done[n].bytes == (bytes < PAGE_BYTES ? bytes : PAGE_BYTES));
+        n++;
+        printf(" 0x%X %u bytes", sector, bytes);
+    }
+    printf(", %u erases, %u pages\n", erases, writes);
+    EXPECT("and nothing else", n == acts && erases == there->parts);
+    EXPECT("the fewest acts", erases == sectors && writes == pages);
+}
+
+static void cut_everywhere(const char *what, int (*stores)(void), uint32_t place)
 {
     static uint8_t before[sizeof chip];
+    places_t was, after;
+    memcpy(before, chip, sizeof chip);
+    places_find(&in.places, &FLASH);
+    was = in.places;
+    uint32_t sum[PLACES], olds = 0, news = 0;
+    for (uint32_t p = 0; p < PLACES; p++) sum[p] = held(&was, p);
+    acts = 0;
+    EXPECT("whole without a cut", stores());
+    uint32_t last = acts, fresh = held(&in.places, place);
+    EXPECT("the new one differs", fresh != sum[place]);
+    for (uint32_t at = 1; at <= last; at++) for (uint32_t way = 0; way < CUT_WAYS; way++) {
+        memcpy(chip, before, sizeof chip);
+        in.places = was;
+        acts = 0;
+        cut_at = at;
+        cut_way = way;
+        (void)stores();
+        cut_at = 0;
+        places_find(&after, &FLASH);
+        uint32_t there = held(&after, place);
+        if (at == last && way != CUT_BEFORE) EXPECT("a cut in the last act leaves the old one or the new one", there == fresh || (there == sum[place] && way != CUT_AFTER));
+        else EXPECT("a cut before the last act leaves the old one", there == sum[place]);
+        olds += there == sum[place];
+        news += there == fresh;
+        for (uint32_t p = 0; p < PLACES; p++) EXPECT("the other places stay", p == place || held(&after, p) == sum[p]);
+        in.places = after;
+        EXPECT("and the next store works", stores() && held(&in.places, place) == fresh);
+    }
+    printf("%s: %u acts cut in %u ways, the old one %u times, the new one %u times\n", what, last, (uint32_t)CUT_WAYS, olds, news);
+}
+
+static void wrong_pages(int (*stores)(void), uint32_t place)
+{
+    static uint8_t before[sizeof chip];
+    places_t was, after;
+    uint8_t frees[PLACE_SECTORS];
+    places_find(&in.places, &FLASH);
+    was = in.places;
+    for (uint32_t n = places_free(&was, frees); n; n--) memset(chip + frees[n - 1u] * SECTOR_BYTES, 0, SECTOR_BYTES);
+    memcpy(before, chip, sizeof chip);
+    uint32_t old = held(&was, place);
+    acts = 0;
+    EXPECT("whole on a good chip", stores());
+    uint32_t last = acts, fresh = held(&in.places, place);
+    for (uint32_t at = 1; at <= last; at++) for (uint32_t way = WRONG_BIT; way <= NOT_ERASED; way++) {
+        if ((done[at - 1u].page == ERASED) != (way == NOT_ERASED)) continue;
+        memcpy(chip, before, sizeof chip);
+        in.places = was;
+        acts = weak_bit = 0;
+        spoil_at = at;
+        spoil_way = way;
+        EXPECT("a page that is not what was written fails", !stores());
+        EXPECT("and nothing is written after it", acts == at + (way == NOT_ERASED));
+        spoil_at = 0;
+        places_find(&after, &FLASH);
+        EXPECT("the old one stands", held(&after, place) == (at == last && way == WEAK_BIT ? fresh : old));
+    }
+}
+
+static void fewest_and_cut(void)
+{
     memset(chip, 0xFF, sizeof chip);
-    cut_at = 0;
     power_on();
     two_loops();
     tap(PLAY);
     wait(100);
-    uint32_t old = loops_sum(&in.loops), serial, tries = 0, news = 0;
-    for (uint32_t n = 0; n < 9; n++) { open_store(); if (n) turn_to(K8, -10); tap(OCTAVE_UP); EXPECT("stored again and again", in.store.state == STORE_DONE); wait(1100); }
-    serial = in.places.place[1].serial;
-    memcpy(before, chip, sizeof chip);
-    two_loops();
-    tap_pad(2);
-    for (uint32_t n = 0; n < 60; n++) key(20 + n % 9u, 20);
-    tap_pad(2);
+    stored_what = 0;
+    stored_place = 1;
+    fewest("a small set", stores_set, 1, SMALL_SECTORS, SMALL_PAGES);
+    fewest("a small set over an old one", stores_set, 1, SMALL_SECTORS, SMALL_PAGES);
+    for (uint32_t n = 0; n < 9; n++) EXPECT("stored again and again", stores_set());
+    tempo_set(&in, 98000);
+    cut_everywhere("a small set", stores_set, 1);
     for (uint32_t m = 0; m < MOMENTS; m++) for (uint32_t d = 0; d < SET_WORDS; d += 2u) *set_word(&in.moment[m], d) = (int16_t)(d * 7u % 16000u);
+    cut_everywhere("ten moments of their own", stores_set, 1);
+    wrong_pages(stores_set, 1);
+    uint32_t fresh = loops_sum(&in.loops);
+    power_on();
+    load(1);
+    EXPECT("the loops come back after all that", fresh && loops_sum(&in.loops) == fresh);
+    memset(chip, 0xFF, sizeof chip);
+    power_on();
+    two_loops();
     tap(PLAY);
     wait(100);
-    uint32_t fresh = loops_sum(&in.loops);
-    for (cut_at = 1;; cut_at++) {
-        memcpy(chip, before, sizeof chip);
-        places_find(&in.places, &FLASH);
-        in.store = (store_t){.state = STORE_WRITES, .place = 1};
-        acts = 0;
-        store_writes(&in, &FLASH, &writer);
-        if (acts < cut_at) break;
-        tries++;
-        places_t after;
-        uint32_t was = cut_at;
-        cut_at = 0;
-        places_find(&after, &FLASH);
-        EXPECT("after a cut the place is there", after.place[1].holds == HOLDS_SET && (after.place[1].serial == serial || after.place[1].serial == serial + 1u));
-        news += after.place[1].serial != serial;
-        in.places = after;
-        in.store = (store_t){.state = STORE_WRITES, .place = 1};
-        store_writes(&in, &FLASH, &writer);
-        EXPECT("and the next store works", in.store.state == STORE_DONE);
-        cut_at = was;
-    }
-    cut_at = 0;
-    EXPECT("whole at last", in.store.state == STORE_DONE);
-    in.loops.stopped = 1;
-    in.store.state = STORE_CLOSED;
+    EXPECT("a small one before the full one", stores_set());
+    power_on();
+    many_notes();
+    fresh = loops_sum(&in.loops);
+    cut_everywhere("2,048 notes", stores_set, 1);
+    fewest("2,048 notes", stores_set, 1, FULL_SECTORS, FULL_PAGES);
+    wrong_pages(stores_set, 1);
+    power_on();
+    EXPECT("stored whole after all that", in.places.place[1].holds == HOLDS_SET);
     load(1);
-    EXPECT("the new one is whole", loops_sum(&in.loops) == fresh && fresh != old);
-    printf("%u power cuts, the old one stood after %u\n", tries, tries - news);
+    wait(300);
+    EXPECT("and it is the full one", loops_sum(&in.loops) == fresh);
+    memset(chip, 0xFF, sizeof chip);
+    places_find(&in.places, &FLASH);
+    raw_count = 105;
+    for (uint32_t round = 0; round < 2; round++) {
+        for (uint32_t n = 0; n < raw_count; n++) raw[n] = (uint8_t)chance(256);
+        cut_everywhere(round ? "another pairing" : "the first pairing", stores_pairing, PLACE_PAIRING);
+        fewest("a pairing", stores_pairing, PLACE_PAIRING, 1, 1);
+    }
+    wrong_pages(stores_pairing, PLACE_PAIRING);
+}
+
+static void base_taken_away(void)
+{
+    memset(chip, 0xFF, sizeof chip);
+    power_on();
+    stored_what = sizeof STORES - 1u;
+    stored_place = 0;
+    for (uint32_t n = 1; n <= 2; n++) { in.now.value[0][J_KEYS] = (int16_t)(n * 1000u); EXPECT("the base state", stores_set()); }
+    stored_place = 1;
+    erases = writes = 0;
+    cut_everywhere("the base state taken away", stores_set, PLACE_START);
+    EXPECT("none is left", !kept());
+    stored_place = 0;
+    EXPECT("and another can be stored", stores_set() && kept() == 1);
+}
+
+static void room_for_two(void)
+{
+    memset(chip, 0xFF, sizeof chip);
+    places_find(&in.places, &FLASH);
+    for (uint32_t place = PLACE_START; place < PLACE_LAST; place++) EXPECT("a place of one sector", puts_raw(place, place ? HOLDS_SOUND : HOLDS_START, 300) == PUT_DONE);
+    acts = 0;
+    uint32_t last = puts_raw(PLACE_LAST, HOLDS_LOOPS, SECTOR_ROOM + 1u);
+    EXPECT("two sectors would leave no room to replace: refused before anything is erased", last == PUT_FULL && !acts);
+    if (last == PUT_FULL) EXPECT("one sector fits", puts_raw(PLACE_LAST, HOLDS_LOOPS, SECTOR_ROOM) == PUT_DONE);
+    for (uint32_t round = 0; round < PLACES; round++) {
+        EXPECT("a new pairing in a full keyboard", puts_raw(PLACE_PAIRING, HOLDS_PAIRING, 105) == PUT_DONE);
+        EXPECT("a place replaced in a full keyboard", puts_raw(round % PLACE_PAIRING, HOLDS_SOUND, 300 + round) == PUT_DONE);
+        EXPECT("two sectors are refused", puts_raw(1, HOLDS_LOOPS, SECTOR_ROOM + 1u) == PUT_FULL);
+        EXPECT("all eight are there", kept() == PLACES);
+    }
 }
 
 static void spoiled(void)
@@ -416,9 +592,12 @@ static void spoiled(void)
     two_loops();
     tap(PLAY);
     wait(100);
+    for (uint32_t d = 0; d < SET_WORDS; d += 2u) *set_word(&in.moment[2], d) = (int16_t)(d * 7u % 16000u);
     open_store();
     tap(OCTAVE_UP);
     wait(1100);
+    uint32_t length = in.places.place[1].length[0];
+    EXPECT("enough to spoil", length > 600u && in.places.place[1].parts == 1u);
     memcpy(good, chip, sizeof chip);
     for (uint32_t n = 0; n < 400; n++) {
         memcpy(chip, good, sizeof chip);
@@ -427,6 +606,20 @@ static void spoiled(void)
         places_find(&in.places, &FLASH);
         EXPECT("one wrong bit is never taken for a set", !kept());
     }
+    for (uint32_t layout = 0; layout < 256u; layout++) {
+        memcpy(chip, good, sizeof chip);
+        for (uint32_t s = 0; s < PLACE_SECTORS; s++) {
+            sector_head_t h;
+            memcpy(&h, chip + s * SECTOR_BYTES, sizeof h);
+            if (h.magic != PLACE_MAGIC) continue;
+            h.layout = (uint8_t)layout;
+            h.head_check = check_of(0, &h, sizeof h - 4u);
+            memcpy(chip + s * SECTOR_BYTES, &h, sizeof h);
+        }
+        places_find(&in.places, &FLASH);
+        EXPECT("only the present layout is read", kept() == (layout == PLACE_LAYOUT));
+    }
+    memcpy(chip, good, sizeof chip);
     for (uint32_t n = 0; n < 3000; n++) {
         for (uint32_t b = 0; b < 700; b++) chip[SECTOR_HEAD + b] = n & 1u ? (uint8_t)chance(256) : good[SECTOR_HEAD + b] ^ (uint8_t)(chance(40) ? 0 : chance(256));
         sector_head_t h = {.magic = PLACE_MAGIC, .serial = 1, .length = 700, .place = 1, .holds = (uint8_t)(1u + chance(4)), .parts = 1, .layout = PLACE_LAYOUT};
@@ -454,7 +647,9 @@ int main(void)
     smaller();
     full();
     pairing();
-    power_cuts();
+    fewest_and_cut();
+    base_taken_away();
+    room_for_two();
     spoiled();
     printf("store: %u checks, %u wrong\n", checks, bad);
     return bad != 0;

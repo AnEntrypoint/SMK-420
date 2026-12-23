@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include "memory.h"
 
-enum { PLACES_FROM = 0xEB000, PLACE_SECTORS = 9, SECTOR_BYTES = 4096, SECTOR_HEAD = 32, SECTOR_ROOM = SECTOR_BYTES - SECTOR_HEAD, PAGE_BYTES = 256, PLACES = 8, PLACE_START = 0, PLACE_LAST = 6, PLACE_PAIRING = 7, NO_SECTOR = 255, PLACE_LAYOUT = 1 };
+enum { PLACES_FROM = 0xEB000, PLACE_SECTORS = 9, SECTOR_BYTES = 4096, SECTOR_HEAD = 32, SECTOR_ROOM = SECTOR_BYTES - SECTOR_HEAD, PAGE_BYTES = 256, PLACES = 8, PLACE_START = 0, PLACE_LAST = 6, PLACE_PAIRING = 7, NO_SECTOR = 255, PLACE_LAYOUT = 2 };
 enum { HOLDS_NOTHING, HOLDS_SOUND, HOLDS_KIT, HOLDS_LOOPS, HOLDS_SET, HOLDS_START, HOLDS_PAIRING, HOLDS };
 #define PLACE_MAGIC 0x37334B53u
 
@@ -22,10 +22,11 @@ _Static_assert(PLACES_FROM + PLACE_SECTORS * SECTOR_BYTES == 0xF4000, "up to the
 typedef struct { place_t place[PLACES]; uint32_t newest; uint8_t last; } places_t;
 typedef struct {
     const flash_t *flash;
-    uint32_t bytes, check[PLACE_SECTORS];
-    uint16_t length[PLACE_SECTORS], at;
-    uint8_t sector[PLACE_SECTORS], frees, part, failed;
-    uint8_t page[PAGE_BYTES];
+    uint32_t bytes;
+    sector_head_t head;
+    uint16_t at;
+    uint8_t sector[PLACE_SECTORS], frees, failed;
+    uint8_t first[PAGE_BYTES], page[PAGE_BYTES];
 } writer_t;
 typedef struct { const flash_t *flash; const place_t *place; uint16_t at; uint8_t part, have, used, over, some[64]; } reader_t;
 
@@ -109,27 +110,38 @@ static int written(const flash_t *f, uint32_t to, const void *from, uint32_t n)
 
 static void writer_page(writer_t *w)
 {
-    uint32_t inside = w->at % PAGE_BYTES, from = w->at - (inside ? inside : PAGE_BYTES), skip = from ? 0u : SECTOR_HEAD, n = (inside ? inside : PAGE_BYTES) - skip;
-    if (n && !w->failed && !written(w->flash, sector_at(w->sector[w->part]) + from + skip, w->page + skip, n)) w->failed = 1;
+    uint32_t from = (w->at - 1u) / PAGE_BYTES * PAGE_BYTES;
+    if (from && !w->failed && !written(w->flash, sector_at(w->sector[w->head.part]) + from, w->page, w->at - from)) w->failed = 1;
+}
+
+static void writer_seals(writer_t *w)
+{
+    if (w->at % PAGE_BYTES) writer_page(w);
+    if (w->failed) return;
+    w->head.length = (uint16_t)(w->at - SECTOR_HEAD);
+    w->head.head_check = check_of(0, &w->head, sizeof w->head - 4u);
+    memcpy(w->first, &w->head, sizeof w->head);
+    if (!written(w->flash, sector_at(w->sector[w->head.part]), w->first, w->at < PAGE_BYTES ? w->at : PAGE_BYTES)) w->failed = 1;
+    w->head.part++;
+    w->at = 0;
 }
 
 static void writer_byte(writer_t *w, uint32_t value)
 {
     w->bytes++;
     if (!w->flash || w->failed) return;
-    if (w->at == SECTOR_BYTES) { w->part++; w->at = 0; }
     if (!w->at) {
-        if (w->part >= w->frees || w->flash->erase(w->flash->self, sector_at(w->sector[w->part]))) { w->failed = 1; return; }
+        if (w->head.part >= w->head.parts || w->flash->erase(w->flash->self, sector_at(w->sector[w->head.part]))) { w->failed = 1; return; }
         w->flash->rest(w->flash->self);
         w->at = SECTOR_HEAD;
-        w->check[w->part] = 0;
+        w->head.check = 0;
     }
     uint8_t byte = (uint8_t)value;
-    w->page[w->at % PAGE_BYTES] = byte;
-    w->check[w->part] = check_of(w->check[w->part], &byte, 1);
+    (w->at < PAGE_BYTES ? w->first : w->page)[w->at % PAGE_BYTES] = byte;
+    w->head.check = check_of(w->head.check, &byte, 1);
     w->at++;
-    w->length[w->part] = (uint16_t)(w->at - SECTOR_HEAD);
     if (w->at % PAGE_BYTES == 0u) writer_page(w);
+    if (w->at == SECTOR_BYTES) writer_seals(w);
 }
 
 typedef void (*says_t)(void *self, writer_t *w);
@@ -144,18 +156,14 @@ static uint32_t places_put(places_t *p, const flash_t *f, writer_t *w, uint32_t 
     w->frees = (uint8_t)places_free(p, w->sector);
     uint32_t spare = place == PLACE_PAIRING ? 0u : p->place[PLACE_PAIRING].holds ? 1u : 2u, old = p->place[place].holds ? p->place[place].parts : 0u;
     if (!parts || parts > w->frees || w->frees - parts + old < spare) return PUT_FULL;
+    w->head = (sector_head_t){.magic = PLACE_MAGIC, .serial = p->newest + 1u, .place = (uint8_t)place, .holds = (uint8_t)holds, .parts = (uint8_t)parts, .layout = PLACE_LAYOUT};
+    memcpy(w->head.tells, tells, sizeof w->head.tells);
     w->flash = f;
     say(self, w);
-    if (!w->failed && w->at % PAGE_BYTES) writer_page(w);
-    for (uint32_t part = 0; part < parts && !w->failed; part++) {
-        sector_head_t h = {.magic = PLACE_MAGIC, .serial = p->newest + 1u, .check = w->check[part], .length = w->length[part], .place = (uint8_t)place, .holds = (uint8_t)holds, .part = (uint8_t)part, .parts = (uint8_t)parts, .layout = PLACE_LAYOUT};
-        memcpy(h.tells, tells, sizeof h.tells);
-        h.head_check = check_of(0, &h, sizeof h - 4u);
-        if (!written(f, sector_at(w->sector[part]), &h, sizeof h)) w->failed = 1;
-    }
+    if (w->at) writer_seals(w);
     uint32_t serial = p->newest + 1u;
     places_find(p, f);
-    return p->place[place].serial == serial && p->place[place].holds == holds ? PUT_DONE : PUT_FAILED;
+    return !w->failed && p->place[place].serial == serial && p->place[place].holds == holds ? PUT_DONE : PUT_FAILED;
 }
 
 static uint32_t places_empty(places_t *p, const flash_t *f, uint32_t place)
