@@ -15,8 +15,8 @@ tool=$work/target/release/smk37
 result=0
 for dead in "$@"; do
     said=$work/$dead.txt
-    DEAD=$dead "$tool" "$package" run all --share "$share" --cases "$cases" --out "$work/$dead" > "$said" 2>&1
-    echo "GATE run all, $dead: exit $?"
+    DEAD=$dead "$tool" "$package" run ${CASES:-all} --share "$share" --cases "$cases" --out "$work/$dead" > "$said" 2>&1
+    echo "GATE run ${CASES:-all}, $dead: exit $?"
     if ! grep ' played right, ' "$said"; then tail -5 "$said"; result=2; continue; fi
     grep '^ok  ' "$said" | sed "s/^ok  /PASSES ON $dead KEYBOARD:/"
     [ "$dead" = alive ] || ! grep -q '^ok  ' "$said" || result=1
