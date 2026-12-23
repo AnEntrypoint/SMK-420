@@ -11,13 +11,13 @@ const STORE: Range<usize> = 0x9D000..0xBB000;
 const STAGING: Range<usize> = 0xBB000..0xC0000;
 const PAIRING: Range<usize> = 0xC0000..0xC1000;
 const CALIBRATION: Range<usize> = 0xC1000..0xC2000;
-const RECORD: Range<usize> = 0xC1000..0xC122C;
+pub const RECORD: Range<usize> = 0xC1000..0xC122C;
 const SETTINGS: Range<usize> = 0xC2000..0xC3000;
-const MAKERS_DATA: Range<usize> = 0xC2000..0xEB000;
-const MARK_SECTOR: Range<usize> = 0xEA000..0xEB000;
+pub const MAKERS_DATA: Range<usize> = 0xC2000..0xEB000;
+pub const MARK_SECTOR: Range<usize> = 0xEA000..0xEB000;
 const MARK: Range<usize> = 0xEAFF8..0xEB000;
 const COPY: usize = 0xFF000;
-const KEPT: [(&str, Range<usize>); 6] = [("boot loader", 0..0x4000), ("pairing", PAIRING), ("calibration", CALIBRATION), ("V016's data and mark", MAKERS_DATA), ("sounds", 0xF4000..0xFE000), ("last sector", COPY..0x100000)];
+pub const KEPT: [(&str, Range<usize>); 6] = [("boot loader", 0..0x4000), ("pairing", PAIRING), ("calibration", CALIBRATION), ("V016's data and mark", MAKERS_DATA), ("sounds", 0xF4000..0xFE000), ("last sector", COPY..0x100000)];
 const LEFT_IN_RAM: Range<u32> = 0x01C7FD80..0x01C7FE00;
 const LOADER_HOME: u32 = 0x01C0A800;
 const FIRST_START_MS: u64 = 8000;
@@ -76,7 +76,7 @@ fn the_other_boot_loader_starts(flash: &mut [u8]) -> &'static str {
     "does nothing"
 }
 
-fn apart(was: &[u8], now: &[u8]) -> String {
+pub fn apart(was: &[u8], now: &[u8]) -> String {
     let told: Vec<String> = KEPT.iter().filter_map(|(name, span)| {
         let at: Vec<usize> = span.clone().filter(|&i| was[i] != now[i]).collect();
         let (first, last) = (at.first()?, at.last()?);
@@ -86,7 +86,7 @@ fn apart(was: &[u8], now: &[u8]) -> String {
     if told.is_empty() { "nothing kept changed".into() } else { told.join("; ") }
 }
 
-fn starts(f: &Files, flash: &[u8]) -> Vec<u8> {
+pub fn starts(f: &Files, flash: &[u8]) -> Vec<u8> {
     let mut k = Keyboard::on(&f.stock, "V016", &f.out, false, Some(flash));
     k.wait(FIRST_START_MS);
     k.flash()
@@ -134,7 +134,7 @@ pub fn data_of_others(f: &Files, r: &mut Report) {
     println!("  data left at 0xE0000 to 0xE2FFF, no mark: V016's fresh data area is {}", if same(&after, &clean, MAKERS_DATA) { "as after a blank one" } else { "damaged by what was left" });
 }
 
-fn signs(f: &Files, flash: &[u8]) -> [bool; 4] {
+pub fn signs(f: &Files, flash: &[u8]) -> [bool; 4] {
     let seen = std::cell::Cell::new([false; 4]);
     let _ = catch_unwind(AssertUnwindSafe(|| {
         let mut k = Keyboard::on(&f.stock, "signs", &f.out, false, Some(flash));

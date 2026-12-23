@@ -1,5 +1,6 @@
 mod maker;
 mod stages;
+mod store;
 
 use fm1_core::Bus;
 use fm1_soc::reality::Reality;
@@ -410,6 +411,8 @@ fn main() {
         ("signs", Box::new(|r| maker::signs_of_life(&f, r))),
         ("way-back", Box::new(|r| maker::way_back(&f, r))),
         ("mapping", Box::new(|r| maker::damaged_mapping(&f, r))),
+        ("store-left", Box::new(|r| store::what_store_leaves(&f, r))),
+        ("store-cut", Box::new(|r| store::store_cut(&f, &base, r))),
         ("restore", Box::new(|r| maker::restore(&f, r))),
         ("stages", Box::new(|r| stages::stages(&f, r))),
         ("factory-reset", Box::new(|r| maker::factory_reset(&f, r))),

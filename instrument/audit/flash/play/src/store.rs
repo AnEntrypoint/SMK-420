@@ -1,0 +1,135 @@
+use crate::maker::{apart, home, layout, signs, starts, KEPT, MAKERS_DATA, MARK_SECTOR, RECORD};
+use crate::{Files, Watch};
+use smk37::keyboard::*;
+use smk37::Report;
+use std::collections::BTreeMap;
+use std::ops::Range;
+
+const PLACES_AT: Range<usize> = 0xEB000..0xF4000;
+const SECTOR: usize = 4096;
+const HEAD: usize = 32;
+const MAGIC: u32 = 0x37334B53;
+
+fn crc32(bytes: &[u8]) -> u32 {
+    !bytes.iter().fold(!0u32, |c, &b| (0..8).fold(c ^ b as u32, |c, _| if c & 1 != 0 { c >> 1 ^ 0xEDB88320 } else { c >> 1 }))
+}
+
+fn word(bytes: &[u8], at: usize) -> u32 { u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap()) }
+
+fn sector(serial: u32, place: u8, holds: u8, part: u8, parts: u8, data: &[u8]) -> Vec<u8> {
+    let mut head = [MAGIC, serial, crc32(data)].iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>();
+    head.extend((data.len() as u16).to_le_bytes());
+    head.extend([place, holds, part, parts, 1]);
+    head.resize(HEAD - 4, 0);
+    head.extend(crc32(&head).to_le_bytes());
+    head.extend(data);
+    head.resize(SECTOR, 0xFF);
+    head
+}
+
+type Kept = BTreeMap<u8, (u32, Vec<u8>)>;
+
+fn kept(flash: &[u8]) -> Kept {
+    let good: Vec<&[u8]> = flash[PLACES_AT].chunks(SECTOR).filter(|s| {
+        let length = u16::from_le_bytes([s[12], s[13]]) as usize;
+        word(s, 0) == MAGIC && word(s, 28) == crc32(&s[..28]) && length <= SECTOR - HEAD && word(s, 8) == crc32(&s[HEAD..HEAD + length])
+    }).collect();
+    let mut out = Kept::new();
+    for first in good.iter().filter(|s| s[16] == 0) {
+        let parts: Vec<_> = (0..first[17]).filter_map(|part| good.iter().find(|s| s[4..8] == first[4..8] && s[14] == first[14] && s[16] == part)).collect();
+        if parts.len() != first[17] as usize { continue; }
+        let serial = word(first, 4);
+        if out.get(&first[14]).is_some_and(|(had, _)| *had > serial) { continue; }
+        let mut bytes = vec![first[15]];
+        for s in parts { bytes.extend(&s[HEAD..HEAD + u16::from_le_bytes([s[12], s[13]]) as usize]); }
+        out.insert(first[14], (serial, bytes));
+    }
+    out
+}
+
+fn stores_a_set(k: &mut Keyboard, clicks: i32) {
+    k.knob(0, clicks);
+    k.both(OCTAVE_DOWN, OCTAVE_UP, 1300);
+    k.knob(7, -20);
+    k.tap(OCTAVE_UP);
+    k.wait(2500);
+}
+
+fn stored_by_ours(f: &Files, flash: &[u8]) -> Vec<u8> {
+    let mut k = Keyboard::on(&f.ours, "stores", &f.out, false, Some(flash));
+    k.wait(5000);
+    stores_a_set(&mut k, 5);
+    k.flash()
+}
+
+fn same_kept(a: &[u8], b: &[u8]) -> bool { KEPT.iter().all(|(_, span)| a[span.clone()] == b[span.clone()]) }
+
+pub fn what_store_leaves(f: &Files, r: &mut Report) {
+    let own = home(f);
+    let stored = stored_by_ours(f, &layout(&f.ours, &own));
+    r.expect(&format!("K20 ours stores a set in the emulator: places {:?}", kept(&stored).keys()), kept(&stored).contains_key(&1));
+    let noise = |salt: usize, n: usize| -> Vec<u8> { (0..n).map(|i| ((i + salt) * 197 >> 3) as u8).collect() };
+    let full: Vec<u8> = (0..9u8).flat_map(|s| sector(100 + s as u32, s % 8, 1 + s % 6, 0, 1, &noise(s as usize, SECTOR - HEAD))).collect();
+    let mut cut = full.clone();
+    for s in 0..9 {
+        let head = s * SECTOR..s * SECTOR + HEAD;
+        cut[head].fill(0xFF);
+        cut[s * SECTOR + 256 * (s + 1)..(s + 1) * SECTOR].fill(0xFF);
+    }
+    let mut words = full.clone();
+    for s in 0..9 {
+        for (at, bytes) in [(0, &b"TRIMCOPY"[..]), (0x224, b"trimdat\0"), (0x800, b"FELU"), (0xFF8, b"usrdata\0")] { words[s * SECTOR + at..s * SECTOR + at + bytes.len()].copy_from_slice(bytes); }
+    }
+    let plain = starts(f, &starts(f, &own));
+    for (name, left) in [("a set stored by ours", stored[PLACES_AT].to_vec()), ("nine full sectors", full), ("nine sectors cut off while written", cut), ("V016's own marks in all nine", words), ("zeros", vec![0; 9 * SECTOR])] {
+        let mut flash = own.clone();
+        flash[PLACES_AT].copy_from_slice(&left);
+        let first = starts(f, &flash);
+        let second = starts(f, &first);
+        r.expect(&format!("K20 V016 over {name}, two starts: {}", apart(&flash, &second)), same_kept(&flash, &first) && same_kept(&flash, &second));
+        r.expect(&format!("K21 V016 over {name}: its data and mark are as without it"), second[MAKERS_DATA] == plain[MAKERS_DATA]);
+        let seen = signs(f, &flash);
+        r.expect(&format!("K22 V016 over {name}: picture, answer, note and sound {seen:?}"), seen == [true; 4]);
+        let changed = PLACES_AT.step_by(SECTOR).filter(|&at| second[at..at + SECTOR] != flash[at..at + SECTOR]).count();
+        println!("  V016 itself changed {changed} of the nine sectors");
+    }
+    let mut below = own.clone();
+    below[MARK_SECTOR].copy_from_slice(&sector(1, 1, 4, 0, 1, &noise(0, 900)));
+    let first = starts(f, &below);
+    r.expect(&format!("K23 a STORE that begins one sector too low is seen: {}", apart(&own, &first)), first[RECORD] != own[RECORD]);
+}
+
+pub fn store_cut(f: &Files, base: &[u8], r: &mut Report) {
+    let old = stored_by_ours(f, base);
+    let stores_again = |cut: Option<u32>| {
+        let mut k = Keyboard::on(&f.ours, "store cut", &f.out, false, Some(&old));
+        k.wait(5000);
+        let before = k.m.soc.flash.ops;
+        k.m.soc.flash.cut_at = cut.map(|at| before + at);
+        stores_a_set(&mut k, 60);
+        (k.m.soc.flash.ops - before, k.flash())
+    };
+    let (acts, new) = stores_again(None);
+    let (was, is) = (kept(&old), kept(&new));
+    r.expect(&format!("S10 a second store replaces the first in {acts} acts"), acts > 2 && was.contains_key(&1) && is.contains_key(&1) && was[&1].1 != is[&1].1 && was.keys().eq(is.keys()));
+    if acts == 0 { return; }
+    let ends: Vec<(u32, bool, bool, bool)> = std::thread::scope(|s| {
+        let (stores_again, was, is, old) = (&stores_again, &was, &is, &old);
+        let all: Vec<_> = (0..4u32).map(|part| s.spawn(move || (1..=acts).filter(|at| at % 4 == part).map(|at| {
+            let (_, flash) = stores_again(Some(at));
+            let mut w = Watch::on(f, &f.ours, Some(&flash));
+            w.wait(4000);
+            let fine = w.sounds() && w.restarts == 0 && w.downloads == 0 && w.ops() == 0;
+            let after = w.k.flash();
+            let there = kept(&after).get(&1).map(|p| p.1.clone());
+            let outside = after[..PLACES_AT.start] == old[..PLACES_AT.start] && after[PLACES_AT.end..] == old[PLACES_AT.end..];
+            (at, there.as_ref() == Some(&was[&1].1), there.as_ref() == Some(&is[&1].1), fine && outside)
+        }).collect::<Vec<_>>())).collect();
+        all.into_iter().flat_map(|t| t.join().unwrap()).collect()
+    });
+    let wrong: Vec<_> = ends.iter().filter(|(_, was, is, fine)| !(*was || *is) || !fine).collect();
+    r.expect(&format!("S10 the power cut in each of {acts} acts of STORE: the old set {} times, the new one {} times, the start after it writes nothing and nothing outside changed; wrong {wrong:?}", ends.iter().filter(|e| e.1).count(), ends.iter().filter(|e| e.2).count()), wrong.is_empty() && ends.iter().any(|e| e.1));
+    let mut spoiled = old.clone();
+    for s in spoiled[PLACES_AT].chunks_mut(SECTOR) { if word(s, 0) == MAGIC { s[HEAD + 1] ^= 1; } }
+    r.expect("S11 a set with one wrong bit is not taken by the reader of this check", !kept(&spoiled).contains_key(&1));
+}

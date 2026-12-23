@@ -1,0 +1,93 @@
+import concurrent.futures, pathlib, re, shutil, subprocess, sys, tempfile
+from prove import body, number, root, here
+
+PLACES = {"places": "instrument/controls/places.h", "store": "instrument/controls/store.h", "smk": "firmware/src/smk.c", "driver": "firmware/hal/fm1_flash.h", "map": "firmware/hal/fm1_flash_map.h"}
+PAGES_DONE = "    if (!w->failed && w->at % PAGE_BYTES) writer_page(w);\n"
+HEADS_DONE = "    uint32_t serial = p->newest + 1u;\n    places_find(p, f);\n"
+TAKEN_ASIDE = "    static uint8_t aside[PLACE_SECTORS][SECTOR_BYTES];\n    for (uint32_t n = 0; n < parts; n++) { f->read(f->self, sector_at(w->sector[n]), aside[n], SECTOR_BYTES); f->erase(f->self, sector_at(w->sector[n])); }\n"
+PUT_BACK = "    for (uint32_t n = 0; n < parts; n++) f->write(f->self, sector_at(w->sector[n]) + SECTOR_HEAD, aside[n] + SECTOR_HEAD, SECTOR_ROOM);\n"
+HEADS_FIRST = [("places", PAGES_DONE, PAGES_DONE + TAKEN_ASIDE), ("places", HEADS_DONE, PUT_BACK + HEADS_DONE)]
+NO_DATA_CHECK = [("places", "return check == h->check;", "return 1;")]
+NO_HEAD_CHECK = [("places", " || h->head_check != check_of(0, h, sizeof *h - 4u)", "")]
+BREAKS = [
+    ("heads before the pages, and the data not checked", "red", HEADS_FIRST + NO_DATA_CHECK),
+    ("heads before the pages", "other net", HEADS_FIRST),
+    ("the data not checked", "other net", NO_DATA_CHECK),
+    ("the head not checked", "red", NO_HEAD_CHECK),
+    ("store_may always 1", "red", [("smk", "static uint8_t store_may;", "static uint8_t store_may = 1;"), ("smk", "    store_may = 0;\n", "")]),
+    ("STORE erases without its own range", "red", [("smk", "store_may && FL_IN(sector, SECTOR_BYTES, FL_GAP_LO, FL_GAP_HI)", "store_may")]),
+    ("STORE writes without its own range", "red", [("smk", "store_may && FL_IN(to, n, FL_GAP_LO, FL_GAP_HI)", "store_may")]),
+    ("the first free sector instead of the next one", "red", [("places", "(p->last + s) % PLACE_SECTORS", "s % PLACE_SECTORS")]),
+    ("the old copy's sectors count as free", "red", [("places", "if (!(taken >> at & 1u)) sector[frees++]", "if (taken | 1u) sector[frees++]")]),
+    ("a set with a part missing is taken", "red", [("places", "parts == (1u << head[s].parts) - 1u", "parts")]),
+    ("a new one carries the serial of the last", "red", [("places", ".serial = p->newest + 1u", ".serial = p->newest")]),
+    ("the newest copy is taken away first", "red", [("places", "h.serial < oldest", "h.serial > oldest")]),
+    ("an unchanged pairing is written", "red", [("smk", "return differs && (", "return (")]),
+    ("no limit to the pairings of a start", "red", [("smk", " || pairing.writes >= PAIRINGS_A_START", "")]),
+]
+
+
+def part(text, start, end):
+    at = text.index(start)
+    return text[at:text.index(end, at) + len(end)]
+
+
+def build(folder, texts):
+    folder = pathlib.Path(folder)
+    for name in ("controls", "sound", "screen"):
+        shutil.copytree(root / "instrument" / name, folder / name, ignore=lambda at, names: [n for n in names if (pathlib.Path(at) / n).is_file() and not n.endswith(".h")])
+    (folder / "controls/places.h").write_text(texts["places"])
+    (folder / "controls/store.h").write_text(texts["store"])
+    (folder / "fm1_flash_map.h").write_text(texts["map"])
+    shutil.copy(root / "firmware/hal/fm1_cc.h", folder)
+    for name in ("store_chip.h", "store_power.c"):
+        shutil.copy(here / name, folder)
+    (folder / "driver_parts.h").write_text("\n".join(body(texts["driver"], n) for n in ("fl_wait_ready", "fl_erase4k_ram", "fl_prog_ram", "fl_erase4k", "fl_write")))
+    ble = (root / "firmware/src/midi_ble.h").read_text()
+    saved = re.search(r"typedef struct \{[^}]*\} mel_ble_saved_t;", ble)[0]
+    sizes = (root / "firmware/src/ble/ble_store.h").read_text()
+    glue = part(texts["smk"], "_Static_assert(PLACES_FROM == FL_GAP_LO", "static const flash_t STORE_FLASH = {0, places_read, places_erase, places_write, places_rest};")
+    pairing = part(texts["smk"], "typedef struct { uint8_t valid, flags, addr[6]", "\nstatic void store_turn(void)\n").removesuffix("static void store_turn(void)\n")
+    defines = "".join(f"#define {n} {number(sizes, n)}\n" for n in ("BLE_DEV_STORE_SIZE", "BLE_DEV_BONDED")) + "#define BLE_RF_COPY_SIZE 32u\n"
+    (folder / "smk_parts.h").write_text(defines + saved + "\nstatic mel_ble_saved_t mb_saved;\n" + glue + "\n" + pairing + body(texts["smk"], "store_turn") + "\n")
+    made = subprocess.run(["gcc", "-std=gnu11", "-O2", "-w", "-DBOARD_SMK37=1", "-fsanitize=address,undefined", "-fno-sanitize-recover=all", f"-I{folder}", f"-I{folder}/controls", "-o", folder / "run", folder / "store_power.c"], capture_output=True, text=True)
+    return made.stderr if made.returncode else ""
+
+
+def run(changes):
+    texts = {k: (root / v).read_text() for k, v in PLACES.items()}
+    for place, old, new in changes:
+        if texts[place].count(old) != 1:
+            return "NOT ONE PLACE", old
+        texts[place] = texts[place].replace(old, new)
+    with tempfile.TemporaryDirectory() as folder:
+        wrong = build(folder, texts)
+        if wrong:
+            return "DOES NOT COMPILE", wrong[:1500]
+        try:
+            ran = subprocess.run([folder + "/run"], capture_output=True, text=True, timeout=1500)
+        except subprocess.TimeoutExpired:
+            return "NEVER ENDS", ""
+    if ran.returncode not in (0, 1):
+        return "STOPPED", ran.stdout[-600:] + ran.stderr[:1500]
+    return ("green", ran.stdout) if ran.returncode == 0 else ("red", ran.stdout)
+
+
+def main():
+    verdict, said = run([])
+    print(said, "as it is:", verdict, flush=True)
+    wrong = verdict != "green"
+    if "alone" in sys.argv[1:]:
+        sys.exit(wrong)
+    with concurrent.futures.ThreadPoolExecutor(3) as pool:
+        for (name, wanted, _), (verdict, said) in zip(BREAKS, pool.map(lambda b: run(b[2]), BREAKS)):
+            first = next((l.strip() for l in said.splitlines() if "FAIL" in l), said[:600] if verdict not in ("green", "red") else "")
+            good = verdict == "red" if wanted == "red" else verdict in ("red", "green")
+            wrong |= not good
+            note = "" if wanted == "red" else "(another net may catch it) "
+            print("ok  " if good else "FAIL", "break:", name, "|", note + verdict, "|", first, flush=True)
+    sys.exit(bool(wrong))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,6 +1,9 @@
 name: audit-flash
 on:
   workflow_dispatch:
+    inputs:
+      commit: {required: true, description: 'the candidate, a full commit on main'}
+      sum: {required: true, description: 'SHA-256 of its package.fwsc'}
 permissions: {contents: read}
 concurrency: {group: 'audit-flash-${{ github.ref }}', cancel-in-progress: true}
 env:
@@ -11,8 +14,20 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with: {fetch-depth: 0}
+      - run: bash instrument/audit/flash/candidate.sh "$ASKED"
+        env: {ASKED: '${{ inputs.commit }}'}
       - run: sudo apt-get install -y -q cbmc && cbmc --version
       - run: python3 instrument/audit/flash/prove.py
+  store:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with: {fetch-depth: 0}
+      - run: bash instrument/audit/flash/candidate.sh "$ASKED"
+        env: {ASKED: '${{ inputs.commit }}'}
+      - run: python3 instrument/audit/flash/store.py
   play:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -28,6 +43,8 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with: {fetch-depth: 0}
+      - run: bash instrument/audit/flash/candidate.sh "$ASKED"
+        env: {ASKED: '${{ inputs.commit }}'}
       - uses: AnEntrypoint/smk37-emulator@main
       - id: maker
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
@@ -49,6 +66,9 @@ jobs:
         run: bash instrument/audit/flash/chips.sh "$RUNNER_TEMP/out"
       - if: matrix.kind != 'chips'
         run: bash instrument/ci/build.sh "$RUNNER_TEMP/out"
+      - if: matrix.kind == 'now' || matrix.kind == 'tool'
+        run: echo "$SUM  $RUNNER_TEMP/out/package.fwsc" | sha256sum -c -
+        env: {SUM: '${{ inputs.sum }}'}
       - if: matrix.kind == 'tool'
         run: |
           smk37 "$RUNNER_TEMP/out" flash > "$RUNNER_TEMP/out/tool-flash.txt" 2>&1 || echo "flash ends with $?" >> "$RUNNER_TEMP/out/tool-flash.txt"
