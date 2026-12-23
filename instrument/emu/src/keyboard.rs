@@ -1,3 +1,4 @@
+use fm1_core::Bus;
 use fm1_soc::machine::{Machine, Options};
 use fm1_soc::{smk, Action};
 use std::path::PathBuf;
