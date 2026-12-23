@@ -31,7 +31,7 @@ Values are 0..16383 with the middle at 8192, as in `instrument/controls`. Nothin
 
 ## Time on the chip
 
-The aim is 435 us a core for 32 frames (725.6 us). `sound.yml` times every track and the mix on the emulated chip (`chip/`) in six styles with 13 notes,
+The aim is 218 to 362 us a core for 32 frames (725.6 us), in the heaviest set too. State on 2026-12-23: not reached, see the table that `chip` prints. `sound.yml` times every track and the mix on the emulated chip (`chip/`) in six styles with 13 notes,
 12 drums and all sends, and saves the cost of every instruction beside the listing (artifact `profile`). The clock of the emulator is 240 MHz and its
 costs are real times measured on a 360 MHz chip, so its times are right as they are; the known error is -15 % to +10 %.
 
@@ -43,14 +43,22 @@ float add or multiply 2, float to whole and back 2, divide 10 for whole numbers 
   band-limiting corners, into a list of jumps, and one loop adds them up for all oscillators of a voice. A pulse is two sawtooths. Hard sync does the same
   with the value worked out at each corner. Sines without BITE turn by rotation (three operations a sample).
 - While a tone or the width moves, each source is made once at full level and gets a ramp; a wave of the stack that joins or leaves gets its own. No cost at rest.
-- A part whose filter is dark (`snd_part_dark`: cutoff, contour, resonance, pitch, sidebands) is made at 22,050 Hz and raised again (`snd_part_raise`); every pad and bass, stabs
-  and leads once their filter has closed. Both ways come 7 frames late, so changing over is seamless. The raising filter also gives back the treble that is lost at half
-  the rate. Only blocks of 32 frames do this. What remains against the full rate: under 0.8 dB up to 4 kHz, up to 1.6 dB in 4 to 8 kHz, 50 dB below the sound.
+  Only one voice in four takes the new tone in a block (`round`), so the voices of a chord share the cost; each voice follows every fourth block, on a ramp.
+- A part whose filter is dark (`snd_part_dark`: cutoff, contour, resonance, pitch, sidebands) is made at 22,050 Hz and stays there through crush, drive, filter, colour,
+  level and sends (16 steps, `thin` 2). The mix adds the low tracks, the delay and the reverb at that rate and raises the sum once (`snd_part_raise`); full-rate tracks
+  wait 7 frames for it. `snd_rig_turn` hands the last 7 frames over when a track changes its rate. `snd_rig_heard` gives one track as 32 frames for a test.
+  The limit is `SND_DARK_BELOW` a kind; a sound that loses or gains more than the null test allows has its own in `.full` (MELODICA, KALIMBA, ECHO REED).
+  Only blocks of 32 frames are taken by the rig.
+- A noisy drum plays a loop of 8-bit noise that is worked out ahead (`snd_drums_ahead`, 43 KB in the rig). The noise is a maximum-length sequence, whose spectrum is exactly
+  flat, so a short loop is not coloured by chance. Metals of the open hat and ride fit the loop; the closed hat is two exact shots of 4,096 frames that start like a hit.
+  Until a new loop is ready, at most two drums make their noise live (none while more than six sound); the others play the loop that is there, with the new envelope,
+  level and body. More than six sounding drums let the work on loops go on only in every fourth block.
+- The curve of a resting drive is drawn into a table of 513 places, 32 a block, and read with interpolation.
 - The ladder's coefficients step every 8 frames, amplitude ramps every frame. Its states are kept shifted by the bias, which saves two additions a stage.
   Stages 2 to 4 use a shorter curve, since what reaches them is already bounded.
 - A drum's settings are worked out only when one of them moves (`snd_drum_plan`). Its envelopes run in straight pieces of 8 frames, 16 or 32 once the hit is over.
-  Drums with the same sends are added up first and sent once, in up to two groups (the kicks have half the send of the others).
-- The drive has a loop of its own for every case, and measures its loudness on every second frame.
+  Drums with the same sends are added up first and sent once (`SND_DRUM_GROUPS`, `SND_DRUM_SENDS`); that is why the places of the drums in a kit have only five values.
+- A moving drive has a loop of its own for every case; every drive measures its loudness on every second frame.
 - The FM sines read the table without interpolation: 4,096 places, error -67 dB.
 - Voices and drums add into a middle and a side. A track whose side is silent goes through drive and filter once.
 - Reverb and delay run at half the rate, one line after the other for the whole block.
@@ -59,9 +67,10 @@ float add or multiply 2, float to whole and back 2, divide 10 for whole numbers 
 
 A change for speed is compared with the reference, commit a878ae6: `null.c` plays every sound, every drum and full mixes with both versions, `null.py`
 prints what is left of the difference, after allowing for the 7 frames, and fails when a sound is not a number, keeps more than -15 dB, or moves by 0.3 dB in level or 1 dB in
-a band (2 dB in bands 40 dB and more below the loudest). In full mixes only level and bands count, since the parts are late against the drums.
+a band (2 dB in bands 40 dB and more below the loudest). A drum with noise or a click differs from hit to hit, so it is judged by the mean of 64 hits after its loop is ready:
+0.3 dB in level, 1 dB in every band within 20 dB of the strongest. The live noise before that is not judged. When a test fails, the sound is mended, never the limit; what cannot be mended is for the owner's ear. In full mixes only level and bands count, since the parts are late against the drums.
 
-`chip` prints three worst blocks: with 4 drums (the control map asks for three at once), with all 12, and just after another sound was chosen. For a closer look, give it five more
+`chip` prints four worst blocks: with 4 drums (the control map asks for three at once), with all 12 and filter and phaser on every track, just after another sound was chosen, and in the heaviest set while kit and sounds change. For a closer look, give it five more
 numbers: style, busy, drums, part, and the least time of the blocks that go into the profile.
 
 ## Origin and licence
