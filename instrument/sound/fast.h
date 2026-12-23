@@ -60,6 +60,13 @@ static inline float snd_sat(float x)
     return x * (1.0f - z * (0.18962963f - z * 0.01618173f));
 }
 
+static inline float snd_power(float x, uint32_t n)
+{
+    float y = 1.0f;
+    for (; n; n >>= 1, x *= x) if (n & 1u) y *= x;
+    return y;
+}
+
 static inline float snd_noise(uint32_t *seed)
 {
     *seed = *seed * 1664525u + 1013904223u;

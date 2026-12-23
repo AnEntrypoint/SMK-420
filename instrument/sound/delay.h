@@ -14,7 +14,7 @@ typedef struct {
     float seconds, distance, speed, sway, sum, near_in[2];
     float target[SND_DELAY_CONTROLS], heard[SND_DELAY_CONTROLS];
     float low, dark[2], from[2], to[2];
-    uint32_t wow, flutter, pan;
+    uint32_t wow, flutter, pan, still;
     uint8_t held;
 } snd_delay_t;
 
@@ -25,10 +25,14 @@ static inline uint8_t snd_press(float x)
     return (uint8_t)(sign | high << 4 | (size >> (high + 3u) & 15u));
 }
 
-static inline float snd_unpress(uint8_t code)
+static float snd_tape_level[256];
+
+static void snd_tape_levels(void)
 {
-    int32_t size = (int32_t)((((code & 15u) << 3) + 132u) << (code >> 4 & 7u)) - 132;
-    return (float)(code & 128u ? -size : size) * (1.0f / 32000.0f);
+    for (uint32_t code = 0; code < 256; code++) {
+        int32_t size = (int32_t)((((code & 15u) << 3) + 132u) << (code >> 4 & 7u)) - 132;
+        snd_tape_level[code] = (float)(code & 128u ? -size : size) * (1.0f / 32000.0f);
+    }
 }
 
 static void snd_delay_time(snd_delay_t *d, uint32_t place, float beat_seconds)
@@ -61,6 +65,7 @@ static void snd_delay_start(snd_delay_t *d, uint8_t *memory, uint32_t bytes, uin
 {
     *d = (snd_delay_t){.tape = memory, .size = bytes, .thin = thin};
     for (uint32_t i = 0; i < bytes; i++) memory[i] = 0;
+    snd_tape_levels();
     snd_delay_time(d, SND_TIME_BASE, 0.5f);
     d->distance = d->seconds * SND_RATE / (float)thin;
     snd_delay_set(d, SND_DELAY_FEEDBACK, 6703);
@@ -70,52 +75,109 @@ static void snd_delay_start(snd_delay_t *d, uint8_t *memory, uint32_t bytes, uin
     for (uint32_t c = 0; c < SND_DELAY_CONTROLS; c++) d->heard[c] = d->target[c];
 }
 
-static void snd_delay_block(snd_delay_t *d, const float *send_left, const float *send_right, float *left, float *right, uint32_t n)
+static void snd_delay_steps(snd_delay_t *d, const float *in, float *mid, float *side, uint32_t n)
 {
-    float share = 0.0045f * (float)n, tape_rate = SND_RATE / (float)d->thin;
-    for (uint32_t c = 0; c < SND_DELAY_CONTROLS; c++) d->heard[c] = snd_near(d->heard[c], d->target[c], share);
-    float feedback = d->heard[SND_DELAY_FEEDBACK], ceiling = d->held ? 1.1f : 0.95f;
+    float tape_rate = SND_RATE / (float)d->thin, over = 1.0f / (float)n, away[SND_BLOCK];
+    float feedback = d->heard[SND_DELAY_FEEDBACK], ceiling = d->held ? 1.1f : 0.95f, spread = d->heard[SND_DELAY_SPREAD];
     if (feedback > ceiling) feedback = ceiling;
     float tone = 6000.0f * snd_pow2(2.5f * d->heard[SND_DELAY_TONE]) / tape_rate;
     float dark = 1.0f - snd_pow2(-9.0647f * snd_clamp(tone, 0.0f, 0.5f)), cut = 6.2831853f * 70.0f / tape_rate;
-    float goal = d->seconds * tape_rate, follow = 14.0f / tape_rate, warble = d->heard[SND_DELAY_WARBLE] * tape_rate;
-    float averaged = 0.5f / (float)d->thin, part = 1.0f / (float)d->thin;
-    float smooth = d->thin > 2u ? 0.55f : 0.75f, spread = d->heard[SND_DELAY_SPREAD];
+    float goal = d->seconds * tape_rate, follow = 14.0f / tape_rate, smooth = d->thin > 2u ? 0.55f : 0.75f, warble = d->heard[SND_DELAY_WARBLE] * tape_rate;
     uint32_t wow = snd_step(0.7f / tape_rate), flutter = snd_step(6.3f / tape_rate), turn = snd_step(0.5f / (d->seconds * tape_rate));
-    float middle = 1.0f - 0.29f * spread;
-    for (uint32_t i = 0; i < n; i++) {
-        d->sum += send_left[i] + send_right[i];
-        float x = (float)d->count * part;
-        left[i] = snd_mix(d->from[0], d->to[0], x);
-        right[i] = snd_mix(d->from[1], d->to[1], x);
-        if (++d->count < d->thin) continue;
-        d->count = 0;
-        d->near_in[0] += smooth * (d->sum * averaged - d->near_in[0]);
-        d->near_in[1] += smooth * (d->near_in[0] - d->near_in[1]);
-        d->sum = 0.0f;
-        d->speed += 0.02f * (snd_clamp((goal - d->distance) * follow, -2.0f, 0.8f) - d->speed);
-        d->distance += d->speed;
-        d->sway += 0.002f * (warble - d->sway);
-        d->wow += wow;
-        d->flutter += flutter;
-        float away = d->distance + d->sway * (0.0022f + 0.0018f * snd_sine(d->wow) + 0.00025f * snd_sine(d->flutter));
-        away = snd_clamp(away, 2.0f, (float)(d->size - 3u));
-        uint32_t whole = (uint32_t)away, first = d->at >= whole ? d->at - whole : d->at + d->size - whole;
-        uint32_t second = first ? first - 1u : d->size - 1u;
-        float near_one = snd_unpress(d->tape[first]), y = near_one + (snd_unpress(d->tape[second]) - near_one) * (away - (float)whole);
-        d->low = snd_quiet(d->low + cut * (y - d->low));
-        d->dark[0] = snd_quiet(d->dark[0] + dark * (y - d->low - d->dark[0]));
-        d->dark[1] = snd_quiet(d->dark[1] + dark * (d->dark[0] - d->dark[1]));
-        y = d->dark[1];
-        d->tape[d->at] = snd_press(snd_sat(d->near_in[1] + feedback * y));
-        if (++d->at == d->size) d->at = 0;
-        d->pan += turn;
-        float side = spread * snd_sat(2.5f * snd_sine(d->pan + 0x40000000u));
-        d->from[0] = d->to[0];
-        d->from[1] = d->to[1];
-        d->to[0] = y * (middle + side * 0.71f);
-        d->to[1] = y * (middle - side * 0.71f);
+    float bend = d->sway * (0.0022f + 0.0018f * snd_sine(d->wow) + 0.00025f * snd_sine(d->flutter));
+    float lean = spread * snd_sat(2.5f * snd_sine(d->pan + 0x40000000u)) * 0.71f, middle = 1.0f - 0.29f * spread;
+    d->sway += (1.0f - snd_power(0.998f, n)) * (warble - d->sway);
+    d->wow += wow * n;
+    d->flutter += flutter * n;
+    d->pan += turn * n;
+    float bend_up = (d->sway * (0.0022f + 0.0018f * snd_sine(d->wow) + 0.00025f * snd_sine(d->flutter)) - bend) * over;
+    float lean_up = (spread * snd_sat(2.5f * snd_sine(d->pan + 0x40000000u)) * 0.71f - lean) * over;
+    float distance = d->distance, speed = d->speed, most = (float)(d->size - 3u);
+    if (snd_abs(goal - distance) < 1e-3f && snd_abs(speed) < 1e-5f) {
+        distance = goal;
+        speed = 0.0f;
     }
-    d->near_in[0] = snd_quiet(d->near_in[0]);
-    d->near_in[1] = snd_quiet(d->near_in[1]);
+    for (uint32_t i = 0; i < n; i++) {
+        if (distance != goal || speed != 0.0f) {
+            speed += 0.02f * (snd_clamp((goal - distance) * follow, -2.0f, 0.8f) - speed);
+            distance += speed;
+        }
+        bend += bend_up;
+        away[i] = snd_clamp(distance + bend, 2.0f, most);
+    }
+    d->distance = distance;
+    d->speed = speed;
+    float near0 = d->near_in[0], near1 = d->near_in[1], low = d->low, dark0 = d->dark[0], dark1 = d->dark[1];
+    uint32_t at = d->at, size = d->size, written = 0;
+    uint8_t *tape = d->tape;
+    for (uint32_t i = 0; i < n; i++) {
+        near0 += smooth * (in[i] - near0);
+        near1 += smooth * (near0 - near1);
+        float back = away[i];
+        uint32_t whole = (uint32_t)back, first = at >= whole ? at - whole : at + size - whole;
+        float one = snd_tape_level[tape[first]], two = snd_tape_level[tape[first ? first - 1u : size - 1u]];
+        float y = one + (two - one) * (back - (float)whole);
+        low += cut * (y - low);
+        dark0 += dark * (y - low - dark0);
+        dark1 += dark * (dark0 - dark1);
+        uint32_t code = snd_press(snd_sat(near1 + feedback * dark1));
+        written |= code;
+        tape[at] = (uint8_t)code;
+        if (++at == size) at = 0;
+        lean += lean_up;
+        mid[i] = dark1 * middle;
+        side[i] = dark1 * lean;
+    }
+    d->still = written & 127u ? 0u : d->still + n;
+    d->at = at;
+    d->near_in[0] = snd_quiet(near0);
+    d->near_in[1] = snd_quiet(near1);
+    d->low = snd_quiet(low);
+    d->dark[0] = snd_quiet(dark0);
+    d->dark[1] = snd_quiet(dark1);
+}
+
+static void snd_delay_block(snd_delay_t *d, const float *sum, float *left, float *right, uint32_t n)
+{
+    float share = 0.0045f * (float)n, in[SND_BLOCK + 1], mid[SND_BLOCK + 1], side[SND_BLOCK + 1], fed = 0.0f;
+    for (uint32_t c = 0; c < SND_DELAY_CONTROLS; c++) d->heard[c] = snd_near(d->heard[c], d->target[c], share);
+    float averaged = 0.5f / (float)d->thin, part = 1.0f / (float)d->thin, gathered = d->sum;
+    uint32_t count = d->count, thin = d->thin, steps = 0;
+    for (uint32_t i = 0; i < n; i++) {
+        gathered += sum[i];
+        if (++count < thin) continue;
+        count = 0;
+        fed += snd_abs(gathered);
+        in[steps++] = gathered * averaged;
+        gathered = 0.0f;
+    }
+    d->sum = gathered;
+    if (d->still > d->size + 64u && fed == 0.0f && d->near_in[0] == 0.0f && d->near_in[1] == 0.0f && d->dark[1] == 0.0f && d->from[0] == 0.0f && d->from[1] == 0.0f && d->to[0] == 0.0f && d->to[1] == 0.0f) {
+        d->count = count;
+        d->distance = d->seconds * SND_RATE / (float)thin;
+        d->speed = 0.0f;
+        for (uint32_t i = 0; i < n; i++) left[i] = right[i] = 0.0f;
+        return;
+    }
+    if (steps) snd_delay_steps(d, in, mid, side, steps);
+    count = d->count;
+    float l = d->from[0], q = d->from[1], l_up = (d->to[0] - l) * part, q_up = (d->to[1] - q) * part;
+    l += l_up * (float)count;
+    q += q_up * (float)count;
+    for (uint32_t i = 0, step = 0; i < n; i++) {
+        left[i] = l;
+        right[i] = q;
+        l += l_up;
+        q += q_up;
+        if (++count < thin) continue;
+        count = 0;
+        d->from[0] = l = d->to[0];
+        d->from[1] = q = d->to[1];
+        d->to[0] = mid[step] + side[step];
+        d->to[1] = mid[step] - side[step];
+        step++;
+        l_up = (d->to[0] - l) * part;
+        q_up = (d->to[1] - q) * part;
+    }
+    d->count = count;
 }

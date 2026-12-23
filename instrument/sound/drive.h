@@ -16,6 +16,41 @@ static void snd_drive_start(snd_drive_t *d, float clean_below_hertz, int folds)
 
 static void snd_drive_set(snd_drive_t *d, int32_t value) { d->target = snd_part_of(value); }
 
+typedef struct { float wet, hot, hard, dark, amount, wet_up, hot_up, hard_up, dark_up, amount_up, before, after; } snd_heat_t;
+
+static inline __attribute__((always_inline)) void snd_drive_side(const snd_drive_t *d, snd_heat_t *h, float *io, float *low, float *tone, uint32_t n, int moving, int split, int torn, int folds)
+{
+    float wet = h->wet, hot = h->hot, hard = h->hard, dark = h->dark, amount = h->amount, amount_up = h->amount_up, before = h->before, after = h->after;
+    float low0 = low[0], low1 = low[1], last = *tone, share = d->split;
+    const float bias = 0.18f, bias_out = 0.17889714f;
+    for (uint32_t i = 0; i < n; i++) {
+        if (moving) { wet += h->wet_up; hot += h->hot_up; hard += h->hard_up; dark += h->dark_up; }
+        float dry = io[i], high = dry;
+        if (split) {
+            low0 += share * (dry - low0);
+            low1 += share * (low0 - low1);
+            high = dry - low1;
+        }
+        float pushed = high * hot, y = snd_sat(pushed + bias) - bias_out;
+        if (torn) {
+            float other = folds ? snd_sine((uint32_t)(int32_t)snd_clamp(pushed * (1.0f + 2.0f * hard) * 1025347912.5f, -2.1e9f, 2.1e9f)) : snd_sat(y * 3.0f);
+            y += (other - y) * hard;
+        }
+        last += dark * (y - last);
+        before += high * high;
+        after += last * last;
+        amount += amount_up;
+        if (split) dry += (low1 - dry) * wet;
+        else dry -= dry * wet;
+        io[i] = dry + last * amount;
+    }
+    low[0] = snd_quiet(low0);
+    low[1] = snd_quiet(low1);
+    *tone = snd_quiet(last);
+    h->before = before;
+    h->after = after;
+}
+
 static void snd_drive_block(snd_drive_t *d, float *left, float *right, uint32_t n)
 {
     enum { WET, HOT, HARD, DARK, HELD };
@@ -24,42 +59,40 @@ static void snd_drive_block(snd_drive_t *d, float *left, float *right, uint32_t 
     if (x <= 0.0f && d->ramp[WET] <= 0.0f) { d->fresh = 1; return; }
     float body = d->folds && x > 0.6f ? 0.6f : x;
     float goal[5] = {snd_clamp(x * 12.0f, 0.0f, 1.0f), snd_pow2(5.5f * body), d->folds ? snd_clamp((x - 0.6f) * 2.5f, 0.0f, 1.0f) : snd_clamp(x * 2.0f - 1.0f, 0.0f, 1.0f),
-                     1.0f - 0.5f * x, d->held}, r[5], up[5];
+                     1.0f - 0.5f * x, d->held}, r[5];
     if (d->fresh) {
         d->tone[0] = d->tone[1] = d->low[0][0] = d->low[0][1] = d->low[1][0] = d->low[1][1] = 0.0f;
         goal[HELD] = d->held = 1.0f / goal[HOT];
         d->power_in = d->power_out = 0.0f;
     }
+    int moving = 0;
     for (uint32_t i = 0; i < 5; i++) {
         r[i] = d->fresh ? (i == WET ? 0.0f : goal[i]) : d->ramp[i];
-        up[i] = (goal[i] - r[i]) * over;
+        moving |= i != HELD && r[i] != goal[i];
         d->ramp[i] = goal[i];
     }
     d->fresh = 0;
-    float before = 0.0f, after = 0.0f, bias_out = snd_sat(0.18f);
-    for (uint32_t i = 0; i < n; i++) {
-        for (uint32_t c = 0; c < 5; c++) r[c] += up[c];
-        for (uint32_t channel = 0; channel < 2; channel++) {
-            float *io = channel ? right : left, *low = d->low[channel], dry = io[i];
-            low[0] += d->split * (dry - low[0]);
-            low[1] += d->split * (low[0] - low[1]);
-            float high = dry - low[1], pushed = high * r[HOT];
-            float warm = snd_sat(pushed + 0.18f) - bias_out, torn;
-            if (d->folds) torn = snd_sine((uint32_t)(int32_t)snd_clamp(pushed * (1.0f + 2.0f * r[HARD]) * 683565275.0f * 1.5f, -2.1e9f, 2.1e9f));
-            else torn = snd_sat(warm * 3.0f);
-            float y = warm + (torn - warm) * r[HARD];
-            d->tone[channel] += r[DARK] * (y - d->tone[channel]);
-            y = d->tone[channel];
-            before += high * high;
-            after += y * y;
-            io[i] = dry + (low[1] + y * r[HELD] - dry) * r[WET];
-        }
+    int torn = r[HARD] > 0.0f || goal[HARD] > 0.0f;
+    snd_heat_t h = {r[WET], r[HOT], r[HARD], r[DARK], r[WET] * r[HELD], (goal[WET] - r[WET]) * over, (goal[HOT] - r[HOT]) * over, (goal[HARD] - r[HARD]) * over,
+                    (goal[DARK] - r[DARK]) * over, (goal[WET] * goal[HELD] - r[WET] * r[HELD]) * over, 0.0f, 0.0f};
+    for (uint32_t channel = 0; channel < (right ? 2u : 1u); channel++) {
+        float *io = channel ? right : left, *low = d->low[channel], *tone = &d->tone[channel];
+        if (moving || (torn && d->folds) || (torn && d->split > 0.0f)) snd_drive_side(d, &h, io, low, tone, n, 1, 1, 1, d->folds);
+        else if (torn) snd_drive_side(d, &h, io, low, tone, n, 0, 0, 1, 0);
+        else if (d->split > 0.0f) snd_drive_side(d, &h, io, low, tone, n, 0, 1, 0, 0);
+        else snd_drive_side(d, &h, io, low, tone, n, 0, 0, 0, 0);
+    }
+    if (!right) {
+        d->low[1][0] = d->low[0][0];
+        d->low[1][1] = d->low[0][1];
+        d->tone[1] = d->tone[0];
+        h.before += h.before;
+        h.after += h.after;
     }
     float slow = 0.0009f * (float)n;
-    d->power_in = snd_quiet(d->power_in + slow * (before * over - d->power_in));
-    d->power_out = snd_quiet(d->power_out + slow * (after * over - d->power_out));
+    d->power_in = snd_quiet(d->power_in + slow * (h.before * over - d->power_in));
+    d->power_out = snd_quiet(d->power_out + slow * (h.after * over - d->power_out));
     if (d->power_out > 1e-7f && d->power_in > 1e-8f) d->held += 0.3f * (snd_clamp(snd_root(d->power_in / d->power_out), 0.0f, 1.2f) - d->held);
-    for (uint32_t c = 0; c < 2; c++) { d->tone[c] = snd_quiet(d->tone[c]); d->low[c][0] = snd_quiet(d->low[c][0]); d->low[c][1] = snd_quiet(d->low[c][1]); }
 }
 
 typedef struct { float level, reduction; } snd_limiter_t;
@@ -85,6 +118,7 @@ static void snd_limiter_block(snd_limiter_t *l, float *left, float *right, uint3
     float eased = l->level * snd_fall(1.0f, n);
     l->level = peak > eased ? peak : snd_quiet(eased);
     float goal = l->level > 0.7f ? 0.7f / l->level : 1.0f, gain = l->reduction, up = (goal - gain) / (float)n;
+    if (gain >= 1.0f && goal >= 1.0f && peak <= 0.6f) return;
     l->reduction = goal;
     for (uint32_t i = 0; i < n; i++) {
         gain += up;

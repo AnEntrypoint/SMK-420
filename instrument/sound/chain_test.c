@@ -15,7 +15,7 @@ static snd_colour_t colour;
 static snd_limiter_t limiter;
 static snd_duck_t duck;
 static snd_reverb_t reverb;
-static snd_send_t send;
+static snd_send_t send, unsent;
 static int which;
 
 enum { FILTER, FILTER_RINGING, DRIVE_WARM, DRIVE_BASS, DRIVE_DRUMS, COLOUR, CRUSH, STAGES };
@@ -174,9 +174,16 @@ static void ducking(void)
     CHECK(jolt_of(heard_left, 220512) < 0.02, "the duck clicks: %.4f", jolt_of(heard_left, 220512));
 }
 
+static void room_block(uint32_t at)
+{
+    float sum[SND_BLOCK], difference[SND_BLOCK];
+    for (uint32_t i = 0; i < SND_BLOCK; i++) { sum[i] = in[at + i] + other[at + i]; difference[i] = in[at + i] - other[at + i]; }
+    snd_reverb_block(&reverb, sum, difference, heard_left + at, heard_right + at, SND_BLOCK);
+}
+
 static void room_run(uint32_t from, uint32_t frames)
 {
-    for (uint32_t at = from; at < from + frames; at += SND_BLOCK) snd_reverb_block(&reverb, in + at, other + at, heard_left + at, heard_right + at, SND_BLOCK);
+    for (uint32_t at = from; at < from + frames; at += SND_BLOCK) room_block(at);
 }
 
 static void room_noise(uint32_t from, uint32_t frames, float level)
@@ -257,8 +264,10 @@ static void sending(void)
         memset(heard_right, 0, sizeof heard_right);
         snd_send_start(&send, 180.0f);
         snd_send_set(&send, SND_TOP);
-        for (uint32_t i = 0; i < 44096; i += SND_BLOCK) snd_send_block(&send, in + i, in + i, heard_left + i, heard_right + i, SND_BLOCK);
-        levels[p] = decibels(rms_of(heard_left + 22050, 22000) / rms_of(in + 22050, 22000));
+        snd_send_start(&unsent, 150.0f);
+        for (uint32_t i = 0; i < 44096; i += SND_BLOCK) snd_send_block(&send, &unsent, 0.0f, 0.0f, in + i, in + i, heard_left + i, heard_right + i, other + i, SND_BLOCK);
+        levels[p] = decibels(0.5 * rms_of(heard_left + 22050, 22000) / rms_of(in + 22050, 22000));
+        CHECK(peak_of(heard_right, 44096) == 0.0, "the send makes one side from two equal ones");
     }
     printf("send: 40 Hz %.1f dB, 1 kHz %.1f dB\n", levels[0], levels[1]);
     CHECK(levels[0] < -20.0 && levels[1] > -1.0, "the send does not keep the bass out");
@@ -280,7 +289,8 @@ int main(int count, char **given)
         snd_duck_start(&duck); snd_duck_set(&duck, SND_TOP);
         COST("duck", FROM; if (!(round_ & 255)) snd_duck_hit(&duck); snd_duck_block(&duck, 1.0f, heard_left, heard_right, SND_BLOCK));
         snd_send_start(&send, 180.0f); snd_send_set(&send, 9000);
-        COST("send", snd_send_block(&send, in, other, heard_left, heard_right, SND_BLOCK); memset(heard_left, 0, 128));
+        snd_send_start(&unsent, 150.0f);
+        COST("send", snd_send_block(&send, &unsent, 0.0f, 0.0f, in, other, heard_left, heard_right, other + 64, SND_BLOCK); memset(heard_left, 0, 128));
         snd_reverb_start(&reverb, room);
         COST("reverb", snd_reverb_block(&reverb, in, other, heard_left, heard_right, SND_BLOCK));
         printf("size filter %zu, drive %zu, limiter %zu, duck %zu, send %zu, reverb %zu bytes and %zu of memory\n", sizeof filter, sizeof drive,

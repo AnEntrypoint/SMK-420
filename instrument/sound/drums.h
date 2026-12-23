@@ -2,7 +2,7 @@
  * Copyright (C) 2026 lanmower
  * The rumble is modelled on DUB-1's (github.com/sbegueria/fm1-dub), GPL-3.0-only */
 #pragma once
-#include "fast.h"
+#include "sine.h"
 
 enum snd_drum_name {
     SND_KICK, SND_RIM, SND_SNARE, SND_CLAP, SND_KICK_SHORT, SND_LOW_PERC, SND_CLOSED_HAT, SND_HIGH_PERC,
@@ -140,13 +140,6 @@ static void snd_drum_plan(snd_drum_voice_t *v, const snd_drum_t *k, float moved)
     s->goal[SND_RAMP_HOT_HELD] = 1.0f / (snd_sat(0.6f * hot) * 1.4f);
     s->goal[SND_RAMP_FOLD] = snd_clamp((drive - 0.6f) * 2.5f, 0.0f, 1.0f);
     if (k->metal > 0.0f) for (uint32_t m = 0; m < 6; m++) s->metal_step[m] = snd_step(snd_note_turns(k->note + tune + metal_note[m]));
-}
-
-static inline float snd_power(float x, uint32_t n)
-{
-    float y = 1.0f;
-    for (; n; n >>= 1, x *= x) if (n & 1u) y *= x;
-    return y;
 }
 
 typedef struct { float push, amp, amp_up; uint32_t phase, step, bend, ring, ring_step, ring_bend, turn, turn_up; } snd_strike_t;
@@ -369,10 +362,18 @@ static void snd_rumble_block(snd_rumble_t *r, const float *kick, float *out, uin
     r->heard = snd_near(r->heard, r->amount, 0.0045f * (float)n);
     if (r->heard <= 0.0f) return;
     float gain = r->heard * 60.0f;
-    for (uint32_t i = 0; i < n; i++) {
-        r->sum += snd_abs(kick[i]);
-        out[i] += snd_mix(r->from, r->to, (float)r->count * 0.0625f) * gain;
-        if (++r->count < 16u) continue;
+    for (uint32_t i = 0; i < n;) {
+        uint32_t span = 16u - r->count < n - i ? 16u - r->count : n - i;
+        float up = (r->to - r->from) * 0.0625f * gain, at = r->from * gain + up * (float)r->count, sum = r->sum;
+        r->count += span;
+        for (; span; span--, i++) {
+            float x = kick[i];
+            sum += snd_abs(x);
+            out[i] += at;
+            at += up;
+        }
+        r->sum = sum;
+        if (r->count < 16u) break;
         r->count = 0;
         float x = r->sum * 0.0625f;
         r->sum = 0.0f;

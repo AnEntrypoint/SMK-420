@@ -2,7 +2,7 @@
  * Copyright (C) 2026 lanmower
  * The ladder is modelled on FMini-1's, by Guilherme Ruppert, Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 #pragma once
-#include "fast.h"
+#include "sine.h"
 
 enum { SND_OSCILLATORS = 7, SND_KEYS = 12 };
 enum snd_wave { SND_WAVE_SINE, SND_WAVE_DOWN, SND_WAVE_UP, SND_WAVE_SQUARE, SND_WAVE_RANDOM, SND_WAVES };
@@ -117,15 +117,6 @@ static void snd_part_sound(snd_part_t *p, const snd_patch_t *patch)
     p->target[SND_SUB_NOISE] = 0.0f;
     p->target[SND_WIDTH] = snd_voices_of(patch);
     p->target[SND_INTERVAL] = patch->interval;
-}
-
-enum { SND_SINE_BITS = 10 };
-static int16_t snd_sines[(1u << SND_SINE_BITS) + 1u];
-
-static void snd_sines_start(void)
-{
-    if (snd_sines[1]) return;
-    for (uint32_t i = 0; i <= 1u << SND_SINE_BITS; i++) snd_sines[i] = (int16_t)(int32_t)(snd_sine(i << (32 - SND_SINE_BITS)) * 32767.0f);
 }
 
 static void snd_part_start(snd_part_t *p, snd_voice_t *voices, uint32_t count, const snd_patch_t *patch, uint32_t seed)
@@ -362,13 +353,6 @@ static void snd_sine_two(float *mid, float *side, uint32_t n, const uint32_t *ph
         a.now += a.move;
         b.now += b.move;
     }
-}
-
-static inline int32_t snd_sine_of(uint32_t phase)
-{
-    const int16_t *at = &snd_sines[phase >> (32 - SND_SINE_BITS)];
-    int32_t a = at[0], b = at[1];
-    return a + ((b - a) * (int32_t)(phase >> (17 - SND_SINE_BITS) & 0x7FFFu) >> 15);
 }
 
 static void snd_sine_bent(float *mid, float *side, uint32_t n, uint32_t phase, uint32_t step, float ratio, float index, float gain, float turned)
@@ -657,7 +641,7 @@ static void snd_voice_block(snd_part_t *p, snd_voice_t *v, const snd_tone_t *ton
     } else v->rest[0] = v->rest[1] = 0.0f;
 }
 
-static void snd_part_block(snd_part_t *p, float *left, float *right, uint32_t n)
+static int snd_part_block(snd_part_t *p, float *left, float *right, uint32_t n)
 {
     float share = 0.0045f * (float)n, mid[SND_BLOCK], side[SND_BLOCK];
     for (uint32_t c = 0; c < SND_CONTROLS; c++) p->heard[c] = snd_near(p->heard[c], p->target[c], share);
@@ -686,7 +670,7 @@ static void snd_part_block(snd_part_t *p, float *left, float *right, uint32_t n)
     p->block_dc[0] = snd_quiet(kept);
     was = p->before[1];
     kept = p->block_dc[1];
-    if (!p->sided && was == 0.0f && kept == 0.0f) return;
+    if (!p->sided && was == 0.0f && kept == 0.0f) return 0;
     for (uint32_t i = 0; i < n; i++) {
         float x = side[i];
         kept = x - was + 0.9985f * kept;
@@ -696,4 +680,5 @@ static void snd_part_block(snd_part_t *p, float *left, float *right, uint32_t n)
     }
     p->before[1] = snd_quiet(was);
     p->block_dc[1] = snd_quiet(kept);
+    return 1;
 }

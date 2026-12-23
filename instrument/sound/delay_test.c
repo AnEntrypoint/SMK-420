@@ -14,9 +14,16 @@ static void begin(void)
     snd_delay_start(&delay, tape, TAPE, 2);
 }
 
+static const float *doubled(uint32_t at)
+{
+    static float sum[SND_BLOCK];
+    for (uint32_t i = 0; i < SND_BLOCK; i++) sum[i] = 2.0f * in[at + i];
+    return sum;
+}
+
 static void run(uint32_t from, uint32_t frames)
 {
-    for (uint32_t at = from; at < from + frames; at += SND_BLOCK) snd_delay_block(&delay, in + at, in + at, heard_left + at, heard_right + at, SND_BLOCK);
+    for (uint32_t at = from; at < from + frames; at += SND_BLOCK) snd_delay_block(&delay, doubled(at), heard_left + at, heard_right + at, SND_BLOCK);
 }
 
 static void burst(uint32_t at, uint32_t frames, float level)
@@ -121,7 +128,7 @@ static void extremes(void)
         if (seed >> 29 == 0) snd_delay_hold(&delay, seed >> 20 & 1u);
         if (seed >> 28 == 3) snd_delay_time(&delay, seed >> 12 & 15u, 0.05f + (float)(seed >> 20 & 255u) * 0.02f);
         uint32_t n = 1u + (seed >> 14 & 31u);
-        snd_delay_block(&delay, in + step, in + step + 9, heard_left, heard_right, n);
+        snd_delay_block(&delay, in + step, heard_left, heard_right, n);
         CHECK(peak_of(heard_left, n) < 2.5 && peak_of(heard_right, n) < 2.5, "delay reaches %g", peak_of(heard_left, n));
         run(0, 640);
     }
@@ -132,7 +139,7 @@ int main(int count, char **given)
     if (count > 1 && !strcmp(given[1], "cost")) {
         begin();
         burst(0, 44100, 0.5f);
-        COST("delay, thinned by 2", snd_delay_block(&delay, in, in, heard_left, heard_right, SND_BLOCK));
+        COST("delay, thinned by 2", snd_delay_block(&delay, in, heard_left, heard_right, SND_BLOCK));
         printf("size delay %zu bytes and %u bytes of tape\n", sizeof delay, TAPE);
         return 0;
     }

@@ -48,8 +48,8 @@ typedef struct {
     float position, cloud, cloud_heard, shimmer, shimmer_heard, noise, noise_heard, sweep, stop, loud;
     uint32_t seed;
     uint8_t place, kick_ducks, mod, low_cut, sweeping, stopping, thrown[SND_TRACKS];
-    snd_pair_t bus[SND_TRACKS], wet, echo, back;
-    float kick[SND_BLOCK], drum_wet[SND_BLOCK], drum_echo[SND_BLOCK], shine[SND_BLOCK];
+    snd_pair_t bus[SND_TRACKS], back;
+    float wet[SND_BLOCK], wet_side[SND_BLOCK], echo[SND_BLOCK], kick[SND_BLOCK], drum_wet[SND_BLOCK], drum_echo[SND_BLOCK], shine[SND_BLOCK];
 } snd_rig_t;
 
 static void snd_rig_set(snd_rig_t *r, uint32_t track, uint32_t control, int32_t value)
@@ -185,62 +185,60 @@ static void snd_rig_hit(snd_rig_t *r, uint32_t drum, uint32_t velocity)
 static void snd_rig_track(snd_rig_t *r, uint32_t t, uint32_t n)
 {
     float *left = r->bus[t].left, *right = r->bus[t].right;
+    int wide = 1;
     if (t == SND_TRACK_DRUMS) snd_drums_block(&r->drums, left, right, r->kick, r->drum_wet, r->drum_echo, n);
-    else snd_part_block(&r->part[t], left, right, n);
+    else wide = snd_part_block(&r->part[t], left, right, n);
     snd_crush_block(&r->colour[t], left, right, n);
-    snd_drive_block(&r->drive[t], left, right, n);
-    snd_filter_block(&r->filter[t], left, right, n);
+    snd_drive_block(&r->drive[t], left, wide ? right : 0, n);
+    snd_filter_block(&r->filter[t], left, wide ? right : 0, n);
+    if (!wide) for (uint32_t i = 0; i < n; i++) right[i] = left[i];
     snd_colour_block(&r->colour[t], left, right, 1.0f / (SND_MOD_BEATS[r->mod] * r->beat), n);
     float gain = r->level_heard[t], now = snd_near(gain, r->level[t], 0.0045f * (float)n), up = (now - gain) / (float)n;
     r->level_heard[t] = now;
-    for (uint32_t i = 0; i < n; i++) { gain += up; left[i] *= gain; right[i] *= gain; }
+    if (gain != 1.0f || now != 1.0f) for (uint32_t i = 0; i < n; i++) { gain += up; left[i] *= gain; right[i] *= gain; }
 }
 
 static void snd_rig_mix(snd_rig_t *r, float *left, float *right, uint32_t n)
 {
+    float over = 1.0f / (float)n, ducked = r->duck.gain, *wet = r->wet, *wet_side = r->wet_side, *echo = r->echo;
     for (uint32_t i = 0; i < n; i++) {
-        r->wet.left[i] = r->wet.right[i] = r->drum_wet[i] + r->shine[i];
-        r->echo.left[i] = r->echo.right[i] = r->drum_echo[i];
-        left[i] = right[i] = 0.0f;
+        float x = r->drum_wet[i] + r->shine[i], y = r->drum_echo[i];
+        wet[i] = x + x;
+        echo[i] = y + y;
+        wet_side[i] = left[i] = right[i] = 0.0f;
     }
-    float ducked = r->duck.gain;
-    for (uint32_t t = 0; t < SND_KINDS; t++) {
-        float *l = r->bus[t].left, *q = r->bus[t].right;
-        snd_send_block(&r->to_reverb[t], l, q, r->wet.left, r->wet.right, n);
-        snd_send_block(&r->to_delay[t], l, q, r->echo.left, r->echo.right, n);
-    }
-    float cloud = r->cloud_heard, thick = snd_near(cloud, r->cloud, 0.0045f * (float)n), thicker = (thick - cloud) / (float)n;
+    float cloud = r->cloud_heard, thick = snd_near(cloud, r->cloud, 0.0045f * (float)n), thicker = (thick - cloud) * over;
     r->cloud_heard = thick;
     r->reverb.longer = thick > 0.0f ? 2.0f + 18.0f * thick : 0.0f;
-    if (cloud > 0.0f || thick > 0.0f) for (uint32_t i = 0; i < n; i++) {
-        cloud += thicker;
-        r->wet.left[i] += cloud * (r->bus[SND_LEAD].left[i] + r->bus[SND_STAB].left[i] + r->bus[SND_PAD].left[i]);
-        r->wet.right[i] += cloud * (r->bus[SND_LEAD].right[i] + r->bus[SND_STAB].right[i] + r->bus[SND_PAD].right[i]);
-    }
     snd_duck_step(&r->duck, n);
     for (uint32_t t = 0; t < SND_KINDS; t++) {
-        snd_duck_apply(&r->duck, ducked, SND_DUCK_SHARE[t], r->bus[t].left, r->bus[t].right, n);
-        for (uint32_t i = 0; i < n; i++) { left[i] += r->bus[t].left[i]; right[i] += r->bus[t].right[i]; }
+        const float *l = r->bus[t].left, *q = r->bus[t].right;
+        snd_send_block(&r->to_reverb[t], &r->to_delay[t], t == SND_BASS ? 0.0f : cloud, t == SND_BASS ? 0.0f : thicker, l, q, wet, wet_side, echo, n);
+        float gain = 1.0f + (ducked - 1.0f) * SND_DUCK_SHARE[t], up = (r->duck.gain - ducked) * SND_DUCK_SHARE[t] * over;
+        for (uint32_t i = 0; i < n; i++) { gain += up; left[i] += l[i] * gain; right[i] += q[i] * gain; }
     }
-    snd_delay_block(&r->delay, r->echo.left, r->echo.right, r->back.left, r->back.right, n);
-    snd_duck_apply(&r->duck, ducked, 0.6f, r->back.left, r->back.right, n);
+    float softer_back = 1.0f + (ducked - 1.0f) * 0.6f, back_up = (r->duck.gain - ducked) * 0.6f * over, gain = softer_back;
+    snd_delay_block(&r->delay, echo, r->back.left, r->back.right, n);
     for (uint32_t i = 0; i < n; i++) {
-        left[i] += r->back.left[i];
-        right[i] += r->back.right[i];
-        r->wet.left[i] += 0.12f * r->back.left[i];
-        r->wet.right[i] += 0.12f * r->back.right[i];
+        gain += back_up;
+        float x = r->back.left[i] * gain, y = r->back.right[i] * gain;
+        left[i] += x;
+        right[i] += y;
+        wet[i] += 0.12f * (x + y);
+        wet_side[i] += 0.12f * (x - y);
     }
-    snd_reverb_block(&r->reverb, r->wet.left, r->wet.right, r->back.left, r->back.right, n);
+    snd_reverb_block(&r->reverb, wet, wet_side, r->back.left, r->back.right, n);
     float shine = r->shimmer_heard, brighter = snd_near(shine, r->shimmer, 0.0045f * (float)n), climb = (brighter - shine) / (float)n;
     r->shimmer_heard = brighter;
     if (shine > 0.0f || brighter > 0.0f) {
         snd_octave_block(&r->octave, r->back.left, r->back.right, r->shine, n);
         for (uint32_t i = 0; i < n; i++) { shine += climb; r->shine[i] *= 0.5f * shine; }
     } else for (uint32_t i = 0; i < n; i++) r->shine[i] = 0.0f;
-    snd_duck_apply(&r->duck, ducked, 0.6f, r->back.left, r->back.right, n);
+    gain = softer_back;
     for (uint32_t i = 0; i < n; i++) {
-        left[i] += r->back.left[i];
-        right[i] += r->back.right[i];
+        gain += back_up;
+        left[i] += r->back.left[i] * gain;
+        right[i] += r->back.right[i] * gain;
     }
     float hiss = r->noise_heard, hissing = snd_near(hiss, r->noise, 0.0045f * (float)n), louder = (hissing - hiss) / (float)n;
     r->noise_heard = hissing;
