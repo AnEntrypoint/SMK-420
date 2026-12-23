@@ -218,6 +218,8 @@ drum differs from note
 case empty-pad-picks-nothing
 covers pad-or-drum-key@fader-bank
 in S
+given beat
+light PAD1 green
 down FB
 tap PAD5
 up FB
@@ -346,8 +348,8 @@ tap PATCH
 down PARA
 given hold
 knob K1 named WIDTH
-knob K2 named "MOTION DEPTH"
-knob K3 named "MOTION SPEED"
+knob K2 named MOTION
+knob K3 named SPEED
 knob K4 named ENVELOPE
 knob K5 named BITE
 knob K7 named INTERVAL

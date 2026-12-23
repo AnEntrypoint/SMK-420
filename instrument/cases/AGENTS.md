@@ -45,7 +45,12 @@ Without `shown` in the firmware it only says that it waits. `ready.txt`, one nam
 `hear.rs` judges the recordings and has its own tests. The MC-420 in these runs is a small stand-in over USB: it answers HELLO, tells
 states, loops, time and, when asked, the beat. The real control code is tested against the keyboard in mc-420's own workflow.
 
+## Writing one
+
+A case that only checks that nothing happens must first show that the machine is alive (a sound, a Start, a clock), or it passes on a dead one.
+Names are those of `instrument/controls/map.h` and the words of `instrument/screen`; a notice has room for 15 letters.
+
 ## State
 
-2026-12-23: every row covered, none played yet: the controls are not in the firmware. `8-attack.case` holds the faults a second reader found on
-paper and the rule that a KO starts only with the first loop.
+2026-12-23: every row covered. The runner has played 25 runs of 14 cases on a package without our controls (Actions run 51322388110): nothing
+crashed, about 6 s a run on four machines, and nearly all fail, as they must. None has been played on our own controls.

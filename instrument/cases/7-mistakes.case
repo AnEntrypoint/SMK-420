@@ -38,6 +38,9 @@ wait 200
 writes none
 light OCT+ off
 light OCT- off
+listen alive 400
+during alive tap U1 200
+alive sound
 
 case store-is-dropped-by-waiting
 covers octave---and-+@held-1-s
@@ -79,7 +82,7 @@ down OCT+
 wait 1200
 up OCT+
 up OCT-
-screen has "WHERE"
+screen has "STORE"
 tap OCT+
 wait 3000
 writes at most 9 sectors
@@ -128,6 +131,9 @@ usb gets controls all
 tap PLAY
 wait 70000
 writes none
+listen alive 400
+during alive tap U1 200
+alive sound
 
 case fader-in-the-wrong-place-at-the-start
 covers f1 f2 f3 f4
@@ -193,6 +199,9 @@ up BT
 wait 1500
 listen rest 500
 rest silent
+listen alive 400
+during alive tap U1 200
+alive sound
 
 case two-holds-at-once
 covers k1@fx k1@knob-bank

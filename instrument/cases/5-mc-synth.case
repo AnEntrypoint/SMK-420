@@ -71,7 +71,7 @@ tap PATCH
 radio plays 15 1
 down PATCH
 given hold
-knob K4 named "FILTER TYPE"
+knob K4 named TYPE
 turn K1 1 over 60
 turn K2 1 over 60
 turn K4 1 over 60
@@ -99,7 +99,7 @@ knob K4 shows "1.4 kHz"
 mc says parameter 0 is not there
 down PARA
 given hold
-knob K1 named "-"
+knob K1 shows "-"
 clear
 turn K1 2 over 300
 radio silent on 15

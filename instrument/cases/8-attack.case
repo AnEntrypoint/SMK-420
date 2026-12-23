@@ -88,6 +88,10 @@ listen none 500
 during none tap L1 400
 none silent
 up FX
+wait 1000
+listen hit 500
+during hit tap L1
+hit sound
 
 case playing-keys-never-spoils-a-tap
 covers patch@tap
@@ -181,10 +185,10 @@ covers seq@tap pad,-empty
 in M A
 given own-loop
 mc loop 1 records
-screen has "SMK LOOPS IN TAKE"
+screen has "SMK IN TAKE"
 tap SEQ
 wait 2200
-screen lacks "SMK LOOPS IN TAKE"
+screen lacks "SMK IN TAKE"
 
 case erase-and-its-mute-are-one-step
 covers <@tap pad
@@ -231,8 +235,10 @@ jack starts with top
 case ko-starts-only-once
 covers pad,-recording pad,-playing-/-muted <@tap <@held-+-pad low-octave@globe
 in K
+clear
 given beat
 wait 500
+jack starts 1
 clear
 given bass
 tap PAD1
@@ -276,8 +282,11 @@ clear
 mc off
 wait 5000
 mc on
-wait 3000
+wait 5000
 jack starts 0
+clear
+wait 2000
+jack clocks 96
 
 case the-mc-s-first-loop-starts-the-ko
 covers pad,-recording
@@ -306,3 +315,6 @@ mc loop 1 plays
 mc on
 wait 4000
 jack starts 0
+clear
+wait 2000
+jack clocks 96

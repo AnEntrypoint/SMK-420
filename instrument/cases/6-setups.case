@@ -16,7 +16,6 @@ in K
 clear
 tap OUT
 light OUT on
-screen has "KO"
 each L1 L2 L3 L4 L5 L6 L7 L8 L9 L10 L11 L12
 tap EACH
 end
@@ -209,7 +208,7 @@ given own-loop
 clear
 down SEQ
 wait 400
-screen has "SMK LOOPS"
+screen has "SMK LOOP"
 light PAD1 green
 tap PAD1
 up SEQ

@@ -16,12 +16,14 @@ case no-free-pad-no-promise
 covers rec@tap
 in S
 fill all pads
+light PAD1..PAD16 green
 light REC off
 wait 1000
 
 case dark-buttons-at-power-on
 covers <@tap play@tap globe@tap knob-bank@tap fx@tap
 in S
+light FB on
 light UNDO off
 light PLAY off
 light GLOBE off
