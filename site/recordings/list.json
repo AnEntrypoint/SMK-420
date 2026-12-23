@@ -1,53 +1,74 @@
 {
- "build": "8dfd575",
  "pieces": [
   {
    "file": "demo-dub",
    "title": "DUB",
    "bpm": 75,
-   "length": "Six bars"
+   "length": "Six bars",
+   "build": "9900747"
   },
   {
    "file": "demo-techno",
    "title": "TECHNO",
    "bpm": 130,
-   "length": "Six bars"
+   "length": "Six bars",
+   "build": "9900747"
   },
   {
    "file": "demo-psytrance",
    "title": "PSYTRANCE",
    "bpm": 145,
-   "length": "Six bars"
+   "length": "Six bars",
+   "build": "9900747"
   },
   {
    "file": "demo-psydub",
    "title": "PSYDUB",
    "bpm": 100,
-   "length": "Six bars"
+   "length": "Six bars",
+   "build": "9900747"
   },
   {
    "file": "demo-broken",
    "title": "BROKEN",
    "bpm": 133,
-   "length": "Six bars"
+   "length": "Six bars",
+   "build": "9900747"
   },
   {
    "file": "demo-percussive",
    "title": "PERCUSSIVE",
    "bpm": 124,
-   "length": "Six bars"
+   "length": "Six bars",
+   "build": "9900747"
   },
   {
    "file": "techno",
    "title": "TECHNO, longer",
    "bpm": 135,
-   "length": "Sixteen bars"
+   "length": "Sixteen bars",
+   "build": "9900747"
+  },
+  {
+   "file": "dub-techno",
+   "title": "DUB TECHNO, longer",
+   "bpm": 122,
+   "length": "Sixteen bars",
+   "build": "9900747"
   },
   {
    "file": "psytrance",
    "title": "PSYTRANCE, longer",
    "bpm": 145,
-   "length": "Sixteen bars"
+   "length": "Sixteen bars",
+   "build": "8dfd575"
+  },
+  {
+   "file": "psydub",
+   "title": "PSYDUB, longer",
+   "bpm": 95,
+   "length": "Sixteen bars",
+   "build": "9900747"
   }
  ]
 }

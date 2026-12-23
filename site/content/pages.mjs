@@ -30,7 +30,7 @@ body: `<h1>SMK-420, firmware for the M-VAVE SMK-37 Elite</h1>
 <li><a href="rescue.html">Backup, maker's V016</a></li>
 </ul>
 ${live('A button with ▶ shows it here, with sound. Or touch a control to read what it does.')}
-<div class="bar">${setups}<p class="soft">KO: a KO II or EP-40 on the MIDI jack. MC-420: our other instrument, not joined yet.</p></div>
+<div class="bar">${setups}<p class="soft">KO: a KO II or EP-40 on the MIDI jack. MC-420: our other instrument, not shown working together yet.</p></div>
 ${dock(`Touch a control on the panel. Its taps, holds and turns appear here. ${hold}`)}
 <div class="state"><p>The firmware has not run on a keyboard, and our audit has not signed it. V016 is the maker's firmware; keep it for now. The page keeps its sound (${kb('live.wasm')} KB) for use without a connection.</p></div>` },
 
@@ -69,7 +69,7 @@ ${live('Press "Show me" where you see it. The panel plays that step with sound.'
 <li>Tap FADER BANK too, and all 37 keys play the KO.</li>
 <li>SEQ PLAY stops both. Press again: both start on the next bar.</li></ol>
 <h2 id="mc">With an MC-420</h2>
-<p class="later">The two are planned to play as one over Bluetooth: one tempo, the BT button turns knobs and keys over to the MC-420. The MC-420's side exists in part; this firmware does not join it yet.</p>
+<p class="later">The two are planned to play as one over Bluetooth: one tempo, the BT button turns knobs and keys over to the MC-420. The code is written, but the two have not been shown playing together.</p>
 </div>` },
 
 { path: 'controls.html', nav: 'Controls', title: 'Controls', description: 'Every control of the SMK-37 Elite with this firmware: tap, hold, hold and turn, in each setup.',
@@ -97,8 +97,8 @@ ${facts.kits.map((kit, n) => `<tr><th scope="row">${kit}</th>${facts.sounds.map(
 </tbody></table></div>
 <p class="text">Notes at once: BASS ${facts.notesOf[0]}, LEAD ${facts.notesOf[1]}, STAB ${facts.notesOf[2]}, PAD ${facts.notesOf[3]}. Hold PATCH and turn K2 to choose; K1 takes a sound from another family, K8 the kit.</p>
 <h2 id="recordings">Recordings</h2>
-<p class="text">Played by the whole firmware in an emulator, version <a href="${repo}/commit/${c.tapes.build}">${c.tapes.build}</a>. The notes came over USB from a computer; they are not loops made on the keyboard. The sound is still being worked on, and nobody has judged these by ear yet. They need a connection.</p>
-<ul class="pieces">${c.tapes.pieces.map(t => `<li><div><b>${t.title}</b><span>${t.bpm} BPM, ${t.length.toLowerCase()}</span></div><audio controls preload="none" src="${t.file}.mp3" aria-label="${t.title}"></audio></li>`).join('')}</ul>
+<p class="text">Played by the whole firmware in an emulator. The version stands beside each. The notes came over USB from a computer; they are not loops made on the keyboard. The sound is still being worked on, and nobody has judged these by ear yet. Two faults of the sound are known and open: false tones in high stabs and pads, and long cymbals that repeat (<a href="state.html#faults">A33, A34</a>). They need a connection.</p>
+<ul class="pieces">${c.tapes.pieces.map(t => `<li><div><b>${t.title}</b><span>${t.bpm} BPM, ${t.length.toLowerCase()}, version <a href="${repo}/commit/${t.build}">${t.build}</a></span></div><audio controls preload="none" src="${t.file}.mp3" aria-label="${t.title}"></audio></li>`).join('')}</ul>
 <h2 id="drums">Twelve drums on the lowest keys</h2>
 <p class="text">From low C: ${facts.drums.map(d => d.toLowerCase()).join(', ')}.</p>
 <h2 id="moves">In a loop</h2>
@@ -132,7 +132,7 @@ body: `<h1>Connections</h1>
 <tr id="usb-midi"><th scope="row">USB-C, MIDI</th><td>The same clock, start, stop and KO notes as the jack.</td><td>It takes no notes from the computer to play.</td></tr>
 <tr id="bluetooth"><th scope="row">Bluetooth</th><td>The same MIDI, as a Bluetooth MIDI device.</td><td>Never tried with a real keyboard. No sound over Bluetooth.</td></tr>
 <tr id="audio"><th scope="row">AUDIO, 3.5 mm</th><td>The whole sound in stereo. Level: hold GLOBE and move FADER4.</td><td></td></tr>
-<tr id="pedal"><th scope="row">SUSTAIN</th><td></td><td>A pedal does nothing yet.</td></tr></tbody></table>
+<tr id="pedal"><th scope="row">SUSTAIN</th><td>Holds the notes of the sound in hand, not the drums.</td><td>Never tried with a real pedal. Fault <a href="state.html#faults">A32</a> is open.</td></tr></tbody></table>
 <div class="text"><h2 id="name">The name on your computer</h2><p>The keyboard still shows up as "Melodee", the firmware its platform comes from. Bluetooth adds four characters. This will change.</p>
 <h2 id="clock">Clock</h2><p>Tempo ${facts.bpmLowest} to ${facts.bpmHighest} BPM. Tap GLOBE four times, or hold GLOBE and turn K3 in steps of 0.1. If no tempo was set, the first loop sets it.</p>
 <h2 id="ko-notes">Notes to a KO</h2><p>The 12 lowest keys send notes 36 to 47 on channel 1. With FADER BANK dark, all 37 keys send notes 36 to 72, and the pitch wheel is sent too. Hold &lt; and press SEQ PLAY for all notes off.</p></div>` },
@@ -143,13 +143,15 @@ body: `<h1>What works and what does not</h1>
 <h2 id="checks">Checked in this build</h2>
 <p class="text">Each of these was played on the firmware's own code just before this page was published, and ended as told.</p>
 <ul class="text">${demos.map(d => `<li>${esc(d.title)}</li>`).join('')}</ul>
+${analysis.cases ? `<h2 id="cases">Played on the whole firmware</h2>
+<p class="text">In the emulator, with version <a href="${repo}/commit/${analysis.cases[1]}">${analysis.cases[1]}</a>: ${analysis.cases[0]} cases of playing without an MC-420, ${analysis.cases[2]} right, ${analysis.cases[3]} wrong. ${analysis.cases[4]} cases with an MC-420 have not been played yet.</p>` : ''}
 ${analysis.load ? `<h2 id="load">Time to compute the sound</h2>
 <p class="text">Measured in the emulator, not on a keyboard, with version <a href="${repo}/commit/${analysis.at}">${analysis.at}</a>, by the one who writes the sound code. The sound is made in blocks of 725 millionths of a second (µs), by two processors.</p>
 <table class="stack"><thead><tr><th>What plays</th><th>Longest block</th><th>Part of the time</th><th>Second processor</th></tr></thead><tbody>
-${[['Usual playing', analysis.load.usual], ['Everything at once, with 12 drums', analysis.load.drums], ['The same, from a change of kit on', analysis.load.kit]].map(([n, [a, b]]) => `<tr><th scope="row">${n}</th><td>${a} µs</td><td>${Math.round(a / 7.25)} %</td><td>${b} µs, ${Math.round(b / 7.25)} %</td></tr>`).join('')}</tbody></table>
+${[['Usual playing', analysis.load.usual], ['Everything at once, with 12 drums', analysis.load.drums], ['From a change of kit on', analysis.load.kit], ['Everything at once, filter and phaser turned up', analysis.load.full]].map(([n, [a, b]]) => `<tr><th scope="row">${n}</th><td>${a} µs</td><td>${Math.round(a / 7.25)} %</td><td>${b} µs, ${Math.round(b / 7.25)} %</td></tr>`).join('')}</tbody></table>
 <p class="text">No block was missed. The aim: the longest block of the heaviest set takes 30 to 50 % of its time, on both processors. Time from key to sound: not measured yet.</p>` : ''}
 <h2 id="not-yet">Not there yet</h2>
-<ul class="text"><li>GLOBE with the low keys F#, G, G# and A#: resample, live input, input 1, input 2.</li><li>PATCH with low A# and B: your own drums and phrases.</li><li>SCATTER, K6 with KNOB BANK, on its own.</li><li>The pedal.</li><li>Playing together with an MC-420. The link has not come up in the emulator yet.</li><li>Storing is new. It works in this build, and faults A27 to A29 below are about it.</li><li>A keyboard that runs it.</li></ul>
+<ul class="text"><li>GLOBE with the low keys F#, G, G# and A#: resample, live input, input 1, input 2.</li><li>PATCH with low A# and B: your own drums and phrases.</li><li>SCATTER, K6 with KNOB BANK, on its own.</li><li>Playing together with an MC-420. The link has not come up in the emulator yet.</li><li>Storing is new. It works in this build, and faults A27 to A29 below are about it.</li><li>A keyboard that runs it.</li></ul>
 <h2 id="faults">Faults our audit found</h2>
 <p class="text">In plain words. The exact text is in <a href="${repo}/blob/${commit}/ANALYSIS.md">ANALYSIS.md</a>. "Changed, not yet shown to work" means: the source was corrected, but no test has proved it.</p>
 <table class="stack"><thead><tr><th>No.</th><th>Fault</th><th>State</th></tr></thead><tbody>

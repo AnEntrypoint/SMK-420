@@ -121,7 +121,7 @@ export const CONTROLS = [
   { id: 'mod', name: 'MOD', at: 'mod', rows: [
     { how: 'Move', says: 'Adds more of the sound\'s own movement.', covers: ['mod-wheel'] }] },
   { id: 'pedal', name: 'SUSTAIN', at: '', rows: [
-    { how: 'Press', says: 'Will hold the notes of the sound in hand. A pedal does nothing yet.', covers: ['pedal'], state: 'later' }] },
+    { how: 'Press', says: 'Holds the notes of the sound in hand until you let go. Not the drums. Never tried with a real pedal.', covers: ['pedal'] }] },
   { id: 'knob-bank', name: 'KNOB BANK', at: 'b0', page: 1, rows: [
     { how: 'Tap', says: 'The drop: all eight effects of this button go back at once. Pressed a little early, it waits for the beat. &lt; brings them back.', covers: ['knob-bank@tap'] }],
     holds: 'Eight effects over everything that plays.' },

@@ -30,6 +30,9 @@ export const PLAIN = {
   A29: 'A stored start state that leads to a fault would stop every later start.',
   A30: 'While overdubbing, a drum struck a little early can sound twice.',
   A31: 'After many stores, what was stored last was not found again at switch-on.',
+  A32: 'With no pedal plugged in, notes might stay held by themselves; a pedal held at switch-on works the wrong way round.',
+  A33: 'Some high notes of STAB and PAD bring false tones with them.',
+  A34: 'The noise of ride, open hat and clap repeats. With a long decay this may be heard as a flutter.',
 };
 export function stateOf(text) {
   if (/^closed|^clock closed/.test(text)) return 'closed';

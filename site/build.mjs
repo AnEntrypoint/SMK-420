@@ -15,12 +15,13 @@ await mkdir(out, { recursive: true });
 
 const audit = await read(root + 'ANALYSIS.md');
 const faults = [...audit.split('## Ways to fail')[0].matchAll(/^\| (A\d+) \|.*\|\s*([^|]*?)\s*\|$/gm)].map(m => ({ id: m[1], state: m[2] }));
-const load = [...audit.matchAll(/([0-9a-f]{7}) in `smk37 load`[^:|]*: usual (\d+) and (\d+) us; 12 drums (\d+) and (\d+);[^|]*?from a change of kit on (\d+) and (\d+) \((\d+) %\)/g)].pop();
+const load = [...audit.matchAll(/([0-9a-f]{7}) in `smk37 load`[^:|]*: usual (\d+) and (\d+) us; 12 drums (\d+) and (\d+);[^|]*?filter and phaser turned up on every track,[^;|]*? \d+ to (\d+) and \d+ to (\d+); from a change of kit on \d+ to (\d+) and \d+ to (\d+);/g)].pop();
+const cases = (await read(root + 'instrument/cases/AGENTS.md')).match(/The (\d+) cases that run without an MC-420 were played on the package built from ([0-9a-f]{7}): (\d+) right, (\d+) wrong\. The other (\d+) wait/)?.slice(1);
 if (!load) console.log('WANTED the load of the current build in ANALYSIS.md, in the words build.mjs looks for');
 const kinds = faults.map(f => stateOf(f.state)), count = k => kinds.filter(x => x === k).length;
 const analysis = {
   signed: /^Signed: [0-9a-f]{64}$/m.test(audit), faults, count: faults.length - count('was no fault'), closed: count('closed'), changed: count('changed, not yet shown to work'), open: count('open') + count('not closed'),
-  load: load && { at: load[1], usual: [+load[2], +load[3]], drums: [+load[4], +load[5]], kit: [+load[6], +load[7]] }, heavy: load && +load[8], at: load?.[1],
+  load: load && { at: load[1], usual: [+load[2], +load[3]], drums: [+load[4], +load[5]], full: [+load[6], +load[7]], kit: [+load[8], +load[9]] }, heavy: load && Math.round(Math.max(+load[2], +load[4], +load[6], +load[8]) / 7.25), at: load?.[1], cases,
 };
 
 const valueOf = j => {
