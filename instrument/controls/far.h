@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 lanmower */
 #pragma once
-#include <string.h>
+#include "memory.h"
 #include "map.h"
 
 enum { FAR_LOOPS = 20, FAR_NUMBERS = 50, FAR_DIALS = 12, FAR_GROUP = 32, FAR_PARTS = 4 * FAR_GROUP, FAR_TEXT = 12, FAR_HEAD = 6 };
@@ -63,12 +63,18 @@ static void far_text(char to[FAR_TEXT], const uint8_t *from, uint32_t count)
 
 static void far_pairs(uint8_t to[FAR_LOOPS], const uint8_t *from) { for (uint32_t i = 0; i < FAR_LOOPS; i++) to[i] = from[i / 2u] >> (i & 1u) * 3u & 7u; }
 
+static int far_same(const char *a, const char *b)
+{
+    while (*a && *a == *b) { a++; b++; }
+    return *a == *b;
+}
+
 static uint32_t far_page_named(const char *name)
 {
     static const char STATION[][FAR_TEXT] = {"DUB", "DUB 2", "BUILD", "SAMPLER", "CLOUD", "SYNTH", "SYNTH 2", "ARP", "SEQUENCE", "BUILD+", "CLOUD+"};
-    if (!strcmp(name, "BIG MOVES")) return PAGE_BIG;
-    if (!strcmp(name, "FX")) return PAGE_FX;
-    for (uint32_t i = 0; i < sizeof STATION / sizeof STATION[0]; i++) if (!strcmp(name, STATION[i])) return PAGE_FIXED;
+    if (far_same(name, "BIG MOVES")) return PAGE_BIG;
+    if (far_same(name, "FX")) return PAGE_FX;
+    for (uint32_t i = 0; i < sizeof STATION / sizeof STATION[0]; i++) if (far_same(name, STATION[i])) return PAGE_FIXED;
     return FAR_NO_PAGE;
 }
 

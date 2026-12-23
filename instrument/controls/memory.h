@@ -15,6 +15,7 @@ static uint64_t long_divided(uint64_t value, uint32_t by)
 #ifdef INSTRUMENT_ON_KEYBOARD
 void *memset(void *to, int value, unsigned bytes);
 void *memcpy(void *to, const void *from, unsigned bytes);
+int memcmp(const void *a, const void *b, unsigned bytes);
 static void *memmove(void *to, const void *from, unsigned bytes)
 {
     uint8_t *d = to;

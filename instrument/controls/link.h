@@ -2,7 +2,7 @@
  * Copyright (C) 2026 lanmower */
 #pragma once
 #include <stdint.h>
-#include <string.h>
+#include "memory.h"
 
 enum { LINK_FRAME = 40, LINK_FRAMES = 8, LINK_PORTS = 3, LINK_QUEUE = 96, LINK_TURNS = 16, LINK_CROWDED = 24, LINK_NOWHERE = 255 };
 enum { LINK_HELLO = 0x41, LINK_MODE = 0x42, LINK_TEMPO = 0x43, LINK_REFRESH = 0x45, LINK_PLACES = 0x46, LINK_ELITE = 3 };
