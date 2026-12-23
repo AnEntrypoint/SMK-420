@@ -13,3 +13,4 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
       - run: python3 -I instrument/cases/check.py instrument/cases
+      - run: rustc --edition 2021 -O --test -o "$RUNNER_TEMP/hear" instrument/cases/hear.rs && "$RUNNER_TEMP/hear"
