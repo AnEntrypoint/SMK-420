@@ -31,6 +31,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/player"
           gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Wno-unused-function -fsanitize=address,undefined -fno-sanitize-recover=all -o "$RUNNER_TEMP/player_test" instrument/screen/player_test.c -lm
           "$RUNNER_TEMP/player_test" "$RUNNER_TEMP/player" | tee -a "$RUNNER_TEMP/pictures/report.txt" || failed=1
+          gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Wno-unused-function -fsanitize=address,undefined -fno-sanitize-recover=all -o "$RUNNER_TEMP/far_test" instrument/screen/far_test.c -lm
+          "$RUNNER_TEMP/far_test" instrument/screen/messages.txt | tee -a "$RUNNER_TEMP/pictures/report.txt" || failed=1
           exit $failed
       - if: always()
         run: |

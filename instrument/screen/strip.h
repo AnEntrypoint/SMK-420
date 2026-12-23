@@ -84,9 +84,9 @@ static uint32_t scr_strip_loop(scr_strip_t *s, const loops_t *l, uint32_t pad, u
     return at;
 }
 
-static void scr_strip_outline(scr_strip_t *s, const uint8_t part[SCR_PARTS_MOST], uint32_t length, uint32_t state)
+static void scr_strip_parts(scr_strip_t *s, const uint8_t part[SCR_PARTS_MOST], uint32_t parts, uint32_t length, uint32_t state)
 {
-    uint32_t together = scr_parts(length) / SCR_OUTLINE;
+    uint32_t together = parts / SCR_OUTLINE;
     s->count = SCR_OUTLINE;
     s->bars = (uint8_t)(length / SCR_BAR);
     s->state = (uint8_t)state;
@@ -98,3 +98,5 @@ static void scr_strip_outline(scr_strip_t *s, const uint8_t part[SCR_PARTS_MOST]
         s->mark[i] = (scr_mark_t){(uint8_t)(i * 240u / SCR_OUTLINE), 6, (uint8_t)(20u - tall / 2u), (uint8_t)tall};
     }
 }
+
+static void scr_strip_outline(scr_strip_t *s, const uint8_t part[SCR_PARTS_MOST], uint32_t length, uint32_t state) { scr_strip_parts(s, part, scr_parts(length), length, state); }
