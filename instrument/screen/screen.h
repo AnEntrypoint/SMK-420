@@ -165,7 +165,7 @@ static void scr_say_value(char *to, uint32_t room, uint32_t shows, uint32_t plac
     case SCR_FILTER: case SCR_FILTER_BASS: case SCR_FILTER_PAD:
         if (!middle) scr_say(to, room, "OPEN");
         else if (middle < 0) scr_say_hertz(to, room, shows == SCR_FILTER_BASS ? scr_doubled(600u, (uint32_t)(100 + middle) * 337u) : scr_doubled(1500u, (uint32_t)(100 + middle) * 283u));
-        else scr_say_hertz(to, room, scr_doubled(200u, (uint32_t)middle * (shows == SCR_FILTER_BASS ? 177u : shows == SCR_FILTER_PAD ? 285u : 337u)));
+        else scr_say_hertz(to, room, scr_doubled(200u, (uint32_t)middle * (shows == SCR_FILTER_BASS ? 123u : shows == SCR_FILTER_PAD ? 285u : 337u)));
         break;
     case SCR_LOW_CUT:
         if (!percent) scr_say(to, room, "OPEN");

@@ -11,11 +11,11 @@ static struct { struct { struct { uint32_t info; } dev; } store; } mb;
 static void time_goes_on(void) { chip.clock += 24000u; fm1_ms++; if (!sound_stopped) smk_sound.halves++; }
 static void fm1_wdt_feed(void) { time_goes_on(); }
 static uint32_t fm1_ticks(void) { time_goes_on(); return chip.clock; }
-static void screen_turn(void);
+static void screen_turn(int seen);
 static void mel_ble_poll(void);
 #include "smk_parts.h"
-static void view_turn(void) { time_goes_on(); }
-static void screen_turn(void) {}
+static int view_turn(void) { time_goes_on(); return 1; }
+static void screen_turn(int seen) { (void)seen; }
 
 static uint32_t wild_tries(uint32_t from, uint32_t to)
 {

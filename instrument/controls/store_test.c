@@ -663,6 +663,7 @@ static void lines_are_sound(void)
     EXPECT("the count of pieces", used == l->used);
 }
 
+#define STORED_FORM 0x7714DD2Du
 static void hands_while_it_comes(void)
 {
     enum { TURNED, PLAYED, BACK_KNOB, BACK_SEQ, MOMENT, STEP_BACK, ACTS };
@@ -705,6 +706,18 @@ static void hands_while_it_comes(void)
         if (act == STEP_BACK) EXPECT("nothing of the set is left", !in.lines.used && !in.phrase.count);
         if (act == TURNED && after > 12) EXPECT("the other moves are there", lines_find(&in.lines, keys[1]) && lines_find(&in.lines, keys[2]) && !lines_find(&in.lines, keys[0]));
     }
+    uint32_t form = 2166136261u;
+    for (uint32_t n = 0; n < sizeof chip; n++) if (chip[n] != 0xFFu) form = (form ^ chip[n] ^ n) * 16777619u;
+    if (PLACE_LAYOUT != 2 || form != STORED_FORM) printf("layout %u, form 0x%08x\n", (unsigned)PLACE_LAYOUT, form);
+    EXPECT("what is stored has a new layout number when its form changes", PLACE_LAYOUT == 2 && form == STORED_FORM);
+    power_on();
+    in.now.value[0][J_SET] = (int16_t)place_value(J_SET, 0);
+    bring_asks(&in, 1);
+    turn();
+    phrase_opens(&in);
+    EXPECT("no phrase is begun while a set comes", in.notice == SAYS_NOT_THERE && !in.takes_phrase);
+    for (uint32_t n = 0; n < 400; n++) turn();
+    EXPECT("the set's own phrase", !memcmp(&phrase, &in.phrase, sizeof phrase));
     power_on();
     load(1);
     EXPECT("moves, drum and phrase as they were", lines_sum(&in.lines) == whole && in.now.sung[3] == SOUND_LEAD + 1u && in.now.sung_note[3] == 61 && !memcmp(&phrase, &in.phrase, sizeof phrase));

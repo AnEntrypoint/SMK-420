@@ -5,7 +5,7 @@
 #include "map.h"
 
 enum { FAR_LOOPS = 20, FAR_NUMBERS = 50, FAR_DIALS = 12, FAR_GROUP = 32, FAR_PARTS = 4 * FAR_GROUP, FAR_TEXT = 12, FAR_HEAD = 6 };
-enum { FAR_SILENCE_MS = 3000, FAR_SETTLES_MS = 40, FAR_HOLD_MS = 80, FAR_OURS_MS = 500, FAR_REST = 9375, FAR_LATE_MOST = 128, FAR_NO_PAGE = 255 };
+enum { FAR_SILENCE_MS = 3000, FAR_SETTLES_MS = 40, FAR_HOLD_MS = 80, FAR_OURS_MS = 500, FAR_REST = 9375, FAR_LATE_MOST = 128, FAR_INPUT_MS = 200, FAR_NO_PAGE = 255 };
 enum {
     FAR_ANNOUNCE = 0x01, FAR_BYE = 0x0F, FAR_TIME = 0x10, FAR_LOOP = 0x11, FAR_NAME = 0x12, FAR_VALUES = 0x13, FAR_HOLD = 0x14, FAR_UNDO = 0x15, FAR_LIMITING = 0x16,
     FAR_PLACES = 0x18, FAR_SYNTH = 0x19, FAR_SYNTH_TEXT = 0x1A, FAR_NOT_THERE = 0x1B, FAR_STATES = 0x1C, FAR_OUTLINE = 0x1D, FAR_HOLDS = 0x1E, FAR_PENDING = 0x1F, FAR_MODES = 0x21, FAR_TYPES
@@ -222,7 +222,7 @@ static void far_input(far_t *f, uint32_t input, int on, uint32_t now_ms)
 {
     f->inputs = (uint8_t)(on ? f->inputs | input : f->inputs & ~input);
     f->fresh = 1;
-    f->due_ms = now_ms + FAR_HOLD_MS;
+    f->due_ms = now_ms + FAR_INPUT_MS;
     f->revision++;
 }
 

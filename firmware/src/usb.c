@@ -67,6 +67,9 @@ static struct {
     uint32_t resets, setups, rx_pkts, tx_pkts, sof_seen, timeouts, no_sof;
     uint32_t suspends, max_gap, retries, frame_stalls;   /* diagnostics: suspend events, longest run of polls without SOF */
     uint16_t frame, frame_same;  /* last SOF frame number and how long it has not moved (x 10 ms) */
+#ifndef MELODEE_LOADER
+    uint8_t serving;
+#endif
     uint8_t detached;            /* usb_detach() was called: no retry */
     uint32_t retry_ms;           /* usb_retry's last attempt (usb_replug sets it) */
     volatile uint8_t suspended;  /* bus idle > 3 ms (unplugged or host asleep): the UI hides "USB" */
@@ -338,30 +341,48 @@ static int get_desc(uint32_t wvalue, const uint8_t **d, uint16_t *l)
 }
 
 /* ---------------------------------------------------------- the SIE --- */
+#ifdef MELODEE_LOADER
+#define SIE_WAIT 20000u
+#define SIE_LEFT 0
+static void sie_gone(void) { if (++usb.timeouts > 50u) usb.up = 0; }
+#else
+#define SIE_WAIT (usb.up ? 4000u : 20000u)
+#define SIE_LEFT (usb.serving && !usb.up)
+static void sie_gone(void)
+{
+    usb.timeouts++;
+    if (!usb.up)
+        return;
+    usb.up = 0;
+    usb.config = 0;
+    usb.suspended = 0;
+    usb.retry_ms = fm1_ms;
+}
+#endif
+
 static void sie_wr(uint32_t r, uint32_t v)
 {
-    uint32_t n = 20000;
-    if (!fm1_usb_sie_on())
+    uint32_t n = SIE_WAIT;
+    if (SIE_LEFT || !fm1_usb_sie_on())
         return;
     fm1_usb_sie_wr_start(r, v);
     while (!fm1_usb_sie_done() && --n)
         ;
     if (n)
         usb.timeouts = 0;                               /* consecutive failures only */
-    else if (++usb.timeouts > 50u)
-        usb.up = 0;                                     /* SIE dead (no clock?): stop polling it */
+    else
+        sie_gone();
 }
 
 static uint32_t sie_rd(uint32_t r)
 {
-    uint32_t n = 20000;
-    if (!fm1_usb_sie_on())
+    uint32_t n = SIE_WAIT;
+    if (SIE_LEFT || !fm1_usb_sie_on())
         return 0;
     fm1_usb_sie_rd_start(r);
     while (!fm1_usb_sie_done())
         if (!--n) {
-            if (++usb.timeouts > 50u)
-                usb.up = 0;
+            sie_gone();
             return 0;
         }
     usb.timeouts = 0;
@@ -932,7 +953,11 @@ static int usb_midi_out_ready(void)
 #if MELODEE_USB_HOST
     if (uh.on) return uh.run && uh.out_mps;
 #endif
+#ifdef MELODEE_LOADER
     return usb.config != 0;
+#else
+    return usb.config != 0 && !usb.suspended;
+#endif
 }
 
 static void usb_poll(void)                              /* TIMER5 ISR, 2 kHz */

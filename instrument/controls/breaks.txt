@@ -102,3 +102,5 @@ linked.h|link_test.c|    beat_counts(&i->beat, place);|
 far.h|link_test.c|if (n == f->text_of && f->number[n] != b[i]) f->text_of = FAR_NO_PAGE;|
 far.h|link_test.c|if (page == PAGE_GLOBE && control == K1) return !f->inputs;|
 far.h|link_test.c|c == K1 && f->inputs ? (uint32_t)PAGE_GLOBE : page|page
+instrument.h|store_test.c|    if (i->bring.state != BRING_NONE) { says(i, SAYS_NOT_THERE, NOBODY); return; }\n    swap_keep(i);|    swap_keep(i);
+store.h|store_test.c|writer_byte(w, s->sung[d]); writer_byte(w, s->sung_note[d]);|writer_byte(w, s->sung_note[d]); writer_byte(w, s->sung[d]);

@@ -135,10 +135,10 @@ void fm1_timer5_irq(void)
     last = now;
     while (rest >= 1000u * FM1_TICKS_PER_US) { rest -= 1000u * FM1_TICKS_PER_US; fm1_ms++; }
     if (++turn >= FM1_TICK_HZ / 2000u) { turn = 0; usb_due = 1; }
-    if (now - last_usb >= 250u * FM1_TICKS_PER_US) { last_usb = now; ua_service(); }
+    if (now - last_usb >= 250u * FM1_TICKS_PER_US) { last_usb = now; usb.serving = 1; ua_service(); usb.serving = 0; }
     if (sound_runs) { smk_sound.nested += fm1_ticks() - now; return; }
     mel_ble_drain();
-    if (usb_due) { usb_due = 0; usb_poll(); }
+    if (usb_due) { usb_due = 0; usb.serving = 1; usb_poll(); usb.serving = 0; }
 }
 extern void isr_timer5(void);
 
@@ -192,8 +192,8 @@ static void say(const char *text, uint32_t row)
 _Static_assert(PLACES_FROM == FL_GAP_LO && PLACES_FROM + PLACE_SECTORS * SECTOR_BYTES == FL_GAP_HI, "STORE keeps to its own sectors");
 static writer_t store_writer __attribute__((section(".pool"), aligned(4)));
 static uint8_t store_may;
-static void view_turn(void);
-static void screen_turn(void);
+static int view_turn(void);
+static void screen_turn(int seen);
 static int places_read(void *self, uint32_t from, void *to, uint32_t n) { (void)self; memcpy(to, fm1_xip_ptr(from), n); return 0; }
 static int places_erase(void *self, uint32_t sector)
 {
@@ -256,7 +256,7 @@ static void store_turn(void)
     if (instrument.bring.state == BRING_ASKED) bring_reads(&instrument, &STORE_FLASH);
     int stores = instrument.store.state == STORE_WRITES, pairs = !stores && pairing_waits();
     if (!stores && !pairs) return;
-    if (stores) for (uint32_t since = fm1_ms; fm1_ms - since < 60u;) { view_turn(); screen_turn(); }
+    if (stores) for (uint32_t since = fm1_ms; fm1_ms - since < 60u;) screen_turn(view_turn());
     store_may = (uint8_t)(sound_rests() && flash_ok);
     if (stores) store_writes(&instrument, store_may ? &STORE_FLASH : 0, &store_writer);
     else if (store_may) {
@@ -372,16 +372,21 @@ static void lights_turn(void)
     padled_flush();
 }
 
-static void view_turn(void)
+enum { VIEW_MS = 8 };
+static int view_turn(void)
 {
-    static uint32_t turns;
-    uint32_t turned = *(volatile uint32_t *)&instrument.turns;
+    static uint32_t turns, seen, seen_ms;
+    uint32_t turned = *(volatile uint32_t *)&instrument.turns, revision = *(volatile uint32_t *)&instrument.revision + *(volatile uint32_t *)&instrument.far.revision;
+    if (turned == turns && revision == seen && fm1_ms - seen_ms < VIEW_MS) return 0;
+    seen = revision;
+    seen_ms = fm1_ms;
     if (turned != turns) { turns = turned; screen_touch(&live, instrument.turned, fm1_ms); }
     screen_player(&live, &instrument, fm1_ms, &view);
     screen_far(&far_shown, &instrument.far, view.held ? controls_hold(&instrument.controls) : NO_HOLD, fm1_ms, &view);
     if (!smk_trim_ok) view.flags = "NOT CALIBRATED";
     else if (!smk_start.watchdog) view.flags = "NO WATCHDOG";
     else if (bootguard.failed) view.flags = "START LEFT OUT";
+    return 1;
 }
 
 volatile struct { uint32_t took, most; } shown_cost __attribute__((used));
@@ -397,14 +402,17 @@ static void shown_turn(void)
     if (shown_cost.took > shown_cost.most) shown_cost.most = shown_cost.took;
 }
 
-static void screen_turn(void)
+static void screen_turn(int seen)
 {
+    static uint8_t drawing;
     screen_rect_t at;
     static uint32_t half;
     _Static_assert(sizeof strip >= 2u * SCR_PIXELS * sizeof(uint16_t), "one piece on the wire, one being drawn");
     uint16_t *piece = strip + half * SCR_PIXELS;
+    if (!seen && !drawing) return;
     view.now_ms = fm1_ms;
-    if (!screen_next(&screen, &view, &at, piece)) return;
+    drawing = (uint8_t)(screen_next(&screen, &view, &at, piece) != 0);
+    if (!drawing) return;
     lcd_blit(at.x, at.y, at.w, at.h, piece);
     half ^= 1u;
 }
@@ -527,11 +535,11 @@ static void fm1_main(void)
         if (fm1_ms > 30000u && bootguard.pending) bootguard.pending = bootguard.failed = 0;
         mel_ble_poll();
         ota_service();
-        view_turn();
+        int seen = view_turn();
         shown_turn();
         store_turn();
-        lights_turn();
-        if (!question_stands()) screen_turn();
+        if (seen) lights_turn();
+        if (!question_stands()) screen_turn(seen);
     }
 }
 

@@ -409,12 +409,14 @@ static void phrases_end(instrument_t *i) { for (uint32_t y = 0; y < PHRASE_PLAYE
 static void phrases_swap(instrument_t *i)
 {
     phrases_end(i);
+    i->takes_phrase = 0;
     uint8_t *a = (uint8_t *)&i->phrase, *b = (uint8_t *)&i->phrase_aside;
     for (uint32_t n = 0; n < sizeof i->phrase; n++) { uint8_t was = a[n]; a[n] = b[n]; b[n] = was; }
 }
 
 static void phrase_opens(instrument_t *i)
 {
+    if (i->bring.state != BRING_NONE) { says(i, SAYS_NOT_THERE, NOBODY); return; }
     swap_keep(i);
     i->swapped = SWAPPED_PHRASE;
     phrases_swap(i);
