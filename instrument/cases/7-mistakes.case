@@ -272,25 +272,25 @@ covers upper-25-keys
 in S strict
 given beat
 given bass
+repeat 3
+tap PATCH
+wait 40
+end
 dial K1 60
 dial K2 60
-down U1
 down U5
 down U8
 down U13
-down U17
 down U20
 down U25
 wait 4000
 listen full 2000
 full has key U1
 full has key U25
-full onsets 4 every 500 of drum L1
+full has drum L1 at 0 500 1000 1500
 audio never late
-up U1
 up U5
 up U8
 up U13
-up U17
 up U20
 up U25

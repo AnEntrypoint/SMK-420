@@ -183,7 +183,7 @@ dial K8 100
 up KB
 listen pumping 2000
 pumping moves more than flat
-pumping onsets 4 every 500
+pumping has drum L1 at 0 500 1000 1500
 up U1
 
 case loop-levels-by-fader
