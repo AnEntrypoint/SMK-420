@@ -1,6 +1,16 @@
+case the-name-goes-at-the-first-touch
+covers upper-25-keys
+in S
+screen has "SMK-420"
+tap U1
+wait 150
+screen lacks "SMK-420"
+screen has "BASS"
+
 case start-is-ready-and-silent
 covers upper-25-keys lowest-12-keys:s
 in S K M A
+wait 2000
 screen has "BASS"
 light PAD1 red-faint
 light PAD2..PAD16 dark
