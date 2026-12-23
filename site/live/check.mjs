@@ -62,6 +62,7 @@ for (const [name, button] of Object.entries(HELD)) for (let key = 0; key < 12; k
   e.act(2, key, 100);
   live.run(20);
   const later = LOW_SAYS[name].later?.includes(key) ?? false;
+  if (LOW_SAYS[name].empty?.includes(key)) { must(name + ' + low key ' + key + ': says that nothing is stored', e.says_not_there() === 1, e.says_not_there()); continue; }
   must(name + ' + low key ' + key + (later ? ': marked as not there yet' : ': there'), (e.says_not_there() === 1) === later, e.says_not_there());
 }
 e.start();

@@ -91,7 +91,7 @@ export const LOW_SAYS = {
   FX: { says: 'Each lasts as long as the key is down. C throws the sound in hand to the reverb, D to the delay. E freezes the reverb. F cuts the bass, G sweeps the bass and the middle away, A cuts in sixteenths, B stops like a tape. The black keys repeat what was just played: a beat, a half, a quarter, an eighth, a sixteenth.' },
   SCALE: { says: 'The root note.' },
   CHORD: { says: 'The chord that one key plays.' },
-  GLOBE: { says: 'C starts all loops from the top on the next beat. C# lets a loop end on any beat instead of 1, 2, 4, 8 beats. D is silence while the key is down, echoes ring on. D# steps through the gates: off, half beat, eighth, duck, swell. E is half speed and F double speed while the key is down. A loads what is stored in the place chosen with K8. B, held for 1.6 seconds, clears all loops; &lt; brings them back.', later: [6, 7, 8, 10] },
+  GLOBE: { says: 'C starts all loops from the top on the next beat. C# lets a loop end on any beat instead of 1, 2, 4, 8 beats. D is silence while the key is down, echoes ring on. D# steps through the gates: off, half beat, eighth, duck, swell. E is half speed and F double speed while the key is down. A loads what is stored in the place chosen with K8. B, held for 1.6 seconds, clears all loops; &lt; brings them back.', later: [6, 7, 8, 10], empty: [9] },
   'FADER BANK': { says: 'Picks a drum. K1, K2 and K4 to K8 then change this drum alone, K3 is the rumble of the kick, FADER3 is the drum\'s level and FADER4 its length.' },
 };
 export const LOW_PLAIN = {

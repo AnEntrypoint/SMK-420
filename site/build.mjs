@@ -23,7 +23,13 @@ const analysis = {
   load: !!load, ...(load && { usualUs: +load[1], heavyUs: +load[2], usual: Math.round(+load[1] / 7.25), heavy: +load[3], blocks: load[4] + ' blocks' }),
 };
 
-const valueOf = j => j.names.length && j.names.length <= 6 ? j.names.join(', ') : j.least === j.most ? '' : j.least + ' to ' + j.most;
+const valueOf = j => {
+  if (j.id === 'SOUND') return j.places + ' in each family';
+  if (j.names.length && j.names.length <= 6) return j.names.join(', ');
+  if (j.least === j.most) return '';
+  const least = /\ds$/.test(j.most) && /^[\d.]+$/.test(j.least) ? j.least + ' ms' : j.least;
+  return least + ' to ' + j.most + (/FILTER|PASS$/.test(j.id) ? ' Hz' : '');
+};
 const KNOB = i => i < 8 ? 'K' + (i + 1) : 'FADER' + (i - 7), KEYS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const fill = s => s.replace('{drums}', facts.drums.map(d => d.toLowerCase()).join(', ')).replace('{undo}', facts.undo).replace('{kits}', facts.kits.join(', ')).replace('{notes}', 'Notes at once: ' + ['BASS', 'LEAD', 'STAB', 'PAD'].map((n, i) => n + ' ' + facts.notesOf[i]).join(', ') + '.');
 const say = id => { if (!JOB_SAYS[id]) throw new Error('no text for ' + id); return JOB_SAYS[id]; };

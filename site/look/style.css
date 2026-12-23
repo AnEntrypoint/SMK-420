@@ -103,7 +103,7 @@ thead th { border-top: 0; color: var(--soft); font-weight: 500; }
 .bk { left: calc(var(--x) * 100% / 22); width: calc(62% / 22); height: 62%; background: #15171c; z-index: 1; }
 .keys span { padding: 0 0 .5cqw; font-size: max(9px, .85cqw); font-weight: 600; overflow-wrap: anywhere; }
 .wk.lo { background: #e3e6eb; }
-.panel .down { filter: brightness(1.35); }
+.panel .down:not(.bright, .lit) { filter: brightness(1.35); }
 .wk.down { background: #ffc766 !important; filter: none; }
 .bk.down { background: #a56a00; filter: none; }
 .chosen { outline: 3px solid #2f7dff; outline-offset: 1px; z-index: 2; }

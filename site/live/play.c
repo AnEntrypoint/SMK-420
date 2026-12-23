@@ -126,93 +126,93 @@ GIVES(loop_length) uint32_t loop_length(uint32_t pad) { return loop_ticks(&in.lo
 GIVES(says_not_there) uint32_t says_not_there(void) { return in.notice == SAYS_NOT_THERE; }
 GIVES(says_nothing) void says_nothing(void) { in.notice = SAYS_NOTHING; }
 
-static void put(const char *text) { while (*text && facts_at + 1u < FACTS_ROOM) facts[facts_at++] = *text++; facts[facts_at] = 0; }
-static void put_number(int32_t number)
+static void fact(const char *text) { while (*text && facts_at + 1u < FACTS_ROOM) facts[facts_at++] = *text++; facts[facts_at] = 0; }
+static void fact_number(int32_t number)
 {
     char digits[12];
     uint32_t n = 0, left_over = (uint32_t)(number < 0 ? -number : number);
-    if (number < 0) put("-");
+    if (number < 0) fact("-");
     do digits[n++] = (char)('0' + left_over % 10u); while (left_over /= 10u);
-    while (n) { char one[2] = {digits[--n], 0}; put(one); }
+    while (n) { char one[2] = {digits[--n], 0}; fact(one); }
 }
-static void put_text(const char *text)
+static void fact_text(const char *text)
 {
-    put("\"");
-    for (; text && *text; text++) { char one[3] = {*text == '"' || *text == '\\' ? '\\' : *text, *text == '"' || *text == '\\' ? *text : 0, 0}; put(one); }
-    put("\"");
+    fact("\"");
+    for (; text && *text; text++) { char one[3] = {*text == '"' || *text == '\\' ? '\\' : *text, *text == '"' || *text == '\\' ? *text : 0, 0}; fact(one); }
+    fact("\"");
 }
-static void put_named(const char *name, int32_t number) { put_text(name); put(":"); put_number(number); put(","); }
-static void put_list(const char *name, const char *first, uint32_t room_of_one, uint32_t count)
+static void fact_named(const char *name, int32_t number) { fact_text(name); fact(":"); fact_number(number); fact(","); }
+static void fact_list(const char *name, const char *first, uint32_t room_of_one, uint32_t count)
 {
-    put_text(name);
-    put(":[");
-    for (uint32_t i = 0; i < count; i++) { if (i) put(","); put_text(first + i * room_of_one); }
-    put("],");
+    fact_text(name);
+    fact(":[");
+    for (uint32_t i = 0; i < count; i++) { if (i) fact(","); fact_text(first + i * room_of_one); }
+    fact("],");
 }
-static void put_value(uint32_t job, int32_t value)
+static void fact_value(uint32_t job, int32_t value)
 {
     char text[20] = "";
     what_t w = {WHAT_VALUE, 0, (uint8_t)job, 0};
     scr_say_value(text, sizeof text, SCR_JOB[job].shows, JOB[job].places, value, scr_given_at(&live, &in, &w, value));
-    put_text(text);
+    fact_text(text);
 }
-static void put_colour(const char *name, colour_t c)
+static void fact_colour(const char *name, colour_t c)
 {
-    put_text(name); put(":["); put_number(c.red); put(","); put_number(c.green); put(","); put_number(c.blue); put("],");
+    fact_text(name); fact(":["); fact_number(c.red); fact(","); fact_number(c.green); fact(","); fact_number(c.blue); fact("],");
 }
 #define JOB_ID(id, name, scope, draw, places, base, caught) #id,
 static const char *const JOB_IDS[J_COUNT] = {JOBS(JOB_ID)};
 #undef JOB_ID
-#define LIST(name, table) put_list(name, table[0], sizeof table[0], sizeof table / sizeof table[0])
+#define LIST(name, table) fact_list(name, table[0], sizeof table[0], sizeof table / sizeof table[0])
 
 GIVES(tell) const char *tell(void)
 {
     static const char BUTTONS[BUTTON_COUNT][12] = {"KNOB BANK", "FADER BANK", "<", ">", "OCTAVE -", "OCTAVE +", "ARP", "NOTE REPEAT", "SCALE", "CHORD", "GLOBE", "BT", "PATCH", "PARA", "FX", "SEQ", "SEQ PLAY", "SEQ REC"};
     facts_at = 0;
-    put("{");
-    put_named("tapMs", TAP_MS); put_named("eraseMs", ERASE_MS); put_named("clearMs", CLEAR_MS); put_named("loops", LOOP_COUNT); put_named("keys", KEY_COUNT);
-    put_named("lowKeys", LOW_KEYS); put_named("bpmLowest", BPM_LOWEST / 1000); put_named("bpmHighest", BPM_HIGHEST / 1000); put_named("undo", BACK_COUNT);
-    put_named("notes", SND_NOTES); put_named("moments", MOMENTS); put_named("octaves", OCTAVES_MOST); put_named("koFirst", 36); put_named("padMost", PAD_MOST);
-    put_colour("RED", RED); put_colour("GREEN", GREEN); put_colour("YELLOW", YELLOW);
-    for (uint32_t s = 0; s < SOUND_COUNT; s++) put_colour(SCR_SOUND_NAME[s], SOUND_COLOUR[s]);
+    fact("{");
+    fact_named("tapMs", TAP_MS); fact_named("eraseMs", ERASE_MS); fact_named("clearMs", CLEAR_MS); fact_named("loops", LOOP_COUNT); fact_named("keys", KEY_COUNT);
+    fact_named("lowKeys", LOW_KEYS); fact_named("bpmLowest", BPM_LOWEST / 1000); fact_named("bpmHighest", BPM_HIGHEST / 1000); fact_named("undo", BACK_COUNT);
+    fact_named("notes", SND_NOTES); fact_named("moments", MOMENTS); fact_named("octaves", OCTAVES_MOST); fact_named("koFirst", 36); fact_named("padMost", PAD_MOST);
+    fact_colour("RED", RED); fact_colour("GREEN", GREEN); fact_colour("YELLOW", YELLOW);
+    for (uint32_t s = 0; s < SOUND_COUNT; s++) fact_colour(SCR_SOUND_NAME[s], SOUND_COLOUR[s]);
     LIST("buttons", BUTTONS); LIST("drums", SCR_DRUM_NAME); LIST("chords", SCR_CHORD_NAME); LIST("scales", SCR_SCALE_NAME); LIST("fx", SCR_FX_NAME);
     LIST("inside", SCR_INSIDE_NAME); LIST("globe", SCR_GLOBE_NAME); LIST("kits", SND_KIT_NAME); LIST("gates", SCR_GATE_NAME);
-    put("\"sounds\":[");
+    fact("\"sounds\":[");
     for (uint32_t s = 0; s < SOUND_DRUMS; s++) {
-        put(s ? ",[" : "[");
-        for (uint32_t n = 0; n < STYLES; n++) { if (n) put(","); put_text(snd_sound(s, n)->name); }
-        put("]");
+        fact(s ? ",[" : "[");
+        for (uint32_t n = 0; n < STYLES; n++) { if (n) fact(","); fact_text(snd_sound(s, n)->name); }
+        fact("]");
     }
-    put("],\"notesOf\":[");
-    for (uint32_t s = 0; s < SND_KINDS; s++) { if (s) put(","); put_number(SND_NOTES_OF[s]); }
-    put("],\"jobs\":[");
+    fact("],\"notesOf\":[");
+    for (uint32_t s = 0; s < SND_KINDS; s++) { if (s) fact(","); fact_number(SND_NOTES_OF[s]); }
+    fact("],\"jobs\":[");
     for (uint32_t j = 0; j < J_COUNT; j++) {
-        put(j ? ",{" : "{");
-        put("\"id\":"); put_text(JOB_IDS[j]); put(",\"name\":"); put_text(JOB[j].name); put(",\"brief\":"); put_text(SCR_JOB[j].brief); put(",");
-        put_named("scope", JOB[j].scope); put_named("draw", JOB[j].draw); put_named("caught", JOB[j].caught); put_named("places", JOB[j].places);
-        put("\"least\":"); put_value(j, 0); put(",\"base\":"); put_value(j, job_base(j)); put(",\"most\":"); put_value(j, VALUE_TOP);
-        put(",\"names\":[");
-        for (uint32_t p = 0; JOB[j].places && JOB[j].places <= 13u && p < JOB[j].places; p++) { if (p) put(","); put_value(j, place_value(j, p)); }
-        put("]}");
+        fact(j ? ",{" : "{");
+        fact("\"id\":"); fact_text(JOB_IDS[j]); fact(",\"name\":"); fact_text(JOB[j].name); fact(",\"brief\":"); fact_text(SCR_JOB[j].brief); fact(",");
+        fact_named("scope", JOB[j].scope); fact_named("draw", JOB[j].draw); fact_named("caught", JOB[j].caught); fact_named("places", JOB[j].places);
+        fact("\"least\":"); fact_value(j, 0); fact(",\"base\":"); fact_value(j, job_base(j)); fact(",\"most\":"); fact_value(j, VALUE_TOP);
+        fact(",\"names\":[");
+        for (uint32_t p = 0; JOB[j].places && JOB[j].places <= 13u && p < JOB[j].places; p++) { if (p) fact(","); fact_value(j, place_value(j, p)); }
+        fact("]}");
     }
-    put("],\"pages\":[");
+    fact("],\"pages\":[");
     for (uint32_t p = 0; p < PAGE_COUNT; p++) {
-        put(p ? ",{" : "{");
-        put("\"title\":"); put_text(SCR_PAGE[p].title);
-        put(",\"button\":");
+        fact(p ? ",{" : "{");
+        fact("\"title\":"); fact_text(SCR_PAGE[p].title);
+        fact(",\"button\":");
         uint32_t button = BUTTON_COUNT;
         for (uint32_t b = 0; b < BUTTON_COUNT; b++) if (p && PAGE_OF[b] == p) button = b;
-        put_number(button == BUTTON_COUNT ? -1 : (int32_t)button);
-        put(",\"low\":[");
-        for (uint32_t k = 0; k < LOW_KEYS; k++) { if (k) put(","); put_text(SCR_PAGE[p].low[k]); }
-        put("],\"map\":[");
+        fact_number(button == BUTTON_COUNT ? -1 : (int32_t)button);
+        fact(",\"low\":[");
+        for (uint32_t k = 0; k < LOW_KEYS; k++) { if (k) fact(","); fact_text(SCR_PAGE[p].low[k]); }
+        fact("],\"map\":[");
         for (uint32_t side = 0; side < 2u; side++) {
-            put(side ? ",[" : "[");
-            for (uint32_t c = 0; c < CONTROL_COUNT; c++) { if (c) put(","); put_number(MAP[p][side][c]); }
-            put("]");
+            fact(side ? ",[" : "[");
+            for (uint32_t c = 0; c < CONTROL_COUNT; c++) { if (c) fact(","); fact_number(MAP[p][side][c]); }
+            fact("]");
         }
-        put("]}");
+        fact("]}");
     }
-    put("]}");
+    fact("]}");
     return facts;
 }
