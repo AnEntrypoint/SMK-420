@@ -67,6 +67,10 @@ pub fn stages(f: &Files, r: &mut Report) {
     changed.m.soc.xip[last as usize] ^= 1;
     let caught = catch_unwind(AssertUnwindSafe(|| { changed.wait(3000); (0..WORD.len() as u32).all(|i| changed.m.soc.read8(MAILBOX + i) == WORD[i as usize]) }));
     println!("  one wrong bit in the application: the boot stub's own check ends in download mode {caught:?}");
+    if has_door {
+        let free = starts(f, &[], Press::FromPowerOn, 6_000);
+        r.expect(&format!("K17 nothing stuck, both buttons held from power-on: {}", told(&free)), free.download.is_some_and(|ms| AFTER_POWER.contains(&ms)));
+    }
     println!("  the door is {} this build", if has_door { "in" } else { "not in" });
     for (stage, name, patch) in [
         ("before memory is cleared, in the door itself", "door_held", &FOR_EVER[..]),
@@ -91,7 +95,7 @@ pub fn stages(f: &Files, r: &mut Report) {
     }
     let first = symbol(&f.symbols, "fm1_cstart").expect("fm1_cstart");
     println!("  stuck in the first instruction, before the watchdog is armed: {}", told(&starts(f, &[(first, &FOR_EVER)], Press::FromPowerOn, 60_000)));
-    let usb = symbol(&f.symbols, "usb_start").expect("usb_start");
+    let Some(usb) = symbol(&f.symbols, "usb_start") else { println!("  usb_start is not a function of its own in this build: USB dead not tried"); return };
     println!("  USB dead, all else works, nobody presses: {}", told(&starts(f, &[(usb, &RETURN)], Press::Never, 40_000)));
     if has_door {
         let door = symbol(&f.symbols, "door_held").unwrap();

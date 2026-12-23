@@ -1,5 +1,6 @@
 use crate::maker::{apart, home, layout, signs, starts, KEPT, MAKERS_DATA, MARK_SECTOR, RECORD};
-use crate::{Files, Watch};
+use crate::{in_turn, Files, Watch};
+use fm1_core::Bus;
 use smk37::keyboard::*;
 use smk37::Report;
 use std::collections::BTreeMap;
@@ -45,6 +46,37 @@ fn kept(flash: &[u8]) -> Kept {
         out.insert(first[14], (serial, bytes));
     }
     out
+}
+
+const PLACE_BYTES: usize = 40;
+const ALL_PLACES: usize = 8 * PLACE_BYTES;
+
+fn memory(k: &mut Keyboard, from: u32, n: usize) -> Vec<u8> { (0..n as u32).map(|i| k.m.soc.read8(from + i)).collect() }
+
+fn table_in_memory(f: &Files, flash: &[u8]) -> Option<u32> {
+    let there = kept(flash);
+    let newest = there.values().map(|(serial, _)| *serial).max()?;
+    let from = symbol(&f.symbols, "instrument")?;
+    let mut k = Keyboard::on(&f.ours, "table", &f.out, false, Some(flash));
+    k.wait(4000);
+    let bytes = memory(&mut k, from, 66000);
+    let fits: Vec<usize> = (0..bytes.len() - ALL_PLACES - 8).step_by(4).filter(|&at| word(&bytes, at + ALL_PLACES) == newest && (0..8u8).all(|p| {
+        let place = &bytes[at + p as usize * PLACE_BYTES..][..PLACE_BYTES];
+        match there.get(&p) { Some((serial, held)) => place[0] == held[0] && word(place, 36) == *serial, None => place[0] == 0 }
+    })).collect();
+    (fits.len() == 1).then(|| from + fits[0] as u32)
+}
+
+fn taken_by_ours(k: &mut Keyboard, table: u32) -> Kept {
+    let (bytes, flash) = (memory(k, table, ALL_PLACES), k.flash());
+    bytes.chunks(PLACE_BYTES).enumerate().filter(|(_, p)| p[0] != 0).map(|(at, p)| {
+        let mut held = vec![p[0]];
+        for part in 0..(p[1] as usize).min(9) {
+            let (from, length) = (PLACES_AT.start + p[6 + part] as usize % 9 * SECTOR + HEAD, u16::from_le_bytes([p[16 + 2 * part], p[17 + 2 * part]]) as usize);
+            held.extend(&flash[from..from + length.min(SECTOR - HEAD)]);
+        }
+        (at as u8, (word(p, 36), held))
+    }).collect()
 }
 
 fn stores_a_set(k: &mut Keyboard, clicks: i32) {
@@ -101,10 +133,30 @@ pub fn what_store_leaves(f: &Files, r: &mut Report) {
     r.expect(&format!("K23 a STORE that begins one sector too low is seen: {}", apart(&own, &first)), first[RECORD] != own[RECORD]);
 }
 
+fn filled(old: &[u8]) -> Vec<u8> {
+    let mine: Vec<Vec<u8>> = old[PLACES_AT].chunks(SECTOR).filter(|s| word(s, 0) == MAGIC && s[14] == 1).map(|s| s.to_vec()).collect();
+    let others = 9 - 2 * mine.len() - 1;
+    let mut sectors = mine.clone();
+    for n in 0..others { sectors.push(sector(50 + n as u32, 2 + n as u8, 1, 0, 1, &vec![n as u8 + 1; 900])); }
+    sectors.push(sector(90, 7, 6, 0, 1, &[0; 10]));
+    sectors.resize(9, vec![0xFF; SECTOR]);
+    let mut flash = old.to_vec();
+    flash[PLACES_AT].copy_from_slice(&sectors.concat());
+    flash
+}
+
 pub fn store_cut(f: &Files, base: &[u8], r: &mut Report) {
     let old = stored_by_ours(f, base);
+    cut_everywhere(f, "with one set kept", &old, r);
+    if !kept(&old).contains_key(&1) { return; }
+    let full = filled(&old);
+    println!("  a full keyboard: places {:?} on {} sectors", kept(&full).keys(), full[PLACES_AT].chunks(SECTOR).filter(|s| word(s, 0) == MAGIC).count());
+    cut_everywhere(f, "on a full keyboard", &full, r);
+}
+
+fn cut_everywhere(f: &Files, name: &str, old: &[u8], r: &mut Report) {
     let stores_again = |cut: Option<u32>| {
-        let mut k = Keyboard::on(&f.ours, "store cut", &f.out, false, Some(&old));
+        let mut k = Keyboard::on(&f.ours, "store cut", &f.out, false, Some(old));
         k.wait(5000);
         let before = k.m.soc.flash.ops;
         k.m.soc.flash.cut_at = cut.map(|at| before + at);
@@ -112,26 +164,28 @@ pub fn store_cut(f: &Files, base: &[u8], r: &mut Report) {
         (k.m.soc.flash.ops - before, k.flash())
     };
     let (acts, new) = stores_again(None);
-    let (was, is) = (kept(&old), kept(&new));
-    r.expect(&format!("S10 a second store replaces the first in {acts} acts"), acts > 2 && was.contains_key(&1) && is.contains_key(&1) && was[&1].1 != is[&1].1 && was.keys().eq(is.keys()));
+    let (was, is) = (kept(old), kept(&new));
+    r.expect(&format!("S10 {name}: a second store replaces the first in {acts} acts"), acts > 2 && was.contains_key(&1) && is.contains_key(&1) && was[&1].1 != is[&1].1 && was.keys().eq(is.keys()));
+    let table = table_in_memory(f, old);
+    r.expect(&format!("S10 {name}: the firmware's own table of places is found at {table:x?}"), table.is_some());
+    let Some(table) = table else { return };
     if acts == 0 { return; }
-    let ends: Vec<(u32, bool, bool, bool)> = std::thread::scope(|s| {
-        let (stores_again, was, is, old) = (&stores_again, &was, &is, &old);
-        let all: Vec<_> = (0..4u32).map(|part| s.spawn(move || (1..=acts).filter(|at| at % 4 == part).map(|at| {
+    let ends: Vec<(u32, bool, bool, bool)> = in_turn(acts as usize, |at| {
+            let at = at as u32 + 1;
             let (_, flash) = stores_again(Some(at));
             let mut w = Watch::on(f, &f.ours, Some(&flash));
             w.wait(4000);
+            let taken = taken_by_ours(&mut w.k, table);
             let fine = w.sounds() && w.restarts == 0 && w.downloads == 0 && w.ops() == 0;
             let after = w.k.flash();
-            let there = kept(&after).get(&1).map(|p| p.1.clone());
+            let there = taken.get(&1).map(|p| p.1.clone());
             let outside = after[..PLACES_AT.start] == old[..PLACES_AT.start] && after[PLACES_AT.end..] == old[PLACES_AT.end..];
-            (at, there.as_ref() == Some(&was[&1].1), there.as_ref() == Some(&is[&1].1), fine && outside)
-        }).collect::<Vec<_>>())).collect();
-        all.into_iter().flat_map(|t| t.join().unwrap()).collect()
+            let neighbours = was.iter().filter(|(place, _)| **place != 1).all(|(place, had)| taken.get(place) == Some(had));
+            (at, there.as_ref() == Some(&was[&1].1), there.as_ref() == Some(&is[&1].1), fine && outside && neighbours)
     });
     let wrong: Vec<_> = ends.iter().filter(|(_, was, is, fine)| !(*was || *is) || !fine).collect();
-    r.expect(&format!("S10 the power cut in each of {acts} acts of STORE: the old set {} times, the new one {} times, the start after it writes nothing and nothing outside changed; wrong {wrong:?}", ends.iter().filter(|e| e.1).count(), ends.iter().filter(|e| e.2).count()), wrong.is_empty() && ends.iter().any(|e| e.1));
-    let mut spoiled = old.clone();
+    r.expect(&format!("S10 {name}: the power cut in each of {acts} acts of STORE: the old set {} times, the new one {} times, the start after it writes nothing and nothing outside changed; wrong {wrong:?}", ends.iter().filter(|e| e.1).count(), ends.iter().filter(|e| e.2).count()), wrong.is_empty() && ends.iter().any(|e| e.1));
+    let mut spoiled = old.to_vec();
     for s in spoiled[PLACES_AT].chunks_mut(SECTOR) { if word(s, 0) == MAGIC { s[HEAD + 1] ^= 1; } }
     r.expect("S11 a set with one wrong bit is not taken by the reader of this check", !kept(&spoiled).contains_key(&1));
 }

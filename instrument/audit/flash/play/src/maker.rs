@@ -1,4 +1,4 @@
-use crate::{stream, Files};
+use crate::{in_turn, stream, Files};
 use fm1_core::Bus;
 use fm1_soc::fwsc;
 use smk37::keyboard::*;
@@ -376,19 +376,13 @@ pub fn restore(f: &Files, r: &mut Report) {
             let order = in_order(head_last);
             let tried: Vec<usize> = (0..=order.len()).filter(|&i| order.get(i).is_none_or(|&at| at >= 0x9C000 || at == HEAD || at % 0x10000 == 0)).collect();
             let (order, tried) = (&order, &tried);
-            let mut lost: Vec<(usize, bool)> = std::thread::scope(|s| {
-                let all: Vec<_> = (0..4usize).map(|part| { let image = &image; s.spawn(move || {
-                    let mut out = vec![];
-                    for &i in tried.iter().skip(part).step_by(4) {
-                        let flash = cut_at(before, image, order, i, head_last);
-                        let had = same(&flash, image, RECORD);
+            let mut lost: Vec<(usize, bool)> = in_turn(tried.len(), |at| {
+                        let i = tried[at];
+                        let flash = cut_at(before, &image, order, i, head_last);
+                        let had = same(&flash, &image, RECORD);
                         let (runs, after) = started_as_it_is(f, &flash);
-                        if had && !same(&after, image, RECORD) { out.push((order.get(i).copied().unwrap_or(0), runs)); }
-                    }
-                    out
-                }) }).collect();
-                all.into_iter().flat_map(|t| t.join().unwrap()).collect()
-            });
+                        (had && !same(&after, &image, RECORD)).then(|| (order.get(i).copied().unwrap_or(0), runs))
+            }).into_iter().flatten().collect();
             lost.sort();
             let places: Vec<String> = lost.iter().map(|(at, _)| format!("{at:05x}")).collect();
             if head_last {

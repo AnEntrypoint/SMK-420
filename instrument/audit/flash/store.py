@@ -1,4 +1,4 @@
-import concurrent.futures, pathlib, re, shutil, subprocess, sys, tempfile
+import concurrent.futures, os, pathlib, re, shutil, subprocess, sys, tempfile
 from prove import body, number, root, here
 
 PLACES = {"places": "instrument/controls/places.h", "store": "instrument/controls/store.h", "smk": "firmware/src/smk.c", "sound": "firmware/src/instrument.c", "driver": "firmware/hal/fm1_flash.h", "map": "firmware/hal/fm1_flash_map.h"}
@@ -82,7 +82,7 @@ def main():
     wrong = verdict != "green"
     if "alone" in sys.argv[1:]:
         sys.exit(wrong)
-    with concurrent.futures.ThreadPoolExecutor(3) as pool:
+    with concurrent.futures.ThreadPoolExecutor(int(os.environ.get("AUDIT_JOBS", "1"))) as pool:
         for (name, wanted, _), (verdict, said) in zip(BREAKS, pool.map(lambda b: run(b[2]), BREAKS)):
             first = next((l.strip() for l in said.splitlines() if "FAIL" in l), said[:600] if verdict not in ("green", "red") else "")
             good = verdict == "red" if wanted == "red" else verdict in ("red", "green")

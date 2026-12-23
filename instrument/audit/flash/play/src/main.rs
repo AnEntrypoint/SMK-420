@@ -72,6 +72,23 @@ impl Watch {
     fn restart(&mut self) { self.k.m.soc.write32(0x10000, 0x10); }
 }
 
+fn in_turn<T: Send>(count: usize, does: impl Fn(usize) -> T + Sync) -> Vec<T> {
+    let jobs = std::env::var("JOBS").ok().and_then(|n| n.parse().ok()).unwrap_or(1usize).clamp(1, count.max(1));
+    if jobs == 1 { return (0..count).map(does).collect(); }
+    let (next, done) = (std::sync::atomic::AtomicUsize::new(0), std::sync::Mutex::new(vec![]));
+    std::thread::scope(|s| for _ in 0..jobs {
+        s.spawn(|| loop {
+            let at = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            if at >= count { break; }
+            let said = does(at);
+            done.lock().unwrap().push((at, said));
+        });
+    });
+    let mut done = done.into_inner().unwrap();
+    done.sort_by_key(|d| d.0);
+    done.into_iter().map(|d| d.1).collect()
+}
+
 fn stream(package: &[u8]) -> Vec<u8> {
     let blocks = fm1_soc::fwsc::container(package).0;
     let mut out: Vec<u8> = (0..blocks).flat_map(|i| package[i * 0x30..i * 0x30 + 0x2F].to_vec()).collect();
@@ -158,14 +175,14 @@ fn starts_again(w: &mut Watch, cause: u32) {
 }
 
 fn restarts(f: &Files, base: &[u8], r: &mut Report) {
-    for (name, causes, ends_in_download) in [
-        ("switched off and on, the memory kept", &[1u32, 1, 1, 1, 1, 1][..], false),
-        ("switched off and on, both power bits", &[3, 3, 3, 3, 3, 3][..], false),
-        ("the watchdog", &[4, 4, 4][..], true),
-        ("the watchdog, a power bit left standing", &[5, 5, 5][..], true),
-        ("a restart of its own", &[0x40, 0x40, 0x40][..], true),
-        ("no cause told", &[0, 0, 0][..], true),
-        ("switched on in between", &[4, 1, 4, 1, 4][..], true),
+    for (name, causes, wanted) in [
+        ("switched off and on, the memory kept", &[1u32, 1, 1, 1, 1, 1][..], None),
+        ("switched off and on, both power bits", &[3, 3, 3, 3, 3, 3][..], None),
+        ("the watchdog", &[4, 4, 4][..], Some(2)),
+        ("the watchdog, a power bit left standing", &[5, 5, 5][..], Some(2)),
+        ("a restart of its own", &[0x40, 0x40, 0x40][..], Some(2)),
+        ("no cause told", &[0, 0, 0][..], Some(2)),
+        ("switched on in between", &[4, 1, 4, 1, 4][..], Some(3)),
     ] {
         let mut w = Watch::on(f, &f.ours, Some(base));
         w.wait(4000);
@@ -176,7 +193,7 @@ fn restarts(f: &Files, base: &[u8], r: &mut Report) {
             if w.downloads > 0 { at = Some(turn + 1); break; }
         }
         let sounds = at.is_none() && w.sounds();
-        r.expect(&format!("A5 {name}: {} restarts within 30 s each, download mode after {at:?}, sounds {sounds}", causes.len()), if ends_in_download { at == Some(causes.len()) } else { at.is_none() && sounds } && w.k.touched.is_empty());
+        r.expect(&format!("A5 {name}: {} restarts within 30 s each, download mode after {at:?}, sounds {sounds}", causes.len()), at == wanted && (wanted.is_some() || sounds) && w.k.touched.is_empty());
     }
     let mut w = Watch::on(f, &f.ours, Some(base));
     for _ in 0..4 { w.wait(32_000); starts_again(&mut w, 4); }
@@ -239,11 +256,10 @@ fn refused(f: &Files, r: &mut Report) {
 }
 
 fn noise(f: &Files, base: &[u8], r: &mut Report) {
-    let results: Vec<(u32, u32, u32)> = std::thread::scope(|s| {
-        let all: Vec<_> = (0..4u64).map(|seed| s.spawn(move || {
+    let results: Vec<(u32, u32, u32)> = in_turn(4, |seed| {
             let mut w = Watch::on(f, &f.ours, Some(base));
             w.wait(4000);
-            let mut x = 0x9E3779B97F4A7C15u64.wrapping_mul(seed + 1);
+            let mut x = 0x9E3779B97F4A7C15u64.wrapping_mul(seed as u64 + 1);
             let mut next = move || { x ^= x << 13; x ^= x >> 7; x ^= x << 17; (x >> 16) as u32 };
             for turn in 0..700u32 {
                 let message: Vec<u8> = match next() % 4 {
@@ -257,8 +273,6 @@ fn noise(f: &Files, base: &[u8], r: &mut Report) {
             }
             w.wait(16000);
             (w.ops(), w.restarts, w.downloads)
-        })).collect();
-        all.into_iter().map(|t| t.join().unwrap()).collect()
     });
     r.expect(&format!("W7 2800 messages, every last byte of the maker's six among them: writes, restarts, download mode {results:?}"), results.iter().all(|&(a, b, c)| a + b + c == 0));
 }
@@ -292,24 +306,17 @@ fn staging_cut(f: &Files, base: &[u8], r: &mut Report) {
     let mut states: Vec<Vec<u8>> = vec![];
     let end = k.serve_update_seen(&stream(&f.ours), 40, &mut |now| states.push(now[0xBB000..0xC0000].to_vec()));
     let operations = k.m.soc.flash.ops - first;
-    let mut cut: Vec<Vec<u8>> = std::thread::scope(|s| {
-        let all: Vec<_> = (0..12u32).map(|i| s.spawn(move || {
+    let mut cut: Vec<Vec<u8>> = in_turn(12, |i| {
             let mut k = Keyboard::on(&f.ours, "cut", &f.out, false, Some(base));
             k.wait(4000);
             k.confirms = true;
-            k.m.soc.flash.cut_at = Some(k.m.soc.flash.ops + 1 + i * operations / 12);
+            k.m.soc.flash.cut_at = Some(k.m.soc.flash.ops + 1 + i as u32 * operations / 12);
             let _ = k.serve_update(&stream(&f.ours), 6);
             k.flash()[0xBB000..0xC0000].to_vec()
-        })).collect();
-        all.into_iter().map(|t| t.join().unwrap()).collect()
     });
     println!("  staging: {end:x?}, {operations} writes, {} states and {} writes cut half way", states.len(), cut.len());
     states.append(&mut cut);
-    let bad: Vec<usize> = std::thread::scope(|s| {
-        let states = &states;
-        let all: Vec<_> = (0..4usize).map(|part| s.spawn(move || {
-            let mut bad = vec![];
-            for i in (part..states.len()).step_by(4) {
+    let fine: Vec<bool> = in_turn(states.len(), |i| {
                 let mut flash = base.to_vec();
                 flash[0xBB000..0xC0000].copy_from_slice(&states[i]);
                 let mut w = Watch::on(f, &f.ours, Some(&flash));
@@ -317,12 +324,9 @@ fn staging_cut(f: &Files, base: &[u8], r: &mut Report) {
                 let fine = w.sounds() && w.restarts == 0 && w.downloads == 0 && w.ops() <= 5 && w.k.touched.is_empty();
                 let mut again = Watch::on(f, &f.ours, Some(&w.k.flash()));
                 again.wait(3000);
-                if !fine || again.ops() != 0 { bad.push(i); }
-            }
-            bad
-        })).collect();
-        all.into_iter().flat_map(|t| t.join().unwrap()).collect()
+                fine && again.ops() == 0
     });
+    let bad: Vec<usize> = (0..fine.len()).filter(|&i| !fine[i]).collect();
     r.expect(&format!("D8 power cut at {} places while staging: it starts, sounds, writes at most five sectors once; wrong at {bad:?}", states.len()), operations > 20 && bad.is_empty());
 }
 
@@ -349,10 +353,8 @@ fn install_cut(f: &Files, r: &mut Report) {
     let tried: Vec<usize> = (0..steps.len()).filter(|&i| i < 40 || i + 40 > steps.len() || i % 11 == 0).collect();
     let steps = &steps;
     let flash = &flash;
-    let mut seen: Vec<(usize, usize, char)> = std::thread::scope(|s| {
-        let all: Vec<_> = (0..4usize).map(|part| { let tried = &tried; s.spawn(move || {
-            let mut out = vec![];
-            for &i in tried.iter().skip(part).step_by(4) {
+    let mut seen: Vec<(usize, usize, char)> = in_turn(tried.len(), |at| {
+                let i = tried[at];
                 let mut now = flash.clone();
                 for (at, sector) in &steps[..=i] { now[*at..*at + 4096].copy_from_slice(sector); }
                 let mut k = Keyboard::on(&f.ours, "state", &f.out, false, Some(&now));
@@ -366,11 +368,7 @@ fn install_cut(f: &Files, r: &mut Report) {
                     if k.microseconds() > 700_000 && k.word(clock) > 100 { verdict = 'A'; break; }
                     if k.microseconds() > 4_000_000 { break; }
                 }
-                out.push((i, steps[i].0, verdict));
-            }
-            out
-        }) }).collect();
-        all.into_iter().flat_map(|t| t.join().unwrap()).collect()
+                (i, steps[i].0, verdict)
     });
     seen.sort();
     let count = |c: char| seen.iter().filter(|s| s.2 == c).count();

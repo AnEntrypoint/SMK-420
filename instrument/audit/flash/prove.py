@@ -1,4 +1,4 @@
-import concurrent.futures, pathlib, re, subprocess, sys, tempfile
+import concurrent.futures, os, pathlib, re, subprocess, sys, tempfile
 
 here = pathlib.Path(__file__).resolve().parent
 root = here.parents[2]
@@ -70,7 +70,7 @@ def prove(name, texts):
 def main():
     texts = {k: (root / v).read_text() for k, v in PLACES.items()}
     jobs, wrong, unproven = [], 0, set()
-    with concurrent.futures.ThreadPoolExecutor(4) as pool:
+    with concurrent.futures.ThreadPoolExecutor(int(os.environ.get("AUDIT_JOBS", "1"))) as pool:
         for name in PROOFS:
             jobs.append((name, None, pool.submit(prove, name, texts)))
         for line in (here / "breaks.txt").read_text().splitlines():
