@@ -294,6 +294,19 @@ static void view_turn(void)
     else if (!smk_start.watchdog) view.flags = "NO WATCHDOG";
 }
 
+volatile struct { uint32_t took, most; } shown_cost __attribute__((used));
+
+static void shown_turn(void)
+{
+    static uint32_t shown_ms;
+    if (fm1_ms - shown_ms < 50u) return;
+    shown_ms = fm1_ms;
+    uint32_t begun = fm1_ticks();
+    screen_shown(&view, &shown);
+    shown_cost.took = fm1_ticks() - begun;
+    if (shown_cost.took > shown_cost.most) shown_cost.most = shown_cost.took;
+}
+
 static void screen_turn(void)
 {
     screen_rect_t at;
@@ -414,6 +427,7 @@ static void fm1_main(void)
         mel_ble_poll();
         ota_service();
         view_turn();
+        shown_turn();
         lights_turn();
         if (!question_stands()) screen_turn();
     }

@@ -36,6 +36,8 @@ STACK_CASES = [
 # The firmware's own: the classic glue (firmware/src/midi_ble.c) and the screens, always the classic stack.
 CLASSIC_CASES = [
     ('ble_settings_test', []),
+    ('bluetooth_out_test', ['-DMELODEE_BLE=1', '-DBLE_LINKS=1', '-Itests/ble_fake', '-Ifirmware/src']),
+    ('bluetooth_out_test', ['-DMELODEE_BLE=1', '-DBLE_LINKS=2', '-Itests/ble_fake', '-Ifirmware/src']),
 ]
 
 
