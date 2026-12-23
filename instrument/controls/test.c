@@ -219,6 +219,11 @@ static void holds_survive_everything(void)
     EXPECT("a hold moves over with the side", !own.holding[FX] && other.holding[FX] == 1);
     controls_button(&c, FX, 0, 30);
     EXPECT("and ends there, without a tap", !other.holding[FX] && !other.taps[FX] && !own.taps[FX] && !own.taps[ARP]);
+    controls_side(&c, 0);
+    controls_button(&c, FX, 1, 40);
+    controls_side(&c, 1);
+    controls_button(&c, FX, 0, 60);
+    EXPECT("a side switched while held is no tap", !own.taps[FX] && !other.taps[FX]);
     controls_button(&c, SEQ, 1, 100);
     controls_knob(&c, 1, 10);
     controls_side(&c, 0);

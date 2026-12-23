@@ -8,13 +8,14 @@ struct Run { blocks: u32, most: Vec<f64>, mean: Vec<f64>, starved: u64, late: u3
 
 fn play(package: &[u8], folder: &str, pictures: &str, drums: usize, shift: u64) -> Run {
     let cost = symbol(folder, "instrument_cost").expect("instrument_cost");
+    let sound = symbol(folder, "smk_sound").expect("smk_sound");
     let mut k = Keyboard::on(package, "fit", pictures, true, None);
     k.wait(2500 + shift);
     for channel in 0..5u8 { for control in [91, 93, 71, 75] { k.send(&[0xB0 | channel, control, 90]); } }
     k.wait(200);
     for i in 0..17 { for b in 0..4 { k.m.soc.write8(cost + i * 4 + b, 0); } }
     let starved = k.starved();
-    k.statistics(true);
+    let late = k.word(sound + 4);
     k.forget();
     for beat in 0..16 {
         for (part, notes) in CHORDS.iter().enumerate() {
@@ -30,8 +31,7 @@ fn play(package: &[u8], folder: &str, pictures: &str, drums: usize, shift: u64) 
     let blocks = k.word(cost);
     let most = (0..8).map(|i| k.word(cost + 4 + 4 * i) as f64 / 24.0).collect();
     let mean = (0..8).map(|i| k.word(cost + 36 + 4 * i) as f64 / 24.0 / blocks.max(1) as f64).collect();
-    let numbers = k.statistics(false);
-    Run { blocks, most, mean, starved, late: numbers.get(16).copied().unwrap_or(u32::MAX), loudest: k.loudest() }
+    Run { blocks, most, mean, starved, late: k.word(sound + 4) - late, loudest: k.loudest() }
 }
 
 fn main() {
@@ -45,7 +45,7 @@ fn main() {
     for (drums, shift, run) in &runs {
         println!("  13 notes and {drums} drums at once, begun {shift} ms later: {} blocks of 725 us, starved {}, late {}, peak {}", run.blocks, run.starved, run.late, run.loudest);
         for i in 0..8 { println!("    {:8} mean {:6.1} us, most {:6.1} us", NAMES[i], run.mean[i], run.most[i]); }
-        r.expect(&format!("{drums} drums: no block missed"), run.blocks > 3000 && run.starved == 0);
+        r.expect(&format!("{drums} drums: no block missed"), run.blocks > 3000 && run.starved == 0 && run.late == 0);
         r.expect(&format!("{drums} drums: the longest block under 60 %"), run.most[7] < 0.6 * 725.6);
     }
     std::process::exit((r.failed > 0) as i32);

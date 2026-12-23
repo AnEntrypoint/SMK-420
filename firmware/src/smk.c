@@ -1,0 +1,400 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 lanmower */
+#include "fm1_cc.h"
+#include "build_options.h"
+#define MELODEE_FLASH 1
+#define MELODEE_OTA 1
+#define MELODEE_OTA_DRYRUN 0
+#define MELODEE_USB_AUDIO 1
+#define MELODEE_USB_HOST 0
+#define MELODEE_CDC 0
+#define MELODEE_UART 0
+#define MELODEE_BLE_EDITOR 0
+#define MELODEE_MIDI_THRU 0
+#ifndef MELODEE_BLE
+#define MELODEE_BLE 1
+#endif
+#ifndef MELODEE_ID
+#define MELODEE_ID SMK_MODEL "_900"
+#endif
+#ifndef MELODEE_VERSION
+#define MELODEE_VERSION "dev"
+#endif
+#define MELODEE_RES
+#define RES_OK() 1
+#ifndef HALF_FRAMES
+#define HALF_FRAMES 32u
+#endif
+#define CTL 32u
+#define FS 44100u
+
+#include <stdint.h>
+#include "fm1_time.h"
+#include "fm1_sys.h"
+#include "fm1_power.h"
+#include "fm1_clock.h"
+#include "fm1_irq.h"
+#include "fm1_guard.h"
+#include "fm1_cache.h"
+#include "fm1_multicore.h"
+#include "audio_profile.h"
+#define FM1_INPUT_PROFILE_START(name) AP_START(name)
+#define FM1_INPUT_PROFILE_END(id, name) AP_END(id, name)
+#include "smk_input.h"
+#include "fm1_timer.h"
+#include "fm1_audio.h"
+#include "fm1_lcd_hw.h"
+#include "libc.c"
+#define RING_PUBLISH() __asm__ volatile("" ::: "memory")
+#include "lcd.c"
+#include "smk_uart_tx.h"
+#define SMO_SECTION __attribute__((section(".pool"), aligned(4)))
+#include "smk_midi_out.h"
+#define MIDI_TIME_NOW() fm1_ticks()
+#define MIDI_TICKS_PER_MS (1000u * FM1_TICKS_PER_US)
+#include "midi_ble.h"
+static int16_t usb_tracks[1] __attribute__((section(".pool"), aligned(4)));
+#define UA_TRACKS_MEMORY(bytes) ((bytes) ? (int16_t *)0 : usb_tracks)
+
+static volatile uint32_t fm1_ms;
+static uint8_t fm1_power_ready;
+#define BOOTGUARD_MAGIC 0x42475244u
+struct { uint32_t magic, failed, pending; } bootguard __attribute__((section(".noinit")));
+static inline void reset_intended(void) { bootguard.pending = 0; }
+
+#include "usb.c"
+#include "midi_ble.c"
+
+static struct { int32_t master_q12; } song = {2048};
+#include "instrument.c"
+#include "../../instrument/screen/screen.h"
+
+extern uint8_t _ustack_top[], _cpu1_stacks_lo[], _cpu1_stacks_hi[], _app_xip_end[];
+extern uint32_t _data_start[], _data_end[], _data_load[], _bss_start[], _bss_end[];
+extern uint32_t _dsp_start[], _dsp_end[], _dsp_load[], _dt_start[], _dt_end[], _dt_load[];
+extern uint32_t _audio_start[], _audio_end[], _audio_load[];
+extern uint32_t _pool_start[], _pool_end[], _rt_start[], _rt_end[], _rt_load[];
+extern uint8_t _resource_start[];
+__attribute__((used)) static const volatile uint32_t res_want[3] = {0x544E5752u, 0u, 0u};
+__attribute__((used)) static const volatile uint32_t smkx_want[3] = {0x54575853u, 0u, 0u};
+
+enum { HALF_WORDS = HALF_FRAMES * 2u, OUT_SHIFT = 1, FRAME_TICKS = 544 };
+static int32_t sound_out[2u * HALF_WORDS] __attribute__((aligned(32)));
+volatile uint32_t fm1_audio_irq_start_ticks, fm1_audio_irq_elapsed_ticks;
+static volatile uint8_t sound_runs;
+static volatile uint32_t nested_ticks;
+volatile struct { uint32_t halves, late, most, nested; } smk_sound __attribute__((used));
+
+static void audio_block(int32_t *out, uint32_t n)
+{
+    instrument_block(out, n);
+    fm1_irq_off();
+    if (usb.up && usb.config && !usb.suspended) ua_audio(out, 0, n, 4096u);
+    fm1_irq_on();
+    for (uint32_t i = 0; i < 2u * n; i++) out[i] >>= OUT_SHIFT;
+}
+
+void fm1_alnk0_irq(void)
+{
+    sound_runs = 1;
+    uint32_t pending = fm1_audio_pending(), begun = fm1_ticks();
+    fm1_audio_ack_aux(pending);
+    if (pending & FM1_AUDIO_HALF) {
+        uint32_t half = fm1_audio_free_half();
+        audio_worker_check();
+        for (uint32_t at = 0; at < HALF_FRAMES; at += CTL) audio_block(&sound_out[half * HALF_WORDS + 2u * at], CTL);
+        fm1_audio_ack_half();
+        if (fm1_audio_free_half() != half) smk_sound.late++;
+        smk_sound.halves++;
+        uint32_t took = fm1_ticks() - begun;
+        if (took > smk_sound.most) smk_sound.most = took;
+    }
+    sound_runs = 0;
+}
+extern void isr_alnk0(void);
+
+void fm1_timer5_irq(void)
+{
+    static uint32_t turn, last, rest, last_usb, usb_due;
+    uint32_t now = fm1_ticks();
+    fm1_timer5_ack();
+    fm1_input_tick();
+    smo_tick();
+    rest += now - last;
+    last = now;
+    while (rest >= 1000u * FM1_TICKS_PER_US) { rest -= 1000u * FM1_TICKS_PER_US; fm1_ms++; }
+    if (++turn >= FM1_TICK_HZ / 2000u) { turn = 0; usb_due = 1; }
+    if (now - last_usb >= 250u * FM1_TICKS_PER_US) { last_usb = now; ua_service(); }
+    if (sound_runs) { smk_sound.nested += fm1_ticks() - now; return; }
+    mel_ble_drain();
+    if (usb_due) { usb_due = 0; usb_poll(); }
+}
+extern void isr_timer5(void);
+
+#include "fm1_flash.h"
+static uint8_t flash_ok;
+
+static int st_read(uint32_t from, void *to, uint32_t n)
+{
+    for (uint8_t *d = to; n;) {
+        uint32_t k = n > 256u ? 256u : n, ie = irq_save();
+        int wrong = FL_FAR(fl_read_ram)(from, d, k);
+        irq_restore(ie);
+        if (wrong) return wrong;
+        from += k; d += k; n -= k;
+    }
+    return 0;
+}
+
+static void audio_silence(void) { for (uint32_t i = 0; i < 2u * HALF_WORDS; i++) sound_out[i] = 0; }
+
+static int mel_ble_flash_read(void *context, uint32_t from, uint8_t *to, uint32_t n)
+{
+    (void)context;
+    return from > 0x100000u || n > 0x100000u - from ? -1 : st_read(from, to, n);
+}
+
+static void mel_ble_radio_start(const struct ble_rf_trims *trims)
+{
+    uint32_t ie = fm1_icfg();
+    fm1_irq_off();
+    audio_silence();
+    ble_hw_wl82_start(trims);
+    fm1_icfg_set(ie);
+}
+
+static uint16_t strip[240u * 24u] __attribute__((section(".pool"), aligned(4)));
+
+static void say(const char *text, uint32_t row)
+{
+    scr_canvas_t to = {strip, 0, 0, 240, 24};
+    scr_cell_t cell = {.w = 240, .h = 24, .at = -1};
+    lcd_sync();
+    scr_fill(&to, 0, 0, 240, 24, SCR_GROUND);
+    scr_write_text(&to, &cell, text, SCR_FACE_TEXT, 1, 12, 4, SCR_INK);
+    lcd_blit(0, row, 240, 24, strip);
+    lcd_sync();
+}
+
+#include "ota.c"
+
+static uint32_t ota_now_ms(void) { return fm1_ms; }
+static void ota_idle(void) { fm1_wdt_feed(); }
+static int ota_inside(uint32_t from, uint32_t n) { return FL_IN(from, n, OTA_AREA, OTA_AREA + OTA_AREA_LEN); }
+static int ota_erase(uint32_t from)
+{
+    uint32_t took;
+    if (!ota_inside(from, 0x1000u) || (from & 0xFFFu)) return -8;
+    audio_silence();
+    return fl_erase4k(from, &took);
+}
+static int ota_prog(uint32_t from, const void *what, uint32_t n) { return ota_inside(from, n) ? fl_write(from, what, n) : -8; }
+static int ota_fread(uint32_t from, void *to, uint32_t n) { return st_read(from, to, n); }
+static void ota_show(uint32_t step, int32_t code)
+{
+    static const char *const STEP[6] = {"", "PACKAGE", "CHECK", "LOADER", "CONFIRM", "WRITING, KEEP IT ON"};
+    lcd_fill(0, 0, 240, 240, 0);
+    say("UPDATE", 80);
+    say(step < 6u ? STEP[step] : code == 1 ? "TRIED, NOTHING WRITTEN" : "FAILED, NOTHING CHANGED", 120);
+    if (step >= 6u) fm1_delay_ms(1500);
+}
+static void ota_commit(const uint8_t *record)
+{
+    reset_intended();
+    usb_detach();
+    fm1_delay_ms(30);
+    fm1_enter_update(record);
+}
+
+static void fm1_core1_retired(void) { fm1_core1_bar_set(); }
+
+static void fm1_fault(const fm1_crash_t *c)
+{
+    static const char HEX[17] = "0123456789ABCDEF";
+    const uint32_t what[4] = {c->vec, c->pc, c->rets, c->emu};
+    if (audio_worker_online) fm1_core1_bar_set();
+    fm1_audio_stop();
+    lcd_fill(0, 0, 240, 240, 0);
+    say("STOPPED", 40);
+    for (uint32_t i = 0; i < 4u; i++) {
+        char text[9];
+        for (uint32_t k = 0; k < 8u; k++) text[k] = HEX[what[i] >> (28u - 4u * k) & 15u];
+        text[8] = 0;
+        say(text, 80u + 28u * i);
+    }
+    for (uint32_t since = fm1_ticks(); fm1_ticks() - since < 4000u * 1000u * FM1_TICKS_PER_US;) ;
+    fm1_reboot();
+}
+
+static screen_t screen;
+static screen_view_t view;
+
+static void view_start(void)
+{
+    static const int32_t VALUES[12] = {0, 0, 8192, 8192, 4096, 0, 8192, 8192, 12288, 12288, 12288, 8192};
+    view = (screen_view_t){.tempo = 1240, .take = SCR_NOBODY, .touched = SCR_NOBODY, .erases = SCR_NOBODY, .sound = "ROUND", .family = "BASS", .flags = "", .page = PAGE_FIXED};
+    memcpy(view.value, VALUES, sizeof VALUES);
+    memcpy(view.base, VALUES, sizeof VALUES);
+    screen_start(&screen);
+}
+
+static void screen_turn(void)
+{
+    screen_rect_t at;
+    view.now_ms = fm1_ms;
+    lcd_sync();
+    if (screen_next(&screen, &view, &at, strip)) lcd_blit(at.x, at.y, at.w, at.h, strip);
+}
+
+static void fm1_main(void)
+{
+    fm1__pc_out(6, 0);
+    lcd_init();
+    lcd_fill(0, 0, 240, 240, 0);
+    flash_ok = FL_JEDEC_OK(FL_FAR(fl_jedec_ram)());
+    mb_saved.magic = MEL_BLE_MAGIC;
+    mb_saved.flags = MB_VISIBLE | MB_RADIO;
+    mel_ble_boot();
+    if (flash_ok) ota_boot_cleanup();
+    fm1_input_init();
+    fm1_adc_init();
+    if (flash_ok) smk_trim_load(fm1_xip_ptr(SMK_TRIM_FLASH));
+    if (fm1_core1_boot_allowed(fm1_power_ready, bootguard.failed)) fm1_multicore_start();
+    fm1_guard_enable(FM1_GUARD_PC);
+    instrument_start();
+    audio_silence();
+    fm1_audio_init(sound_out, HALF_WORDS, isr_alnk0, 3);
+    usb_start();
+    smk_uart1_tx_init();
+    fm1_timer5_start(isr_timer5, 4);
+    fm1_guard_lock_top();
+    fm1_irq_enable_all();
+    view_start();
+    fm1_delay_ms(400);
+    fm1_audio_unmute();
+    (void)mel_ble_set(1);
+    for (;;) {
+        fm1_wdt_feed();
+        usb_retry(fm1_ms);
+        (void)ua_off_apply(fm1_ms);
+        if (fm1_ms > 30000u && bootguard.pending) bootguard.pending = bootguard.failed = 0;
+        mel_ble_poll();
+        ota_service();
+        if (usb.ota_req) {
+            usb.ota_req = 0;
+            if (flash_ok) ota_session();
+            lcd_fill(0, 0, 240, 240, 0);
+            screen_start(&screen);
+        }
+        if (usb.uboot_req) {
+            fm1_audio_stop();
+            usb_detach();
+            fm1_delay_ms(30);
+            reset_intended();
+            fm1_enter_uboot();
+        }
+        padled_flush();
+        screen_turn();
+    }
+}
+
+#include "boot_lzma.h"
+_Static_assert(BOOT_LZMA_PROBS * 2u <= 29u * 1024u, "the boot decoder's tables fit behind the pool");
+#define STACK_PAINT 0xA5C3A5C3u
+static void stack_paint(uint32_t *from, uint32_t *to) { while (from < to) *from++ = STACK_PAINT; }
+
+static __attribute__((noinline)) void boot_images(void)
+{
+    const uint32_t *rec = _rt_load;
+    uint32_t audio = (uint32_t)((uintptr_t)_audio_end - (uintptr_t)_audio_start);
+    uint32_t bytes = audio + (uint32_t)((uintptr_t)_dt_end - (uintptr_t)_dt_start) +
+                     (uint32_t)((uintptr_t)_data_end - (uintptr_t)_data_start) +
+                     (uint32_t)((uintptr_t)_rt_end - (uintptr_t)_rt_start) +
+                     (uint32_t)((uintptr_t)_dsp_end - (uintptr_t)_dsp_start), packed;
+    uint32_t *unpack = _audio_end - bytes / 4u;
+    const uint32_t *at = unpack;
+    if ((uintptr_t)(rec + 4) > (uintptr_t)_app_xip_end || rec[0] != BOOT_LZMA_MAGIC || rec[2] != bytes || rec[3] != 0)
+        fm1_enter_uboot();
+    packed = rec[1];
+    if (packed > (uintptr_t)_app_xip_end - (uintptr_t)(rec + 4) ||
+        !boot_lzma((uint8_t *)unpack, bytes, (const uint8_t *)(rec + 4), packed, (uint16_t *)_resource_start))
+        fm1_enter_uboot();
+    at = boot_take(_dt_start, _dt_end, at);
+    boot_undelta(_dt_start, _dt_end);
+    at = boot_take(_data_start, _data_end, at);
+    at = boot_take(_rt_start, _rt_end, at);
+    (void)boot_take(_dsp_start, _dsp_end, at);
+    boot_uncall((uint8_t *)_audio_start, audio);
+}
+void fm1_cstart(void)
+{
+    uint32_t *s, *d, p3, src, wdt;
+    fm1_time_init();
+    fm1_reset_reason();
+    p3 = fm1_boot.p3_rst;
+    src = fm1_boot.rst_src;
+    wdt = fm1_boot.wdt_con;
+    fm1_wdt_arm(0x0D);
+    fm1_core1_stop();
+    if (bootguard.magic != BOOTGUARD_MAGIC) {
+        bootguard.magic = BOOTGUARD_MAGIC;
+        bootguard.failed = 0;
+        bootguard.pending = 0;
+    }
+    if (bootguard.pending)
+        bootguard.failed++;
+    bootguard.pending = 1;
+    if (bootguard.failed >= 2u) {
+        bootguard.failed = 0;
+        bootguard.pending = 0;
+        fm1_enter_uboot();
+    }
+    fm1_irq_init();
+    {
+        uint32_t here;
+        stack_paint((uint32_t *)_ustack_lo, (uint32_t *)((uintptr_t)&here & ~3u) - 64);
+        stack_paint((uint32_t *)_sstack_lo, (uint32_t *)_sstack_top);
+        stack_paint((uint32_t *)_cpu1_stacks_lo, (uint32_t *)_cpu1_stacks_hi);
+    }
+    for (d = _bss_start; d < _bss_end; d++)
+        *d = 0;
+    if (_rt_load[0] == BOOT_LZMA_MAGIC) {
+        boot_images();
+    } else {
+    for (s = _data_load, d = _data_start; d < _data_end; s++, d++)
+        *d = *s;
+    for (s = _rt_load, d = _rt_start; d < _rt_end; s++, d++)
+        *d = *s;
+    for (s = _dsp_load, d = _dsp_start; d < _dsp_end; s++, d++)
+        *d = *s;
+    for (s = _dt_load, d = _dt_start; d < _dt_end; s++, d++)
+        *d = *s;
+    for (s = _audio_load, d = _audio_start; d < _audio_end; s++, d++)
+        *d = *s;
+    }
+    for (d = _pool_start; d < _pool_end; d++)
+        *d = 0;
+    fm1_code_sync();
+    fm1_mailbox_clear();
+    fm1_power_ready = (uint8_t)fm1_power_init();
+#if !MELODEE_CORE1_FALLBACK
+    if (!fm1_power_ready) fm1_core1_failure();
+#endif
+#if MELODEE_CACHE_RAM
+    {
+        void (*volatile init)(uint32_t) = fm1_cache_init;
+        init(bootguard.failed);
+    }
+#endif
+    fm1_guard_enable(FM1_GUARD_STACK | FM1_GUARD_WRITE | FM1_GUARD_BUS
+#if !MELODEE_DUAL_CORE
+                     | FM1_GUARD_PC
+#endif
+                     );
+    fm1_boot.p3_rst = (uint8_t)p3;
+    fm1_boot.rst_src = src;
+    fm1_boot.wdt_con = (uint8_t)wdt;
+    fm1_main();
+    for (;;)
+        ;
+}

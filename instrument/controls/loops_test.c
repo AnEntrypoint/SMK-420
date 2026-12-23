@@ -150,6 +150,12 @@ static void undo_brings_everything_back(void)
     EXPECT("all empty", !loops_playing(&l));
     EXPECT("one undo for all", loops_undo(&l, NO_PAD, now) == 24);
     counts_agree();
+    fresh();
+    take(1, 1920, 2); loops_finish(&l, now, 0);
+    take(2, 1920, 2); loops_finish(&l, now, 0);
+    EXPECT("the last take first", loops_undo(&l, NO_PAD, now) == 4);
+    EXPECT("then the one before, not the last again", loops_undo(&l, NO_PAD, now) == 2 && !loops_playing(&l));
+    counts_agree();
 }
 
 static void overdub_keeps_the_old(void)
