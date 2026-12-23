@@ -240,6 +240,7 @@ given bass
 light PATCH faint
 wait 300
 tap PATCH
+wait 200
 light PATCH off
 wait 300
 
