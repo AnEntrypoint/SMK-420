@@ -4,7 +4,7 @@ on:
     branches: [main]
     paths: ['instrument/audit/sound/**', 'instrument/sound/*.h', 'instrument/controls/beat.h', 'firmware/src/instrument.c', 'firmware/src/lcd.c', '.github/workflows/audit-sound.yml']
   workflow_dispatch:
-concurrency: {group: audit-sound, cancel-in-progress: true}
+concurrency: {group: "audit-sound-${{ github.sha }}", cancel-in-progress: false}
 permissions: {contents: read}
 jobs:
   computer:
