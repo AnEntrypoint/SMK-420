@@ -30,7 +30,7 @@ def build(work, commit):
         text = path.read_text()
         assert 'gain * before' in text
         path.write_text(text.replace('gain * before', '0.0f * gain * before'))
-    subprocess.run(['gcc', '-std=gnu11', '-O2', '-w', '-ffp-contract=off', *(['-DRED'] if red else []), '-I', folder, '-o', folder / 'play', HERE / 'play.c', '-lm'], check=True)
+    subprocess.run(['gcc', '-std=gnu11', '-O2', '-w', '-ffp-contract=off', *(['-DRED'] if red else []), *(['-DHALF'] if 'halved' in (folder / 'voice.h').read_text() else []), '-I', folder, '-o', folder / 'play', HERE / 'play.c', '-lm'], check=True)
     return folder / 'play'
 
 
@@ -65,62 +65,75 @@ def compare(name, words, blocks, programs):
     return name, said
 
 
-def lines(program, words):
-    return np.abs(np.fft.rfft(played(program, words).sum(1)[:SIZE] * WINDOW))
+def lines(program, words, slow=1):
+    size = SIZE * slow
+    window = np.interp(np.arange(size) / slow, np.arange(SIZE), WINDOW)
+    heard = np.abs(np.fft.rfft(played(program, words).sum(1)[:size] * window))[:SIZE // 2]
+    return heard / heard.max()
 
 
-def folded(words, programs):
-    first, said = lines(programs[0], words), []
-    fundamental = 440 * 2 ** ((words[3] - 69) / 12) * RATE / 44100
-    hertz = np.arange(len(first)) * RATE / SIZE
+def folded(case, programs, half):
+    kind, style, note, shape, resonance = case
+    cut = int(subprocess.run([half, 'edge', *map(str, case)], capture_output=True, check=True).stdout)
+    if not cut:
+        return case, cut, []
+    true = lines(programs[0], ('tone', *case, cut, 1), 8)
+    true = np.max([np.roll(true, k) for k in range(-6, 7)], axis=0)
+    hertz = np.arange(len(true)) * RATE / SIZE
+    fundamental = 440 * 2 ** ((note - 69) / 12) * RATE / 44100
+    own = np.abs(hertz / fundamental - np.round(hertz / fundamental)) * fundamental < 6
+    said = []
+    for program in programs:
+        now = lines(program, ('tone', *case, cut, 0))
+        more = np.where(~own & (hertz > 25) & (hertz < 16000) & (now > 2 * true), now, 0)
+        said.append((20 * np.log10(more.max() + 1e-12), hertz[more.argmax()], 10 * np.log10((more ** 2).sum() / (now ** 2).sum() + 1e-12)))
+    return case, cut, said
 
-    def off(values):
-        return np.abs(values / fundamental - np.round(values / fundamental)) * fundamental
 
-    own = off(hertz) < 6
-    fold = np.zeros(len(hertz), bool)
-    for turn in (RATE / 2, RATE):
-        fold |= (off(turn - hertz) < 3) | (off(turn + hertz) < 3)
-    audible = (hertz > 25) & (hertz < 16000)
-    for program in programs[1:]:
-        now, found = lines(program, words), []
-        for places in (audible & fold & ~own, audible & ~fold & ~own):
-            here = np.where(places, now / now.max(), 0)
-            at = here.argmax()
-            was = np.where(places, first / first.max(), 0)
-            found.append((20 * np.log10(here[at] + 1e-12), hertz[at], 20 * np.log10(was[max(at - 6, 0):at + 7].max() + 1e-12), 20 * np.log10(was.max() + 1e-12)))
-        said.append(found)
-    return words, said
+def alike(kit, drum, program):
+    x = played(program, ('drum', kit, drum, HITS, 100)).sum(1).reshape(HITS, -1)[:, :8192]
+    x = x / (np.sqrt((x ** 2).sum(1, keepdims=True)) + 1e-12)
+    near = (x[1:] * x[:-1]).sum(1)
+    turned = np.fft.rfft(x, 16384, axis=1)
+    far = np.abs(np.fft.irfft(turned[1:] * turned[:-1].conj(), axis=1)).max(1)
+    return near.mean(), near.max(), int((near > 0.99).sum()), far.mean(), far.max()
 
 
 def main(work, commits):
     work = pathlib.Path(work)
     programs = [build(work, commit) for commit in commits]
-    jobs = [(f'{STYLES[k]} {name}', ('drum', k, d, HITS, 0), 2048) for k in range(6) for d, name in enumerate(DRUMS)]
-    jobs += [(f'{STYLES[s]} {KINDS[k]} note {note}', ('sound', k, s, note, HITS), 1024) for k in range(4) for s in range(6) for note in ((28, 36, 48) if k == 0 else (55, 67, 79))]
+    names = [commit[:7] + commit[40:] for commit in commits]
+    drums = [(k, d, f'{STYLES[k]} {name}') for k in range(6) for d, name in enumerate(DRUMS)]
+    groups = [(f'drums at velocity {v}', [(name, ('drum', k, d, HITS, v), 2048) for k, d, name in drums]) for v in (30, 70, 100, 127)]
+    groups.append(('drums within half a second after another kit', [(name, ('fresh', k, d, HITS, 100), 2048) for k, d, name in drums]))
+    groups.append(('sounds', [(f'{STYLES[s]} {KINDS[k]} note {note}', ('sound', k, s, note, HITS), 1024) for k in range(4) for s in range(6) for note in ((28, 36, 48) if k == 0 else (55, 67, 79))]))
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
-        control = list(pool.map(lambda j: compare(*j, [programs[0], programs[0]]), jobs[:2]))
-        print('the same against itself:', max(s[0][1] for _, s in control))
-        for title, chosen in (('drums', jobs[:72]), ('sounds', jobs[72:])):
+        for title, chosen in groups:
             results = list(pool.map(lambda j: compare(*j, programs), chosen))
-            for i, commit in enumerate(commits[1:]):
+            for i, commit in enumerate(names[1:]):
                 bad = [(name, said[i]) for name, said in results if said[i][0]]
-                print(f'\n{title}, {commit[:7] + commit[40:]} against {commits[0][:7]}: {len(bad)} of {len(results)} over')
-                for name, (over, _, _) in bad:
+                print(f'\n{title}, {commit} against {names[0]}: {len(bad)} of {len(results)} over')
+                for name, (over, _, _) in bad if not commit.endswith('!') else bad[:3]:
                     print(f'  {name}: ' + ', '.join(over))
-        cases = [('tone', k, s, note, shape, resonance, cut) for k in (2, 3) for s in range(6) for note in (84, 90, 96, 102, 108) for shape in (8192, 16383) for resonance in (0, 12000, 16383) for cut in (0, 90, 104, 110, 118, 134)]
-        results = list(pool.map(lambda c: folded(c, programs), cases))
-        for i, commit in enumerate(commits[1:]):
-            for which, title in enumerate(('folded overtones', 'other tones')):
-                bad = sorted(((words, said[i][which]) for words, said in results if said[i][which][0] > -60 and said[i][which][0] > said[i][which][3] + 6), key=lambda x: -x[1][0])
-                print(f'\n{title} above -60 dB below 16 kHz, 6 dB over the loudest of {commits[0][:7]}, {commit[:7] + commit[40:]}: {len(bad)} of {len(results)} plays')
-                for (_, k, s, note, shape, resonance, cut), (db, hertz, there, before) in bad[:24]:
-                    print(f'  {STYLES[s]} {KINDS[k]} note {note} shape {shape} resonance {resonance} cutoff {cut or "own"}: {hertz:.0f} Hz {db:.1f} dB, before {there:.1f} there and {before:.1f} anywhere')
-                for kind in (2, 3):
-                    for resonance in (0, 12000, 16383):
-                        for own in (True, False):
-                            these = [f[0] for w, f in bad if w[1] == kind and w[5] == resonance and (w[6] == 0) == own]
-                            print(f'    {KINDS[kind]}, resonance {resonance}, cutoff {"own" if own else "set"}: {len(these)}' + (f', worst {max(these):.1f} dB' if these else ''))
+        print('\nneighbouring hits, likeness in place mean and most, pairs over 0.99, likeness anywhere mean and most')
+        for kit, drum, name in drums:
+            if DRUMS[drum] in ('snare', 'clap', 'closed hat', 'open hat', 'shaker', 'ride'):
+                said = [alike(kit, drum, program) for program in programs if not str(program).endswith('-red/play')]
+                worse = any(s[1] > said[0][1] + 0.2 or s[4] > said[0][4] + 0.2 for s in said[1:])
+                print(f'  {"MORE ALIKE" if worse else "          "} {name:22}' + ' | '.join(f'{n} {s[0]:.2f} {s[1]:.2f} {s[2]:2} {s[3]:.2f} {s[4]:.2f}' for n, s in zip(names, said)))
+        cases = [(k, s, note, shape, int(16383 * r)) for k in (2, 3) for s in range(6) for note in range(60, 91, 3) for shape in (8192, 16383) for r in (0.3, 0.7)]
+        results = [x for x in pool.map(lambda c: folded(c, programs, programs[1]), cases) if x[2]]
+        print(f'\nfolded tones over the same patch at eight times the rate, cutoff at the top of half rate in {names[1]}: {len(results)} of {len(cases)} plays stay at half rate')
+        for i, name in enumerate(names):
+            loud = [said[i][0] for _, _, said in results]
+            print(f'  {name}: over -60 dB in {sum(x > -60 for x in loud)}, worst {max(loud):.1f} dB, all together at most {max(said[i][2] for _, _, said in results):.1f} dB; 6 dB over {names[0]} and over -60 dB in {sum(said[i][0] > max(-60, said[0][0] + 6) for _, _, said in results)}')
+        for (k, s, note, shape, resonance), cut, said in sorted(results, key=lambda x: -x[2][1][0])[:40]:
+            print(f'  {STYLES[s]} {KINDS[k]} note {note} shape {shape} resonance {resonance / 16383:.1f} cutoff {cut / 100}: ' + ' | '.join(f'{n} {x[1]:.0f} Hz {x[0]:.1f} dB, all {x[2]:.1f}' for n, x in zip(names, said)))
+        for k in (2, 3):
+            for s in range(6):
+                these = [said for (kind, style, *_), _, said in results if (kind, style) == (k, s)]
+                if these:
+                    print(f'    {STYLES[s]} {KINDS[k]}: worst ' + ', '.join(f'{n} {max(t[i][0] for t in these):.1f}' for i, n in enumerate(names)))
     print('done')
 
 

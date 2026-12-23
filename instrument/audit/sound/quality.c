@@ -183,7 +183,12 @@ static void healing(void)
                 double heard = peak(left, at_frame);
                 int bad = !isfinite(heard) || heard < 0.01;
                 each_drum(now);
-                for (uint32_t d = 0; d < SND_DRUMS; d++) bad |= !(now[d] > 0.25 * usual[d] && now[d] < 4.0 * usual[d]);
+                if (bad) printf("    byte %u after %s, %g made %s: notes and kick at %.4f\n", 4u * word - places[p].from, places[p].name, (double)value, i & 1u ? "2e38" : "not a number", heard);
+                for (uint32_t d = 0; d < SND_DRUMS; d++) if (!(now[d] > 0.25 * usual[d] && now[d] < 4.0 * usual[d])) {
+                    printf("    byte %u after %s, %g made %s: drum %u at %.4f, usually %.4f\n", 4u * word - places[p].from, places[p].name, (double)value, i & 1u ? "2e38" : "not a number", d, now[d], usual[d]);
+                    bad = 1;
+                }
+                fflush(stdout);
                 _exit(bad ? LOST : 0);
             }
             int how = 0;
@@ -315,8 +320,8 @@ static snd_patch_t plain(void)
 
 static void clicks(void)
 {
-    static const char *const names[] = {"nothing", "a sixth note takes a voice", "the same note again", "a note of one block", "quietest to loudest", "another sound", "another tempo with echo", "freeze and let go", "all off", "a second source takes the note", "another kit under a tom", "crush on a held note let go", "the filter opens out of the dark", "the filter closes to the dark and opens", "the kick is tuned while it rings", "the kick is made longer while it rings", "the kick is thrown into the echo", "a tom joins the ringing kick", "another kit under a tom with its hiss worked out"};
-    double still = 0;
+    static const char *const names[] = {"nothing", "a sixth note takes a voice", "the same note again", "a note of one block", "quietest to loudest", "another sound", "another tempo with echo", "freeze and let go", "all off", "a second source takes the note", "another kit under a tom", "crush on a held note let go", "the filter opens out of the dark", "the filter closes to the dark and opens", "the kick is tuned while it rings", "the kick is made longer while it rings", "the kick is thrown into the echo", "a low drum alone", "another kit under a tom with its hiss worked out", "the same low drum joins a ringing kick"};
+    double still = 0, alone = 0;
     for (uint32_t event = 0; event < sizeof names / sizeof *names; event++) {
         double most = 0;
         for (uint32_t shift = 0; shift < 24; shift++) {
@@ -331,8 +336,8 @@ static void clicks(void)
             if (event == 7) snd_rig_set(&rig, SND_PAD, SND_TRACK_REVERB, 12000);
             if (event == 18) run(1600);
             if (event == 10 || event == 18) snd_rig_hit(&rig, SND_TOM, 120);
-            else if (event >= 14) snd_rig_hit(&rig, SND_KICK, 120);
-            else for (uint32_t i = 0; i < (event == 1 ? 5u : 1u); i++) snd_part_on(part, 48 + 5 * i, event == 4 ? 1 : 100);
+            else if (event >= 14 && event != 17) snd_rig_hit(&rig, SND_KICK, 120);
+            else if (event < 14) for (uint32_t i = 0; i < (event == 1 ? 5u : 1u); i++) snd_part_on(part, 48 + 5 * i, event == 4 ? 1 : 100);
             run((event == 10 || event >= 14 ? 100 : 1500) + shift);
             uint32_t from = at_frame;
             if (event == 1) snd_part_on(part, 79, 110);
@@ -349,14 +354,15 @@ static void clicks(void)
             if (event == 14) snd_drum_set(&rig.drums, SND_KICK, SND_DRUM_TUNE, 10000);
             if (event == 15) snd_drum_set(&rig.drums, SND_KICK, SND_DRUM_DECAY, 12000);
             if (event == 16) snd_rig_throw(&rig, SND_THROW_DELAY, SND_TRACK_DRUMS, 1);
-            if (event == 17) snd_rig_hit(&rig, SND_LOW_PERC, 1);
+            if (event == 17 || event == 19) snd_rig_hit(&rig, SND_LOW_PERC, 1);
             if (event == 12) { p.cutoff = 130.0f; snd_part_sound(part, &p); }
             if (event == 13) { snd_rig_set(&rig, SND_PAD, SND_FILTER, 3000); run(150); snd_rig_set(&rig, SND_PAD, SND_FILTER, SND_MIDDLE); }
             run(200);
             most = fmax(most, jolt(left, from - 4, at_frame));
         }
         if (!event) still = most;
-        SAY(most < still + 0.03, "%s: jolt %.4f, a step of %.4f", names[event], most, most / 6.0);
+        if (event == 17) alone = most;
+        SAY(event == 17 || most < (event == 19 ? alone + 0.01 : still + 0.03), "%s: jolt %.4f, a step of %.4f", names[event], most, most / 6.0);
     }
 }
 

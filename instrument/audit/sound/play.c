@@ -34,26 +34,47 @@ int main(int count, char **given)
     if (!strcmp(given[1], "drum")) {
         snd_rig_kit(&rig, (uint32_t)n[0]);
         run(1600, 0);
-        for (int i = 0; i < n[2]; i++) { snd_rig_hit(&rig, (uint32_t)n[1], 100); run(2048, 1); run(1u + 37u * (uint32_t)i % 64u, 0); }
+        for (int i = 0; i < n[2]; i++) { snd_rig_hit(&rig, (uint32_t)n[1], (uint32_t)n[3]); run(2048, 1); run(1u + 37u * (uint32_t)i % 64u, 0); }
+    } else if (!strcmp(given[1], "fresh")) {
+        for (int i = 0; i < n[2]; i++) {
+            snd_rig_kit(&rig, (uint32_t)(n[0] + 1) % 6u);
+            run(1600, 0);
+            snd_rig_kit(&rig, (uint32_t)n[0]);
+            run((uint32_t)i * 689u / (uint32_t)n[2], 0);
+            snd_rig_hit(&rig, (uint32_t)n[1], (uint32_t)n[3]);
+            run(2048, 1);
+        }
     } else if (!strcmp(given[1], "sound")) {
         snd_rig_sound(&rig, (uint32_t)n[0], (uint32_t)n[1]);
         run(400, 0);
         for (int i = 0; i < n[3]; i++) { snd_part_on(&rig.part[n[0]], (uint32_t)n[2], 100); run(400, 1); snd_part_off(&rig.part[n[0]], (uint32_t)n[2]); run(624, 1); run(1u + 37u * (uint32_t)i % 64u, 0); }
     } else {
+        const uint32_t slow = n[6] ? 8u : 1u, down = n[6] ? 36u : 0u;
+        snd_part_t *part = &rig.part[n[0]];
         snd_patch_t p = snd_sound((uint32_t)n[0], (uint32_t)n[1])->patch;
         p.width = 1;
         p.restart = 1;
         p.detune = p.interval = p.spread = p.motion = p.glide = p.contour = p.track = p.tone.noise = 0.0f;
         p.attack = 0.002f;
         p.sustain = p.open_sustain = 1.0f;
-        if (n[5]) p.cutoff = (float)n[5];
-        snd_part_sound(&rig.part[n[0]], &p);
+        p.cutoff = 60.0f - (float)down;
+        snd_part_sound(part, &p);
         snd_rig_set(&rig, (uint32_t)n[0], SND_SHAPE, n[3]);
         snd_rig_set(&rig, (uint32_t)n[0], SND_RESONANCE, n[4]);
         run(1600, 0);
-        snd_part_on(&rig.part[n[0]], (uint32_t)n[2], 100);
-        run(1024, 0);
-        run(2048, 1);
+        snd_part_on(part, (uint32_t)n[2] - down, 100);
+        run(100 * slow, 0);
+#ifdef HALF
+        if (!strcmp(given[1], "edge")) {
+            float last = 0.0f;
+            for (float cut = 60.0f; cut <= 134.0f; cut += 0.25f) { part->patch.cutoff = cut; run(40, 0); if (part->halved) last = cut; }
+            printf("%.0f", (double)last * 100.0);
+            return 0;
+        }
+#endif
+        part->patch.cutoff = (float)n[5] * 0.01f - (float)down;
+        run(1024 * slow, 0);
+        run(2048 * slow, 1);
     }
     return 0;
 }
