@@ -9,6 +9,9 @@
 #ifndef PAST
 #define PAST ""
 #endif
+#ifndef HANDS
+#define HANDS 0
+#endif
 #ifndef LEGAL
 #define LEGAL 0
 #endif
@@ -44,11 +47,38 @@ static void sent(void *self, uint32_t ports, uint32_t tick, uint8_t byte)
     else if ((status & 0xF0u) == 0xB0u && data[0] == 123u) memset(ko, 0, sizeof ko);
 }
 
+static void lines_right(void)
+{
+    uint8_t held[LINE_CHUNKS] = {0};
+    uint32_t used = 0;
+    for (uint32_t n = 0; n < LINE_COUNT; n++) {
+        const line_t *e = &in.lines.line[n];
+        if (!e->bars) continue;
+        MUST("a line has a power of two of bars, sixteen at most", e->bars <= LINE_BARS && !(e->bars & (e->bars - 1u)));
+        MUST("a line belongs to a control", e->key < in.caught * SOUND_COUNT);
+        for (uint32_t b = 0; b < LINE_BARS; b++) if (e->chunk[b] != NO_CHUNK) {
+            MUST("a piece that can be", e->chunk[b] < LINE_CHUNKS);
+            MUST("a piece in one line only", !held[e->chunk[b]]);
+            held[e->chunk[b]] = 1;
+            used++;
+        }
+    }
+    MUST("as many pieces used as lines hold", used == in.lines.used);
+}
+
 static void turn(uint32_t n)
 {
+#if HANDS
+    static writer_t writer;
+    in.link.up = 1;
+    in.link.room[0] = 64;
+    in.link.r = in.link.w;
+    if (in.store.state == STORE_WRITES) store_writes(&in, 0, &writer);
+#endif
     frames += n;
     instrument_run(&in, (uint32_t)((uint64_t)frames * 17u / 750u), n);
     if (in.bring.state == BRING_ASKED) bring_reads(&in, &STUB_FLASH);
+    lines_right();
     if (turns++ % 32u) return;
     snd_rig_block(&rig, left, right, SND_BLOCK);
     for (uint32_t k = 0; k < SND_BLOCK; k++) MUST("sound is a number", isfinite(left[k]) && isfinite(right[k]));
@@ -185,7 +215,7 @@ static void say_loop(uint32_t pad, uint32_t *budget)
         transpose = next() % 49u - 24u;
         ahead = next_two();
     } else {
-        uint32_t odd = next(), bars = 1u + next() % 8u;
+        uint32_t odd = next() % 16u, bars = 1u + next() % 8u;
         content = odd == 1u ? some_two() : bars * TICKS_A_BEAT;
         copied = odd == 2u ? some_two() : odd == 3u ? LONGEST : content;
         empty = odd == 4u ? some_two() : odd == 3u || odd == 5u ? LONGEST - next() % 8u * BAR_TICKS : next() % 4u * BAR_TICKS;
@@ -227,8 +257,10 @@ static void say_lines(void)
 {
     uint32_t seen[8] = {0};
     say_byte(PART_LINES);
-    for (uint32_t n = next() % 5u; n; n--) {
-        uint32_t bars = 1u << next() % 5u, key = next() % (in.caught * SOUND_COUNT);
+    for (uint32_t n = next() % 5u + HANDS; n; n--) {
+        uint32_t bars = HANDS ? 16u >> next() % 3u : 1u << next() % 5u, key = next() % (in.caught * SOUND_COUNT);
+        what_t w = what_at(&in, NO_HOLD, key % CONTROL_KNOBS);
+        if (HANDS && key & 32u && w.kind == WHAT_VALUE && in.caught_at[w.job]) key = line_key(&in, w.sound, w.job);
         if (LEGAL && seen[key / 32u] >> key % 32u & 1u) continue;
         seen[key / 32u] |= 1u << key % 32u;
         say_byte(LEGAL ? bars : next() < 200u ? bars : next());
@@ -303,6 +335,53 @@ static void silence(void)
     for (uint32_t s = 0; s < SND_KINDS; s++) for (uint32_t v = 0; v < rig.part[s].count; v++) MUST("no voice is left held", !rig.part[s].voices[v].gate);
 }
 
+#if HANDS
+static uint8_t buttons[BUTTON_COUNT], keys[KEY_COUNT], pads[PAD_COUNT];
+static void button(uint32_t b, uint32_t down) { buttons[b] = (uint8_t)down; instrument_button(&in, b, (int)down); }
+static void hears(uint32_t type, uint32_t count)
+{
+    const uint8_t head[6] = {0xF0, 0x7D, 0x4D, 0x34, 0x01, (uint8_t)type};
+    for (uint32_t n = 0; n < 6u; n++) link_in_byte(&in.link_in[0], head[n]);
+    for (uint32_t n = 0; n < count; n++) link_in_byte(&in.link_in[0], next() & 127u);
+    link_in_byte(&in.link_in[0], 0xF7);
+}
+static uint32_t knob_coming_in(uint32_t otherwise)
+{
+    for (uint32_t k = 0; k < CONTROL_KNOBS; k++) {
+        what_t w = what_at(&in, NO_HOLD, k);
+        if (w.kind == WHAT_VALUE && in.caught_at[w.job] && line_key(&in, w.sound, w.job) == in.lines.line[in.bring.line].key) return k;
+    }
+    return otherwise;
+}
+static void a_hand(uint32_t *loads)
+{
+    uint32_t what = next(), which = next();
+    if (looks_past('a') && in.bring.state == BRING_LINES && in.bring.bars) return;
+    switch (what % 16u) {
+    case 0: case 1: case 2: instrument_turn(&in, in.bring.state == BRING_LINES ? knob_coming_in(which % CONTROL_KNOBS) : which % CONTROL_KNOBS, which & 128u ? 600 : -600); break;
+    case 3: instrument_turn(&in, which % CONTROL_KNOBS, (int32_t)which * 16 - 2048); break;
+    case 4: button(BACK, 1); instrument_turn(&in, knob_coming_in(which % CONTROL_KNOBS), 600); button(BACK, 0); break;
+    case 5: button(BACK, 1); button(SEQ, 1); button(SEQ, 0); button(BACK, 0); break;
+    case 6: button(BACK, 1); button(BACK, 0); break;
+    case 7: button(PLAY, 1); button(PLAY, 0); break;
+    case 8: button(which % BUTTON_COUNT, !buttons[which % BUTTON_COUNT]); break;
+    case 9: case 10: { uint32_t k = which % KEY_COUNT; keys[k] ^= 1u; instrument_key(&in, k, keys[k] ? 100 : 0); break; }
+    case 11: { uint32_t p = which % PAD_COUNT; pads[p] ^= 1u; instrument_pad(&in, p, pads[p] ? 100 : 0); break; }
+    case 12: if (*loads) { --*loads; bring_asks(&in, PLACE); } break;
+    case 13: hears(FAR_ANNOUNCE, 5); break;
+    case 14: hears(0x10u + which % 18u, which >> 3); break;
+    default: break;
+    }
+}
+static void hands_off(void)
+{
+    for (uint32_t b = 0; b < BUTTON_COUNT; b++) if (buttons[b]) { button(b, 0); turn(SMALL); }
+    for (uint32_t k = 0; k < KEY_COUNT; k++) if (keys[k]) { keys[k] = 0; instrument_key(&in, k, 0); turn(SMALL); }
+    for (uint32_t p = 0; p < PAD_COUNT; p++) if (pads[p]) { pads[p] = 0; instrument_pad(&in, p, 0); turn(SMALL); }
+    everything_quiet(&in, instrument_tick(&in));
+}
+#endif
+
 int LLVMFuzzerTestOneInput(const uint8_t *d, size_t size)
 {
     start_playing();
@@ -310,19 +389,25 @@ int LLVMFuzzerTestOneInput(const uint8_t *d, size_t size)
     from_fuzzer = d;
     fuzzer_end = d + size;
     stored_bytes = 0;
-    uint32_t act = next(), holds = say_any();
+    uint32_t act = next(), holds = say_any(), loads = 2;
     seal(PLACE, holds);
     places_find(&in.places, &STUB_FLASH);
     MUST("a sealed place is found", in.places.place[PLACE].holds == holds);
     in.notice = SAYS_NOTHING;
     bring_asks(&in, PLACE);
-    for (uint32_t most = 2000; in.bring.state != BRING_NONE; most--) { MUST("loading ends", most); turn(SMALL); }
-    if (LEGAL && in.notice != SAYS_LOADED) {
+    for (uint32_t most = 2000; in.bring.state != BRING_NONE; most--) { MUST("loading ends", most);
+#if HANDS
+        a_hand(&loads);
+#endif
+        turn(SMALL);
+    }
+    if (HANDS) { turn(SMALL); in_range(); if (set_aside) return 0; }
+    if (LEGAL && !HANDS && in.notice != SAYS_LOADED) {
         if (shorter && looks_past('c')) return 0;
         fprintf(stderr, "STORE: [%c] what the instrument could have stored can be loaded, notice %u\n", shorter ? 'c' : '-', in.notice);
         abort();
     }
-    if (LEGAL) what_was_stored_is_there();
+    if (LEGAL && !HANDS) what_was_stored_is_there();
     in_range();
     if (set_aside) return 0;
     ticks(3u * BAR_TICKS);
@@ -342,6 +427,9 @@ int LLVMFuzzerTestOneInput(const uint8_t *d, size_t size)
     if (act & 128u) undo(&in);
     ticks(2u * BAR_TICKS);
     in_range();
+#if HANDS
+    hands_off();
+#endif
     silence();
     return 0;
 }

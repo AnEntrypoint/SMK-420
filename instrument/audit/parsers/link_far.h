@@ -115,6 +115,7 @@ static void turn(uint32_t blocks)
     MUST("a link that is there has a port that is up", !in.far.there || (in.link.port < LINK_PORTS && up >> in.link.port & 1u));
     MUST("a link that says nothing for three seconds is gone", !in.far.there || in.ms - in.far.heard_ms < FAR_SILENCE_MS);
     MUST("no port without a link", in.far.there || in.link.port == LINK_NOWHERE);
+    if (PAST_LOST && was < LINK_PORTS && in.link.port != was) for (uint32_t n = in.link.r; n != in.link.w; n++) { uint32_t *p = &in.link.packet[n % LINK_QUEUE]; if (in.link.to[n % LINK_QUEUE] == was && (*p & 15u) == 9u) *p = (*p & 0x00FF0F00u) | 0x8008u; }
     link_carries();
     if (PAST_LOST && was < LINK_PORTS && in.link.port != was) memset(far_holds[was], 0, sizeof far_holds[was]);
     if (in.store.state == STORE_WRITES) store_writes(&in, 0, &writer);

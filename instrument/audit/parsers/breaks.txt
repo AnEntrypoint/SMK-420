@@ -47,3 +47,4 @@ pulse_range|instrument/controls/values.h|ducks <= start ? VALUE_MIDDLE|0 ? VALUE
 again_full|instrument/controls/instrument.h|        if (r.part != DRUM_PART && q == LATER_COUNT) continue;\n|
 fuzz_link_past|instrument/controls/far.h|        if (b[0] >= FAR_LOOPS) break;\n|
 fuzz_link_past|instrument/controls/far.h|[FAR_OUTLINE] = 18|[FAR_OUTLINE] = 2
+fuzz_store_hands_past|instrument/controls/lines.h|l->taken[e->chunk[b]] = 0; l->used--;|l->taken[e->chunk[b]] = 0;
