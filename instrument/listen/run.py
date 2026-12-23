@@ -56,10 +56,10 @@ for take, (code, told) in zip(takes, results):
     if told.get('missed'):
         faults.append(f'{told["missed"]} audio blocks missed')
     if take.usb_audio:
-        stream = told.get('usb_audio')
-        found['usb audio'] = stream or 'not measured'
-        if stream and (stream['empty'] or stream['underruns']):
-            faults.append(f'USB audio gaps: {stream["empty"]} empty packets, {stream["underruns"]} underruns')
+        found['usb audio'] = told.get('usb_audio', 'not measured')
+        gaps = [event.get('usb_empty', 0) + event.get('usb_underruns', 0) for event in told.get('events', [])]
+        if any(gaps):
+            faults.append(f'{sum(gaps)} USB audio gaps while it played')
     report[take.name] = {'faults': faults, **found}
     wrong += len(faults)
     print(f'{take.name}: {"; ".join(faults) or "ok"}')
