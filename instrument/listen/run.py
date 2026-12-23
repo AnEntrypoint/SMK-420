@@ -50,6 +50,7 @@ for take, (code, told) in zip(takes, results):
         if beside:
             found['against FMini-1'] = {name: round(found['bands'][name] - found['lufs'] - value, 1) for name, value in beside['bands'].items()}
             found['louder than FMini-1 as it left the keyboard, dB'] = round(found['lufs'] - beside['lufs'], 1)
+        if beside or getattr(take, 'keep', False):
             loud.save(out / 'files' / f'{take.name}--ours.opus', sound, rate, loud.gain_for(volume))
     else:
         found, faults = {}, faults + ['no recording']

@@ -8,7 +8,7 @@ SCALE = (36, 41, 48, 55, 60, 67, 72)
 SCALE_BPM = 60
 
 
-def played(score, first=0, last=64, name=None, **options):
+def played(score, first=0, last=64, name=None, only=None, **options):
     t = Take(name or score.name, score.bpm, **options)
     frame = 60 * rig_score.RATE / score.bpm
     before, during, sent = {}, [], {}
@@ -19,7 +19,7 @@ def played(score, first=0, last=64, name=None, **options):
                 before[a, BY_NUMBER[b]] = c >> 7
             elif beat < last:
                 during.append((beat - first, (0xB0 | a, BY_NUMBER[b], c >> 7)))
-        elif verb in ('on', 'off', 'hit') and first <= beat < last + 1e-6:
+        elif verb in ('on', 'off', 'hit') and first <= beat < last + 1e-6 and only in (None, 4 if verb == 'hit' else a):
             message = {'on': (0x90 | a, b, c), 'off': (0x80 | a, b, 0), 'hit': (0x94, 36 + a, b)}[verb]
             during.append((beat - first, message))
     for (track, number), value in before.items():

@@ -8,6 +8,8 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
+    inputs:
+      score: {description: 'own: the pieces and tests, parts: every part of every piece alone', type: choice, options: [own, parts], default: own}
 concurrency: {group: listen, cancel-in-progress: false}
 permissions: {contents: read, actions: read}
 jobs:
@@ -35,11 +37,11 @@ jobs:
           exit 1
       - run: pip install -q --break-system-packages numpy scipy soundfile
       - run: python3 instrument/listen/check_test.py
-      - run: python3 instrument/listen/run.py smk37 "$PACKAGE" "$RUNNER_TEMP/out"
+      - run: python3 instrument/listen/run.py smk37 "$PACKAGE" "$RUNNER_TEMP/out" "${{ inputs.score || 'own' }}"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: listen
+          name: ${{ inputs.score == 'parts' && 'parts' || 'listen' }}
           retention-days: 14
           path: |
             ${{ runner.temp }}/out/files
