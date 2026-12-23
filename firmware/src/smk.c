@@ -46,6 +46,7 @@ static encoder_t smk_knob[8];
 static int32_t smk_turned[8];
 #define SMK_KNOB_FRAME(e, contacts) (smk_turned[e] += encoder_turn(&smk_knob[e], ((contacts) & 1u) << 1 | (contacts) >> 1, fm1_ticks() / FM1_TICKS_PER_US))
 #include "smk_input.h"
+#include "smk_door.h"
 #include "fm1_timer.h"
 #include "fm1_audio.h"
 #include "fm1_lcd_hw.h"
@@ -70,7 +71,7 @@ static inline void reset_intended(void) { bootguard.pending = 0; }
 #include "usb.c"
 #include "midi_ble.c"
 
-static struct { uint32_t since, held_since, deaf_until; uint8_t asks, let_go, notice; } question;
+static struct { uint32_t since, held_since, deaf_until; uint8_t asks, let_go, notice, agreed; } question;
 #include "instrument.c"
 #include "../../instrument/screen/screen.h"
 #include "../../instrument/screen/player.h"
@@ -341,7 +342,7 @@ static int question_stands(void)
         if (!usb.ota_req && !usb.uboot_req) return 0;
         if ((int32_t)(fm1_ms - question.deaf_until) < 0) { usb.ota_req = usb.uboot_req = 0; return 0; }
         question.since = question.held_since = fm1_ms;
-        question.let_go = 0;
+        question.let_go = question.agreed = 0;
         lcd_fill(0, 0, 240, 240, 0);
         say(usb.ota_req ? "UPDATE?" : "USB DOWNLOAD MODE?", 40);
         say("ASKED FOR OVER USB", 70);
@@ -359,7 +360,13 @@ static int question_stands(void)
     question.let_go |= !down;
     if (!question.let_go || down != YES_BUTTONS) question.held_since = fm1_ms;
     if (fm1_ms - question.since >= ASK_MS || instrument_plays()) { question_ends(DEAF_MS); return 0; }
-    if (fm1_ms - question.held_since < YES_MS) return 1;
+    if (!question.agreed) {
+        if (fm1_ms - question.held_since < YES_MS) return 1;
+        question.agreed = 1;
+        lcd_fill(0, 0, 240, 240, 0);
+        say("LET GO OF THE BUTTONS", 120);
+    }
+    if (down) return 1;
     if (usb.ota_req) {
         if (flash_ok) ota_session();
         question_ends(0);
@@ -482,6 +489,10 @@ void fm1_cstart(void)
     if (bootguard.failed > 2u) {
         bootguard.failed = 0;
         bootguard.pending = 0;
+        fm1_enter_uboot();
+    }
+    if (door_held()) {
+        bootguard.failed = bootguard.pending = 0;
         fm1_enter_uboot();
     }
     fm1_irq_init();
