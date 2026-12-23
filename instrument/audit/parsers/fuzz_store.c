@@ -184,8 +184,16 @@ static void say_loop(uint32_t pad, uint32_t *budget)
         transpose = next() % 49u - 24u;
         ahead = next_two();
     } else {
-        content = some_two(); copied = some_two(); empty = some_two(); share = some_two();
-        quantise = next(); swing = next(); speed = next() % 7u - 3u; transpose = next(); ahead = next_two() << (next() % 17u);
+        uint32_t odd = next(), bars = 1u + next() % 8u;
+        content = odd == 1u ? some_two() : bars * TICKS_A_BEAT;
+        copied = odd == 2u ? some_two() : odd == 3u ? LONGEST : content;
+        empty = odd == 4u ? some_two() : odd == 3u || odd == 5u ? LONGEST - next() % 8u * BAR_TICKS : next() % 4u * BAR_TICKS;
+        share = odd == 6u ? some_two() : 256u;
+        quantise = odd == 7u ? next() : next() % (QUANTISE_MOST + 1u);
+        swing = odd == 8u ? next() : next() % (SWING_MOST + 1u);
+        speed = odd == 9u ? next() % 7u - 3u : next() % 5u - 2u;
+        transpose = odd == 10u ? next() : next() % 49u - 24u;
+        ahead = next_two() << (odd == 11u ? next() % 17u : 0u);
     }
     if (many > 240u) count = 24u * (many - 230u);
     if (count > *budget) count = *budget;
@@ -203,9 +211,9 @@ static void say_loop(uint32_t pad, uint32_t *budget)
     uint32_t at = 0, a = 0, b = 0, c = 0, d = 0;
     for (uint32_t n = 0; n < count; n++) {
         if (n < 24u) { a = next(); b = next_two(); c = next(); d = next(); }
-        uint32_t later = LEGAL && at + a >= content ? 0u : a, length = LEGAL ? 1u + b % LONGEST : b, part = d % 6u, note = part == DRUM_PART ? c % KIT_DRUMS : c & 127u, velocity = 1u + (c + d) % 127u;
-        if (!LEGAL && a > 250u) later = next_two() << 16;
-        if (!LEGAL && d > 250u) { part = next(); note = next(); velocity = next(); }
+        uint32_t later = a <= 252u && at + a >= content ? 0u : a, length = LEGAL ? 1u + b % LONGEST : b, part = d % 6u, note = part == DRUM_PART ? c % KIT_DRUMS : c & 127u, velocity = 1u + (c + d) % 127u;
+        if (!LEGAL && a > 252u) later = a == 253u ? 0u - next_two() : next_two() << (a & 1u) * 16u;
+        if (!LEGAL && d > 253u) { part = next(); note = next(); velocity = next(); }
         at += later;
         say_number(later); say_number(length); say_byte(note); say_byte(velocity); say_byte(part);
         const uint32_t EACH[] = {at, length, note, velocity, part};
@@ -281,7 +289,7 @@ static void what_was_stored_is_there(void)
 static void silence(void)
 {
     instrument_key(&in, HELD_KEY, 0);
-    lines_all_off(&in);
+    for (uint32_t n = 0; n < LINE_COUNT; n++) if (in.lines.line[n].bars) { lines_empty(&in.lines, &in.lines.line[n]); in.lines.line[n].bars = 0; }
     in.now.value[0][J_ROLL] = in.now.value[0][J_REPEAT_LATCH] = 0;
     in.now.arps = in.now.repeats = 0;
     for (uint32_t s = 0; s < SOUND_DRUMS; s++) { in.now.value[s][J_ARP_LATCH] = 0; arps_set(&in, s); }

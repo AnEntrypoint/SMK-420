@@ -11,6 +11,9 @@
 #include "../../screen/far.h"
 #include "../../screen/shown.h"
 #define MUST(what, ok) do { if (!(ok)) { fprintf(stderr, "LINK: %s, line %d\n", what, __LINE__); abort(); } } while (0)
+#ifndef PAST_LOST
+#define PAST_LOST 0
+#endif
 enum { MOST_A_BLOCK = LINK_FRAMES * LINK_PORTS, LONG_TURN = 8 };
 
 static instrument_t in;
@@ -47,7 +50,6 @@ static void far_reads(uint32_t port, uint32_t packet)
         if (kind == 4u) return;
         MUST("a whole frame", framed == 11u && frame[0] == 0xF0 && frame[1] == 0x7D && frame[2] == 0x4D && frame[3] == 0x34 && frame[4] == 1 && frame[10] == 0xF7);
         for (uint32_t n = 1; n < 10u; n++) MUST("seven bits in a frame", frame[n] < 128u);
-        if (frame[5] == LINK_HELLO && !frame[7] && !frame[8]) memset(far_holds[port], 0, sizeof far_holds[port]);
         framed = 0;
         return;
     }
@@ -97,7 +99,7 @@ static void screen_looks(void)
 static void turn(uint32_t blocks)
 {
     uint8_t before[LINK_PORTS];
-    uint32_t heard = 0;
+    uint32_t heard = 0, was = in.far.there && in.link.port < LINK_PORTS ? in.link.port : (uint32_t)LINK_NOWHERE;
     if (far_talks && ms - announced_ms >= 1000u) { announced_ms = ms; if (in.link.port < LINK_PORTS && up >> in.link.port & 1u) announces(in.link.port, 1); }
     for (uint32_t p = 0; p < LINK_PORTS; p++) { before[p] = in.link_in[p].r; in.link.room[p] = stalled >> p & 1u ? 0u : 64u; if (!(up >> p & 1u)) memset(far_holds[p], 0, sizeof far_holds[p]); }
     in.link.up = up;
@@ -111,6 +113,7 @@ static void turn(uint32_t blocks)
     MUST("a link that says nothing for three seconds is gone", !in.far.there || in.ms - in.far.heard_ms < FAR_SILENCE_MS);
     MUST("no port without a link", in.far.there || in.link.port == LINK_NOWHERE);
     link_carries();
+    if (PAST_LOST && was < LINK_PORTS && in.link.port != was) memset(far_holds[was], 0, sizeof far_holds[was]);
     if (in.store.state == STORE_WRITES) store_writes(&in, 0, &writer);
     if (turns % 8u == 0u) screen_looks();
     if (turns++ % 64u == 0u) { snd_rig_block(&rig, left, right, SND_BLOCK); for (uint32_t k = 0; k < SND_BLOCK; k++) MUST("sound is a number", isfinite(left[k]) && isfinite(right[k])); }

@@ -34,9 +34,9 @@ int main(void)
         for (uint32_t n = 0; n < many; n++) played(&in, instrument_tick(&in), goes, 40u + n, 100);
         turns(8);
         for (uint32_t n = 0; n < many; n++) played(&in, instrument_tick(&in), goes, 40u + n, 0);
-        again_begins(&in, TICKS_A_BEAT);
+        in.now.value[0][J_ROLL] = (int16_t)place_value(J_ROLL, 1);
         turns(3000);
-        again_ends(&in);
+        in.now.value[0][J_ROLL] = (int16_t)place_value(J_ROLL, 0);
         turns(3000);
         for (uint32_t n = 0; n < 128u; n++) held += sounds[n];
         for (uint32_t s = 0; s < SND_KINDS; s++) for (uint32_t v = 0; v < rig.part[s].count; v++) held += rig.part[s].voices[v].gate;
