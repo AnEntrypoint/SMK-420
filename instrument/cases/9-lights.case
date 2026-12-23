@@ -67,7 +67,7 @@ up SEQ
 wait 3000
 down SEQ
 wait 400
-light PAD1 yellow
+light PAD1 white-faint
 wait 1000
 up SEQ
 
@@ -96,19 +96,120 @@ light PAD4 dark
 wait 500
 up UNDO
 
-case picked-pad-is-white
-covers pad-or-drum-key@fader-bank
+case pads-show-their-sounds-when-asked
+covers pad-or-drum-key@fader-bank patch@tap
 in S
 given beat
 given bass
+tap PATCH
+tap PAD3
+wait 190
+repeat 4
+tap U13 200
+wait 300
+end
+tap PAD3
+wait 440
+light PAD3 green
 down FB
+wait 100
+light PAD1 white
+light PAD2 blue
+light PAD3 magenta
+light PAD4 dark
+wait 900
 tap PAD2
 wait 100
-light PAD2 white
-light PAD1 green
-wait 500
+light PAD2 blue
+light PAD1 white-faint
+light PAD3 magenta-faint
+wait 900
 up FB
+wait 100
+light PAD1 green
 light PAD2 green
+light PAD3 green
+wait 900
+
+case all-four-sounds-have-their-colour
+covers pad-or-drum-key@fader-bank patch@tap
+in S
+given beat
+each PAD2 PAD3 PAD4 PAD5
+tap EACH
+wait 190
+repeat 4
+tap U13 200
+wait 300
+end
+tap EACH
+wait 440
+tap PATCH
+end
+down FB
+wait 100
+light PAD2 blue
+light PAD3 magenta
+light PAD4 cyan
+light PAD5 violet
+wait 900
+up FB
+
+case pad-is-as-bright-as-its-loop-is-loud
+covers pad,-playing-/-muted
+in S
+given beat
+watch PAD1 2000 peaks 4 every 500
+light PAD1 green
+wait 1000
+
+case level-follows-the-loop-s-own-level
+covers f1-f4@fader-bank pad,-playing-/-muted
+in S
+given beat
+given bass
+watch PAD2 2000
+down FB
+tap PAD1
+fader F2 700
+fader F2 500
+up FB
+wait 300
+watch PAD2 2000 dimmer
+light PAD2 green
+wait 1000
+
+case held-pads-do-not-flicker
+covers pad-or-drum-key@fader-bank
+in S
+given beat
+down FB
+wait 200
+watch PAD1 2000 steady
+up FB
+
+case mc-pads-show-level-too
+covers pad,-playing-/-muted
+in M A
+mc beats 120
+mc loop 1 plays
+mc sends 1D 0 7 0 0 0 7 0 0 0 7 0 0 0 7 0 0 0
+wait 500
+watch PAD1 2000 peaks 4 every 500
+light PAD1 green
+wait 1000
+
+case take-stays-red-in-a-hold
+covers pad,-recording pad-or-drum-key@fader-bank
+in S
+given beat
+tap PAD2
+tap U1 200
+down FB
+wait 100
+light PAD2 red-blink
+wait 1000
+up FB
 
 case effects-light-says-there-is-something-to-clean
 covers fx@tap knob-bank@tap
@@ -163,6 +264,9 @@ light PAD1 red-faint
 wait 300
 mc loop 1 records
 light PAD1 red-blink
+wait 1000
+mc sends 1C 2 0 0 0 0 0 0 0 0 0
+light PAD1 red-green-blink
 wait 1000
 mc loop 1 closes in 700
 light PAD1 green

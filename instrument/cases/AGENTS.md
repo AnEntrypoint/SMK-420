@@ -20,7 +20,9 @@ Every row of the table in `/data/workspace/hyperagent/specs/smk37-quality-of-lif
 - `clear` forgets the MIDI and link messages heard so far. `jack`, `usb` and `radio` lines speak of what was sent since.
 - Channels are 1 to 16. `radio plays 10 36`: a note on. `radio turns 16 23`: a CC on channel 16. Numbers are the MC-420's (`docs/SMK37-LINK.md`).
 - `jack starts 1`: how many starts and continues were sent; `jack starts with top`: one came within 15 ms of a kick in the recording `top`.
-- Lights follow section 5 of the map: `faint` is up to a third of full, `on` more; `yellow` without `-blink` is steady. Blinking is judged only when 700 ms pass before the next look.
+- Lights follow section 5 of the map: `faint` is up to a third of full, `on` more. `red-blink`: red and dark in turn; `red-green-blink`: the two in turn; a colour alone
+  stays, however bright. All that is judged only when 700 ms pass before the next look.
+- `watch PAD1 2000` looks at a pad's brightness that long: `peaks 4 every 500`, `steady`, or `dimmer` than the last time that pad was watched.
 - `mc loop 1 closes in 700`: the MC-420 says finishing and how long, then plays; `jack starts at the top` is that moment, 15 ms either way.
 - `mc loop 1 records`: the played MC-420 tells the keyboard so, with STATES and LOOP.
 

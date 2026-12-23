@@ -209,7 +209,7 @@ clear
 down SEQ
 wait 400
 screen has "SMK LOOP"
-light PAD1 green
+light PAD1 white
 tap PAD1
 up SEQ
 radio silent on 10

@@ -43,6 +43,7 @@ struct Player<'a> {
     recordings: HashMap<String, Vec<Sound>>,
     pressed: HashMap<String, f32>,
     presses: usize,
+    watched: HashMap<String, f32>,
     late: u64,
     dials: Vec<(u64, [i32; 12])>,
     lights: Vec<(String, u64, u64)>,
@@ -93,7 +94,7 @@ fn dial_index(name: &str) -> usize { name[1..].parse::<usize>().unwrap() - 1 + i
 impl<'a> Player<'a> {
     fn new(known: &'a Known, package: &'a [u8], flash: &[u8], pictures: &'a str, strict: bool, label: &str) -> Player<'a> {
         Player { k: Keyboard::on(package, label, pictures, strict, Some(flash)), known, package, pictures, strict, jack: vec![], starts: vec![], began: HashMap::new(), partner: Box::new(StandIn::default()), heard: vec![],
-            looks: vec![], recordings: HashMap::new(), pressed: HashMap::new(), presses: 0, late: 0, dials: vec![], lights: vec![], problems: vec![] }
+            looks: vec![], recordings: HashMap::new(), pressed: HashMap::new(), presses: 0, watched: HashMap::new(), late: 0, dials: vec![], lights: vec![], problems: vec![] }
     }
     fn now(&self) -> u64 { self.k.microseconds() / 1000 }
     fn wrong(&mut self, line: &str, why: String) { let at = self.now(); self.problems.push(format!("{line}: {why} (at {at} ms)")); }
@@ -412,29 +413,55 @@ impl<'a> Player<'a> {
             if !right { wrong.push(format!("between {least:.2} and {most:.2}")); }
         }
         for pad in pads {
-            let hue = |c: u32| -> &str {
-                let (r, g, b) = (c >> 16 & 255, c >> 8 & 255, c & 255);
-                let most = r.max(g).max(b);
-                if most < 6 { "dark" } else if b * 2 > most { if r * 2 > most || g * 2 > most { "white" } else { "blue" } } else if r * 10 > g * 25 { "red" } else if g * 10 > r * 25 { "green" } else { "yellow" }
-            };
-            let bright = |c: u32| (c >> 16 & 255) + (c >> 8 & 255) + (c & 255);
             let now: Vec<u32> = seen(from).map(|l| l.pads[pad]).collect();
-            let colours: Vec<&str> = now.iter().map(|c| hue(*c)).filter(|h| *h != "dark").collect();
-            let blinks = now.iter().map(|c| bright(*c)).max().unwrap_or(0) > 2 * now.iter().map(|c| bright(*c)).min().unwrap_or(0) + 6;
-            let peak = now.iter().map(|c| (c >> 16 & 255).max(c >> 8 & 255).max(c & 255)).max().unwrap_or(0);
+            let peak = now.iter().map(|c| strongest(*c)).max().unwrap_or(0);
             let long = to - from >= 700;
-            let earlier: Vec<&str> = seen(from.saturating_sub(500)).map(|l| hue(l.pads[pad])).filter(|h| *h != "dark").collect();
-            let last = colours.last().or(earlier.last()).cloned().unwrap_or("dark");
-            let (name, blink) = wanted.split_once('-').map(|(n, _)| (n, true)).unwrap_or((wanted, wanted == "blinking"));
-            let right = match name {
-                "dark" => colours.is_empty(),
-                "blinking" => !long || blinks,
-                _ if wanted.ends_with("-faint") => last == name && peak <= 85,
-                _ => last == name && (!long || blinks == blink),
+            let settled: Vec<&str> = seen(if long { from + 100 } else { from }).map(|l| hue(l.pads[pad])).collect();
+            let mut shown: Vec<&str> = settled.clone();
+            shown.sort();
+            shown.dedup();
+            shown.retain(|h| settled.iter().filter(|s| *s == h).count() * 5 >= settled.len());
+            let last = seen(from.saturating_sub(500)).map(|l| hue(l.pads[pad])).filter(|h| *h != "dark").last().unwrap_or("dark");
+            let only = |wanted: &[&str]| shown.len() == wanted.len() && wanted.iter().all(|h| shown.contains(h));
+            let parts: Vec<&str> = wanted.split('-').collect();
+            let right = match parts[..] {
+                ["dark"] => only(&["dark"]),
+                [name] => if long { only(&[name]) } else { last == name },
+                [name, "faint"] => (if long { only(&[name]) } else { last == name }) && peak <= 90,
+                [name, "blink"] => if long { only(&[name, "dark"]) } else { last == name },
+                [is, becomes, "blink"] => if long { only(&[is, becomes]) } else { last == is || last == becomes },
+                _ => false,
             };
-            if !right { wrong.push(format!("pad {}: {last}{}", pad + 1, if blinks { ", blinking" } else { "" })); }
+            if !right { wrong.push(format!("pad {}: {shown:?}, last {last}, at most {peak}", pad + 1)); }
         }
         if !wrong.is_empty() { self.problems.push(format!("{line}: {} (at {from} ms)", wrong.join("; "))); }
+    }
+
+    fn watch(&mut self, line: &str, w: &[String]) {
+        let pad = number(&w[1][3..]) as usize - 1;
+        let from = self.now();
+        self.pass(number(&w[2]) as u64);
+        let seen: Vec<(u64, f32)> = self.looks.iter().filter(|l| l.at > from).map(|l| (l.at - from, strongest(l.pads[pad]) as f32)).collect();
+        let most = seen.iter().map(|s| s.1).fold(0.0, f32::max);
+        let least = seen.iter().map(|s| s.1).fold(255.0, f32::min);
+        let mean = seen.iter().map(|s| s.1).sum::<f32>() / seen.len().max(1) as f32;
+        let before = self.watched.insert(w[1].clone(), mean);
+        let (right, why) = match w.get(3).map(String::as_str) {
+            Some("steady") => (most > 5.0 && most - least <= 6.0, format!("between {least} and {most}")),
+            Some("dimmer") => (before.map_or(false, |b| mean < b * 0.92) && least > 5.0, format!("{mean:.0} on average, before {before:?}")),
+            Some("peaks") => {
+                let (mut low, mut armed, mut peaks) = (255.0f32, true, vec![]);
+                let step = (most - least) * 0.4;
+                for (at, now) in &seen {
+                    low = low.min(*now);
+                    if armed && *now > low + step { peaks.push(*at as f32); armed = false; }
+                    if !armed && *now < most - step { armed = true; low = *now; }
+                }
+                (most > least * 1.3 && least > 5.0 && every(&peaks, number(&w[4]) as usize, number(&w[6])), format!("between {least} and {most}, peaks at {peaks:.0?}"))
+            }
+            _ => (least > 5.0, format!("dark at times, at most {most}")),
+        };
+        self.check(line, right, why);
     }
 
     fn play(&mut self, case: &Case, setup: &str) {
@@ -490,6 +517,7 @@ impl<'a> Player<'a> {
                     self.dials.clear();
                     self.pass(START);
                 }
+                "watch" => self.watch(&line, &w),
                 "light" => { let now = self.now(); self.lights.push((line, now, now)); }
                 "screen" => { let screen = self.screen(); let there = screen.contains(w[2].trim_matches('"')); self.check(&line, there == (w[1] == "has"), format!("it says {screen:?}")); }
                 "knob" => self.knob(&line, &w),
@@ -512,6 +540,19 @@ impl<'a> Player<'a> {
         if self.lights.iter().any(|l| l.1 == l.2) { self.pass(900); let now = self.now(); for l in self.lights.iter_mut().filter(|l| l.1 == l.2) { l.2 = now; } }
         for (line, from, to) in std::mem::take(&mut self.lights) { self.light(&line, from, to); }
     }
+}
+
+fn strongest(c: u32) -> u32 { (c >> 16 & 255).max(c >> 8 & 255).max(c & 255) }
+
+fn hue(c: u32) -> &'static str {
+    let most = strongest(c);
+    if most < 6 { return "dark"; }
+    let share = |shift: u32| (c >> shift & 255) as f32 / most as f32;
+    let (r, g, b) = (share(16), share(8), share(0));
+    if r > 0.5 && g > 0.5 && b > 0.5 { "white" }
+    else if b >= 1.0 { if g > 0.5 { "cyan" } else if r > 0.7 { "magenta" } else if r > 0.25 { "violet" } else { "blue" } }
+    else if r >= 1.0 { if b > 0.4 { "magenta" } else if g > 0.4 { "yellow" } else { "red" } }
+    else if b > 0.5 { "cyan" } else if r > 0.5 { "yellow" } else { "green" }
 }
 
 fn tap_shape(w: &[String]) -> (u64, f32) {

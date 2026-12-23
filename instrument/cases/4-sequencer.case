@@ -129,7 +129,7 @@ down SEQ
 wait 400
 tap PAD1
 up SEQ
-light PAD1 yellow-blink
+light PAD1 green-yellow-blink
 down SEQ
 wait 400
 tap PAD1

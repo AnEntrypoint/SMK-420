@@ -276,7 +276,7 @@ given bass
 tap PATCH
 down FB
 tap PAD2
-light PAD2 green
+light PAD2 blue
 listen before 2000
 dial K4 -90
 listen swept 2000
