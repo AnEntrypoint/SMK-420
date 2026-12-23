@@ -14,7 +14,7 @@ export const pages = c => {
   const { facts, demos, esc, repo, commit, date, analysis, changes, partsHtml, rescueApproved, kb } = c;
   const demo = id => demos.find(d => d.id === id);
   const live = text => `<div class="live"><div class="bar">${power}<p id="caption" role="status">${text}</p></div><a class="skip here" href="#after">Skip the panel</a>${panel('ready.png', c.brief, c.start)}</div><p class="text soft" id="after" tabindex="-1">${intro} It is not finished.</p>`;
-  const dock = text => `<div id="dock"><button type="button" id="dock-name" aria-expanded="false" aria-controls="says"></button><div id="says" class="part" aria-live="polite"><p class="soft">${text}</p></div></div>`;
+  const dock = text => `<div id="dock"><button type="button" id="dock-name" aria-expanded="false" aria-controls="says"></button><div id="says" class="part" aria-live="polite"><p class="soft">${text}</p></div><div id="large" aria-hidden="true"><canvas width="240" height="240"></canvas><img src="ready.png" width="240" height="240" alt=""></div></div>`;
   const hold = HOLD.replace('SECONDS', facts.tapMs / 1000);
   const signed = analysis.signed;
   const nothing = `<strong>There is nothing to install yet.</strong> The firmware has not run on a keyboard, and our audit has not signed it. <a href="install.html">What is missing</a>`;

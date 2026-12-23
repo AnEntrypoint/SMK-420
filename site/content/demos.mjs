@@ -55,5 +55,5 @@ export const DEMOS = [
       .say('Press OCTAVE +. The set is stored.').tap(B.OCTAVE_UP).wait(2200).say('Hold GLOBE and low B until everything is cleared.').down(B.GLOBE).wait(600).key(11, 1900).wait(2400).say('Low A loads the set again.').key(9, 200).wait(600).up(B.GLOBE).wait(800)
       .say('Press SEQ PLAY. The loop is back.').tap(B.PLAY).wait(3500)), ends: { plays: [0], sounds: true } },
   { id: 'ko', title: 'Play a KO from the lowest keys', short: 'Tap >. The 12 lowest keys now play the KO.', silent: 'The page has no KO, so these keys are silent here.', before: script(loop).events,
-    ...script(s => s.say('Tap >. The bar on the screen turns green.').tap(B.OUT).wait(300).say('The lowest keys send notes 36 to 47 on channel 1.').bar(BEAT, four).wait(4 * BEAT).say('Tap > again to come back.').tap(B.OUT).wait(1500)), ends: { plays: [0], sends: [0x90, 36] } },
+    ...script(s => s.say('Tap >. On the screen, the first beat of the bar turns blue-green.').tap(B.OUT).wait(300).say('The lowest keys send notes 36 to 47 on channel 1.').bar(BEAT, four).wait(4 * BEAT).say('Tap > again to come back.').tap(B.OUT).wait(1500)), ends: { plays: [0], sends: [0x90, 36] } },
 ];

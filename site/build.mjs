@@ -55,7 +55,7 @@ for (const c of CONTROLS) {
   let html = `<h2 id="${c.id}">${c.name}</h2><dl>${c.rows.map(row).join('')}</dl>`;
   if (c.page) {
     const title = c.plain || c.name;
-    html += `<h3>Hold ${title} and turn</h3><p>${c.holds}</p><dl>${knobRows(c.page)}</dl>`;
+    html += `<h3>Hold ${title} and turn</h3><p>${c.holds}</p><img class="glass" src="hold-${HOLD_OF[c.page]}.png" width="240" height="240" loading="lazy" alt="The screen while ${title} is held."><dl>${knobRows(c.page)}</dl>`;
     const low = LOW_SAYS[title];
     if (low) html += `<h3>Hold ${title} and press a low key</h3><p>${fill(low.says)}</p><dl class="low">${lowOf(c.page).map((n, i) => `<div class="row"><dt>${KEYS[i]}</dt><dd>${n.startsWith('<i>') ? n + ' (not there yet)' : n}</dd></div>`).join('')}</dl>`;
   }
@@ -125,7 +125,7 @@ facts.fx.forEach((n, i) => index.push([n, 'Hold FX, hold low ' + KEYS[i] + '.', 
 for (const p of all) for (const m of p.body.matchAll(/<(?:h[23]|tr) id="([^"]+)"[^>]*>(?:<th[^>]*>)?(.*?)<\/(?:h[23]|th)>(?:<td>(.*?)<\/td>)?/g)) if (p.path !== 'controls.html') index.push([strip(m[2]), strip(m[3] || '') || p.title, p.path + '#' + m[1], '']);
 facts.sounds.flat().forEach((n, i) => index.push([n, ['BASS', 'LEAD', 'STAB', 'PAD'][Math.floor(i / 6)] + ' sound. Hear it.', 'sound.html#sounds', '']));
 await writeFile(out + '/search.json', JSON.stringify(index));
-await writeFile(out + '/parts.json', JSON.stringify(Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, v.replace(/ id="[^"]*"/g, '')]))));
+await writeFile(out + '/parts.json', JSON.stringify(Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, v.replace(/ id="[^"]*"|<img class="glass"[^>]*>/g, '')]))));
 await writeFile(out + '/demos.json', JSON.stringify(DEMOS.map(({ id, short, says, events, before }) => ({ id, short, says, events, before }))));
 const kept = (await readdir(out)).filter(f => f !== 'sw.js' && !f.endsWith('.mp3') && f !== '404.html' && f !== 'index.html');
 await writeFile(out + '/sw.js', (await read(here + 'look/sw.js')).replace('%BUILD%', id + '-' + commit.slice(0, 7)).replace('%FILES%', JSON.stringify(['./', ...kept])));

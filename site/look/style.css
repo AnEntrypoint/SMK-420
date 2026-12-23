@@ -118,11 +118,17 @@ thead th { border-top: 0; color: var(--soft); font-weight: 500; }
 .keys button:focus-visible { outline-offset: -4px; z-index: 3; }
 .bk:focus-visible { outline-color: #8fb8ff; }
 #says { min-height: 9rem; }
+#dock { display: flex; gap: 2rem; align-items: flex-start; margin: 1rem 0; }
+#says { flex: 1; min-width: 0; }
+#large { flex: 0 0 240px; height: 240px; border-radius: 6px; background: #000; overflow: hidden; }
+#large canvas, #large.on img { display: none; }
+#large img, #large.on canvas { display: block; }
 #dock-name { display: none; }
 .part h2, .part h3 { margin-top: 1.25rem; }
 .part dl { display: grid; grid-template-columns: minmax(9rem, 14rem) 1fr; gap: 0 1.5rem; margin: .5rem 0; max-width: 58rem; }
 .part dt, .part dd { margin: 0; padding: .45rem 0; border-top: 1px solid var(--line); }
 .part dt { font-weight: 600; }
+.glass { display: block; width: 240px; height: 240px; margin: .75rem 0; border-radius: 6px; }
 .part dd span { color: var(--soft); }
 [data-setup=alone] .only-ko, [data-setup=alone] .only-mc, [data-setup=ko] .only-alone, [data-setup=ko] .only-mc, [data-setup=mc] .only-alone, [data-setup=mc] .not-mc { display: none; }
 .low { grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)) !important; }
@@ -170,7 +176,9 @@ footer a { display: inline-block; padding: .6rem 1rem .6rem 0; }
   header.top .wide { gap: 0 .75rem; }
   .stage { margin: 0 -1rem; scroll-margin-top: 4.25rem; }
   .live .bar { position: sticky; top: 0; z-index: 4; background: var(--paper); margin: 0 -1rem; padding: .4rem 1rem; min-height: 4rem; }
-  #dock.has { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; background: var(--paper); border-top: 2px solid var(--ink); }
+  #dock { display: block; }
+  #large { display: none; }
+  #dock.has { margin: 0; position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; background: var(--paper); border-top: 2px solid var(--ink); }
   #dock.has #dock-name { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 3rem; padding: 0 1rem; font: inherit; font-weight: 650; color: inherit; background: none; border: 0; text-align: left; }
   #dock-name::after { content: "Read"; font-weight: 400; text-decoration: underline; }
   #dock.open #dock-name::after { content: "Close"; }

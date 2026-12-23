@@ -38,7 +38,7 @@ function paint({ dots, lights, dials, keys, lines, values, loops, did, ended }) 
   if (dots && glass) {
     const from = new Uint16Array(dots), image = glass.image, to = image.data;
     for (let i = 0; i < from.length; i++) { const c = from[i]; to[4 * i] = (c >> 11) * 255 / 31; to[4 * i + 1] = (c >> 5 & 63) * 255 / 63; to[4 * i + 2] = (c & 31) * 255 / 31; to[4 * i + 3] = 255; }
-    glass.pen.putImageData(image, 0, 0);
+    for (const pen of glass.pens) pen.putImageData(image, 0, 0);
   }
   if (loops) $$('.p').forEach((pad, i) => {
     const next = !loops[i] && lights[3 * i] > 1 && !lights[3 * i + 1] && !lights[3 * i + 2], word = next ? 'next' : LOOP[loops[i]];
@@ -70,7 +70,7 @@ async function still(button) {
   if (sound) return;
   shownHold = holds[button] ? String(button) : '';
   paint(holds[shownHold]);
-  $('#still').src = base + (shownHold ? 'hold-' + shownHold + '.png' : 'ready.png');
+  for (const e of $$('#still, #large img')) e.src = base + (shownHold ? 'hold-' + shownHold + '.png' : 'ready.png');
   $$('.panel .b').forEach(b => { const held = shownHold !== '' && b.dataset.i === shownHold; b.classList.toggle('held', held); b.setAttribute('aria-pressed', held); });
 }
 
@@ -100,9 +100,9 @@ function on() {
     node.connect(context.destination);
     sound = { context, node };
     if (stage) {
-      const canvas = $('#glass'), pen = canvas.getContext('2d');
-      glass = { pen, image: pen.createImageData(240, 240) };
-      stage.classList.add('on');
+      const pens = $$('#glass, #large canvas').map(c => c.getContext('2d'));
+      glass = { pens, image: pens[0].createImageData(240, 240) };
+      for (const e of [stage, $('#large')]) e?.classList.add('on');
     }
     $$('[data-power]').forEach(b => { b.setAttribute('aria-pressed', 'true'); b.textContent = 'Switch off'; });
     return sound;
@@ -116,7 +116,7 @@ function off() {
   sound = null;
   starting = null;
   letAll();
-  if (stage) stage.classList.remove('on');
+  for (const e of [stage, $('#large')]) e?.classList.remove('on');
   $$('.p').forEach((p, i) => { p.classList.remove('lit'); p.style.removeProperty('--l'); delete p.dataset.loop; p.setAttribute('aria-label', 'Pad ' + (i + 1)); });
   if (stage) still('').catch(() => {});
   $$('.panel .b').forEach(b => { b.classList.remove('faint', 'bright'); name(b, ''); });

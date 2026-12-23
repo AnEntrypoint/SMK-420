@@ -102,7 +102,12 @@ export const LOW_PLAIN = {
 
 export const CONTROLS = [
   { id: 'screen', name: 'Screen', at: 'screen', rows: [
-    { how: 'Look', says: 'Shows the control you touch last, its value, the loops and the place in the bar. The colour of the bar tells where the keys go: amber for this keyboard, green for the KO.' }] },
+    { how: 'At rest, above', says: 'One box for each loop. The letter tells the sound: D drums, B BASS, L LEAD, S STAB, P PAD. Green plays, yellow is muted, red records. The box fills as the loop runs. A red frame with a dot: SEQ REC takes this pad next. The second row of boxes comes when it is needed.' },
+    { how: 'At rest, middle', says: 'The bar with its four beats, the sound in hand and the tempo. The colour of the bar tells where the keys go: amber for this keyboard, blue-green for the KO. The first beat stands for the 12 lowest keys, the others for the upper keys.' },
+    { how: 'At rest, below', says: 'A small picture for each button. Hold a button: its page has the same colour.' },
+    { how: 'While you turn or move', says: 'One large picture of what changes: the curve of a filter, echoes getting quieter, a level. The white dash tells which of the eight knobs or four faders it is. A number or a name stands there only where it helps. If the loops hold a recorded movement of it, that movement runs below.' },
+    { how: 'While a button is held', says: 'The whole screen is for that button. The eight dots are K1 to K8 from left to right. K1, K3, K5 and K7 have their picture above the dots, K2, K4, K6 and K8 below. Dim pictures: these knobs keep their usual work. With some buttons, the 12 lowest keys are drawn at the bottom, each with what it does.' },
+    { how: 'While a loop records', says: 'Red, with the number of the pad and the length so far in bars and beats.' }] },
   { id: 'pads', name: 'Pads', at: 'pad', rows: [
     { how: 'Press an empty pad', says: 'Records a loop. It begins with your first note. With other loops playing, it begins with the press.', covers: ['pad,-empty'] },
     { how: 'Press it again', says: 'The loop is closed at the nearest 1, 2, 4, 8, 16, 32 or 64 beats and plays. The first loop sets the tempo if none was set.', covers: ['pad,-recording'] },
@@ -114,7 +119,7 @@ export const CONTROLS = [
     { how: 'Play with FADER BANK dark', says: 'They play the sound in hand, like the other keys.' },
     { how: 'Play with > lit', setup: 'ko', says: 'They play the pads of the KO: notes 36 to 47, channel 1.' },
     { how: 'Play with BT lit', setup: 'mc', says: 'The MC-420\'s first twelve drums.', covers: ['lowest-12-keys:m'] },
-    { how: 'With a button held', says: 'With PATCH, PARA, FX, SCALE, CHORD or GLOBE held they choose something. The screen shows the twelve names. See these buttons.' }] },
+    { how: 'With a button held', says: 'With PATCH, PARA, FX, SCALE, CHORD or GLOBE held they choose something. The screen shows what each one does. See these buttons.' }] },
   { id: 'upper-keys', name: 'The 25 upper keys', at: 'key', rows: [
     { how: 'Play', says: 'The sound in hand. How hard you play is heard. {notes}', covers: ['upper-25-keys'] }] },
   { id: 'pitch', name: 'PITCH', at: 'pitch', rows: [

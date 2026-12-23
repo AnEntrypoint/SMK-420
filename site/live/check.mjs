@@ -101,13 +101,16 @@ today('CLEAR ALL does nothing at a short press', e.loop_state(0) !== 0, e.loop_s
 e.act(2, 11, 100);
 live.run(1800);
 today('CLEAR ALL clears after 1.6 seconds', e.loop_state(0) === 0, e.loop_state(0));
-const holds = {};
+const holds = {}, looks = new Map();
 for (const button of ['', 0, 1, 6, 7, 8, 9, 10, 12, 13, 14, 15]) {
   e.start();
   live.run(3000);
   if (button !== '') { live.press(button, 1); live.run(600); }
   live.settle();
   holds[button] = live.panel();
+  const look = live.png().toString('base64');
+  must('screen with ' + (button === '' ? 'nothing' : 'button ' + button) + ' held: a picture of its own', !looks.has(look), looks.get(look));
+  looks.set(look, button);
   if (button !== '') await writeFile(to + '/hold-' + button + '.png', live.png());
 }
 must('FX held renames the knobs', holds[14].dials[0][0] === 'TAIL' && holds[''].dials[0][0] === 'REVERB', [holds[14].dials[0], holds[''].dials[0]]);

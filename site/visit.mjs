@@ -61,6 +61,7 @@ await run("document.querySelector('.b[data-i=\"9\"]').click()");
 must('a click alone works a button', await until("document.querySelector('.b[data-i=\"9\"]').getAttribute('aria-label') === 'CHORD, lit'", 5000));
 await picture('phone-plays');
 must('the pad says in words that it plays', await run("document.querySelector('.p').getAttribute('aria-label') === 'Pad 1, plays' && getComputedStyle(document.querySelector('.p'), '::after').content === '\"plays\"'"));
+must('the large copy of the screen shows the same', await run("(() => { const [a, b] = ['#glass', '#large canvas'].map(s => document.querySelector(s).toDataURL()); return a === b; })()"));
 must('the screen is drawn', await run("(() => { const d = document.querySelector('#glass').getContext('2d').getImageData(0, 0, 240, 240).data; let lit = 0; for (let i = 0; i < d.length; i += 4) lit += d[i] + d[i + 1] + d[i + 2] > 60; return lit > 500; })()"));
 await size(1280, 800);
 await open('controls.html');
