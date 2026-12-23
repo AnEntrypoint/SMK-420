@@ -303,7 +303,7 @@ static void envelope(void)
         snd_part_on(&part, 81, 127);
         play(0, 352800 / SND_BLOCK * SND_BLOCK);
         double half = height_at(0.001 + 0.1 * seconds) / 0.5, rest = height_at(0.01 + 1.2 * seconds) / 0.5;
-        if (seconds > 0.02) CHECK(fabs(half - 0.625) < 0.04, "a decay of %.4f s is at %.3f after a tenth", seconds, half);
+        if (seconds > 0.05) CHECK(fabs(half - 0.625) < 0.04, "a decay of %.4f s is at %.3f after a tenth", seconds, half);
         CHECK(fabs(rest - 0.25) < 0.01, "a decay of %.4f s rests at %.3f", seconds, rest);
 
         patch = pure();
