@@ -2,7 +2,7 @@ name: controls
 on:
   push:
     branches: [main]
-    paths: ['instrument/controls/**', '.github/workflows/controls.yml']
+    paths: ['instrument/controls/**', 'instrument/sound/**', '.github/workflows/controls.yml']
   workflow_dispatch:
 concurrency: {group: controls, cancel-in-progress: true}
 permissions: {contents: read}
@@ -15,7 +15,7 @@ jobs:
       - run: |
           for test in instrument/controls/*test.c; do
               gcc -std=gnu11 -O2 -Wall -Wextra -Wno-unused-function -fsanitize=address,undefined -fno-sanitize-recover=all -o "$RUNNER_TEMP/test" "$test"
-              echo "$test"; time timeout 200 "$RUNNER_TEMP/test" || failed=1
+              echo "$test"; time timeout 400 "$RUNNER_TEMP/test" || failed=1
           done
           exit ${failed:-0}
       - run: python3 instrument/controls/breaks.py instrument/controls

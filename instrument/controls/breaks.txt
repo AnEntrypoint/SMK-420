@@ -15,3 +15,10 @@ out.h|beat_test.c|(o->linked && o->far_clocks) ?|0 ?
 route.h|beat_test.c|went_t w = r->went[key]; r->went|went_t w = route_key(r, key); r->went
 play.h|beat_test.c|d == 6u && playing >> 10|d == 6u && playing >> 11
 play.h|beat_test.c|if (a->sounding && (int32_t)(a->off_at - to) < 0)|if (0)
+instrument.h|instrument_test.c|    loop_starts_ko(i, pad);\n    return pad;|    return pad;
+instrument.h|instrument_test.c|p->origin = i->slowed_origin[pad];|p->origin = now;
+instrument.h|instrument_test.c|if (button == SEQ && !on) {|if (0) {
+instrument.h|instrument_test.c|arp_release(&i->arp[k->sound], k->note[n]);|(void)0;
+lights.h|instrument_test.c|PAD_MOST = 48,|PAD_MOST = 24,
+lines.h|map_test.c|e->reach < GESTURE|e->reach < 0
+instrument.h|instrument_test.c|    if (!same_place) value_changed(i, sound, job);|    (void)same_place;

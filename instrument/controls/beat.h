@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include <string.h>
 
-enum { BEAT_TICKS = 960, BAR_TICKS = 4 * BEAT_TICKS, BEAT_FRAMES_A_SECOND = 44100, BPM_LOWEST = 40000, BPM_HIGHEST = 240000, LATE_COUNT = 16, STEER_MOST = 20000, STEER_SECONDS = 2 };
+enum { BEAT_TICKS = 960, BAR_TICKS = 4 * BEAT_TICKS, BPM_LOWEST = 40000, BPM_HIGHEST = 240000, LATE_COUNT = 16, STEER_MOST = 20000, STEER_SECONDS = 2 };
 
 typedef struct {
     uint64_t at, step;
@@ -14,10 +14,12 @@ typedef struct {
     uint8_t lates, late_at, follows;
 } beat_t;
 
+static uint64_t beat_step(uint32_t bpm) { return ((uint64_t)bpm * 34u << 32) / 93750000u; }
+
 static void beat_speed(beat_t *b)
 {
     uint32_t bpm = b->follows ? b->far_bpm : b->bpm;
-    uint64_t step = ((uint64_t)bpm * BEAT_TICKS << 32) / (60000ull * BEAT_FRAMES_A_SECOND);
+    uint64_t step = beat_step(bpm);
     b->step = b->follows ? (uint64_t)((int64_t)step + (int64_t)step / 1000000 * b->steer) : step;
 }
 
@@ -39,7 +41,7 @@ static int32_t beat_apart(int32_t ticks)
 static uint32_t beat_run(beat_t *b, uint32_t frames)
 {
     b->at += b->step * frames;
-    if (b->follows) b->slewed += (int64_t)(b->step - ((uint64_t)b->far_bpm * BEAT_TICKS << 32) / (60000ull * BEAT_FRAMES_A_SECOND)) * frames;
+    if (b->follows) b->slewed += (int64_t)(b->step - beat_step(b->far_bpm)) * frames;
     return beat_now(b);
 }
 

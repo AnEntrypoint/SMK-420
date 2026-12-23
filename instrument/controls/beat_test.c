@@ -27,9 +27,9 @@ static void a_day_without_drift(void)
         beat_t b;
         beat_start(&b);
         beat_tempo(&b, speeds[i]);
-        uint64_t from = b.at, blocks = 24ull * 3600 * 44100 / 32;
+        uint64_t from = b.at, blocks = 24ull * 3600 * 750000 / 17 / 32;
         for (uint64_t k = 0; k < blocks; k += 1000) b.at += b.step * 32 * (blocks - k < 1000 ? blocks - k : 1000);
-        double ticks = (double)(b.at - from) / 4294967296.0, want = (double)blocks * 32 / 44100 * speeds[i] / 60000 * BEAT_TICKS;
+        double ticks = (double)(b.at - from) / 4294967296.0, want = (double)blocks * 32 * 17 / 750000 * speeds[i] / 60000 * BEAT_TICKS;
         EXPECT("under a millisecond a day", ticks - want < speeds[i] * 960 / 6e7 && want - ticks < speeds[i] * 960 / 6e7);
     }
 }
@@ -42,16 +42,16 @@ static void follows_a_radio(void)
     uint32_t next = 0, frames = 0, bpm = 127300;
     struct { uint32_t due, beat; } way[8];
     uint32_t w = 0, r = 0;
-    for (uint32_t block = 0; block < 44100u / 32 * 600; block++) {
+    for (uint32_t block = 0; block < 44118u / 32 * 600; block++) {
         frames += 32;
-        far += 32.0 / 44100 * bpm / 60000 * (1 + 30e-6);
+        far += 32.0 * 17 / 750000 * bpm / 60000 * (1 + 30e-6);
         if (frames >= next) {
             next += 22182;
             if (any(10)) { way[w % 8].due = frames + 200 + any(any(8) ? 400 : 1500); way[w++ % 8].beat = (uint32_t)(far * 1024) & 131071; }
         }
         beat_run(&b, 32);
         while (r != w && way[r % 8].due <= frames) beat_heard(&b, bpm, way[r++ % 8].beat, block < 2000);
-        if (block > 44100u / 32 * 20) {
+        if (block > 44118u / 32 * 20) {
             double away = (double)(b.at % ((uint64_t)BAR_TICKS << 32)) / 4294967296.0 / BEAT_TICKS - (far - 4 * (uint64_t)(far / 4));
             if (away > 2) away -= 4;
             if (away < -2) away += 4;

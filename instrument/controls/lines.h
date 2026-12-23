@@ -4,10 +4,10 @@
 #include <stdint.h>
 #include <string.h>
 
-enum { POINTS_A_BEAT = 16, POINTS_A_BAR = 64, LINE_BARS = 16, LINE_COUNT = 64, LINE_CHUNKS = 112, NO_CHUNK = 255, TOUCH_POINTS = POINTS_A_BEAT / 2, NEAR_START = 16384 / 20 };
+enum { POINTS_A_BEAT = 16, POINTS_A_BAR = 64, LINE_BARS = 16, LINE_COUNT = 64, LINE_CHUNKS = 112, NO_CHUNK = 255, TOUCH_POINTS = POINTS_A_BEAT / 2, NEAR_START = 16384 / 20, GESTURE = 16384 * 8 / 100 };
 
 typedef struct { uint64_t recorded; uint8_t value[POINTS_A_BAR]; } chunk_t;
-typedef struct { uint8_t key, touched, plain, bars, chunk[LINE_BARS]; uint16_t moved, still; int32_t live, last, first; } line_t;
+typedef struct { uint8_t key, touched, bars, chunk[LINE_BARS]; uint16_t moved, still; int32_t live, last, first, reach; } line_t;
 typedef struct { line_t line[LINE_COUNT]; chunk_t chunk[LINE_CHUNKS]; uint8_t taken[LINE_CHUNKS]; uint8_t used; } lines_t;
 
 static void lines_start(lines_t *l) { memset(l, 0, sizeof *l); }
@@ -45,9 +45,10 @@ static int lines_touch(lines_t *l, uint32_t key, int32_t value, uint32_t bars)
         e->bars = (uint8_t)(bars ? bars : 1u);
         e->moved = 0;
         e->first = value;
-        e->plain = 1;
+        e->reach = 0;
     }
-    if (value - e->first > NEAR_START || value - e->first < -NEAR_START) e->plain = 0;
+    int32_t away = value < e->first ? e->first - value : value - e->first;
+    if (away > e->reach) e->reach = away;
     e->touched = 1;
     e->still = 0;
     e->live = e->last = value;
@@ -58,7 +59,7 @@ static void line_ends(lines_t *l, line_t *e)
 {
     int32_t away = e->last - e->first;
     e->touched = 0;
-    if (e->moved - e->still < POINTS_A_BAR && (away > NEAR_START || away < -NEAR_START || e->plain)) lines_free(l, e->key);
+    if (e->moved - e->still < POINTS_A_BAR && (away > NEAR_START || away < -NEAR_START || e->reach < GESTURE)) lines_free(l, e->key);
 }
 
 static void lines_let_go(lines_t *l, uint32_t key)
