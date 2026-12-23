@@ -106,7 +106,12 @@ impl<'a> Player<'a> {
     fn text(&mut self, at: u32, most: u32) -> String {
         (0..most).map(|i| self.k.m.soc.read8(at + i)).take_while(|b| *b != 0).map(|b| b as char).collect::<String>().trim().to_string()
     }
-    fn screen(&mut self) -> String { let at = self.known.shown; (0..LINES).map(|i| self.text(at + i * LINE, LINE)).collect::<Vec<_>>().join("\n") }
+    fn screen(&mut self) -> String {
+        let at = self.known.shown;
+        let modes = at + LINES * LINE + 12 * DIAL + 12 * 12;
+        let lines: Vec<String> = (0..LINES).map(|i| self.text(at + i * LINE, LINE)).chain((0..4).map(|i| self.text(modes + i * 12, 12))).collect();
+        lines.join("\n")
+    }
     fn dial_at(&self, i: usize) -> u32 { self.known.shown + LINES * LINE + i as u32 * DIAL }
     fn dial_name(&mut self, i: usize) -> String { let at = self.dial_at(i); self.text(at, 12) }
     fn dial_text(&mut self, i: usize) -> String { let at = self.dial_at(i) + 12; self.text(at, 12) }

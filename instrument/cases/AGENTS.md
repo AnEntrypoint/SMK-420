@@ -36,7 +36,7 @@ One structure, `shown`, filled from what is drawn and nothing else, kept in RAM 
 struct { char line[6][32]; struct { char name[12], text[12]; int16_t tenths; } dial[12]; char choice[12][12]; } shown;
 ```
 
-The lines of text; K1 to K8 and F1 to F4 as drawn, value in tenths of the table's unit; the twelve names of the low keys. 648 bytes.
+The lines of text; K1 to K8 and F1 to F4 as drawn, value in tenths of the table's unit; the twelve names of the low keys; while GLOBE is held four modes of 12 letters: gate, loop lengths, IN 1, IN 2. 696 bytes. `screen has` reads the lines and the modes.
 The jack is read from the ring `smo` of `firmware/src/smk_midi_out.h` (ring, w, r, wait, lost), because the emulator has no wire there: the
 runner takes the bytes and moves r itself, so the last step, UART to jack, is not tested.
 
