@@ -45,6 +45,7 @@ def played(score, first=0, last=64, name=None, **options):
 
 def in_tune(track, name):
     t = Take(f'tuning-{name}', SCALE_BPM)
+    t.wide = name in ('stab', 'pad')
     t.midi((0xB0 | track, CONTROL['filter'], 64))
     t.start()
     t.scale = [(i, 0.8, note, 100) for i, note in enumerate(SCALE)]

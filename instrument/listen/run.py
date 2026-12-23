@@ -44,7 +44,7 @@ for take, (code, text) in zip(takes, results):
     path = out / 'work' / take.name / f'{take.name}.wav'
     faults = [f'player ended with {code}'] * (code != 0)
     if path.exists():
-        found = check.examine(path, take.bpm, getattr(take, 'starts', ()), getattr(take, 'scale', ()))
+        found = check.examine(path, take.bpm, getattr(take, 'starts', ()), getattr(take, 'scale', ()), wide=getattr(take, 'wide', False))
         faults += check.faults(found)
         found['lufs'] = loudness(path)
         sound = sf.read(path, always_2d=True)[0]

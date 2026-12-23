@@ -5,7 +5,7 @@ import sys
 import numpy as np
 import soundfile as sf
 
-LIMITS = {'peak_dbfs': -0.3, 'flat_runs': 0, 'offset': 0.003, 'clicks': 0, 'cents': 6.0, 'tail_dbfs': -60.0}
+LIMITS = {'peak_dbfs': -0.3, 'flat_runs': 0, 'offset': 0.003, 'clicks': 0, 'cents': 6.0, 'cents of a wide sound': 15.0, 'cents of a wide sound on average': 4.0, 'tail_dbfs': -60.0}
 RATE = 44100
 
 
@@ -75,14 +75,14 @@ def tuning(sound, notes, bpm, shift=0):
     return result
 
 
-def examine(path, bpm=120, starts=(), notes=(), shift=0):
+def examine(path, bpm=120, starts=(), notes=(), shift=0, wide=False):
     sound, rate = sf.read(path, always_2d=True)
     assert rate == RATE, rate
     found = {'peak_dbfs': db(np.abs(sound).max(initial=0)), 'rms_dbfs': db(np.sqrt((sound ** 2).mean())), 'flat_runs': flat_runs(sound),
              'offset': round(float(np.abs(sound.mean(0)).max()), 5), 'clicks': clicks(sound, [s * 60 / bpm for s in starts]),
              'tail_dbfs': db(np.abs(sound[-RATE // 4:]).max(initial=0))}
     if notes:
-        found['cents'] = tuning(sound, notes, bpm, shift)
+        found['cents'], found['wide'] = tuning(sound, notes, bpm, shift), wide
     return found
 
 
@@ -98,8 +98,11 @@ def faults(found):
     for note, cents in found.get('cents', {}).items():
         if cents is None:
             wrong.append(f'note {note} silent')
-        elif abs(cents) > LIMITS['cents']:
+        elif abs(cents) > (LIMITS['cents of a wide sound'] if found.get('wide') else LIMITS['cents']):
             wrong.append(f'note {note} {cents:+} cents')
+    heard = [cents for cents in found.get('cents', {}).values() if cents is not None]
+    if found.get('wide') and heard and abs(np.mean(heard)) > LIMITS['cents of a wide sound on average']:
+        wrong.append(f'{np.mean(heard):+.1f} cents on average')
     return wrong
 
 
