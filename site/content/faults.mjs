@@ -33,6 +33,8 @@ export const PLAIN = {
   A32: 'With no pedal plugged in, notes might stay held by themselves; a pedal held at switch-on works the wrong way round.',
   A33: 'Some high notes of STAB and PAD bring false tones with them.',
   A34: 'The noise of ride, open hat and clap repeats. With a long decay this may be heard as a flutter.',
+  A35: 'A USB cable to a computer that reads no MIDI stops the Bluetooth link to an MC-420 after a while.',
+  A36: 'If the power goes at a bad moment while a new pairing is stored, the keyboard has to be paired again.',
 };
 export function stateOf(text) {
   if (/^closed|^clock closed/.test(text)) return 'closed';

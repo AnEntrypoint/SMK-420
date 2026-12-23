@@ -97,7 +97,7 @@ ${facts.kits.map((kit, n) => `<tr><th scope="row">${kit}</th>${facts.sounds.map(
 </tbody></table></div>
 <p class="text">Notes at once: BASS ${facts.notesOf[0]}, LEAD ${facts.notesOf[1]}, STAB ${facts.notesOf[2]}, PAD ${facts.notesOf[3]}. Hold PATCH and turn K2 to choose; K1 takes a sound from another family, K8 the kit.</p>
 <h2 id="recordings">Recordings</h2>
-<p class="text">Played by the whole firmware in an emulator. The version stands beside each. The notes came over USB from a computer; they are not loops made on the keyboard. The sound is still being worked on, and nobody has judged these by ear yet. Two faults of the sound are known and open: false tones in high stabs and pads, and long cymbals that repeat (<a href="state.html#faults">A33, A34</a>). They need a connection.</p>
+<p class="text">Played by the whole firmware in an emulator. The version stands beside each. The notes came over USB from a computer; they are not loops made on the keyboard. The sound is still being worked on, and nobody has judged these by ear yet. Two faults of the sound are known: false tones in high stabs and pads, and long cymbals that repeat (<a href="state.html#faults">A33, A34</a>). They need a connection.</p>
 <ul class="pieces">${c.tapes.pieces.map(t => `<li><div><b>${t.title}</b><span>${t.bpm} BPM, ${t.length.toLowerCase()}, version <a href="${repo}/commit/${t.build}">${t.build}</a></span></div><audio controls preload="none" src="${t.file}.mp3" aria-label="${t.title}"></audio></li>`).join('')}</ul>
 <h2 id="drums">Twelve drums on the lowest keys</h2>
 <p class="text">From low C: ${facts.drums.map(d => d.toLowerCase()).join(', ')}.</p>
@@ -130,9 +130,9 @@ body: `<h1>Connections</h1>
 <tr id="jack"><th scope="row">MIDI OUT, 3.5 mm</th><td>Clock from switch-on. Start with the first loop, stop with SEQ PLAY. Notes for a KO on channel 1 while &gt; is lit.</td><td>Notes of the inner sounds are not sent.</td></tr>
 <tr id="usb-audio"><th scope="row">USB-C, audio</th><td>Stereo to and from the computer, 44,100 Hz, 16 or 24 bit, without a driver.</td><td>The sound from the computer cannot be recorded into a loop.</td></tr>
 <tr id="usb-midi"><th scope="row">USB-C, MIDI</th><td>The same clock, start, stop and KO notes as the jack.</td><td>It takes no notes from the computer to play.</td></tr>
-<tr id="bluetooth"><th scope="row">Bluetooth</th><td>The same MIDI, as a Bluetooth MIDI device.</td><td>Never tried with a real keyboard. No sound over Bluetooth.</td></tr>
+<tr id="bluetooth"><th scope="row">Bluetooth</th><td>The same MIDI, as a Bluetooth MIDI device named SMK-420.</td><td>Never tried with a real keyboard. No sound over Bluetooth.</td></tr>
 <tr id="audio"><th scope="row">AUDIO, 3.5 mm</th><td>The whole sound in stereo. Level: hold GLOBE and move FADER4.</td><td></td></tr>
-<tr id="pedal"><th scope="row">SUSTAIN</th><td>Holds the notes of the sound in hand, not the drums.</td><td>Never tried with a real pedal. Fault <a href="state.html#faults">A32</a> is open.</td></tr></tbody></table>
+<tr id="pedal"><th scope="row">SUSTAIN</th><td>Holds the notes of the sound in hand, not the drums.</td><td>Never tried with a real pedal. See fault <a href="state.html#faults">A32</a>.</td></tr></tbody></table>
 <div class="text"><h2 id="name">The name on your computer</h2><p>The keyboard still shows up as "Melodee", the firmware its platform comes from. Bluetooth adds four characters. This will change.</p>
 <h2 id="clock">Clock</h2><p>Tempo ${facts.bpmLowest} to ${facts.bpmHighest} BPM. Tap GLOBE four times, or hold GLOBE and turn K3 in steps of 0.1. If no tempo was set, the first loop sets it.</p>
 <h2 id="ko-notes">Notes to a KO</h2><p>The 12 lowest keys send notes 36 to 47 on channel 1. With FADER BANK dark, all 37 keys send notes 36 to 72, and the pitch wheel is sent too. Hold &lt; and press SEQ PLAY for all notes off.</p></div>` },

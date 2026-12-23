@@ -44,7 +44,7 @@ export const JOB_SAYS = {
   SUSTAIN: 'Level while the key is down.',
   RELEASE: 'Time until it is silent after the key is let go.',
   TAIL: 'Length of the reverb.',
-  FEEDBACK: 'How long the echoes go on. Above 100 only while FX is held.',
+  FEEDBACK: 'How long the echoes go on. Above 100 only while FX is held; when you let go it falls to 95.',
   MOD_RATE: 'Speed of phaser, flanger and warble.',
   TONE: 'Reverb and delay darker or brighter.',
   PHASER: 'Back: phaser. Forward: flanger. On the sound in hand.',
