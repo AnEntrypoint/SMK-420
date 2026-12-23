@@ -6,8 +6,6 @@ CONTROL = {'reverb': 91, 'delay': 93, 'filter': 74, 'resonance': 71, 'drive': 75
 BY_NUMBER = {rig_score.KNOB[name]: number for name, number in CONTROL.items()}
 SCALE = (36, 41, 48, 55, 60, 67, 72)
 SCALE_BPM = 60
-CALLED_BY_A_KEY = 5
-FAR_TURN = 80
 KEYS, DRUMS = 1, 3
 LOUD = {KEYS: 14000, DRUMS: 10800}
 
@@ -22,17 +20,8 @@ def set_up(t, score):
         t.put(t.cursor + round(i * 60e6 / score.bpm) + 60000, 'button', 10, 0)
     t.wait(6 * 60000 / score.bpm + 1600)
     t.down('PATCH', 450)
-    t.key(48 + min(score.style, rig_score.STYLES['SND_DUB'] if score.style >= CALLED_BY_A_KEY else score.style), hold_ms=120)
+    t.key(48 + score.style, hold_ms=120)
     t.up('PATCH')
-    if score.style >= CALLED_BY_A_KEY:
-        for sound in range(4):
-            t.down('PATCH', 450)
-            t.knob(2, FAR_TURN)
-            if sound == 0:
-                t.knob(8, FAR_TURN)
-            t.picture(f'sound-{sound}')
-            t.up('PATCH')
-            t.press('PATCH')
     for fader, value in LOUD.items():
         t.fader(fader, 1023)
         t.wait(150)
