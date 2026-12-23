@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 lanmower */
 #include "check.h"
+#include "colour.h"
 #include "drive.h"
 #include "duck.h"
 #include "filter.h"
@@ -10,24 +11,32 @@ static float in[LONGEST], other[LONGEST];
 static int16_t room[SND_REVERB_WORDS + 8];
 static snd_filter_t filter;
 static snd_drive_t drive;
+static snd_colour_t colour;
 static snd_limiter_t limiter;
 static snd_duck_t duck;
 static snd_reverb_t reverb;
 static snd_send_t send;
 static int which;
 
-enum { FILTER, FILTER_RINGING, DRIVE_WARM, DRIVE_BASS, DRIVE_DRUMS, STAGES };
-static const char *const STAGE[STAGES] = {"filter", "filter ringing", "drive warm", "drive bass", "drive drums"};
+enum { FILTER, FILTER_RINGING, DRIVE_WARM, DRIVE_BASS, DRIVE_DRUMS, COLOUR, CRUSH, STAGES };
+static const char *const STAGE[STAGES] = {"filter", "filter ringing", "drive warm", "drive bass", "drive drums", "phaser and flanger", "crush"};
 
 static void begin(int stage)
 {
     which = stage;
     snd_filter_start(&filter, 60.0f, 6000.0f);
     if (stage == FILTER_RINGING) { snd_filter_resonance(&filter, 14000); filter.resonance = filter.target_resonance; }
+    snd_colour_start(&colour);
     snd_drive_start(&drive, stage == DRIVE_BASS ? 120.0f : 0.0f, stage == DRIVE_DRUMS);
 }
 
-static void turn(int32_t value) { if (which <= FILTER_RINGING) snd_filter_set(&filter, value); else snd_drive_set(&drive, value); }
+static void turn(int32_t value)
+{
+    if (which <= FILTER_RINGING) snd_filter_set(&filter, value);
+    else if (which == COLOUR) snd_colour_set(&colour, value);
+    else if (which == CRUSH) snd_colour_crush(&colour, value);
+    else snd_drive_set(&drive, value);
+}
 
 static void run(uint32_t from, uint32_t frames)
 {
@@ -35,6 +44,8 @@ static void run(uint32_t from, uint32_t frames)
         memcpy(heard_left + at, in + at, SND_BLOCK * 4);
         memcpy(heard_right + at, in + at, SND_BLOCK * 4);
         if (which <= FILTER_RINGING) snd_filter_block(&filter, heard_left + at, heard_right + at, SND_BLOCK);
+        else if (which == COLOUR) snd_colour_block(&colour, heard_left + at, heard_right + at, 0.25f, SND_BLOCK);
+        else if (which == CRUSH) snd_crush_block(&colour, heard_left + at, heard_right + at, SND_BLOCK);
         else snd_drive_block(&drive, heard_left + at, heard_right + at, SND_BLOCK);
     }
 }
@@ -59,7 +70,7 @@ static void stages(void)
         CHECK(peak_of(heard_left, 40960) == 0.0, "%s sounds without input", STAGE[stage]);
         tone(130.0f, 0.4f);
         begin(stage);
-        turn(stage <= FILTER_RINGING ? SND_MIDDLE : 0);
+        turn(stage <= FILTER_RINGING || stage == COLOUR ? SND_MIDDLE : 0);
         run(0, 8192);
         CHECK(!memcmp(heard_left, in, 32768), "%s is not clean at rest", STAGE[stage]);
         double settled = 0, loudest = 0;
@@ -79,7 +90,7 @@ static void stages(void)
         }
         double moving = jolt_of(heard_left, 409600), peak = peak_of(heard_left, 409600);
         printf("%s: jolt %.4f moving, %.4f settled, peak %.2f of %.2f\n", STAGE[stage], moving, settled, peak, loudest);
-        CHECK(moving < 3.0 * settled + (stage == FILTER ? 0.03 : stage == FILTER_RINGING ? 0.25 : 0.02), "%s clicks: %.4f against %.4f", STAGE[stage], moving, settled);
+        if (stage != CRUSH) CHECK(moving < 3.0 * settled + (stage == FILTER ? 0.03 : stage == FILTER_RINGING ? 0.25 : 0.02), "%s clicks: %.4f against %.4f", STAGE[stage], moving, settled);
         CHECK(peak < 2.0 * loudest + 0.3, "%s jumps to %.2f", STAGE[stage], peak);
         for (uint32_t i = 0; i < LONGEST; i++) in[i] = 6.0f * snd_noise(&seed);
         for (uint32_t i = 0; i < 2000; i++) {
@@ -260,7 +271,10 @@ int main(int count, char **given)
         #define FROM memcpy(heard_left, in, 128); memcpy(heard_right, other, 128)
         begin(FILTER); turn(4096);
         COST("one-knob filter, stereo", FROM; snd_filter_block(&filter, heard_left, heard_right, SND_BLOCK));
-        for (int stage = DRIVE_WARM; stage < STAGES; stage++) { begin(stage); turn(14000); COST(STAGE[stage], FROM; snd_drive_block(&drive, heard_left, heard_right, SND_BLOCK)); }
+        for (int stage = DRIVE_WARM; stage <= DRIVE_DRUMS; stage++) { begin(stage); turn(14000); COST(STAGE[stage], FROM; snd_drive_block(&drive, heard_left, heard_right, SND_BLOCK)); }
+        for (int32_t side = 0; side < 2; side++) { begin(COLOUR); turn(side ? 14000 : 2000); COST(side ? "flanger" : "phaser", FROM; snd_colour_block(&colour, heard_left, heard_right, 0.25f, SND_BLOCK)); }
+        begin(CRUSH); turn(9000);
+        COST("crush", FROM; snd_crush_block(&colour, heard_left, heard_right, SND_BLOCK));
         snd_limiter_start(&limiter);
         COST("limiter", FROM; snd_limiter_block(&limiter, heard_left, heard_right, SND_BLOCK));
         snd_duck_start(&duck); snd_duck_set(&duck, SND_TOP);

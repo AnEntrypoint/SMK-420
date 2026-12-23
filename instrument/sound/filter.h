@@ -80,7 +80,7 @@ static void snd_filter_block(snd_filter_t *f, float *left, float *right, uint32_
     for (uint32_t i = 0; i < 4; i++) { l[i] = snd_quiet(l[i]); q[i] = snd_quiet(q[i]); }
 }
 
-typedef struct { float target, heard, low[2][2], cut; } snd_send_t;
+typedef struct { float target, heard, low[2][2], cut; uint8_t thrown; } snd_send_t;
 
 static void snd_send_start(snd_send_t *s, float cut_hertz)
 {
@@ -90,7 +90,7 @@ static void snd_send_set(snd_send_t *s, int32_t value) { s->target = snd_part_of
 
 static void snd_send_block(snd_send_t *s, const float *left, const float *right, float *to_left, float *to_right, uint32_t n)
 {
-    float now = snd_near(s->heard, s->target, 0.0045f * (float)n), gain = s->heard, up = (now - gain) / (float)n;
+    float now = snd_near(s->heard, s->thrown ? 1.0f : s->target, 0.0045f * (float)n), gain = s->heard, up = (now - gain) / (float)n;
     s->heard = now;
     if (gain <= 0.0f && now <= 0.0f && s->cut <= 0.0f) return;
     for (uint32_t i = 0; i < n; i++) {

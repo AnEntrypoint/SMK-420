@@ -12,7 +12,7 @@ typedef struct {
     int16_t *memory;
     uint16_t at[SND_LINES], spread_at[SND_SPREADERS];
     float tail, tone_target, tone, feed[SND_LINES], damp[SND_LINES], low[SND_LINES], input, input_heard;
-    float size, size_was, across, freeze, thinned[2], from[2], to[2], open, sway, spread, feed_up[SND_LINES];
+    float size, size_was, across, thinned[2], from[2], to[2], open, sway, spread, longer, filled, feed_up[SND_LINES];
     uint32_t drift;
     uint8_t half, frozen, room;
 } snd_reverb_t;
@@ -99,21 +99,24 @@ static void snd_reverb_block(snd_reverb_t *r, const float *send_left, const floa
 {
     float share = 0.0045f * (float)n;
     if (!r->frozen) snd_reverb_choose_room(r);
-    r->freeze = snd_near(r->freeze, r->frozen ? 1.0f : 0.0f, share);
-    if (r->frozen && r->freeze > 0.999f) r->freeze = 1.0f;
+    float tail = r->tail > r->longer ? r->tail : r->longer;
     r->tone = snd_near(r->tone, r->tone_target, share);
     float open_hertz = snd_clamp(5500.0f * snd_pow2(2.2f * r->tone), 500.0f, 20000.0f), least = 1.0f;
     float damp = 1.0f - snd_pow2(-9.0647f * snd_clamp(open_hertz / 22050.0f, 0.0f, 1.0f));
     for (uint32_t i = 0; i < SND_LINES; i++) {
-        float gain = snd_pow2(-9.96578f * (float)SND_LINE[i] * r->size / (r->tail * 22050.0f));
+        float gain = snd_pow2(-9.96578f * (float)SND_LINE[i] * r->size / (tail * 22050.0f));
         if (gain < least) least = gain;
         float goal = r->frozen ? 1.0f : gain;
         if (snd_abs(goal - r->feed[i]) < 1e-4f) { r->feed[i] = goal; r->feed_up[i] = 0.0f; }
         else r->feed_up[i] = (goal - r->feed[i]) * share * 2.0f / (float)n;
         r->damp[i] = damp;
     }
-    r->input = snd_near(r->input, 0.55f * snd_root(1.0f - least * least) * (1.0f - r->freeze), share);
-    r->spread = snd_near(r->spread, r->tail < 1.35f ? 0.35f + 0.2f * r->tail : 0.62f, share);
+    float power = 0.0f;
+    for (uint32_t i = 0; i < SND_LINES; i++) power += r->low[i] * r->low[i];
+    r->filled += 0.02f * (power - r->filled);
+    float room = snd_clamp(1.0f - 12.0f * r->filled, 0.0f, 1.0f);
+    r->input = snd_near(r->input, r->frozen ? 0.16f * room : 0.55f * snd_root(1.0f - least * least), share);
+    r->spread = snd_near(r->spread, tail < 1.35f ? 0.35f + 0.2f * tail : 0.62f, share);
     float up = (r->input - r->input_heard) / (float)n;
     for (uint32_t i = 0; i < n; i++) {
         r->input_heard += up;

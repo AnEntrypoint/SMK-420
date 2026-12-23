@@ -33,7 +33,9 @@ typedef struct {
     const snd_drum_t *kit;
     snd_drum_voice_t voice[SND_DRUMS];
     snd_rumble_t rumble;
+    float fall;
     uint32_t seed;
+    uint16_t thrown[2];
 } snd_drums_t;
 
 static void snd_drum_set(snd_drums_t *d, uint32_t drum, uint32_t control, int32_t value)
@@ -85,11 +87,14 @@ static void snd_drum_block(snd_drums_t *d, uint32_t drum, float *out, uint32_t n
     static const float metal_note[6] = {0.0f, 6.82f, 10.18f, 16.18f, 16.75f, 23.55f};
     snd_drum_voice_t *v = &d->voice[drum];
     const snd_drum_t *k = &d->kit[drum];
-    for (uint32_t c = 0; c < SND_DRUM_CONTROLS; c++) v->heard[c] = snd_near(v->heard[c], v->target[c], 0.0045f * (float)n);
+    for (uint32_t c = 0; c < SND_DRUM_CONTROLS; c++) {
+        float goal = c >= SND_DRUM_REVERB && d->thrown[c - SND_DRUM_REVERB] >> drum & 1u ? 1.0f : v->target[c];
+        v->heard[c] = snd_near(v->heard[c], goal, 0.0045f * (float)n);
+    }
     for (uint32_t i = 0; i < n; i++) out[i] = 0.0f;
     if (!v->sounds) return;
     float shape = v->heard[SND_DRUM_SHAPE], hard = shape > 0.0f ? shape : 0.0f, soft = shape < 0.0f ? -shape : 0.0f;
-    float ring = v->heard[SND_DRUM_RING], tune = v->heard[SND_DRUM_TUNE], longer = snd_pow2(v->heard[SND_DRUM_DECAY]);
+    float ring = v->heard[SND_DRUM_RING], tune = v->heard[SND_DRUM_TUNE] + d->fall, longer = snd_pow2(v->heard[SND_DRUM_DECAY]);
     float base = snd_note_turns(k->note + tune), drop = k->drop * (1.0f - 0.6f * soft), snap = k->snap * (1.0f + hard) * (1.0f - soft);
     float decay = v->choke > 0.5f ? k->decay * longer : 0.02f, air_decay = v->choke > 0.5f ? k->air_decay * longer : 0.02f;
     float fall = snd_fall(decay, 1), air_fall = snd_fall(air_decay, 1), burst_fall = snd_fall(0.03f, 1);

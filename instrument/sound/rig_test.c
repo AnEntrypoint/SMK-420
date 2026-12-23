@@ -93,7 +93,9 @@ static void extremes(void)
                 snd_rig_set(&rig, (seed >> 6 & 7u) % SND_TRACKS, (seed >> 9 & 31u) % SND_TRACK_CONTROLS, value);
             }
             snd_noise(&seed);
-            if (!(step & 3u)) snd_rig_shared(&rig, (seed >> 9 & 15u) % SND_SHARED_CONTROLS, (int32_t)(seed >> 18));
+            if (!(step & 1u)) snd_rig_shared(&rig, (seed >> 9 & 31u) % SND_SHARED_CONTROLS, seed >> 31 ? (int32_t)(seed >> 18 & 15u) : (int32_t)(seed >> 18));
+            if (seed >> 27 == 6 || seed >> 27 == 7) snd_rig_throw(&rig, seed >> 9 & 3u, seed >> 12 & 3u, seed >> 27 == 6);
+            if (seed >> 27 == 8) { snd_part_moves(&rig.part[seed >> 9 & 3u], (seed >> 12 & 7u) % SND_MOVED); snd_part_wave(&rig.part[seed >> 9 & 3u], seed >> 15 & 7u); }
             if (seed >> 27 == 3) snd_rig_tempo(&rig, 0.2f + (float)(seed >> 10 & 255u) * 0.005f);
             if (seed >> 27 == 4) snd_rig_sound(&rig, seed >> 9 & 3u, (seed >> 12 & 7u) % SND_STYLES);
             if (seed >> 27 == 5) snd_rig_kit(&rig, (seed >> 12 & 7u) % SND_KITS);
@@ -123,6 +125,113 @@ static void sound_change(void)
     printf("rig sound change: jolt %.4f, settled %.4f\n", moving, settled);
 }
 
+static double level_of(uint32_t from, uint32_t frames) { return rms_of(heard_left + from, frames) + rms_of(heard_right + from, frames); }
+
+static void chord(void)
+{
+    begin();
+    snd_rig_sound(&rig, SND_PAD, SND_TECHNO);
+    rig.part[SND_PAD].patch.attack = 0.001f;
+    for (uint32_t k = 0; k < 3; k++) snd_part_on(&rig.part[SND_PAD], 45 + 5 * k, 110);
+}
+
+static void punches(void)
+{
+    chord();
+    run(0, 88192);
+    double plain = level_of(66144, 22048), settled = jolt_of(heard_left + 44096, 44096);
+    static const struct { const char *name; uint32_t control; int32_t value; double low, high; } CASE[] = {
+        {"cloud", SND_SHARED_CLOUD, SND_TOP, 1.05, 4.0}, {"shimmer without a send", SND_SHARED_SHIMMER, SND_TOP, 0.98, 1.02},
+        {"noise", SND_SHARED_NOISE, SND_TOP, 1.05, 4.0}, {"gate", SND_SHARED_GATE_PUMP, 0, 0.5, 0.85}, {"pump", SND_SHARED_GATE_PUMP, SND_TOP, 0.3, 0.8},
+        {"low cut", SND_SHARED_LOW_CUT, 1, 0.1, 0.95}, {"sweep up", SND_SHARED_SWEEP, 1, 0.0, 0.5}, {"gate in sixteenths", SND_SHARED_CHOP, 1, 0.5, 0.85},
+        {"tape stop", SND_SHARED_TAPE_STOP, 1, 0.0, 0.0001}};
+    for (uint32_t i = 0; i < sizeof CASE / sizeof *CASE; i++) {
+        chord();
+        run(0, 44096);
+        snd_rig_shared(&rig, CASE[i].control, CASE[i].value);
+        run(44096, 132288);
+        double share = level_of(132288, 44096) / plain, moving = jolt_of(heard_left + 22048, 150000);
+        printf("rig %s: level %.3f of the plain chord, jolt %.4f of %.4f\n", CASE[i].name, share, moving, settled);
+        CHECK(share >= CASE[i].low && share <= CASE[i].high, "%s is at %.3f", CASE[i].name, share);
+        if (CASE[i].control != SND_SHARED_NOISE) CHECK(moving < 5.0 * settled + 0.02, "%s clicks: %.4f", CASE[i].name, moving);
+        snd_rig_shared(&rig, CASE[i].control, CASE[i].control == SND_SHARED_GATE_PUMP ? SND_MIDDLE : 0);
+        run(0, 88192);
+        CHECK(level_of(66144, 22048) > 0.7 * plain, "%s does not come back: %.3f", CASE[i].name, level_of(66144, 22048) / plain);
+    }
+}
+
+static void throws(void)
+{
+    static const char *const name[SND_THROWS] = {"throw to reverb", "throw to delay", "freeze"};
+    for (uint32_t what = 0; what < SND_THROWS; what++) for (uint32_t hand = 0; hand < SND_KINDS; hand++) {
+        begin();
+        snd_rig_throw(&rig, what, hand, 1);
+        run(0, 4096);
+        snd_part_on(&rig.part[hand], hand == SND_BASS ? 45 : 57, 120);
+        run(4096, 11008);
+        snd_part_all_off(&rig.part[hand]);
+        rig.part[hand].patch.release = 0.05f;
+        rig.part[hand].patch.sustain = 0.0f;
+        rig.part[hand].patch.decay = 0.05f;
+        run(15104, 4096);
+        if (what != SND_THROW_FREEZE) snd_rig_throw(&rig, what, hand, 0);
+        run(19200, 88192);
+        double early = level_of(28000, 22048), late = level_of(85000, 22048);
+        printf("rig %s, kind %u: %.4f then %.4f\n", name[what], hand, early, late);
+        if (hand == SND_BASS && what != SND_THROW_FREEZE) CHECK(early < 1e-3, "%s takes the bass: %.4f", name[what], early);
+        else CHECK(early > 2e-3, "%s, kind %u, leaves nothing: %.5f", name[what], hand, early);
+        if (what == SND_THROW_FREEZE) CHECK(late > 0.7 * early && late < 1.5 * early, "freeze, kind %u, moves from %.4f to %.4f", hand, early, late);
+    }
+}
+
+static void shimmer(void)
+{
+    chord();
+    snd_rig_set(&rig, SND_PAD, SND_TRACK_REVERB, SND_TOP);
+    snd_rig_shared(&rig, SND_SHARED_SHIMMER, SND_TOP);
+    snd_rig_shared(&rig, SND_SHARED_CLOUD, SND_TOP);
+    snd_rig_shared(&rig, SND_SHARED_TAIL, SND_TOP);
+    run(0, 528000);
+    double loud = level_of(400000, 88000);
+    snd_part_all_off(&rig.part[SND_PAD]);
+    run(0, 528000);
+    double after = level_of(480000, 44000);
+    printf("rig shimmer at full with the longest tail: %.3f, 12 s after the notes %.4f\n", loud, after);
+    CHECK(after < 0.6 * loud, "shimmer keeps itself up: %.4f of %.4f", after, loud);
+}
+
+static void sources(void)
+{
+    begin();
+    snd_part_t *p = &rig.part[SND_PAD];
+    snd_part_on_from(p, 57, 100, SND_LIVE);
+    snd_part_on_from(p, 57, 100, SND_LOOPS);
+    snd_part_off_from(p, 57, SND_LIVE);
+    uint32_t held = 0;
+    for (uint32_t i = 0; i < p->count; i++) held += p->voices[i].gate;
+    CHECK(held == 1, "a live note off ends the loop's note: %u held", held);
+    snd_part_level(p, SND_LOOPS, 0.0f);
+    run(0, 220512);
+    CHECK(level_of(200000, 20000) < 1e-3, "the loops' level does not silence the loops: %.4f", level_of(200000, 20000));
+}
+
+static void motions(void)
+{
+    static const char *const names[SND_MOVED] = {"filter", "shape", "pitch", "level", "pan", "bite", "width"};
+    for (uint32_t what = 0; what < SND_MOVED; what++) for (uint32_t wave = 0; wave < SND_WAVES; wave++) {
+        chord();
+        run(0, 8192);
+        snd_part_moves(&rig.part[SND_PAD], what);
+        snd_part_wave(&rig.part[SND_PAD], wave);
+        snd_part_speed(&rig.part[SND_PAD], 4.0f);
+        snd_part_set(&rig.part[SND_PAD], SND_MOTION, SND_TOP);
+        run(8192, 88192);
+        double peak = peak_of(heard_left, 96384), jolt = jolt_of(heard_left + 8192, 88192);
+        CHECK(peak < 0.9 && level_of(50000, 40000) > 0.01, "motion of %s, wave %u: peak %.3f, level %.4f", names[what], wave, peak, level_of(50000, 40000));
+        CHECK(jolt < 0.06, "motion of %s, wave %u, clicks: %.4f", names[what], wave, jolt);
+    }
+}
+
 static void cost(void)
 {
     static const char *const names[SND_TRACKS] = {"track bass, 2 notes", "track lead, 2 notes", "track stab, 4 notes", "track pad, 5 notes", "track drums, 12"};
@@ -149,6 +258,11 @@ int main(int count, char **given)
     silence();
     for (uint32_t i = 0; i < SND_STYLES; i++) demo(&DEMO[i], count > 1 ? given[1] : 0);
     sound_change();
+    punches();
+    throws();
+    shimmer();
+    sources();
+    motions();
     extremes();
     return finish("rig");
 }

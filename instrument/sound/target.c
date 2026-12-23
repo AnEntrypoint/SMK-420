@@ -11,4 +11,6 @@ void sound_on(snd_rig_t *r, uint32_t kind, uint32_t note, uint32_t velocity) { s
 void sound_off(snd_rig_t *r, uint32_t kind, uint32_t note) { snd_part_off(&r->part[kind], note); }
 void sound_hit(snd_rig_t *r, uint32_t drum, uint32_t velocity) { snd_rig_hit(r, drum, velocity); }
 void sound_choose(snd_rig_t *r, uint32_t kind, uint32_t style) { snd_rig_sound(r, kind, style); snd_rig_kit(r, style); }
+void sound_throw(snd_rig_t *r, uint32_t what, uint32_t kind, int on) { snd_rig_throw(r, what, kind, on); }
+void sound_moves(snd_rig_t *r, uint32_t kind, uint32_t what, uint32_t wave) { snd_part_moves(&r->part[kind], what); snd_part_wave(&r->part[kind], wave); }
 void sound_tempo(snd_rig_t *r, float beat) { snd_rig_tempo(r, beat); }

@@ -1,0 +1,95 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 lanmower */
+#pragma once
+#include "fast.h"
+
+enum { SND_COMB = 256 };
+
+typedef struct {
+    float target, heard, stage[2][4], back[2], sway[2], hold[2], count, crush, crush_heard;
+    uint32_t phase, at;
+    int16_t comb[SND_COMB];
+} snd_colour_t;
+
+static void snd_colour_start(snd_colour_t *c) { *c = (snd_colour_t){.count = 1.0f}; }
+static void snd_colour_set(snd_colour_t *c, int32_t value) { c->target = snd_two_sided(value); }
+static void snd_colour_crush(snd_colour_t *c, int32_t value) { c->crush = snd_part_of(value) * snd_part_of(value); }
+
+static void snd_crush_block(snd_colour_t *c, float *left, float *right, uint32_t n)
+{
+    float was = c->crush_heard, x = snd_near(was, c->crush, 0.0045f * (float)n);
+    c->crush_heard = x;
+    if (x <= 0.0f && was <= 0.0f) { c->count = 1.0f; return; }
+    float pace = snd_pow2(-4.5f * x), steps = snd_pow2(11.0f - 7.5f * x), size = 1.0f / steps, over = 1.0f / (float)n;
+    float wet = snd_clamp(was * 20.0f, 0.0f, 1.0f), up = (snd_clamp(x * 20.0f, 0.0f, 1.0f) - wet) * over;
+    for (uint32_t i = 0; i < n; i++) {
+        c->count += pace;
+        wet += up;
+        if (c->count >= 1.0f) {
+            c->count -= 1.0f;
+            float l = snd_clamp(left[i], -8.0f, 8.0f) * steps, r = snd_clamp(right[i], -8.0f, 8.0f) * steps;
+            c->hold[0] = (float)(int32_t)(l < 0.0f ? l - 0.5f : l + 0.5f) * size;
+            c->hold[1] = (float)(int32_t)(r < 0.0f ? r - 0.5f : r + 0.5f) * size;
+        }
+        left[i] += (c->hold[0] - left[i]) * wet;
+        right[i] += (c->hold[1] - right[i]) * wet;
+    }
+}
+
+static void snd_colour_block(snd_colour_t *c, float *left, float *right, float hertz, uint32_t n)
+{
+    float was = c->heard, x = was + snd_clamp(snd_near(was, c->target, 0.0045f * (float)n) - was, -0.05f, 0.05f);
+    if ((was < 0.0f && x > 0.0f) || (was > 0.0f && x < 0.0f)) x = 0.0f;
+    c->heard = x;
+    c->phase += snd_step(hertz * (1.0f / SND_RATE)) * n;
+    float over = 1.0f / (float)n, amount = snd_abs(was), up = (snd_abs(x) - amount) * over;
+    if (was <= 0.0f && x <= 0.0f) {
+        if (was >= 0.0f && x >= 0.0f) {
+            for (uint32_t i = 0; i < 4; i++) c->stage[0][i] = c->stage[1][i] = 0.0f;
+            c->back[0] = c->back[1] = 0.0f;
+            for (uint32_t i = 0; i < n; i++) { c->comb[c->at] = 0; c->at = (c->at + 1u) & (SND_COMB - 1u); }
+            return;
+        }
+        float a[2], a_up[2], fed = 0.55f * amount;
+        for (uint32_t k = 0; k < 2; k++) {
+            float g = snd_tan(snd_note_turns(74.0f + 24.0f * snd_sine(c->phase + k * 0x40000000u))), goal = (1.0f - g) / (1.0f + g);
+            a[k] = c->sway[k] > 1.0f ? goal : c->sway[k];
+            a_up[k] = (goal - a[k]) * over;
+            c->sway[k] = goal;
+        }
+        for (uint32_t i = 0; i < n; i++) {
+            amount += up;
+            for (uint32_t k = 0; k < 2; k++) {
+                float *io = k ? right : left, *s = c->stage[k], y = io[i] + fed * c->back[k];
+                a[k] += a_up[k];
+                for (uint32_t j = 0; j < 4; j++) { float v = y + a[k] * s[j], z = s[j] - a[k] * v; s[j] = v; y = z; }
+                c->back[k] = snd_sat(y);
+                io[i] += amount * 0.8f * y;
+            }
+        }
+        for (uint32_t k = 0; k < 2; k++) { for (uint32_t j = 0; j < 4; j++) c->stage[k][j] = snd_quiet(c->stage[k][j]); c->back[k] = snd_quiet(c->back[k]); }
+        return;
+    }
+    float d[2], d_up[2], fed = 0.7f * amount;
+    for (uint32_t k = 0; k < 2; k++) {
+        float goal = 12.0f + 105.0f * (1.0f + snd_sine(c->phase + k * 0x30000000u));
+        d[k] = c->sway[k] < 10.0f ? goal : c->sway[k];
+        d_up[k] = (goal - d[k]) * over;
+        c->sway[k] = goal;
+    }
+    for (uint32_t i = 0; i < n; i++) {
+        amount += up;
+        float y[2];
+        for (uint32_t k = 0; k < 2; k++) {
+            d[k] += d_up[k];
+            uint32_t whole = (uint32_t)d[k];
+            float near_one = (float)c->comb[(c->at - whole) & (SND_COMB - 1u)], far_one = (float)c->comb[(c->at - whole - 1u) & (SND_COMB - 1u)];
+            y[k] = (near_one + (far_one - near_one) * (d[k] - (float)whole)) * (1.0f / 8192.0f);
+        }
+        float in = snd_clamp((0.5f * (left[i] + right[i]) + fed * snd_sat(y[0])) * 8192.0f, -32767.0f, 32767.0f);
+        c->comb[c->at] = (int16_t)(int32_t)in;
+        c->at = (c->at + 1u) & (SND_COMB - 1u);
+        left[i] += amount * 0.7f * y[0];
+        right[i] += amount * 0.7f * y[1];
+    }
+}
