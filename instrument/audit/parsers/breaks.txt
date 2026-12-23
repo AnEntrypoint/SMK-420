@@ -48,3 +48,12 @@ again_full|instrument/controls/instrument.h|        if (r.part != DRUM_PART && q
 fuzz_link_past|instrument/controls/far.h|        if (b[0] >= FAR_LOOPS) break;\n|
 fuzz_link_past|instrument/controls/far.h|[FAR_OUTLINE] = 18|[FAR_OUTLINE] = 2
 fuzz_store_hands_past|instrument/controls/lines.h|l->taken[e->chunk[b]] = 0; l->used--;|l->taken[e->chunk[b]] = 0;
+phrase_model|instrument/controls/phrase.h|(int32_t)(ends - to) < 0|ends < to
+phrase_model|instrument/controls/phrase.h|    if (y->on) phrase_lets_go(p, y, tick, strikes, self);\n|
+fuzz_store_past|instrument/controls/store.h|    if (count > PHRASE_NOTES) return 0;\n|    p->count = (uint8_t)count;\n    if (count > PHRASE_NOTES) return 0;\n
+fuzz_store_past|instrument/controls/store.h|sound > SOUND_DRUMS ? 0u : sound|sound
+fuzz_store_legal_past|instrument/controls/store.h|        phrases_swap(i);\n|
+fuzz_store_legal_past|instrument/controls/store.h|(uint8_t)(note & 127u)|(uint8_t)(note & 63u)
+fuzz_store_legal_past|instrument/controls/instrument.h|    sung_run(i, to);\n|
+fuzz_store_hands_past|instrument/controls/store.h|, comes = e->bars && e->age == LINE_COMING;|, comes = 1;
+fuzz_link_past|instrument/controls/far.h|    if (!told || !f->beats) return 0;|    if (!f->beats) return 0;

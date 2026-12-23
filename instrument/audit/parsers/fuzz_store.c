@@ -6,6 +6,11 @@
 #include <string.h>
 #include "../../controls/instrument.h"
 #include "store_stub.h"
+#if __has_include("../../controls/phrase.h")
+#define PHRASES 1
+#else
+#define PHRASES 0
+#endif
 #ifndef PAST
 #define PAST ""
 #endif
@@ -17,6 +22,7 @@
 #endif
 #define MUST(what, ok) do { if (!(ok)) { fprintf(stderr, "STORE: %s, line %d\n", what, __LINE__); abort(); } } while (0)
 #define KNOWN(letter, what, ok) do { if (!(ok)) { if (looks_past(letter)) { set_aside = 1; return; } fprintf(stderr, "STORE: [%c] %s, line %d\n", letter, what, __LINE__); abort(); } } while (0)
+#define KNOWN0(letter, what, ok) do { if (!(ok)) { if (looks_past(letter)) return 0; fprintf(stderr, "STORE: [%c] %s, line %d\n", letter, what, __LINE__); abort(); } } while (0)
 enum { PLACE = 1, HELD_KEY = 25, SMALL = 32, LARGE = 512, MOST_NOTES = 1400, MOST_TURNS = 12000, SHORTEST_SHARE = 32, LONGEST_SHARE = 2048, SWING_MOST = 120, QUANTISE_MOST = 128 };
 
 static instrument_t in, in_playing;
@@ -126,7 +132,24 @@ static void start_playing(void)
 }
 
 static uint32_t sum_of(uint32_t sum, uint32_t v) { return (sum ^ v) * 16777619u; }
-static uint32_t wanted_sum[LOOP_COUNT], shorter;
+static uint32_t wanted_sum[LOOP_COUNT], shorter, say_sung_too, said_sound;
+#if PHRASES
+static phrase_t wanted_phrase;
+static uint8_t wanted_sung[KIT_DRUMS], wanted_sung_note[KIT_DRUMS];
+
+static void phrase_right(const phrase_t *p)
+{
+    MUST("a phrase that can be", p->count <= PHRASE_NOTES && p->sound < SOUND_DRUMS);
+    for (uint32_t n = 0; n < p->count; n++) MUST("a note of a phrase that can be", p->note[n].note < 128u && p->note[n].velocity < 128u && p->note[n].length);
+}
+static void sung_right(const set_t *s) { for (uint32_t d = 0; d < KIT_DRUMS; d++) MUST("a sound for a drum that can be", s->sung[d] <= SOUND_DRUMS && s->sung_note[d] < 128u); }
+static int phrase_same(const phrase_t *a, const phrase_t *b)
+{
+    if (a->count != b->count || (a->count && a->sound != b->sound)) return 0;
+    for (uint32_t n = 0; n < a->count; n++) if (a->note[n].at != b->note[n].at || a->note[n].length != b->note[n].length || a->note[n].note != b->note[n].note || a->note[n].velocity != b->note[n].velocity) return 0;
+    return 1;
+}
+#endif
 
 static void in_range(void)
 {
@@ -170,6 +193,13 @@ static void in_range(void)
     }
     MUST("no piece of a line is lost", used == taken && used == in.lines.used);
     for (uint32_t n = 0; n < SET_WORDS; n++) MUST("a value that can be", *set_word(&in.now, n) >= 0 && *set_word(&in.now, n) <= VALUE_TOP);
+#if PHRASES
+    phrase_right(&in.phrase);
+    phrase_right(&in.phrase_aside);
+    sung_right(&in.now);
+    sung_right(&in.was);
+    for (uint32_t m = 0; m < MOMENTS; m++) { sung_right(&in.moment[m]); sung_right(&in.aside[m]); }
+#endif
     MUST("a sound that can be", in.now.sound < SOUND_DRUMS && in.now.root < 12u && in.now.gate_mode < GATE_MODES);
 }
 
@@ -180,7 +210,35 @@ static uint32_t some_two(void)
     return which < sizeof EDGE / sizeof *EDGE ? EDGE[which] : next_two();
 }
 
-static void say_set(void)
+#if PHRASES
+static void say_sung(int now)
+{
+    if (say_sung_too) for (uint32_t n = 1u + next() % 6u; n; n--) {
+        uint32_t d = LEGAL ? next() % KIT_DRUMS : next() % (KIT_DRUMS + 3u), sound = LEGAL ? 1u + next() % SOUND_DRUMS : next() % 8u, note = LEGAL ? next() & 127u : next();
+        say_byte(d + 1u); say_byte(sound); say_byte(note);
+        if (LEGAL && now) { wanted_sung[d] = (uint8_t)sound; wanted_sung_note[d] = (uint8_t)note; }
+    }
+    say_byte(0);
+}
+static void say_phrase(void)
+{
+    uint32_t many = next(), count = many < 200u ? 1u + many % 9u : many < 240u ? PHRASE_NOTES : LEGAL ? 1u : many, at = 0, sound = next();
+    sound = sound & 1u ? said_sound : LEGAL ? (sound >> 1) % SOUND_DRUMS : sound >> 1;
+    say_byte(PART_PHRASE); say_byte(sound); say_byte(count);
+    memset(&wanted_phrase, 0, sizeof wanted_phrase);
+    wanted_phrase.sound = (uint8_t)sound;
+    for (uint32_t n = 0; n < count; n++) {
+        uint32_t a = next(), length = n < 9u ? next_two() : 60u, note = n < 9u ? next() : 60u + n % 12u, velocity = n < 9u ? next() : 100u;
+        at = LEGAL ? at + a * 4u : a < 200u ? at + a * 4u : next_two();
+        if (LEGAL) { length = length ? length : 1u; note &= 127u; velocity = 1u + velocity % 127u; (void)phrase_add(&wanted_phrase, at, length, note, velocity); }
+        say_two(at); say_two(length); say_byte(note); say_byte(velocity);
+    }
+}
+#else
+static void say_sung(int now) { (void)now; }
+#endif
+
+static void say_set(int now)
 {
     say_byte(LEGAL ? next() % STYLES : next());
     uint32_t left_words = SET_WORDS;
@@ -195,7 +253,20 @@ static void say_set(void)
     for (uint32_t n = 0; n < LEVELS; n++) say_byte(LEGAL ? next() % 128u : next());
     for (uint32_t n = 0; n < SOUND_COUNT; n++) { say_byte(LEGAL ? next() % CHORDS : next()); say_byte(LEGAL ? next() % (SND_MOVED + 1u) : next()); say_byte(LEGAL ? next() % (SND_WAVES + 1u) : next()); }
     static const uint8_t MOST[8] = {16, 16, 2, 2, 12, SOUND_DRUMS, GATE_MODES, 2};
-    for (uint32_t n = 0; n < 8u; n++) say_byte(LEGAL ? next() % MOST[n] : next());
+    for (uint32_t n = 0; n < 8u; n++) { uint32_t v = LEGAL ? next() % MOST[n] : next(); say_byte(v); if (now && n == 5u) said_sound = v % SOUND_DRUMS; }
+    if (PHRASES) say_sung(now);
+}
+static void say_kit(void)
+{
+    say_byte(PART_KIT);
+    for (uint32_t n = 0; n < 1u + KIT_DRUMS * CONTROL_COUNT; n++) say_two(n < 24u ? next_two() : n * 131u);
+    if (PHRASES) say_sung(0);
+}
+static void say_sound(void)
+{
+    say_byte(PART_SOUND);
+    for (uint32_t j = 0; j < J_COUNT; j++) if (JOB[j].scope == PER_SOUND) say_two(next_two());
+    for (uint32_t n = 0; n < 3u; n++) say_byte(next());
 }
 
 static void say_loop(uint32_t pad, uint32_t *budget)
@@ -282,11 +353,22 @@ static uint32_t say_any(void)
     uint32_t kind = next(), holds = LEGAL ? kind & 1u ? HOLDS_SET : HOLDS_LOOPS : 1u + kind % 6u, budget = MOST_NOTES, pads = 0;
     memset(wanted_sum, 0, sizeof wanted_sum);
     shorter = 0;
+    say_sung_too = kind >> 2 & 1u;
+#if PHRASES
+    memset(&wanted_phrase, 0, sizeof wanted_phrase);
+    memset(wanted_sung, 0, sizeof wanted_sung);
+    memset(wanted_sung_note, 0, sizeof wanted_sung_note);
+#endif
+    if (HANDS && kind >> 4 == 5u) holds = kind & 1u ? HOLDS_KIT : HOLDS_SOUND;
+    if ((HANDS || !LEGAL && kind & 8u) && (holds == HOLDS_KIT || holds == HOLDS_SOUND)) { if (holds == HOLDS_KIT) say_kit(); else say_sound(); say_byte(PART_END); return holds; }
     if (!LEGAL && kind >= 128u && !looks_past('d')) { while (from_fuzzer < fuzzer_end) say_byte(next()); return holds; }
     say_byte(PART_TEMPO);
     say_number(LEGAL ? BPM_LOWEST + next_two() * 3u : next_two() << (next() & 15u));
-    if (holds != HOLDS_LOOPS) { say_byte(PART_NOW); say_set(); }
-    if (holds == HOLDS_SET) for (uint32_t m = next() % 3u; m; m--) { say_byte(PART_MOMENT); say_byte(LEGAL ? next() % MOMENTS : next() % 12u); say_set(); }
+    if (holds != HOLDS_LOOPS) { say_byte(PART_NOW); say_set(1); }
+    if (holds == HOLDS_SET) for (uint32_t m = next() % 3u; m; m--) { say_byte(PART_MOMENT); say_byte(LEGAL ? next() % MOMENTS : next() % 12u); say_set(0); }
+#if PHRASES
+    if (holds == HOLDS_SET && kind & 2u) say_phrase();
+#endif
     say_byte(PART_LOOPS);
     say_byte(LEGAL ? next() & 1u : next());
     for (uint32_t n = next() % 8u; n; n--) {
@@ -301,8 +383,14 @@ static uint32_t say_any(void)
     return holds;
 }
 
-static void what_was_stored_is_there(void)
+static void what_was_stored_is_there(uint32_t holds)
 {
+#if PHRASES
+    if (holds == HOLDS_SET) {
+        MUST("a phrase comes back as it was stored", phrase_same(&in.phrase, &wanted_phrase));
+        for (uint32_t d = 0; d < KIT_DRUMS; d++) MUST("a drum comes back with its sound", in.now.sung[d] == wanted_sung[d] && (!wanted_sung[d] || in.now.sung_note[d] == wanted_sung_note[d]));
+    }
+#endif
     for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) {
         const loop_t *p = &in.loops.loop[pad];
         if (!wanted_sum[pad]) { MUST("a pad that was empty is empty", p->state == LOOP_EMPTY); continue; }
@@ -331,6 +419,10 @@ static void silence(void)
     loops_stop(&in.loops, instrument_tick(&in));
     for (uint32_t n = 0; n < 3u * 44100u / LARGE; n++) turn(LARGE);
     MUST("no loop note is left", !in.loops.soundings);
+#if PHRASES
+    MUST("no phrase goes on", !phrase_sounds(in.phrases));
+    for (uint32_t d = 0; d < KIT_DRUMS; d++) MUST("no drum holds its sound", !in.sung[d].waits);
+#endif
     for (uint32_t n = 0; n < 128u; n++) MUST("no note is left on the way out", !ko[n]);
     for (uint32_t s = 0; s < SND_KINDS; s++) for (uint32_t v = 0; v < rig.part[s].count; v++) {
         const snd_voice_t *e = &rig.part[s].voices[v];
@@ -374,7 +466,7 @@ static void a_hand(uint32_t *loads)
     case 9: case 10: { uint32_t k = which % KEY_COUNT; keys[k] ^= 1u; instrument_key(&in, k, keys[k] ? 100 : 0); break; }
     case 11: { uint32_t p = which % PAD_COUNT; pads[p] ^= 1u; instrument_pad(&in, p, pads[p] ? 100 : 0); if (pads[p] && looks_past('e')) { pads[p] = 0; instrument_pad(&in, p, 0); } break; }
     case 12: if (*loads) { --*loads; bring_asks(&in, PLACE); } break;
-    case 13: hears(FAR_ANNOUNCE, 5); break;
+    case 13: if (PHRASES && which & 1u) { static const uint8_t BY[4][2] = {{PATCH, LOW_B}, {PATCH, LOW_AS}, {GLOBE, LOW_G}, {GLOBE, LOW_GS}}; const uint8_t *to = BY[which >> 1 & 3u]; if (!keys[to[1]]) { button(to[0], 1); keys[to[1]] = 1; instrument_key(&in, to[1], 100); button(to[0], 0); } } else hears(FAR_ANNOUNCE, 5); break;
     case 14: hears(0x10u + which % 18u, which >> 3); break;
     default: break;
     }
@@ -411,17 +503,37 @@ int LLVMFuzzerTestOneInput(const uint8_t *d, size_t size)
 #if HANDS
         a_hand(&loads);
 #endif
+        uint32_t was = in.bring.state;
         turn(SMALL);
+#if HANDS && PHRASES
+        if (holds == HOLDS_SET && was == BRING_LOOPS && in.notice == SAYS_LOADED && in.swapped == SWAPPED_ALL) KNOWN0('p', "the phrase that comes is the one that was stored", phrase_same(&in.phrase, &wanted_phrase));
+#endif
+        (void)was;
     }
+#if HANDS && PHRASES
+    if (in.takes_phrase && in.swapped == SWAPPED_ALL) {
+        phrase_t was = in.phrase;
+        phrase_closes(&in);
+        KNOWN0('t', "letting go after a load adds nothing to its phrase", phrase_same(&in.phrase, &was));
+    }
+#endif
     if (HANDS) { turn(SMALL); in_range(); if (set_aside) return 0; }
     if (LEGAL && !HANDS && in.notice != SAYS_LOADED) {
         if (shorter && looks_past('c')) return 0;
         fprintf(stderr, "STORE: [%c] what the instrument could have stored can be loaded, notice %u\n", shorter ? 'c' : '-', in.notice);
         abort();
     }
-    if (LEGAL && !HANDS) what_was_stored_is_there();
+    if (LEGAL && !HANDS) what_was_stored_is_there(holds);
     in_range();
     if (set_aside) return 0;
+#if PHRASES
+    if (in.phrase.count || say_sung_too) {
+        static const uint8_t PRESSED[] = {0, 3, 7, 14, 19, 22, 27, 33};
+        for (uint32_t k = 0; k < sizeof PRESSED; k++) if (!in.key[PRESSED[k]].count) { instrument_key(&in, PRESSED[k], 90); ticks(act * 3u); }
+        ticks(BAR_TICKS);
+        for (uint32_t k = 0; k < sizeof PRESSED; k++) instrument_key(&in, PRESSED[k], 0);
+    }
+#endif
     ticks(3u * BAR_TICKS);
     uint32_t pad = 0;
     while (pad < LOOP_COUNT && !loop_full(&in.loops.loop[(pad + act) % LOOP_COUNT])) pad++;

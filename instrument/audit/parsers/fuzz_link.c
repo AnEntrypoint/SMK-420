@@ -45,6 +45,7 @@ static void hears_exactly(uint32_t port, uint32_t type, const uint8_t *body, uin
     if (was != in.link.port) turn(1);
 }
 
+static void beats_far(uint32_t port, uint32_t bpm, uint32_t place) { const uint8_t b[7] = {bpm & 127u, bpm >> 7 & 127u, bpm >> 14 & 127u, place & 127u, place >> 7 & 127u, place >> 14 & 127u, 0}; tells(port, FROM_FAR, b, 7); }
 static uint32_t some_type(uint32_t b) { return b < 224u ? 0x0Fu + b % 0x14u : b < 232u ? (uint32_t)FAR_ANNOUNCE : b & 127u; }
 
 int LLVMFuzzerTestOneInput(const uint8_t *d, size_t size)
@@ -56,6 +57,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *d, size_t size)
     uint32_t start = next();
     up = start & 7u;
     if (start & 8u) { up |= 1u; turn(1); announces(0, 1); turn(1); far_talks = start >> 4 & 1u; if (start & 32u) { wait(DEAD_MS + 50u); } if (start & 64u) { instrument_button(&in, BT, 1); turn(1); instrument_button(&in, BT, 0); } }
+    if (start & 128u) { beats_far(0, 120000, start * 37u); turn(2); }
     for (uint32_t steps = 0; at < end && steps < 500u; steps++) {
         uint32_t op = next(), port = op >> 4 & 3u, what = next();
         port = port == 3u && in.link.port < LINK_PORTS ? in.link.port : port % LINK_PORTS;
@@ -77,7 +79,17 @@ int LLVMFuzzerTestOneInput(const uint8_t *d, size_t size)
         case 10: instrument_turn(&in, what % CONTROL_KNOBS, (int32_t)(what >> 3) * 100 - 1600); break;
         case 11: instrument_fader(&in, what % CONTROL_FADERS, next() * 4u); break;
         case 12: if (what & 1u) instrument_pedal(&in, what >> 1 & 1u); else if (what & 2u) instrument_bend(&in, (int32_t)next() * 64); else instrument_wheel(&in, (int32_t)next() * 64); break;
-        case 13: far_talks = what & 1u; break;
+        case 13: {
+            static const uint8_t BY[8][2] = {{GLOBE, LOW_GS}, {GLOBE, LOW_AS}, {GLOBE, LOW_G}, {PATCH, LOW_B}, {PATCH, LOW_AS}, {GLOBE, LOW_GS}, {GLOBE, LOW_AS}, {GLOBE, LOW_G}};
+            const uint8_t *by = BY[what >> 1 & 7u];
+            if (what < 192u) { far_talks = what & 1u; break; }
+            if (what & 1u) { beats_far(port, 40000u + next() * 784u, next() * 257u); break; }
+            if (!buttons[by[0]]) { buttons[by[0]] = 1; instrument_button(&in, by[0], 1); wait(HOLD_MS + 20u); }
+            keys[by[1]] ^= 1u;
+            instrument_key(&in, by[1], keys[by[1]] ? 100 : 0);
+            if (what & 16u) { buttons[by[0]] = 0; instrument_button(&in, by[0], 0); }
+            break;
+        }
         case 14: wait(what * 4u); break;
         case 15: { uint32_t reach = 1u + what % 8u; for (uint32_t n = 0; n < reach * 8u; n++) tells(n % LINK_PORTS, some_type(what), body, 5u + what % 28u); break; }
         }
