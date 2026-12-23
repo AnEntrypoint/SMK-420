@@ -15,6 +15,7 @@ DRUMS = ['kick', 'rim', 'snare', 'clap', 'short kick', 'low perc', 'closed hat',
 HITS = 64
 EDGES = 1000 * 2 ** ((np.arange(-14, 14) - 0.5) / 3)
 SIZE = 65536
+MORE = 3
 WINDOW = sum(c * np.cos(2 * np.pi * k * np.arange(SIZE) / SIZE) for k, c in enumerate((0.35875, -0.48829, 0.14128, -0.01168)))
 
 WORST = [(2, 1, 81, 8192, 11468, 11500), (2, 1, 84, 8192, 11468, 11500), (2, 1, 81, 16383, 11468, 10300), (2, 0, 81, 16383, 11468, 10300), (2, 3, 81, 16383, 11468, 10300),
@@ -107,7 +108,7 @@ def alike(kit, drum, program):
     return near.mean(), near.max(), int((near > 0.99).sum()), far.mean(), far.max()
 
 
-def main(work, commits):
+def main(work, commits, tones=False):
     work = pathlib.Path(work)
     programs = [build(work, commit) for commit in commits]
     names = [commit[:7] + commit[40:] for commit in commits]
@@ -116,15 +117,15 @@ def main(work, commits):
     groups.append(('drums within half a second after another kit', [(name, ('fresh', k, d, HITS, 100), 2048) for k, d, name in drums]))
     groups.append(('sounds', [(f'{STYLES[s]} {KINDS[k]} note {note}', ('sound', k, s, note, HITS), 1024) for k in range(4) for s in range(6) for note in ((28, 36, 48) if k == 0 else (55, 67, 79))]))
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
-        for title, chosen in groups:
+        for title, chosen in [] if tones else groups:
             results = list(pool.map(lambda j: compare(*j, programs), chosen))
             for i, commit in enumerate(names[1:]):
                 bad = [(name, said[i]) for name, said in results if said[i][0]]
                 print(f'\n{title}, {commit} against {names[0]}: {len(bad)} of {len(results)} over')
                 for name, (over, _, _) in bad if not commit.endswith('!') else bad[:3]:
                     print(f'  {name}: ' + ', '.join(over))
-        print('\nneighbouring hits, likeness in place mean and most, pairs over 0.99, likeness anywhere mean and most')
-        for kit, drum, name in drums:
+        print('' if tones else '\nneighbouring hits, likeness in place mean and most, pairs over 0.99, likeness anywhere mean and most')
+        for kit, drum, name in [] if tones else drums:
             if DRUMS[drum] in ('snare', 'clap', 'closed hat', 'open hat', 'shaker', 'ride'):
                 said = [alike(kit, drum, program) for program in programs if not str(program).endswith('-red/play')]
                 worse = any(s[1] > said[0][1] + 0.2 or s[4] > said[0][4] + 0.2 for s in said[1:])
@@ -134,8 +135,8 @@ def main(work, commits):
         print(f'\nfolded tones over the same patch at eight times the rate, cutoff at the top of half rate in {names[1]}: {len(results)} of {len(cases)} plays stay at half rate')
         for i, name in enumerate(names):
             loud = [said[i][0] for _, _, said in results]
-            print(f'  {name}: over -60 dB in {sum(x > -60 for x in loud)}, worst {max(loud):.1f} dB, all together at most {max(said[i][2] for _, _, said in results):.1f} dB; 6 dB over {names[0]} and over -60 dB in {sum(said[i][0] > max(-60, said[0][0] + 6) for _, _, said in results)}')
-        for (k, s, note, shape, resonance), cut, said in sorted(results, key=lambda x: -x[2][1][0])[:40]:
+            print(f'  {name}: over -60 dB in {sum(x > -60 for x in loud)}, worst {max(loud):.1f} dB, all together at most {max(said[i][2] for _, _, said in results):.1f} dB; {MORE} dB over {names[0]} and over -60 dB in {sum(said[i][0] > max(-60, said[0][0] + MORE) for _, _, said in results)}')
+        for (k, s, note, shape, resonance), cut, said in [x for kind, most in ((2, 40), (3, 12)) for x in sorted((x for x in results if x[0][0] == kind), key=lambda x: -x[2][1][0])[:most]]:
             print(f'  {STYLES[s]} {KINDS[k]} note {note} shape {shape} resonance {resonance / 16383:.1f} cutoff {cut / 100}: ' + ' | '.join(f'{n} {x[1]:.0f} Hz {x[0]:.1f} dB, all {x[2]:.1f}' for n, x in zip(names, said)))
         for k in (2, 3):
             for s in range(6):
@@ -150,13 +151,16 @@ def short(work, before, after):
     bad = 0
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
         for (k, s, note, shape, resonance), cut, (old, new) in pool.map(lambda c: folded(c[:5], programs, programs[1], c[5]), WORST):
-            wrong = new[0] > max(-60, old[0] + 6)
+            wrong = new[0] > max(-60, old[0] + MORE)
             bad += wrong
             print(f'{"FAIL" if wrong else "ok  "} {STYLES[s]} {KINDS[k]} note {note} shape {shape} resonance {resonance / 16383:.1f} cutoff {cut / 100}: {new[1]:.0f} Hz {new[0]:.1f} dB, before {old[1]:.0f} Hz {old[0]:.1f} dB', flush=True)
-    print(f'{bad} of {len(WORST)} fold above -60 dB and 6 dB more than {before[:7]}')
+    print(f'{bad} of {len(WORST)} fold above -60 dB and {MORE} dB more than {before[:7]}')
     return int(bad > 0)
 
 
 if sys.argv[1] == 'short':
     sys.exit(short(*sys.argv[2:5]))
-main(sys.argv[1], sys.argv[2:])
+if sys.argv[1] == 'tones':
+    main(sys.argv[2], sys.argv[3:], True)
+else:
+    main(sys.argv[1], sys.argv[2:])
