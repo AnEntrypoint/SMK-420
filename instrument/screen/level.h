@@ -6,27 +6,39 @@
 enum { SCR_STEPS = 4, SCR_LEVEL_MS = 50, SCR_FALL_TURNS = 2 };
 typedef struct { uint8_t step[16], still[16]; } scr_levels_t;
 
-static void scr_outline_loop(uint8_t part[SCR_OUTLINE], const loops_t *l, uint32_t pad)
+static uint32_t scr_quieter(uint32_t volume)
+{
+    uint32_t decibels = 0;
+    if (!volume) return 99;
+    while (volume < 64u) { volume *= 2u; decibels += 6u; }
+    return decibels + (volume < 127u ? 127u - volume : 0u) * 6u / 64u;
+}
+
+static void scr_outline_loop(uint8_t part[SCR_PARTS_MOST], const loops_t *l, uint32_t pad)
 {
     const loop_t *p = &l->loop[pad];
-    memset(part, 0, SCR_OUTLINE);
+    memset(part, 0, SCR_PARTS_MOST);
     if (p->chain == NO_CHAIN || !loop_full(p)) return;
-    uint32_t period = loop_period(p), copies = loop_copies(p);
+    uint32_t period = loop_period(p), copies = loop_copies(p), parts = scr_parts(period / (TICKS_A_BEAT / SCR_BEAT));
     for (uint32_t i = l->chain[p->chain].head; i != NO_NOTE; i = l->note[i].next) {
         const note_t *n = &l->note[i];
-        if (n->at >= p->content) continue;
+        if (n->at >= p->content || !n->velocity) continue;
+        uint32_t under = scr_quieter(n->velocity) / 5u, loud = under > 6u ? 1u : 7u - under;
         for (uint32_t copy = 0; copy < copies; copy++) {
-            uint32_t start = n->at + copy * p->content, loud = 1u + n->velocity * 6u / 127u;
+            uint32_t start = n->at + copy * p->content;
             if (start >= p->copied) break;
-            uint32_t first = start * SCR_OUTLINE / period, last = n->part == DRUM_PART ? first : (start + n->length - 1u) * SCR_OUTLINE / period;
-            for (uint32_t at = first; at <= last && at < SCR_OUTLINE; at++) if (part[at] < loud) part[at] = (uint8_t)loud;
+            uint32_t first = start * parts / period, last = n->part == DRUM_PART || !n->length ? first : (start + n->length - 1u) * parts / period;
+            for (uint32_t at = first; at <= last && at < parts; at++) if (part[at] < loud) part[at] = (uint8_t)loud;
         }
     }
 }
 
-static uint32_t scr_level(const uint8_t part[SCR_OUTLINE], uint32_t since, uint32_t length, uint32_t volume)
+static uint32_t scr_level(const uint8_t part[SCR_PARTS_MOST], uint32_t since, uint32_t length, uint32_t volume)
 {
-    return length ? ((part[since % length * SCR_OUTLINE / length] & 7u) * volume * SCR_STEPS + 444u) / 889u : 0u;
+    uint32_t loud = length ? part[since % length * scr_parts(length) / length] & 7u : 0u;
+    if (!loud) return 0;
+    uint32_t under = (7u - loud) * 5u + scr_quieter(volume);
+    return under < 8u ? 4u : under < 16u ? 3u : under < 24u ? 2u : under < 36u ? 1u : 0u;
 }
 
 static uint32_t scr_level_turn(scr_levels_t *s, uint32_t pad, uint32_t heard)

@@ -73,7 +73,7 @@ static void nothing_plays(void *self, uint32_t tick, uint32_t part, uint32_t not
 static void strips(void)
 {
     static const uint16_t BASS[14][4] = {{0, 2, 36, 0}, {3, 1, 36, 0}, {6, 2, 39, 0}, {10, 1, 34, 0}, {12, 3, 36, 0}, {16, 2, 36, 0}, {19, 1, 48, 0}, {22, 2, 43, 0}, {26, 1, 41, 0}, {28, 4, 34, 0}};
-    static const uint8_t OUTLINE[SCR_OUTLINE] = {7, 5, 3, 2, 6, 4, 2, 1, 7, 5, 4, 2, 6, 3, 2, 4, 7, 5, 3, 2, 6, 4, 2, 1, 7, 6, 5, 4, 5, 6, 7, 7};
+    static const uint8_t OUTLINE[SCR_PARTS_MOST] = {7, 5, 3, 2, 6, 4, 2, 1, 7, 5, 4, 2, 6, 3, 2, 4, 7, 5, 3, 2, 6, 4, 2, 1, 7, 6, 5, 4, 5, 6, 7, 7};
     uint16_t beat[48][4];
     uint32_t hits = 0;
     for (uint32_t step = 0; step < 16; step++) {
@@ -88,14 +88,14 @@ static void strips(void)
     put(5, LOOP_RECORDING, 4, BASS, 9);
     if (scr_strip_loop(&drums, &loops, 0, 1920) != 120 || drums.count != hits) { printf("the strip of loop 1 is wrong: %d marks\n", drums.count); failures++; }
     if (scr_strip_loop(&bass, &loops, 1, 5760) != 180 || bass.count != 10) { printf("the strip of loop 2 is wrong: %d marks\n", bass.count); failures++; }
-    uint8_t part[SCR_OUTLINE];
+    uint8_t part[SCR_PARTS_MOST];
     scr_outline_loop(part, &loops, 0);
-    if (!part[0] || !part[8] || part[1] || scr_level(part, 0, 256, 127) < 3 || scr_level(part, 0, 256, 0)) { printf("the outline of loop 1 is wrong\n"); failures++; }
+    if (!part[0] || !part[8] || part[1] || scr_level(part, 0, 256, 127) < 3 || scr_level(part, 0, 256, 0) || scr_level(part, 0, 256, 30) != 2 || scr_quieter(127) || scr_quieter(64) < 5) { printf("the outline of loop 1 is wrong\n"); failures++; }
     uint16_t before = bass.revision;
     scr_strip_loop(&bass, &loops, 1, 6000);
     if (bass.revision != before) { printf("a strip changes without a reason\n"); failures++; }
     scr_strip_loop(&taking, &loops, 5, 28 * 240 + 480);
-    scr_strip_outline(&sound, OUTLINE, 4, SCR_PLAYS);
+    scr_strip_outline(&sound, OUTLINE, 512, SCR_PLAYS);
 }
 
 static screen_view_t playing(void)
@@ -277,7 +277,7 @@ static double until_shown(panel_t *p, const screen_view_t *v, uint32_t y, uint32
     return last;
 }
 
-static uint8_t outline[16][SCR_OUTLINE];
+static uint8_t outline[16][SCR_PARTS_MOST];
 
 static uint32_t loops_heard(screen_view_t *v, scr_levels_t *levels)
 {
@@ -342,7 +342,7 @@ static void timing(void)
     settle(&p, &v);
     printf("full picture %.1f ms in %u pieces, longest piece %.2f ms\n", p.wire_us / 1000, p.pieces, p.longest_us / 1000);
     for (int i = 0; i < 16; i++) v.loop[i] = (scr_loop_t){.state = SCR_PLAYS, .coming = SCR_PLAYS, .level = 100, .length = (uint16_t)(256u << i % 4), .sign = 'B'};
-    for (uint32_t i = 0; i < 16; i++) for (uint32_t part = 0; part < SCR_OUTLINE; part++) outline[i][part] = (uint8_t)(i % 4 == 0 ? part % 8 ? 0 : 7 : i % 4 == 1 ? part % 4 == 2 ? 5 : 1 : i % 4 == 2 ? 7 - part % 8 : 3 + dice(5));
+    for (uint32_t i = 0; i < 16; i++) for (uint32_t part = 0; part < SCR_PARTS_MOST; part++) outline[i][part] = (uint8_t)(i % 4 == 0 ? part % 8 ? 0 : 7 : i % 4 == 1 ? part % 4 == 2 ? 5 : 1 : i % 4 == 2 ? 7 - part % 8 : 3 + dice(5));
     settle(&p, &v);
     level_costs(&p, v);
     settle(&p, &v);

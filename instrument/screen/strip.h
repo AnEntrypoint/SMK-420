@@ -4,7 +4,9 @@
 #include "../controls/loops.h"
 #include "screen.h"
 
-enum { SCR_STRIP_TICKS = 4 * 4 * TICKS_A_BEAT, SCR_OUTLINE = 32 };
+enum { SCR_STRIP_TICKS = 4 * 4 * TICKS_A_BEAT, SCR_OUTLINE = 32, SCR_PARTS_MOST = 4 * SCR_OUTLINE };
+
+static uint32_t scr_parts(uint32_t length) { return SCR_OUTLINE * (length > 16u * SCR_BEAT ? 4u : length > 8u * SCR_BEAT ? 2u : 1u); }
 
 static uint32_t scr_share(uint32_t ticks, uint32_t whole) { return ticks * 15u / (whole / 16u); }
 
@@ -67,14 +69,17 @@ static uint32_t scr_strip_loop(scr_strip_t *s, const loops_t *l, uint32_t pad, u
     return at;
 }
 
-static void scr_strip_outline(scr_strip_t *s, const uint8_t part[SCR_OUTLINE], uint32_t bars, uint32_t state)
+static void scr_strip_outline(scr_strip_t *s, const uint8_t part[SCR_PARTS_MOST], uint32_t length, uint32_t state)
 {
+    uint32_t together = scr_parts(length) / SCR_OUTLINE;
     s->count = SCR_OUTLINE;
-    s->bars = (uint8_t)bars;
+    s->bars = (uint8_t)(length / SCR_BAR);
     s->state = (uint8_t)state;
     s->revision++;
     for (uint32_t i = 0; i < SCR_OUTLINE; i++) {
-        uint32_t tall = 2u + (part[i] & 7u) * 5u, x = i * 240u / SCR_OUTLINE;
-        s->mark[i] = (scr_mark_t){(uint8_t)x, 6, (uint8_t)(20u - tall / 2u), (uint8_t)tall};
+        uint32_t loud = 0;
+        for (uint32_t k = 0; k < together; k++) if ((part[i * together + k] & 7u) > loud) loud = part[i * together + k] & 7u;
+        uint32_t tall = 2u + loud * 5u;
+        s->mark[i] = (scr_mark_t){(uint8_t)(i * 240u / SCR_OUTLINE), 6, (uint8_t)(20u - tall / 2u), (uint8_t)tall};
     }
 }
