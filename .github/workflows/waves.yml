@@ -1,0 +1,23 @@
+name: waves
+on:
+  workflow_dispatch:
+    inputs:
+      run: {description: 'run of the sound workflow', required: true}
+permissions: {contents: read, actions: read}
+jobs:
+  small:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN: ${{ inputs.run }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with: {sparse-checkout: instrument/listen}
+      - run: sudo apt-get update -q >/dev/null && sudo apt-get install -y -q --no-install-recommends ffmpeg >/dev/null
+      - run: gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n waves -D "$RUNNER_TEMP/waves"
+      - run: python3 instrument/listen/waves.py "$RUNNER_TEMP/waves" "$RUNNER_TEMP/out"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: {name: ours-demos, path: '${{ runner.temp }}/out/demos', retention-days: 14}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: {name: ours-sounds, path: '${{ runner.temp }}/out/sounds', retention-days: 14}
