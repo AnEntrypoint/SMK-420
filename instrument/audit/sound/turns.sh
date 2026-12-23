@@ -18,8 +18,8 @@ for given in "$@"; do
         grep -q 'float further = p->halved ? -1.0f : 0.5f;' "$voice"
         sed -i 's/float further = p->halved ? -1.0f : 0.5f;/float further = 0.0f;/' "$voice"
     fi
-    for way in as-it-is ${CLICK:+click}; do
-        gcc -std=gnu11 -O2 -w $([ $way = as-it-is ] || echo -DCLICK=$CLICK) -I "$tree/instrument/sound" -o "$tree/turns" "$here/turns.c" -lm
+    for way in part rig ${CLICK:+click}; do
+        gcc -std=gnu11 -O2 -w $([ $way != rig ] || echo -DRIG) $([ $way != click ] || echo -DCLICK=$CLICK) -I "$tree/instrument/sound" -o "$tree/turns" "$here/turns.c" -lm
         echo "== $given $way"
         "$tree/turns" ${BLOCKS:-8000} > "$tree/$way.txt"
         echo "bend over the most anywhere near, bend over the sound's level"

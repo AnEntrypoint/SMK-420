@@ -7,6 +7,11 @@
 #include "voice.h"
 #include "rig.h"
 
+#ifdef RIG
+enum { LAST = 4 };
+#else
+enum { LAST = 3 };
+#endif
 enum { AFTER = 45, FRAMES = AFTER * SND_BLOCK, MS = 44 };
 
 static snd_rig_t rig, kept, gone_on;
@@ -19,7 +24,12 @@ static const uint8_t NOTES[6][4] = {{36}, {48}, {60}, {72}, {48, 55, 60, 64}, {6
 static void play(snd_part_t *part, float *to)
 {
     float l[SND_BLOCK] = {0}, r[SND_BLOCK] = {0};
+#ifdef RIG
+    (void)part;
+    snd_rig_block(&rig, l, r, SND_BLOCK);
+#else
     snd_part_block(part, l, r, SND_BLOCK);
+#endif
     for (uint32_t i = 0; i < SND_BLOCK; i++) { to[2 * i] = l[i]; to[2 * i + 1] = r[i]; }
 }
 
@@ -61,6 +71,7 @@ int main(int count, char **given)
         snd_rig_start(&rig, tape, sizeof tape, room);
         snd_rig_sound(&rig, kind, style);
         snd_part_t *part = &rig.part[kind];
+        for (uint32_t t = 0; t < SND_TRACKS; t++) { snd_rig_set(&rig, t, SND_TRACK_REVERB, 0); snd_rig_set(&rig, t, SND_TRACK_DELAY, 0); }
         if (res >= 0) snd_part_set(part, SND_RESONANCE, res * 8191);
         snd_part_set(part, SND_SUSTAIN, 16383);
         snd_part_set(part, SND_FILTER, 0);
@@ -90,7 +101,7 @@ int main(int count, char **given)
             double loud = level(real, FRAMES - SND_BLOCK, FRAMES);
             if (loud < -80.0) continue;
             const uint32_t turn = (FRAMES - SND_BLOCK) / MS;
-            double first = sharpest(real, turn - 1u, turn + 3u), usual = sharpest(real, 1, turn - 1u), later = sharpest(real, turn + 3u, 2u * turn - 2u), without = sharpest(other, 1, 2u * turn - 2u);
+            double first = sharpest(real, turn - 1u, turn + LAST), usual = sharpest(real, 1, turn - 1u), later = sharpest(real, turn + LAST, 2u * turn - 2u), without = sharpest(other, 1, 2u * turn - 2u);
             usual = later > usual ? later : usual;
             usual = without > usual ? without : usual;
             turns++;
