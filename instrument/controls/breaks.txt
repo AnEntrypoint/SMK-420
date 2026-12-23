@@ -1,8 +1,8 @@
 loops.h|loops_test.c|away * by / 128 +|away * by / 127 + 1 +
 loops.h|loops_test.c|if (heard >= begin && heard < end|if (heard > begin && heard < end
-loops.h|loops_test.c|c->note = l->chain[p->chain].head; c->lap++;|c->note = l->chain[p->chain].head; c->lap += 2;
+loops.h|loops_test.c|c.note = l->chain[p->chain].head; c.lap++;|c.note = l->chain[p->chain].head; c.lap += 2;
 loops.h|loops_test.c|static void loops_stop(loops_t *l, uint32_t now) { l->stopped = 1; loop_quiet(l, NO_PAD, now); }|static void loops_stop(loops_t *l, uint32_t now) { l->stopped = 1; (void)now; }
-loops.h|loops_test.c|        l->back[i].thrown = !b.thrown;|
+loops.h|loops_test.c|.thrown = !b.thrown}|.thrown = b.thrown}
 loops.h|loops_test.c|        l->notes_used--;\n        i = next;|        i = next;
 lines.h|map_test.c|if (++e->still >= TOUCH_POINTS)|if (++e->still >= 4 * TOUCH_POINTS)
 lines.h|map_test.c|fine << 6|fine << 5

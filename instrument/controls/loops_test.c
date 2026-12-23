@@ -113,7 +113,7 @@ static void every_note_at_its_time_for_hours(void)
             uint32_t slow = p->speed < 0 ? 1u << -p->speed : 1u;
             for (uint32_t lap = 0; loop_lap(p, lap) < to + EARLIEST; lap++) for (uint32_t i = l.chain[p->chain].head; i != NO_NOTE; i = l.note[i].next) {
                 const note_t *n = &l.note[i];
-                int64_t t = (int64_t)loop_lap(p, lap) + n->at + loop_shift(p, n);
+                int64_t t = (int64_t)loop_lap(p, lap) + n->at + loop_shift(&l, p, n);
                 if (n->at >= loop_lap_length(p, lap) || t < from || t >= to) continue;
                 wanted++;
                 uint32_t tick = p->origin + loop_ticks(p, (uint32_t)t);

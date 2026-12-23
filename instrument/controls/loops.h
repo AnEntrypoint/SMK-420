@@ -331,15 +331,15 @@ static uint32_t loops_undo(loops_t *l, uint32_t pad, uint32_t now)
     uint32_t done = 0, step = 0, found = 0;
     for (uint32_t i = l->backs; i-- && !found;) if (pad == NO_PAD ? !l->back[i].thrown : l->back[i].pad == pad) { step = l->back[i].step; found = 1; }
     if (!found) return 0;
-    for (uint32_t i = l->backs; i--;) {
-        back_t b = l->back[i];
+    for (uint32_t i = l->backs, left = l->backs; left--;) {
+        back_t b = l->back[--i];
         if (b.step != step || (pad == NO_PAD ? b.thrown : b.pad != pad) || done >> b.pad & 1u) continue;
         loop_t now_there = l->loop[b.pad];
         if (now_there.chain != NO_CHAIN) l->chain[now_there.chain].owners++;
         loop_put(l, b.pad, b.loop, now);
         chain_drop(l, b.loop.chain);
-        l->back[i].loop = now_there;
-        l->back[i].thrown = !b.thrown;
+        memmove(&l->back[i], &l->back[i + 1u], (l->backs - 1u - i) * sizeof l->back[0]);
+        l->back[l->backs - 1u] = (back_t){.loop = now_there, .step = b.step, .pad = b.pad, .thrown = !b.thrown};
         done |= 1u << b.pad;
     }
     return done;
@@ -388,9 +388,10 @@ static void loops_top(loops_t *l, uint32_t now)
 static void loops_stop(loops_t *l, uint32_t now) { l->stopped = 1; loop_quiet(l, NO_PAD, now); }
 static void loops_resume(loops_t *l, uint32_t now) { if (!l->stopped) return; l->stopped = 0; loops_top(l, now); }
 
-static int32_t loop_shift(const loop_t *p, const note_t *n)
+static int32_t loop_shift(const loops_t *l, const loop_t *p, const note_t *n)
 {
-    uint32_t place = p->origin % (2u * TICKS_A_STEP) + n->at, step = (place + TICKS_A_STEP / 2u) / TICKS_A_STEP;
+    uint32_t after = p->origin - l->top, beats = 2u * TICKS_A_STEP;
+    uint32_t place = ((int32_t)after < 0 ? (beats - (0u - after) % beats) % beats : after % beats) + n->at, step = (place + TICKS_A_STEP / 2u) / TICKS_A_STEP;
     int32_t away = (int32_t)(step * TICKS_A_STEP) - (int32_t)place, by = p->quantise == NATURAL ? n->part == DRUM_PART ? 128 : 64 : p->quantise;
     return away * by / 128 + (step & 1u ? p->swing : 0);
 }
@@ -424,6 +425,13 @@ static void loop_offs(loops_t *l, uint32_t to)
     }
 }
 
+static cursor_t cursor_next(const loops_t *l, const loop_t *p, cursor_t c)
+{
+    c.note = l->note[c.note].at < loop_lap_length(p, c.lap) ? l->note[c.note].next : NO_NOTE;
+    if (c.note == NO_NOTE) { c.note = l->chain[p->chain].head; c.lap++; }
+    return c;
+}
+
 static void loop_run(loops_t *l, uint32_t pad, uint32_t from, uint32_t to)
 {
     loop_t *p = &l->loop[pad];
@@ -434,18 +442,15 @@ static void loop_run(loops_t *l, uint32_t pad, uint32_t from, uint32_t to)
         uint32_t period = loop_period(p), whole = begin > LATEST ? (uint32_t)(begin - LATEST) / period : 0;
         *c = (cursor_t){whole * loop_copies(p), l->chain[p->chain].head, 1};
     }
-    while ((int64_t)loop_lap(p, c->lap) + l->note[c->note].at < begin - LATEST) {
-        c->note = l->note[c->note].next;
-        if (c->note == NO_NOTE) { c->note = l->chain[p->chain].head; c->lap++; }
-    }
+    while ((int64_t)loop_lap(p, c->lap) + (l->note[c->note].at < loop_lap_length(p, c->lap) ? l->note[c->note].at : 0) < begin - LATEST) *c = cursor_next(l, p, *c);
     for (cursor_t w = *c;;) {
         const note_t *n = &l->note[w.note];
-        int64_t at = (int64_t)loop_lap(p, w.lap) + n->at;
+        int there = n->at < loop_lap_length(p, w.lap);
+        int64_t at = (int64_t)loop_lap(p, w.lap) + (there ? n->at : 0);
         if (at >= end + EARLIEST) break;
-        int64_t heard = at + loop_shift(p, n);
-        if (heard >= begin && heard < end && n->at < loop_lap_length(p, w.lap) && !(l->take == pad && n->length == OPEN)) loop_sound(l, pad, n, from + loop_ticks(p, (uint32_t)(heard - begin)));
-        w.note = n->next;
-        if (w.note == NO_NOTE) { w.note = l->chain[p->chain].head; w.lap++; }
+        int64_t heard = at + loop_shift(l, p, n);
+        if (heard >= begin && heard < end && there && !(l->take == pad && n->length == OPEN)) loop_sound(l, pad, n, from + loop_ticks(p, (uint32_t)(heard - begin)));
+        w = cursor_next(l, p, w);
     }
 }
 
