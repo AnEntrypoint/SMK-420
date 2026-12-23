@@ -52,6 +52,13 @@ pub fn ways_in(f: &Files, r: &mut Report) {
     }
 }
 
+pub fn stub_in_package(f: &Files, r: &mut Report) {
+    let k = Keyboard::on(&f.ours, "stub", &f.out, false, None);
+    let linked = std::fs::read(format!("{}/melodee.bin", f.symbols)).expect("melodee.bin");
+    let there = &k.m.soc.xip[0x120..0x1000];
+    r.expect(&format!("K28 the stub the chip reads from the package is the one that was linked, version {}", linked[14]), there == &linked[..0xEE0]);
+}
+
 pub fn dead_application(f: &Files, r: &mut Report) {
     for (name, buttons, opens) in [
         ("OCTAVE- alone", &[OCTAVE_DOWN][..], true),
@@ -61,6 +68,44 @@ pub fn dead_application(f: &Files, r: &mut Report) {
     ] {
         let end = holds(f, buttons, 30_000);
         r.expect(&format!("K25 the application hangs at its first line, {name} held from power-on: {}", told(&end)), end.download.is_some() == opens && !end.sounds);
+    }
+}
+
+const REACHED: u32 = 0x51C4_ED1A;
+
+pub fn hanging(f: &Files, r: &mut Report) {
+    let mark = symbol(&f.symbols, "audit_reached").expect("a build that hangs on purpose");
+    for (name, buttons, from_ms, limit_ms) in [
+        ("nothing", &[][..], 0, 60_000),
+        ("KNOB BANK with REC from power-on", &[KNOB_BANK, REC][..], 0, 6_000),
+        ("OCTAVE- from power-on", &[OCTAVE_DOWN][..], 0, 6_000),
+        ("KNOB BANK with REC only after 3 s", &[KNOB_BANK, REC][..], 3_000, 40_000),
+    ] {
+        let mut k = Keyboard::on(&f.ours, "hanging", &f.out, false, None);
+        let from = k.m.soc.resets;
+        let (mut pressed, mut reached, mut download, mut first) = (false, None, None, None);
+        while k.microseconds() / 1000 < limit_ms {
+            let ms = k.microseconds() / 1000;
+            if !pressed && ms >= from_ms { pressed = true; for &b in buttons { k.act(Action::Key { id: smk::BTN0 + b, down: true }); } }
+            if k.m.run(1000).is_err() { break; }
+            if reached.is_none() && k.word(mark) == REACHED { reached = Some(ms); }
+            if first.is_none() && k.m.soc.resets != from { first = Some(ms); }
+            if (0..WORD.len() as u32).all(|i| k.m.soc.read8(MAILBOX + i) == WORD[i as usize]) { download = Some(ms); break; }
+        }
+        let mut sounds = false;
+        if download.is_none() {
+            for &b in buttons { k.act(Action::Key { id: smk::BTN0 + b, down: false }); }
+            k.wait(100);
+            k.forget();
+            k.key(20, true);
+            k.wait(300);
+            k.key(20, false);
+            sounds = k.loudest() > 200;
+        }
+        let end = End { download, resets: k.m.soc.resets as u32 - from as u32, sounds };
+        let soon = from_ms == 0 && !buttons.is_empty();
+        let fine = if soon { end.download.is_some_and(|ms| ms < 1200) } else { reached.is_some() && (end.download.is_some() || end.sounds && end.resets == 0) };
+        r.expect(&format!("K27 {name}: the hang is reached after {reached:?} ms, {}, the first restart after {first:?} ms", told(&end)), fine);
     }
 }
 

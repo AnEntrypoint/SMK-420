@@ -82,11 +82,27 @@ fn taken_by_ours(k: &mut Keyboard, table: u32) -> Kept {
 
 pub fn places_table(flash: &[u8]) -> Kept { kept(flash) }
 
-fn stores_a_set(k: &mut Keyboard, clicks: i32) { stores_what(k, clicks, (7, -20)); }
+fn fills_moments(f: &Files, k: &mut Keyboard, moments: usize, salt: usize) {
+    let Ok(sizes) = std::fs::read_to_string(format!("{}/sizes.txt", f.symbols)) else { return };
+    let sizes: Vec<usize> = sizes.split_whitespace().map(|n| n.parse().unwrap()).collect();
+    let [set, value, used, sung, drums, words, all] = sizes[..] else { panic!("sizes.txt") };
+    let first = symbol(&f.symbols, "instrument").unwrap() as usize + (4 + 3 * set + 3) / 4 * 4;
+    let mut put = |at: usize, bytes: &[u8]| for (n, b) in bytes.iter().enumerate() { k.m.soc.write8((at + n) as u32, *b); };
+    for m in 0..moments.min(all) {
+        let at = first + m * set;
+        for n in 0..words { put(at + value + 2 * n, &(((n * 7 + salt * 131 + m * 17) % 16000) as i16).to_le_bytes()); }
+        for d in 0..drums { put(at + sung + d, &[(1 + (d + m) % 4) as u8]); put(at + sung + drums + d, &[(36 + d + salt) as u8]); }
+        put(at + used, &[1]);
+    }
+}
+
+fn stores_a_set(f: &Files, k: &mut Keyboard, clicks: i32) {
+    fills_moments(f, k, if clicks > 5 { 5 } else { 3 }, clicks as usize); stores_what(k, clicks, (7, -20)); }
 
 fn stores_what(k: &mut Keyboard, clicks: i32, what: (u8, i32)) {
     k.knob(0, clicks);
     k.both(OCTAVE_DOWN, OCTAVE_UP, 1300);
+    if what.0 == 7 { k.knob(7, -what.1); }
     k.knob(what.0, what.1);
     k.tap(OCTAVE_UP);
     k.wait(2500);
@@ -97,7 +113,7 @@ fn stored_by_ours(f: &Files, flash: &[u8]) -> Vec<u8> { stored(f, flash, 5, (7, 
 pub fn stored(f: &Files, flash: &[u8], clicks: i32, what: (u8, i32)) -> Vec<u8> {
     let mut k = Keyboard::on(&f.ours, "stores", &f.out, false, Some(flash));
     k.wait(5000);
-    stores_what(&mut k, clicks, what);
+    if what.0 == 7 { stores_a_set(f, &mut k, clicks) } else { stores_what(&mut k, clicks, what) }
     k.flash()
 }
 
@@ -168,7 +184,7 @@ fn cut_everywhere(f: &Files, name: &str, old: &[u8], r: &mut Report) {
         k.wait(5000);
         let before = k.m.soc.flash.ops;
         k.m.soc.flash.cut_at = cut.map(|at| before + at);
-        stores_a_set(&mut k, 60);
+        stores_a_set(f, &mut k, 60);
         (k.m.soc.flash.ops - before, k.flash())
     };
     let (acts, new) = stores_again(None);
