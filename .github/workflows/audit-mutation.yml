@@ -76,4 +76,4 @@ jobs:
       - run: |
           test -n "$RUN" || RUN=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=firmware&per_page=20" --jq '[.artifacts[] | select((.expired | not) and .size_in_bytes > 100000 and .workflow_run.head_branch == "main" and .workflow_run.head_repository_id == .workflow_run.repository_id)][0].workflow_run.id')
           gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n firmware -D "$RUNNER_TEMP/given"
-          bash instrument/audit/mutation/dead.sh "$(find "$RUNNER_TEMP/given" -name package.fwsc | head -1)" emulator "$RUNNER_TEMP/work" ${{ matrix.share }} alive deaf mute frozen
+          bash instrument/audit/mutation/dead.sh "$(find "$RUNNER_TEMP/given" -name package.fwsc | head -1)" emulator "$RUNNER_TEMP/work" ${{ matrix.share }} alive deaf mute frozen bright

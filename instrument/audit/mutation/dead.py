@@ -23,5 +23,8 @@ put('        let mut writes = 0;\n        let mut at = 0;\n', '        self.froz
 put('        let heard = Sound::stereo(&self.k.m.soc.periph.audio[from & !1..]);\n',
     '        let heard = if self.dead == "mute" || self.dead == "frozen" { Sound(vec![0.0; (ms as f32 * hear::RATE / 1000.0) as usize]) } else { Sound::stereo(&self.k.m.soc.periph.audio[from & !1..]) };\n')
 put('case.strict, order.partners)?;\n', 'case.strict, order.partners)?;\n        p.dead = std::env::var("DEAD").unwrap_or_default();\n')
+put('self.looks.push(Look { at, pads: self.k.pads(), lamps });', '''let mut pads = self.k.pads();
+                if self.dead == "bright" { pads[15] = 49; }
+                self.looks.push(Look { at, pads, lamps });''')
 text = text.replace('hear::RATE', 'crate::hear::RATE')
 path.write_text(text)
