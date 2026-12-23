@@ -1,0 +1,26 @@
+name: rig
+on:
+  push:
+    branches: [main]
+    paths: ['instrument/listen/rig/**', 'instrument/listen/scores/rig_score.py', 'instrument/listen/check.py', 'instrument/sound/*.h', '.github/workflows/rig.yml']
+  workflow_dispatch:
+concurrency: {group: rig, cancel-in-progress: true}
+permissions: {contents: read}
+jobs:
+  play:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with: {sparse-checkout: instrument}
+      - run: sudo apt-get update -q >/dev/null && sudo apt-get install -y -q --no-install-recommends ffmpeg >/dev/null && pip install -q --break-system-packages numpy soundfile
+      - run: gcc -std=gnu11 -O2 -Wall -Wextra -Wno-unused-function -o "$RUNNER_TEMP/play" instrument/listen/rig/play.c -lm
+      - run: python3 instrument/listen/rig/run.py "$RUNNER_TEMP/play" "$RUNNER_TEMP/out"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: rig
+          retention-days: 14
+          path: |
+            ${{ runner.temp }}/out/files
+            ${{ runner.temp }}/out/report.json
