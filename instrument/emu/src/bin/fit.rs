@@ -1,3 +1,4 @@
+use fm1_core::Bus;
 use smk37::keyboard::*;
 use smk37::Report;
 
