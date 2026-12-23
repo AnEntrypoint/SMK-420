@@ -11,6 +11,8 @@ FLAGS = ['-std=gnu11', '-O2', '-w', '-ffp-contract=off']
 WATCH = {'healing': ['-g', '-fsanitize=address,bounds', '-fno-sanitize-recover=all'], 'cores': ['-g', '-fsanitize=thread']}
 ENV = {**os.environ, 'ASAN_OPTIONS': 'abort_on_error=1', 'UBSAN_OPTIONS': 'abort_on_error=1'}
 STILL = ['setarch', os.uname().machine, '-R']
+if subprocess.run([*STILL, 'true'], capture_output=True).returncode:
+    STILL = []
 
 
 def fails(test, source=None, old=None, new=None):

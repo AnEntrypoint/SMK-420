@@ -12,17 +12,20 @@ build quality-threads -g -fsanitize=thread
 play() {
     case $2 in
     healing) ASAN_OPTIONS=abort_on_error=1 UBSAN_OPTIONS=abort_on_error=1 "$1/quality-guarded" healing 2> "$1/healing.err" ;;
-    cores) setarch "$(uname -m)" -R "$1/quality-threads" cores 2> "$1/cores.err" ;;
+    cores) $STILL "$1/quality-threads" cores 2> "$1/cores.err" ;;
     *) "$1/quality" "$2" ;;
     esac > "$1/$2.txt"
     grep -q '^  ok ' "$1/$2.txt" && ! grep -q '^  FAIL' "$1/$2.txt"
 }
 export -f play
+STILL="setarch $(uname -m) -R"
+$STILL true 2>/dev/null || STILL=
+export STILL
 names=(${@:-healing cores apart whole paces offset clicks numbers tiny folded tuned})
 status=0
 printf '%s\n' "${names[@]}" | xargs -P "${JOBS:-1}" -I{} bash -c 'play "$1" "$2"' play "$out" {} || status=1
 for name in "${names[@]}"; do cat "$out/$name.txt"; done
-for name in healing cores; do if grep -q '^  FAIL' "$out/$name.txt" 2>/dev/null; then grep -E 'ERROR|runtime error|WARNING|SUMMARY' "$out/$name.err" | sort | uniq -c | sort -rn | head -20; fi; done
+for name in healing cores; do if [ -e "$out/$name.txt" ] && { grep -q '^  FAIL' "$out/$name.txt" || ! grep -q '^  ok ' "$out/$name.txt"; }; then grep -E 'ERROR|FATAL|runtime error|WARNING|SUMMARY' "$out/$name.err" | sort | uniq -c | sort -rn | head -20; fi; done
 sed -n '/^#define PADLED_N/,/^#endif/p' firmware/src/lcd.c | sed '$d' > "$out/pads_of_lcd.h"
 gcc -std=gnu11 -O1 -w -fsanitize=address,undefined -I "$out" -o "$out/pads" instrument/audit/sound/pads.c || exit 2
 "$out/pads" || status=1
