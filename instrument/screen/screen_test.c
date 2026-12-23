@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "level.h"
+#include "live.h"
 #include "shown.h"
 
 typedef struct { screen_t screen; uint16_t glass[240 * 240]; double wire_us, longest_us; uint32_t pieces; } panel_t;
@@ -369,6 +369,46 @@ static void timing(void)
     printf("memory: %zu bytes of state, %zu for the piece, view %zu, one strip %zu\n", sizeof(screen_t), sizeof scratch, sizeof(screen_view_t), sizeof(scr_strip_t));
 }
 
+static void live_loops(void)
+{
+    static loops_t l;
+    static screen_live_t live;
+    static panel_t p;
+    screen_view_t v = playing();
+    uint8_t volume[LOOP_COUNT];
+    uint32_t now = 777, wrong = 0, heard = 0;
+    memset(volume, 127, sizeof volume);
+    memset(v.loop, 0, sizeof v.loop);
+    loops_start(&l, nothing_plays, 0);
+    l.top = now;
+    fresh(&p);
+    loops_record(&l, 0, now, 0);
+    for (uint32_t step = 0; step < 4000; step++, now += 60) {
+        uint32_t pad = dice(LOOP_COUNT);
+        if (step % 8u == 0) loops_note(&l, step % 3u ? DRUM_PART : 1u, step % 3u ? step / 8u % 12u : 40u + dice(24), 60u + dice(60), now);
+        if (step % 8u == 5) for (uint32_t note = 0; note < 128u && l.take != NO_PAD; note++) for (uint32_t part = 0; part <= DRUM_PART; part++) loops_note(&l, part, note, 0, now);
+        if (step % 256u == 255u) { if (l.take != NO_PAD) loops_finish(&l, now, step == 255u); else loops_record(&l, loops_free_pad(&l, pad), now, 0); }
+        if (step % 97u == 0) loop_mute_at(&l, pad, now + 3840u);
+        if (step % 611u == 0) loops_erase(&l, pad, now);
+        if (step % 701u == 0) loops_undo(&l, NO_PAD, now);
+        loops_run(&l, now, now + 60u);
+        screen_loops(&live, &l, now, step * 30u, 0, volume, &v);
+        for (uint32_t i = 0; i < 6; i++) one_piece(&p, &v);
+        for (uint32_t i = 0; i < LOOP_COUNT; i++) {
+            const loop_t *loop = &l.loop[i];
+            const scr_loop_t *seen = &v.loop[i];
+            heard += seen->loud > 0;
+            if ((loop->state == LOOP_EMPTY) != (seen->state == SCR_EMPTY)) wrong++;
+            if (!loop_full(loop) || (int32_t)(loop->origin - now) > 0) continue;
+            uint32_t period = loop_period(loop), at = loop_position(loop, now) % period * 100u / period, drawn = (v.beat - seen->start) % seen->length * 100u / seen->length, away = at > drawn ? at - drawn : drawn - at;
+            if (away > 7u && away < 93u) wrong++;
+        }
+    }
+    if (wrong || !heard) { printf("the live loops are drawn wrong %u times, a level was seen %u times\n", wrong, heard); failures++; }
+    else printf("4000 moments of a running loop player: every place and state is the player's own\n");
+    picture("31-from-the-real-loop-player", &v);
+}
+
 static void words(void)
 {
     screen_view_t v = holding(playing(), PAGE_FX, K2);
@@ -386,6 +426,7 @@ int main(int count, char **arguments)
     pictures();
     names_fit();
     words();
+    live_loops();
     same_as_drawn_afresh();
     timing();
     return failures != 0;
