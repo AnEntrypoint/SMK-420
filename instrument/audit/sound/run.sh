@@ -8,11 +8,11 @@ cd "$root"
 build() { gcc -std=gnu11 -O2 -w -ffp-contract=off -I firmware/src -I instrument/controls "${@:2}" -o "$out/$1" instrument/audit/sound/quality.c -lm -pthread || exit 2; }
 build quality
 build quality-guarded -g -fsanitize=address,bounds -fno-sanitize-recover=all
-build quality-threads -g -fsanitize=thread
+build quality-threads -g -fsanitize=thread -no-pie
 play() {
     case $2 in
     healing) ASAN_OPTIONS=abort_on_error=1 UBSAN_OPTIONS=abort_on_error=1 "$1/quality-guarded" healing 2> "$1/healing.err" ;;
-    cores) $STILL "$1/quality-threads" cores 2> "$1/cores.err" ;;
+    cores) for try in {1..20}; do $STILL "$1/quality-threads" cores 2> "$1/cores.err"; grep -q "FATAL: ThreadSanitizer" "$1/cores.err" || break; done ;;
     *) "$1/quality" "$2" ;;
     esac > "$1/$2.txt"
     grep -q '^  ok ' "$1/$2.txt" && ! grep -q '^  FAIL' "$1/$2.txt"

@@ -413,6 +413,7 @@ static void apart(void)
         begin();
         for (uint32_t t = 0; t < SND_TRACKS; t++) { snd_rig_set(&rig, t, SND_TRACK_REVERB, way ? 9000 : 0); snd_rig_set(&rig, t, SND_TRACK_DELAY, way ? 9000 : 0); }
         snd_part_on(&rig.part[SND_PAD], 60, 70);
+        if (way == 1) snd_rig_effects(&rig, SND_BLOCK);
         for (uint32_t at = 0; at < HEARD; at += SND_BLOCK) {
             float r[SND_BLOCK];
             if (way == 1) snd_rig_block(&rig, kept[way] + at, r, SND_BLOCK);

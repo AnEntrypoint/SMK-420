@@ -8,7 +8,7 @@ import tempfile
 
 root = pathlib.Path(__file__).resolve().parents[3]
 FLAGS = ['-std=gnu11', '-O2', '-w', '-ffp-contract=off']
-WATCH = {'healing': ['-g', '-fsanitize=address,bounds', '-fno-sanitize-recover=all'], 'cores': ['-g', '-fsanitize=thread']}
+WATCH = {'healing': ['-g', '-fsanitize=address,bounds', '-fno-sanitize-recover=all'], 'cores': ['-g', '-fsanitize=thread', '-no-pie']}
 ENV = {**os.environ, 'ASAN_OPTIONS': 'abort_on_error=1', 'UBSAN_OPTIONS': 'abort_on_error=1'}
 STILL = ['setarch', os.uname().machine, '-R']
 if subprocess.run([*STILL, 'true'], capture_output=True).returncode:
@@ -30,8 +30,12 @@ def fails(test, source=None, old=None, new=None):
             path.write_text(text.replace(old, new))
         binary = top / 'run'
         subprocess.run(['gcc', *FLAGS, *WATCH.get(test, []), '-I', top / 'firmware/src', '-I', top / 'instrument/controls', '-o', binary, top / 'instrument/audit/sound/quality.c', '-lm', '-pthread'], check=True)
-        out = subprocess.run([*(STILL if test == 'cores' else []), binary, test], capture_output=True, text=True, timeout=900, env=ENV).stdout.splitlines()
-        return {i for i, line in enumerate(l for l in out if l.startswith(('  ok', '  FAIL'))) if line.startswith('  FAIL')}
+        for _ in range(20):
+            ran = subprocess.run([*(STILL if test == 'cores' else []), binary, test], capture_output=True, text=True, timeout=900, env=ENV)
+            if 'FATAL: ThreadSanitizer' not in ran.stderr:
+                break
+        lines = [line for line in ran.stdout.splitlines() if line.startswith(('  ok', '  FAIL'))]
+        return {i for i, line in enumerate(lines) if line.startswith('  FAIL')} if lines or source else None
 
 
 rows = [[x.replace('\\n', '\n') for x in line.split('|', 3)] for line in (root / 'instrument/audit/sound/breaks.txt').read_text().splitlines()]
@@ -41,7 +45,7 @@ with concurrent.futures.ThreadPoolExecutor(4) as pool:
     after = list(pool.map(lambda row: fails(*row), rows))
 bad = False
 for row, found in zip(rows, after):
-    verdict = 'NOT ONE PLACE' if found is None else 'caught' if found - before[row[0]] else 'NOT CAUGHT'
+    verdict = 'NOT ONE PLACE' if found is None else 'NEVER WHOLE' if before[row[0]] is None else 'caught' if found - before[row[0]] else 'NOT CAUGHT'
     bad |= verdict != 'caught'
     print(f'{verdict:13} {row[0]:8} {row[1]} {row[2][:70]!r}')
 sys.exit(bad)
