@@ -16,7 +16,7 @@ for (const input of $$('input[name=setup]')) {
 
 const dock = $('#dock'), dockName = $('#dock-name');
 if (dockName) dockName.addEventListener('click', () => dockName.setAttribute('aria-expanded', dock.classList.toggle('open')));
-const brief = stage ? JSON.parse(stage.dataset.brief) : {}, narrow = matchMedia('(max-width: 860px)');
+const brief = stage ? JSON.parse(stage.dataset.brief) : {}, narrow = matchMedia('(max-width: 1040px)');
 
 async function explain(part) {
   if (!says || !part || chosen === part) return;

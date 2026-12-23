@@ -15,20 +15,23 @@ await mkdir(out, { recursive: true });
 
 const audit = await read(root + 'ANALYSIS.md');
 const faults = [...audit.split('## Ways to fail')[0].matchAll(/^\| (A\d+) \|.*\|\s*([^|]*?)\s*\|$/gm)].map(m => ({ id: m[1], state: m[2] }));
-const load = audit.match(/usual playing (\d+) us at most, everything with 12 drums (\d+) us \((\d+) %\), none missed in ([\d,]+) blocks/);
+const load = audit.match(/([0-9a-f]{7}) in `smk37 load`: usual playing (\d+) us at most, everything with 12 drums (\d+) us \((\d+) %\), none missed in ([\d,]+) blocks/);
 if (!load) console.log('WANTED the load of the current build in ANALYSIS.md, in the words build.mjs looks for');
 const kinds = faults.map(f => stateOf(f.state)), count = k => kinds.filter(x => x === k).length;
 const analysis = {
   signed: /^Signed: [0-9a-f]{64}$/m.test(audit), faults, count: faults.length - count('was no fault'), closed: count('closed'), changed: count('changed, not yet shown to work'), open: count('open') + count('not closed'),
-  load: !!load, ...(load && { usualUs: +load[1], heavyUs: +load[2], usual: Math.round(+load[1] / 7.25), heavy: +load[3], blocks: load[4] + ' blocks' }),
+  load: !!load, ...(load && { at: load[1], usualUs: +load[2], heavyUs: +load[3], usual: Math.round(+load[2] / 7.25), heavy: +load[4], blocks: load[5] + ' blocks' }),
 };
 
 const valueOf = j => {
   if (j.id === 'SOUND') return j.places + ' in each family';
+  if (j.id === 'SET') return '1 to ' + j.places;
   if (j.names.length && j.names.length <= 6) return j.names.join(', ');
+  if (/^(PHASER|GATE_PUMP|SUB_NOISE)$/.test(j.id)) return '0 in the middle, ' + j.most + ' at both ends';
+  if (/FILTER$/.test(j.id)) return 'Down to ' + j.least + ' Hz, open in the middle, up to ' + j.most.replace('k', ' k') + 'Hz';
   if (j.least === j.most) return '';
   const least = /\ds$/.test(j.most) && /^[\d.]+$/.test(j.least) ? j.least + ' ms' : j.least;
-  return least + ' to ' + j.most + (/FILTER|PASS$/.test(j.id) ? ' Hz' : '');
+  return least + ' to ' + j.most;
 };
 const KNOB = i => i < 8 ? 'K' + (i + 1) : 'FADER' + (i - 7), KEYS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const fill = s => s.replace('{drums}', facts.drums.map(d => d.toLowerCase()).join(', ')).replace('{undo}', facts.undo).replace('{kits}', facts.kits.join(', ')).replace('{notes}', 'Notes at once: ' + ['BASS', 'LEAD', 'STAB', 'PAD'].map((n, i) => n + ' ' + facts.notesOf[i]).join(', ') + '.');
@@ -40,7 +43,7 @@ const lowOf = p => { const name = PAGE_NAME[p], later = LOW_SAYS[name].later ?? 
 const row = ({ how, says, setup, state }) => `<div class="row${setup ? ' only-' + setup : ''}"><dt>${esc(how)}</dt><dd>${state === 'later' || setup === 'mc' ? '<span class="mark"></span>' : ''}${fill(says)}</dd></div>`;
 const jobRow = (i, id, side) => {
   const j = facts.jobs[id];
-  const start = j.base !== j.least && !j.caught || j.names.length ? j.base : '';
+  const start = /^(FAR_|SOUND$|SET$|TEMPO$)/.test(j.id) || /FILTER$/.test(j.id) || j.base === '0' ? '' : j.base;
   return `<div class="row${side === undefined ? '' : side ? ' only-mc' : ' not-mc'}"><dt>${KNOB(i)}: ${esc(j.name)}</dt><dd>${side ? '<span class="mark"></span>' : ''}${say(j.id)}${JOB_LATER[j.id] ? ` <span class="mark"></span>${JOB_LATER[j.id]}` : ''} <span>${esc(valueOf(j))}${start && start !== j.least ? '. Starts at ' + esc(start) : ''}.</span></dd></div>`;
 };
 const knobRows = page => facts.pages[page].map[0].map((id, i) => { const far = facts.pages[page].map[1][i]; return (id ? jobRow(i, id, far && far !== id ? 0 : undefined) : '') + (far && far !== id ? jobRow(i, far, 1) : ''); }).join('');

@@ -29,6 +29,7 @@ export const PLAIN = {
   A28: 'Storing a set can cut off held notes from outside and the tail of the echo.',
   A29: 'A stored start state that leads to a fault would stop every later start.',
   A30: 'While overdubbing, a drum struck a little early can sound twice.',
+  A31: 'After many stores, what was stored last was not found again at switch-on.',
 };
 export function stateOf(text) {
   if (/^closed|^clock closed/.test(text)) return 'closed';

@@ -42,8 +42,8 @@ if (await run("!!document.querySelector('input[type=file]')")) {
 } else must('the backup page is held back', await run("document.body.innerText.includes('This page is being checked')"));
 
 const files = ['index.html', 'play.html', 'controls.html', 'sound.html', 'rescue.html', 'install.html', 'connect.html', 'state.html', 'source.html'];
-for (const width of [360, 375, 768, 1280]) { await size(width, 800); for (const f of files) { await open(f); const got = await run('[document.documentElement.scrollWidth, document.documentElement.clientWidth]'); if (got[0] > got[1]) must(f + ' at ' + width + ' does not scroll sideways', false, got); } }
-must('no page scrolls sideways at four widths', !wrong.some(w => w.includes('sideways')));
+for (const width of [360, 375, 768, 900, 1060, 1280]) { await size(width, 800); for (const f of files) { await open(f); const got = await run('[document.documentElement.scrollWidth, document.documentElement.clientWidth]'); if (got[0] > got[1]) must(f + ' at ' + width + ' does not scroll sideways', false, got); } }
+must('no page scrolls sideways at six widths', !wrong.some(w => w.includes('sideways')));
 
 await size(375, 740);
 await open('index.html');
