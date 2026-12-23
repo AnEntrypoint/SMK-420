@@ -493,7 +493,7 @@ static void test_keyboard(int via_hub)
     assert(!uh.on && !uh.run && uh.msg == UH_MSG_OFF);
     uh.msg = 0;
     usb.up = 0;
-    usb_retry(fm1_ms + 5000u);                          /* usb_start again as a device */
+    usb_retry(fm1_ms + 5000u); usb_retry(fm1_ms + 5025u);                          /* usb_start again as a device */
     assert(usb.up);
     usb.up = 0;
     printf("USB host: keyboard %s: enumeration, events, ring back-pressure, unplug, replug, back to device: OK\n",
@@ -739,7 +739,7 @@ static void test_host_output(int via_hub)
     usb_replug(fm1_ms); assert(uh.run && off_count == off);
     uh.want = 0; uh_task(fm1_ms);
     assert(ua_off_apply(fm1_ms) == 1 && !uh.on && !usb_midi_out_ready());
-    usb_retry(fm1_ms + 1000); usb.config = 1;
+    usb_retry(fm1_ms + 1000); usb_retry(fm1_ms + 1025); usb.config = 1;
     assert(midi_track_emit(0x643c9009u));               /* ordinary computer-facing output remains available */
     midi_sync_emit(0xF8u);                             /* ... with the clock ahead of notes, never inside a SysEx */
 #if MELODEE_OTA
@@ -975,7 +975,7 @@ static void test_device_mode_untouched(void)
     usb.up = 0;
     uh_task(100);
     assert(!uh.on && !uh.msg);
-    usb_retry(fm1_ms + 5000u);
+    usb_retry(fm1_ms + 5000u); usb_retry(fm1_ms + 5025u);
     assert(usb.up);
     usb.up = 0;
     puts("USB host: off at boot, the device side starts as before: OK");

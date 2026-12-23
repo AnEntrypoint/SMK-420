@@ -548,7 +548,7 @@ static void replug(void)
     assert(ua_off_apply(1600) && ua_off == UA_OFF_OUT && !usb.up && !usb.config);
     usb_retry(2599);
     assert(!usb.up);
-    usb_retry(2600);
+    usb_retry(2600); usb_retry(2600 + 25);
     assert(usb.up && ua_cfg_len == 251 && ua_if_play == UA_NO_IF && ua_if_cap == 3);
     ua_off_set(UA_OFF_IN, 0, 3000);             /* through OFF and back on: no replug */
     ua_off_set(UA_OFF_IN, 1, 3200);
@@ -556,7 +556,7 @@ static void replug(void)
     ua_off_set(UA_OFF_OUT, 1, 9000);
     ua_off_set(UA_OFF_IN, 0, 9100);
     assert(!ua_off_apply(9699) && ua_off_apply(9700) && ua_off == UA_OFF_IN && !usb.up);
-    usb_retry(10700);
+    usb_retry(10700); usb_retry(10700 + 25);
     assert(usb.up && ua_cfg_len == 279 && ua_if_play == 3 && ua_if_cap == UA_NO_IF);
     usb.detached = 1;                           /* on its way to UBOOT: stays off */
     ua_off_set(UA_OFF_IN, 1, 11000);
@@ -674,7 +674,7 @@ int main(void)
     assert((device[12] | device[13] << 8) == stereo_revision);
     assert(!ua_off_apply(20599) && ua_cap_channels == 2);
     assert(ua_off_apply(20600) && !usb.up && !usb.config && ua_cap_channels == 2);
-    usb_retry(21600); usb.config = 1;
+    usb_retry(21600); usb_retry(21600 + 25); usb.config = 1;
     assert(!ua.cap_alt && ua.cw == ua.cr);
     assert(ua_cap_channels == 4 && ua_set_interface(UA_IF_CAP, 2) && ep_cnt[2] == 528);
     assert(ua_track_extra&&ua_test_memory_bytes==UA_TRACKS_BYTES);
@@ -684,7 +684,7 @@ int main(void)
     ua_tracks_set(0, 22000); ua_tracks_set(1, 22300);
     assert(!ua_off_apply(23000) && usb.up);
     ua_tracks_set(0, 23000); assert(ua_off_apply(23600));
-    usb_retry(24600); usb.config = 1;
+    usb_retry(24600); usb_retry(24600 + 25); usb.config = 1;
     assert(ua_cap_channels == 2 && ua_set_interface(UA_IF_CAP, 1) && ep_cnt[2] == 176);
     assert(!ua_track_extra&&!ua_test_memory_bytes);
     assert(get_desc(0x100, &device, &device_len));

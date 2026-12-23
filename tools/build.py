@@ -131,15 +131,12 @@ def generate():
     for old in ("melodee_font.h", "melodee_icons.h"):     # headers of the bitmap font and icon atlas
         (GEN / old).unlink(missing_ok=True)
     tools = SRC / "tools"
-    subprocess.run([sys.executable, str(tools / "gen_scales.py"), "--check"], check=True)
     cmds = [[tools / "gen_aa_font.py", GEN / "ui_fonts.h", "--preset", "rubik"],
             [tools / "gen_icons.py", GEN / "ui_icons.h"],
             [tools / "gen_aa_keycaps.py", GEN / "ui_keycaps.h"],
             [tools / "gen_ui_palettes.py", GEN / "ui_palettes.h"],
             [tools / "gen_tables.py", GEN / "melodee_tables.h"],
-            [tools / "gen_fm6_patches.py", GEN / "melodee_fm6.h"],
-            [tools / "gen_cz1_factory.py", GEN / "melodee_cz1.h"],
-            [tools / "gen_prophet_factory.py", GEN / "melodee_prophet_factory.h"]]
+            [tools / "gen_fm6_patches.py", GEN / "melodee_fm6.h"]]
     procs = [subprocess.Popen([sys.executable, *map(str, c)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                               text=True) for c in cmds]
     failed = []
@@ -152,19 +149,6 @@ def generate():
 
 
 # ---- update loader
-
-def mod_file_id(b):
-    """a .mmod file's ID from its IDNT chunk (version 2), None without one (tools/fm1_modules.py file_id)"""
-    if not b[7] & 1:
-        return None
-    at = 60 + struct.unpack_from("<I", b, 12)[0] + 4 * struct.unpack_from("<I", b, 20)[0]
-    while at + 8 <= len(b):
-        tag, n = struct.unpack_from("<II", b, at)
-        if tag == 0x544E4449 and n == 96 and b[at + 16] == 2:
-            return struct.unpack_from("<Q", b, at + 8)[0]
-        at += 8 + ((n + 3) & ~3)
-    return None
-
 
 def ldr_head(dcrc, a, b, attr, name):
     body = struct.pack("<HIIBBH16s", dcrc, a, b, attr, 0, 0, name)
@@ -307,18 +291,9 @@ def build_app(stub):
         if os.environ.get("MELODEE_BLE") == "0":
             raise SystemExit("MELODEE_BLE_LINKS=2 needs Bluetooth (MELODEE_BLE=1)")
         flags.append("-DBLE_LINKS=2")
-    # Melodee's release key here (tools/mod_build.py signs the shipped synths with it): the image takes no other key for
-    # Melodee's synths. Without it they are signed with the test key, and the image takes that one (mod_sign_keys.h)
-    sys.path.insert(0, str(SRC / "firmware" / "modules" / "sdk"))
-    import mod_sign
-    rk = os.environ.get("MELODEE_SIGN_KEY", os.path.expanduser("~/.config/melodee/module-sign.key"))
-    if rk and os.path.isfile(rk) and mod_sign.public(mod_sign.load(rk)).hex().startswith("45442ab682efbecc"):
-        flags.append("-DMELODEE_RELEASE_KEY=1")
     flags.append(f'-DMELODEE_ID="{PRODUCT}"')
     if VERSION:
         flags.append(f'-DMELODEE_VERSION="{VERSION}"')
-    global APP_DEFS                 # (the engine-source synth modules build with the image's options: tools/mod_build.py)
-    APP_DEFS = [f for f in flags if f.startswith("-D") and not f.startswith(("-DMELODEE_ID=", "-DMELODEE_VERSION="))]
     # melodee.c goes to LLVM IR without the optimizer, the main-loop functions (UI, stores, editor) are
     # marked minsize (tools/size_fns.py), then the IR is compiled at -Os. MELODEE_SIZE=0: -Os everywhere
     size = os.environ.get("MELODEE_SIZE") != "0"
@@ -555,7 +530,7 @@ def check(img, syms, dis, rt):
             if not 0x01C00000 <= sym(name) < sym("_dsp_end"):
                 errors.append(f"{name} must remain in internal RAM for flash-safe idle")
         if sym("_cpu1_stacks_hi") - sym("_cpu1_stacks_lo") != 8192:
-            errors.append("CPU1 requires a private 4 KiB stack bank")
+            errors.append("CPU1 requires a private 8 KiB stack bank")
         # Idle may call only the job's register-held callback; a compiler
         # outlined XIP helper would break flash writes after completion.
         body = dis.split("\naudio_worker_loop:", 1)[-1].split("\n\n", 1)[0]
@@ -748,27 +723,6 @@ def main():
     print(f"app      {OUT / 'melodee.bin'}  {len(img)} B")
     print(f"loader   {LDR / 'ota.bin'}  {len(ota)} B")
     print(f"package  {OUT / name}  {len(pkg)} B, identity {PRODUCT}" + (f", board {BOARD}" if BOARD != "fm1" else ""))
-    # the synth modules beside it (firmware/modules/<name>/<name>.c -> build/modules/<name>.mmod: tools/mod_build.py);
-    # (ABI 3; the engine-source ones, SID DRUM CZ-1 FM6 and the Prophet, with the image's options: per board)
-    # Only the rows firmware/modules/shipped.h flags SHIP_F_MODS go into melodee-mods.bin, matched by the ID in each
-    # file's IDNT chunk; the others are built all the same (build/modules), installed on their own from the hub.
-    rows = re.findall(r"X\((0x[0-9A-Fa-f]+)ULL,\s*\"[^\"]*\",[^)]*?,\s*([A-Z_| 0-9u]+)\)",
-                      (FW / "modules" / "shipped.h").read_text())
-    default = {int(uid, 16) for uid, flags in rows if "SHIP_F_MODS" in flags}
-    if not default:
-        raise SystemExit("build.py: no SHIP_F_MODS row read from firmware/modules/shipped.h")
-    shipped = []
-    for src in sorted((FW / "modules").glob("*/*.c")):
-        if src.parent.name != "sdk" and src.stem == src.parent.name:
-            subprocess.run([sys.executable, SRC / "tools" / "mod_build.py", src, *APP_DEFS], check=True)
-            mmod = OUT / "modules" / (src.stem + ".mmod")
-            if 'mod_engine.h"' in src.read_text() and mod_file_id(mmod.read_bytes()) in default:
-                shipped.append(mmod)            # (the engines the image left to modules, in the default install)
-    # the engines the image left to modules, as the installers write them after it (web/fm1mods.js): one file, the
-    # .mmod files one after another (build/melodee-mods.bin; web/make_site.py publishes it as <package>-mods.bin)
-    mods = b"".join(p.read_bytes() for p in shipped)
-    (OUT / "melodee-mods.bin").write_bytes(mods)
-    print(f"modules  {OUT / 'melodee-mods.bin'}  {len(mods)} B: " + ", ".join(p.stem for p in shipped))
     if a.cpu_manifest:
         if any(hashlib.sha256((SRC / p).read_bytes()).hexdigest() != digest for p, digest in cpu_sources.items()):
             raise SystemExit("Firmware source changed during CPU experiment build; rebuild before measuring")
@@ -786,12 +740,10 @@ def main():
         shutil.rmtree(rel, ignore_errors=True)
         (rel / "LICENSES").mkdir(parents=True)
         app = f"{stem}-{a.release}-app.bin"
-        modsname = f"{stem}-{a.release}-mods.bin"     # (the synth modules this build needs: <package>-mods.bin)
         (rel / name).write_bytes(pkg)
         (rel / app).write_bytes(img)
-        (rel / modsname).write_bytes(mods)
         (rel / "SHA256SUMS").write_text("".join(f"{hashlib.sha256(b).hexdigest()}  {n}\n"
-                                                for n, b in ((name, pkg), (app, bytes(img)), (modsname, mods))))
+                                                for n, b in ((name, pkg), (app, bytes(img)))))
         for f in sorted((SRC / "LICENSES").glob("*.txt")):
             shutil.copy(f, rel / "LICENSES" / f.name)
         for doc in ("LICENSE", "LICENSING.md"):

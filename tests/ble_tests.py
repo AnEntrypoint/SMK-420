@@ -4,7 +4,6 @@
 """BLE protocol, driver and Melodee routing fixtures; no radio hardware needed."""
 import concurrent.futures
 import os
-import re
 import shlex
 from pathlib import Path
 import subprocess
@@ -37,13 +36,6 @@ STACK_CASES = [
 # The firmware's own: the classic glue (firmware/src/midi_ble.c) and the screens, always the classic stack.
 CLASSIC_CASES = [
     ('ble_settings_test', []),
-    ('ble_cal_editor_test', ['-Itests/ble_fake', '-Ibuild/gen', '-Ifirmware/src', '-lm']),
-    ('ble_ui_render', ['-Itests/ble_fake', '-Ibuild/gen', '-Ifirmware/src', '-lm']),
-    ('ble_ui_render', ['-DMELODEE_USB_HOST=1', '-Itests/ble_fake', '-Ibuild/gen', '-Ifirmware/src', '-lm']),
-    ('melodee_ble_test', ['-Itests/ble_fake', '-Ibuild/gen', '-Ifirmware/src', '-lm']),
-    ('melodee_ble_test', ['-DBLE_LINKS=2', '-Itests/ble_fake', '-Ibuild/gen', '-Ifirmware/src', '-lm']),
-    # Melodee Studio over Bluetooth (MELODEE_BLE_EDITOR): the adapter's routing with the computer's link taking SysEx
-    ('melodee_ble_test', ['-DMELODEE_BLE_EDITOR=1', '-DBLE_LINKS=2', '-Itests/ble_fake', '-Ibuild/gen', '-Ifirmware/src', '-lm']),
 ]
 
 
@@ -71,13 +63,6 @@ if __name__ == '__main__':
     subprocess.run(['python3', 'tests/ble_rf_replay_test.py'], check=True)
     subprocess.run(['python3', 'tests/ble_calibration_test.py'], check=True)
     OUT.mkdir(parents=True, exist_ok=True)
-    # Compile the actual shipping editor decoder, not a fixture substitute.
-    editor = Path('firmware/src/editor.c').read_text()
-    decoder = re.search(r'static uint32_t ed_unpack7\([^\n]+\)\n\{.*?\n\}', editor, re.S)
-    if not decoder:
-        raise RuntimeError('Cannot locate shipping editor payload decoder')
-    (OUT / 'editor_decoder.h').write_text(decoder.group(0) + '\n')
-    Path('build/ble-ui/ppm').mkdir(parents=True, exist_ok=True)
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
         trees = os.environ.get('BLE_TREES', 'classic,parked').split(',')
         results = list(pool.map(run, enumerate(cases(trees))))

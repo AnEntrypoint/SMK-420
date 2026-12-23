@@ -19,18 +19,16 @@ SRC = _ROOT / "firmware" / \
     "src"   # either layout
 # the UI, the stores, the editor and the console: main loop only, never called by sound code
 SIZE_FILES = ["ui.c", "gfx.c", "favorites.c", "icons.c", "ui_graph.c", "ui_draw.c", "ui_menu.c", "ui_input.c",
-              "scale_picker.c", "seq_edit.c", "seq_notes.c", "seq_undo.c", "../modules/prophet/prophet_patch.c", "native_presets.c", "note_tools.c", "sysex_library.c", "sysex_route.c", "editor_synth.c", "ui_browser.c", "ui_designer.c", "ui_designer_input.c", "ui_layer.c", "ui_list.c", "ui_motion.c", "ui_name.c",
+              "scale_picker.c", "seq_edit.c", "seq_notes.c", "seq_undo.c", "native_presets.c", "note_tools.c", "sysex_library.c", "sysex_route.c", "editor_synth.c", "ui_browser.c", "ui_designer.c", "ui_designer_input.c", "ui_layer.c", "ui_list.c", "ui_motion.c", "ui_name.c",
               "ui_boot.c", "ui_view.c", "ui_midi_knobs.c", "editor_library.c", "shared_presets.c", "tracks.c",
               "ui_new.c", "ui_pages.c", "ui_patterns.c", "ui_popup.c", "ui_scales.c", "ui_sections.c", "ui_slots.c", "ui_stage.c",
               "storage.c", "storage_items.c", "upreset.c", "project.c", "project_stream.c", "settings_persist.c",
-              "editor.c", "../modules/cz/cz_patch.h", "pattern_store.c", "editor_preferences.c", "editor_backup.c", "console.c",
+              "editor.c", "pattern_store.c", "editor_preferences.c", "editor_backup.c", "console.c",
               # main-loop only too: the boot and the main loop (main.c, not its ISR), parameters and their text, the
               # browser, the screen saver, calibration, the CZ / Prophet editing helpers, the update entry
               "main.c", "smk_controls.h", "boot_lzma.h", "params.c", "browse.c", "screen.c", "panel.c", "ota.c", "favorites.c",
               # the synths' device pages from their schemas (schema.c, also read by Motion's audio side, stays -Os)
               "sch_pages.c",
-              # the synth modules' page code (their schemas' get/put/format; FM6's, which Motion plays, stays -O2)
-              "../modules/cz/cz_panel.h", "../modules/cz/cz_ui.c", "../modules/prophet/p5_ui.c",
               # the song, punch, section sound and Bluetooth screens and the editor's radio command
               "ui_song.c", "ui_song_punch.c", "ui_song_sound.c", "ui_ble.c", "editor_ble.c",
               # the editor's resource-region command (USB only) and the helpers every command shares: all editor code for size
@@ -48,7 +46,7 @@ SIZE_FILES = ["ui.c", "gfx.c", "favorites.c", "icons.c", "ui_graph.c", "ui_draw.
               "menu_rows.c", "editor_device.c",
               # the data records' store and Record kit's sheet; SAMPLER's kits: their record check, a take's processing
               # (its module's: drum_enc.c, the take's encoder, stays at the module's -O2: it keeps up with the take as it is recorded)
-              "rec_store.c", "rec_ui.c", "../modules/kits/kit_store.c", "../modules/kits/kit_take.c",
+              "rec_store.c", "rec_ui.c",
               # the synth modules' loader, slots, editor command and registration (their audio callbacks: eng_module.c, -Os)
               "module_store.c", "editor_module.c", "eng_module_main.c",
               # the factory presets: fetched, named, a pick's patch put on its part (a module's: read from its file)

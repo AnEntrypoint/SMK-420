@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-sh firmware/modules/sdk/../../../tools/get_toolchain.sh "$HOME/.jieli"
+sh tools/get_toolchain.sh "$HOME/.jieli"
 clone=$(mktemp -d)
 for attempt in 1 2 3 4; do
     timeout 600 git clone -q --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git "$clone/sdk" && break
