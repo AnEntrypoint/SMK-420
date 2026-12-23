@@ -1,0 +1,81 @@
+name: audit-mutation
+on:
+  push:
+    branches: [main]
+    paths: ['instrument/audit/mutation/**', '.github/workflows/audit-mutation.yml']
+  workflow_dispatch:
+    inputs:
+      blind: {description: '1: the checks are not run, so every change must survive and the job must go red', default: ''}
+      package: {description: 'firmware run whose package the dead keyboards use', default: ''}
+concurrency: {group: audit-mutation, cancel-in-progress: true}
+permissions: {contents: read, actions: read}
+jobs:
+  change:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 70
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {group: controls, share: 0/3}
+          - {group: controls, share: 1/3}
+          - {group: controls, share: 2/3}
+          - {group: sound, share: 0/8}
+          - {group: sound, share: 1/8}
+          - {group: sound, share: 2/8}
+          - {group: sound, share: 3/8}
+          - {group: sound, share: 4/8}
+          - {group: sound, share: 5/8}
+          - {group: sound, share: 6/8}
+          - {group: sound, share: 7/8}
+          - {group: screen, share: 0/2}
+          - {group: screen, share: 1/2}
+          - {group: judges, share: 0/1}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with: {sparse-checkout: instrument}
+      - if: matrix.group == 'judges'
+        run: pip install -q --break-system-packages numpy soundfile
+      - run: python3 instrument/audit/mutation/mutate.py ${{ matrix.group }} ${{ matrix.share }} "$RUNNER_TEMP/out" ${{ inputs.blind && 'blind' || '' }}
+      - id: name
+        run: echo "name=$(echo '${{ matrix.group }}-${{ matrix.share }}' | tr / -)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: {name: 'changes-${{ steps.name.outputs.name }}', path: '${{ runner.temp }}/out', retention-days: 14}
+  tell:
+    needs: change
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env: {GH_TOKEN: '${{ github.token }}'}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with: {sparse-checkout: instrument/audit}
+      - run: gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -p 'changes-*' -D "$RUNNER_TEMP/all"
+      - run: python3 instrument/audit/mutation/tell.py "$RUNNER_TEMP/all"
+  gates:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - run: pip install -q --break-system-packages numpy && python3 instrument/audit/mutation/gates.py
+  dead:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        dead: [alive, deaf, mute, frozen]
+        share: [0/4, 1/4, 2/4, 3/4]
+    env: {GH_TOKEN: '${{ github.token }}', DEAD: '${{ matrix.dead }}', SHARE: '${{ matrix.share }}', RUN: "${{ inputs.package || '51336484815' }}"}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - uses: AnEntrypoint/smk37-emulator@main
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            ~/.cargo/git
+            ~/.cargo/registry
+            instrument/emu/target
+          key: emu-${{ hashFiles('instrument/emu/Cargo.toml') }}
+      - run: gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n firmware -D "$RUNNER_TEMP/given"
+      - run: bash instrument/audit/mutation/dead.sh "$RUNNER_TEMP/given" "$RUNNER_TEMP/work"
