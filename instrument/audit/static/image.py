@@ -14,13 +14,33 @@ ROOTS = {"main": ["fm1_cstart"], "ble": ["isr_ble_event", "isr_ble_rx"], "sound"
 RANK = {"main": 0, "ble": 1, "sound": 2, "timer": 3}
 SLOW = {"sound": {"arp_twice", "cable_put", "cable_ready", "cable_room", "effects_clean", "instrument_sends", "jack_put", "jack_ready", "jack_room", "places_read", "radio_put", "radio_ready", "radio_room", "repeat_twice", "scale_twice", "loop_place_of", "loop_plays", "loop_sound_of", "mc_get", "mc_hold", "mc_set", "mc_tap", "own_get", "own_hold", "own_set", "own_tap", "smo_bytes", "smo_put", "what_at"}, "timer": {"isr_timer5"}, "far": set()}
 CLOSED = {"_start": 1, "fm1_core1_start": 1, "fl_write": 1, "fm1_alnk0_irq": 1, "fm1_enter_uboot": 1, "fm1_fault": 1, "fm1_fault_c": 1, "fm1_main": 2, "instrument_block": 1, "instrument_events": 1, "instrument_sends": 1, "mb_lock": 1, "mb_unlock": 1, "ota_erase": 1, "ota_prog": 1, "ota_session": 1, "places_erase": 1, "st_read": 1, "usb_prepare": 1, "usb_start": 1}
-OTHER_TYPE = {"fm1_alnk0_irq": ("places_erase", "places_rest"), "way_pays": ("places_",), "way_there": ("places_",), "instrument_sends": ("places_",), "reader_byte": ("places_write",), "writer_byte": ("cable_", "jack_", "radio_")}
+OTHER_TYPE = {"writer_byte": ("cable_", "jack_", "radio_")}
+READS_STORE = "places_read"
 DRIVER = ("fl_erase4k_ram", "fl_prog_ram", "fl_read_ram", "fl_jedec_ram", "fl_status_ram")
 INSTRUCTION = re.compile(r"^\s*([0-9a-f]+):\s+((?:[0-9a-f]{2} )+)\s*\t(.*)$")
 
 
+class FlashTable:
+    def __init__(self, ir):
+        held = re.findall(r"^@([\w.]+) = [^\n]*?(?:constant|global) %struct\.flash_t \{([^\n]*)\}", ir, re.M)
+        self.names = {name for name, _ in held}
+        rows = [re.findall(r"null|@[\w.]+", inside) for _, inside in held]
+        self.fields = [{row[n][1:] for row in rows if n < len(row) and row[n] != "null"} for n in range(max(map(len, rows), default=0))]
+        self.targets = set().union(*self.fields)
+
+    def used(self, body):
+        if re.search(r"load (?:volatile )?%struct\.flash_t,|bitcast \(?%struct\.flash_t\*(?!\*)|%struct\.flash_t, %struct\.flash_t\* (?:getelementptr|bitcast|inttoptr)", body):
+            return set(self.targets)
+        found = set().union(*(self.fields[int(n)] for n in re.findall(r"%struct\.flash_t, %struct\.flash_t\* [^,\n]+, i32 0, i32 (\d+)", body)))
+        return found | (self.targets & set(re.findall(r"@([\w.]+)", body)))
+
+    def paths(self, body):
+        return sorted((self.used(body) - {READS_STORE}) | (self.names & set(re.findall(r"@([\w.]+)", body))))
+
+
 class Image:
     def __init__(self, dis, ir, report):
+        self.table = FlashTable(ir)
         self.code, name = {}, None
         for line in dis.splitlines():
             head = re.match(r"^([A-Za-z_][\w.]*):$", line)
@@ -41,7 +61,8 @@ class Image:
             body = self.body.get(n, "")
             self.calls[n] |= {t for t in re.findall(r"\bcall\b[^\n@]*@([\w.]+)\(", body) if t in self.code}
             self.calls[n] |= {t[12:] for t in REFERENCE.findall(body) if t.startswith("__audio_far_") and t[12:] in self.code}
-            self.calls[n] |= {t for t in report["indirect"].get(n, []) if t in self.code and not t.startswith(OTHER_TYPE.get(n, ("?",)))}
+            stored = self.table.used(body)
+            self.calls[n] |= {t for t in stored | set(report["indirect"].get(n, [])) if t in self.code and (t in stored or t not in self.table.targets) and not t.startswith(OTHER_TYPE.get(n, ("?",)))}
         self.reach = {}
         for context, roots in ROOTS.items():
             came, todo = {}, [(r, None) for r in roots if r in self.code]
@@ -262,6 +283,12 @@ def main():
                 print(f"{context} reaches {n}: {image.way(context, n)}")
                 if context != "main":
                     faults.append(f"{context} reaches {n}")
+    if not image.table.targets:
+        faults.append("the table of STORE's flash functions is not found")
+    for context, came in image.reach.items():
+        for n in sorted(came):
+            for to in image.table.paths(image.body.get(n, "")) if context != "main" else ():
+                faults.append(f"{context} has a new path to STORE's flash, {to}: {image.way(context, n)}")
     lonely = sorted(n for n in image.code if image.code[n] and not any(n in came for came in image.reach.values()))
     print(f"== in the image, reached by no context: {len(lonely)}, {sum(sum(size for _, size, _ in image.code[n]) for n in lonely)} B")
     print(" ".join(lonely))

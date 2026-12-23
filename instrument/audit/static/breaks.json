@@ -36,6 +36,54 @@
   "says": "sound reaches fl_read_ram"
  },
  {
+  "what": "the sound interrupt erases through the table of STORE",
+  "tool": "image",
+  "edits": [
+   [
+    "firmware/src/smk.c",
+    "void fm1_alnk0_irq(void)\n{\n",
+    "void fm1_alnk0_irq(void)\n{\n    if (smk_sound.halves == 77u && instrument.bring.reader.flash) (void)instrument.bring.reader.flash->erase(0, 0);\n"
+   ]
+  ],
+  "says": "sound has a new path to STORE's flash, places_erase"
+ },
+ {
+  "what": "the sound interrupt writes through the table of STORE",
+  "tool": "image",
+  "edits": [
+   [
+    "firmware/src/smk.c",
+    "void fm1_alnk0_irq(void)\n{\n",
+    "void fm1_alnk0_irq(void)\n{\n    if (smk_sound.halves == 77u && instrument.bring.reader.flash) (void)instrument.bring.reader.flash->write(0, PLACES_FROM, &sound_out, 4);\n"
+   ]
+  ],
+  "says": "sound has a new path to STORE's flash, places_write"
+ },
+ {
+  "what": "the sound interrupt rests through the table of STORE",
+  "tool": "image",
+  "edits": [
+   [
+    "firmware/src/smk.c",
+    "void fm1_alnk0_irq(void)\n{\n",
+    "void fm1_alnk0_irq(void)\n{\n    if (smk_sound.halves == 77u && instrument.bring.reader.flash) (void)instrument.bring.reader.flash->rest(0);\n"
+   ]
+  ],
+  "says": "sound has a new path to STORE's flash, places_rest"
+ },
+ {
+  "what": "the sound interrupt takes the table of STORE itself",
+  "tool": "image",
+  "edits": [
+   [
+    "firmware/src/smk.c",
+    "void fm1_alnk0_irq(void)\n{\n",
+    "static const flash_t STORE_FLASH;\nvoid fm1_alnk0_irq(void)\n{\n    if (smk_sound.halves == 77u) instrument.bring.reader.flash = &STORE_FLASH;\n"
+   ]
+  ],
+  "says": "sound has a new path to STORE's flash, STORE_FLASH"
+ },
+ {
   "what": "the screen closes the interrupts",
   "tool": "image",
   "edits": [
