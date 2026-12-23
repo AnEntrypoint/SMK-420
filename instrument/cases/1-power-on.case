@@ -2,7 +2,8 @@ case start-is-ready-and-silent
 covers upper-25-keys lowest-12-keys:s
 in S K M A
 screen has "BASS"
-light PAD1..PAD16 dark
+light PAD1 red-faint
+light PAD2..PAD16 dark
 listen before 500
 before silent
 usb silent

@@ -25,7 +25,7 @@ struct Case { name: String, setups: Vec<String>, cold: bool, strict: bool, lines
 struct Known { shown: u32, jack: Option<u32>, drums: Vec<Sound>, base: f32 }
 
 #[derive(Default, Clone)]
-struct Peer { on: bool, frames: u8, to_ko: bool, beats: Option<f32>, since: u64, told: u64, pads: [[u8; 3]; 16] }
+struct Peer { on: bool, frames: u8, to_ko: bool, beats: Option<f32>, since: u64, told: u64, asked: bool, top: u64, states: [u8; 20] }
 
 struct Look { at: u64, pads: [u32; 16], lamps: Vec<f32> }
 
@@ -146,16 +146,23 @@ impl<'a> Player<'a> {
     }
     fn answer(&mut self, frame: &[u8]) {
         if !self.peer.on || frame[5] != 0x41 || frame.len() < 11 { return; }
+        self.peer.asked = frame[9] & 8 != 0;
         let ours = frame[7] == 21 && frame[8] == 1;
         if !ours { self.peer.frames = 0; }
         let count = self.peer.frames;
         self.link(1, &[0, 21, 1, count, 0]);
-        if !ours { for first in (0..32).step_by(4) { self.colours(first); } self.time(); }
+        if !ours { self.states(); self.time(); }
     }
-    fn colours(&mut self, first: usize) {
-        let mut body = vec![first as u8];
-        for pad in first..first + 4 { body.extend(self.peer.pads.get(pad).unwrap_or(&[0; 3])); }
-        self.link(2, &body);
+    fn states(&mut self) {
+        let body: Vec<u8> = self.peer.states.chunks(2).map(|two| two[0] | two[1] << 3).collect();
+        self.link(0x1C, &body);
+    }
+    fn loop_is(&mut self, at: usize, state: u8) {
+        self.peer.states[at] = state;
+        self.states();
+        if state == 0 { return; }
+        let length = seven(if state > 2 { 256 } else { 0 });
+        self.link(0x11, &[at as u8, state, 100, length[0], length[1], 0, 0]);
     }
     fn time(&mut self) {
         let bpm = seven((self.peer.beats.unwrap_or(120.0) * 10.0) as u32);
@@ -163,7 +170,7 @@ impl<'a> Player<'a> {
         self.link(0x10, &[flags, bpm[0], bpm[1], 16, 0, 0, 0]);
     }
     fn tell(&mut self, at: u64) {
-        let Some(bpm) = self.peer.beats.filter(|_| self.peer.on && at >= self.peer.told + 503) else { return };
+        let Some(bpm) = self.peer.beats.filter(|_| self.peer.on && self.peer.asked && at >= self.peer.told + 503) else { return };
         self.peer.told = at;
         let beat = ((at - self.peer.since) as f64 * bpm as f64 / 60000.0 * 1024.0) as u32 & 0x1FFFF;
         let tempo = (bpm * 1000.0) as u32;
@@ -366,6 +373,10 @@ impl<'a> Player<'a> {
                 let starts: Vec<f32> = self.starts.iter().map(|s| *s as f32 - began).collect();
                 (starts.iter().any(|s| kicks.iter().any(|k| (s - k).abs() <= 15.0)), format!("starts at {starts:.0?}, kick at {kicks:.0?}"))
             }
+            ("jack", "starts") if w.get(2).map_or(false, |x| x == "at") => {
+                let away: Vec<i64> = self.starts.iter().map(|s| *s as i64 - self.peer.top as i64).collect();
+                (away.iter().any(|a| a.abs() <= 15), format!("starts {away:?} ms from the top"))
+            }
             ("jack", "starts") if w.len() > 2 => (self.starts.len() == one(2) as usize, format!("{} starts", self.starts.len())),
             ("jack", "starts") => (count(0xFA) + count(0xFB) > 0, "no start".into()),
             ("jack", "stops") => (count(0xFC) > 0, "no stop".into()),
@@ -401,11 +412,15 @@ impl<'a> Player<'a> {
             "beats" => { self.peer.beats = Some(number(&w[2])); self.peer.since = self.now(); self.time(); }
             "loop" => {
                 let pad = number(&w[2]) as usize - 1;
-                let (state, colour) = match w[3].as_str() { "records" => (1, [0x40 | 63, 0, 0]), "plays" => (3, [0, 63, 0]), "mutes" => (4, [0x40 | 63, 40, 0]), _ => (0, [0, 0, 0]) };
-                self.peer.pads[pad] = colour;
-                self.colours(pad / 4 * 4);
-                let length = seven(if state == 3 { 256 } else { 0 });
-                self.link(0x11, &[pad as u8, state, 100, length[0], length[1], 0, 0]);
+                if w[3] == "closes" {
+                    let ms = number(&w[5]) as u64;
+                    let away = seven((ms as f32 * self.peer.beats.unwrap_or(120.0) / 60000.0 * 64.0).round() as u32);
+                    self.loop_is(pad, 2);
+                    self.link(0x1F, &[1, pad as u8, away[0], away[1]]);
+                    self.peer.top = self.now() + ms;
+                    self.pass(ms);
+                }
+                self.loop_is(pad, match w[3].as_str() { "records" => 1, "plays" | "closes" => 3, "mutes" => 4, _ => 0 });
                 self.pass(100);
             }
             "sends" => {
@@ -458,8 +473,15 @@ impl<'a> Player<'a> {
         let mut wrong = vec![];
         if pads.is_empty() {
             let id = BUTTONS.iter().find(|b| b.0 == w[1]).unwrap().1 as usize;
-            let lit = seen(from).map(|l| l.lamps[id]).fold(0.0, f32::max) > 0.02;
-            if lit != !matches!(wanted, "off" | "dark") { wrong.push(format!("lit: {lit}")); }
+            let most = seen(from + 40).map(|l| l.lamps[id]).fold(0.0, f32::max);
+            let least = seen(from + 40).map(|l| l.lamps[id]).fold(1.0, f32::min);
+            let right = match wanted {
+                "off" | "dark" => most < 0.02,
+                "faint" => (0.02..0.34).contains(&most),
+                "blinking" => to - from < 700 || most > 0.02 && least < most / 2.0,
+                _ => most >= 0.34,
+            };
+            if !right { wrong.push(format!("between {least:.2} and {most:.2}")); }
         }
         for pad in pads {
             let hue = |c: u32| -> &str {
@@ -471,6 +493,7 @@ impl<'a> Player<'a> {
             let now: Vec<u32> = seen(from).map(|l| l.pads[pad]).collect();
             let colours: Vec<&str> = now.iter().map(|c| hue(*c)).filter(|h| *h != "dark").collect();
             let blinks = now.iter().map(|c| bright(*c)).max().unwrap_or(0) > 2 * now.iter().map(|c| bright(*c)).min().unwrap_or(0) + 6;
+            let peak = now.iter().map(|c| (c >> 16 & 255).max(c >> 8 & 255).max(c & 255)).max().unwrap_or(0);
             let long = to - from >= 700;
             let earlier: Vec<&str> = seen(from.saturating_sub(500)).map(|l| hue(l.pads[pad])).filter(|h| *h != "dark").collect();
             let last = colours.last().or(earlier.last()).cloned().unwrap_or("dark");
@@ -478,6 +501,7 @@ impl<'a> Player<'a> {
             let right = match name {
                 "dark" => colours.is_empty(),
                 "blinking" => !long || blinks,
+                _ if wanted.ends_with("-faint") => last == name && peak <= 85,
                 _ => last == name && (!long || blinks == blink),
             };
             if !right { wrong.push(format!("pad {}: {last}{}", pad + 1, if blinks { ", blinking" } else { "" })); }

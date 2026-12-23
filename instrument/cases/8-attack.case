@@ -68,7 +68,7 @@ wait 300
 end
 tap UNDO
 wait 100
-light PAD2 dark
+light PAD2 red-faint
 down UNDO
 tap PAD2
 up UNDO
@@ -108,14 +108,14 @@ given hold
 knob K3 shows "ROLL"
 up ARP
 tap PATCH
-light ARP off
+light ARP faint
 tap CHORD
 light CHORD on
 repeat 3
 tap PATCH
 end
 screen has "BASS"
-light CHORD off
+light CHORD faint
 light ARP on
 
 case ko-drums-under-the-mc-synth
@@ -288,9 +288,10 @@ clear
 mc loop 1 records
 wait 2000
 jack starts 0
-mc loop 1 plays
-wait 2500
+mc loop 1 closes in 700
 jack starts 1
+jack starts at the top
+wait 2000
 mc loop 2 records
 wait 2000
 mc loop 2 plays

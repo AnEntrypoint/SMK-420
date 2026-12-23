@@ -20,12 +20,12 @@ LINES = [
     rf'{W} (same as|differs from) {W}', rf'{W} pitch ({N}|any|[+-]?\d+ of {W})', rf'{W} in scale [A-G]#? [a-z]+',
     rf'{W} (has|lacks) (key|drum) {KEY}( at( \d+)+| until \d+)?', rf'{W} rises over \d+', rf'{W} repeats every {N}( after \d+)?',
     rf'{W} onsets \d+ every {N}( of (key|drum) {KEY})?', rf'{W} onsets at( \d+)+', rf'{W} onsets \d+ in 16 places without( \d+)+ of key {KEY}',
-    r'audio never late', r'light ' + rf'({PAD}|{BUTTON}) (dark|on|off|blue|green|red-blink|yellow-blink|blinking)', r'screen (has|lacks) "[^"]+"',
+    r'audio never late', r'light ' + rf'({PAD}|{BUTTON}) (dark|on|off|faint|blue|green|white|yellow|red|red-faint|green-faint|yellow-faint|red-blink|green-blink|yellow-blink|blinking)', r'screen (has|lacks) "[^"]+"',
     rf'knob {KNOB} (is (still|moving|{VALUE})|named ("[^"]+"|[A-Z]+)|shows "[^"]+"|steps through( {VALUE})+)',
     r'writes (none|at most \d+ sectors)', r'usb silent', r'usb gets (clock \d+ for \d+|program \d+|controls all)',
-    r'jack (silent|starts( \d+| with [a-z][a-z0-9]*)?|stops|notes none|clocks \d+|(plays|ends) \d+( \d+)+|counts \d+ \d+ \d+)',
+    r'jack (silent|starts( \d+| at the top| with [a-z][a-z0-9]*)?|stops|notes none|clocks \d+|(plays|ends) \d+( \d+)+|counts \d+ \d+ \d+)',
     r'radio (silent on \d+|bends-or-turns \d+|plays \d+ (any|\d+( \d+)*)|turns \d+( \d+)+)',
-    r'mc (on|off|clocks-the-ko|beats \d+|loop \d+ (plays|records|mutes|empty)|sends [0-9A-F]{2}( (\d+|"[^"]+"))+|says parameter \d+ is not there)',
+    r'mc (on|off|clocks-the-ko|beats \d+|loop \d+ (plays|records|mutes|empty|closes in \d+)|sends [0-9A-F]{2}( (\d+|"[^"]+"))+|says parameter \d+ is not there)',
 ]
 LINE = re.compile('|'.join(f'(?:{one})' for one in LINES))
 bad, seen, covered, given, used = [], set(), set(), set(), set()

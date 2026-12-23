@@ -1,6 +1,6 @@
 # Test cases for the control map
 
-Every row of the table in `/data/workspace/hyperagent/specs/smk37-quality-of-life.md`, section 12, as something a machine can play and check.
+Every row of the table in `/data/workspace/hyperagent/specs/smk37-quality-of-life.md`, section 11, as something a machine can play and check.
 `check.py <this folder>` reads all cases and fails on a line it does not know, a row without a case, or a case for a row that is gone.
 `rows.txt` is made from the table: control, then @hold, then :s or :m when the row counts for one side only.
 
@@ -20,7 +20,9 @@ Every row of the table in `/data/workspace/hyperagent/specs/smk37-quality-of-lif
 - `clear` forgets the MIDI and link messages heard so far. `jack`, `usb` and `radio` lines speak of what was sent since.
 - Channels are 1 to 16. `radio plays 10 36`: a note on. `radio turns 16 23`: a CC on channel 16. Numbers are the MC-420's (`docs/SMK37-LINK.md`).
 - `jack starts 1`: how many starts and continues were sent; `jack starts with top`: one came within 15 ms of a kick in the recording `top`.
-- `mc loop 1 records`: the played MC-420 tells the keyboard so, with the link's own message and pad colour.
+- Lights follow section 5 of the map: `faint` is up to a third of full, `on` more; `yellow` without `-blink` is steady. Blinking is judged only when 700 ms pass before the next look.
+- `mc loop 1 closes in 700`: the MC-420 says finishing and how long, then plays; `jack starts at the top` is that moment, 15 ms either way.
+- `mc loop 1 records`: the played MC-420 tells the keyboard so, with STATES and LOOP.
 
 ## What the firmware must show for it
 
@@ -40,8 +42,8 @@ runner takes the bytes and moves r itself, so the last step, UART to jack, is no
 the number of a firmware run, plays that run's package on four machines without building it: `cases` = `all` or parts of names; `dry` = 1 plays a firmware
 without `shown`, to test the runner. In a firmware run only the cases of `ready.txt` are played.
 Without `shown` in the firmware it only says that it waits. `ready.txt`, one name a line, lists the cases that must pass; only those can fail the run.
-`hear.rs` judges the recordings and has its own tests. The MC-420 in these runs is a small stand-in over USB: it answers HELLO, colours pads, tells
-loops and time. The real control code is tested against the keyboard in mc-420's own workflow.
+`hear.rs` judges the recordings and has its own tests. The MC-420 in these runs is a small stand-in over USB: it answers HELLO, tells
+states, loops, time and, when asked, the beat. The real control code is tested against the keyboard in mc-420's own workflow.
 
 ## State
 

@@ -1,0 +1,181 @@
+case next-free-pad-is-shown
+covers pad,-empty rec@tap
+in S
+light PAD1 red-faint
+light REC faint
+given beat
+light PAD2 red-faint
+light PAD3 dark
+tap REC
+light REC on
+light PAD2 red-blink
+wait 1000
+light PAD3 red-faint
+
+case no-free-pad-no-promise
+covers rec@tap
+in S
+fill all pads
+light REC off
+wait 1000
+
+case dark-buttons-at-power-on
+covers <@tap play@tap globe@tap knob-bank@tap fx@tap
+in S
+light UNDO off
+light PLAY off
+light GLOBE off
+light KB off
+light FX off
+light PARA off
+light PATCH off
+light BT off
+wait 1000
+
+case undo-light-warns-during-a-take
+covers <@tap
+in S
+given beat
+light UNDO faint
+wait 500
+tap PAD2
+tap U1 200
+light UNDO on
+wait 500
+
+case beat-light-once-a-tempo-is-fixed
+covers globe@tap
+in S
+light GLOBE off
+wait 1000
+given beat
+light GLOBE blinking
+wait 1000
+
+case mutes-are-calm
+covers pad,-playing-/-muted pad@seq
+in M
+given own-loop
+wait 400
+down SEQ
+wait 400
+tap PAD1
+up SEQ
+wait 3000
+down SEQ
+wait 400
+light PAD1 yellow
+wait 1000
+up SEQ
+
+case erase-fades-under-the-finger
+covers pad
+in S
+given beat
+given bass
+down PAD2
+wait 850
+light PAD2 yellow-faint
+wait 60
+up PAD2
+
+case undo-held-shows-what-can-return
+covers <@held-+-pad
+in S
+given beat
+given bass
+tap PAD1
+wait 500
+down UNDO
+wait 400
+light PAD1 green
+light PAD4 dark
+wait 500
+up UNDO
+
+case picked-pad-is-white
+covers pad-or-drum-key@fader-bank
+in S
+given beat
+given bass
+down FB
+tap PAD2
+wait 100
+light PAD2 white
+light PAD1 green
+wait 500
+up FB
+light PAD2 green
+
+case effects-light-says-there-is-something-to-clean
+covers fx@tap knob-bank@tap
+in S
+dial K1 40
+light FX on
+tap FX
+light FX off
+wait 300
+
+case patch-light-warns-that-loops-will-change
+covers patch@tap
+in S
+given beat
+light PATCH off
+given bass
+light PATCH faint
+wait 300
+tap PATCH
+light PATCH off
+wait 300
+
+case ko-light-says-it-runs
+covers >@tap-/-hold
+in K
+light OUT off
+wait 300
+given beat
+light OUT faint
+wait 300
+tap OUT
+light OUT on
+wait 300
+
+case mc-light-says-it-is-there
+covers bt@tap-/-hold
+in M A
+light BT faint
+wait 300
+tap BT
+light BT on
+wait 300
+mc off
+wait 4500
+light BT off
+wait 300
+
+case mc-loop-lights-follow-its-states
+covers pad,-recording pad,-playing-/-muted
+in M A
+light PAD1 red-faint
+wait 300
+mc loop 1 records
+light PAD1 red-blink
+wait 1000
+mc loop 1 closes in 700
+light PAD1 green
+wait 1000
+mc loop 1 mutes
+light PAD1 yellow
+wait 1000
+
+case own-loops-show-under-the-mc-side
+covers seq@tap
+in M A
+given own-loop
+light SEQ faint
+wait 300
+tap SEQ
+light SEQ blinking
+wait 2500
+light SEQ on
+wait 300

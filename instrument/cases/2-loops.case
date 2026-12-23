@@ -2,10 +2,13 @@ case first-loop-sets-the-tempo
 covers pad,-empty pad,-recording
 in S K
 tap PAD1
-light PAD1 red-blink
+light PAD1 red
 screen has "REC"
 wait 900
-repeat 4
+tap L1
+wait 340
+light PAD1 red-blink
+repeat 3
 tap L1
 wait 340
 end
@@ -83,7 +86,7 @@ in S
 given beat
 tap PAD1
 wait 100
-light PAD1 yellow-blink
+light PAD1 yellow
 listen muted 1000
 muted silent
 tap PAD1
@@ -97,10 +100,10 @@ in S K
 given beat
 tap PAD1 1200
 wait 100
-light PAD1 dark
+light PAD1 red-faint
 listen gone 1000
 gone silent
-light UNDO on
+light UNDO faint
 tap UNDO
 wait 100
 light PAD1 green
@@ -113,13 +116,13 @@ in S
 given beat
 tap PAD1 800
 wait 100
-light PAD1 yellow-blink
+light PAD1 yellow
 
 case starting-press-never-erases
 covers pad,-empty
 in S
 tap PAD1 1500
-light PAD1 red-blink
+light PAD1 red
 tap L1
 wait 1940
 down PAD1
@@ -137,7 +140,7 @@ tap U1 200
 wait 300
 tap UNDO
 wait 100
-light PAD2 dark
+light PAD2 red-faint
 light PAD1 green
 listen loop 2000
 loop onsets 4 every 500
@@ -155,7 +158,7 @@ tap PAD1
 up UNDO
 wait 100
 light PAD1 green
-light PAD2 yellow-blink
+light PAD2 yellow
 
 case stop-and-bring-back
 covers play@tap
@@ -167,7 +170,7 @@ tap PLAY
 wait 1500
 listen stopped 1000
 stopped silent
-light PLAY off
+light PLAY faint
 tap PLAY
 wait 60
 listen again 2000
@@ -186,7 +189,7 @@ wait 500
 tap PLAY
 wait 100
 light PAD1 green
-light PAD2 yellow-blink
+light PAD2 yellow
 
 case stop-finishes-a-take
 covers play@tap

@@ -124,7 +124,7 @@ radio plays 16 94
 case mc-take-from-the-smk-side
 covers pad,-empty upper-25-keys
 in M A
-light BT off
+light BT faint
 clear
 tap PAD2
 radio plays 10 37
@@ -226,7 +226,7 @@ mc on
 wait 3000
 listen on 2000
 on onsets 4 every 500
-light PAD1 dark
+light PAD1 red-faint
 mc loop 3 plays
 light PAD3 green
 

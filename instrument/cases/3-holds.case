@@ -299,7 +299,7 @@ light PAD1 green
 knob K4 is 0
 tap UNDO
 wait 700
-light PAD1 yellow-blink
+light PAD1 yellow
 knob K4 is -80
 writes none
 

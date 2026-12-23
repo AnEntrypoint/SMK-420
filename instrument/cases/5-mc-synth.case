@@ -142,7 +142,7 @@ own sound
 up U13
 mc on
 wait 3000
-light BT off
+light BT faint
 radio silent on 15
 tap BT
 knob K4 named HIGHPASS

@@ -84,7 +84,7 @@ tap OCT+
 wait 3000
 writes at most 9 sectors
 power off-on
-light PAD1 dark
+light PAD1 red-faint
 clear writes
 down GLOBE
 wait 400
@@ -218,7 +218,7 @@ tap L12 1200
 light PAD1 green
 tap L12 1800
 up GLOBE
-light PAD1 dark
+light PAD1 red-faint
 light PAD2 dark
 tap UNDO
 light PAD1 green

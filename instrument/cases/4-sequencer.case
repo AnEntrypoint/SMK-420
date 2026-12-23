@@ -129,7 +129,7 @@ down SEQ
 wait 400
 tap PAD1
 up SEQ
-light PAD1 blinking
+light PAD1 yellow-blink
 down SEQ
 wait 400
 tap PAD1
@@ -384,7 +384,7 @@ wait 1000
 up L12
 light PAD1 green
 tap L12 1800
-light PAD1 dark
+light PAD1 red-faint
 up GLOBE
 tap UNDO
 light PAD1 green
