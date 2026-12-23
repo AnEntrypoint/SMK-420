@@ -325,6 +325,7 @@ static void snd_saw_synced(snd_stack_t *k, uint32_t n, uint32_t phase, uint32_t 
             last = i;
         }
         if (end + 1u >= n) return;
+        if (here < step || slave < fast) { first = ++end; continue; }
         uint32_t master = ~here / step + 1u, own = ~slave / fast + 1u, event = end + (master < own ? master : own);
         if (event > n) return;
         first = event - 1u > end ? event - 1u : end + 1u;
@@ -464,7 +465,7 @@ static float snd_ladder(snd_voice_t *v, const float *in, float *to, uint32_t n, 
 {
     enum { POLE, LAG, INPUT, LOOP, SPAN = 8 };
     const float bias = 0.0457764f, bias_out = 0.0457582f;
-    float now[4] = {v->pole, v->lag_pole, v->input, v->loop}, share = 4.0f / (float)n, y4 = 0.0f;
+    float now[4] = {v->pole, v->lag_pole, v->input, v->loop}, share = n < SPAN ? 0.5f : 0.5f * (float)SPAN / (float)n, y4 = 0.0f;
     float s0 = v->stage[0] + bias_out, s1 = v->stage[1] + bias_out, s2 = v->stage[2] + bias_out, s3 = v->stage[3] + bias_out, lag = v->lag + bias_out;
     float up[4];
     for (uint32_t c = 0; c < 4; c++) {
@@ -538,7 +539,6 @@ static void snd_voice_block(snd_part_t *p, snd_voice_t *v, const snd_tone_t *ton
     uint32_t offset = (uint32_t)(duty * 4294967040.0f), offset_was = (uint32_t)(was.duty * 4294967040.0f);
     snd_pitches_t w;
     w.offset = offset_was;
-    w.bend = (uint32_t)((int32_t)(offset - offset_was) / (int32_t)n);
     w.count = p->stacked;
     w.other = patch->ratio;
     w.index = patch->sync ? 0.0f : tone->bite * (0.4f + 0.6f * v->open) * 5.0f;
@@ -553,6 +553,13 @@ static void snd_voice_block(snd_part_t *p, snd_voice_t *v, const snd_tone_t *ton
         v->phase[o] += w.step[o] * n;
     }
     w.phase[w.count] = w.step[w.count] = 0;
+    int32_t bend = (int32_t)(offset - offset_was) / (int32_t)n, most = (int32_t)(w.step[0] >> 2);
+    for (uint32_t o = 1; o < w.count; o++) if ((int32_t)(w.step[o] >> 2) < most) most = (int32_t)(w.step[o] >> 2);
+    if (bend > most || bend < -most) {
+        bend = bend > 0 ? most : -most;
+        v->tone.duty = was.duty + (float)bend * (float)(int32_t)n * (1.0f / 4294967040.0f);
+    }
+    w.bend = (uint32_t)bend;
     float fm = patch->sync ? 0.0f : 0.6f;
     snd_gains_t before = {was.saw + was.pulse, was.pulse, was.sine + fm * was.bite, fresh ? p->share : p->share_was};
     snd_gains_t after = {tone->saw + tone->pulse, tone->pulse, tone->sine + fm * tone->bite, p->share};
