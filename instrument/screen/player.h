@@ -280,6 +280,7 @@ static void screen_player(screen_live_t *s, const instrument_t *i, uint32_t now_
     if (v->page == PAGE_FIXED) hold = NO_HOLD;
     scr_player_values(s, i, hold, v);
     v->station = i->station;
+    v->inputs = 0;
     v->picks = i->picked_drum < LOW_KEYS ? is_kick(i->picked_drum) ? SCR_PICKS_KICK : SCR_PICKS_DRUM : i->picked_loop < LOOP_COUNT || i->picked_far ? SCR_PICKS_LOOP : SCR_PICKS_NOTHING;
     v->tempo = (uint16_t)((i->beat.follows ? i->beat.far_bpm : i->beat.bpm) / 100u);
     v->link = i->out.linked ? SCR_LINK_THERE : SCR_LINK_NONE;

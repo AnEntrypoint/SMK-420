@@ -175,7 +175,7 @@ static void scr_say_value(char *to, uint32_t room, uint32_t shows, uint32_t plac
         if (percent >= 100) scr_say(to, room, "OPEN");
         else scr_say_hertz(to, room, scr_doubled(200u, (uint32_t)value * 5u / 2u));
         break;
-    case SCR_SEMITONES: scr_say_signed(to, room, places ? place - (int32_t)(places - 1u) / 2 : (value * 24 + VALUE_TOP / 2) / VALUE_TOP - 12); break;
+    case SCR_SEMITONES: scr_say_signed(to, room, places ? place - (int32_t)(places - 1u) / 2 : ((value < VALUE_MIDDLE ? value / 128 : 64 + ((value - VALUE_MIDDLE) * 63 + VALUE_TOP - VALUE_MIDDLE - 1) / (VALUE_TOP - VALUE_MIDDLE)) * 24 + 63) / 127 - 12); break;
     case SCR_LEVEL:
         if (value < 164) scr_say(to, room, "OFF");
         else if (value >= 12288) scr_say_signed(to, room, (value - 12288) * 6 / 4095);
@@ -221,6 +221,7 @@ static int32_t scr_wide_of(uint32_t style, const char *text)
 static uint32_t scr_job(const screen_view_t *v, uint32_t control)
 {
     static const uint8_t OF_DRUM[CONTROL_COUNT] = {J_REVERB, J_DELAY, J_TIME, J_TONE, J_RESONANCE, J_DRIVE, J_PITCH, J_SHAPE, J_KEYS, J_LOOPS, J_DRUMS, J_LENGTH};
+    if (v->inputs && v->held && v->page == PAGE_GLOBE && control == K1) return J_FAR_INPUT;
     if (v->station && !v->held && control < CONTROL_KNOBS) return v->side ? SCR_STATION[control] : job_at(PAGE_PARA, SIDE_SMK, control);
     if (v->held && v->page == PAGE_LOOPS && v->picks) return v->picks == SCR_PICKS_KICK && control == K3 ? SCR_RUMBLE : v->picks >= SCR_PICKS_DRUM ? OF_DRUM[control] : MAP[PAGE_FIXED][v->side][control];
     if (v->held && v->page == PAGE_PATCH && v->side && control == K4) return SCR_FILTER_TYPE;

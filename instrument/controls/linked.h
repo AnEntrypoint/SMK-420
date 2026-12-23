@@ -18,6 +18,7 @@ static void mc_tells(instrument_t *i, uint32_t port, uint32_t type)
     uint32_t state = (uint32_t)mc_side(i) | MC_WANTS_BEAT, session = i->far.there && port == l->port ? i->far.session : 0u;
     uint32_t bpm = (i->beat.bpm + 50u) / 100u;
     uint8_t p[4] = {0, 0, 0, 0};
+    if (type == LINK_REFRESH) far_moves_end(&i->far);
     if (type == LINK_HELLO) { p[0] = LINK_ELITE; p[1] = session & 127u; p[2] = (uint8_t)(session >> 7); p[3] = (uint8_t)state; }
     if (type == LINK_MODE) p[0] = (uint8_t)state;
     if (type == LINK_TEMPO) { p[0] = bpm & 127u; p[1] = (uint8_t)(bpm >> 7); p[2] = (uint8_t)plays(i); }
@@ -62,6 +63,7 @@ static void mc_begins(instrument_t *i, uint32_t port)
     i->out.far_port = port ? PORT_RADIO : PORT_USB;
     i->mc_seen = i->mc_played = 0;
     i->far.station = 0;
+    i->far.inputs = 0;
     i->far_open = 0;
     says(i, SAYS_PADS, 1);
     i->dead_ms = i->ms + DEAD_MS;
@@ -92,6 +94,7 @@ static void mc_ends(instrument_t *i)
     memset(i->mc_choice, 0, sizeof i->mc_choice);
     i->far_pads = 0;
     i->far.station = 0;
+    i->far.inputs = 0;
     i->picked_far = 0;
     says(i, SAYS_PADS, 0);
     i->dead_ms = i->ms + DEAD_MS;
@@ -102,13 +105,15 @@ static void mc_ends(instrument_t *i)
 
 static int mc_plays(const instrument_t *i) { for (uint32_t n = 0; n < FAR_LOOPS; n++) if (i->far.state[n] == FAR_PLAYS || i->far.state[n] == FAR_FINISHING) return 1; return 0; }
 
+static int own_rests(const instrument_t *i) { return !plays(i) && i->loops.take == NO_PAD && !fingers(i) && !i->again_on; }
+
 static void mc_beat(instrument_t *i, const uint8_t *b)
 {
     uint32_t bpm = b[0] | (uint32_t)b[1] << 7 | (uint32_t)b[2] << 14, place = b[3] | (uint32_t)b[4] << 7 | (uint32_t)b[5] << 14, was = i->beat.far_bpm;
-    int free = !plays(i) && i->loops.take == NO_PAD && !fingers(i) && !i->out.runs && !i->again_on, follows = i->beat.follows;
+    int free = own_rests(i) && !i->out.runs, follows = i->beat.follows;
     if (bpm < BPM_LOWEST || bpm > BPM_HIGHEST) return;
     beat_heard(&i->beat, bpm, place, free);
-    beat_counts(&i->beat, place);
+    far_beat(&i->far, bpm, place, i->ms);
     if (free) {
         uint32_t since = beat_now(&i->beat) - i->beat.bar;
         i->loops.top = i->beat.bar + since / BAR_TICKS * BAR_TICKS;
@@ -129,6 +134,11 @@ static void mc_first_loop(instrument_t *i)
         for (uint32_t n = 0; n < FAR_LOOPS; n++) sounds |= i->far.state[n] == FAR_PLAYS;
         if (!sounds && !counts) return;
         out_first_loop(&i->out, instrument_tick(i) + (sounds || left < 0 ? 0u : (uint32_t)left * MC_TICKS));
+        i->far.beats = 0;
+        if (own_rests(i) && i->beat.follows) {
+            beat_top_at(&i->beat, i->out.start_at);
+            i->loops.top = i->beat.bar;
+        }
     }
     i->mc_played = (uint8_t)now;
 }
@@ -139,8 +149,6 @@ static void mc_hears(instrument_t *i, uint32_t port, const uint8_t *frame, uint3
     uint32_t type = frame[5], there = mc_there(i);
     if (there && port != i->link.port) return;
     if (!there && type != FAR_ANNOUNCE) return;
-    f->beats = i->beat.follows;
-    f->beat = (uint16_t)(beat_far(&i->beat) / (BEAT_TICKS / 64u));
     if (!far_message(f, frame, count, i->ms)) return;
     if (!there) { if (f->there) mc_begins(i, port); return; }
     if (!f->there) { mc_ends(i); return; }
@@ -188,7 +196,7 @@ static int mc_has(const instrument_t *i, uint32_t hold, uint32_t control)
     switch (hold) {
     case SEQ: case ARP: case NOTE_REPEAT: case SCALE: case CHORD: return 0;
     case KNOB_BANK: return control < CONTROL_KNOBS || control == F2 || mc_side(i);
-    case GLOBE: return control == K3 || (mc_side(i) && control != K4 && control != K6 && control != K8 && control != F4);
+    case GLOBE: return control == K3 || (control == K1 && i->far.inputs) || (mc_side(i) && control != K4 && control != K6 && control != K8 && control != F4);
     case FADER_BANK: return control >= F1 ? i->picked_far || (i->picked_loop >= LOOP_COUNT && i->picked_drum >= LOW_KEYS && (control == F2 || mc_side(i))) : mc_side(i);
     case PARA: return mc_side(i);
     default: return control == F2 || mc_side(i);

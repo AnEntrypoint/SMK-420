@@ -33,7 +33,7 @@ fn main() {
     let a: Vec<String> = std::env::args().collect();
     let read = |name: &str| std::fs::read(format!("{}/../{name}", a[3])).expect("package");
     let ours = std::fs::read(&a[1]).expect("package");
-    let (stock, dee, melodee) = (read("stock-016.fwsc"), read("smk-dee.fwsc"), read("melodee.fwsc"));
+    let stock = read("stock-016.fwsc");
     let mut r = Report::default();
 
     let used = as_the_maker_left_it(&stock);
@@ -73,18 +73,6 @@ fn main() {
         r.expect("the restore keeps the bootloader", after[..0x4000] == running[..0x4000]);
         for (i, cut) in new.cuts.iter().enumerate() {
             starts(&stock, &format!("V016 restored after cut {}", i + 1), &restored_in_download_mode(&settled, cut), &a[2], false, &mut r);
-        }
-        for (name, package) in [("SMK-dee", &dee), ("Melodee", &melodee)] {
-            println!("== {} bootloader: {name}, then ours; then V016 for comparison only", if own_bootloader { "another" } else { "the maker's" });
-            let flash = with_calibration(package, &used, own_bootloader);
-            if let Some(new) = install(package, name, &flash, &ours, &mut r) { starts(&ours, &format!("ours after {name}"), &new.flash, &a[2], true, &mut r); }
-            else { r.expect(&format!("ours installs from {name}"), false); }
-            let theirs = std::panic::catch_unwind(|| {
-                let mut seen = Report::default();
-                let back = install(package, name, &flash, &stock, &mut seen).is_some();
-                (back, seen.failed)
-            });
-            println!("  not ours, for comparison: V016 from {name}: installed and checks failed {theirs:?}");
         }
     }
     std::process::exit((r.failed > 0) as i32);

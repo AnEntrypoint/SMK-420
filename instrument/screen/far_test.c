@@ -13,7 +13,7 @@ static screen_view_t view;
 static screen_t glass;
 static uint16_t piece[SCR_PIXELS];
 static uint32_t bad, checks, now_ms = 1000, frames, side, hold = NO_HOLD;
-static struct { int state[FAR_LOOPS], volume[FAR_LOOPS], holds[FAR_LOOPS], undo, undo_loop, limits, value[FAR_DIALS]; char name[3][12]; } told;
+static struct { int moves, moves_synth, state[FAR_LOOPS], volume[FAR_LOOPS], holds[FAR_LOOPS], undo, undo_loop, limits, value[FAR_DIALS]; char name[3][12]; } told;
 
 static void same(uint32_t line, const char *what, int got, int wanted)
 {
@@ -52,6 +52,8 @@ static void compare(uint32_t line)
     }
     same(line, "undo", far.undo, told.undo);
     same(line, "the loop of undo", far.undo_loop, told.undo_loop);
+    for (uint32_t i = 0; i < 8u; i++) same(line, "a move of the knobs", far.moves_dials >> i & 1, told.moves >> i & 1);
+    for (uint32_t i = 0; i < FAR_MOVING; i++) same(line, "a move of the synth", far.moves_synth[i / 7u] >> i % 7u & 1, i < 31u ? told.moves_synth >> i & 1 : 0);
     same(line, "limiting", view.limits, told.limits);
     for (uint32_t i = 0; i < 8u && side; i++) same(line, "a value", (far_value(&far, NO_HOLD, i) * 127 + VALUE_TOP / 2) / VALUE_TOP, told.value[i]);
     same(line, "the names", strcmp(far.name, told.name[0]) || strcmp(view.sound, told.name[1]) || strcmp(view.family, told.name[2]), 0);
@@ -64,6 +66,7 @@ static void state_told(char *words)
     if (sscanf(words, "loop %d %d %d %d %d", &a, &b, &c, &d, &e) == 5) { told.state[a] = b; told.volume[a] = c; if (!b) told.holds[a] = 0; }
     else if (sscanf(words, "holds %d %d", &a, &b) == 2) told.holds[a] = b;
     else if (sscanf(words, "undo %d %d", &a, &b) == 2) { told.undo = a; told.undo_loop = b; }
+    else if (sscanf(words, "moves %d %d", &a, &b) == 2) { told.moves = a; told.moves_synth = b; }
     else if (sscanf(words, "limits %d", &a) == 1) told.limits = a;
     else if (sscanf(words, "value %d %d", &a, &b) == 2) told.value[a] = b;
     else if (sscanf(words, "name %d %11s", &a, text) == 2 && a < 3) snprintf(told.name[a], sizeof told.name[a], "%s", text);
@@ -213,6 +216,67 @@ static void presses(uint32_t button, int down)
 
 static void turns(uint32_t knob, int32_t by) { controls_knob(&instrument.controls, knob, by); screen_touch(&live, knob, now_ms); }
 
+static uint32_t signs(uint32_t held)
+{
+    presses(held, 1);
+    far_held(&far, held, now_ms);
+    waits(400);
+    draws();
+    return view.moves;
+}
+
+static void lets_go(uint32_t held)
+{
+    presses(held, 0);
+    far_held(&far, NO_HOLD, now_ms);
+    waits(20);
+    ARRIVES(FAR_NAME, 32, 'D', 'U', 'B');
+    waits(1600);
+    draws();
+}
+
+static void moves_have_their_sign(void)
+{
+    ARRIVES(FAR_ANNOUNCE, 0, 12, 1, 0, 0);
+    ARRIVES(FAR_TIME, 1, 1240 & 127, 1240 >> 7, 16, 0, 0, 0);
+    ARRIVES(FAR_VALUES, 0, 40, 25, 60, 0, 30, 127, 64, 64, 0, 100, 0, 95);
+    ARRIVES(FAR_NAME, 32, 'D', 'U', 'B');
+    greets = 1;
+    waits(200);
+    draws();
+    same(0, "no sign before one is told", view.moves, 0);
+    ARRIVES(FAR_MOVES, 1 | 1 << 5, 1, 1 << 1, 1 << 1 | 1 << 2, 1 << 2, 0, 1 << 6);
+    draws();
+    same(0, "K1, K6, K8 and the synth's level", view.moves, 1 << K1 | 1 << K6 | 1 << K8 | 1 << F1);
+    picture("moves-run-there");
+    same(0, "PARA by the synth's numbers", (int)signs(PARA), 1 << K2 | 1 << F1 | 1 << F2);
+    picture("moves-inside-the-synth");
+    lets_go(PARA);
+    same(0, "TYPE under PATCH", (int)signs(PATCH) >> K4 & 1, 1);
+    lets_go(PATCH);
+    same(0, "FX before its page is told", (int)signs(FX) & 255, 0);
+    ARRIVES(FAR_MOVES, 1 << 1, 0, 0, 0, 0, 0, 0);
+    ARRIVES(FAR_NAME, 32, 'F', 'X');
+    draws();
+    same(0, "FEEDBACK under FX", view.moves, 1 << K2);
+    lets_go(FX);
+    ARRIVES(FAR_MOVES, 0, 0, 0, 0, 0, 0, 0);
+    draws();
+    same(0, "no sign when all have ended", view.moves, 0);
+    ARRIVES(FAR_MOVES, 127, 1, 127, 127, 127, 127, 127);
+    draws();
+    ARRIVES(FAR_ANNOUNCE, 0, 14, 1, 0, 0);
+    draws();
+    same(0, "no sign in a new session", view.moves, 0);
+    for (int32_t dial = 0; dial < 128; dial++) {
+        char text[16] = "";
+        int32_t wanted = (dial * 24 + 63) / 127 - 12;
+        scr_say_value(text, sizeof text, SCR_SEMITONES, 0, far_wide((uint32_t)dial), 0);
+        same(0, "PITCH in whole semitones", atoi(text), wanted);
+    }
+    greets = 0;
+}
+
 static void scenes(void)
 {
     uint8_t drums[18] = {0, 0}, chords[18] = {1, 0}, bass[18] = {4, 0};
@@ -322,6 +386,8 @@ int main(int count, char **words)
     a_loop_moves();
     far_start(&far);
     pages_keep_their_values();
+    far_start(&far);
+    moves_have_their_sign();
     far_start(&far);
     scenes();
     rubbish();

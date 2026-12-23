@@ -96,11 +96,14 @@ instrument.h|instrument_test.c|if (i->phrases[y].on && i->phrases[y].key == key)
 phrase.h|instrument_test.c|y->sounding >> n & 1u && (int32_t)(ends - to) < 0|0
 linked.h|link_test.c|key == LOW_G && !mc_side(i)|0
 ../screen/player.h|link_test.c|    if (scr_in_take(i)) {|    if (0) {
-far.h|link_test.c|return passed <= FAR_LATE_MOST ? passed : 0u;|return 0;
-far.h|link_test.c|return passed <= FAR_LATE_MOST ? passed : 0u;|return passed;
-linked.h|link_test.c|    beat_counts(&i->beat, place);|
+far.h|link_test.c|return passed <= far_late(f) ? passed : 0u;|return 0;
+far.h|link_test.c|return passed <= far_late(f) ? passed : 0u;|return passed;
+linked.h|link_test.c|    far_beat(&i->far, bpm, place, i->ms);|
 far.h|link_test.c|if (n == f->text_of && f->number[n] != b[i]) f->text_of = FAR_NO_PAGE;|
 far.h|link_test.c|if (page == PAGE_GLOBE && control == K1) return !f->inputs;|
 far.h|link_test.c|c == K1 && f->inputs ? (uint32_t)PAGE_GLOBE : page|page
 instrument.h|store_test.c|    if (i->bring.state != BRING_NONE) { says(i, SAYS_NOT_THERE, NOBODY); return; }\n    swap_keep(i);|    swap_keep(i);
 store.h|store_test.c|writer_byte(w, s->sung[d]); writer_byte(w, s->sung_note[d]);|writer_byte(w, s->sung_note[d]); writer_byte(w, s->sung[d]);
+linked.h|link_test.c|            beat_top_at(&i->beat, i->out.start_at);|
+linked.h|link_test.c|        i->far.beats = 0;|
+beat.h|link_test.c|> bpm * 21u / 4000u) b->lates = b->late_at = 0;|> bpm * 2100u) b->lates = b->late_at = 0;

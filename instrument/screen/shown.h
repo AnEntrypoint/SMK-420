@@ -22,7 +22,7 @@ static int32_t scr_tenths(uint32_t shows, uint32_t places, int32_t value)
     case SCR_BARS: return (place + 1) * 10;
     case SCR_COUNT: case SCR_GIVEN: case SCR_ON: case SCR_SPEED: return place * 10;
     case SCR_MILLISECONDS: return value * 1200 / VALUE_TOP;
-    default: return 0;
+    default: return percent * 10;
     }
 }
 

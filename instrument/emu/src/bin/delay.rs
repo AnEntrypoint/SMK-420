@@ -4,6 +4,7 @@ use smk37::Report;
 
 const TRAVEL_US: u64 = 1000;
 const RATE: f64 = 24.0 / 544.0;
+const QUIET: usize = 4410;
 
 fn frames(k: &Keyboard) -> usize { k.m.soc.periph.audio.len() / 2 }
 
@@ -24,7 +25,7 @@ fn main() {
         for turn in 0..32u64 {
             k.wait(700 + turn % 7);
             let from = frames(&k);
-            let quiet = k.m.soc.periph.audio[(from - 441) * 2..].iter().map(|s| s.unsigned_abs()).max().unwrap() as u32;
+            let quiet = k.m.soc.periph.audio[(from - QUIET) * 2..].iter().map(|s| s.unsigned_abs()).max().unwrap() as u32;
             let pressed = k.act(Action::Key { id: key, down: true }) + TRAVEL_US;
             k.wait(60);
             k.act(Action::Key { id: key, down: false });

@@ -5,7 +5,7 @@ use fm1_soc::fwsc;
 const CALIBRATION: usize = 0xC1000;
 const COPY: usize = 0xFF000;
 
-fn as_the_updater_reads_it(package: &[u8]) -> Vec<u8> {
+pub fn as_the_updater_reads_it(package: &[u8]) -> Vec<u8> {
     let blocks = fwsc::container(package).0;
     let mut out: Vec<u8> = (0..blocks).flat_map(|i| package[i * 0x30..i * 0x30 + 0x2F].to_vec()).collect();
     out.extend(&package[blocks * 0x30..]);

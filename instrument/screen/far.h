@@ -69,10 +69,21 @@ static uint32_t scr_far_number(const screen_view_t *v, uint32_t c)
     return v->page == PAGE_PARA ? c : c == F1 ? (uint32_t)FAR_NUMBER_LEVEL : c == F4 ? (uint32_t)FAR_NUMBER_LENGTH : (uint32_t)FAR_NO_PAGE;
 }
 
+static uint16_t scr_far_moves(const screen_view_t *v, const far_t *f, uint32_t hold)
+{
+    uint32_t moves = 0;
+    for (uint32_t c = 0; c < CONTROL_COUNT; c++) {
+        uint32_t number = c < CONTROL_KNOBS || job_at(v->page, SIDE_MC420, c) == J_KEYS || v->page == PAGE_PARA ? scr_far_number(v, c) : (uint32_t)FAR_NO_PAGE;
+        moves |= (uint32_t)(number < FAR_MOVING ? f->moves_synth[number / 7u] >> number % 7u & 1u : (uint32_t)far_moves(f, hold, c)) << c;
+    }
+    return (uint16_t)moves;
+}
+
 static void scr_far_seen(const far_t *f, uint32_t hold, screen_view_t *v)
 {
     uint32_t from = v->page == PAGE_BIG ? (uint32_t)K1 : v->page == PAGE_LOOPS && v->picks == SCR_PICKS_LOOP ? (uint32_t)F1 : (uint32_t)F2, to = v->page == PAGE_BIG ? (uint32_t)K8 : v->page == PAGE_LOOPS && v->picks == SCR_PICKS_LOOP ? (uint32_t)F4 : (uint32_t)F2;
-    if (v->page == PAGE_BIG) { v->missing = f->missing_big; v->moves = 0; }
+    if (v->page == PAGE_GLOBE && f->inputs) { v->inputs = f->inputs; v->value[K1] = far_value(f, hold, K1); v->base[K1] = VALUE_MIDDLE; v->given[K1] = 0; return; }
+    if (v->page == PAGE_BIG) { v->missing = f->missing_big; v->moves = scr_far_moves(v, f, hold) & 255u; }
     else if (v->page != PAGE_FIXED && v->page != PAGE_LOOPS) return;
     for (uint32_t c = from; c <= to; c++) { v->value[c] = far_value(f, v->page == PAGE_FIXED ? NO_HOLD : hold, c); v->given[c] = 0; }
 }
@@ -86,6 +97,7 @@ static void scr_far_controls(screen_far_t *s, const far_t *f, uint32_t hold, scr
     for (uint32_t c = 0; c < CONTROL_COUNT; c++) v->missing |= (uint16_t)(far_missing(f, v->held ? hold : NO_HOLD, f->station && !v->held && c < CONTROL_KNOBS ? c | FAR_OF_STATION : c) << c);
     if (v->page == PAGE_ARP || v->page == PAGE_REPEAT || v->page == PAGE_SCALE || v->page == PAGE_CHORD) return;
     if (v->page == PAGE_FIXED) hold = NO_HOLD;
+    v->moves = scr_far_moves(v, f, hold);
     memcpy(s->text, f->text, sizeof s->text);
     s->text[FAR_TEXT - 1] = 0;
     for (uint32_t c = 0; c < CONTROL_COUNT; c++) {

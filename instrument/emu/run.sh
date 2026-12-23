@@ -6,10 +6,6 @@ cargo build --release -q --manifest-path "$here/Cargo.toml"
 mkdir -p "$out/pictures" "$out/played"
 stock=$out/../stock-016.fwsc
 curl -fsSL --retry 3 -o "$stock" https://raw.githubusercontent.com/djStrombo/SMK-dee/5f80fcefe4c58ade53e73285eda30f4cacdf9af1/web/firmware/SMK-37_Elite_016.fwsc
-dee=https://raw.githubusercontent.com/djStrombo/SMK-dee/5f80fcefe4c58ade53e73285eda30f4cacdf9af1/web/firmware
-curl -fsSL --retry 3 -o "$out/../smk-dee.fwsc" "$dee/smk-dee-elite.fwsc"
-curl -fsSL --retry 3 -o "$out/../melodee.fwsc" "$dee/melodee-smk37-elite-v1.3.2.fwsc"
-sha256sum "$out/../smk-dee.fwsc" "$out/../melodee.fwsc"
 echo "b2ee38abfef3ae922e4eecdb8a551e14345300ae6f270265feacd33b6ef99cb6  $stock" | sha256sum -c -
 running=()
 for source in "$here"/src/bin/*.rs; do

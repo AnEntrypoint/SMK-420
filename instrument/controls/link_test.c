@@ -591,6 +591,51 @@ static void input_levels(void)
     for (uint32_t n = 0; n < 7; n++) EXPECT("the level in dB", scr_input_level(LEVEL_AT[n][0]) == LEVEL_AT[n][1]);
 }
 
+static void input_level_from_our_side(void)
+{
+    fresh(1);
+    press(GLOBE);
+    wait(400);
+    instrument_key(&in, LOW_AS, 100);
+    told(FAR_NAME, "20 44 55 42");
+    tells(FAR_VALUES, (const uint8_t[]){0, 64}, 2);
+    wait(1200);
+    clear();
+    instrument_turn(&in, K1, 1200);
+    wait(60);
+    EXPECT("K1 is the held input's level, BT dark", on_channel(16) && !in.controls.side);
+    EXPECT("and says so", knob_says(K1)[0] == '+' && strstr(knob_says(K1), "dB"));
+    EXPECT("by its name", !strcmp(scr_name_at(&view, K1, 0), "INPUT 2"));
+    instrument_key(&in, LOW_AS, 0);
+    clear();
+    instrument_turn(&in, K1, 600);
+    wait(60);
+    EXPECT("let go: nothing", !on_channel(16));
+    let(GLOBE);
+}
+
+static void their_moves(void)
+{
+    fresh(1);
+    tap(BT);
+    wait(500);
+    told(FAR_NAME, "20 44 55 42");
+    tells(FAR_MOVES, (const uint8_t[]){5, 1, 1 << 5, 4, 0, 0, 0}, 7);
+    wait(20);
+    EXPECT("K1, K3 and K8 move", far_moves(&in.far, NO_HOLD, K1) && !far_moves(&in.far, NO_HOLD, K2) && far_moves(&in.far, NO_HOLD, K3) && far_moves(&in.far, NO_HOLD, K8));
+    EXPECT("and the synth's numbers 5 and 9", far_moves(&in.far, PARA, K6) && far_moves(&in.far, PARA, F2) && !far_moves(&in.far, PARA, K1));
+    EXPECT("not on a page that was not told", !far_moves(&in.far, KNOB_BANK, K1));
+    in.far.lost = 1;
+    told(FAR_LIMITING, "00");
+    wait(20);
+    EXPECT("asked again: none until told", !far_moves(&in.far, NO_HOLD, K1) && !far_moves(&in.far, PARA, K6));
+    tells(FAR_MOVES, (const uint8_t[]){5, 1, 1 << 5, 4, 0, 0, 0}, 7);
+    wait(20);
+    told(FAR_BYE, "");
+    wait(20);
+    EXPECT("BYE ends them", !in.far.moves_dials && !in.far.moves_synth[0]);
+}
+
 static void station_values(void)
 {
     fresh(1);
@@ -616,6 +661,44 @@ static void lies_at(uint32_t type, uint32_t loop, uint32_t place, uint32_t when)
 }
 static void beats_at(uint32_t beat_1024) { tells(FROM_FAR, (const uint8_t[]){120000 & 127, 120000 >> 7 & 127, 120000 >> 14, beat_1024 & 127u, beat_1024 >> 7 & 127u, (uint8_t)(beat_1024 >> 14)}, 6); }
 static int32_t place_now(uint32_t loop) { return (int32_t)(far_count(&in.far, in.ms) - in.far.start[loop]); }
+
+static void counts_again(void)
+{
+    static const uint32_t PHASE[7] = {300, 1740, 2600, 3500, 1890, 700, 114814};
+    for (uint32_t n = 0; n < 7; n++) {
+        fresh(1);
+        told(FAR_TIME, "09 30 09 10 00 00 00");
+        uint32_t began = ms_whole;
+        for (uint32_t k = 0; k < 12; k++) { beats_at((PHASE[n] + 4096u + (ms_whole - began) * 2048u / 1000u) & 131071u); wait(503); }
+        told(FAR_STATES, "03 00 00 00 00 00 00 00 00 00");
+        uint32_t closed = ms_whole;
+        wait(20);
+        if (n & 1u) beats_at((PHASE[n] + 4096u + (closed - began) * 2048u / 1000u) & 131071u);
+        wait(144);
+        EXPECT("the clock starts with its first loop", in.out.runs);
+        if (!(n & 1u)) {
+            uint32_t early = (ms_whole - closed) * 128u / 1000u;
+            lies_at(FAR_LOOP, 4, 200, early);
+            wait(5);
+            EXPECT("told before the next BEAT: from its arrival", abs(place_now(4) - 200) <= 2);
+        }
+        beats_at((ms_whole - closed) * 2048u / 1000u);
+        wait(177);
+        uint32_t when = (ms_whole - closed) * 128u / 1000u;
+        lies_at(FAR_LOOP, 2, 200, when);
+        wait(120);
+        lies_at(FAR_LOOP, 3, 200, when);
+        wait(5);
+        int32_t late = (int32_t)((ms_whole - closed) * 128u / 1000u - when);
+        EXPECT("told in time", abs(place_now(2) - 200 - late) <= 4);
+        EXPECT("told late, after the count began again", abs(place_now(3) - 200 - late) <= 4);
+        int32_t own = beat_apart((int32_t)(beat_now(&in.beat) - in.beat.bar) - (int32_t)((ms_whole - closed) * 1920u / 1000u));
+        EXPECT("the own beat goes with the loop's top at once", abs(own) < 60);
+        for (uint32_t k = 0; k < 8; k++) { wait(503); beats_at((ms_whole - closed) * 2048u / 1000u); }
+        own = beat_apart((int32_t)(beat_now(&in.beat) - in.beat.bar) - (int32_t)((ms_whole - closed) * 1920u / 1000u));
+        EXPECT("and stays with it", abs(own) < 40);
+    }
+}
 
 static void late_places(void)
 {
@@ -731,8 +814,11 @@ int main(void)
     pads_rise_and_fall();
     own_loops_in_its_take();
     late_places();
+    counts_again();
     input_levels();
     station_values();
+    input_level_from_our_side();
+    their_moves();
     sustains();
     crowded();
     for (uint32_t seed = 1; seed <= 12u && bad < 20u; seed++) hostile(seed * 7919u);

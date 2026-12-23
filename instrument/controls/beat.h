@@ -4,11 +4,11 @@
 #include <stdint.h>
 #include "memory.h"
 
-enum { BEAT_TICKS = 960, BAR_TICKS = 4 * BEAT_TICKS, BPM_LOWEST = 40000, BPM_HIGHEST = 240000, LATE_COUNT = 16, STEER_MOST = 20000, STEER_SECONDS = 2, FAR_TICKS = 128 * BEAT_TICKS };
+enum { BEAT_TICKS = 960, BAR_TICKS = 4 * BEAT_TICKS, BPM_LOWEST = 40000, BPM_HIGHEST = 240000, LATE_COUNT = 16, STEER_MOST = 20000, STEER_SECONDS = 2 };
 
 typedef struct {
     uint64_t at, step, plain;
-    uint32_t bpm, far_bpm, bar, ahead;
+    uint32_t bpm, far_bpm, bar;
     int64_t slewed;
     int32_t late[LATE_COUNT], steer;
     uint8_t lates, late_at, follows;
@@ -41,7 +41,7 @@ static int32_t beat_apart(int32_t ticks)
 static uint32_t beat_run(beat_t *b, uint32_t frames)
 {
     b->at += b->step * frames;
-    if ((int32_t)(beat_now(b) - b->bar) >= 1 << 20) { uint32_t bars = (beat_now(b) - b->bar) / BAR_TICKS * BAR_TICKS; b->bar += bars; b->ahead = (b->ahead + bars) % FAR_TICKS; }
+    if ((int32_t)(beat_now(b) - b->bar) >= 1 << 20) b->bar += (beat_now(b) - b->bar) / BAR_TICKS * BAR_TICKS;
     if (b->follows) b->slewed += (int64_t)(b->step - b->plain) * frames;
     return beat_now(b);
 }
@@ -57,6 +57,10 @@ static void beat_heard(beat_t *b, uint32_t bpm, uint32_t beat_1024, int may_jump
         b->at -= (uint64_t)(int64_t)late << 32;
         late = 0;
     }
+    if (b->lates) {
+        int32_t moved = beat_apart(late - (int32_t)(b->slewed >> 32) - b->late[(b->late_at + LATE_COUNT - 1u) % LATE_COUNT]);
+        if ((uint32_t)(moved < 0 ? -moved : moved) > bpm * 21u / 4000u) b->lates = b->late_at = 0;
+    }
     b->late[b->late_at] = late - (int32_t)(b->slewed >> 32);
     b->late_at = (uint8_t)((b->late_at + 1u) % LATE_COUNT);
     if (b->lates < LATE_COUNT) b->lates++;
@@ -69,12 +73,13 @@ static void beat_heard(beat_t *b, uint32_t bpm, uint32_t beat_1024, int may_jump
     beat_speed(b);
 }
 
-static uint32_t beat_far(const beat_t *b) { return (beat_now(b) - b->bar + b->ahead) % FAR_TICKS; }
-
-static void beat_counts(beat_t *b, uint32_t beat_1024)
+static void beat_top_at(beat_t *b, uint32_t tick)
 {
-    uint32_t far = beat_1024 % (128u * 1024u) * 15u / 16u, own = (beat_now(b) - b->bar) % FAR_TICKS;
-    b->ahead = (far + FAR_TICKS - own + BAR_TICKS / 2u) / BAR_TICKS * BAR_TICKS % FAR_TICKS;
+    uint32_t now = beat_now(b);
+    while ((int32_t)(tick - now) > 0) tick -= BAR_TICKS;
+    b->bar = tick;
+    b->lates = b->late_at = 0;
+    b->slewed = 0;
 }
 
 static void beat_alone(beat_t *b) { b->follows = 0; b->steer = 0; beat_speed(b); }
