@@ -9,9 +9,10 @@ typedef struct {
     float target, heard, stage[2][4], back[2], sway[2], hold[2], count, crush, crush_heard;
     uint32_t phase, at, filled;
     int16_t comb[SND_COMB];
+    uint8_t thin;
 } snd_colour_t;
 
-static void snd_colour_start(snd_colour_t *c) { *c = (snd_colour_t){.count = 1.0f}; }
+static void snd_colour_start(snd_colour_t *c) { *c = (snd_colour_t){.count = 1.0f, .thin = 1}; }
 static void snd_colour_heal(snd_colour_t *c)
 {
     if (!snd_sound_number(c->target)) c->target = 0.0f;
@@ -49,12 +50,28 @@ static void snd_crush_block(snd_colour_t *c, float *left, float *right, uint32_t
     }
 }
 
-static void snd_colour_block(snd_colour_t *c, float *left, float *right, float hertz, uint32_t n)
+static void snd_colour_comb(snd_colour_t *c, uint32_t thin)
 {
-    float was = c->heard, x = was + snd_clamp(snd_near(was, c->target, 0.0045f * (float)n) - was, -0.05f, 0.05f);
+    int16_t *comb = c->comb;
+    uint32_t last = c->at - 1u, end = SND_COMB - 1u;
+    if (thin == 2u) for (uint32_t i = 0; i < SND_COMB / 2u; i++) comb[(last - i) & end] = comb[(last - 2u * i) & end];
+    else for (uint32_t i = SND_COMB / 2u; i--;) {
+        int32_t one = comb[(last - i) & end], two = comb[(last - i - 1u) & end];
+        comb[(last - 2u * i - 1u) & end] = (int16_t)((one + two) / 2);
+        comb[(last - 2u * i) & end] = (int16_t)one;
+    }
+}
+
+static inline int snd_colour_rests(const snd_colour_t *c) { return c->heard == 0.0f && c->target == 0.0f; }
+
+static void snd_colour_steps(snd_colour_t *c, float *left, float *right, float hertz, uint32_t n, uint32_t thin)
+{
+    float was = c->heard, x = was + snd_clamp(snd_near(was, c->target, 0.0045f * (float)(n * thin)) - was, -0.05f, 0.05f);
+    int turned = c->thin != thin;
+    c->thin = (uint8_t)thin;
     if ((was < 0.0f && x > 0.0f) || (was > 0.0f && x < 0.0f)) x = 0.0f;
     c->heard = x;
-    c->phase += snd_step(hertz * (1.0f / SND_RATE)) * n;
+    c->phase += snd_step(hertz * (1.0f / SND_RATE)) * n * thin;
     float over = 1.0f / (float)n, amount = snd_abs(was), up = (snd_abs(x) - amount) * over;
     if (was <= 0.0f && x <= 0.0f) {
         if (was >= 0.0f && x >= 0.0f) {
@@ -66,8 +83,12 @@ static void snd_colour_block(snd_colour_t *c, float *left, float *right, float h
         c->filled = 0;
         float a[2], a_up[2], fed = 0.55f * amount;
         for (uint32_t k = 0; k < 2; k++) {
-            float g = snd_tan(snd_note_turns(74.0f + 24.0f * snd_sine(c->phase + k * 0x40000000u))), goal = (1.0f - g) / (1.0f + g);
-            a[k] = c->sway[k] > 1.0f ? goal : c->sway[k];
+            float g = snd_tan(snd_note_turns(74.0f + 24.0f * snd_sine(c->phase + k * 0x40000000u)) * (float)thin), goal = (1.0f - g) / (1.0f + g);
+            if (turned && c->sway[k] < 0.999f) {
+                float scale = (1.0f - c->sway[k]) / (1.0f - goal);
+                for (uint32_t j = 0; j < 4; j++) c->stage[k][j] *= scale;
+            }
+            a[k] = turned || c->sway[k] > 1.0f ? goal : c->sway[k];
             a_up[k] = (goal - a[k]) * over;
             c->sway[k] = goal;
         }
@@ -84,9 +105,10 @@ static void snd_colour_block(snd_colour_t *c, float *left, float *right, float h
         for (uint32_t k = 0; k < 2; k++) { for (uint32_t j = 0; j < 4; j++) c->stage[k][j] = snd_quiet(c->stage[k][j]); c->back[k] = snd_quiet(c->back[k]); }
         return;
     }
+    if (turned) snd_colour_comb(c, thin);
     if (c->filled < SND_COMB) {
         c->heard = 0.0f;
-        c->filled += n;
+        c->filled += n * thin;
         for (uint32_t i = 0; i < n; i++) {
             c->comb[c->at] = (int16_t)(int32_t)snd_clamp(4096.0f * (left[i] + right[i]), -32767.0f, 32767.0f);
             c->at = (c->at + 1u) & (SND_COMB - 1u);
@@ -95,9 +117,9 @@ static void snd_colour_block(snd_colour_t *c, float *left, float *right, float h
     }
     float d[2], d_up[2], fed = 0.7f * amount;
     for (uint32_t k = 0; k < 2; k++) {
-        float goal = 12.0f + 105.0f * (1.0f + snd_sine(c->phase + k * 0x30000000u));
-        d[k] = c->sway[k] < 10.0f ? goal : c->sway[k];
-        d_up[k] = (goal - d[k]) * over;
+        float goal = 12.0f + 105.0f * (1.0f + snd_sine(c->phase + k * 0x30000000u)), pace = thin == 2u ? 0.5f : 1.0f;
+        d[k] = (c->sway[k] < 10.0f ? goal : c->sway[k]) * pace;
+        d_up[k] = (goal * pace - d[k]) * over;
         c->sway[k] = goal;
     }
     for (uint32_t i = 0; i < n; i++) {
@@ -116,3 +138,5 @@ static void snd_colour_block(snd_colour_t *c, float *left, float *right, float h
         right[i] += amount * 0.7f * y[1];
     }
 }
+
+static void snd_colour_block(snd_colour_t *c, float *left, float *right, float hertz, uint32_t n) { snd_colour_steps(c, left, right, hertz, n, 1); }

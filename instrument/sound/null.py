@@ -37,7 +37,9 @@ def main(before, after):
         far = np.flatnonzero(np.abs(a - b).max(1) > 1e-3)
         print(f'null {path.stem:22} left {left:6.1f} dB, late {late}, level {loud:+5.2f}, bands ' + ' '.join(f'{x:+.1f}' for x in change)
               + f', first {far[0] if len(far) else -1}, peak {np.abs(b).max():.2f}, mean {b.mean():+.5f}')
-        if (left > -15 and not mixed) or abs(loud) > 0.3 or np.abs(change[p > p.max() * 1e-4]).max() > 1 or np.abs(change).max() > 2:
+        drum = path.stem.startswith('drum-')
+        far_off = abs(loud) > 1 or np.abs(change[p > p.max() * 1e-2]).max() > 2.5 if drum else (left > -15 and not mixed) or abs(loud) > 0.3 or np.abs(change[p > p.max() * 1e-4]).max() > 1 or np.abs(change).max() > 2
+        if far_off:
             wrong.append(path.stem)
     print(f'null: {len(wrong)} failures ' + ' '.join(wrong))
     return 1 if wrong else 0

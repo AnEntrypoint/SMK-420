@@ -150,11 +150,46 @@ static void snd_delay_steps(snd_delay_t *d, const float *in, float *mid, float *
     d->dark[1] = snd_quiet(dark1);
 }
 
+static void snd_delay_ready(snd_delay_t *d, uint32_t frames)
+{
+    for (uint32_t c = 0; c < SND_DELAY_CONTROLS; c++) d->heard[c] = snd_near(d->heard[c], d->target[c], 0.0045f * (float)frames);
+    if (d->at >= d->size) d->at = 0;
+}
+
+static int snd_delay_rests(const snd_delay_t *d, float fed)
+{
+    return d->still > d->size + 64u && fed == 0.0f && d->near_in[0] == 0.0f && d->near_in[1] == 0.0f && d->dark[1] == 0.0f;
+}
+
+static void snd_delay_jump(snd_delay_t *d)
+{
+    d->distance = d->seconds * SND_RATE / (float)d->thin;
+    d->speed = 0.0f;
+}
+
+static int snd_delay_low(snd_delay_t *d, const float *sum, float *mid, float *side, uint32_t steps)
+{
+    float in[SND_BLOCK], fed = 0.0f;
+    snd_delay_ready(d, steps * d->thin);
+    SND_TWO
+    for (uint32_t i = 0; i < steps; i++) {
+        float x = 0.5f * sum[i];
+        fed += snd_abs(x);
+        in[i] = x;
+    }
+    if (snd_delay_rests(d, fed)) {
+        snd_delay_jump(d);
+        for (uint32_t i = 0; i < steps; i++) mid[i] = side[i] = 0.0f;
+        return 0;
+    }
+    snd_delay_steps(d, in, mid, side, steps);
+    return 1;
+}
+
 static void snd_delay_block(snd_delay_t *d, const float *sum, float *left, float *right, uint32_t n)
 {
-    float share = 0.0045f * (float)n, in[SND_BLOCK + 1], mid[SND_BLOCK + 1], side[SND_BLOCK + 1], fed = 0.0f;
-    for (uint32_t c = 0; c < SND_DELAY_CONTROLS; c++) d->heard[c] = snd_near(d->heard[c], d->target[c], share);
-    if (d->at >= d->size) d->at = 0;
+    float in[SND_BLOCK + 1], mid[SND_BLOCK + 1], side[SND_BLOCK + 1], fed = 0.0f;
+    snd_delay_ready(d, n);
     if (d->count >= d->thin) d->count = 0;
     float averaged = 0.5f / (float)d->thin, part = 1.0f / (float)d->thin, gathered = d->sum;
     uint32_t count = d->count, thin = d->thin, steps = 0;
@@ -167,10 +202,9 @@ static void snd_delay_block(snd_delay_t *d, const float *sum, float *left, float
         gathered = 0.0f;
     }
     d->sum = gathered;
-    if (d->still > d->size + 64u && fed == 0.0f && d->near_in[0] == 0.0f && d->near_in[1] == 0.0f && d->dark[1] == 0.0f && d->from[0] == 0.0f && d->from[1] == 0.0f && d->to[0] == 0.0f && d->to[1] == 0.0f) {
+    if (snd_delay_rests(d, fed) && d->from[0] == 0.0f && d->from[1] == 0.0f && d->to[0] == 0.0f && d->to[1] == 0.0f) {
         d->count = count;
-        d->distance = d->seconds * SND_RATE / (float)thin;
-        d->speed = 0.0f;
+        snd_delay_jump(d);
         for (uint32_t i = 0; i < n; i++) left[i] = right[i] = 0.0f;
         return;
     }

@@ -57,10 +57,9 @@ static inline __attribute__((always_inline)) float snd_drive_step(snd_glow_t *g,
     return dry + (g->last - h->lean) * g->amount;
 }
 
-static inline __attribute__((always_inline)) void snd_drive_side(const snd_drive_t *d, snd_heat_t *h, float *io, float *low, float *tone, uint32_t n, int moving, int split, int torn)
+static inline __attribute__((always_inline)) void snd_drive_side(float share, snd_heat_t *h, float *io, float *low, float *tone, uint32_t n, int moving, int split, int torn)
 {
     snd_glow_t g = {h->wet, h->hot, h->hard, h->dark, h->amount, low[0], low[1], *tone, h->before, h->after, 0.0f};
-    float share = d->split;
     uint32_t i = 0;
     for (; i + 1u < n; i += 2u) {
         io[i] = snd_drive_step(&g, h, io[i], share, moving, split, torn, 1);
@@ -75,11 +74,10 @@ static inline __attribute__((always_inline)) void snd_drive_side(const snd_drive
     h->sum = g.sum;
 }
 
-static void snd_drive_block(snd_drive_t *d, float *left, float *right, uint32_t n)
+static void snd_drive_steps(snd_drive_t *d, float *left, float *right, uint32_t n, uint32_t thin)
 {
     enum { WET, HOT, HARD, DARK, HELD };
-    d->heard = snd_near(d->heard, d->target, 0.0045f * (float)n);
-    float x = d->heard, over = 1.0f / (float)n;
+    float time = (float)(n * thin), x = d->heard = snd_near(d->heard, d->target, 0.0045f * time), over = 1.0f / (float)n;
     if (x <= 0.0f && d->ramp[WET] <= 0.0f) { d->fresh = 1; return; }
     float body = d->folds && x > 0.6f ? 0.6f : x;
     float goal[5] = {snd_clamp(x * 12.0f, 0.0f, 1.0f), snd_pow2(5.5f * body), d->folds ? snd_clamp((x - 0.6f) * 2.5f, 0.0f, 1.0f) : snd_clamp(x * 2.0f - 1.0f, 0.0f, 1.0f),
@@ -96,6 +94,8 @@ static void snd_drive_block(snd_drive_t *d, float *left, float *right, uint32_t 
         d->ramp[i] = goal[i];
     }
     d->fresh = 0;
+    float share = thin == 2u ? d->split * (2.0f - d->split) : d->split;
+    if (thin == 2u) { r[DARK] *= 2.0f - r[DARK]; goal[DARK] *= 2.0f - goal[DARK]; }
     float heard = 1.0f / (float)((n + 1u) / 2u);
     int torn = r[HARD] > 0.0f || goal[HARD] > 0.0f;
     snd_heat_t h = {r[WET], r[HOT], r[HARD], r[DARK], r[WET] * r[HELD], (goal[WET] - r[WET]) * over, (goal[HOT] - r[HOT]) * over, (goal[HARD] - r[HARD]) * over,
@@ -103,14 +103,14 @@ static void snd_drive_block(snd_drive_t *d, float *left, float *right, uint32_t 
     for (uint32_t channel = 0; channel < (right ? 2u : 1u); channel++) {
         float *io = channel ? right : left, *low = d->low[channel], *tone = &d->tone[channel];
         h.lean = d->lean[channel];
-        if (moving && d->folds) snd_drive_side(d, &h, io, low, tone, n, 1, 1, SND_TORN_FOLDED);
-        else if (moving) snd_drive_side(d, &h, io, low, tone, n, 1, 1, SND_TORN_FLAT);
-        else if (torn && d->folds) snd_drive_side(d, &h, io, low, tone, n, 0, 1, SND_TORN_FOLDED);
-        else if (d->split > 0.0f && torn) snd_drive_side(d, &h, io, low, tone, n, 0, 1, SND_TORN_FLAT);
-        else if (d->split > 0.0f) snd_drive_side(d, &h, io, low, tone, n, 0, 1, SND_TORN_NOT);
-        else if (torn) snd_drive_side(d, &h, io, low, tone, n, 0, 0, SND_TORN_FLAT);
-        else snd_drive_side(d, &h, io, low, tone, n, 0, 0, SND_TORN_NOT);
-        d->lean[channel] = snd_quiet(h.lean + 0.0002f * (float)n * (h.sum * heard - h.lean));
+        if (moving && d->folds) snd_drive_side(share, &h, io, low, tone, n, 1, 1, SND_TORN_FOLDED);
+        else if (moving) snd_drive_side(share, &h, io, low, tone, n, 1, 1, SND_TORN_FLAT);
+        else if (torn && d->folds) snd_drive_side(share, &h, io, low, tone, n, 0, 1, SND_TORN_FOLDED);
+        else if (d->split > 0.0f && torn) snd_drive_side(share, &h, io, low, tone, n, 0, 1, SND_TORN_FLAT);
+        else if (d->split > 0.0f) snd_drive_side(share, &h, io, low, tone, n, 0, 1, SND_TORN_NOT);
+        else if (torn) snd_drive_side(share, &h, io, low, tone, n, 0, 0, SND_TORN_FLAT);
+        else snd_drive_side(share, &h, io, low, tone, n, 0, 0, SND_TORN_NOT);
+        d->lean[channel] = snd_quiet(h.lean + 0.0002f * time * (h.sum * heard - h.lean));
     }
     if (!right) {
         d->low[1][0] = d->low[0][0];
@@ -120,11 +120,13 @@ static void snd_drive_block(snd_drive_t *d, float *left, float *right, uint32_t 
         h.before += h.before;
         h.after += h.after;
     }
-    float slow = 0.0009f * (float)n;
+    float slow = 0.0009f * time;
     d->power_in = snd_quiet(d->power_in + slow * (h.before * heard - d->power_in));
     d->power_out = snd_quiet(d->power_out + slow * (h.after * heard - d->power_out));
     if (d->power_out > 1e-7f && d->power_in > 1e-8f) d->held += 0.3f * (snd_clamp(snd_root(d->power_in / d->power_out), 0.0f, 1.2f) - d->held);
 }
+
+static void snd_drive_block(snd_drive_t *d, float *left, float *right, uint32_t n) { snd_drive_steps(d, left, right, n, 1); }
 
 typedef struct { float level, reduction; } snd_limiter_t;
 

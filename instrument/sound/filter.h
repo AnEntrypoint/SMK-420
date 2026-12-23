@@ -7,6 +7,7 @@ typedef struct {
     float position, heard, target_resonance, resonance, wet, coefficient[8], state[2][4];
     float down, up, trim;
     int8_t side;
+    uint8_t thin;
 } snd_filter_t;
 
 static float snd_octaves(float ratio)
@@ -75,10 +76,13 @@ static inline __attribute__((always_inline)) void snd_filter_side(const snd_swee
     s[3] = snd_quiet(s3);
 }
 
-static void snd_filter_block(snd_filter_t *f, float *left, float *right, uint32_t n)
+static void snd_filter_steps(snd_filter_t *f, float *left, float *right, uint32_t n, uint32_t thin)
 {
-    f->heard += snd_clamp(snd_near(f->heard, f->position, 0.0045f * (float)n) - f->heard, -0.02f, 0.02f);
-    f->resonance = snd_near(f->resonance, f->target_resonance, 0.0045f * (float)n);
+    float share_now = 0.0045f * (float)(n * thin);
+    int turned = f->thin != thin;
+    f->thin = (uint8_t)thin;
+    f->heard += snd_clamp(snd_near(f->heard, f->position, share_now) - f->heard, -0.02f, 0.02f);
+    f->resonance = snd_near(f->resonance, f->target_resonance, share_now);
     float size = snd_abs(f->heard), wet = snd_clamp(size * 25.0f - 1.0f, 0.0f, 1.0f);
     if (wet <= 0.0f && f->wet <= 0.0f) {
         f->side = 0;
@@ -90,13 +94,13 @@ static void snd_filter_block(snd_filter_t *f, float *left, float *right, uint32_
     f->side = side;
     float hertz = side < 0 ? 18000.0f * snd_pow2(f->down * size)
                            : 20.0f * snd_pow2(f->up * size);
-    float g = snd_tan(snd_clamp(hertz * (1.0f / SND_RATE), 1e-5f, 0.45f)), r = f->resonance, peaked = r < 0.9f ? r * 1.1111f : 1.0f;
+    float g = snd_tan(snd_clamp(hertz * (float)thin * (1.0f / SND_RATE), 1e-5f, 0.45f)), r = f->resonance, peaked = r < 0.9f ? r * 1.1111f : 1.0f;
     float k0 = 1.848f, k1 = 0.765f * (1.0f - peaked * (1.9f - 0.94f * peaked)) - (r > 0.9f ? (r - 0.9f) * 1.0f : 0.0f);
     float a = 1.0f / (1.0f + g * (g + k0)), b = 1.0f / (1.0f + g * (g + k1)), over = 1.0f / (float)n, trim = 1.0f / (1.0f + 0.45f * peaked);
     float goal[8] = {a, g * a, g * g * a, k0, b, g * b, g * g * b, k1}, share = n < SND_FILTER_SPAN ? 0.5f : 0.5f * (float)SND_FILTER_SPAN * over;
     snd_sweep_t w;
     for (uint32_t i = 0; i < 8; i++) {
-        float was = fresh ? goal[i] : f->coefficient[i], up = (goal[i] - was) * share;
+        float was = fresh || turned ? goal[i] : f->coefficient[i], up = (goal[i] - was) * share;
         w.c[i] = was + up;
         w.up[i] = up + up;
         f->coefficient[i] = goal[i];
@@ -115,6 +119,8 @@ static void snd_filter_block(snd_filter_t *f, float *left, float *right, uint32_
     f->wet = wet;
 }
 
+static void snd_filter_block(snd_filter_t *f, float *left, float *right, uint32_t n) { snd_filter_steps(f, left, right, n, 1); }
+
 typedef struct { float target, heard, low[2][2], cut; uint8_t thrown; } snd_send_t;
 
 static void snd_send_start(snd_send_t *s, float cut_hertz)
@@ -123,9 +129,9 @@ static void snd_send_start(snd_send_t *s, float cut_hertz)
 }
 static void snd_send_set(snd_send_t *s, int32_t value) { s->target = snd_part_of(value) * snd_part_of(value); }
 
-static inline float snd_send_now(snd_send_t *s, float *gain, float extra, float extra_up, uint32_t n)
+static inline float snd_send_now(snd_send_t *s, float *gain, float extra, float extra_up, uint32_t n, uint32_t thin)
 {
-    float now = snd_near(s->heard, s->thrown ? 1.0f : s->target, 0.0045f * (float)n), up = (now - s->heard) / (float)n + extra_up;
+    float now = snd_near(s->heard, s->thrown ? 1.0f : s->target, 0.0045f * (float)(n * thin)), up = (now - s->heard) / (float)n + extra_up;
     *gain = s->heard + extra;
     s->heard = now;
     return up;
@@ -139,19 +145,20 @@ static inline float snd_send_cut(float *low, float share, float x)
     return x - low[1];
 }
 
-static void snd_send_block(snd_send_t *room, snd_send_t *tape, float more, float more_up, const float *left, const float *right, float *sum, float *difference, float *echo, uint32_t n)
+static void snd_send_steps(snd_send_t *room, snd_send_t *tape, float more, float more_up, const float *left, const float *right, float *sum, float *difference, float *echo, uint32_t n, uint32_t thin)
 {
-    float to_room, to_tape, room_up = snd_send_now(room, &to_room, more, more_up, n), tape_up = snd_send_now(tape, &to_tape, 0.0f, 0.0f, n);
+    float to_room, to_tape, room_up = snd_send_now(room, &to_room, more, more_up, n, thin), tape_up = snd_send_now(tape, &to_tape, 0.0f, 0.0f, n, thin);
+    float room_cut = thin == 2u ? room->cut * (2.0f - room->cut) : room->cut, tape_cut = thin == 2u ? tape->cut * (2.0f - tape->cut) : tape->cut;
     int roomy = to_room > 0.0f || room_up > 0.0f, taped = to_tape > 0.0f || tape_up > 0.0f;
     if (room->cut > 0.0f) {
         if (roomy) for (uint32_t i = 0; i < n; i++) {
             to_room += room_up;
-            sum[i] += to_room * snd_send_cut(room->low[0], room->cut, left[i] + right[i]);
-            difference[i] += to_room * snd_send_cut(room->low[1], room->cut, left[i] - right[i]);
+            sum[i] += to_room * snd_send_cut(room->low[0], room_cut, left[i] + right[i]);
+            difference[i] += to_room * snd_send_cut(room->low[1], room_cut, left[i] - right[i]);
         }
         if (taped) for (uint32_t i = 0; i < n; i++) {
             to_tape += tape_up;
-            echo[i] += to_tape * snd_send_cut(tape->low[0], tape->cut, left[i] + right[i]);
+            echo[i] += to_tape * snd_send_cut(tape->low[0], tape_cut, left[i] + right[i]);
         }
         for (uint32_t i = 0; i < 2; i++) {
             room->low[0][i] = snd_quiet(room->low[0][i]);
@@ -160,7 +167,20 @@ static void snd_send_block(snd_send_t *room, snd_send_t *tape, float more, float
         }
         return;
     }
-    if (roomy && taped) for (uint32_t i = 0; i < n; i++) {
+    if (roomy && taped && left == right) {
+        to_room += to_room;
+        room_up += room_up;
+        to_tape += to_tape;
+        tape_up += tape_up;
+        SND_TWO
+        for (uint32_t i = 0; i < n; i++) {
+            float x = left[i];
+            to_room += room_up;
+            to_tape += tape_up;
+            sum[i] += to_room * x;
+            echo[i] += to_tape * x;
+        }
+    } else if (roomy && taped) for (uint32_t i = 0; i < n; i++) {
         float l = left[i], r = right[i], both = l + r;
         to_room += room_up;
         to_tape += tape_up;
@@ -176,4 +196,9 @@ static void snd_send_block(snd_send_t *room, snd_send_t *tape, float more, float
         to_tape += tape_up;
         echo[i] += to_tape * (left[i] + right[i]);
     }
+}
+
+static void snd_send_block(snd_send_t *room, snd_send_t *tape, float more, float more_up, const float *left, const float *right, float *sum, float *difference, float *echo, uint32_t n)
+{
+    snd_send_steps(room, tape, more, more_up, left, right, sum, difference, echo, n, 1);
 }

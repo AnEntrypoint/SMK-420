@@ -189,10 +189,9 @@ static void snd_reverb_steps(snd_reverb_t *r, float *in, const float *wide, floa
     }
 }
 
-static void snd_reverb_block(snd_reverb_t *r, const float *sum, const float *difference, float *left, float *right, uint32_t n)
+static int snd_reverb_ready(snd_reverb_t *r, float fed, uint32_t n)
 {
-    float share = 0.0045f * (float)n, fed = 0.0f;
-    for (uint32_t i = 0; i < n; i++) fed += snd_abs(sum[i]) + snd_abs(difference[i]);
+    float share = 0.0045f * (float)n;
     r->still = r->frozen || fed > 1e-9f || r->filled > 1e-12f ? 0u : r->still + n;
     if (!r->frozen) snd_reverb_choose_room(r);
     float tail = r->tail > r->longer ? r->tail : r->longer;
@@ -213,14 +212,47 @@ static void snd_reverb_block(snd_reverb_t *r, const float *sum, const float *dif
     float room = snd_clamp(1.0f - 12.0f * r->filled, 0.0f, 1.0f);
     r->input = snd_near(r->input, r->frozen ? 0.16f * room : 0.55f * snd_root(1.0f - least * least), share);
     r->spread = snd_near(r->spread, tail < 1.35f ? 0.35f + 0.2f * tail : 0.62f, share);
-    float up = (r->input - r->input_heard) / (float)n;
-    if (r->still > 8192u) {
-        r->still = 8193u;
-        r->input_heard = r->input;
-        r->from[0] = r->from[1] = r->to[0] = r->to[1] = 0.0f;
+    if (r->still <= 8192u) return 1;
+    r->still = 8193u;
+    r->input_heard = r->input;
+    r->from[0] = r->from[1] = r->to[0] = r->to[1] = 0.0f;
+    return 0;
+}
+
+static void snd_reverb_low(snd_reverb_t *r, const float *sum, const float *difference, float *left, float *right, uint32_t steps)
+{
+    float fed = 0.0f, in[SND_HALF], wide[SND_HALF];
+    SND_TWO
+    for (uint32_t i = 0; i < steps; i++) fed += snd_abs(sum[i]) + snd_abs(difference[i]);
+    if (!snd_reverb_ready(r, fed, 2u * steps)) {
+        for (uint32_t i = 0; i < steps; i++) left[i] = right[i] = 0.0f;
+        return;
+    }
+    float gain = r->input_heard, up = (r->input - gain) / (float)steps, middle = r->thinned[0], side = r->thinned[1];
+    SND_TWO
+    for (uint32_t i = 0; i < steps; i++) {
+        gain += up;
+        middle += 0.91f * (0.5f * sum[i] * gain - middle);
+        side += 0.91f * (0.25f * difference[i] * gain - side);
+        in[i] = middle;
+        wide[i] = side;
+    }
+    r->thinned[0] = snd_quiet(middle);
+    r->thinned[1] = snd_quiet(side);
+    r->input_heard = r->input;
+    snd_reverb_steps(r, in, wide, left, right, steps);
+    for (uint32_t i = 0; i < SND_LINES; i++) r->low[i] = snd_quiet(r->low[i]);
+}
+
+static void snd_reverb_block(snd_reverb_t *r, const float *sum, const float *difference, float *left, float *right, uint32_t n)
+{
+    float fed = 0.0f;
+    for (uint32_t i = 0; i < n; i++) fed += snd_abs(sum[i]) + snd_abs(difference[i]);
+    if (!snd_reverb_ready(r, fed, n)) {
         for (uint32_t i = 0; i < n; i++) left[i] = right[i] = 0.0f;
         return;
     }
+    float up = (r->input - r->input_heard) / (float)n;
     float in[SND_HALF], wide[SND_HALF], one[SND_HALF], two[SND_HALF], gain = r->input_heard, middle = r->thinned[0], side = r->thinned[1];
     uint32_t steps = 0, first = r->half;
     for (uint32_t i = 0; i < n; i++) {

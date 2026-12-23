@@ -52,8 +52,7 @@ typedef struct {
     float key[SND_RATES], rate[SND_RATES], loop, push, trim;
     uint32_t paced;
     float low_was[2][SND_LATE], full_was[2][SND_LATE];
-    uint32_t side_left, sound_left;
-    uint8_t stacked, sided, halved, turned, whole;
+    uint8_t stacked, sided, halved, turned, whole, bright;
     float level[SND_SOURCES], level_heard[SND_SOURCES], fall;
     uint32_t seed, clock;
     uint8_t count, held, keys[SND_KEYS];
@@ -808,18 +807,19 @@ static void snd_part_level_out(snd_part_t *p, uint32_t side, float *io, uint32_t
     p->block_dc[side] = snd_quiet(kept);
 }
 
-static int snd_part_block(snd_part_t *p, float *left, float *right, uint32_t n)
+static int snd_part_steps(snd_part_t *p, float *left, float *right, uint32_t n)
 {
-    float share = 0.0045f * (float)n, mid[SND_BLOCK], side[SND_BLOCK];
+    float share = 0.0045f * (float)n, side[SND_BLOCK], *mid = left;
     for (uint32_t c = 0; c < SND_CONTROLS; c++) if (p->heard[c] != p->target[c]) p->heard[c] = snd_near(p->heard[c], p->target[c], share);
     for (uint32_t s = 0; s < SND_SOURCES; s++) p->level_heard[s] = snd_near(p->level_heard[s], p->level[s], share);
     uint32_t sounding = 0;
     for (uint32_t i = 0; i < p->count; i++) if (snd_voice_sounds(&p->voices[i])) sounding++;
-    if (sounding || p->before[0] != 0.0f || p->block_dc[0] != 0.0f || p->side_left) p->sound_left = SND_BLOCK;
-    else if (!p->sound_left) {
-        for (uint32_t i = 0; i < n; i++) left[i] = right[i] = 0.0f;
+    if (!sounding && n == SND_BLOCK && p->before[0] == 0.0f && p->block_dc[0] == 0.0f && p->before[1] == 0.0f && p->block_dc[1] == 0.0f) {
+        SND_FOUR
+        for (uint32_t i = 0; i < n; i++) left[i] = 0.0f;
+        p->turned = 0;
         return 0;
-    } else p->sound_left = p->sound_left > n ? p->sound_left - n : 0u;
+    }
     snd_tone_t tone = snd_tone_now(&p->patch, p->heard, 0.0f);
     float voices = snd_clamp(p->heard[SND_WIDTH], 1.0f, (float)SND_OSCILLATORS), most = voices > p->stack ? voices : p->stack;
     p->stack = snd_clamp(p->stack, 1.0f, (float)SND_OSCILLATORS);
@@ -834,9 +834,8 @@ static int snd_part_block(snd_part_t *p, float *left, float *right, uint32_t n)
             p->share[o] = p->common * p->fan[o];
         }
     }
-    uint8_t halved = n == SND_BLOCK && (p->halved || p->whole) && snd_part_dark(p, &tone);
+    uint8_t halved = n == SND_BLOCK && (p->halved || p->whole) && !p->bright && snd_part_dark(p, &tone);
     p->turned = halved != p->halved;
-    if (p->turned && !halved) for (uint32_t s = 0; s < 2; s++) snd_part_fill(p->full_was[s], p->low_was[s]);
     p->halved = halved;
     p->whole = n == SND_BLOCK;
     uint32_t steps = halved ? n / 2u : n;
@@ -847,23 +846,27 @@ static int snd_part_block(snd_part_t *p, float *left, float *right, uint32_t n)
         if (snd_voice_sounds(&p->voices[i])) snd_voice_block(p, &p->voices[i], &tone, mid, side, n, steps);
     p->stack = voices;
     snd_part_level_out(p, 0, mid, steps);
-    if (halved) snd_part_raise(p->low_was[0], mid, left, steps);
-    else snd_part_late(p->full_was[0], p->low_was[0], mid, left, n);
-    if (p->sided || p->before[1] != 0.0f || p->block_dc[1] != 0.0f) p->side_left = SND_BLOCK;
-    else if (!p->side_left) {
-        SND_FOUR
-        for (uint32_t i = 0; i < n; i++) right[i] = left[i];
-        return 0;
-    } else p->side_left = p->side_left > n ? p->side_left - n : 0u;
-    float apart[SND_BLOCK];
+    if (!p->sided && p->before[1] == 0.0f && p->block_dc[1] == 0.0f) return 0;
     snd_part_level_out(p, 1, side, steps);
-    if (halved) snd_part_raise(p->low_was[1], side, apart, steps);
-    else snd_part_late(p->full_was[1], p->low_was[1], side, apart, n);
     SND_FOUR
-    for (uint32_t i = 0; i < n; i++) {
-        float x = left[i], y = apart[i];
+    for (uint32_t i = 0; i < steps; i++) {
+        float x = left[i], y = side[i];
         left[i] = x + y;
         right[i] = x - y;
+    }
+    return 1;
+}
+
+static int snd_part_block(snd_part_t *p, float *left, float *right, uint32_t n)
+{
+    float own[2][SND_BLOCK];
+    int wide = snd_part_steps(p, own[0], own[1], n);
+    for (uint32_t s = 0; s < 2; s++) {
+        const float *from = own[wide ? s : 0u];
+        float *to = s ? right : left;
+        if (p->turned && !p->halved) snd_part_fill(p->full_was[s], p->low_was[s]);
+        if (p->halved) snd_part_raise(p->low_was[s], from, to, n / 2u);
+        else snd_part_late(p->full_was[s], p->low_was[s], from, to, n);
     }
     return 1;
 }

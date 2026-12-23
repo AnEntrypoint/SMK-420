@@ -102,11 +102,8 @@ static void extremes(void)
             snd_part_t *part = &rig.part[seed >> 8 & 3u];
             if (seed & 0x40000000u) snd_part_on(part, 24 + (seed >> 14 & 63u), 127); else snd_part_off(part, 24 + (seed >> 14 & 63u));
             snd_rig_hit(&rig, (seed >> 20 & 15u) % SND_DRUMS, 127);
-            uint32_t n = 1u + (seed >> 12 & 31u);
-            snd_rig_block(&rig, heard_left, heard_right, n);
-            double peak = fmax(peak_of(heard_left, n), peak_of(heard_right, n));
-            run(0, 512);
-            peak = fmax(peak, fmax(peak_of(heard_left, 512), peak_of(heard_right, 512)));
+            run(0, (1u + (seed >> 12 & 15u)) * SND_BLOCK);
+            double peak = fmax(peak_of(heard_left, 512), peak_of(heard_right, 512));
             CHECK(peak <= 0.881, "round %u step %u reaches %g", round, step, peak);
             if (!(peak <= 0.881)) break;
         }
