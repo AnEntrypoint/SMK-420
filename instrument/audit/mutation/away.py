@@ -18,7 +18,7 @@ def fetch(name, commit):
 
 
 def main():
-    instrument, emulator = fetch('smk37-instrument', INSTRUMENT), fetch('smk37-emulator', EMULATOR)
+    instrument, emulator = fetch('SMK-420', INSTRUMENT), fetch('smk37-emulator', EMULATOR)
     here = instrument / 'instrument/audit/mutation'
     env = dict(os.environ, EMULATOR=str(emulator), MINUTES='600', PYTHONDONTWRITEBYTECODE='1')
     print(do('nproc; gcc --version | head -1').stdout, flush=True)

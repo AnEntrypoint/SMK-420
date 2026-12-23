@@ -1,6 +1,6 @@
 # What can go wrong, what catches it, and the proof that it does
 
-Independent audit of our firmware for the SMK-37 Elite. State of 2026-12-23, source 16874da. **Not signed: no build may be offered for flashing.**
+Independent audit of the SMK-420, our firmware for the SMK-37 Elite. State of 2026-12-23, source 16874da. **Not signed: no build may be offered for flashing.**
 
 A check counts only when it was seen to go red for the fault it is meant for. "Red proof: none" means that nobody has shown that yet.
 Read = found by reading the source; run = reproduced by a machine.
@@ -57,7 +57,7 @@ Read = found by reading the source; run = reproduced by a machine.
 | D8 | power lost during an install, an erase or STORE | `install.rs` for the install. STORE (b10a3ae, read): the new copy goes into free sectors, its heads are written last and carry checks, the old copy stays valid until then; `store_test.c` cuts the power at every act. Not yet run on the chip model | none |
 | D9 | supply too low during a write | nothing | none |
 | **Silence, gaps** | | | |
-| S1 | a block takes longer than its time | `fit.rs`: starved, late, longest block. Run 51343717054, 725 us a block: normal set 671 us at most, none missed; 13 notes and 4 drums 761 us, blocks missed; with 12 drums 1,070 us, about half of the blocks missed. 16874da in `smk37 load`: usual playing 338 us at most, everything with 12 drums 621 us (86 %), none missed in 3,970 blocks each. Aim: 60 %, 435 us, so the heaviest set is still above it | seen red |
+| S1 | a block takes longer than its time | `fit.rs`: starved, late, longest block. Run 51343717054, 725 us a block: normal set 671 us at most, none missed; 13 notes and 4 drums 761 us, blocks missed; with 12 drums 1,070 us, about half of the blocks missed. 16874da in `smk37 load`: usual playing 338 us at most, everything with 12 drums 621 us (86 %), none missed in 3,970 blocks each. Aim: 50 % at most (362 us), better 30 % (218 us), for the longest block of the heaviest set and for each of the two cores; set by the user on 23 December in place of 60 %. At 86 % the heaviest set is far above it | seen red |
 | S2 | the second core faults, misreads or hangs | `audio_worker` retires it after 10 ms; whether one core alone can then play is not measured. On 330c326 every part went on sounding with the second core stopped or misreading, 14 late blocks in all (run 51354789986); see A26. On a computer every split of the sound jobs between two threads, 2,560 blocks, shares no memory at the same moment (3bfd3db); that says nothing about the caches of the chip | seen red: a planted shared access |
 | S3 | interrupts closed too long: flash reads, radio, screen | `smk37 --check` lists the longest wait of each interrupt. 16874da: 92 ms, while Bluetooth starts, before the sound is let through; harmless there, a gap if it ever starts again while playing. At 1513d71 (run 51361036406): 0.4 us at most while playing; the 602 ms during the start are our own start code up to its first `sti` (screen waits about 350 ms, unpacking about 160), and by reading the interrupts stay closed longer still, until `fm1_irq_enable_all`; the sound opens at the end of that with an empty buffer and a muted codec | none |
 | S4 | not a number or infinity stays in a filter, delay or reverb | `instrument/audit/sound`: `numbers`, denormals and, since 299781f, `healing` green, see A12 | seen red: two breaks in `drive.h`, one in `snd_quiet` |
@@ -144,4 +144,4 @@ So it is a second net, never a reason to allow a write.
 
 ## Signature
 
-None. It needs, for one exact package by its SHA-256: every fault above closed or shown harmless, the conditions above met, D1 to D8 and D10 with a red proof, the way there and back proven as in condition 7, and S1 green in strict time.
+None. It needs, for one exact package by its SHA-256: every fault above closed or shown harmless, the conditions above met, D1 to D8 and D10 with a red proof, the way there and back proven as in condition 7, and S1 green in strict time, with no block of the heaviest set over 50 % on either core.

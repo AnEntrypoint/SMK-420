@@ -14,7 +14,7 @@ case ${1:?usage: local.sh image, fetch, measure, lint or breaks} in
         [ -s "$place/package/package.fwsc" ] || { echo "fetch comes first"; exit 1; }
         light cargo build -j 6 --release --manifest-path "$here/measure/Cargo.toml" && light "$place/target/release/measure" "$place/package/package.fwsc" "$place/package" "$place/build/stacks.txt" ;;
     fetch)
-        [ -s "$place/package/package.fwsc" ] || gh run download "$run" -R AnEntrypoint/smk37-instrument -n firmware -D "$place/fetched" || exit 1
+        [ -s "$place/package/package.fwsc" ] || gh run download "$run" -R AnEntrypoint/SMK-420 -n firmware -D "$place/fetched" || exit 1
         mkdir -p "$place/package"
         [ -s "$place/package/package.fwsc" ] || find "$place/fetched" -name package.fwsc -exec cp {} "$place/package/" \;
         cp "$kept/symbols.txt" "$place/package/" ;;

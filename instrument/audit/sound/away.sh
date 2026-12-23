@@ -14,7 +14,7 @@ import sys
 
 place = pathlib.Path('/tmp/audit')
 place.mkdir()
-for step in ('git init -q', 'git remote add origin https://github.com/AnEntrypoint/smk37-instrument', f'git fetch -q --depth 1 origin {COMMIT}', 'git checkout -q FETCH_HEAD', 'git log -1 --format=%H; nproc; gcc --version | head -1'):
+for step in ('git init -q', 'git remote add origin https://github.com/AnEntrypoint/SMK-420', f'git fetch -q --depth 1 origin {COMMIT}', 'git checkout -q FETCH_HEAD', 'git log -1 --format=%H; nproc; gcc --version | head -1'):
     subprocess.run(step, shell=True, cwd=place, check=True)
 done = subprocess.run(f'JOBS=4 bash instrument/audit/sound/run.sh /tmp/sound {TESTS}', shell=True, cwd=place, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
 pathlib.Path('/kaggle/working/sound.txt').write_text(f'{COMMIT}\n{done.stdout}\nexit {done.returncode}\n')

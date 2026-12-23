@@ -39,7 +39,7 @@ def main():
         sys.exit('the address sanitizer does not start every time here')
     if not starts('thread', 100):
         sys.exit('the thread sanitizer never starts here')
-    for step in ('git init -q', 'git remote add origin https://github.com/AnEntrypoint/smk37-instrument', f'git fetch -q --depth 1 origin {COMMIT}', 'git checkout -q FETCH_HEAD'):
+    for step in ('git init -q', 'git remote add origin https://github.com/AnEntrypoint/SMK-420', f'git fetch -q --depth 1 origin {COMMIT}', 'git checkout -q FETCH_HEAD'):
         must(step, cwd=tree)
     env = dict(os.environ, AUDIT_CORPUS=str(PLACE / 'corpus'), AUDIT_JOBS=str(os.cpu_count()), PYTHONDONTWRITEBYTECODE='1')
     red = False

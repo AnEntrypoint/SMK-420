@@ -10,7 +10,7 @@ given=/data/workspace/tmp/audit-package/$run
 [ ! -d "$given" ] || cp "$given/package.fwsc" "$given/symbols.txt" "$place/$run/"
 [ -s "$place/$run/symbols.txt" ] || {
     rm -rf "$place/fetched-$run"
-    gh run download "$run" -R AnEntrypoint/smk37-instrument -n firmware -D "$place/fetched-$run"
+    gh run download "$run" -R AnEntrypoint/SMK-420 -n firmware -D "$place/fetched-$run"
     found=$(dirname "$(find "$place/fetched-$run" -name symbols.txt)")
     cp "$found/package.fwsc" "$found/symbols.txt" "$place/$run/"
 }
