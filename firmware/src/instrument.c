@@ -3,7 +3,8 @@
 #include "../../instrument/controls/lights.h"
 
 enum { TAPE_BYTES = 66400 };
-enum { COST_LEAD, COST_STAB, COST_PAD, COST_BASS, COST_DRUMS, COST_WAIT, COST_MIX, COST_WHOLE, COST_HANDS, COSTS };
+enum { COST_LEAD, COST_STAB, COST_PAD, COST_BASS, COST_DRUMS, COST_WAIT, COST_MIX, COST_WHOLE, COST_HANDS, COST_EFFECTS, COSTS };
+enum { JOB_EFFECTS = SND_TRACKS, JOBS };
 _Static_assert(CTL == SND_BLOCK, "one block size");
 
 static snd_rig_t rig __attribute__((section(".pool"), aligned(32)));
@@ -117,20 +118,44 @@ static void instrument_events(void)
     }
 }
 
-static void rig_track(uint32_t t)
+static uint32_t job_took[JOBS];
+static uint8_t near_jobs, far_jobs;
+static const uint8_t JOB_ORDER[JOBS] = {SND_PAD, SND_TRACK_DRUMS, SND_STAB, JOB_EFFECTS, SND_BASS, SND_LEAD};
+
+static void rig_job(uint32_t t)
 {
-    static const uint8_t COST_OF[SND_TRACKS] = {[SND_BASS] = COST_BASS, [SND_LEAD] = COST_LEAD, [SND_STAB] = COST_STAB, [SND_PAD] = COST_PAD, [SND_TRACK_DRUMS] = COST_DRUMS};
+    static const uint8_t COST_OF[JOBS] = {[SND_BASS] = COST_BASS, [SND_LEAD] = COST_LEAD, [SND_STAB] = COST_STAB, [SND_PAD] = COST_PAD, [SND_TRACK_DRUMS] = COST_DRUMS, [JOB_EFFECTS] = COST_EFFECTS};
     uint32_t since = fm1_ticks();
-    snd_rig_track(&rig, t, SND_BLOCK);
+    if (t == JOB_EFFECTS) snd_rig_effects(&rig, SND_BLOCK);
+    else snd_rig_track(&rig, t, SND_BLOCK);
+    uint32_t took = fm1_ticks() - since;
+    job_took[t] = took > job_took[t] ? took : job_took[t] - (job_took[t] - took) / 8u;
     cost_add(COST_OF[t], since);
 }
 
-static const uint8_t FAR_HALF[3] = {SND_PAD, SND_BASS, SND_LEAD};
+static void jobs_run(uint32_t jobs)
+{
+    for (uint32_t n = 0; n < JOBS; n++) if (jobs >> JOB_ORDER[n] & 1u) rig_job(JOB_ORDER[n]);
+}
+
+static void jobs_share(void)
+{
+    uint32_t near = 0, far = 0, left = (1u << JOBS) - 1u, near_has = 0, far_has = 0;
+    for (uint32_t n = 0; n < JOBS; n++) {
+        uint32_t longest = JOBS;
+        for (uint32_t k = 0; k < JOBS; k++) if (left >> JOB_ORDER[k] & 1u && (longest == JOBS || job_took[JOB_ORDER[k]] > job_took[longest])) longest = JOB_ORDER[k];
+        left &= ~(1u << longest);
+        if (far <= near) { far += job_took[longest] + 1u; far_has |= 1u << longest; }
+        else { near += job_took[longest] + 1u; near_has |= 1u << longest; }
+    }
+    near_jobs = (uint8_t)near_has;
+    far_jobs = (uint8_t)far_has;
+}
 
 static void instrument_far(void *context)
 {
     (void)context;
-    for (uint32_t i = 0; i < 3u; i++) rig_track(FAR_HALF[i]);
+    jobs_run(far_jobs);
 }
 
 static void instrument_block(int32_t *out, uint32_t n)
@@ -140,15 +165,15 @@ static void instrument_block(int32_t *out, uint32_t n)
     instrument_events();
     instrument_run(&instrument, fm1_ms, n);
     cost_add(COST_HANDS, whole);
+    jobs_share();
     int far = audio_worker_submit(instrument_far, 0);
-    rig_track(SND_TRACK_DRUMS);
-    rig_track(SND_STAB);
+    jobs_run(near_jobs);
     since = fm1_ticks();
     if (far) (void)audio_worker_join();
     else instrument_far(0);
     cost_add(COST_WAIT, since);
     since = fm1_ticks();
-    snd_rig_mix(&rig, rig_left, rig_right, n);
+    snd_rig_mix_apart(&rig, rig_left, rig_right, n);
     cost_add(COST_MIX, since);
     float target = gain_of(instrument.now.value[0][J_OUTPUT]) * (8388352.0f * 0.35f), step = (target - rig_master) * (1.0f / (float)SND_BLOCK), gain = rig_master;
     for (uint32_t i = 0; i < n; i++) {

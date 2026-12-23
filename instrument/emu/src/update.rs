@@ -12,18 +12,35 @@ fn as_the_updater_reads_it(package: &[u8]) -> Vec<u8> {
     out
 }
 
-pub fn with_calibration(package: &[u8], own_bootloader: bool) -> Vec<u8> {
-    let mut flash = Keyboard::on(package, "layout", ".", false, None).flash();
+pub const MARK: usize = 0xEAFF8;
+
+pub fn as_the_maker_left_it(stock: &[u8]) -> Vec<u8> {
+    let mut k = Keyboard::on(stock, "V016 for the first time", ".", false, None);
+    k.wait(8000);
+    k.flash()
+}
+
+pub fn has_mark(flash: &[u8]) -> bool { &flash[MARK..MARK + 8] == b"usrdata\0" }
+
+pub fn with_calibration(package: &[u8], used: &[u8], own_bootloader: bool) -> Vec<u8> {
+    let mut flash = used.to_vec();
+    flash[BODY].copy_from_slice(&Keyboard::on(package, "layout", ".", false, None).flash()[BODY]);
     fwsc::smk_trim_fill_defaults(&mut flash);
-    for i in 0..0x22C { flash[COPY + i] = flash[CALIBRATION + i]; }
+    for b in &mut flash[CALIBRATION..CALIBRATION + 8] { *b = 0; }
+    for i in 0..0x20 { flash[CALIBRATION + 0x40 + 2 * i] ^= 0x03; }
     for i in 0..10 { flash[0xC0000 + i] = 0x31 + i as u8; }
-    if own_bootloader { for b in &mut flash[0x3F00..0x3F20] { *b ^= 0x5A; } }
+    if own_bootloader {
+        for b in &mut flash[0x3F00..0x3F20] { *b ^= 0x5A; }
+        flash[COPY..COPY + 16].copy_from_slice(b"TRIMCOPY\x00\x10\x0C\x00\x2C\x02\x00\x00");
+        for i in 0..0x22C { flash[COPY + 16 + i] = flash[CALIBRATION + i]; }
+    }
     flash
 }
 
 pub fn guard(k: &mut Keyboard) {
     k.guard(0, 0x4000);
-    k.guard(0xC0000, 0xC3000);
+    k.guard(0xC0000, 0xEB000);
+    k.guard(0xF4000, 0xFE000);
     k.guard(COPY, 0x100000);
 }
 
@@ -57,9 +74,17 @@ fn unpacked_loader(flash: &[u8], at: usize) -> Vec<u8> {
     out
 }
 
-const BODY: std::ops::Range<usize> = 0x4000..0x9D000;
+pub const BODY: std::ops::Range<usize> = 0x4000..0x9D000;
 const COMMIT: std::ops::Range<usize> = 0x91000..0x92000;
-const STAGED: std::ops::Range<usize> = 0xBC000..0xC0000;
+const STAGED: std::ops::Range<usize> = 0xBB000..0xC0000;
+
+pub fn sectors_apart(a: &[u8], b: &[u8]) -> Vec<usize> { (0..a.len()).step_by(4096).filter(|&at| a[at..at + 4096] != b[at..at + 4096]).collect() }
+
+fn bytes_apart(a: &[u8], b: &[u8]) -> String {
+    let at: Vec<_> = (0..a.len()).filter(|&i| a[i] != b[i]).collect();
+    let first: Vec<_> = at.iter().take(12).map(|&i| format!("{i:05x}:{:02x}>{:02x}", a[i], b[i])).collect();
+    format!("{} bytes in {:05x?}, first {}", at.len(), sectors_apart(a, b), first.join(" "))
+}
 
 pub struct Installed { pub flash: Vec<u8>, pub cuts: Vec<Vec<u8>>, pub loader: Vec<u8> }
 
@@ -76,6 +101,7 @@ pub fn stage(from: &[u8], name: &str, flash: &[u8], package: &[u8], r: &mut Repo
         outside += (now[..STAGED.start] != started[..STAGED.start] || now[STAGED.end..] != started[STAGED.end..]) as usize;
     });
     println!("  {name}: staging gave {staged:x?}, {states} states of the flash seen");
+    println!("  {name}: staging changed {}", bytes_apart(&started, &k.flash()));
     r.expect("staging writes nothing but the staging place", outside == 0 && k.touched.is_empty());
     match staged {
         Ok(at) if at > 0 => Ok((k.flash(), at)),
@@ -104,6 +130,7 @@ pub fn install(from: &[u8], name: &str, flash: &[u8], package: &[u8], r: &mut Re
     r.expect("the loader finishes", end == Ok(0));
     r.expect("no state on the way touches bootloader, calibration or its copy", guarded == 0 && k.touched.is_empty());
     let done = k.flash();
+    println!("  {name}: installing changed the sectors {:05x?}", sectors_apart(&flash, &done));
     let commit = COMMIT.start - BODY.start..COMMIT.end - BODY.start;
     let whole = |body: &[u8]| body == &flash[BODY] || body == &done[BODY];
     let open = states.iter().filter(|(body, _)| !whole(body) && body[commit.clone()].iter().any(|&b| b != 0xFF)).count();

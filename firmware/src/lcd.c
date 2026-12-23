@@ -180,7 +180,8 @@ static const uint8_t PADLED_SLOT[PADLED_N] = {0, 15, 14, 13, 12, 11, 10, 9, 1, 2
 
 static void padled_set(uint32_t pad, uint8_t r, uint8_t g, uint8_t b)
 {
-    uint32_t c = (uint32_t)g << 16 | (uint32_t)r << 8 | b;
+    uint32_t red = r > 48u ? 48u : r, green = g > 48u ? 48u : g, blue = b > 48u ? 48u : b;
+    uint32_t c = green << 16 | red << 8 | blue;
     if (pad < PADLED_N && padled_rgb[pad] != c) {
         padled_rgb[pad] = c;
         padled_dirty = 1;

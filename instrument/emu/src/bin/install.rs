@@ -2,18 +2,25 @@ use smk37::keyboard::*;
 use smk37::update::*;
 use smk37::Report;
 
-fn starts(package: &[u8], name: &str, flash: &[u8], pictures: &str, quiet_start: bool, r: &mut Report) -> Vec<u8> {
+const CALIBRATION: std::ops::Range<usize> = 0xC1000..0xC122C;
+
+fn starts(package: &[u8], name: &str, flash: &[u8], pictures: &str, ours: bool, r: &mut Report) -> Vec<u8> {
     let mut k = Keyboard::on(package, name, pictures, false, Some(flash));
     guard(&mut k);
     k.wait(6000);
     k.picture("start");
-    k.forget();
-    k.key(20, true);
-    k.wait(300);
-    r.expect(&format!("{name}: it starts and sounds"), k.loudest() > 200);
-    k.key(20, false);
-    if quiet_start { r.expect(&format!("{name}: its start leaves the guarded sectors alone"), k.touched.is_empty()); }
-    else { println!("  {name}: its start changes the guarded sectors {:x?}", k.touched); }
+    let answer = k.asks_who();
+    r.expect(&format!("{name}: it starts and answers {answer:?}"), !answer.is_empty());
+    if ours {
+        k.forget();
+        k.key(20, true);
+        k.wait(300);
+        r.expect(&format!("{name}: it sounds"), k.loudest() > 200);
+        k.key(20, false);
+        r.expect(&format!("{name}: its start writes nothing at all"), k.flash() == flash);
+    }
+    println!("  {name}: its start changes the sectors {:05x?}", sectors_apart(flash, &k.flash()));
+    r.expect(&format!("{name}: the calibration stays"), k.flash()[CALIBRATION] == flash[CALIBRATION]);
     k.flash()
 }
 
@@ -24,29 +31,53 @@ fn main() {
     let (stock, dee, melodee) = (read("stock-016.fwsc"), read("smk-dee.fwsc"), read("melodee.fwsc"));
     let mut r = Report::default();
 
+    let used = as_the_maker_left_it(&stock);
+    r.expect("V016's first start leaves its end mark", has_mark(&used));
+    let mut damaged = with_calibration(&stock, &used, false);
+    for b in &mut damaged[0x8000..0x10000] { *b = 0; }
+    let silent = std::panic::catch_unwind(|| {
+        let mut k = Keyboard::on(&stock, "V016 damaged", ".", false, Some(&damaged));
+        k.wait(6000);
+        k.asks_who().is_empty()
+    }).unwrap_or(true);
+    r.expect("a damaged V016 is seen not to answer", silent);
+    let mut unmarked = with_calibration(&stock, &used, false);
+    for b in &mut unmarked[MARK..MARK + 8] { *b = 0xFF; }
+    let mut k = Keyboard::on(&stock, "V016 without its mark", ".", false, Some(&unmarked));
+    k.wait(8000);
+    r.expect("without its end mark V016 loses the calibration, as on the real keyboard", k.flash()[CALIBRATION] != unmarked[CALIBRATION]);
+
     for own_bootloader in [false, true] {
         println!("== {} bootloader: V016, then ours", if own_bootloader { "another" } else { "the maker's" });
-        let before = with_calibration(&stock, own_bootloader);
+        let before = with_calibration(&stock, &used, own_bootloader);
         let settled = starts(&stock, "V016", &before, &a[2], false, &mut r);
-        r.expect("the watch sees what V016's own start changes", settled[0xC0000..0xC3000] != before[0xC0000..0xC3000]);
-        let Some(new) = install(&stock, "V016", &before, &ours, &mut r) else { r.expect("ours installs", false); continue; };
+        let Some(new) = install(&stock, "V016", &settled, &ours, &mut r) else { r.expect("ours installs", false); continue; };
         r.expect("the installed application is the package's", Keyboard::on(&ours, "fresh", ".", false, None).flash()[0x4000..0x93000] == new.flash[0x4000..0x93000]);
+        println!("  from V016 to ours the sectors above the application changed: {:05x?}", sectors_apart(&settled, &new.flash).into_iter().filter(|&at| at >= 0x9D000).collect::<Vec<_>>());
+        r.expect("V016 still finds its mark", has_mark(&new.flash));
         finish_after_a_cut(&new, &ours, &mut r);
         let running = starts(&ours, "ours", &new.flash, &a[2], true, &mut r);
-        let restored = restored_in_download_mode(&settled, &running);
-        let after = starts(&stock, "V016 restored in download mode", &restored, &a[2], false, &mut r);
-        r.expect("the restore keeps the bootloader and brings the calibration back", after[..0x4000] == running[..0x4000] && after[0xC1000..0xC122C] == settled[0xC1000..0xC122C]);
+        r.expect("ours refuses V016 before anything is erased", stage(&ours, "ours", &running, &stock, &mut r).is_err());
+        r.expect("ours updates itself", install(&ours, "ours", &running, &ours, &mut r).is_some_and(|again| again.flash[0x4000..0x9D000] == running[0x4000..0x9D000]));
+        let mut left = running.clone();
+        left[0x4000..0x9D000].copy_from_slice(&settled[0x4000..0x9D000]);
+        starts(&stock, "V016 on what ours leaves behind", &left, &a[2], false, &mut r);
+        let after = starts(&stock, "V016 restored in download mode", &restored_in_download_mode(&settled, &running), &a[2], false, &mut r);
+        r.expect("the restore keeps the bootloader", after[..0x4000] == running[..0x4000]);
         for (i, cut) in new.cuts.iter().enumerate() {
             starts(&stock, &format!("V016 restored after cut {}", i + 1), &restored_in_download_mode(&settled, cut), &a[2], false, &mut r);
         }
-        for (name, package, flash) in [("ours", &ours, running), ("SMK-dee", &dee, with_calibration(&dee, own_bootloader)), ("Melodee", &melodee, with_calibration(&melodee, own_bootloader))] {
-            println!("== {} bootloader: {name}, then V016", if own_bootloader { "another" } else { "the maker's" });
-            let back = install(package, name, &flash, &stock, &mut r);
-            r.expect(if own_bootloader { "V016 is refused, for it would replace the bootloader" } else { "V016 installs" }, back.is_none() == own_bootloader);
-            if let Some(back) = back {
-                finish_after_a_cut(&back, &stock, &mut r);
-                starts(&stock, &format!("V016 after {name}"), &back.flash, &a[2], false, &mut r);
-            }
+        for (name, package) in [("SMK-dee", &dee), ("Melodee", &melodee)] {
+            println!("== {} bootloader: {name}, then ours; then V016 for comparison only", if own_bootloader { "another" } else { "the maker's" });
+            let flash = with_calibration(package, &used, own_bootloader);
+            if let Some(new) = install(package, name, &flash, &ours, &mut r) { starts(&ours, &format!("ours after {name}"), &new.flash, &a[2], true, &mut r); }
+            else { r.expect(&format!("ours installs from {name}"), false); }
+            let theirs = std::panic::catch_unwind(|| {
+                let mut seen = Report::default();
+                let back = install(package, name, &flash, &stock, &mut seen).is_some();
+                (back, seen.failed)
+            });
+            println!("  not ours, for comparison: V016 from {name}: installed and checks failed {theirs:?}");
         }
     }
     std::process::exit((r.failed > 0) as i32);

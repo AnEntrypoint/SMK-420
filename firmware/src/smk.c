@@ -196,18 +196,17 @@ static int ota_erase(uint32_t from)
 }
 static int ota_prog(uint32_t from, const void *what, uint32_t n) { return ota_inside(from, n) ? fl_write(from, what, n) : -8; }
 static int ota_fread(uint32_t from, void *to, uint32_t n) { return st_read(from, to, n); }
-enum { OTHER_BOOTLOADER = -5 };
 static void ota_show(uint32_t step, int32_t code)
 {
     static const char *const STEP[6] = {"", "PACKAGE", "CHECK", "LOADER", "CONFIRM", "WRITING, KEEP IT ON"};
     lcd_fill(0, 0, 240, 240, 0);
     say("UPDATE", 80);
-    say(step < 6u ? STEP[step] : code == 1 ? "TRIED, NOTHING WRITTEN" : "FAILED, NOTHING CHANGED", 120);
-    if (step >= 6u && code == OTHER_BOOTLOADER) {
-        say("THIS KEYBOARD HAS", 150);
-        say("ANOTHER BOOTLOADER", 170);
-        say("RESTORE V016 IN", 200);
-        say("DOWNLOAD MODE", 220);
+    say(step < 6u ? STEP[step] : code == 1 ? "TRIED, NOTHING WRITTEN" : code == OTA_E_KEPT ? "CALIBRATION NOT READ" : "FAILED, NOTHING CHANGED", 120);
+    if (step >= 6u && code == OTA_E_MAKERS) {
+        say("THE MAKER'S FIRMWARE", 150);
+        say("GOES BACK ONLY WITH", 170);
+        say("YOUR BACKUP AND", 190);
+        say("RESTORE-STOCK", 210);
         for (uint32_t i = 0; i < 80u; i++) { fm1_wdt_feed(); fm1_delay_ms(100); }
     } else if (step >= 6u) fm1_delay_ms(1500);
 }

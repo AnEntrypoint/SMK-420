@@ -315,6 +315,21 @@ static int ota_ufw(uint8_t *hdr, uint32_t *fl_off, uint32_t *fl_len, uint32_t *o
 #define OTA_RT_LEN 0xC0u
 #define OTA_E_FL_LEN (-15)
 #define OTA_E_USR (-17)
+#define OTA_E_MAKERS (-18)
+#define OTA_E_KEPT (-19)
+#define OTA_KEPT_COUNT 3u
+static uint32_t ota_kept(void)
+{
+    static const uint32_t SECTOR[OTA_KEPT_COUNT] = {0xC1000u, 0xEA000u, 0xFF000u};
+    uint32_t sum = 0;
+    uint8_t bytes[128];
+    for (uint32_t s = 0; s < OTA_KEPT_COUNT; s++)
+        for (uint32_t at = 0; at < 0x1000u; at += sizeof bytes) {
+            if (ota_fread(SECTOR[s] + at, bytes, sizeof bytes)) return 0;
+            for (uint32_t i = 0; i < sizeof bytes; i++) sum = (sum ^ bytes[i]) * 16777619u + 1u;
+        }
+    return sum | 1u;
+}
 static int ota_board_check(const uint8_t *hdr, uint32_t fl_off, uint32_t fl_len, uint32_t official, uint8_t *pk,
                            uint8_t *dv)
 {
@@ -375,6 +390,7 @@ static int ota_stage(void)                       /* steps 1..6; 0 = host said su
 #if BOARD_SMK37
     if ((rc = ota_board_check(hdr, fl_off, fl_len, official, b, mine)) != 0)
         return rc;                                  /* another board's package (a boot installer too): nothing staged, nothing erased */
+    if (official) return OTA_E_MAKERS;
 #endif
     if (official && !boot) {            /* the official loader writes the head: it must equal ours */
         ota_show(2, 0);
@@ -453,7 +469,13 @@ static int ota_session(void)
     int rc;
     ota_staging = 0;
     ota_deadline = ota_now_ms() + 120000u;          /* step 1 normally takes ~5 s; a stalled host gives up after 2 min */
+#if BOARD_SMK37
+    uint32_t kept = ota_kept();
+#endif
     rc = ota_stage();
+#if BOARD_SMK37
+    if (!rc && (!kept || ota_kept() != kept)) rc = OTA_E_KEPT;
+#endif
     if (rc) {
         if (ota_staging)
             ota_unstage();
