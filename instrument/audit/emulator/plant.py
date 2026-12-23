@@ -20,7 +20,7 @@ volatile uint32_t planted_both;
 volatile uint32_t planted_keep;
 static __attribute__((noinline)) void planted_race(void) { planted_shared++; }
 static __attribute__((noinline)) void planted_beyond(uint32_t n) { for (uint32_t i = 0; i < n; i++) planted_small[i] = (uint8_t)i; }
-static __attribute__((noinline)) void planted_unset(void) { volatile uint32_t room[8]; __asm__ volatile("" ::: "memory"); planted_keep = room[3]; }
+static __attribute__((noinline)) void planted_unset(void) { volatile uint32_t room[8]; __asm__ volatile("" ::: "memory"); if (room[3] > 5u) planted_keep++; }
 """, "    planted_race();\n")
 into("smk.c", "void fm1_timer5_irq(void)\n{\n", """
 static __attribute__((noinline)) void planted_interrupts(void) { planted_both++; }

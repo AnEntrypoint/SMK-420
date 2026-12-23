@@ -10,11 +10,11 @@ impl Dice {
     }
 }
 
-pub struct Symbol { pub at: u32, pub length: u32, pub section: String, pub name: String, pub code: bool }
+pub struct Listed { pub at: u32, pub length: u32, pub section: String, pub name: String, pub code: bool }
 
-pub fn symbols(folder: &str) -> Vec<Symbol> {
+pub fn symbols(folder: &str) -> Vec<Listed> {
     let text = std::fs::read_to_string(format!("{folder}/symbols.txt")).expect("symbols.txt");
-    let mut all: Vec<Symbol> = text.lines().filter_map(|l| {
+    let mut all: Vec<Listed> = text.lines().filter_map(|l| {
         let (left, right) = l.split_once('\t')?;
         let at = u32::from_str_radix(left.get(..8)?, 16).ok()?;
         let section = left.split_whitespace().last()?.to_string();
@@ -22,19 +22,19 @@ pub fn symbols(folder: &str) -> Vec<Symbol> {
         let length = u32::from_str_radix(words.next()?, 16).ok()?;
         let name = words.last()?.to_string();
         let flags = left.get(8..17)?;
-        Some(Symbol { at, length, section, name, code: flags.contains('F') })
+        Some(Listed { at, length, section, name, code: flags.contains('F') })
     }).collect();
     all.sort_by_key(|s| (s.at, s.length));
     all
 }
 
-pub fn at_of(all: &[Symbol], name: &str) -> Option<u32> { all.iter().find(|s| s.name == name).map(|s| s.at) }
+pub fn at_of(all: &[Listed], name: &str) -> Option<u32> { all.iter().find(|s| s.name == name).map(|s| s.at) }
 
-pub fn within<'a>(all: &'a [Symbol], at: u32, code: bool) -> Option<&'a Symbol> {
+pub fn within<'a>(all: &'a [Listed], at: u32, code: bool) -> Option<&'a Listed> {
     all.iter().filter(|s| s.code == code && s.length > 0 && s.at <= at && at < s.at + s.length).last()
 }
 
-pub fn named(all: &[Symbol], at: u32, code: bool) -> String {
+pub fn named(all: &[Listed], at: u32, code: bool) -> String {
     match within(all, at, code) {
         Some(s) => format!("{}+{:#x}", s.name, at - s.at),
         None => {

@@ -7,7 +7,7 @@ use smk37::keyboard::Keyboard;
 use smk37::Report;
 use smk37_audit::*;
 
-struct Stage { package: Vec<u8>, folder: String, all: Vec<Symbol> }
+struct Stage { package: Vec<u8>, folder: String, all: Vec<Listed> }
 
 impl Stage {
     fn on(&self, label: &str, flash: Option<&[u8]>) -> Keyboard { Keyboard::on(&self.package, label, &self.folder, false, flash) }
@@ -266,8 +266,9 @@ fn long(s: &Stage, r: &mut Report) {
     r.expect("it still sounds in every minute", silent.is_empty() && minute > 0);
     r.expect("no restart", k.m.soc.resets == 0);
     r.expect("no block came too late", k.starved() == 0);
+    k.tap(smk37::keyboard::PLAY);
     let left = settles(&mut k, 20_000);
-    r.expect(&format!("silence when all is let go, level {left}"), left < 30);
+    r.expect(&format!("silence when all is let go and PLAY stops the loops, level {left}"), left < 30);
 }
 
 fn main() {

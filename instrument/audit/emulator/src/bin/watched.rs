@@ -1,79 +1,64 @@
-use fm1_core::watch::{self, Found, Object, RAM, SIZE};
+use fm1_soc::check::{Checks, Kind, StackLimit, Symbol};
+use fm1_soc::faults::{FaultKind, Faults};
 use smk37::keyboard::Keyboard;
 use smk37_audit::*;
+use std::collections::BTreeMap;
 
-const TOLD: [&str; 4] = ["", "written there, read here", "written by both", "read there, written here"];
+const PLANTED: [(&str, &[Kind]); 4] = [
+    ("planted_unset", &[Kind::UndefinedBranch]),
+    ("planted_race", &[Kind::Race]),
+    ("planted_loses", &[Kind::LostUpdate]),
+    ("planted_beyond", &[Kind::WroteOutside, Kind::IndexedOutside]),
+];
+const SHOWN_OF_A_KIND: usize = 40;
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let (package, folder, planted) = (std::fs::read(&a[1]).expect("package"), &a[2], a.iter().any(|x| x == "planted"));
     let ms: u64 = a[3].parse().unwrap();
+    let seed: Option<u64> = std::env::var("FAULTS").ok().and_then(|s| s.parse().ok());
     let all = symbols(folder);
     let mut k = Keyboard::on(&package, "watched", folder, false, None);
-    k.m.soc.loop_skip.enabled = false;
     k.m.soc.radio_on();
-    let present: Vec<bool> = (0..SIZE as u32).map(|i| k.m.soc.ram.read8(i) != 0).collect();
-    let data = [".data", ".bss", ".pool", ".noinit", ".audio_scratch", ".dsp_tables"];
-    let objects: Vec<Object> = all.iter().filter(|s| !s.code && s.length > 0 && data.contains(&s.section.as_str())).map(|s| Object { at: s.at, length: s.length, name: s.name.clone() }).collect();
-    let bounds: Vec<(u32, u32)> = data.iter().filter_map(|d| {
-        let of: Vec<_> = all.iter().filter(|s| !s.code && s.length > 0 && s.section == *d).collect();
-        Some((of.iter().map(|s| s.at).min()?, of.iter().map(|s| s.at + s.length).max()?))
-    }).collect();
-    let worker = all.iter().find(|s| s.name == "audio_worker").map(|s| (s.at, s.at + s.length));
-    println!("{} objects in {} areas; the cores meet in {worker:x?}", objects.len(), bounds.len());
-    watch::start(objects, bounds, &worker.into_iter().collect::<Vec<_>>(), &present);
-    let mut dice = Dice(7);
-    k.wait(3000);
+    let at = |name: &str| at_of(&all, name);
+    let stack = |name: &str, low: &str, high: &str| Some(StackLimit { name: name.into(), low: at(low)?, high: at(high)? });
+    let stack_limits: Vec<StackLimit> = [stack("main", "_ustack_lo", "_ustack_top"), stack("interrupts", "_sstack_lo", "_sstack_top"), stack("second core", "_cpu1_stacks_lo", "_cpu1_stacks_hi")].into_iter().flatten().collect();
+    let known: Vec<Symbol> = all.iter().filter(|s| !s.section.starts_with('*') && !s.name.starts_with('.')).map(|s| Symbol { name: s.name.clone(), address: s.at, size: s.length, is_code: s.code }).collect();
+    println!("{} names, {} stacks", known.len(), stack_limits.len());
+    if let Some(seed) = seed {
+        let faults = Faults::from_seed(seed, &FaultKind::ALL, 1_500_000..ms * 1000);
+        print!("{faults}");
+        faults.apply(&mut k.m);
+    }
+    k.m.check(Checks { stop: false, late_us: 700.0, symbols: known, stack_limits, ..Checks::default() });
+    k.wait(2500);
     k.m.soc.radio.central.connect(9, 247);
-    random_playing(&mut k, &mut dice, ms);
-    k.wait(500);
-    println!("played {} ms, peak {}", k.microseconds() / 1000, k.loudest());
-    let w = watch::watch();
-    let code = |pc: u32| named(&all, pc, true);
-    let object = |at: u32| named(&all, at, false);
-    let mut names: Vec<String> = vec![];
-    let list = |title: &str, found: Vec<(String, Found)>| {
-        println!("== {title}: {}", found.len());
-        let mut found = found;
-        found.sort_by(|x, y| y.1.count.cmp(&x.1.count).then(x.0.cmp(&y.0)));
-        for (what, f) in found.iter().take(150) { println!("  {:9} times {what} at {}, called from {}", f.count, object(f.at), code(f.caller)); }
-    };
-    let unknown: Vec<_> = w.unknown.iter().map(|(&pc, &f)| (code(pc), f)).collect();
-    let races: Vec<_> = w.races.iter().map(|(&(there, here), &f)| (format!("{} <> {} ({})", code(there), code(here), TOLD[f.other as usize]), f)).collect();
-    let lost: Vec<_> = w.lost.iter().map(|(&(load, cut), &f)| (format!("{} cut by {}", code(load), code(cut)), f)).collect();
-    let outside: Vec<_> = w.outside.iter().map(|(&(pc, write), &f)| (format!("{} {}", if write { "WRITE" } else { "read" }, code(pc)), f)).collect();
-    let across: Vec<_> = w.across.iter().map(|(&(pc, write), &f)| (format!("{} {} from {}", if write { "WRITE" } else { "read" }, code(pc), object(f.other)), f)).collect();
-    for (title, found) in [("unset", &unknown), ("race", &races), ("lost", &lost), ("beyond", &across)] {
-        let hit = match title { "unset" => "planted_unset", "race" => "planted_race", "lost" => "planted_loses", _ => "planted_beyond" };
-        if found.iter().any(|(what, _)| what.contains(hit)) || (title == "beyond" && outside.iter().any(|(what, _)| what.contains(hit))) { names.push(title.into()); }
+    random_playing(&mut k, &mut Dice(7), ms);
+    println!("played {} ms, peak {}, {} resets", k.microseconds() / 1000, k.loudest(), k.m.soc.resets);
+    if let Some(f) = k.m.faults() { for (at, what) in f.happened() { println!("at {at} us {what}"); } }
+    let mut kinds: BTreeMap<Kind, Vec<(u32, String)>> = BTreeMap::new();
+    for f in k.m.findings() { kinds.entry(f.kind).or_default().push((f.times, f.text.clone())); }
+    let count: BTreeMap<_, _> = kinds.iter().map(|(kind, all)| (*kind, all.len())).collect();
+    println!("findings: {count:?}");
+    for (kind, found) in &kinds {
+        println!("== {kind:?}");
+        for (times, text) in found.iter().take(SHOWN_OF_A_KIND) { println!("  {times} times: {}", text.chars().take(420).collect::<String>()); }
     }
-    list("read before anything was put there", unknown);
-    list("both cores without an order", races);
-    list("an interrupt changed it between load and store", lost);
-    list("outside every object", outside);
-    list("ran on from one object into the next", across);
-    for core in 0..2 {
-        let (mut whole, mut touched, mut functions, mut entered) = (0u64, 0u64, 0, 0);
-        let mut never: Vec<(u32, String)> = vec![];
-        for s in all.iter().filter(|s| s.code && s.length > 0) {
-            let base = if s.at >= watch::FLASH { (s.at - watch::FLASH) as usize / 2 } else if s.at >= RAM { SIZE / 2 + (s.at - RAM) as usize / 2 } else { continue };
-            let Some(steps) = w.ran[core].get(base..base + s.length as usize / 2) else { continue };
-            let ran = steps.iter().filter(|&&n| n > 0).count() as u64;
-            whole += s.length as u64 / 2;
-            touched += ran;
-            functions += 1;
-            if ran > 0 { entered += 1; } else { never.push((s.length, s.name.clone())); }
-        }
-        println!("== core {core}: {entered} of {functions} functions entered, {touched} instructions of {whole} halfwords of code");
-        never.sort_by(|x, y| y.cmp(x));
-        if core == 0 { println!("  never entered by core 0: {}", never.iter().take(120).map(|(n, s)| format!("{s} {n}")).collect::<Vec<_>>().join(", ")); }
-    }
-    let mut unmodelled: Vec<String> = k.m.soc.unknown_accesses().iter().map(|u| format!("{} {:#07x}", if u.is_write { "write" } else { "read" }, u.addr)).collect();
-    unmodelled.sort();
-    unmodelled.dedup();
-    println!("== registers this emulator does not know: {}", unmodelled.join(", "));
+    for s in k.m.stacks() { println!("stack core {} level {:?} from {:#010x}: {} bytes, deepest at {}", s.core, s.interrupt_level, s.from, s.depth(), named(&all, s.pc, true)); }
+    for i in k.m.interrupts() { println!("{i:?}"); }
+    let covered = k.m.covered();
+    let ran = |s: &Listed| covered.iter().map(|r| r.end.min(s.at + s.length).saturating_sub(r.start.max(s.at))).sum::<u32>();
+    let code: Vec<&Listed> = all.iter().filter(|s| s.code && s.length > 0).collect();
+    let whole: u32 = code.iter().map(|s| s.length).sum();
+    let touched: u32 = code.iter().map(|s| ran(s)).sum();
+    println!("covered {touched} of {whole} bytes of code, {} of {} functions", code.iter().filter(|s| ran(s) > 0).count(), code.len());
+    let mut least: Vec<(u32, &str)> = code.iter().map(|s| (s.length - ran(s), s.name.as_str())).filter(|x| x.0 > 40).collect();
+    least.sort_by(|x, y| y.cmp(x));
+    println!("bytes not run: {}", least.iter().take(110).map(|(n, s)| format!("{s} {n}")).collect::<Vec<_>>().join(", "));
     if planted {
-        println!("== planted faults seen: {names:?}");
-        std::process::exit((names.len() < 4) as i32);
+        let seen: Vec<&str> = PLANTED.iter().filter(|(name, of)| of.iter().any(|kind| kinds.get(kind).is_some_and(|all| all.iter().any(|(_, text)| text.contains(name))))).map(|(name, _)| *name).collect();
+        println!("== planted faults seen: {seen:?}");
+        std::process::exit((seen.len() < PLANTED.len()) as i32);
     }
+    std::process::exit(k.m.findings().iter().any(|f| f.kind.stops() || matches!(f.kind, Kind::Race | Kind::LostUpdate)) as i32);
 }
