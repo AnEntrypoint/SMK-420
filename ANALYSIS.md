@@ -124,7 +124,7 @@ Reported on a public list for the SMK-37 and passed on to the auditor, who could
 | bounce, noise and pad pull are guesses | double notes, wandering faders | record one key, one encoder, one resting fader |
 | pad brightness and current are not modelled | P1 | all pads at the limit for a minute with sound |
 | encryption, scanning and calling out find nobody | L1, L2 | one pairing with the MC-420 |
-| a pulled cable leaves the USB controller running with its frame number standing still, and only a start without a cable leaves it silent (fb8d4cf; the only evidence is a comment in Melodee's `usb.c`) | if the controller falls silent, one gap in the sound of 12 to 25 ms at each pull: with that assumption the emulator missed 32 blocks, about 23 ms | play a loop, pull the cable and put it in again five times, and listen for a gap; then play for a minute on battery and watch the screen |
+| a pulled cable leaves the USB controller running with its frame number standing still, and only a start without a cable leaves it silent (fb8d4cf; the only evidence is a comment in Melodee's `usb.c`) | if the controller falls silent, one gap in the sound of 12 to 25 ms at each pull: with that assumption the emulator missed 32 blocks in one run and about 18 in another, 23 and 13 ms (step `cable silent`) | play a loop, pull the cable and put it in again five times, and listen for a gap; then play for a minute on battery and watch the screen |
 | two cores reaching the same memory cost nothing | S1 | the same load measured by `smk_sound` on the unit |
 
 ## The guard in m-bootloader 3.1
