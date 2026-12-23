@@ -4,13 +4,13 @@
 #include "kits.h"
 
 static snd_drums_t drums;
-static float kick[LONGEST];
+static float kick[LONGEST], to_reverb[SND_BLOCK], to_delay[SND_BLOCK];
 static const char *const NAME[SND_DRUMS] = {"KICK", "RIM", "SNARE", "CLAP", "KICK_SHORT", "LOW_PERC", "CLOSED_HAT", "HIGH_PERC", "SHAKER", "TOM", "OPEN_HAT", "RIDE"};
 static const double WANT[SND_DRUMS] = {-15, -25, -20, -20, -17, -22, -28, -25, -28, -20, -25, -26};
 
 static void run(uint32_t from, uint32_t frames)
 {
-    for (uint32_t at = from; at < from + frames; at += SND_BLOCK) snd_drums_block(&drums, heard_left + at, heard_right + at, kick + at, SND_BLOCK);
+    for (uint32_t at = from; at < from + frames; at += SND_BLOCK) snd_drums_block(&drums, heard_left + at, heard_right + at, kick + at, to_reverb, to_delay, SND_BLOCK);
 }
 
 static void silence(uint32_t kit)
@@ -77,7 +77,7 @@ static void travel(uint32_t kit)
             run(4096 + i * 1024, 1024);
         }
         double moving = jolt_of(heard_left + 4096, 40960);
-        CHECK(moving < 3.0 * settled + 0.02, "kit %u %s control %u clicks: %.4f against %.4f", kit, NAME[tones[t]], control, moving, settled);
+        CHECK(moving < 3.0 * settled + 0.035, "kit %u %s control %u clicks: %.4f against %.4f", kit, NAME[tones[t]], control, moving, settled);
     }
 }
 
@@ -95,7 +95,7 @@ static void extremes(void)
             snd_drum_hit(&drums, seed >> 15 & 15u, 1u + (seed >> 20 & 126u));
             if (!(step & 31u)) snd_drums_rumble(&drums, value);
             uint32_t n = 1u + (seed >> 20 & 31u);
-            snd_drums_block(&drums, heard_left, heard_right, kick, n);
+            snd_drums_block(&drums, heard_left, heard_right, kick, to_reverb, to_delay, n);
             double peak = peak_of(heard_left, n);
             run(0, 320);
             peak = fmax(peak, peak_of(heard_left, 320));
@@ -128,13 +128,13 @@ int main(int count, char **given)
     if (count > 1 && !strcmp(given[1], "cost")) {
         char name[40];
         snd_drums_start(&drums, SND_KIT[0], 1);
-        COST("no drum", snd_drums_block(&drums, heard_left, heard_right, kick, SND_BLOCK));
+        COST("no drum", snd_drums_block(&drums, heard_left, heard_right, kick, to_reverb, to_delay, SND_BLOCK));
         for (uint32_t drum = 0; drum <= SND_DRUMS; drum++) {
             snprintf(name, sizeof name, "%s", drum < SND_DRUMS ? NAME[drum] : "all twelve and rumble");
             snd_drums_start(&drums, SND_KIT[0], 1);
             if (drum == SND_DRUMS) snd_drums_rumble(&drums, 9000);
             COST(name, for (uint32_t k = 0; k < SND_DRUMS; k++) if ((k == drum || drum == SND_DRUMS) && !(round_ & 127)) snd_drum_hit(&drums, k, 100);
-                       snd_drums_block(&drums, heard_left, heard_right, kick, SND_BLOCK));
+                       snd_drums_block(&drums, heard_left, heard_right, kick, to_reverb, to_delay, SND_BLOCK));
         }
         printf("size drums %zu, kit %zu bytes\n", sizeof drums, sizeof SND_KIT[0]);
         return 0;

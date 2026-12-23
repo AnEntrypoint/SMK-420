@@ -10,9 +10,9 @@ static void snd_duck_set(snd_duck_t *d, int32_t value) { d->depth = snd_part_of(
 static void snd_duck_length(snd_duck_t *d, float seconds) { d->length = snd_clamp(seconds, 0.05f, 4.0f); }
 static void snd_duck_hit(snd_duck_t *d) { d->from = d->gain; d->at = 0.0f; d->moving = 1; }
 
-static void snd_duck_block(snd_duck_t *d, float depth_share, float *left, float *right, uint32_t n)
+static void snd_duck_step(snd_duck_t *d, uint32_t n)
 {
-    float was = d->gain, floor = 1.0f - d->depth, fall = 0.010f, x;
+    float floor = 1.0f - d->depth, fall = 0.010f, x;
     if (d->moving) {
         d->at += (float)n * (1.0f / SND_RATE);
         if (d->at < fall) {
@@ -24,7 +24,18 @@ static void snd_duck_block(snd_duck_t *d, float depth_share, float *left, float 
             if (x >= 1.0f && d->gain > 0.9999f) { d->gain = 1.0f; d->moving = 0; }
         }
     }
+}
+
+static void snd_duck_apply(const snd_duck_t *d, float was, float depth_share, float *left, float *right, uint32_t n)
+{
     float gain = 1.0f + (was - 1.0f) * depth_share, up = ((d->gain - was) * depth_share) / (float)n;
     if (gain >= 1.0f && up == 0.0f) return;
     for (uint32_t i = 0; i < n; i++) { gain += up; left[i] *= gain; right[i] *= gain; }
+}
+
+static void snd_duck_block(snd_duck_t *d, float depth_share, float *left, float *right, uint32_t n)
+{
+    float was = d->gain;
+    snd_duck_step(d, n);
+    snd_duck_apply(d, was, depth_share, left, right, n);
 }

@@ -1,0 +1,154 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 lanmower */
+#include "check.h"
+#include "rig.h"
+
+enum { TAPE = 28672 };
+static snd_rig_t rig;
+static uint8_t tape[TAPE];
+static int16_t room[SND_REVERB_WORDS];
+
+static void begin(void) { snd_rig_start(&rig, tape, TAPE, room); }
+
+static void run(uint32_t from, uint32_t frames)
+{
+    for (uint32_t at = from; at < from + frames; at += SND_BLOCK) snd_rig_block(&rig, heard_left + at, heard_right + at, SND_BLOCK);
+}
+
+typedef struct { const char *name, *kick, *snare, *clap, *closed, *open, *perc, *shaker, *bass; uint8_t style, root, wide; float beat; int32_t duck, rumble; uint8_t up[16]; } demo_t;
+static const demo_t DEMO[SND_STYLES] = {
+    {"techno", "x...x...x...x...", "", "....x.......x...", "", "..x...x...x...x.", "...x..x....x....", "xxxxxxxxxxxxxxxx", "..x...x...x..xx.", SND_TECHNO, 33, 0, 0.4615f, 12000, 8000, {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0}},
+    {"psytrance", "x...x...x...x...", "", "....x.......x...", "x.x.x.x.x.x.x.x.", "..x...x...x...x.", "", "", ".xxx.xxx.xxx.xxx", SND_PSYTRANCE, 33, 0, 0.4138f, 0, 0, {0}},
+    {"dub", "........x.......", "", "", "x..x..x.x..x..x.", "", "......x....x....", "..x...x...x...x.", "x..x..x...x.x...", SND_DUB, 33, 0, 0.8f, 8000, 5000, {0, 0, 0, 3, 0, 0, 7, 0, 0, 0, 5, 0, 3, 0, 0, 0}},
+    {"broken", "x.....x...x.....", "....x.......x..x", "", "x.xxx.x.xxx.x.xx", "..............x.", "...x.....x......", "", "x..x..x...x...x.", SND_BROKEN, 31, 0, 0.4511f, 9000, 0, {0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 10, 0}},
+    {"percussive", "x...x...x...x...", "", "", "..x...x...x...x.", "", "x..x..x.x..x.xx.", "x.xxx.xxx.xxx.xx", "..x..x....x..x..", SND_PERCUSSIVE, 36, 0, 0.4839f, 10000, 0, {0, 0, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 10, 0, 0}},
+    {"psydub", "x.......x.......", "", "....x.......x...", "..x...x...x...x.", "..........x.....", "...x..x.......x.", "", "x.xx..x.x.xx..x.", SND_PSYDUB, 33, 0, 0.6f, 9000, 4000, {0, 0, 0, 12, 0, 0, 0, 0, 0, 0, 3, 5, 0, 0, 7, 0}},
+};
+
+static int on(const char *steps, uint32_t step) { return steps[0] && steps[step & 15u] == 'x'; }
+
+static void demo(const demo_t *d, const char *folder)
+{
+    static const uint8_t lead[16] = {12, 0, 15, 0, 0, 19, 0, 12, 0, 22, 0, 0, 24, 0, 19, 0}, chord[3] = {12, 15, 19};
+    begin();
+    snd_rig_tempo(&rig, d->beat);
+    for (uint32_t k = 0; k < SND_KINDS; k++) snd_rig_sound(&rig, k, d->style);
+    snd_rig_kit(&rig, d->style == SND_PSYDUB ? SND_DUB : d->style);
+    snd_rig_shared(&rig, SND_SHARED_DUCK, d->duck);
+    snd_rig_shared(&rig, SND_SHARED_RUMBLE, d->rumble);
+    snd_rig_set(&rig, SND_STAB, SND_TRACK_DELAY, 9500);
+    snd_rig_set(&rig, SND_STAB, SND_TRACK_REVERB, 7000);
+    snd_rig_set(&rig, SND_LEAD, SND_TRACK_DELAY, 8000);
+    snd_rig_set(&rig, SND_LEAD, SND_TRACK_LEVEL, 9500);
+    snd_rig_set(&rig, SND_PAD, SND_TRACK_LEVEL, 9000);
+    snd_rig_set(&rig, SND_PAD, SND_TRACK_REVERB, 8000);
+    uint32_t step_frames = (uint32_t)(d->beat * 44100.0f / 4.0f) / SND_BLOCK * SND_BLOCK, at = 0, last = 0;
+    for (uint32_t step = 0; at + step_frames < LONGEST; step++, at += step_frames) {
+        uint32_t bar = step / 16u, velocity = step & 1u ? 85 : 112;
+        if (on(d->kick, step)) snd_rig_hit(&rig, SND_KICK, 120);
+        if (on(d->snare, step)) snd_rig_hit(&rig, SND_SNARE, 112);
+        if (on(d->clap, step)) snd_rig_hit(&rig, SND_CLAP, 110);
+        if (on(d->closed, step)) snd_rig_hit(&rig, SND_CLOSED_HAT, velocity);
+        if (on(d->open, step)) snd_rig_hit(&rig, SND_OPEN_HAT, 100);
+        if (on(d->perc, step)) snd_rig_hit(&rig, step & 2u ? SND_HIGH_PERC : SND_LOW_PERC, velocity);
+        if (on(d->shaker, step)) snd_rig_hit(&rig, SND_SHAKER, velocity);
+        if (last) { snd_part_off(&rig.part[SND_BASS], last); last = 0; }
+        if (on(d->bass, step)) { last = d->root + d->up[step & 15u]; snd_part_on(&rig.part[SND_BASS], last, 108); }
+        if ((step & 15u) == 6 || (step & 31u) == 27) for (uint32_t k = 0; k < 3; k++) snd_part_on(&rig.part[SND_STAB], d->root + 12 + chord[k], 105);
+        if ((step & 15u) == 8 || (step & 31u) == 29) snd_part_all_off(&rig.part[SND_STAB]);
+        if (bar >= 2) { snd_part_all_off(&rig.part[SND_LEAD]); if (lead[step & 15u]) snd_part_on(&rig.part[SND_LEAD], d->root + 12 + lead[step & 15u], 95); }
+        if (step == 16) for (uint32_t k = 0; k < 3; k++) snd_part_on(&rig.part[SND_PAD], d->root + 24 + chord[k] % 12, 80);
+        if (bar == 3) snd_rig_set(&rig, SND_BASS, SND_FILTER, 8192 - 350 * (int32_t)(step & 15u));
+        if (bar == 4) snd_rig_set(&rig, SND_BASS, SND_FILTER, SND_MIDDLE);
+        run(at, step_frames);
+    }
+    double loud = momentary(heard_left, heard_right, at), peak = fmax(peak_of(heard_left, at), peak_of(heard_right, at));
+    printf("rig demo %-11s %.1f LUFS, peak %.2f\n", d->name, loud, peak);
+    CHECK(loud > -14.0 && loud < -5.0 && peak <= 0.881, "%s is at %.1f LUFS, peak %.2f", d->name, loud, peak);
+    if (folder) save_wave(folder, d->name, heard_left, heard_right, at);
+}
+
+static void silence(void)
+{
+    begin();
+    run(0, 44096);
+    CHECK(peak_of(heard_left, 44096) == 0.0 && peak_of(heard_right, 44096) == 0.0, "the rig sounds at rest");
+    uint32_t seed = 5;
+    for (uint32_t c = 0; c < SND_TRACK_CONTROLS; c++) for (uint32_t t = 0; t < SND_TRACKS; t++) { snd_noise(&seed); snd_rig_set(&rig, t, c, (int32_t)(seed >> 18)); }
+    run(0, 44096);
+    CHECK(peak_of(heard_left, 44096) == 0.0, "turned knobs make a sound at rest");
+}
+
+static void extremes(void)
+{
+    uint32_t seed = 1234;
+    for (uint32_t round = 0; round < 60; round++) {
+        begin();
+        for (uint32_t step = 0; step < 300; step++) {
+            for (uint32_t change = 0; change < 3; change++) {
+                snd_noise(&seed);
+                int32_t value = (int32_t)(seed >> 18);
+                if (value < 4096) value = 0;
+                if (value > 12288) value = SND_TOP;
+                snd_rig_set(&rig, (seed >> 6 & 7u) % SND_TRACKS, (seed >> 9 & 31u) % SND_TRACK_CONTROLS, value);
+            }
+            snd_noise(&seed);
+            if (!(step & 3u)) snd_rig_shared(&rig, (seed >> 9 & 15u) % SND_SHARED_CONTROLS, (int32_t)(seed >> 18));
+            if (seed >> 27 == 3) snd_rig_tempo(&rig, 0.2f + (float)(seed >> 10 & 255u) * 0.005f);
+            if (seed >> 27 == 4) snd_rig_sound(&rig, seed >> 9 & 3u, (seed >> 12 & 7u) % SND_STYLES);
+            if (seed >> 27 == 5) snd_rig_kit(&rig, (seed >> 12 & 7u) % SND_KITS);
+            snd_part_t *part = &rig.part[seed >> 8 & 3u];
+            if (seed & 0x40000000u) snd_part_on(part, 24 + (seed >> 14 & 63u), 127); else snd_part_off(part, 24 + (seed >> 14 & 63u));
+            snd_rig_hit(&rig, (seed >> 20 & 15u) % SND_DRUMS, 127);
+            uint32_t n = 1u + (seed >> 12 & 31u);
+            snd_rig_block(&rig, heard_left, heard_right, n);
+            double peak = fmax(peak_of(heard_left, n), peak_of(heard_right, n));
+            run(0, 512);
+            peak = fmax(peak, fmax(peak_of(heard_left, 512), peak_of(heard_right, 512)));
+            CHECK(peak <= 0.881, "round %u step %u reaches %g", round, step, peak);
+            if (!(peak <= 0.881)) break;
+        }
+    }
+}
+
+static void sound_change(void)
+{
+    begin();
+    double settled = 0, moving = 0;
+    snd_part_on(&rig.part[SND_PAD], 45, 100);
+    run(0, 88192);
+    settled = jolt_of(heard_left + 44096, 44096);
+    for (uint32_t s = 0; s < 24; s++) { snd_rig_sound(&rig, SND_PAD, s); run(s * 8192, 8192); }
+    moving = jolt_of(heard_left, 24 * 8192);
+    printf("rig sound change: jolt %.4f, settled %.4f\n", moving, settled);
+}
+
+static void cost(void)
+{
+    static const char *const names[SND_TRACKS] = {"track bass, 2 notes", "track lead, 2 notes", "track stab, 4 notes", "track pad, 5 notes", "track drums, 12"};
+    begin();
+    for (uint32_t t = 0; t < SND_KINDS; t++) {
+        rig.part[t].patch.sustain = 1.0f;
+        rig.part[t].patch.mono = 0;
+        for (uint32_t k = 0; k < SND_NOTES_OF[t]; k++) snd_part_on(&rig.part[t], 36 + 12 * t + 4 * k, 100);
+        snd_rig_set(&rig, t, SND_TRACK_DELAY, 9000);
+        snd_rig_set(&rig, t, SND_TRACK_REVERB, 9000);
+    }
+    for (uint32_t t = 0; t < SND_TRACKS; t++) { snd_rig_set(&rig, t, SND_TRACK_DRIVE, 9000); snd_rig_set(&rig, t, SND_FILTER, 12000); }
+    run(0, 8192);
+    for (uint32_t t = 0; t < SND_TRACKS; t++)
+        COST(names[t], if (t == SND_TRACK_DRUMS && !(round_ & 255)) for (uint32_t k = 0; k < SND_DRUMS; k++) snd_rig_hit(&rig, k, 100); snd_rig_track(&rig, t, SND_BLOCK));
+    COST("track mix, effects and limiter", snd_rig_mix(&rig, heard_left, heard_right, SND_BLOCK));
+    COST("track everything", if (!(round_ & 255)) for (uint32_t k = 0; k < SND_DRUMS; k++) snd_rig_hit(&rig, k, 100); snd_rig_block(&rig, heard_left, heard_right, SND_BLOCK));
+    printf("size rig %zu, tape %u, room %zu, sounds %zu, kits %zu bytes\n", sizeof rig, TAPE, sizeof room, sizeof SND_SOUND, sizeof SND_KIT);
+}
+
+int main(int count, char **given)
+{
+    if (count > 1 && !strcmp(given[1], "cost")) { cost(); return 0; }
+    silence();
+    for (uint32_t i = 0; i < SND_STYLES; i++) demo(&DEMO[i], count > 1 ? given[1] : 0);
+    sound_change();
+    extremes();
+    return finish("rig");
+}

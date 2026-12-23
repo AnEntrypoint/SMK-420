@@ -8,7 +8,8 @@ enum snd_drum_name {
     SND_KICK, SND_RIM, SND_SNARE, SND_CLAP, SND_KICK_SHORT, SND_LOW_PERC, SND_CLOSED_HAT, SND_HIGH_PERC,
     SND_SHAKER, SND_TOM, SND_OPEN_HAT, SND_RIDE, SND_DRUMS
 };
-enum snd_drum_control { SND_DRUM_TUNE, SND_DRUM_DECAY, SND_DRUM_RING, SND_DRUM_SHAPE, SND_DRUM_COLOUR, SND_DRUM_DRIVE, SND_DRUM_LEVEL, SND_DRUM_CONTROLS };
+enum snd_drum_control { SND_DRUM_TUNE, SND_DRUM_DECAY, SND_DRUM_RING, SND_DRUM_SHAPE, SND_DRUM_COLOUR, SND_DRUM_DRIVE, SND_DRUM_LEVEL,
+                        SND_DRUM_REVERB, SND_DRUM_DELAY, SND_DRUM_CONTROLS };
 enum { SND_KITS = 5, SND_DRUM_RAMPS = 10 };
 
 typedef struct {
@@ -43,6 +44,7 @@ static void snd_drum_set(snd_drums_t *d, uint32_t drum, uint32_t control, int32_
     case SND_DRUM_DECAY: target[control] = 3.0f * both; break;
     case SND_DRUM_RING: case SND_DRUM_DRIVE: target[control] = part; break;
     case SND_DRUM_SHAPE: case SND_DRUM_COLOUR: target[control] = both; break;
+    case SND_DRUM_REVERB: case SND_DRUM_DELAY: target[control] = part * part; break;
     case SND_DRUM_LEVEL: target[control] = part * part * 1.7777778f; break;
     default: break;
     }
@@ -204,14 +206,19 @@ static void snd_rumble_block(snd_rumble_t *r, const float *kick, float *out, uin
     r->peak = r->peak < 1e-7f ? 0.0f : r->peak;
 }
 
-static void snd_drums_block(snd_drums_t *d, float *left, float *right, float *kick, uint32_t n)
+static void snd_drums_block(snd_drums_t *d, float *left, float *right, float *kick, float *to_reverb, float *to_delay, uint32_t n)
 {
     float one[SND_BLOCK];
-    for (uint32_t i = 0; i < n; i++) left[i] = right[i] = kick[i] = 0.0f;
+    for (uint32_t i = 0; i < n; i++) left[i] = right[i] = kick[i] = to_reverb[i] = to_delay[i] = 0.0f;
     for (uint32_t drum = 0; drum < SND_DRUMS; drum++) {
-        int sounded = d->voice[drum].sounds;
+        snd_drum_voice_t *v = &d->voice[drum];
+        int sounded = v->sounds;
+        float over = 1.0f / (float)n, wet = v->heard[SND_DRUM_REVERB], echo = v->heard[SND_DRUM_DELAY];
         snd_drum_block(d, drum, one, n);
         if (!sounded) continue;
+        float wet_up = (v->heard[SND_DRUM_REVERB] - wet) * over, echo_up = (v->heard[SND_DRUM_DELAY] - echo) * over;
+        if (wet > 0.0f || wet_up > 0.0f) for (uint32_t i = 0; i < n; i++, wet += wet_up) to_reverb[i] += one[i] * wet;
+        if (echo > 0.0f || echo_up > 0.0f) for (uint32_t i = 0; i < n; i++, echo += echo_up) to_delay[i] += one[i] * echo;
         float to_left = 1.0f - d->kit[drum].side, to_right = 1.0f + d->kit[drum].side;
         for (uint32_t i = 0; i < n; i++) { left[i] += one[i] * to_left; right[i] += one[i] * to_right; }
         if (drum == SND_KICK || drum == SND_KICK_SHORT) for (uint32_t i = 0; i < n; i++) kick[i] += one[i];

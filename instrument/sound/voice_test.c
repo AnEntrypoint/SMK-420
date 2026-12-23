@@ -174,7 +174,7 @@ static void cost(void)
         patch.sustain = 1.0f;
         begin(&patch);
         snd_part_on(&part, 48, 100);
-        snprintf(name, sizeof name, "%s, one voice", SND_SOUND[s].name);
+        snprintf(name, sizeof name, "%.12s, one voice", SND_SOUND[s].name);
         COST(name, snd_part_block(&part, heard_left, heard_right, SND_BLOCK));
     }
     printf("size part %zu, voice %zu, sound %zu bytes\n", sizeof(snd_part_t), sizeof(snd_voice_t), sizeof(snd_sound_t));

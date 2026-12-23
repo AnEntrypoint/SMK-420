@@ -31,7 +31,7 @@ static void snd_filter_resonance(snd_filter_t *f, int32_t value) { f->target_res
 
 static void snd_filter_block(snd_filter_t *f, float *left, float *right, uint32_t n)
 {
-    f->heard += snd_clamp(snd_near(f->heard, f->position, 0.0045f * (float)n) - f->heard, -0.04f, 0.04f);
+    f->heard += snd_clamp(snd_near(f->heard, f->position, 0.0045f * (float)n) - f->heard, -0.02f, 0.02f);
     f->resonance = snd_near(f->resonance, f->target_resonance, 0.0045f * (float)n);
     float size = snd_abs(f->heard), wet = snd_clamp(size * 25.0f - 1.0f, 0.0f, 1.0f);
     if (wet <= 0.0f && f->wet <= 0.0f) {

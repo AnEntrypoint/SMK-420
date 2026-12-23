@@ -12,7 +12,7 @@ typedef struct {
     int16_t *memory;
     uint16_t at[SND_LINES], spread_at[SND_SPREADERS];
     float tail, tone_target, tone, feed[SND_LINES], damp[SND_LINES], low[SND_LINES], input, input_heard;
-    float size, size_was, across, freeze, thinned[2], from[2], to[2], open, sway;
+    float size, size_was, across, freeze, thinned[2], from[2], to[2], open, sway, spread, feed_up[SND_LINES];
     uint32_t drift;
     uint8_t half, frozen, room;
 } snd_reverb_t;
@@ -37,7 +37,7 @@ static void snd_reverb_freeze(snd_reverb_t *r, int on) { r->frozen = on != 0; }
 
 static void snd_reverb_start(snd_reverb_t *r, int16_t *memory)
 {
-    *r = (snd_reverb_t){.memory = memory, .size = 0.8f, .size_was = 0.8f, .across = 1.0f, .room = SND_HALL, .open = 1.0f, .tone_target = -0.3f, .tone = -0.3f};
+    *r = (snd_reverb_t){.memory = memory, .size = 0.8f, .size_was = 0.8f, .across = 1.0f, .room = SND_HALL, .open = 1.0f, .spread = 0.62f, .tone_target = -0.3f, .tone = -0.3f};
     for (uint32_t i = 0; i < SND_REVERB_WORDS; i++) memory[i] = 0;
     r->tail = 3.0f;
 }
@@ -53,9 +53,9 @@ static void snd_reverb_step(snd_reverb_t *r, float in, float wide)
     int16_t *spreader = r->memory;
     for (uint32_t i = 0; i < SND_SPREADERS; i++) {
         uint32_t at = r->spread_at[i];
-        float old = (float)spreader[at] * (1.0f / 16384.0f), fed = in - 0.62f * old;
+        float old = (float)spreader[at] * (1.0f / 16384.0f), fed = in - r->spread * old;
         spreader[at] = snd_word(fed);
-        in = old + 0.62f * fed;
+        in = old + r->spread * fed;
         r->spread_at[i] = (uint16_t)(at + 1u == SND_SPREADER[i] ? 0u : at + 1u);
         spreader += SND_SPREADER[i];
     }
@@ -75,11 +75,12 @@ static void snd_reverb_step(snd_reverb_t *r, float in, float wide)
         }
         heard *= 1.0f / 16384.0f;
         r->low[i] += r->damp[i] * (heard - r->low[i]);
+        r->feed[i] += r->feed_up[i];
         y[i] = snd_mix(heard, r->low[i], r->open) * r->feed[i];
         line += length;
     }
-    r->to[0] = 0.5f * (y[0] - y[2] + y[4] - y[6]);
-    r->to[1] = 0.5f * (y[1] - y[3] + y[5] - y[7]);
+    r->to[0] = 1.25f * (y[0] - y[2] + y[4] - y[6]);
+    r->to[1] = 1.25f * (y[1] - y[3] + y[5] - y[7]);
     for (uint32_t half = 4; half; half >>= 1)
         for (uint32_t i = 0; i < SND_LINES; i++) if (!(i & half)) { float a = y[i], b = y[i + half]; y[i] = a + b; y[i + half] = a - b; }
     line = spreader;
@@ -102,13 +103,15 @@ static void snd_reverb_block(snd_reverb_t *r, const float *send_left, const floa
     for (uint32_t i = 0; i < SND_LINES; i++) {
         float gain = snd_pow2(-9.96578f * (float)SND_LINE[i] * r->size / (r->tail * 22050.0f));
         if (gain < least) least = gain;
-        r->feed[i] = snd_near(r->feed[i], r->frozen ? 1.0f : gain, share);
-        if (r->frozen && r->feed[i] > 0.9999f) r->feed[i] = 1.0f;
+        float goal = r->frozen ? 1.0f : gain;
+        if (snd_abs(goal - r->feed[i]) < 1e-4f) { r->feed[i] = goal; r->feed_up[i] = 0.0f; }
+        else r->feed_up[i] = (goal - r->feed[i]) * share * 2.0f / (float)n;
         r->damp[i] = damp;
     }
     r->open = 1.0f - r->freeze;
     r->sway = 3.0f * (1.0f - r->freeze);
-    r->input = 0.55f * snd_root(1.0f - least * least) * (1.0f - r->freeze);
+    r->input = snd_near(r->input, 0.55f * snd_root(1.0f - least * least) * (1.0f - r->freeze), share);
+    r->spread = snd_near(r->spread, r->tail < 1.35f ? 0.35f + 0.2f * r->tail : 0.62f, share);
     float up = (r->input - r->input_heard) / (float)n;
     for (uint32_t i = 0; i < n; i++) {
         r->input_heard += up;
