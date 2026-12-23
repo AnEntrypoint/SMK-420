@@ -70,7 +70,7 @@ Read = found by reading the source; run = reproduced by a machine.
 | P2 | lights or words wrong | `cases`, `screen_test` | cases have not played our controls |
 | P3 | output too loud, DC, bursts at power-on, a hang that repeats the last 1.5 ms as a buzz until the watchdog acts | `instrument/audit/sound`: peak 0.880 and silence at power-on green; steady offset at full drive red, 0.017 or -35 dB (small); a kit change under a sounding tom steps by 0.0073, -43 dB (small); the hang is only read | seen red: `reverb.h`, `drive.h`, `rest` in `voice.h`; offset none yet |
 | **The checks themselves** | | | |
-| C1 | a check that cannot go red | `instrument/audit/mutation`: deliberate changes caught in the controls 35 to 69 %, in the screen 23 to 34 %, in the two judges 35 to 37 %; sound not measured yet. The case run is green although only 6 of 56 were played right, because `ready.txt` does not exist; six cases pass on a dead keyboard; `sound/null.py` accepts silence | measured in run 51344352781 |
+| C1 | a check that cannot go red | `instrument/audit/mutation`: deliberate changes caught in the controls 35 to 69 %, in the screen 23 to 34 %, in the two judges 35 to 37 %; sound not measured yet. The case run is green although only 6 of 56 were played right, because `ready.txt` does not exist; six cases passed on a dead keyboard, changed in cbf4d8e and not played since; `check.py` now refuses empty cases, dead ones and missing names, confirmed by `gates.py`; `sound/null.py` accepts silence | measured in run 51344352781 |
 | C2 | the emulator is kinder than the keyboard | `docs/ACCURACY.md` | A1 is one case |
 | C3 | upstream's own tests in `tests/` | not run by our workflows | |
 
