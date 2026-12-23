@@ -1,0 +1,23 @@
+# The SMK-37 instrument
+
+Private firmware for the SMK-37 Elite, built on Melodee nightly `de21c59` (GPL-3.0-only; github.com/keremimo/melodee) with its module SDK `6c2c50c`
+in `firmware/modules/sdk`. The imported tree is byte for byte upstream's except that the SDK is copied in and upstream's workflows are left out.
+Nothing is published or opened upstream.
+
+## Rules
+
+- Commits are by lanmower alone. Upstream notices and comments stay; our own files have no comments, facts live here.
+- Builds, suites and the emulator run in GitHub Actions only, never on the shared computer. The maker's toolchain and SDK files are fetched inside
+  the job and never committed or uploaded. Nobody flashes anything but the owner.
+- A flash backup, the unit id or anything from one is never committed, uploaded or quoted.
+- Flash: one function writes, one caller (STORE), besides pairing and a deliberate update. The driver refuses 0x0-0x3FFF, 0xC0000-0xC1FFF (pairing data
+  only for a new pairing) and 0xFF000 up. No autosave, no counters, no last values. Every power-on is the same base state.
+- The SMK records no sound; it sequences.
+- The control map is `/data/workspace/hyperagent/specs/smk37-quality-of-life.md`; nothing of upstream's layout is kept for its own sake.
+
+## Layout
+
+- `instrument/ci`: toolchain fetch and Elite build. `instrument/emu`: drives the package in fm1-emu `e8efd2a`; every file in `src/bin` is one
+  scenario and gets the package, the picture folder and the build folder. The emulated flash chip must be given an id the firmware accepts
+  (`CHIP`), otherwise nothing is saved and no update starts.
+- `instrument/controls`: the portable control layer, headers only, no dependency on the base; `*test.c` run in `controls.yml`.
