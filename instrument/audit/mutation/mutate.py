@@ -130,7 +130,7 @@ def judges(blind, out):
             return dict(group='judges', file=pathlib.Path(name).name, line=line, kind=kind, old=old, new=new, verdict=verdict, text=text.splitlines()[line - 1].strip()[:200])
     for name, (build_it, run_it) in JUDGES.items():
         assert one((name, (0, '', '', 'none'), build_it, run_it))['verdict'] == ('SURVIVED'), name
-    with concurrent.futures.ThreadPoolExecutor(os.cpu_count()) as pool:
+    with concurrent.futures.ThreadPoolExecutor(int(os.environ.get('JOBS', os.cpu_count()))) as pool:
         results = list(pool.map(one, todo))
     out.mkdir(parents=True, exist_ok=True)
     (out / 'judges-0.json').write_text(json.dumps(results))
@@ -211,7 +211,7 @@ def main():
     print(f'{group}: {len(everything)} changes in all, {len(mine)} here', flush=True)
     results = []
     end = time.time() + 60 * float(os.environ.get('MINUTES', 40))
-    with concurrent.futures.ThreadPoolExecutor(os.cpu_count()) as pool:
+    with concurrent.futures.ThreadPoolExecutor(int(os.environ.get('JOBS', os.cpu_count()))) as pool:
         def one(m):
             return m, judge(m, blind, base) if time.time() < end else 'not run'
         for m, verdict in pool.map(one, mine):
