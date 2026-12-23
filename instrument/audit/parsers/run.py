@@ -73,6 +73,10 @@ def check(name, tree, first):
         return code, text[-6000:]
     corpus = KEPT / name
     corpus.mkdir(parents=True, exist_ok=True)
+    for number, line in enumerate((root / here / "found.txt").read_text().splitlines()):
+        fuzzer, given, _ = line.split("|", 2)
+        if fuzzer == name:
+            (corpus / f"found{number}").write_bytes(bytes.fromhex(given))
     if name.startswith(("fuzz_store", "fuzz_link")):
         for seed in range(24):
             (corpus / f"seed{seed}").write_bytes(random.Random(seed).randbytes(60 * (seed + 1)))

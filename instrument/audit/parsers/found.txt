@@ -1,0 +1,5 @@
+fuzz_link_past|0cb6d6eed6b98b4a4f|a voice stays open on the keyboard while a knob turns under PARA
+fuzz_link|1c45ff3900ff|a note queued before BYE reaches the MC-420 after it
+fuzz_link|2828f7be288ee603|a silent MC-420 comes back while a pad is held
+fuzz_link|6ea68776ffd639b36cce6abac36dbb3514d6ffd61cae92ec752a29de8a291caeffd61caee5de8a290effff9b32e5de8aae92ec7f2a7f67299b32e5de92ec752a75ff0effff9b32e5de8aae92ec752a7f67292a7f6729|a stalled port fills the queue and loses the ends of notes
+fuzz_store_hands|00000000000000000001000000000277|a knob turned while its movement comes in

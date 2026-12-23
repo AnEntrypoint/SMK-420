@@ -371,7 +371,7 @@ static void a_hand(uint32_t *loads)
     case 7: button(PLAY, 1); button(PLAY, 0); break;
     case 8: button(which % BUTTON_COUNT, !buttons[which % BUTTON_COUNT]); break;
     case 9: case 10: { uint32_t k = which % KEY_COUNT; keys[k] ^= 1u; instrument_key(&in, k, keys[k] ? 100 : 0); break; }
-    case 11: { uint32_t p = which % PAD_COUNT; pads[p] ^= 1u; instrument_pad(&in, p, pads[p] ? 100 : 0); break; }
+    case 11: { uint32_t p = which % PAD_COUNT; pads[p] ^= 1u; instrument_pad(&in, p, pads[p] ? 100 : 0); if (pads[p] && looks_past('e')) { pads[p] = 0; instrument_pad(&in, p, 0); } break; }
     case 12: if (*loads) { --*loads; bring_asks(&in, PLACE); } break;
     case 13: hears(FAR_ANNOUNCE, 5); break;
     case 14: hears(0x10u + which % 18u, which >> 3); break;

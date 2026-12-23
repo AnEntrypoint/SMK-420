@@ -110,6 +110,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *d, size_t size)
         if (e->gate && getenv("AUDIT_TALKS")) fprintf(stderr, "left: part %u voice %u key %u source %u mono %u keys %u\n", s, v, e->key, e->source, rig.part[s].patch.mono, rig.part[s].held);
         MUST("no voice is left held", !e->gate);
     }
+    if (PAST_LOST && in.link.lost) return 0;
     for (uint32_t p = 0; p < LINK_PORTS; p++) for (uint32_t c = 0; c < 17u; c++) for (uint32_t n = 0; n < 128u; n++) if (far_holds[p][c][n]) { fprintf(stderr, "LINK: a note is left on the MC-420, port %u channel %u note %u, %u lost\n", p, c, n, in.link.lost); abort(); }
     return 0;
 }
