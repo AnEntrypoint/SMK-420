@@ -13,6 +13,7 @@ static float rig_left[SND_BLOCK], rig_right[SND_BLOCK], rig_master;
 static float rig_beats;
 static uint8_t rig_ready;
 #define RIG_TEMPO 124.0f
+#define CHIP_RATE (24000000.0f / 544.0f)
 volatile struct { uint32_t blocks, most[COSTS], sum[COSTS]; } instrument_cost __attribute__((used));
 
 static void cost_add(uint32_t which, uint32_t since)
@@ -91,7 +92,7 @@ static void instrument_block(int32_t *out, uint32_t n)
     if (!rig_ready) { memset(out, 0, 2u * n * sizeof *out); return; }
     uint32_t whole = fm1_ticks(), since;
     instrument_events();
-    rig_beats += (float)SND_BLOCK * (RIG_TEMPO / 60.0f / (float)FS);
+    rig_beats += (float)SND_BLOCK * (RIG_TEMPO / 60.0f / CHIP_RATE);
     if (rig_beats >= 1024.0f) rig_beats -= 1024.0f;
     snd_rig_clock(&rig, rig_beats);
     int far = audio_worker_submit(instrument_far, 0);

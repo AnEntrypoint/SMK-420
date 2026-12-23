@@ -153,6 +153,7 @@ BLE_API void ble_app_midi_in(uint32_t pkt, uint16_t ts, uint16_t last)
     uint32_t status = (pkt >> 8) & 255u;
     if ((pkt & 15u) - 4u < 4u) {                /* SysEx: a synth's (sysex_rx.c), Studio's frames */
         uint32_t cin = pkt & 15u, k = cin == 4u ? 3u : cin - 4u;
+        (void)k;
         if (!mb.on || l->closing)
             return;
 #ifdef MSX_ROUTES

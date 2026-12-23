@@ -245,7 +245,7 @@ static void view_start(void)
     view.take = view.touched = view.erases = SCR_NOBODY;
     view.sound = "ROUND";
     view.family = "BASS";
-    view.flags = "";
+    view.flags = smk_trim_ok ? "" : "NOT CALIBRATED";
     view.page = PAGE_FIXED;
     memcpy(view.value, VALUES, sizeof VALUES);
     memcpy(view.base, VALUES, sizeof VALUES);
@@ -261,6 +261,63 @@ static void screen_turn(void)
     if (screen_next(&screen, &view, &at, strip)) lcd_blit(at.x, at.y, at.w, at.h, strip);
 }
 
+typedef struct { uint32_t calibrated, watchdog, half_started; } smk_start_t;
+volatile smk_start_t smk_start __attribute__((used));
+
+enum { GLOBE_BUTTON = 1u << 10, ASK_MS = 15000, HOLD_MS = 1000, DEAF_MS = 5000 };
+
+static int confirmed(const char *what)
+{
+    uint32_t asked = fm1_ms, since = fm1_ms, let_go = 0, yes = 0;
+    lcd_fill(0, 0, 240, 240, 0);
+    say(what, 60);
+    say("ASKED FOR OVER USB", 90);
+    say("HOLD GLOBE: YES", 140);
+    say("WAIT: NO", 170);
+    while (!yes && fm1_ms - asked < ASK_MS) {
+        fm1_wdt_feed();
+        usb_retry(fm1_ms);
+        mel_ble_poll();
+        uint32_t down = fm1_in.buttons;
+        if (down != GLOBE_BUTTON) { let_go |= !down; since = fm1_ms; }
+        else yes = let_go && fm1_ms - since >= HOLD_MS;
+    }
+    return (int)yes;
+}
+
+static void asked_over_usb(void)
+{
+    static uint32_t deaf_until;
+    if (!usb.ota_req && !usb.uboot_req) return;
+    uint32_t update = usb.ota_req;
+    if ((int32_t)(fm1_ms - deaf_until) >= 0 && confirmed(update ? "UPDATE?" : "USB DOWNLOAD MODE?")) {
+        if (!update) {
+            audio_silence();
+            fm1_audio_stop();
+            usb_detach();
+            fm1_delay_ms(30);
+            reset_intended();
+            fm1_enter_uboot();
+        }
+        if (flash_ok) ota_session();
+    }
+    usb.ota_req = usb.uboot_req = 0;
+    deaf_until = fm1_ms + DEAF_MS;
+    lcd_fill(0, 0, 240, 240, 0);
+    screen_start(&screen);
+}
+
+static void half_started_twice(void)
+{
+    say("TWO STARTS FAILED", 60);
+    say("USB DOWNLOAD MODE", 90);
+    say("RESTORE OR UPDATE", 140);
+    say("FROM THE COMPUTER", 170);
+    fm1_delay_ms(3000);
+    bootguard.failed = bootguard.pending = 0;
+    fm1_enter_uboot();
+}
+
 static void fm1_main(void)
 {
     fm1__pc_out(6, 0);
@@ -268,6 +325,8 @@ static void fm1_main(void)
     (void)smkx_want[0];
     lcd_init();
     lcd_fill(0, 0, 240, 240, 0);
+    if (bootguard.failed == 2u) half_started_twice();
+    fl_plain_window_init();
     flash_ok = FL_JEDEC_OK(FL_FAR(fl_jedec_ram)());
     mb_saved.magic = MEL_BLE_MAGIC;
     mb_saved.flags = MB_VISIBLE | MB_RADIO;
@@ -276,6 +335,8 @@ static void fm1_main(void)
     fm1_input_init();
     fm1_adc_init();
     if (flash_ok) smk_trim_load(fm1_xip_ptr(SMK_TRIM_FLASH));
+    smk_start.calibrated = smk_trim_ok;
+    smk_start.watchdog = (uint32_t)(fm1_wdt_arm(0x0D) || fm1_wdt_arm(0x0D));
     if (fm1_core1_boot_allowed(fm1_power_ready, bootguard.failed)) fm1_multicore_start();
     fm1_guard_enable(FM1_GUARD_PC);
     instrument_start();
@@ -297,20 +358,7 @@ static void fm1_main(void)
         if (fm1_ms > 30000u && bootguard.pending) bootguard.pending = bootguard.failed = 0;
         mel_ble_poll();
         ota_service();
-        if (usb.ota_req) {
-            usb.ota_req = 0;
-            fm1_audio_stop();
-            if (flash_ok) ota_session();
-            reset_intended();
-            fm1_reboot();
-        }
-        if (usb.uboot_req) {
-            fm1_audio_stop();
-            usb_detach();
-            fm1_delay_ms(30);
-            reset_intended();
-            fm1_enter_uboot();
-        }
+        asked_over_usb();
         padled_flush();
         screen_turn();
     }
@@ -362,7 +410,7 @@ void fm1_cstart(void)
     if (bootguard.pending)
         bootguard.failed++;
     bootguard.pending = 1;
-    if (bootguard.failed >= 2u) {
+    if (bootguard.failed > 2u) {
         bootguard.failed = 0;
         bootguard.pending = 0;
         fm1_enter_uboot();

@@ -40,6 +40,7 @@ pub struct Keyboard {
     flash_ops: u32,
     flash_was: Vec<u8>,
     pub writes: Vec<Write>,
+    pub confirms: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -101,7 +102,7 @@ impl Keyboard {
         m.soc.usb_plug();
         std::fs::create_dir_all(pictures).unwrap();
         let (flash_ops, flash_was) = (m.soc.flash.ops, m.soc.flash.mem.clone());
-        Keyboard { m, heard: vec![], pictures: pictures.into(), label: label.into(), sound_from: 0, guarded: vec![], touched: Default::default(), flash_seen: 0, flash_ops, flash_was, writes: vec![] }
+        Keyboard { m, heard: vec![], pictures: pictures.into(), label: label.into(), sound_from: 0, guarded: vec![], touched: Default::default(), flash_seen: 0, flash_ops, flash_was, writes: vec![], confirms: false }
     }
 
     pub fn loader(image: &[u8], flash: &[u8], label: &str) -> Keyboard {
@@ -114,7 +115,7 @@ impl Keyboard {
         for (i, &b) in image.iter().enumerate() { m.soc.write8(HOME + i as u32, b); }
         m.soc.usb_plug();
         let (flash_ops, flash_was) = (m.soc.flash.ops, m.soc.flash.mem.clone());
-        Keyboard { m, heard: vec![], pictures: ".".into(), label: label.into(), sound_from: 0, guarded: vec![], touched: Default::default(), flash_seen: 0, flash_ops, flash_was, writes: vec![] }
+        Keyboard { m, heard: vec![], pictures: ".".into(), label: label.into(), sound_from: 0, guarded: vec![], touched: Default::default(), flash_seen: 0, flash_ops, flash_was, writes: vec![], confirms: false }
     }
 
     pub fn guard(&mut self, from: usize, to: usize) {
@@ -152,6 +153,12 @@ impl Keyboard {
         println!("  answers the updater with {name:?}");
         self.forget();
         self.send(&[0xF0, 0x22, 0x24, 0x35, 0x7F, 0xF7]);
+        if self.confirms {
+            self.wait(500);
+            self.button(GLOBE, true);
+            self.wait(1200);
+            self.button(GLOBE, false);
+        }
         let (mut reads, mut done) = (0, false);
         for _ in 0..seconds * 1000 {
             self.wait(1);

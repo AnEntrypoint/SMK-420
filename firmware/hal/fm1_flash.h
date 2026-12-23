@@ -160,6 +160,7 @@ static RAMFN int fl_erase4k_ram(uint32_t off, uint32_t *took_us)
         fl_cs(0); fl_tx(0x20); fl_addr(off); fl_cs(1);
         fl_inval(off, 4096u);
         rc = fl_wait_ready(500000u, took_us);     /* generic NOR max 400 ms */
+        while (rc == -4 && (fl_rdsr(0x05) & 1u)) ;
     }
     fl_exit(&s);
     return rc;
@@ -179,6 +180,7 @@ static RAMFN int fl_prog_ram(uint32_t off, const uint8_t *src, uint32_t n, uint3
         fl_cs(1);
         fl_inval(off, n);
         rc = fl_wait_ready(10000u, took_us);      /* generic NOR max 3 ms */
+        while (rc == -4 && (fl_rdsr(0x05) & 1u)) ;
     }
     fl_exit(&s);
     return rc;

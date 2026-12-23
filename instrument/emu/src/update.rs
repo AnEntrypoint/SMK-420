@@ -69,6 +69,7 @@ pub fn stage(from: &[u8], name: &str, flash: &[u8], package: &[u8], r: &mut Repo
     k.wait(5000);
     let started = k.flash();
     guard(&mut k);
+    k.confirms = name == "ours";
     let (mut states, mut outside) = (0, 0);
     let staged = k.serve_update_seen(&stream, 60, &mut |now| {
         states += 1;

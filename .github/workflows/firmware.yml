@@ -44,7 +44,9 @@ jobs:
           retention-days: 14
           path: |
             ${{ runner.temp }}/out/package.fwsc
-            ${{ runner.temp }}/out/modules.bin
+            ${{ runner.temp }}/out/melodee.elf
+            ${{ runner.temp }}/out/melodee.bin
+            ${{ runner.temp }}/out/melodee.map
             ${{ runner.temp }}/out/symbols.txt
             ${{ runner.temp }}/out/build.log
             ${{ runner.temp }}/out/played/*.txt
