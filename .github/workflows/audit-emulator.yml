@@ -12,19 +12,20 @@ jobs:
     timeout-minutes: 350
     strategy:
       fail-fast: false
+      max-parallel: 3
       matrix:
         include:
-          - {firmware: ours, faults: watched same memory flicker}
+          - {firmware: stalls, faults: battery}
+          - {firmware: ours, faults: battery plugs}
+          - {firmware: before, faults: calibration orders}
           - {firmware: ours, faults: calibration second_core worn link}
           - {firmware: ours, faults: cable flood orders clocks}
-          - {firmware: ours, faults: long}
+          - {firmware: planted, faults: watched memory}
+          - {firmware: ours, faults: watched same memory flicker}
           - {firmware: ours, faults: watched, seed: 1}
           - {firmware: ours, faults: watched, seed: 2}
           - {firmware: ours, faults: watched, seed: 3}
-          - {firmware: planted, faults: watched memory}
-          - {firmware: before, faults: calibration orders}
-          - {firmware: ours, faults: battery plugs}
-          - {firmware: stalls, faults: battery}
+          - {firmware: ours, faults: long}
     env:
       JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
       AC79_SDK: /home/runner/ac79-sdk
