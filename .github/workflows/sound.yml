@@ -1,0 +1,40 @@
+name: sound
+on:
+  push:
+    branches: [main]
+    paths: ['instrument/sound/**', '.github/workflows/sound.yml']
+  workflow_dispatch:
+concurrency: {group: sound, cancel-in-progress: true}
+permissions: {contents: read}
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with: {sparse-checkout: instrument/sound}
+      - run: |
+          mkdir -p "$RUNNER_TEMP/waves" && cd instrument/sound
+          status=0
+          for test in *_test.c; do
+              name=${test%_test.c}
+              gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Wdouble-promotion -Wno-unused-function -fsanitize=address,undefined -fno-sanitize-recover=all -o "$RUNNER_TEMP/$name" "$test" -lm
+              gcc -std=gnu11 -O2 -Wno-unused-function -o "$RUNNER_TEMP/$name-cost" "$test" -lm
+              mkdir -p "$RUNNER_TEMP/waves/$name"
+              { timeout 900 "$RUNNER_TEMP/$name" "$RUNNER_TEMP/waves/$name" > "$RUNNER_TEMP/$name.txt" 2>&1; echo $? > "$RUNNER_TEMP/$name.status"; } &
+          done
+          wait
+          for test in *_test.c; do
+              name=${test%_test.c}
+              head -c 12000 "$RUNNER_TEMP/$name.txt"
+              tail -1 "$RUNNER_TEMP/$name.txt"
+              "$RUNNER_TEMP/$name-cost" cost
+              [ "$(cat "$RUNNER_TEMP/$name.status")" = 0 ] || status=1
+          done
+          exit $status
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: waves
+          retention-days: 7
+          path: ${{ runner.temp }}/waves
