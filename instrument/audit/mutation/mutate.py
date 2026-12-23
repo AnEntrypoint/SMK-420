@@ -1,6 +1,7 @@
 import concurrent.futures, json, os, pathlib, random, re, shutil, subprocess, sys, tempfile, time
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+EMULATOR = pathlib.Path(os.environ.get('EMULATOR', ROOT.parents[1] / 'smk37-emulator')).resolve()
 SAN = ['-fsanitize=address,undefined', '-fno-sanitize-recover=all']
 GROUPS = {
     'controls': (ROOT / 'controls', ['*test.c'], SAN, 90),
@@ -8,7 +9,7 @@ GROUPS = {
     'screen': (ROOT / 'screen', ['screen_test.c'], SAN, 60),
 }
 JUDGES = {
-    'cases/hear.rs': (['rustc', '--edition', '2021', '-O', '-A', 'warnings', '--test', '-o', '{place}/hear', '{file}'], ['{place}/hear']),
+    str(EMULATOR / 'crates/smk37-live/src/hear.rs'): (['rustc', '--edition', '2021', '-O', '-A', 'warnings', '--test', '-o', '{place}/hear', '{file}'], ['{place}/hear']),
     'listen/check.py': (None, ['python3', '{folder}/check_test.py']),
 }
 LEFT_OUT = {'check.h', 'faces.h'}
@@ -109,13 +110,13 @@ def judges(blind, out):
     for name, (build_it, run_it) in JUDGES.items():
         text = (ROOT / name).read_text().split('#[cfg(test)]')[0]
         found = mutants(text, name.endswith('.py'))
-        todo += [(name, m, build_it, run_it) for m in random.Random(name).sample(found, min(len(found), 160))]
+        todo += [(name, m, build_it, run_it) for m in random.Random(pathlib.Path(name).name).sample(found, min(len(found), 160))]
 
     def one(job):
         name, (at, old, new, kind), build_it, run_it = job
         with tempfile.TemporaryDirectory() as place:
             folder = pathlib.Path(place) / 'x'
-            shutil.copytree((ROOT / name).parent, folder, ignore=shutil.ignore_patterns('target', 'player', 'rig', 'scores'))
+            shutil.copytree((ROOT / name).parent, folder, ignore=shutil.ignore_patterns('target', 'player', 'rig', 'scores', 'bin'))
             file = folder / pathlib.Path(name).name
             text = file.read_text()
             file.write_text(text[:at] + new + text[at + len(old):])
@@ -126,7 +127,7 @@ def judges(blind, out):
             elif not blind and run(fill(run_it), 120)[0] != 0:
                 verdict = 'caught'
             line = text.count('\n', 0, at) + 1
-            return dict(group='judges', file=name, line=line, kind=kind, old=old, new=new, verdict=verdict, text=text.splitlines()[line - 1].strip()[:200])
+            return dict(group='judges', file=pathlib.Path(name).name, line=line, kind=kind, old=old, new=new, verdict=verdict, text=text.splitlines()[line - 1].strip()[:200])
     for name, (build_it, run_it) in JUDGES.items():
         assert one((name, (0, '', '', 'none'), build_it, run_it))['verdict'] == ('SURVIVED'), name
     with concurrent.futures.ThreadPoolExecutor(os.cpu_count()) as pool:
@@ -147,7 +148,7 @@ def run(args, limit):
 def build(folder, test, flags):
     binary = folder / (test + '.run')
     first = [f for f in flags if f != '-lm']
-    code, text = run(['gcc', '-std=gnu11', '-O1', '-w', *first, '-o', str(binary), str(folder / test), '-lm'], 300)
+    code, text = run(['gcc', '-std=gnu11', '-O2', '-w', *first, '-o', str(binary), str(folder / test), '-lm'], 300)
     return binary if code == 0 else None
 
 
@@ -182,7 +183,7 @@ def times(group):
     with tempfile.TemporaryDirectory() as place:
         for test in sorted({t.name for p in GROUPS[group][1] for t in folder.glob(p)}):
             binary = pathlib.Path(place) / test
-            code, said = run(['gcc', '-std=gnu11', '-O1', '-w', *[f for f in flags if f != '-lm'], '-o', str(binary), str(folder / test), '-lm'], 300)
+            code, said = run(['gcc', '-std=gnu11', '-O2', '-w', *[f for f in flags if f != '-lm'], '-o', str(binary), str(folder / test), '-lm'], 300)
             assert code == 0, said
             begun = time.time()
             code, said = run([str(binary), place], 600)

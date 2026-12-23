@@ -49,7 +49,7 @@ with tempfile.TemporaryDirectory() as place:
     expect('sound/null.py, the new sound is not a number', True, subprocess.run([sys.executable, root / 'sound/null.py', a, b], capture_output=True).returncode)
 
 firmware = (root.parent / '.github/workflows/firmware.yml').read_text()
-for part in ('sound', 'screen', 'controls', 'cases'):
+for part in ('sound', 'screen', 'controls'):
     expect(f'firmware.yml builds again when instrument/{part} changes', False, 0 if f"instrument/{part}/**" in firmware or "'instrument/**'" in firmware else 1)
 print(f'{wrong} gates do not hold')
 sys.exit(wrong > 0)

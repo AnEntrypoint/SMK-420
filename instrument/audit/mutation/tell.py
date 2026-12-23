@@ -2,6 +2,8 @@ import collections, json, pathlib, sys
 
 rows = [r for path in sorted(pathlib.Path(sys.argv[1]).rglob('*.json')) for r in json.loads(path.read_text())]
 floors = dict(line.split() for line in pathlib.Path(__file__).with_name('floors.txt').read_text().splitlines())
+for r in rows:
+    r['file'] = pathlib.Path(r['file']).name
 count = collections.defaultdict(collections.Counter)
 for r in rows:
     count[r['group'] + '/' + r['file']][r['verdict']] += 1

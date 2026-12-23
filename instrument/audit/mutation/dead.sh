@@ -1,23 +1,24 @@
 #!/usr/bin/env bash
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-given=$1
-work=$2
-out=$(dirname "$(find "$given" -name package.fwsc | head -1)")
-mkdir -p "$work"
-grep -c ' shown$' "$out/symbols.txt" || true
-python3 "$here/dead.py"
-cargo build --release -q --manifest-path "$here/../../emu/Cargo.toml" --bin cases || exit 2
-runner=$here/../../emu/target/release/cases
-if [ "$DEAD" = alive ] && [ "${SHARE%%/*}" = 0 ]; then
-    mkdir -p "$work/empty" && : > "$work/empty/symbols.txt"
-    env -u CASES -u SHARE "$runner" "$out/package.fwsc" "$work" "$work/empty"; echo "GATE without the contract: exit $?"
-    env -u CASES -u SHARE "$runner" "$out/package.fwsc" "$work" "$out" | tail -2; echo "GATE with no ready.txt: exit ${PIPESTATUS[0]}"
-fi
-CASES=all "$runner" "$out/package.fwsc" "$work" "$out" > "$work/said.txt" 2>&1
-echo "GATE all cases, $DEAD: exit $?"
-tail -2 "$work/said.txt"
-grep '^  ok  ' "$work/said.txt" | sed "s/^  ok  /PASSES ON $DEAD KEYBOARD:/"
-grep -A3 '^  FAIL' "$work/said.txt" | head -60
-if [ "$DEAD" != alive ] && grep -q '^  ok  ' "$work/said.txt"; then exit 1; fi
-grep -q ' played right; ' "$work/said.txt"
+package=$1
+emulator=$2
+work=$3
+share=$4
+shift 4
+cases=$here/../../cases
+rm -rf "$work/copy" && mkdir -p "$work/copy" || exit 2
+git -C "$emulator" archive HEAD | tar -x -C "$work/copy" || exit 2
+python3 "$here/dead.py" "$work/copy" || exit 2
+CARGO_TARGET_DIR=$work/target cargo build --release --locked -q -p smk37-live --manifest-path "$work/copy/Cargo.toml" || exit 2
+tool=$work/target/release/smk37
+result=0
+for dead in "$@"; do
+    said=$work/$dead.txt
+    DEAD=$dead "$tool" "$package" run all --share "$share" --cases "$cases" --out "$work/$dead" > "$said" 2>&1
+    echo "GATE run all, $dead: exit $?"
+    if ! grep ' played right, ' "$said"; then tail -5 "$said"; result=2; continue; fi
+    grep '^ok  ' "$said" | sed "s/^ok  /PASSES ON $dead KEYBOARD:/"
+    [ "$dead" = alive ] || ! grep -q '^ok  ' "$said" || result=1
+done
+exit $result

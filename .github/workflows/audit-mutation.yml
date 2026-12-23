@@ -34,9 +34,12 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with: {sparse-checkout: instrument}
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with: {repository: AnEntrypoint/smk37-emulator, path: emulator, sparse-checkout: crates/smk37-live}
       - if: matrix.group == 'judges'
         run: pip install -q --break-system-packages numpy soundfile
-      - run: python3 instrument/audit/mutation/mutate.py ${{ matrix.group }} ${{ matrix.share }} "$RUNNER_TEMP/out" ${{ inputs.blind && 'blind' || '' }}
+      - env: {EMULATOR: '${{ github.workspace }}/emulator'}
+        run: python3 instrument/audit/mutation/mutate.py ${{ matrix.group }} ${{ matrix.share }} "$RUNNER_TEMP/out" ${{ inputs.blind && 'blind' || '' }}
       - id: name
         run: echo "name=$(echo '${{ matrix.group }}-${{ matrix.share }}' | tr / -)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -60,22 +63,16 @@ jobs:
       - run: pip install -q --break-system-packages numpy && python3 instrument/audit/mutation/gates.py
   dead:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false
-      matrix:
-        dead: [alive, deaf, mute, frozen]
-        share: [0/4, 1/4, 2/4, 3/4]
-    env: {GH_TOKEN: '${{ github.token }}', DEAD: '${{ matrix.dead }}', SHARE: '${{ matrix.share }}', RUN: "${{ inputs.package || '51336484815' }}"}
+      matrix: {share: [0/4, 1/4, 2/4, 3/4]}
+    env: {GH_TOKEN: '${{ github.token }}', RUN: '${{ inputs.package }}'}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-      - uses: AnEntrypoint/smk37-emulator@main
-      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
-        with:
-          path: |
-            ~/.cargo/git
-            ~/.cargo/registry
-            instrument/emu/target
-          key: emu-${{ hashFiles('instrument/emu/Cargo.toml') }}
-      - run: gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n firmware -D "$RUNNER_TEMP/given"
-      - run: bash instrument/audit/mutation/dead.sh "$RUNNER_TEMP/given" "$RUNNER_TEMP/work"
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with: {repository: AnEntrypoint/smk37-emulator, path: emulator}
+      - run: |
+          test -n "$RUN" || RUN=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=firmware&per_page=20" --jq '[.artifacts[] | select((.expired | not) and .size_in_bytes > 100000)][0].workflow_run.id')
+          gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n firmware -D "$RUNNER_TEMP/given"
+          bash instrument/audit/mutation/dead.sh "$(find "$RUNNER_TEMP/given" -name package.fwsc | head -1)" emulator "$RUNNER_TEMP/work" ${{ matrix.share }} alive deaf mute frozen
