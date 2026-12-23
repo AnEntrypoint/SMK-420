@@ -107,3 +107,13 @@ store.h|store_test.c|writer_byte(w, s->sung[d]); writer_byte(w, s->sung_note[d])
 linked.h|link_test.c|            beat_top_at(&i->beat, i->out.start_at);|
 linked.h|link_test.c|        i->far.beats = 0;|
 beat.h|link_test.c|> bpm * 21u / 4000u) b->lates = b->late_at = 0;|> bpm * 2100u) b->lates = b->late_at = 0;
+link.h|link_test.c|{ *owed \|= bit; l->owes = 1;|{ l->owes = 1;
+link.h|link_test.c|(l->packet[at % LINK_QUEUE] & 0x007F0F00u) \| 0x8008u|l->packet[at % LINK_QUEUE]
+link.h|link_test.c|l->owed[channel][n] \|= l->down[channel][n];|(void)0;
+linked.h|link_test.c|if (!down && link_down(l, MC, MC_REC))|if (0)
+loops.h|instrument_test.c|now - p->origin - l->note[i].at : 1u|now - p->origin - l->note[i].at : 0u
+instrument.h|instrument_test.c|i->loops.back[n].loop = loop_unheld(i->loops.back[n].loop);|(void)0;
+instrument.h|store_test.c|        if (!loop_full(p)) continue;\n        p->state|        p->state
+store.h|store_test.c|kept = loop_unheld(l->loop[pad])|kept = l->loop[pad]
+store.h|store_test.c|if (i->half_double) speed_all(i, 0);|
+store.h|store_test.c|p->copied < SHORTEST|p->copied < p->content

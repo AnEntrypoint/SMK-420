@@ -18,7 +18,8 @@ typedef struct {
     uint32_t origin;
     uint16_t content, copied, room, note_length;
     uint8_t state, chain, quantise, swing;
-    int8_t speed, transpose;
+    int8_t speed, transpose, held;
+    uint32_t before;
 } loop_t;
 typedef struct { loop_t loop; uint16_t step; uint8_t pad, thrown; } back_t;
 typedef struct { uint32_t off; uint8_t part, note, pad; } sounding_t;
@@ -68,6 +69,14 @@ static uint32_t loop_position(const loop_t *p, uint32_t now)
     return p->speed >= 0 ? since << p->speed : since >> -p->speed;
 }
 static uint32_t loop_ticks(const loop_t *p, uint32_t inside) { return p->speed >= 0 ? inside >> p->speed : inside << -p->speed; }
+static loop_t loop_unheld(loop_t p)
+{
+    if (!p.held) return p;
+    p.speed = (int8_t)(p.speed - p.held);
+    p.origin = p.before;
+    p.held = 0;
+    return p;
+}
 static int loop_sounds(const loop_t *p) { return p->state == LOOP_PLAYING; }
 static int loop_full(const loop_t *p) { return p->state == LOOP_PLAYING || p->state == LOOP_MUTED; }
 
@@ -200,7 +209,7 @@ static void loops_throw(loops_t *l, uint32_t now)
         p->content = p->copied = (uint16_t)length;
         p->state = LOOP_PLAYING;
         for (uint32_t i = l->chain[p->chain].head; i != NO_NOTE; i = l->note[i].next)
-            if (l->note[i].length == OPEN) l->note[i].length = (uint16_t)(now - p->origin - l->note[i].at);
+            if (l->note[i].length == OPEN) l->note[i].length = (uint16_t)(now - p->origin - l->note[i].at ? now - p->origin - l->note[i].at : 1u);
         l->step++;
         back_keep(l, pad, 1);
     }
@@ -320,7 +329,7 @@ static int loops_note(loops_t *l, uint32_t part, uint32_t note, uint32_t velocit
 
 static void loops_erase(loops_t *l, uint32_t pad, uint32_t now)
 {
-    if (!loop_full(&l->loop[pad]) || l->take == pad) return;
+    if (!loop_full(&l->loop[pad]) || l->loop[pad].chain == NO_CHAIN || l->take == pad) return;
     l->step++;
     back_keep(l, pad, 0);
     loop_empty(l, pad, now);

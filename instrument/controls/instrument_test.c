@@ -111,6 +111,34 @@ static void first_things(void)
     EXPECT("and back, the KO on the bar", !in.loops.stopped && starts == 2);
 }
 
+static void long_evenings(void)
+{
+    fresh();
+    in.recents = in.agains = 65531;
+    for (uint32_t n = 0; n < RECENT_COUNT; n++) in.recent[n].tick = 1u << 30;
+    for (uint32_t n = 0; n < 8; n++) key(20 + n, 60);
+    EXPECT("counted on", in.recents == 65539u);
+    just_played(&in, 6);
+    EXPECT("all eight are kept after 65,536 notes", loop_full(&in.loops.loop[6]) && in.loops.chain[in.loops.loop[6].chain].count == 8);
+    fresh();
+    beat_loop(0);
+    press(GLOBE);
+    wait(400);
+    instrument_key(&in, LOW_F, 100);
+    wait(300);
+    EXPECT("fast while held", in.loops.loop[0].speed == 1);
+    loops_erase(&in.loops, 0, instrument_tick(&in));
+    instrument_key(&in, LOW_F, 0);
+    let(GLOBE);
+    (void)loops_undo(&in.loops, NO_PAD, instrument_tick(&in));
+    EXPECT("a loop erased under the held key comes back at its own speed", state(0) == LOOP_PLAYING && in.loops.loop[0].speed == 0);
+    uint32_t now = instrument_tick(&in);
+    EXPECT("a take", loops_record(&in.loops, 7, now, 1) && loops_note(&in.loops, 0, 40, 100, now));
+    loops_throw(&in.loops, now);
+    const loop_t *thrown = &in.loops.back[in.loops.backs - 1u].loop;
+    EXPECT("a note thrown at its own tick has a length", in.loops.note[in.loops.chain[thrown->chain].head].length == 1);
+}
+
 static void knobs(void)
 {
     fresh();
@@ -652,6 +680,7 @@ int main(int count, char **words)
     uint32_t minutes = count > 1 ? (uint32_t)atoi(words[1]) : 4u;
     first_things();
     knobs();
+    long_evenings();
     holds();
     to_the_top();
     keys_and_holds_end();

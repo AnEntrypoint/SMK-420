@@ -27,8 +27,9 @@ def caught(line):
     return "caught" if code else "NOT CAUGHT", source, old
 
 
+missed = 0
 with concurrent.futures.ThreadPoolExecutor(2) as pool:
-    results = list(pool.map(caught, (here / "breaks.txt").read_text().splitlines()))
-for verdict, source, old in results:
-    print(verdict, source, repr(old[:70]))
-sys.exit(any(not verdict.startswith("caught") for verdict, _, _ in results))
+    for verdict, source, old in pool.map(caught, (here / "breaks.txt").read_text().splitlines()):
+        print(verdict, source, repr(old[:70]), flush=True)
+        missed += not verdict.startswith("caught")
+sys.exit(missed > 0)

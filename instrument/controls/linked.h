@@ -370,6 +370,7 @@ static int mc_transport(instrument_t *i, uint32_t button, int down)
     uint32_t hold = controls_hold(&i->controls);
     if (!mc_there(i)) return 0;
     if (button == REC) {
+        if (!down && link_down(l, MC, MC_REC)) { link_note(l, MC, MC_REC, 0); return 1; }
         if (hold == SEQ || i->loops.take != NO_PAD) return 0;
         link_note(l, MC, MC_REC, down ? 127 : 0);
         return 1;

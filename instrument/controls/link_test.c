@@ -773,6 +773,56 @@ static void crowded(void)
     EXPECT("and no note stays down", !still_down());
 }
 
+static void nothing_hangs(void)
+{
+    static const uint8_t CHORD[4] = {12, 16, 19, 23};
+    fresh(1);
+    tap(BT);
+    for (uint32_t n = 0; n < 4; n++) instrument_key(&in, CHORD[n], 100);
+    wait(50);
+    EXPECT("four are down", still_down() == 4);
+    holds_back = 1;
+    for (uint32_t n = 0; n < 76; n++) { instrument_key(&in, 24 + n % 10u, 100); wait(32); instrument_key(&in, 24 + n % 10u, 0); wait(32); }
+    for (uint32_t n = 0; n < 4; n++) instrument_key(&in, CHORD[n], 0);
+    wait(100);
+    holds_back = 0;
+    wait(200);
+    EXPECT("a chord let go at a port that stood still ends", !still_down());
+    holds_back = 1;
+    for (uint32_t n = 0; n < 4; n++) instrument_key(&in, CHORD[n], 100);
+    wait(20);
+    told(FAR_BYE, "");
+    talks = 2;
+    wait(50);
+    clear();
+    holds_back = 0;
+    wait(200);
+    EXPECT("nothing is struck after BYE", !still_down() && !count_of(9, MC_KEYS_CHANNEL, 255));
+    for (uint32_t n = 0; n < 4; n++) instrument_key(&in, CHORD[n], 0);
+    fresh(1);
+    tap(BT);
+    instrument_pad(&in, 5, 100);
+    wait(50);
+    EXPECT("a pad is down", still_down() == 1);
+    talks = 2;
+    wait(FAR_SILENCE_MS + 200);
+    EXPECT("silence ends the link and lets the pad go", !in.far.there && !still_down());
+    instrument_pad(&in, 5, 0);
+    talks = 3;
+    wait(1500);
+    EXPECT("back again, nothing down", in.far.there && !still_down());
+    tap(BT);
+    wait(DEAD_MS + 100);
+    if (!in.controls.side) tap(BT);
+    press(REC);
+    EXPECT("REC is down there", still_down() == 1);
+    press(SEQ);
+    let(REC);
+    wait(50);
+    EXPECT("REC let go under SEQ is let go there", !still_down());
+    let(SEQ);
+}
+
 static void hostile(uint32_t seed)
 {
     srand(seed);
@@ -821,6 +871,7 @@ int main(void)
     their_moves();
     sustains();
     crowded();
+    nothing_hangs();
     for (uint32_t seed = 1; seed <= 12u && bad < 20u; seed++) hostile(seed * 7919u);
     printf("link: %u checks, %u wrong\n", checks, bad);
     return bad != 0;

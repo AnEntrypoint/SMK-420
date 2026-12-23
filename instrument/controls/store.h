@@ -106,7 +106,7 @@ static void put_loops(writer_t *w, const loops_t *l)
 {
     writer_byte(w, l->any_beat);
     for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) {
-        const loop_t *p = &l->loop[pad];
+        const loop_t kept = loop_unheld(l->loop[pad]), *p = &kept;
         if (!loop_full(p) || p->chain == NO_CHAIN) continue;
         uint32_t period = loop_ticks(p, loop_period(p)), ahead = (p->origin - l->top) % period, at = 0;
         if ((int32_t)(p->origin - l->top) < 0) ahead = (period - (l->top - p->origin) % period) % period;
@@ -382,7 +382,7 @@ static int bring_builds(instrument_t *i)
             b->notes = (uint16_t)take_number(r);
             b->tail = NO_NOTE;
             b->at = 0;
-            if (p->content < SHORTEST || p->content > LONGEST || p->copied < p->content || p->copied > LONGEST || p->room > LONGEST || p->speed < -2 || p->speed > 2 || p->transpose < -24 || p->transpose > 24 || b->notes > NOTE_COUNT || r->over) return -1;
+            if (p->content < SHORTEST || p->content > LONGEST || p->copied < SHORTEST || p->copied > LONGEST || p->swing > 120u || p->room > LONGEST || p->speed < -2 || p->speed > 2 || p->transpose < -24 || p->transpose > 24 || b->notes > NOTE_COUNT || r->over) return -1;
             uint32_t chain = chain_new(l);
             if (chain == NO_CHAIN) return -1;
             p->chain = (uint8_t)chain;
@@ -453,6 +453,7 @@ static void bring_loops_in(instrument_t *i)
     loops_t *l = &i->loops;
     uint32_t now = instrument_tick(i);
     int silent = !plays(i);
+    if (i->half_double) speed_all(i, 0);
     loops_overdub_end(l, now);
     loops_throw(l, now);
     l->step++;

@@ -663,6 +663,47 @@ static void lines_are_sound(void)
     EXPECT("the count of pieces", used == l->used);
 }
 
+static int loops_have_notes(void) { for (uint32_t n = 0; n < LOOP_COUNT; n++) if (loop_full(&in.loops.loop[n]) && in.loops.loop[n].chain >= CHAIN_COUNT) return 0; return 1; }
+
+static void hands_on_loops(void)
+{
+    memset(chip, 0xFF, sizeof chip);
+    power_on();
+    two_loops();
+    in.loops.loop[1].copied = (uint16_t)(in.loops.loop[1].content / 2u);
+    in.loops.loop[0].swing = 120;
+    uint32_t whole = loops_sum(&in.loops);
+    stored_what = 0;
+    stored_place = 1;
+    press(GLOBE);
+    wait(400);
+    instrument_key(&in, LOW_F, 100);
+    wait(700);
+    EXPECT("twice as fast while it is held", in.loops.loop[0].speed == 1 && in.loops.loop[1].speed == 1);
+    EXPECT("stored with the key held", stores_set());
+    bring_asks(&in, 1);
+    for (uint32_t n = 0; n < 4000 && in.bring.state != BRING_NONE; n++) turn();
+    wait(50);
+    EXPECT("the stored set has its own speed", in.loops.loop[0].speed == 0 && in.loops.loop[1].speed == 0);
+    instrument_key(&in, LOW_F, 0);
+    let(GLOBE);
+    wait(50);
+    EXPECT("and keeps it when the key comes up", in.loops.loop[0].speed == 0 && in.loops.loop[1].speed == 0);
+    EXPECT("a loop with half of itself comes back, and all the rest", loops_sum(&in.loops) == whole);
+    tap_pad(5);
+    key(22, 300);
+    tap_pad(5);
+    wait(100);
+    EXPECT("a sixth loop", loop_full(&in.loops.loop[5]));
+    instrument_pad(&in, 5, 100);
+    wait(100);
+    bring_asks(&in, 1);
+    wait(1200);
+    instrument_pad(&in, 5, 0);
+    EXPECT("the load took it from under the finger", !loop_full(&in.loops.loop[5]) && loops_have_notes());
+    for (uint32_t n = 0; n < 6; n++) { tap(BACK); wait(300); EXPECT("undo finds only loops with notes", loops_have_notes()); }
+}
+
 #define STORED_FORM 0x7714DD2Du
 static void hands_while_it_comes(void)
 {
@@ -726,6 +767,7 @@ static void hands_while_it_comes(void)
 int main(void)
 {
     hands_while_it_comes();
+    hands_on_loops();
     page();
     comes_back();
     hands_and_guests();

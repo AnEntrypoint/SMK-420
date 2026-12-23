@@ -57,10 +57,10 @@ typedef struct {
     key_t37 key[KEY_COUNT];
     fader_t fader[CONTROL_FADERS];
     uint32_t revision, turns, turned, ms, pad_ms[PAD_COUNT], choice_ms[LOW_KEYS], button_ms[BUTTON_COUNT], struck_ms, notice_ms, taps_ms[4], drop_at, top_at, cut_since, again_at, again_length;
-    uint32_t slowed_origin[LOOP_COUNT], keys_step;
+    uint32_t keys_step, recents, agains, phrase_from;
     int32_t loop_value[CONTROL_KNOBS];
     int32_t bend, wheel;
-    uint16_t pads, pads_took, choices, waiting_pads, out_mask, slowed, moments_done, recents, agains, phrase_from;
+    uint16_t pads, pads_took, choices, waiting_pads, out_mask, moments_done;
     struct { uint32_t at_ms; uint8_t button; } tapped_once;
     struct { uint32_t at_ms; int16_t edges; int8_t heading; uint8_t knob, job; } clicks;
     uint8_t caught_at[J_COUNT], caught_job[CAUGHT_MOST], caught, picked, picked_drum, picked_loop, last_struck_part;
@@ -141,7 +141,7 @@ static void recent_keep(instrument_t *i, uint32_t tick, uint32_t part, uint32_t 
 {
     if (velocity) { i->recent[i->recents++ % RECENT_COUNT] = (recent_t){tick, 0, (uint8_t)part, (uint8_t)note, (uint8_t)velocity}; return; }
     for (uint32_t n = 1; n <= RECENT_COUNT && n <= i->recents; n++) {
-        recent_t *r = &i->recent[(uint16_t)(i->recents - n) % RECENT_COUNT];
+        recent_t *r = &i->recent[(i->recents - n) % RECENT_COUNT];
         if (r->part != part || r->note != note || r->length) continue;
         r->length = tick - r->tick ? tick - r->tick : 1u;
         return;
@@ -430,9 +430,9 @@ static void phrase_closes(instrument_t *i)
     uint32_t sound = i->takes_phrase - 1u, now = instrument_tick(i), first = 0;
     if (!i->takes_phrase) return;
     i->takes_phrase = 0;
-    uint32_t count = (uint16_t)(i->recents - i->phrase_from);
+    uint32_t count = i->recents - i->phrase_from;
     for (uint32_t n = count < RECENT_COUNT ? count : RECENT_COUNT; n; n--) {
-        const recent_t *r = &i->recent[(uint16_t)(i->recents - n) % RECENT_COUNT];
+        const recent_t *r = &i->recent[(i->recents - n) % RECENT_COUNT];
         if (r->part != sound) continue;
         if (!i->phrase.count) first = r->tick;
         (void)phrase_add(&i->phrase, r->tick - first, r->length ? r->length : now - r->tick, r->note, r->velocity);
@@ -571,7 +571,7 @@ static void just_played(instrument_t *i, uint32_t pad)
     for (uint32_t back = 0; back < 4u; back++) {
         uint32_t found = 0;
         for (uint32_t n = 1; n <= RECENT_COUNT && n <= i->recents; n++) {
-            uint32_t since = i->recent[(uint16_t)(i->recents - n) % RECENT_COUNT].tick - (bar - back * BAR_TICKS);
+            uint32_t since = i->recent[(i->recents - n) % RECENT_COUNT].tick - (bar - back * BAR_TICKS);
             found |= since < BAR_TICKS;
         }
         if (found) bars = back + 1u;
@@ -581,7 +581,7 @@ static void just_played(instrument_t *i, uint32_t pad)
     uint32_t length = bars > 2u ? 4u : bars, from = bar + BAR_TICKS - length * BAR_TICKS;
     if (!loops_record(l, pad, from, 0)) return;
     for (uint32_t n = i->recents < RECENT_COUNT ? i->recents : RECENT_COUNT; n; n--) {
-        const recent_t *r = &i->recent[(uint16_t)(i->recents - n) % RECENT_COUNT];
+        const recent_t *r = &i->recent[(i->recents - n) % RECENT_COUNT];
         uint32_t at = r->tick - from;
         if (at < length * BAR_TICKS) (void)chain_add(l, l->loop[pad].chain, (note_t){(uint16_t)at, (uint16_t)(r->length ? r->length : TICKS_A_STEP), 0, r->note, r->velocity, r->part, 0});
     }
@@ -671,18 +671,18 @@ static void speed_all(instrument_t *i, int32_t by)
         if (!loop_full(p) || (by && ((int32_t)(p->origin - now) > 0 || p->speed + by > 3 || p->speed + by < -3))) continue;
         if (by) {
             uint32_t at = loop_position(p, now);
-            i->slowed_origin[pad] = p->origin;
+            p->before = p->origin;
+            p->held = (int8_t)by;
             p->speed = (int8_t)(p->speed + by);
             p->origin = now - loop_ticks(p, at);
-            i->slowed |= (uint16_t)(1u << pad);
-        } else if (i->slowed >> pad & 1u) {
-            p->speed = (int8_t)(p->speed - i->half_double + 2);
-            p->origin = i->slowed_origin[pad];
+        } else {
+            *p = loop_unheld(*p);
+            i->loops.coming[pad] = loop_unheld(i->loops.coming[pad]);
         }
         i->loops.cursor[pad].ready = 0;
         loop_quiet(&i->loops, pad, now);
     }
-    if (!by) i->slowed = 0;
+    for (uint32_t n = 0; !by && n < i->loops.backs; n++) i->loops.back[n].loop = loop_unheld(i->loops.back[n].loop);
     i->half_double = (uint8_t)(by ? by + 2 : 0);
 }
 
@@ -719,7 +719,7 @@ static void again_begins(instrument_t *i, uint32_t length)
     uint32_t now = instrument_tick(i);
     if (!i->agains) return;
     if (!i->again_on || !i->again_length) {
-        uint32_t last = i->again[(uint16_t)(i->agains - 1u) % AGAIN_COUNT].tick;
+        uint32_t last = i->again[(i->agains - 1u) % AGAIN_COUNT].tick;
         i->again_at = now - last > BAR_TICKS ? now : last;
     }
     i->again_length = length;
@@ -731,7 +731,7 @@ static void again_run(instrument_t *i, uint32_t from, uint32_t to)
 {
     if (!i->again_on) return;
     for (uint32_t n = AGAIN_COUNT < i->agains ? AGAIN_COUNT : i->agains; n; n--) {
-        recent_t r = i->again[(uint16_t)(i->agains - n) % AGAIN_COUNT];
+        recent_t r = i->again[(i->agains - n) % AGAIN_COUNT];
         uint32_t inside = r.tick - i->again_at;
         if (inside >= i->again_length) continue;
         uint32_t since = from - i->again_at, turn = since / i->again_length, at = i->again_at + turn * i->again_length + inside;
@@ -1247,6 +1247,7 @@ static void pads_held(instrument_t *i)
         if (i->ms - i->pad_ms[pad] < ERASE_MS) continue;
         i->pads_took |= (uint16_t)(1u << pad);
         loop_t *p = &i->loops.loop[pad];
+        if (!loop_full(p)) continue;
         p->state = p->state == LOOP_PLAYING ? LOOP_MUTED : LOOP_PLAYING;
         loops_erase(&i->loops, pad, now);
         i->picked = (uint8_t)pad;
