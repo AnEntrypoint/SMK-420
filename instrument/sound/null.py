@@ -16,6 +16,12 @@ def bands(x):
     return np.array([power[(hertz >= low) & (hertz < high)].sum() for low, high in zip(EDGES, EDGES[1:])])
 
 
+def alike(x):
+    hits = x.sum(1).reshape(64, -1)[:, :4096]
+    hits = hits / np.sqrt((hits ** 2).sum(1, keepdims=True) + 1e-30)
+    return (hits[1:] * hits[:-1]).sum(1).max()
+
+
 def main(before, after):
     wrong = []
     for path in sorted(pathlib.Path(before).glob('*.f32')):
@@ -26,6 +32,8 @@ def main(before, after):
             wrong.append(path.stem)
             continue
         whole = (a ** 2).sum() + 1e-30
+        chance = path.stem.startswith('hits-')
+        same = (alike(a), alike(b)) if chance else (0.0, 0.0)
         late = min(range(9), key=lambda late: ((b[late:] - a[:len(a) - late]) ** 2).sum())
         a = np.pad(a, ((late, 0), (0, 0)))[:len(b)]
         mixed = path.stem.startswith('all-')
@@ -37,12 +45,13 @@ def main(before, after):
         far = np.flatnonzero(np.abs(a - b).max(1) > 1e-3)
         print(f'null {path.stem:22} left {left:6.1f} dB, late {late}, level {loud:+5.2f}, bands ' + ' '.join(f'{x:+.1f}' for x in change)
               + f', first {far[0] if len(far) else -1}, peak {np.abs(b).max():.2f}, mean {b.mean():+.5f}')
-        chance = path.stem.startswith('hits-')
         names = [f'{low} Hz {x:+.2f}' for low, x, power in zip(EDGES, change, p) if abs(x) > (1 if power > p.max() * (1e-2 if chance else 1e-4) else 99 if chance else 2)]
         if abs(loud) > 0.3:
             names.append(f'level {loud:+.2f}')
         if left > -15 and not mixed and not chance:
             names.append(f'left {left:.1f}')
+        if same[1] > 0.95 >= same[0]:
+            names.append(f'neighbouring hits alike {same[1]:.3f}, before {same[0]:.3f}')
         if names:
             print(f'null {path.stem:22} OVER ' + ', '.join(names))
             wrong.append(path.stem)

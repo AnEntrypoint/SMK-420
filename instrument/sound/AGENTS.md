@@ -63,12 +63,12 @@ float add or multiply 2, float to whole and back 2, divide 10 for whole numbers 
 - Voices and drums add into a middle and a side. A track whose side is silent goes through drive and filter once.
 - Reverb and delay run at half the rate, one line after the other for the whole block.
 - What is silent is skipped: a drum that has died away, the reverb and the tape after their contents are gone, a send at zero.
-- Never assign a whole large struct on the stack (`*r = (snd_rig_t){0}`): the start runs on a small stack. Clear in place.
+- Never assign a whole large struct on the stack (`*r = (snd_rig_t){0}`): the start runs on a small stack. Clear in place. The rig has room for about 500 bytes more before the firmware no longer links (2026-12-23).
 
 A change for speed is compared with the reference, commit a878ae6: `null.c` plays every sound, every drum and full mixes with both versions, `null.py`
 prints what is left of the difference, after allowing for the 7 frames, and fails when a sound is not a number, keeps more than -15 dB, or moves by 0.3 dB in level or 1 dB in
 a band (2 dB in bands 40 dB and more below the loudest). A drum with noise or a click differs from hit to hit, so it is judged by the mean of 64 hits after its loop is ready:
-0.3 dB in level, 1 dB in every band within 20 dB of the strongest. The live noise before that is not judged. When a test fails, the sound is mended, never the limit; what cannot be mended is for the owner's ear. In full mixes only level and bands count, since the parts are late against the drums.
+0.3 dB in level, 1 dB in every band within 20 dB of the strongest. No two neighbouring hits may be more alike than 0.95 (correlation), unless they are in the reference too; commit c39f9f1 fails this for every closed hat. The live noise before that is not judged. When a test fails, the sound is mended, never the limit; what cannot be mended is for the owner's ear. In full mixes only level and bands count, since the parts are late against the drums.
 
 `chip` prints four worst blocks: with 4 drums (the control map asks for three at once), with all 12 and filter and phaser on every track, just after another sound was chosen, and in the heaviest set while kit and sounds change. For a closer look, give it five more
 numbers: style, busy, drums, part, and the least time of the blocks that go into the profile.
