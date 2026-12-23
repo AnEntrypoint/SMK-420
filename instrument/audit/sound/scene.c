@@ -8,7 +8,7 @@ static snd_rig_t rig;
 static uint8_t tape[TAPE];
 static int16_t room[SND_REVERB_WORDS];
 float heard[HEARD][SND_BLOCK];
-static uint32_t block, chance;
+static uint32_t block, chance, apart;
 
 #ifndef HOST
 void *memset(void *to, int value, unsigned long bytes) { uint8_t *at = to; while (bytes--) *at++ = (uint8_t)value; return to; }
@@ -17,8 +17,16 @@ void *memcpy(void *to, const void *from, unsigned long bytes) { uint8_t *at = to
 
 static uint32_t dice(void) { chance ^= chance << 13; chance ^= chance >> 17; chance ^= chance << 5; return chance; }
 
-void scene_start(uint32_t style)
+#ifdef ONE_PAGE
+static const snd_pair_t *bus_of(uint32_t t) { return &rig.bus[t]; }
+#else
+static const snd_pair_t *bus_of(uint32_t t) { return &snd_rig_front(&rig)->bus[t]; }
+#endif
+
+void scene_start(uint32_t given)
 {
+    uint32_t style = given & 7u;
+    apart = given >> 3;
     snd_rig_start(&rig, tape, TAPE, room);
     for (uint32_t k = 0; k < SND_KINDS; k++) snd_rig_sound(&rig, k, style);
     snd_rig_kit(&rig, style);
@@ -41,11 +49,13 @@ void scene_block(void)
         snd_rig_set(&rig, track, control, (int32_t)value);
     }
     block++;
+    if (apart) snd_rig_effects(&rig, SND_BLOCK);
     for (uint32_t t = 0; t < SND_TRACKS; t++) {
         snd_rig_track(&rig, t, SND_BLOCK);
-        for (uint32_t i = 0; i < SND_BLOCK; i++) { const snd_pair_t *bus = &snd_rig_front(&rig)->bus[t]; heard[2 * t][i] = bus->left[i]; heard[2 * t + 1][i] = bus->right[i]; }
+        for (uint32_t i = 0; i < SND_BLOCK; i++) { const snd_pair_t *bus = bus_of(t); heard[2 * t][i] = bus->left[i]; heard[2 * t + 1][i] = bus->right[i]; }
     }
-    snd_rig_mix(&rig, heard[2 * SND_TRACKS], heard[2 * SND_TRACKS + 1], SND_BLOCK);
+    if (apart) snd_rig_mix_apart(&rig, heard[2 * SND_TRACKS], heard[2 * SND_TRACKS + 1], SND_BLOCK);
+    else snd_rig_mix(&rig, heard[2 * SND_TRACKS], heard[2 * SND_TRACKS + 1], SND_BLOCK);
 }
 
 #ifdef HOST

@@ -1,7 +1,7 @@
 numbers|sound/drive.h|if (d->power_out > 1e-7f && d->power_in > 1e-8f) d->held|d->held
 numbers|sound/drive.h|0.6f + 0.28f * snd_sat|0.6f + 0.48f * snd_sat
 tiny|sound/fast.h|return x < 1e-15f && x > -1e-15f ? 0.0f : x;|return x;
-offset|sound/rig.h|wet_side[i] = left[i] = right[i] = 0.0f;|wet_side[i] = 0.0f; left[i] = right[i] = 0.02f;
+offset|sound/rig.h|left[i] += r->repeats.left[i] + r->back.left[i] * gain;|left[i] += r->repeats.left[i] + r->back.left[i] * gain + 0.02f;
 folded|sound/voice.h|        mid[i - 1u] -= gain * before;|
 folded|sound/voice.h|drop * snd_corner(here, step, over) : snd_corner|0.0f : snd_corner
 tuned|sound/fast.h|return 440.0f * snd_pow2|return 440.5f * snd_pow2
@@ -10,3 +10,6 @@ whole|sound/drive.h|0.6f + 0.28f * snd_sat|0.6f + 0.48f * snd_sat
 whole|sound/reverb.h|    r->tail = 3.0f;|    r->tail = 3.0f; memory[600] = 9000;
 paces|controls/beat.h|return beat_now(b);\n}|if (!(beat_now(b) & 4095u)) b->at += 64ull << 32; return beat_now(b);\n}
 paces|controls/instrument.h|(256u * TICKS_A_BEAT)) *|(250u * TICKS_A_BEAT)) *
+healing|sound/voice.h|float voices = snd_clamp(p->heard[SND_WIDTH], 1.0f, (float)SND_OSCILLATORS), most|float voices = p->heard[SND_WIDTH], most
+apart|sound/rig.h|snd_rig_effects_of(r, &r->page[~r->front & 1u], n);|snd_rig_effects_of(r, &r->page[r->front & 1u], n);
+cores|sound/rig.h|wet[i] += 0.12f * (x + y);|wet[i] += 0.12f * (x + y); r->kick[i] = 0.0f;

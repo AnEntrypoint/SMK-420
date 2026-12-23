@@ -2,6 +2,7 @@
  * Copyright (C) 2026 lanmower */
 #include <fenv.h>
 #include <math.h>
+#include <pthread.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -55,7 +56,8 @@ static double jolt(const float *x, uint32_t from, uint32_t to)
     return most;
 }
 static void begin(void) { memset(rig_room, 0, sizeof rig_room); snd_rig_start(&rig, rig_tape, TAPE_BYTES, rig_room); at_frame = 0; }
-static void run(uint32_t blocks) { while (blocks-- && at_frame + SND_BLOCK <= MOST) { snd_rig_block(&rig, left + at_frame, right + at_frame, SND_BLOCK); at_frame += SND_BLOCK; } }
+static void as_played(float *l, float *r) { jobs_run((1u << JOBS) - 1u); snd_rig_mix_apart(&rig, l, r, SND_BLOCK); }
+static void run(uint32_t blocks) { while (blocks-- && at_frame + SND_BLOCK <= MOST) { as_played(left + at_frame, right + at_frame); at_frame += SND_BLOCK; } }
 static uint32_t dice(uint32_t *seed) { *seed ^= *seed << 13; *seed ^= *seed >> 17; *seed ^= *seed << 5; return *seed; }
 
 static void anything(uint32_t *seed)
@@ -87,7 +89,7 @@ static void numbers(void)
             float l[SND_BLOCK], r[SND_BLOCK];
             for (uint32_t k = dice(&seed) % 4u; k; k--) anything(&seed);
             feclearexcept(FE_ALL_EXCEPT);
-            snd_rig_block(&rig, l, r, SND_BLOCK);
+            as_played(l, r);
             int raised = fetestexcept(FE_INVALID | FE_DIVBYZERO | FE_OVERFLOW);
             most = fmax(most, fmax(peak(l, SND_BLOCK), peak(r, SND_BLOCK)));
             if (raised && bad++ < 3) printf("    round %u block %u raises%s%s%s\n", round, block, raised & FE_INVALID ? " invalid" : "", raised & FE_DIVBYZERO ? " division by zero" : "", raised & FE_OVERFLOW ? " overflow" : "");
@@ -96,6 +98,7 @@ static void numbers(void)
     SAY(!bad && most <= 0.881, "576000 blocks of anything: %u with a bad number, peak %.3f", bad, most);
 }
 
+enum { LOST = 77 };
 typedef struct { const char *name; uint32_t from, to; } place_t;
 static void healing(void)
 {
@@ -106,7 +109,9 @@ static void healing(void)
         {"drums", offsetof(snd_rig_t, drums), offsetof(snd_rig_t, drums) + sizeof rig.drums}, {"drive", offsetof(snd_rig_t, drive), offsetof(snd_rig_t, drive) + sizeof rig.drive},
         {"filters", offsetof(snd_rig_t, filter), offsetof(snd_rig_t, filter) + sizeof rig.filter}, {"sends", offsetof(snd_rig_t, to_reverb), offsetof(snd_rig_t, to_reverb) + sizeof rig.to_reverb},
         {"colour", offsetof(snd_rig_t, colour), offsetof(snd_rig_t, colour) + sizeof rig.colour}, {"delay", offsetof(snd_rig_t, delay), offsetof(snd_rig_t, delay) + sizeof rig.delay},
-        {"reverb", offsetof(snd_rig_t, reverb), offsetof(snd_rig_t, reverb) + sizeof rig.reverb}, {"limiter", offsetof(snd_rig_t, limiter), offsetof(snd_rig_t, limiter) + sizeof rig.limiter}};
+        {"reverb", offsetof(snd_rig_t, reverb), offsetof(snd_rig_t, reverb) + sizeof rig.reverb}, {"limiter", offsetof(snd_rig_t, limiter), offsetof(snd_rig_t, limiter) + sizeof rig.limiter},
+        {"buses", offsetof(snd_rig_t, page), offsetof(snd_rig_t, front)}, {"shared", offsetof(snd_rig_t, position), offsetof(snd_rig_t, seed)},
+        {"width", offsetof(snd_rig_t, part) + offsetof(snd_part_t, heard) + 4u * SND_WIDTH, offsetof(snd_rig_t, part) + offsetof(snd_part_t, heard) + 4u * SND_WIDTH + 4u}};
     uint32_t dead = 0, tried = 0, fell = 0;
     begin();
     for (uint32_t t = 0; t < SND_TRACKS; t++) { snd_rig_set(&rig, t, SND_TRACK_REVERB, 9000); snd_rig_set(&rig, t, SND_TRACK_DELAY, 9000); snd_rig_set(&rig, t, SND_TRACK_DRIVE, 5000); snd_rig_set(&rig, t, SND_FILTER, 11000); snd_rig_set(&rig, t, SND_TRACK_COLOUR, 4000); }
@@ -138,12 +143,12 @@ static void healing(void)
                 at_frame = 0;
                 run(300);
                 double heard = peak(left, at_frame);
-                _exit(!isfinite(heard) || heard < 0.01);
+                _exit(!isfinite(heard) || heard < 0.01 ? LOST : 0);
             }
             int how = 0;
             waitpid(one, &how, 0);
-            if (WIFSIGNALED(how)) wild++;
-            else if (WEXITSTATUS(how)) lost++;
+            if (WIFEXITED(how) && WEXITSTATUS(how) == LOST) lost++;
+            else if (how) wild++;
         }
         printf("    %-8s one bad word of %u: silent or broken for good %u, reads or writes far outside its memory %u\n", places[p].name, count, lost, wild);
         dead += lost;
@@ -167,7 +172,7 @@ static void tiny(void)
     for (uint32_t block = 0; block < 120000; block++) {
         float l[SND_BLOCK], r[SND_BLOCK];
         _mm_setcsr(_mm_getcsr() & ~0x3Fu);
-        snd_rig_block(&rig, l, r, SND_BLOCK);
+        as_played(l, r);
         if (_mm_getcsr() & 0x12u) { slow++; if (block >= 60000) late++; }
     }
     SAY(!late, "87 s after the last note: blocks that work on denormal numbers %u, of them in the last half %u", slow, late);
@@ -264,7 +269,7 @@ static snd_patch_t plain(void)
 
 static void clicks(void)
 {
-    static const char *const names[] = {"nothing", "a sixth note takes a voice", "the same note again", "a note of one block", "quietest to loudest", "another sound", "another tempo with echo", "freeze and let go", "all off", "a second source takes the note", "another kit under a tom", "crush on a held note let go"};
+    static const char *const names[] = {"nothing", "a sixth note takes a voice", "the same note again", "a note of one block", "quietest to loudest", "another sound", "another tempo with echo", "freeze and let go", "all off", "a second source takes the note", "another kit under a tom", "crush on a held note let go", "the filter opens out of the dark", "the filter closes to the dark and opens"};
     double still = 0;
     for (uint32_t event = 0; event < sizeof names / sizeof *names; event++) {
         double most = 0;
@@ -272,6 +277,7 @@ static void clicks(void)
             snd_patch_t p = plain();
             snd_part_t *part = &rig.part[SND_PAD];
             p.restart = shift & 1u;
+            if (event == 12) p.cutoff = 100.0f;
             begin();
             snd_part_sound(part, &p);
             for (uint32_t c = 0; c < SND_CONTROLS; c++) part->heard[c] = part->target[c];
@@ -292,6 +298,8 @@ static void clicks(void)
             if (event == 9) snd_part_on_from(part, 48, 40, SND_LOOPS);
             if (event == 10) snd_rig_kit(&rig, SND_TECHNO + 1u + shift % (SND_KITS - 1u));
             if (event == 11) snd_part_off(part, 48);
+            if (event == 12) { p.cutoff = 130.0f; snd_part_sound(part, &p); }
+            if (event == 13) { snd_rig_set(&rig, SND_PAD, SND_FILTER, 3000); run(150); snd_rig_set(&rig, SND_PAD, SND_FILTER, SND_MIDDLE); }
             run(200);
             most = fmax(most, jolt(left, from - 4, at_frame));
         }
@@ -362,7 +370,77 @@ static void paces(void)
     SAY(fabs(away) < 0.1, "after an hour at the chip's real rate the beat is %.2f s ahead, 124 plays as %.3f", away, beats / 60.0);
 }
 
-static const struct { const char *name; void (*test)(void); } TESTS[] = {{"numbers", numbers}, {"healing", healing}, {"tiny", tiny}, {"offset", offset}, {"folded", folded}, {"tuned", tuned}, {"clicks", clicks}, {"whole", whole}, {"paces", paces}};
+static void apart(void)
+{
+    enum { BLOCKS = 20000, HEARD = 1500 * SND_BLOCK };
+    static const uint8_t orders[5][JOBS] = {{0, 1, 2, 3, 4, 5}, {5, 4, 3, 2, 1, 0}, {5, 0, 1, 2, 3, 4}, {3, 4, 2, 5, 0, 1}, {1, 5, 0, 4, 3, 2}};
+    static uint32_t sums[BLOCKS];
+    uint32_t other = 0;
+    double most = 0;
+    for (uint32_t o = 0; o < 5; o++) {
+        uint32_t seed = 4711;
+        begin();
+        for (uint32_t block = 0; block < BLOCKS; block++) {
+            float heard[2][SND_BLOCK];
+            for (uint32_t k = dice(&seed) % 3u; k; k--) anything(&seed);
+            for (uint32_t k = 0; k < JOBS; k++) rig_job(orders[o][k]);
+            snd_rig_mix_apart(&rig, heard[0], heard[1], SND_BLOCK);
+            most = fmax(most, fmax(peak(heard[0], SND_BLOCK), peak(heard[1], SND_BLOCK)));
+            uint32_t sum = 2166136261u, words[2 * SND_BLOCK];
+            memcpy(words, heard, sizeof words);
+            for (uint32_t i = 0; i < 2 * SND_BLOCK; i++) sum = (sum ^ words[i]) * 16777619u;
+            if (!o) sums[block] = sum;
+            else other += sums[block] != sum;
+        }
+    }
+    SAY(!other && most <= 0.881, "tracks and effects in five orders give the same bits: %u of %u blocks differ, peak %.3f", other, 4 * BLOCKS, most);
+    static float kept[3][HEARD];
+    for (uint32_t way = 0; way < 3; way++) {
+        begin();
+        for (uint32_t t = 0; t < SND_TRACKS; t++) { snd_rig_set(&rig, t, SND_TRACK_REVERB, way ? 9000 : 0); snd_rig_set(&rig, t, SND_TRACK_DELAY, way ? 9000 : 0); }
+        snd_part_on(&rig.part[SND_PAD], 60, 70);
+        for (uint32_t at = 0; at < HEARD; at += SND_BLOCK) {
+            float r[SND_BLOCK];
+            if (way == 1) snd_rig_block(&rig, kept[way] + at, r, SND_BLOCK);
+            else as_played(kept[way] + at, r);
+        }
+    }
+    double wet = 0, late = 0, level = 0;
+    for (uint32_t i = HEARD / 3; i < HEARD; i++) {
+        double now = (double)kept[2][i] - (double)kept[0][i], before = (double)kept[1][i - SND_BLOCK] - (double)kept[0][i - SND_BLOCK], same = (double)kept[1][i] - (double)kept[0][i];
+        wet += before * before;
+        late += (now - before) * (now - before);
+        level += (now - same) * (now - same);
+    }
+    double off = 10 * log10((late + 1e-20) / (wet + 1e-20)), plain = 10 * log10((level + 1e-20) / (wet + 1e-20));
+    SAY(wet > 1e-3 && off < -60 && plain > off + 20, "echo and reverb as a job of their own come one block, %.2f ms, later and are otherwise the same: %.1f dB, without the shift %.1f dB", 1000.0 * SND_BLOCK / REAL_RATE, off, plain);
+}
+
+static uint32_t races;
+__attribute__((no_sanitize_thread, used)) void __tsan_on_report(void *report) { (void)report; races++; }
+static void *second_core(void *jobs) { jobs_run((uint32_t)(uintptr_t)jobs); return 0; }
+static void cores(void)
+{
+    uint32_t seed = 31, blocks = 0;
+    int watched = 0;
+#ifdef __SANITIZE_THREAD__
+    watched = 1;
+#endif
+    begin();
+    for (uint32_t t = 0; t < SND_TRACKS; t++) { snd_rig_set(&rig, t, SND_TRACK_REVERB, 9000); snd_rig_set(&rig, t, SND_TRACK_DELAY, 9000); }
+    for (uint32_t round = 0; round < 40; round++) for (uint32_t split = 0; split < 1u << JOBS; split++, blocks++) {
+        float l[SND_BLOCK], r[SND_BLOCK];
+        pthread_t far;
+        for (uint32_t k = dice(&seed) % 4u; k; k--) anything(&seed);
+        if (pthread_create(&far, 0, second_core, (void *)(uintptr_t)split)) { watched = 0; break; }
+        jobs_run(~split & ((1u << JOBS) - 1u));
+        pthread_join(far, 0);
+        snd_rig_mix_apart(&rig, l, r, SND_BLOCK);
+    }
+    SAY(watched && !races, "every share of the jobs between two cores, %u blocks: %u places used by both at once%s", blocks, races, watched ? "" : ", nobody watched");
+}
+
+static const struct { const char *name; void (*test)(void); } TESTS[] = {{"apart", apart}, {"cores", cores}, {"numbers", numbers}, {"healing", healing}, {"tiny", tiny}, {"offset", offset}, {"folded", folded}, {"tuned", tuned}, {"clicks", clicks}, {"whole", whole}, {"paces", paces}};
 
 int main(int count, char **given)
 {

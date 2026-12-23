@@ -1,4 +1,5 @@
 import concurrent.futures
+import os
 import pathlib
 import shutil
 import subprocess
@@ -7,6 +8,9 @@ import tempfile
 
 root = pathlib.Path(__file__).resolve().parents[3]
 FLAGS = ['-std=gnu11', '-O2', '-w', '-ffp-contract=off']
+WATCH = {'healing': ['-g', '-fsanitize=address,bounds', '-fno-sanitize-recover=all'], 'cores': ['-g', '-fsanitize=thread']}
+ENV = {**os.environ, 'ASAN_OPTIONS': 'abort_on_error=1', 'UBSAN_OPTIONS': 'abort_on_error=1'}
+STILL = ['setarch', os.uname().machine, '-R']
 
 
 def fails(test, source=None, old=None, new=None):
@@ -23,8 +27,8 @@ def fails(test, source=None, old=None, new=None):
                 return None
             path.write_text(text.replace(old, new))
         binary = top / 'run'
-        subprocess.run(['gcc', *FLAGS, '-I', top / 'firmware/src', '-I', top / 'instrument/controls', '-o', binary, top / 'instrument/audit/sound/quality.c', '-lm'], check=True)
-        out = subprocess.run([binary, test], capture_output=True, text=True, timeout=900).stdout.splitlines()
+        subprocess.run(['gcc', *FLAGS, *WATCH.get(test, []), '-I', top / 'firmware/src', '-I', top / 'instrument/controls', '-o', binary, top / 'instrument/audit/sound/quality.c', '-lm', '-pthread'], check=True)
+        out = subprocess.run([*(STILL if test == 'cores' else []), binary, test], capture_output=True, text=True, timeout=900, env=ENV).stdout.splitlines()
         return {i for i, line in enumerate(l for l in out if l.startswith(('  ok', '  FAIL'))) if line.startswith('  FAIL')}
 
 
