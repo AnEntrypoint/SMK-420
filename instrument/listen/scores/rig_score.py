@@ -102,8 +102,9 @@ def techno():
     parts = song['parts']
     s = Score('techno', song['bpm'], 'TECHNO')
     s.shared(duck=11500, duck_length=8192, rumble=8500, tail=8500, tone=7000, time=TIME['3/16'], feedback=7600, warble=3000, spread=11000)
-    s.set(BASS, level=11000, drive=5000)
-    s.set(LEAD, level=9800, delay=7000, reverb=4000, drive=4500, resonance=11000)
+    s.set(DRUMS, level=10800)
+    s.set(BASS, level=14500, drive=5000)
+    s.set(LEAD, level=14800, delay=7000, reverb=4000, drive=4500, resonance=11000)
     s.set(STAB, level=11800, delay=9500, reverb=7500)
     s.set(PAD, level=9000, reverb=8000)
     s.notes(BASS, parts['bass'])
@@ -122,8 +123,9 @@ def psytrance():
     parts = song['parts']
     s = Score('psytrance', song['bpm'], 'PSYTRANCE')
     s.shared(duck=2500, duck_length=4000, rumble=0, tail=8000, tone=9500, time=TIME['3/16'], feedback=8000, warble=1500, spread=13000)
-    s.set(BASS, level=12200, drive=4200)
-    s.set(LEAD, level=9600, delay=8200, reverb=4500, drive=3500)
+    s.set(DRUMS, level=10800)
+    s.set(BASS, level=14000, drive=4200)
+    s.set(LEAD, level=11500, delay=8200, reverb=4500, drive=3500)
     s.set(PAD, level=9800, reverb=8500)
     s.notes(BASS, parts['bass'])
     zaps = parts['zap']
@@ -145,8 +147,9 @@ def dub_techno():
     parts = song['parts']
     s = Score('dub-techno', song['bpm'], 'DUB')
     s.shared(duck=8500, duck_length=8192, rumble=5000, tail=11200, tone=6000, time=TIME['3/16'], feedback=11200, warble=5000, spread=12500)
-    s.set(BASS, level=11800)
-    s.set(STAB, level=11000, delay=12500, reverb=8500, drive=3000)
+    s.set(DRUMS, level=10600)
+    s.set(BASS, level=14800)
+    s.set(STAB, level=12500, delay=12500, reverb=8500, drive=3000)
     s.set(PAD, level=9000, reverb=9500)
     s.sound(PAD, 'TECHNO')
     s.notes(BASS, parts['bass'], 0)

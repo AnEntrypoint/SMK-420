@@ -16,7 +16,7 @@ player, out = sys.argv[1], pathlib.Path(sys.argv[2])
 for folder in ('work', 'files'):
     (out / folder).mkdir(parents=True, exist_ok=True)
 reference = json.loads((here / 'reference.json').read_text())
-TRACKS = ('bass', 'lead', 'stab', 'pad', 'drums')
+TRACKS = ('bass', 'lead', 'stab', 'pad', 'drums', 'kick alone')
 
 
 def loudness(path):
@@ -47,6 +47,8 @@ for score in rig_score.pieces():
     found['low end from beat to beat'] = ear.low_repeat(sound, check.RATE, score.bpm)
     found['low end by eighth of a beat'] = ear.beat_shape(sound, check.RATE, score.bpm)
     found['tracks lufs'] = {name: loudness(play(score, i)) for i, name in enumerate(TRACKS)}
+    kick = found['tracks lufs']['kick alone']
+    found['against the kick'] = {name: round(value - kick, 1) for name, value in found['tracks lufs'].items() if name != 'kick alone'}
     faults = check.faults(found)
     wrong += len(faults)
     gain = min(-18 - found['lufs'], -1.5 - found['peak_dbfs'])

@@ -5,7 +5,7 @@
 #include <string.h>
 #include "../../sound/rig.h"
 
-enum { TAPE = 66400 };
+enum { TAPE = 66400, KICK_ALONE = SND_TRACKS };
 static snd_rig_t rig;
 static uint8_t tape[TAPE];
 static int16_t room[SND_REVERB_WORDS];
@@ -45,8 +45,9 @@ int main(int count, char **given)
         }
         if (!strcmp(verb, "end")) break;
         if (only >= 0 && ((!strcmp(verb, "on") && a != only) || (!strcmp(verb, "hit") && only != SND_TRACK_DRUMS && a != SND_KICK))) continue;
+        if (only == KICK_ALONE && !strcmp(verb, "shared") && a == SND_SHARED_RUMBLE) continue;
         act(verb, a, b, c);
-        if (only >= 0 && only != SND_TRACK_DRUMS) snd_rig_set(&rig, SND_TRACK_DRUMS, SND_TRACK_LEVEL, 0);
+        if (only >= 0 && only < SND_TRACK_DRUMS) snd_rig_set(&rig, SND_TRACK_DRUMS, SND_TRACK_LEVEL, 0);
     }
     return fclose(out) != 0;
 }

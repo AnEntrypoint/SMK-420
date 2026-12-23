@@ -13,9 +13,11 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with: {sparse-checkout: instrument}
-      - run: sudo apt-get update -q >/dev/null && sudo apt-get install -y -q --no-install-recommends ffmpeg >/dev/null && pip install -q --break-system-packages numpy soundfile
+      - run: sudo apt-get update -q >/dev/null && sudo apt-get install -y -q --no-install-recommends ffmpeg >/dev/null && pip install -q --break-system-packages numpy soundfile pillow
       - run: gcc -std=gnu11 -O2 -Wall -Wextra -Wno-unused-function -o "$RUNNER_TEMP/play" instrument/listen/rig/play.c -lm
       - run: python3 instrument/listen/rig/run.py "$RUNNER_TEMP/play" "$RUNNER_TEMP/out"
+      - run: python3 instrument/listen/rig/sounds.py "$RUNNER_TEMP/play" "$RUNNER_TEMP/out"
+        if: always()
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
