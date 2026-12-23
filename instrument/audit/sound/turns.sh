@@ -23,7 +23,7 @@ for given in "$@"; do
         echo "== $given $way"
         "$tree/turns" ${BLOCKS:-8000} > "$tree/$way.txt"
         echo "bend over the most anywhere near, bend over the sound's level"
-        sort -rg "$tree/$way.txt" | head -${MOST:-10}
+        sort -rg "$tree/$way.txt" | sed -n "1,${MOST:-10}p"
         awk '{s = $3 " " $4; n[s]++; if (!(s in most) || $1 > most[s]) most[s] = $1} END {for (s in n) printf "%s %d turns at most %s; ", s, n[s], most[s]; print ""}' "$tree/$way.txt"
     done
 done
