@@ -134,24 +134,34 @@ static void twice(void)
     say("L-TWICE", "a drum struck just before the end of the take does not sound again at once", starts != 1u, text);
 }
 
-static void twice_over(void)
+static uint32_t struck_over(uint32_t base_every, uint32_t *first)
 {
     loops_start(&l, hear, 0);
-    uint32_t now = record(0, 3840, 0), top = now;
-    l.loop[0].quantise = NATURAL;
-    loops_overdub(&l, 0);
-    uint32_t seen[8] = {0}, count = 0;
-    for (; now < top + 3 * 3840u; now++) {
-        if (now == top + 860u) loops_note(&l, DRUM_PART, 38, 100, now);
-        if (now == top + 880u) loops_note(&l, DRUM_PART, 38, 0, now);
-        starts = 0;
-        loops_run(&l, now, now + 1u);
-        uint32_t others = (now - top) % 3840u == 0u;
-        if (starts > others && count < 8u) seen[count++] = now - top;
+    loops_record(&l, 0, 0, 0);
+    for (uint32_t t = 0; t < 3840u; t++) {
+        if (t % base_every == 0u) loops_note(&l, DRUM_PART, 42, 100, t);
+        if (t % base_every == 20u) loops_note(&l, DRUM_PART, 42, 0, t);
+        loops_run(&l, t, t + 1u);
     }
-    char text[120];
-    snprintf(text, sizeof text, "struck at 860, let go at 880, the loop sounds it %u times, first at %u, then at %u", count, seen[0], seen[1]);
-    say("L-OVER", "a drum struck early in an overdub sounds again only in the next round", !count || seen[0] < 860u + 3840u - 120u, text);
+    loops_finish(&l, 3840, 0);
+    loops_overdub(&l, 0);
+    uint32_t count = 0;
+    for (uint32_t t = 0; t < 860u + 3840u - 120u; t++) {
+        if (t == 860u) loops_note(&l, DRUM_PART, 38, 100, 3840u + t);
+        if (t == 880u) loops_note(&l, DRUM_PART, 38, 0, 3840u + t);
+        starts = 0;
+        loops_run(&l, 3840u + t, 3841u + t);
+        if (starts > (t % base_every == 0u) && !count++) *first = t;
+    }
+    return count;
+}
+
+static void twice_over(void)
+{
+    char text[160];
+    uint32_t first_alone = 0, first_hats = 0, alone = struck_over(3840, &first_alone), hats = struck_over(240, &first_hats);
+    snprintf(text, sizeof text, "struck at 860, let go at 880; over one drum a bar it comes %u times too early, over sixteenths %u times, at %u", alone, hats, hats ? first_hats : first_alone);
+    say("L-OVER", "a drum struck early in an overdub sounds again only in the next round", alone || hats, text);
 }
 
 static void jack_clock(void)

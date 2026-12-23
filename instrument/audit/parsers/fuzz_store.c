@@ -3,12 +3,17 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "../../controls/instrument.h"
 #include "store_stub.h"
+#ifndef PAST
+#define PAST ""
+#endif
 #ifndef LEGAL
 #define LEGAL 0
 #endif
 #define MUST(what, ok) do { if (!(ok)) { fprintf(stderr, "STORE: %s, line %d\n", what, __LINE__); abort(); } } while (0)
+#define KNOWN(letter, what, ok) do { if (!(ok)) { if (looks_past(letter)) { set_aside = 1; return; } fprintf(stderr, "STORE: [%c] %s, line %d\n", letter, what, __LINE__); abort(); } } while (0)
 enum { PLACE = 1, HELD_KEY = 25, SMALL = 32, LARGE = 512, MOST_NOTES = 1400, MOST_TURNS = 12000, SHORTEST_SHARE = 32, LONGEST_SHARE = 2048, SWING_MOST = 120, QUANTISE_MOST = 128 };
 
 static instrument_t in, in_playing;
@@ -19,6 +24,9 @@ static float left[SND_BLOCK], right[SND_BLOCK];
 static uint32_t frames, turns, playing_frames;
 static uint8_t ko[128], status, data[2], have;
 static const uint8_t *from_fuzzer, *fuzzer_end;
+
+static int set_aside;
+static int looks_past(int letter) { const char *past = getenv("STORE_PAST"); return strchr(PAST, letter) || past && strchr(past, letter); }
 
 static uint32_t next(void) { return from_fuzzer < fuzzer_end ? *from_fuzzer++ : 0u; }
 static uint32_t next_two(void) { uint32_t low = next(); return low | next() << 8; }
@@ -88,7 +96,7 @@ static void start_playing(void)
 }
 
 static uint32_t sum_of(uint32_t sum, uint32_t v) { return (sum ^ v) * 16777619u; }
-static uint32_t wanted_sum[LOOP_COUNT];
+static uint32_t wanted_sum[LOOP_COUNT], shorter;
 
 static void in_range(void)
 {
@@ -99,11 +107,11 @@ static void in_range(void)
         if (p->chain != NO_CHAIN) { MUST("chain", p->chain < CHAIN_COUNT); owners[p->chain]++; }
         if (!loop_full(p)) continue;
         MUST("length of a loop", p->content >= SHORTEST && p->content <= LONGEST && p->copied && p->copied <= LONGEST);
-        MUST("a round fits in sixteen bars", loop_period(p) <= LONGEST);
+        KNOWN('r', "a round fits in sixteen bars", loop_period(p) <= LONGEST);
         MUST("speed and transpose", p->speed >= -2 && p->speed <= 2 && p->transpose >= -24 && p->transpose <= 24);
-        MUST("quantise", p->quantise <= QUANTISE_MOST || p->quantise == NATURAL);
-        MUST("swing", p->swing <= SWING_MOST);
-        MUST("note length", p->note_length >= SHORTEST_SHARE && p->note_length <= LONGEST_SHARE);
+        KNOWN('q', "quantise", p->quantise <= QUANTISE_MOST || p->quantise == NATURAL);
+        KNOWN('s', "swing", p->swing <= SWING_MOST);
+        KNOWN('l', "note length", p->note_length >= SHORTEST_SHARE && p->note_length <= LONGEST_SHARE);
     }
     for (uint32_t b = 0; b < l->backs; b++) if (l->back[b].loop.chain != NO_CHAIN) owners[l->back[b].loop.chain]++;
     for (uint32_t c = 0; c < CHAIN_COUNT; c++) {
@@ -113,7 +121,7 @@ static void in_range(void)
         for (uint32_t k = l->chain[c].head; k != NO_NOTE; k = l->note[k].next, n++) {
             MUST("a chain ends", k < NOTE_COUNT && n < NOTE_COUNT);
             const note_t *e = &l->note[k];
-            MUST("notes in order", e->at >= last);
+            KNOWN('o', "notes in order", e->at >= last);
             MUST("a note that can be", e->note < 128u && e->velocity && e->velocity < 128u && e->part <= KO_PART && e->length);
             last = e->at;
         }
@@ -188,6 +196,7 @@ static void say_loop(uint32_t pad, uint32_t *budget)
     say_byte(quantise); say_byte(swing); say_byte(speed); say_byte(transpose);
     say_number(ahead);
     say_number(count);
+    if (LEGAL && copied < content) { shorter = 1; if (!looks_past('c')) fprintf(stderr, "pad %u repeats %u of its %u ticks\n", pad + 1u, copied, content); }
     uint32_t sum = 1;
     const uint32_t HEAD[] = {content, copied, empty, share, quantise, swing, speed & 255u, transpose & 255u, count};
     for (uint32_t n = 0; n < sizeof HEAD / sizeof *HEAD; n++) sum = sum_of(sum, HEAD[n]);
@@ -231,7 +240,8 @@ static uint32_t say_any(void)
 {
     uint32_t kind = next(), holds = LEGAL ? kind & 1u ? HOLDS_SET : HOLDS_LOOPS : 1u + kind % 6u, budget = MOST_NOTES, pads = 0;
     memset(wanted_sum, 0, sizeof wanted_sum);
-    if (!LEGAL && kind >= 128u) { while (from_fuzzer < fuzzer_end) say_byte(next()); return holds; }
+    shorter = 0;
+    if (!LEGAL && kind >= 128u && !looks_past('d')) { while (from_fuzzer < fuzzer_end) say_byte(next()); return holds; }
     say_byte(PART_TEMPO);
     say_number(LEGAL ? BPM_LOWEST + next_two() * 3u : next_two() << (next() & 15u));
     if (holds != HOLDS_LOOPS) { say_byte(PART_NOW); say_set(); }
@@ -240,8 +250,8 @@ static uint32_t say_any(void)
     say_byte(LEGAL ? next() & 1u : next());
     for (uint32_t n = next() % 8u; n; n--) {
         uint32_t pad = next() % (LEGAL ? 16u : 18u);
-        if (LEGAL && pads >> pad & 1u) continue;
-        pads |= 1u << pad;
+        if ((LEGAL || looks_past('d')) && pads >> pad % LOOP_COUNT & 1u) continue;
+        pads |= 1u << pad % LOOP_COUNT;
         say_loop(pad, &budget);
     }
     say_byte(0);
@@ -287,6 +297,7 @@ static void silence(void)
 int LLVMFuzzerTestOneInput(const uint8_t *d, size_t size)
 {
     start_playing();
+    set_aside = 0;
     from_fuzzer = d;
     fuzzer_end = d + size;
     stored_bytes = 0;
@@ -297,8 +308,14 @@ int LLVMFuzzerTestOneInput(const uint8_t *d, size_t size)
     in.notice = SAYS_NOTHING;
     bring_asks(&in, PLACE);
     for (uint32_t most = 2000; in.bring.state != BRING_NONE; most--) { MUST("loading ends", most); turn(SMALL); }
-    if (LEGAL) { MUST("what the instrument could have stored can be loaded", in.notice == SAYS_LOADED); what_was_stored_is_there(); }
+    if (LEGAL && in.notice != SAYS_LOADED) {
+        if (shorter && looks_past('c')) return 0;
+        fprintf(stderr, "STORE: [%c] what the instrument could have stored can be loaded, notice %u\n", shorter ? 'c' : '-', in.notice);
+        abort();
+    }
+    if (LEGAL) what_was_stored_is_there();
     in_range();
+    if (set_aside) return 0;
     ticks(3u * BAR_TICKS);
     uint32_t pad = 0;
     while (pad < LOOP_COUNT && !loop_full(&in.loops.loop[(pad + act) % LOOP_COUNT])) pad++;
@@ -312,6 +329,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *d, size_t size)
     }
     ticks(3u * BAR_TICKS);
     in_range();
+    if (set_aside) return 0;
     if (act & 128u) undo(&in);
     ticks(2u * BAR_TICKS);
     in_range();

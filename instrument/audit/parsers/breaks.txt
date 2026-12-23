@@ -26,12 +26,22 @@ T-BAR|instrument/controls/beat.h|    if ((int32_t)(beat_now(b) - b->bar) >= 1 <<
 T-SWING|instrument/controls/play.h|every <= PLAY_STEP ? a->swing * every / PLAY_STEP : 0|every <= PLAY_STEP ? a->swing : 0
 T-JACK|firmware/src/smk_midi_out.h|(smo.r == smo.w || smo.ring[smo.r % SMO_RING] & 0x80u)|smo.r == smo.w
 N-LOST|firmware/src/instrument.c|if (midi_usb_lost) { midi_usb_lost = 0; heard_lost(&heard, FROM_USB, mi_w, heard_ends, 0); }|if (midi_usb_lost) midi_usb_lost = 0;
-L-TWICE|instrument/controls/loops.h| && !played_by_hand(l, pad, from, at - begin)|
-loops_once|instrument/controls/loops.h| && !played_by_hand(l, pad, from, at - begin)|
+L-TWICE|instrument/controls/loops.h| && !played_by_hand(l, pad, n, from, at - begin)|
+loops_once|instrument/controls/loops.h| && !played_by_hand(l, pad, n, from, at - begin)|
 fuzz_ways|instrument/controls/ways.h|way_forgets(w); }|}
 fuzz_ways|instrument/controls/ways.h|        w->owes++;\n        return;|        return;
 fuzz_ways|instrument/controls/ways.h|room <= kept + (w->held[c][n] & bit ? 0u : 1u)|0
-fuzz_ways|instrument/controls/ways.h|w->played = 0; way_forgets(w);|w->silence = 0; way_forgets(w);
+fuzz_ways|instrument/controls/ways.h|way_forgets(w); }|w->played = 0; way_forgets(w); }
 fuzz_ways|instrument/controls/heard.h| & ~others|
 fuzz_ways|instrument/controls/heard.h|    if ((int32_t)(queued_at - h->ends[from]) < 0) return 1;\n|
 fuzz_ways|instrument/controls/heard.h|off(self, part, n * 32u + (uint32_t)__builtin_ctz(left));|(void)off;
+loops_once_over|instrument/controls/loops.h| && !played_by_hand(l, pad, n, from, at - begin)|
+L-OVER|instrument/controls/loops.h| && !played_by_hand(l, pad, n, from, at - begin)|
+fuzz_ways|instrument/controls/ways.h|room <= kept + (|room < 1u + 0u * (
+fuzz_store_past|instrument/controls/store.h|    if (built < 0) { bring_drops(i);|    if (built < 0) {
+fuzz_store_past|instrument/controls/store.h|p->transpose > 24|0
+fuzz_store_past|instrument/controls/store.h|b->at >= p->content || |
+fuzz_store_legal_past|instrument/controls/store.h|p->swing = (uint8_t)reader_byte(r);|p->swing = (uint8_t)reader_byte(r) & 63u;
+fuzz_store_legal_past|instrument/controls/store.h|(uint16_t)(length ? length : 1u)|(uint16_t)(length & 0x7FFFu)
+pulse_range|instrument/controls/values.h|ducks <= start ? VALUE_MIDDLE|0 ? VALUE_MIDDLE
+again_full|instrument/controls/instrument.h|        if (r.part != DRUM_PART && q == LATER_COUNT) continue;\n|

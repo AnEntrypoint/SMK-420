@@ -9,6 +9,8 @@ runner=instrument/audit/parsers/run.py
 case ${1:?usage: local.sh faults, model, checks, breaks or loader} in
 faults) quiet gcc -std=gnu11 -g -O1 -w -fsanitize=address,undefined -fno-sanitize-recover=all -Ifirmware/hal -Ifirmware/src -o "$work/faults" instrument/audit/parsers/faults.c -lm -lpthread && quiet "$work/faults" ;;
 model) quiet python3 $runner checks 60 loops_model,loops_shift ;;
+somebreaks) quiet python3 $runner breaks "${3:-30}" "${2:?somebreaks needs names}" ;;
+some) quiet python3 $runner checks "${3:-30}" "${2:?some needs names}" ;;
 checks) quiet python3 $runner checks 60 ring_overflow,two_cores,fuzz_usb,fuzz_ota,fuzz_ble ;;
 breaks) quiet python3 $runner breaks 60 loops_model,loops_shift,fuzz_usb,fuzz_ota,fuzz_ble,two_cores,ring_overflow ;;
 loader)

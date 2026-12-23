@@ -14,7 +14,15 @@ static uint8_t pressed[CHANNELS][128];
 
 static int ready(void *self) { return ((line_out_t *)self)->up; }
 static uint32_t room(void *self) { line_out_t *q = self; return q->most - (q->w - q->r); }
-static void put(void *self, uint32_t packet) { line_out_t *q = self; MUST("only on a link that is there", q->up); MUST("never into a full queue", q->w - q->r < q->most); q->packet[q->w++ % QUEUE] = packet; }
+typedef __typeof__(((way_out_t *)0)->put((void *)0, 0u)) put_t;
+static put_t put(void *self, uint32_t packet)
+{
+    line_out_t *q = self;
+    MUST("only on a link that is there", q->up);
+    MUST("never into a full queue", q->w - q->r < q->most);
+    q->packet[q->w++ % QUEUE] = packet;
+    return __builtin_choose_expr(__builtin_types_compatible_p(put_t, int), 1, (void)0);
+}
 static way_out_t way_to(uint32_t n) { return (way_out_t){ready, room, put, &out[n]}; }
 
 static void far_end_reads(line_out_t *q, uint32_t most)
@@ -27,8 +35,24 @@ static void far_end_reads(line_out_t *q, uint32_t most)
         else if (kind == 11u && note == ALL_NOTES_OFF) memset(q->sounds[c], 0, sizeof q->sounds[c]);
     }
 }
-static void block(void) { for (uint32_t n = 0; n < OUTS; n++) { way_out_t o = way_to(n); way_pays(&book[n], &o); } }
-static void sends(uint32_t packet) { for (uint32_t n = 0; n < OUTS; n++) { way_out_t o = way_to(n); way_sends(&book[n], &o, packet); } }
+static void counts_right(uint32_t n)
+{
+    uint32_t holds = 0, owes = 0;
+    for (uint32_t c = 0; c < WAY_CHANNELS; c++) for (uint32_t k = 0; k < WAY_WORDS; k++) { holds += (uint32_t)__builtin_popcount(book[n].held[c][k]); owes += (uint32_t)__builtin_popcount(book[n].owed[c][k]); }
+    MUST("the book counts what it holds and owes", holds == book[n].holds && owes == book[n].owes);
+}
+static int room_for_ends(uint32_t n) { return out[n].up && !book[n].silence && room(&out[n]) >= (uint32_t)book[n].holds + book[n].owes; }
+static void block(void) { for (uint32_t n = 0; n < OUTS; n++) { way_out_t o = way_to(n); way_pays(&book[n], &o); counts_right(n); } }
+static void sends(uint32_t packet)
+{
+    for (uint32_t n = 0; n < OUTS; n++) {
+        way_out_t o = way_to(n);
+        int had = room_for_ends(n), silences = (packet & 15u) == 11u && (packet >> 16 & 127u) == ALL_NOTES_OFF;
+        way_sends(&book[n], &o, packet);
+        counts_right(n);
+        MUST("room is kept for the end of every note", !had || silences || room_for_ends(n));
+    }
+}
 
 static void settles(void)
 {
