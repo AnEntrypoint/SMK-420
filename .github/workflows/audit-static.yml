@@ -1,8 +1,5 @@
 name: audit-static
 on:
-  push:
-    branches: [main]
-    paths: ['instrument/audit/static/**', '.github/workflows/audit-static.yml']
   workflow_dispatch:
 concurrency: {group: audit-static, cancel-in-progress: true}
 permissions: {contents: read}

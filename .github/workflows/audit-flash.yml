@@ -5,7 +5,7 @@ on:
     paths: ['instrument/audit/flash/**', '.github/workflows/audit-flash.yml']
   workflow_dispatch:
 permissions: {contents: read}
-concurrency: {group: audit-flash, cancel-in-progress: false}
+concurrency: {group: audit-flash, cancel-in-progress: true}
 env:
   BEFORE: 2c4508b2a2ddc7d1e67d47b1990cc880cf332e97
 jobs:

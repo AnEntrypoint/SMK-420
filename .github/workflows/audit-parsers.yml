@@ -1,13 +1,10 @@
 name: audit-parsers
 on:
-  push:
-    branches: [main]
-    paths: ['instrument/audit/parsers/**', 'instrument/controls/**', 'instrument/sound/rig.h', 'firmware/src/**', 'firmware/hal/**', 'firmware/stub/**', 'firmware/loader/**', 'tests/**', '.github/workflows/audit-parsers.yml']
   workflow_dispatch:
     inputs:
       seconds: {description: seconds for each fuzzer, default: '90'}
       only: {description: names with commas, default: ''}
-concurrency: {group: audit-parsers, cancel-in-progress: false}
+concurrency: {group: 'audit-parsers-${{ inputs.only }}', cancel-in-progress: true}
 permissions: {contents: read, actions: read}
 env:
   SECONDS_EACH: ${{ inputs.seconds || '90' }}

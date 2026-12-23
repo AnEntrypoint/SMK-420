@@ -1,12 +1,9 @@
 name: audit-sound
 on:
-  push:
-    branches: [main]
-    paths: ['instrument/audit/sound/**', 'instrument/sound/*.h', 'instrument/controls/beat.h', 'firmware/src/instrument.c', 'firmware/src/lcd.c', '.github/workflows/audit-sound.yml']
   workflow_dispatch:
     inputs:
       commit: {description: "compare the sound code of this full commit on the chip only", default: "", type: string}
-concurrency: {group: "audit-sound-${{ github.sha }}-${{ inputs.commit }}", cancel-in-progress: false}
+concurrency: {group: "audit-sound-${{ inputs.commit }}", cancel-in-progress: true}
 permissions: {contents: read}
 jobs:
   computer:

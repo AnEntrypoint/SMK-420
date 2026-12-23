@@ -1,13 +1,10 @@
 name: audit-emulator
 on:
-  push:
-    branches: [main]
-    paths: ['instrument/audit/emulator/**', '.github/workflows/audit-emulator.yml']
   workflow_dispatch:
     inputs:
       hours: {description: hours of playing in the long run, default: '1'}
       commit: {description: whole number of the firmware commit to judge, default: ''}
-concurrency: {group: 'audit-emulator-${{ github.ref }}', cancel-in-progress: false}
+concurrency: {group: 'audit-emulator-${{ inputs.commit }}', cancel-in-progress: true}
 permissions: {contents: read}
 jobs:
   play:

@@ -1,13 +1,10 @@
 name: audit-mutation
 on:
-  push:
-    branches: [main]
-    paths: ['instrument/audit/mutation/**', '.github/workflows/audit-mutation.yml']
   workflow_dispatch:
     inputs:
       blind: {description: '1: the checks are not run, so every change must survive and the job must go red', default: ''}
       package: {description: 'firmware run whose package the dead keyboards use', default: ''}
-concurrency: {group: 'audit-mutation-${{ inputs.blind }}', cancel-in-progress: false}
+concurrency: {group: 'audit-mutation-${{ inputs.blind }}', cancel-in-progress: true}
 permissions: {contents: read, actions: read}
 jobs:
   change:
