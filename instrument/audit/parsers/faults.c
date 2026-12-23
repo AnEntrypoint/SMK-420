@@ -1,0 +1,156 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 lanmower */
+#include "chip_stub.h"
+#include "../../controls/loops.h"
+#include "../../controls/out.h"
+#include "../../controls/beat.h"
+#include "../../controls/play.h"
+#define SMO_TX_DONE() uart_free
+#define SMO_TX_PUT(b) (uart_last = (b), uart_sent = 1)
+static int uart_free = 1, uart_sent;
+static uint8_t uart_last;
+#include "../../../firmware/src/smk_midi_out.h"
+
+static uint32_t open_faults;
+static void say(const char *no, const char *what, int faulty, const char *seen) { printf("%s %s: %s (%s)\n", faulty ? "OPEN  " : "closed", no, what, seen); open_faults += faulty != 0; }
+
+static loops_t l;
+static uint32_t starts, at_first;
+static void hear(void *self, uint32_t tick, uint32_t part, uint32_t note, uint32_t velocity, uint32_t pad) { (void)self; (void)part; (void)note; (void)pad; if (velocity) { if (!starts++) at_first = tick; } }
+static uint32_t record(uint32_t now, uint32_t ticks, uint32_t pad)
+{
+    loops_record(&l, pad, now, 0);
+    loops_note(&l, 0, 60, 100, now + 0);
+    loops_note(&l, 0, 60, 0, now + 100);
+    loops_finish(&l, now + ticks, 0);
+    return now + ticks;
+}
+
+static void clear_while_overdubbing(void)
+{
+    loops_start(&l, hear, 0);
+    uint32_t now = record(1000, 3840, 0);
+    loops_overdub(&l, 0);
+    loops_clear(&l, now + 100);
+    loops_undo(&l, NO_PAD, now + 200);
+    say("L-CLEAR", "CLEAR ALL during an overdub, then one undo, brings the loop back", l.loop[0].state == LOOP_EMPTY, l.loop[0].state == LOOP_EMPTY ? "the pad stays empty" : "it is back");
+}
+
+static void days(void)
+{
+    for (int speed = 0; speed <= 2; speed++) {
+        loops_start(&l, hear, 0);
+        record(0, 3840, 0);
+        l.loop[0].speed = (int8_t)speed;
+        uint32_t turn = speed ? 1u << (32 - speed) : 0u, from = turn - 40000u;
+        l.cursor[0].ready = 0;
+        uint32_t before = 0, after = 0;
+        starts = 0;
+        for (uint32_t t = from; t != from + 38400u; t += 2) loops_run(&l, t, t + 2);
+        before = starts;
+        starts = 0;
+        for (uint32_t t = from + 38400u; t != from + 80000u; t += 2) loops_run(&l, t, t + 2);
+        after = starts;
+        char text[120], no[16];
+        snprintf(no, sizeof no, "L-DAYS%d", 1 << speed);
+        snprintf(text, sizeof text, "%u notes in ten bars before, %u in the ten and a half after; %.1f days at 120", before, after, 4294967296.0 / (1 << speed) / 1920 / 86400);
+        say(no, "a loop goes on playing when its own clock has run over", after + 2u * (1u << speed) < before, text);
+    }
+}
+
+static uint32_t pulses, wrong_place, pulse_top;
+static void byte_out(void *self, uint32_t ports, uint32_t tick, uint8_t byte) { (void)self; (void)ports; if (byte == 0xF8) { pulses++; if ((tick - pulse_top) % 40u) wrong_place++; } }
+static void clock_for_days(void)
+{
+    out_t o;
+    out_start(&o, byte_out, 0, 0);
+    pulse_top = 0;
+    uint32_t from = 0x80000000u - 4000u;
+    for (uint32_t t = from; t != from + 8000u; t += 2) out_run(&o, t, t + 2);
+    char text[96];
+    snprintf(text, sizeof text, "%u of %u pulses beside their place, from %.1f days at 120 on", wrong_place, pulses, 2147483648.0 / 1920 / 86400);
+    say("T-CLOCK", "the clock keeps its place against the beat", wrong_place != 0, text);
+    beat_t b;
+    beat_start(&b);
+    b.at = 0xFFFFFFFFull << 32;
+    uint32_t was = beat_now(&b) % BAR_TICKS;
+    while (beat_now(&b) == 0xFFFFFFFFu) beat_run(&b, 1);
+    uint32_t is = beat_now(&b) % BAR_TICKS;
+    snprintf(text, sizeof text, "place in the bar jumps from %u to %u after %.1f days at 120", was, is, 4294967296.0 / 1920 / 86400);
+    say("T-BAR", "the bar goes on when the 32 bit tick runs over", is != (was + 1u) % BAR_TICKS, text);
+}
+
+static uint32_t strikes;
+static void strike(void *self, uint32_t tick, uint32_t note, uint32_t velocity) { (void)self; (void)tick; (void)note; strikes += velocity != 0; }
+static void swing(void)
+{
+    char text[200] = "";
+    uint32_t bad = 0;
+    for (uint32_t rate = 7; rate < ARP_RATES; rate++) for (uint32_t much = 0; much <= 120; much += 20) {
+        arp_t a;
+        arp_start(&a, rate);
+        a.on = 1; a.swing = (uint8_t)much;
+        arp_press(&a, 60, 100);
+        strikes = 0;
+        for (uint32_t t = 0; t < 38400u; t += 2) arp_run(&a, 0, t, t + 2, strike, 0);
+        uint32_t want = 38400u / ARP_TICKS[rate];
+        if (strikes + 1u < want && !bad++) snprintf(text, sizeof text, "from swing %u at %u ticks: %u of %u notes", much, ARP_TICKS[rate], strikes, want);
+    }
+    say("T-SWING", "ARP plays every note at every swing up to 120 ticks", bad != 0, bad ? text : "all there");
+}
+
+static void twice(void)
+{
+    loops_start(&l, hear, 0);
+    loops_record(&l, 0, 1000, 0);
+    loops_note(&l, 4, 36, 100, 1000);
+    loops_note(&l, 4, 36, 0, 1050);
+    loops_note(&l, 4, 38, 100, 1000 + 3825);
+    loops_note(&l, 4, 38, 0, 1000 + 3828);
+    loops_finish(&l, 1000 + 3830, 0);
+    starts = 0;
+    for (uint32_t t = 4830; t < 4840; t++) loops_run(&l, t, t + 1);
+    uint32_t early = starts;
+    for (uint32_t t = 4840; t < 4841; t++) loops_run(&l, t, t + 1);
+    char text[96];
+    snprintf(text, sizeof text, "%u strikes %u ticks after the hand's, 8 ms at 120", starts - early, 15u);
+    say("L-TWICE", "a drum struck just before the end of the take does not sound again at once", starts - early > 1u, text);
+}
+
+static void jack_clock(void)
+{
+    uint32_t ticks = 0;
+    for (uint32_t i = 0; i < 12; i++) smo_put(0x9u | 0x90u << 8 | (36u + i) << 16 | 100u << 24);
+    smo_put(0xFu | 0xF8u << 8);
+    for (;; ticks++) { uart_sent = 0; uart_free = ticks % 4u == 0; smo_tick(); if (uart_sent && uart_last == 0xF8) break; }
+    char text[96];
+    snprintf(text, sizeof text, "%.1f ms behind twelve notes", ticks / 10.0);
+    say("T-JACK", "a clock pulse on the jack waits for one byte at most", ticks > 8u, text);
+}
+
+static void lost_link(void)
+{
+    char text[96];
+    instrument_start();
+    stub_play(400);
+    stub_send(0x92, 60, 100);
+    float held = stub_play(1378);
+    midi_usb_lost = midi_ble_lost = 1;
+    stub_play(60 * 1378);
+    float after = stub_play(1378);
+    snprintf(text, sizeof text, "level %.4f held, %.4f a minute after the loss", held, after);
+    say("N-LOST", "a held note ends when USB or Bluetooth is lost", held > 0.01f && after > 0.001f, text);
+}
+
+int main(void)
+{
+    clear_while_overdubbing();
+    days();
+    clock_for_days();
+    swing();
+    twice();
+    jack_clock();
+    lost_link();
+    printf("%u open\n", open_faults);
+    return open_faults != 0;
+}

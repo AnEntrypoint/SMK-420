@@ -1,0 +1,18 @@
+loops_model|instrument/controls/loops.h|for (uint32_t c = 0; c < copies; c++) for (uint32_t i = l->chain[old].head|for (uint32_t c = 0; c < copies; c++) for (uint32_t i = l->note[l->chain[old].head].next
+loops_model|instrument/controls/loops.h|n->length = (uint16_t)(since - n->at > 1u ? since - n->at : 1u);|n->length = (uint16_t)(since - n->at);
+loops_model|instrument/controls/loops.h|(held ? held : 1u); }\n    l->take = NO_PAD;|(held); }\n    l->take = NO_PAD;
+loops_shift|instrument/controls/loops.h|if ((int32_t)(p->origin - l->top) < 0) ahead|if (p->origin < l->top) ahead
+loops_shift|instrument/controls/loops.h|if (l->loop[pad].chain != NO_CHAIN) l->chain[l->loop[pad].chain].owners++;|
+fuzz_usb|firmware/src/usb.c|if (sx_pos < sizeof sx_frame)|if (sx_pos <= sizeof sx_frame)
+fuzz_usb|firmware/src/usb.c|(st >> 4) == cin && !((pkt >> 16) & 0x80u)|(st >> 4) == cin
+fuzz_ota|firmware/src/ota.c|for (i = 0; i < OTA_AREA_LEN; i += 0x1000u)\n        if (ota_erase(OTA_AREA + i))|for (i = 0; i <= OTA_AREA_LEN; i += 0x1000u)\n        if (ota_erase(OTA_AREA + i))
+fuzz_ota|firmware/src/ota.c|            crc = ota_crc16(b, n, crc);\n            if (ota_prog(|            crc = c;\n            if (ota_prog(
+two_cores|instrument/sound/rig.h|float *left = r->bus[t].left, *right = r->bus[t].right;|static uint32_t both; both++; float *left = r->bus[t].left, *right = r->bus[t].right;
+ring_overflow|firmware/src/instrument.c|for (uint32_t k = 0; k < SND_KINDS; k++) snd_part_all_off(&rig.part[k]);|
+proof_shift|instrument/controls/loops.h|away * by / 128 +|away * by / 60 +
+proof_length|instrument/controls/loops.h|if (ticks >= LONGEST) return LONGEST;|
+proof_ring|firmware/src/smk_midi_out.h|SMO_RING - (w - smo.r) < n + keep|SMO_RING - (w - smo.r) < keep
+proof_pulse|instrument/controls/out.h|(PULSE_TICKS - past) % PULSE_TICKS|PULSE_TICKS - past
+proof_apart|instrument/controls/beat.h|ticks < -BAR_TICKS / 2 ?|ticks < -BAR_TICKS ?
+proof_scale|instrument/controls/play.h|(note + 12u - root) % 12u & 1u) && note) note--;|(note + 11u - root) % 12u & 1u) && note) note--;
+proof_chord|instrument/controls/play.h|while (note > 127) note -= 12;|
