@@ -572,7 +572,8 @@ static uint32_t scr_print(const scr_cell_t *c)
 
 static void screen_start(screen_t *s)
 {
-    *s = (screen_t){.touched = SCR_NOBODY, .top = SCR_NOBODY, .low = SCR_NOBODY, .current = SCR_NOBODY};
+    __builtin_memset(s, 0, sizeof *s);
+    s->touched = s->top = s->low = s->current = SCR_NOBODY;
 }
 
 static uint32_t (*scr_columns(screen_t *s, uint32_t cell))[SCR_COLUMNS]

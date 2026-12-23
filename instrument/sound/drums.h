@@ -56,7 +56,10 @@ static void snd_drums_rumble(snd_drums_t *d, int32_t value) { d->rumble.amount =
 
 static void snd_drums_start(snd_drums_t *d, const snd_drum_t *kit, uint32_t seed)
 {
-    *d = (snd_drums_t){.kit = kit, .seed = seed * 2654435761u + 1u, .rumble = {.seed = 0x2545F491u}};
+    __builtin_memset(d, 0, sizeof *d);
+    d->kit = kit;
+    d->seed = seed * 2654435761u + 1u;
+    d->rumble.seed = 0x2545F491u;
     for (uint32_t i = 0; i < SND_DRUMS; i++) {
         d->voice[i].target[SND_DRUM_LEVEL] = d->voice[i].heard[SND_DRUM_LEVEL] = 1.0f;
     }

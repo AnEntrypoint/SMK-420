@@ -233,7 +233,13 @@ screen_shown_t shown __attribute__((used, section(".pool")));
 static void view_start(void)
 {
     static const int32_t VALUES[12] = {0, 0, 8192, 8192, 4096, 0, 8192, 8192, 12288, 12288, 12288, 8192};
-    view = (screen_view_t){.tempo = 1240, .take = SCR_NOBODY, .touched = SCR_NOBODY, .erases = SCR_NOBODY, .sound = "ROUND", .family = "BASS", .flags = "", .page = PAGE_FIXED};
+    memset(&view, 0, sizeof view);
+    view.tempo = 1240;
+    view.take = view.touched = view.erases = SCR_NOBODY;
+    view.sound = "ROUND";
+    view.family = "BASS";
+    view.flags = "";
+    view.page = PAGE_FIXED;
     memcpy(view.value, VALUES, sizeof VALUES);
     memcpy(view.base, VALUES, sizeof VALUES);
     screen_start(&screen);

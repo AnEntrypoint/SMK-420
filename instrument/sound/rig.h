@@ -140,7 +140,13 @@ static void snd_rig_kit(snd_rig_t *r, uint32_t kit) { r->drums.kit = SND_KIT[kit
 
 static void snd_rig_start(snd_rig_t *r, uint8_t *tape, uint32_t tape_bytes, int16_t *room)
 {
-    *r = (snd_rig_t){.beat = 0.5f, .place = SND_TIME_BASE, .kick_ducks = 1, .mod = SND_MOD_BASE, .loud = 1.0f, .seed = 77};
+    __builtin_memset(r, 0, sizeof *r);
+    r->beat = 0.5f;
+    r->place = SND_TIME_BASE;
+    r->kick_ducks = 1;
+    r->mod = SND_MOD_BASE;
+    r->loud = 1.0f;
+    r->seed = 77;
     uint32_t first = 0;
     for (uint32_t k = 0; k < SND_KINDS; k++) {
         snd_part_start(&r->part[k], &r->voices[first], SND_NOTES_OF[k], &snd_sound(k, SND_TECHNO)->patch, k + 1u);
