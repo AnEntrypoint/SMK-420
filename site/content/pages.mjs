@@ -160,6 +160,8 @@ body: `<div class="text"><h1>Source and credits</h1>
 <li><strong>Inter Tight</strong>, the typeface of the screen and this site. SIL Open Font License 1.1.</li></ul>
 <p>The full list with all notices: <a href="${repo}/blob/main/LICENSING.md">LICENSING.md</a>.</p>
 <p>This project has nothing to do with M-VAVE. SMK-37 is the name of their keyboard. Other names belong to their owners.</p>
+<h2>The music</h2>
+<p>The kits and sounds are named after music that others made first. Dub: King Tubby and Lee "Scratch" Perry, in Kingston, Jamaica. Techno: Juan Atkins, Derrick May and Kevin Saunderson, from Belleville near Detroit. The bass sound REESE has its name from a record Saunderson made as Reese.</p>
 <h2>This site</h2><p>No cookies, no counting of visitors, nothing loaded from elsewhere. After one visit it works without a connection.</p></div>` },
   ];
 };

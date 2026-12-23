@@ -76,6 +76,11 @@ await picture('laptop-dub');
 await open('index.html');
 await run("(async () => { const f = document.querySelector('#find'); f.focus(); f.value = 'undo'; f.dispatchEvent(new Event('input')); })()");
 must('search finds undo', await until("[...document.querySelectorAll('#found a')].some(a => /undo/i.test(a.textContent))", 5000));
+must('all pages are kept for use without a connection', await (async () => {
+  await open('index.html');
+  if (!await until("navigator.serviceWorker.controller !== null", 15000)) return false;
+  return run("(async () => { const names = await caches.keys(); const c = await caches.open(names.find(n => n.startsWith('smk420-manual-'))); const all = ['./', 'controls.html', 'live.wasm', 'app.js', 'hold-14.png', 'sheet.html']; return (await Promise.all(all.map(f => c.match(f)))).every(Boolean); })()");
+})());
 must('no error on any page', !errors.length, errors);
 chrome.kill();
 server.close();

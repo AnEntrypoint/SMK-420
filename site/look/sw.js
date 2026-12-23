@@ -1,6 +1,11 @@
-const NAME = 'smk420-%BUILD%', FILES = %FILES%;
-self.addEventListener('install', event => event.waitUntil(caches.open(NAME).then(cache => cache.addAll(FILES)).then(() => self.skipWaiting())));
-self.addEventListener('activate', event => event.waitUntil(caches.keys().then(names => Promise.all(names.filter(n => n.startsWith('smk420-') && n !== NAME).map(n => caches.delete(n)))).then(() => self.clients.claim())));
+const NAME = 'smk420-manual-%BUILD%', FILES = %FILES%, OURS = /^smk(37|420)-/;
+self.addEventListener('install', event => event.waitUntil(caches.open(NAME).then(cache => cache.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
+self.addEventListener('activate', event => event.waitUntil((async () => {
+  const old = (await caches.keys()).filter(n => OURS.test(n) && n !== NAME), silent = old.some(n => !n.startsWith('smk420-manual-'));
+  await Promise.all(old.map(n => caches.delete(n)));
+  await self.clients.claim();
+  if (silent) for (const page of await self.clients.matchAll({ type: 'window' })) page.navigate(page.url).catch(() => {});
+})()));
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET' || url.origin !== location.origin) return;

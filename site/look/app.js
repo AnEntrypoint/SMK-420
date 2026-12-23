@@ -284,4 +284,7 @@ if (backup) backup.addEventListener('change', async () => {
   } catch { result.textContent = 'The files could not be read. Nothing was checked.'; }
 });
 
-if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register(base + 'sw.js').catch(() => {}));
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === '127.0.0.1')) {
+  if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => { if (!sound && !backup?.files.length) location.reload(); });
+  addEventListener('load', () => navigator.serviceWorker.register(base + 'sw.js', { updateViaCache: 'none' }).catch(() => {}));
+}
