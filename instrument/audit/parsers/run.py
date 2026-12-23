@@ -19,6 +19,8 @@ FUZZERS = {
 PLAIN = {"usb_lost": ASAN + "-Itests -DBOARD_SMK37=1 " + INCLUDE, "two_cores": CC + " -std=gnu11 -g -O1 -w -fsanitize=thread " + INCLUDE, "ring_overflow": ASAN + INCLUDE}
 PROOFS = {"proof_shift": 4, "proof_length": 12, "proof_ring": 5, "proof_pulse": 4, "proof_apart": 3, "proof_scale": 14, "proof_chord": 8}
 FAULTS = re.findall(r'^    apart\("([^"]+)"', (root / here / "faults.c").read_text(), re.M)
+STARTS = 60
+NO_START = r"ThreadSanitizer: (CHECK failed: tsan_platform_linux|unexpected memory mapping)"
 KEPT = pathlib.Path(os.environ.get("AUDIT_CORPUS", "/tmp/audit-corpus"))
 AT_ONCE = int(os.environ.get("AUDIT_JOBS", "4"))
 
@@ -26,6 +28,9 @@ AT_ONCE = int(os.environ.get("AUDIT_JOBS", "4"))
 def prepare(tree):
     text = (tree / "tests/usb_audio_driver_test.c").read_text()
     assert text.count("#define MELODEE_OTA 0") == 1
+    found = re.findall(r"^static void links_lost\(void\)\n\{\n.*?^\}\n", (tree / "firmware/src/instrument.c").read_text(), re.M | re.S)
+    assert len(found) == 1
+    (tree / "tests/gen_links.h").write_text(found[0])
     (tree / "tests/gen_usb.c").write_text(text.replace("#define MELODEE_OTA 0", "#define MELODEE_OTA 1"))
 
 
@@ -47,7 +52,13 @@ def check(name, tree, first):
         return (2, "DOES NOT BUILD\n" + text[-3000:]) if code else shell(f"{binary} {name}", tree, 300)
     if name in PLAIN:
         code, text = shell(f"{PLAIN[name]} -o {binary} {here}{name}.c -lm -lpthread", tree, 300)
-        return (2, "DOES NOT BUILD\n" + text[-3000:]) if code else shell(binary, tree, 600)
+        if code:
+            return 2, "DOES NOT BUILD\n" + text[-3000:]
+        for _ in range(STARTS):
+            code, text = shell(binary, tree, 600)
+            if not re.search(NO_START, text):
+                break
+        return code, text
     code, text = shell(f"{FUZZ}{FUZZERS[name]} -o {binary} {here}{name}.c {DRIVER}-lm", tree, 300)
     if code:
         return 2, "DOES NOT BUILD\n" + text[-3000:]

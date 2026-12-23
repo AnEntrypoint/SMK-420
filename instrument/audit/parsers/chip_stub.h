@@ -25,8 +25,14 @@ static struct { uint8_t asks; } question;
 #define RTQ 16u
 static uint32_t midi_rt_q[RTQ];
 static volatile uint32_t rt_w, rt_r;
+static uint32_t midi_out_q[MQ];
+static volatile uint32_t mo_w, mo_r;
+#define BLE_LINKS 2
+#define MBQ 64u
+struct mb_link { volatile uint8_t ready; volatile uint32_t tw, tr; };
+static struct { volatile uint8_t on; struct mb_link ln[BLE_LINKS]; } mb;
+static int mel_ble_emit_to(uint32_t packet, uint32_t links) { (void)packet; (void)links; return 1; }
 static int usb_midi_out_ready(void) { return 0; }
-static int midi_track_emit(uint32_t packet) { (void)packet; return 1; }
 static void mel_ble_sync(uint32_t packet, uint32_t pulse) { (void)packet; (void)pulse; }
 static int uart_free = 1, uart_sent;
 static uint8_t uart_last;

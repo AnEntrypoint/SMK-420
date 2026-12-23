@@ -25,3 +25,5 @@ T-CLOCK|instrument/controls/out.h|    if (!o->starts && (int32_t)(from - o->top)
 T-BAR|instrument/controls/beat.h|    if ((int32_t)(beat_now(b) - b->bar) >= 1 << 20) b->bar += (beat_now(b) - b->bar) / BAR_TICKS * BAR_TICKS;\n|
 T-SWING|instrument/controls/play.h|every <= PLAY_STEP ? a->swing * every / PLAY_STEP : 0|every <= PLAY_STEP ? a->swing : 0
 T-JACK|firmware/src/smk_midi_out.h|(smo.r == smo.w || smo.ring[smo.r % SMO_RING] & 0x80u)|smo.r == smo.w
+N-LOST|firmware/src/instrument.c|if (midi_usb_lost) { midi_usb_lost = 0; heard_lost(&heard, FROM_USB, mi_w, heard_ends, 0); }|if (midi_usb_lost) midi_usb_lost = 0;
+L-TWICE|instrument/controls/loops.h| && !played_by_hand(l, pad, from, at - begin)|

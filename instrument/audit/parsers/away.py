@@ -22,30 +22,30 @@ def must(command, **more):
     return text
 
 
-def runs(before):
-    for name, (flags, text, given) in TRIAL.items():
-        (PLACE / f'{name}.c').write_text(text)
-        must(f'clang {flags} -o {name} {name}.c', cwd=PLACE)
-        if any(do(f'{before}./{name} {given}', cwd=PLACE)[0] for _ in range(20)):
-            return False
-    return True
+def starts(name, tries):
+    flags, text, given = TRIAL[name]
+    (PLACE / f'{name}.c').write_text(text)
+    must(f'clang {flags} -o {name} {name}.c', cwd=PLACE)
+    good = sum(do(f'./{name} {given}', cwd=PLACE)[0] == 0 for _ in range(tries))
+    print(f'{name}: {good} of {tries} starts', flush=True)
+    return good
 
 
 def main():
     tree = PLACE / 'tree'
     tree.mkdir(parents=True)
     print(must('apt-get update -q > /dev/null; apt-get install -y -q clang cbmc > /dev/null; nproc; clang --version | head -1; cbmc --version; gcc --version | head -1; cat /proc/sys/vm/mmap_rnd_bits'), flush=True)
-    before = next((b for b in ('', 'setarch -R ') if runs(b)), None)
-    if before is None:
-        sys.exit('the sanitizers do not run here')
-    print('sanitizers run' + (' with fixed addresses' if before else ''), flush=True)
+    if starts('fuzzer', 20) < 20:
+        sys.exit('the address sanitizer does not start every time here')
+    if not starts('thread', 100):
+        sys.exit('the thread sanitizer never starts here')
     for step in ('git init -q', 'git remote add origin https://github.com/AnEntrypoint/smk37-instrument', f'git fetch -q --depth 1 origin {COMMIT}', 'git checkout -q FETCH_HEAD'):
         must(step, cwd=tree)
     env = dict(os.environ, AUDIT_CORPUS=str(PLACE / 'corpus'), AUDIT_JOBS=str(os.cpu_count()), PYTHONDONTWRITEBYTECODE='1')
     red = False
     for job in JOBS:
         name, *rest = job.split()
-        code, text = do(' '.join([before + ORDER[name], *rest]), cwd=tree, env=env)
+        code, text = do(' '.join([ORDER[name], *rest]), cwd=tree, env=env)
         (WORK / f'{name}.txt').write_text(f'{COMMIT}\n{text}\nexit {code}\n')
         print(f'== {job}: exit {code}\n{text[-6000:]}', flush=True)
         red |= code != 0

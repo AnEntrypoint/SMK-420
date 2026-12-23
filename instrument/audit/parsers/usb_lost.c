@@ -3,6 +3,13 @@
 #define main upstream_main
 #include "gen_usb.c"
 #undef main
+#include "../../controls/heard.h"
+enum { FROM_USB = 1, FROM_RADIO = 3 };
+static volatile uint8_t midi_ble_lost;
+static heard_t heard;
+static uint32_t ended;
+static void heard_ends(void *self, uint32_t part, uint32_t note) { (void)self; ended += part == 3u && note == 60u; }
+#include "gen_links.h"
 static uint32_t ota_now_ms(void) { return 0; }
 static void ota_idle(void) {}
 
@@ -29,16 +36,23 @@ int main(void)
         memset(common, 0, sizeof common);
         usb.up = 1;
         setup(0, 9, 1, 0, 0);
-        midi_usb_lost = midi_in_overflow = 0;
+        midi_in_overflow = 0;
         mi_r = mi_w;
         polls(1);
+        links_lost();
+        memset(&heard, 0, sizeof heard);
+        ended = 0;
         uint8_t strike[4] = {9, 0x93, 60, 100};
         (void)ep1_take(strike, sizeof strike);
+        uint32_t from = midi_in_source[(mi_w - 1u) % MQ];
+        heard_note(&heard, from, 3, 60, 100);
         polls(1);
-        if (usb.config != 1u || usb.suspended || mi_w - mi_r != 1u || midi_usb_lost) { printf("OPEN   A23: the test itself, a healthy link is not one (%s)\n", WAYS[w].what); return 2; }
+        links_lost();
+        if (usb.config != 1u || usb.suspended || mi_w - mi_r != 1u || from != FROM_USB || ended) { printf("OPEN   A23: the test itself, a healthy link is not one (%s)\n", WAYS[w].what); return 2; }
         WAYS[w].happens();
-        printf("%s A23: a note held over USB is let go when %s\n", midi_usb_lost ? "closed" : "OPEN  ", WAYS[w].what);
-        open += !midi_usb_lost;
+        links_lost();
+        printf("%s A23: a note held over USB is let go when %s\n", ended ? "closed" : "OPEN  ", WAYS[w].what);
+        open += !ended;
     }
     return open != 0;
 }
