@@ -32,7 +32,8 @@ one usb_audio usb_audio_test
 one usb_driver usb_audio_driver_test
 one midi_timing midi_timing_test $generated
 one update ota_test -DBOARD_SMK37=1 -DT_MODEL=1 -- "$package"
-one loader ldr_test -DBOARD_SMK37=1 -- "$other" "$package"
+{ cat "$other"; head -c 1048576 /dev/zero | tr '\0' '\377'; } > "$out/other.fwsc"
+one loader ldr_test -DBOARD_SMK37=1 -- "$out/other.fwsc" "$package"
 CC=gcc BLE_TREES=classic python3 tests/ble_tests.py > "$out/ble" 2>&1 || failed=1
 grep -E 'passed|FAILED|rror' "$out/ble" | head -60
 exit $failed

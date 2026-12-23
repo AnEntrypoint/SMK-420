@@ -1,5 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 lanmower */
+#include <signal.h>
+#include <sys/wait.h>
+#include <unistd.h>
 #include "chip_stub.h"
 #include "../../controls/loops.h"
 #include "../../controls/out.h"
@@ -36,9 +39,9 @@ static void clear_while_overdubbing(void)
     say("L-CLEAR", "CLEAR ALL during an overdub, then one undo, brings the loop back", l.loop[0].state == LOOP_EMPTY, l.loop[0].state == LOOP_EMPTY ? "the pad stays empty" : "it is back");
 }
 
-static void days(void)
+static void days(int speed)
 {
-    for (int speed = 0; speed <= 2; speed++) {
+    {
         loops_start(&l, hear, 0);
         record(0, 3840, 0);
         l.loop[0].speed = (int8_t)speed;
@@ -142,15 +145,33 @@ static void lost_link(void)
     say("N-LOST", "a held note ends when USB or Bluetooth is lost", held > 0.01f && after > 0.001f, text);
 }
 
+static void days_plain(void) { days(0); }
+static void days_double(void) { days(1); }
+static void days_fourfold(void) { days(2); }
+
+enum { SECONDS = 60, ENDED = 100 };
+static void apart(const char *no, void (*look)(void))
+{
+    fflush(stdout);
+    pid_t child = fork();
+    if (!child) { signal(SIGALRM, SIG_DFL); alarm(SECONDS); look(); fflush(stdout); _exit(ENDED + (int)open_faults); }
+    int how = 0;
+    waitpid(child, &how, 0);
+    if (WIFEXITED(how) && WEXITSTATUS(how) >= ENDED) { open_faults += WEXITSTATUS(how) - ENDED; return; }
+    say(no, "comes to an end", 1, WIFSIGNALED(how) && WTERMSIG(how) == SIGALRM ? "still running after 60 seconds" : "stopped by a sanitizer or a signal");
+}
+
 int main(void)
 {
-    clear_while_overdubbing();
-    days();
-    clock_for_days();
-    swing();
-    twice();
-    jack_clock();
-    lost_link();
+    apart("L-CLEAR", clear_while_overdubbing);
+    apart("L-DAYS1", days_plain);
+    apart("L-DAYS2", days_double);
+    apart("L-DAYS4", days_fourfold);
+    apart("T-CLOCK", clock_for_days);
+    apart("T-SWING", swing);
+    apart("L-TWICE", twice);
+    apart("T-JACK", jack_clock);
+    apart("N-LOST", lost_link);
     printf("%u open\n", open_faults);
     return open_faults != 0;
 }

@@ -4,7 +4,7 @@
 #include "gen_usb.c"
 #undef main
 #include <stdlib.h>
-#define MUST(what, ok) do { if (!(ok)) { printf("USB: %s, line %d\n", what, __LINE__); abort(); } } while (0)
+#define MUST(what, ok) do { if (!(ok)) { fprintf(stderr, "USB: %s, line %d\n", what, __LINE__); abort(); } } while (0)
 
 static uint32_t clock_ms;
 static uint32_t ota_now_ms(void) { return clock_ms; }

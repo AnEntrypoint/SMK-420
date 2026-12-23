@@ -4,7 +4,7 @@
 #include <stdlib.h>
 #include "../../controls/loops.h"
 
-#define MUST(what, ok) do { if (!(ok)) { printf("SHIFT: %s, line %d\n", what, __LINE__); abort(); } } while (0)
+#define MUST(what, ok) do { if (!(ok)) { fprintf(stderr, "SHIFT: %s, line %d\n", what, __LINE__); abort(); } } while (0)
 enum { EVENTS = 1 << 15 };
 typedef struct { uint32_t tick, what; } event_t;
 typedef struct { loops_t l; uint32_t zero, count; event_t event[EVENTS]; uint8_t on[8][128]; } side_t;

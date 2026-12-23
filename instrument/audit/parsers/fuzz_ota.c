@@ -9,7 +9,7 @@
 #define SMK_MODEL "SMK-37 Elite"
 #define MELODEE_ID SMK_MODEL "_900"
 #define MELODEE_OTA_DRYRUN 0
-#define MUST(what, ok) do { if (!(ok)) { printf("OTA: %s, line %d\n", what, __LINE__); abort(); } } while (0)
+#define MUST(what, ok) do { if (!(ok)) { fprintf(stderr, "OTA: %s, line %d\n", what, __LINE__); abort(); } } while (0)
 
 static uint8_t flash[0x100000], kept[0x100000], package[0x8000], wire[1024];
 static uint32_t wire_n, wire_full, clock_ms, commits, changes, idles, session;

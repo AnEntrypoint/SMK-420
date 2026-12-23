@@ -5,10 +5,10 @@
 #include "../../controls/loops.h"
 
 enum { NOTES = 300, PUSHES = 28, EVENTS = 60000 };
-typedef struct { uint32_t at, length; uint8_t note, velocity, part, open; } model_note_t;
+typedef struct { uint32_t at, length, struck; uint8_t note, velocity, part, open; } model_note_t;
 typedef struct { int state; uint32_t origin, content, count; model_note_t note[NOTES]; } model_pad_t;
 typedef struct { uint32_t step, pad; model_pad_t before; } model_back_t;
-typedef struct { uint32_t tick, what; } event_t;
+typedef struct { uint32_t tick, what, just_struck; } event_t;
 
 static loops_t real;
 static model_pad_t pads[LOOP_COUNT];
@@ -16,7 +16,7 @@ static model_back_t back[PUSHES + LOOP_COUNT];
 static event_t got[EVENTS], wanted[EVENTS];
 static uint32_t gots, wanteds, backs, step, top, now, take, stopped, pushes, notes_made, sounding_on[8][128];
 
-#define MUST(what, ok) do { if (!(ok)) { printf("MODEL: %s, line %d\n", what, __LINE__); abort(); } } while (0)
+#define MUST(what, ok) do { if (!(ok)) { fprintf(stderr, "MODEL: %s, line %d\n", what, __LINE__); abort(); } } while (0)
 
 static void hear(void *self, uint32_t tick, uint32_t part, uint32_t note, uint32_t velocity, uint32_t pad)
 {
@@ -94,7 +94,7 @@ static void model_run(uint32_t from, uint32_t to)
         int64_t place = floor_mod((int32_t)(p->origin - top), 480) + n->at, line = (place + 120) / 240 * 240, away = line - place;
         int64_t first = (int64_t)n->at + (n->part == 4 ? away : away / 2), begin = from - p->origin, end = to - p->origin;
         for (int64_t at = first; at < end; at += p->content) if (at >= begin && wanteds < EVENTS)
-            wanted[wanteds++] = (event_t){p->origin + (uint32_t)at, pad << 24 | (uint32_t)n->part << 16 | (uint32_t)n->note << 8 | n->velocity};
+            wanted[wanteds++] = (event_t){p->origin + (uint32_t)at, pad << 24 | (uint32_t)n->part << 16 | (uint32_t)n->note << 8 | n->velocity, p->origin + (uint32_t)at - n->struck <= 120u};
     }
 }
 
@@ -102,7 +102,9 @@ static int by_tick(const void *a, const void *b)
 {
     const event_t *x = a, *y = b;
     int32_t d = (int32_t)(x->tick - y->tick);
-    return d ? (d < 0 ? -1 : 1) : x->what < y->what ? -1 : x->what > y->what;
+    if (d) return d < 0 ? -1 : 1;
+    if (x->what != y->what) return x->what < y->what ? -1 : 1;
+    return (int)x->just_struck - (int)y->just_struck;
 }
 
 static void compare(void)
@@ -135,7 +137,7 @@ static void note(uint32_t part, uint32_t key, uint32_t velocity)
     if (velocity) {
         uint32_t i = p->count++;
         while (i && p->note[i - 1].at > at) { p->note[i] = p->note[i - 1]; i--; }
-        p->note[i] = (model_note_t){at, 0, (uint8_t)key, (uint8_t)velocity, (uint8_t)part, 1};
+        p->note[i] = (model_note_t){at, 0, now, (uint8_t)key, (uint8_t)velocity, (uint8_t)part, 1};
         notes_made++;
         return;
     }
@@ -164,8 +166,12 @@ static void run(uint32_t ticks)
     now += ticks;
     qsort(got, gots, sizeof *got, by_tick);
     qsort(wanted, wanteds, sizeof *wanted, by_tick);
-    MUST("how many notes sound", gots == wanteds);
-    for (uint32_t i = 0; i < gots; i++) MUST("which note sounds when", got[i].tick == wanted[i].tick && got[i].what == wanted[i].what);
+    uint32_t k = 0;
+    for (uint32_t i = 0; i < gots; i++, k++) {
+        while (k < wanteds && wanted[k].just_struck && (got[i].tick != wanted[k].tick || got[i].what != wanted[k].what)) k++;
+        MUST("which note sounds when", k < wanteds && got[i].tick == wanted[k].tick && got[i].what == wanted[k].what);
+    }
+    for (; k < wanteds; k++) MUST("a note is missing", wanted[k].just_struck);
 }
 
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
