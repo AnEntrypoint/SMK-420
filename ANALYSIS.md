@@ -9,7 +9,7 @@ Read = found by reading the source; run = reproduced by a machine.
 
 | no | fault | shortest way to see it | how sure | state |
 |---|---|---|---|---|
-| A1 | The factory calibration may be read enciphered, then silently replaced by default curves. `smk.c` reads 0xC1000 through the cache (`smk_trim_load(fm1_xip_ptr(...))`) but never calls `fl_plain_window_init`; upstream does, in `project.c`. On a normal start the boot stub does not open the window either. The emulator opens it itself (`Soc::sfc_boot`), so it cannot show this | clear bit 1 of 0x40300 before the first instruction of the application, then read `smk_trim_ok` | read; whether the real boot loader leaves the window open is unknown | open |
+| A1 | The factory calibration is read enciphered, then silently replaced by default curves. `smk.c` reads 0xC1000 through the cache (`smk_trim_load(fm1_xip_ptr(...))`) but never calls `fl_plain_window_init`; upstream does, in `project.c`. On a normal start the boot stub does not open the window either. The emulator opened it itself (`Soc::sfc_boot`) and hid this | start with 0x40300 = 1, then read `smk_trim_ok` | read, and the closed window was measured: 0x40300 is 1 at the application's entry on a real FM-1, under the stock loader 015 and m-bootloader 2.3 (pi32v2-isa, `hw/fm1-2026-11-14-bootprobe`, as reported by the emulator's owner). Not measured on an SMK-37, nor with m-bootloader 3.1 | open; the emulator is being changed to start with 1 |
 | A2 | Six bytes over USB MIDI, F0 22 24 35 7F F7, stop the sound and start an update session with no press on the keyboard. It ends in a restart whatever happens, so all loops are lost | send them while a loop plays | read | open |
 | A3 | With a package behind it, the same message erases and writes 0xBB000-0xBFFFF. The rule says nothing that arrives by MIDI can cause a write | answer the read requests with a valid package | read | open, needs a rule: a deliberate update is confirmed on the keyboard |
 | A4 | F0 22 24 35 7D F7 over USB MIDI drops the keyboard into the maker's USB start mode, also in the middle of a set | send it while a loop plays | read | open |
@@ -64,7 +64,7 @@ Read = found by reading the source; run = reproduced by a machine.
 
 | what it assumes | what it could hide | shortest test on the real keyboard |
 |---|---|---|
-| the cipher window is open at the start | A1 | show `smk_trim_ok` on the screen of the first build |
+| the cipher window at the start: 3 until now, against the FM-1's measured 1; being changed | A1 | show `smk_trim_ok` on the screen of the first build |
 | the boot loader does not run | an install the real one refuses, D7 | the unchanged platform once, already offered |
 | flash times are usual figures, not this chip's | A6, S3 | time one erase of the staging area during that install |
 | flash chip B3 60 14; upstream's board says EB 60 14 | a driver that refuses, or a different status register | read the number once |
