@@ -529,6 +529,8 @@ static int screen_take(screen_t *s, const screen_view_t *v, uint32_t cell)
     if (cell == CELL_FOCUS_VALUE && s->focus_left != c->x) {
         for (uint32_t i = 0; i < MOST_BANDS * MOST_COLUMNS; i++) s->focus[i / MOST_COLUMNS][i % MOST_COLUMNS] = 0;
         s->focus_left = c->x;
+        s->drawn[CELL_FOCUS_NAME] = 0;
+        s->next = CELL_FOCUS_NAME;
     }
     s->current = (uint8_t)cell;
     s->band = 0;
