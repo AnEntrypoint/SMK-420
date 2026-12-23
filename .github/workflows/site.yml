@@ -2,13 +2,19 @@ name: site
 on:
   push:
     branches: [main]
-    paths: ['site/**', 'instrument/controls/*.h', 'instrument/sound/*.h', 'instrument/screen/*.h', 'instrument/cases/rows.txt', 'ANALYSIS.md', '.github/workflows/site.yml']
+    paths: ['site/**', 'ANALYSIS.md', '.github/workflows/site.yml']
+  workflow_run:
+    workflows: [firmware]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
-concurrency: {group: site, cancel-in-progress: false}
-permissions: {contents: read}
+concurrency: {group: site, cancel-in-progress: true}
+permissions: {contents: read, pages: write, id-token: write}
 jobs:
-  build:
+  site:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-24.04
+    environment: {name: github-pages, url: '${{ steps.deploy.outputs.page_url }}'}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
@@ -27,13 +33,5 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with: {name: live, path: '${{ runner.temp }}/live', retention-days: 14}
-  publish:
-    needs: build
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions: {pages: write, id-token: write}
-    environment: {name: github-pages, url: '${{ steps.deploy.outputs.page_url }}'}
-    steps:
       - id: deploy
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
