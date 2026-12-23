@@ -9,9 +9,8 @@ TESTHEAD
 #undef memcpy
 #undef memmove
 enum { ROOM = sizeof(snd_rig_t) + TAPE + sizeof room[0] + 65536 };
-static uint8_t *wrote[SND_JOBS], *read_[SND_JOBS];
-static uint32_t most[SND_JOBS];
-static int now = -1; static unsigned long beyond; static const void *beyond_at;
+uint8_t *wrote[SND_JOBS], *read_[SND_JOBS];
+volatile int now = -1; unsigned long beyond, heard; const void *beyond_at;
 extern char __data_start, _end;
 static __attribute__((no_sanitize("thread"))) long spot(const void *p)
 {
@@ -25,6 +24,7 @@ static __attribute__((no_sanitize("thread"))) long spot(const void *p)
 static __attribute__((no_sanitize("thread"))) void touch(const void *p, size_t n, int writes)
 {
     if (now < 0) return;
+    heard++;
     long s = spot(p);
     if (s == -2 && writes) { beyond++; beyond_at = p; }
     if (s < 0) return;
@@ -66,7 +66,7 @@ QUIET int main(void)
             uint32_t skip = luck >> 8 & SND_JOB_ALL, job = snd_jobs_pick(claimed | skip, done);
             if (job >= SND_JOBS) job = snd_jobs_pick(claimed, done);
             core[job] = luck >> 4 & 1u;
-            now = (int)job; one(job, core[job]); now = -1; ran_jobs++;
+            now = (int)job; __asm__ volatile("" ::: "memory"); one(job, core[job]); __asm__ volatile("" ::: "memory"); now = -1; ran_jobs++;
             claimed |= 1u << job; done |= 1u << job;
         }
         for (uint32_t a = 0; a < SND_JOBS; a++) for (uint32_t b = a + 1; b < SND_JOBS; b++) {
@@ -82,5 +82,6 @@ QUIET int main(void)
     float left[SND_BLOCK], right[SND_BLOCK];
     snd_rig_mix_apart(&rig[0], left, right, SND_BLOCK);
     printf("%lu pieces run, %u orders between pieces, %lu pairs that may run side by side: %lu byte clashes, %lu writes to a global\n", ran_jobs, edges, pairs, clash, beyond);
+    if (!heard) { printf("nothing was heard\n"); return 2; }
     return clash || beyond;
 }

@@ -103,6 +103,9 @@ def pairs(name, red, file=None, old=None, new=None):
 pairs('as written', False)
 pairs('one bench for both cores', True, 'rig.h', 'snd_bench_t *b = &r->bench[core];', 'snd_bench_t *b = &r->bench[0];')
 pairs('one group buffer for both cores', True, 'drums.h', 'float *to = d->group[core][g];', 'float *to = d->group[0][g];')
+if sys.argv[3:] == ['bytes']:
+    print('unexpected:', wrong or 'nothing')
+    sys.exit(bool(wrong))
 threads('as written', False)
 threads('marks without an order', True)
 if len(sys.argv) > 3:
