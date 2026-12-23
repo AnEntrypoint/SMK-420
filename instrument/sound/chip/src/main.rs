@@ -101,7 +101,7 @@ fn main() {
     let all: u64 = spent.iter().sum();
     let mut out = String::new();
     for line in std::fs::read_to_string(&a[3]).unwrap().lines() {
-        let at = line.trim_start().split(':').next().and_then(|x| u32::from_str_radix(x, 16).ok()).filter(|x| *x >= BASE && *x < BASE + SIZE as u32 && line.contains(':') && !line.contains('<') || false);
+        let at = line.trim_start().split(':').next().and_then(|x| u32::from_str_radix(x, 16).ok()).filter(|x| *x >= BASE && *x < BASE + SIZE as u32 && line.contains(':') && !line.trim_end().ends_with(">:"));
         match at {
             Some(x) if spent[(x - BASE) as usize / 2] > 0 => { let i = (x - BASE) as usize / 2; out += &format!("{:7.3} {:9} {line}\n", 100.0 * spent[i] as f64 / all as f64, times[i]); }
             _ => out += &format!("{:17} {line}\n", ""),

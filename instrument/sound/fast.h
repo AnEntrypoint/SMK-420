@@ -10,7 +10,19 @@ enum { SND_BLOCK = 32, SND_TOP = 16383, SND_MIDDLE = 8192 };
 
 typedef union { float f; uint32_t u; } snd_bits_t;
 
-static inline float snd_clamp(float x, float low, float high) { return x < low ? low : x > high ? high : x; }
+#ifdef __clang__
+#define SND_FOUR _Pragma("clang loop unroll_count(4)")
+#define SND_TWO _Pragma("clang loop unroll_count(2)")
+#else
+#define SND_FOUR
+#define SND_TWO
+#endif
+
+static inline float snd_clamp(float x, float low, float high)
+{
+    x = x < high ? x : high;
+    return x > low ? x : low;
+}
 static inline float snd_abs(float x) { return x < 0.0f ? -x : x; }
 static inline float snd_mix(float a, float b, float x) { return a + (b - a) * x; }
 static inline float snd_part_of(int32_t value) { return (float)value * (1.0f / (float)SND_TOP); }

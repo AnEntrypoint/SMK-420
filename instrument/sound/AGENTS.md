@@ -1,10 +1,11 @@
 # Sound modules
 
-Portable C headers, float32 at 44,100 Hz, 1 to 32 frames a call. No allocation, no libm, no changing statics; the caller gives all memory.
+Portable C headers, float32 at 44,100 Hz, 1 to 32 frames a call. No allocation, no libm. The caller gives all memory, except two tables that the start
+fills and nothing changes afterwards: the sine (`sine.h`, 2,050 B) and the levels of the tape's 256 codes (`delay.h`, 1,024 B).
 Values are 0..16383 with the middle at 8192, as in `instrument/controls`. Nothing records sound.
 
-- `fast.h` maths. `voice.h` the pitched voice and a part with its notes. `sounds.h` 24 start sounds (4 kinds x 6 styles). `drums.h` twelve drums and
-  the rumble, `kits.h` five kits. `delay.h`, `reverb.h`, `filter.h` (one knob, and the sends), `drive.h` (and the limiter), `duck.h`,
+- `fast.h` maths, `sine.h` the sine from its table. `voice.h` the pitched voice and a part with its notes. `sounds.h` 24 start sounds (4 kinds x 6 styles). `drums.h` twelve drums and
+  the rumble, `kits.h` six kits (the sixth, PSYDUB, is index 5). `delay.h`, `reverb.h`, `filter.h` (one knob, and the sends), `drive.h` (and the limiter), `duck.h`,
   `colour.h` (phaser back, flanger forward, crush), `punch.h` (gate, pump, the octave voice of SHIMMER, the rate tables).
 - `rig.h` joins them: `snd_rig_track` for tracks 0..4, on either core, then `snd_rig_mix` once all five are done. Tracks write nothing in common.
 - `snd_rig_clock` gives the place in beats; without it the rig counts on by the tempo. Gate, pump and the sixteenth gate read it.
@@ -25,6 +26,31 @@ Values are 0..16383 with the middle at 8192, as in `instrument/controls`. Nothin
 - Levels: each sound -18 LUFS momentary for its phrase in `voice_test.c`; each drum the value in `drums_test.c`, the same in all kits.
   `level` fields are measured, not guessed: the test prints the even value.
 
+## Time on the chip
+
+The aim is 435 us a core for 32 frames (725.6 us). `sound.yml` times every track and the mix on the emulated chip (`chip/`) in six styles with 13 notes,
+12 drums and all sends, and saves the cost of every instruction beside the listing (artifact `profile`). The clock of the emulator is 240 MHz and its
+costs are real times measured on a 360 MHz chip, so its times are right as they are; the known error is -15 % to +10 %.
+
+What the chip charges, in its own 360 MHz cycles: whole-number add, shift, compare 1; load 2, one more when the value is used at once; store 1.5 to 2;
+float add or multiply 2, float to whole and back 2, divide 10 for whole numbers and 4 for floats; whole product 2 to 3, 64-bit product with sum about 5; a taken branch
+7.5; a call with its return 22; a flash line that is not in the cache 480. A 16-bit wide load or store rides free with a float operation before it. Therefore:
+
+- Waves are not computed sample by sample. A sum of sawtooths is a straight line with jumps, so `snd_saw` writes only its wraps, with their two
+  band-limiting corners, into a list of jumps, and one loop adds them up for all oscillators of a voice. A pulse is two sawtooths. Hard sync does the same
+  with the value worked out at each corner. Sines without BITE turn by rotation (three operations a sample).
+- When a tone or the width moves, the voice is made twice in that block, with the old and the new gains, and crossfaded: exact ramps, and no cost at rest.
+- The ladder's coefficients step every 8 frames, amplitude ramps every frame. Its states are kept shifted by the bias, which saves two additions a stage.
+  Stages 2 to 4 use a shorter curve, since what reaches them is already bounded.
+- A drum's settings are worked out only when one of them moves (`snd_drum_plan`). Its envelopes run in straight pieces of 8 frames.
+- Voices and drums add into a middle and a side. A track whose side is silent goes through drive and filter once.
+- Reverb and delay run at half the rate, one line after the other for the whole block.
+- What is silent is skipped: a drum that has died away, the reverb and the tape after their contents are gone, a send at zero.
+- Never assign a whole large struct on the stack (`*r = (snd_rig_t){0}`): the start runs on a small stack. Clear in place.
+
+A change for speed is compared with the reference, commit a878ae6: `null.c` plays every sound, every drum and full mixes with both versions, `null.py`
+prints what is left of the difference. Up to about -40 dB is phase and rounding; a band that moves more than 0.3 dB is a change of sound and has to be meant.
+
 ## Origin and licence
 
 All files are GPL-3.0-only and written here. Two contain a model taken from another project's source, both GPL-3.0-only:
@@ -39,5 +65,6 @@ RhinoTiger (hacha, GPL-3.0-only) gave the idea of the psytrance bass: every phas
 ## Tests
 
 `sound.yml` builds every `*_test.c` with the address and undefined-behaviour sanitizers and runs it, prints host cycles from a plain -O2 build,
-saves what was played as the artifact `waves`, and compiles `target.c` with the maker's compiler for sizes. Host cycles only rank the parts; the
-chip's own times come from the firmware workflow. "Jolt" is the largest fourth difference: a step of height h gives 6h.
+saves what was played as the artifact `waves`, and compiles `target.c` with the maker's compiler for sizes. Host cycles only rank the parts.
+The job `mix` renders the four scores (`pieces.py`, through `instrument/listen/rig/play.c`) and the demos and measures loudness, bands, width, density, kick and
+movement (`measure.py`), to compare them with recordings of other instruments. "Jolt" is the largest fourth difference: a step of height h gives 6h.
