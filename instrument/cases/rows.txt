@@ -106,6 +106,7 @@ low-octave,-k7@scale
 chord@tap
 low-octave,-k3-k7-k8@chord
 globe@tap
+k1@globe-+-low-g#,-a#:m
 k3@globe
 k4@globe:s
 k6@globe

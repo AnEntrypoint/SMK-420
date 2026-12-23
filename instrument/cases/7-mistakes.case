@@ -85,7 +85,7 @@ up OCT-
 screen has "STORE"
 tap OCT+
 wait 3000
-writes at most 9 sectors
+writes at most 2 sectors
 power off-on
 light PAD1 red-faint
 clear writes
@@ -210,7 +210,7 @@ turn K4 1 over 60
 wait 2500
 knob K4 is still
 listen shut 2000
-shut differs from open
+shut quieter than open above 300 by 4
 
 case wrong-side-visit-ends-notes
 covers bt@tap-/-hold

@@ -51,7 +51,7 @@ listen was 2000
 down SEQ
 wait 400
 tap PAD1
-dial K3 2
+dial K3 "x2"
 up SEQ
 wait 2000
 listen fast 2000
@@ -123,7 +123,7 @@ up SEQ
 wait 200
 light PAD2 green
 wait 2500
-listen kept 2000
+listen kept 4000
 kept has key U1
 
 case mute-on-the-bar
@@ -300,9 +300,9 @@ light CHORD on
 down U13
 wait 200
 listen minor 400
-minor has key U13
-minor has key U16
-minor has key U20
+minor has note C3
+minor has note D#3
+minor has note G3
 up U13
 down CHORD
 wait 400
@@ -312,8 +312,8 @@ wait 500
 down U13
 wait 200
 listen major 400
-major has key U17
-major lacks key U16
+major has note E3
+major lacks note D#3
 up U13
 
 case tap-tempo

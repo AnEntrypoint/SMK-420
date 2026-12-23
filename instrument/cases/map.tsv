@@ -107,6 +107,7 @@ low octave, K7	SCALE	both	root; SCALE minor, phrygian, dorian, harmonic, pentato
 CHORD	tap	both	on / off for the sound in hand, upper keys only			off	bright: on; faint: on for another sound	name
 low octave, K3 K7 K8	CHORD	both	chord: C minor; C# major; D minor 7; D# major 7; E minor 9; F sus 2; F# sus 4; G diminished; G# power; A octaves; A# fourths; B dub minor (root, minor third, fifth, ninth, wide); STRUM 0-120 ms, INVERSION 0-3, SPREAD 0-2 octaves		lin, step	minor 0 0 0		names
 GLOBE	tap	both	tap tempo, 4 taps (M: without loops)	40-240	at press		the beat	BPM
+K1	GLOBE + low G#, A#	M	INPUT level of the held key, both held: both	silence..+12 dB	bi	0 dB		INPUT 1, dB
 K3	GLOBE	both	TEMPO	40-240, 0.1 slow	lin	120		BPM
 K4	GLOBE	S	LIGHT, pads and buttons	50-100 %	sq	100		
 K6	GLOBE	both	GROOVE, all loops	50-75 %	lin	50		arc

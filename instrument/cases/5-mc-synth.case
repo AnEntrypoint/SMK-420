@@ -69,6 +69,7 @@ in M A
 tap BT
 clear
 tap PATCH
+wait 100
 radio plays 15 1
 down PATCH
 given hold
@@ -86,6 +87,7 @@ clear
 down UNDO
 tap PATCH
 up UNDO
+wait 100
 radio plays 15 2
 
 case synth-values-and-gaps-on-the-screen
@@ -145,7 +147,7 @@ during own tap U5 200
 own sound
 up U13
 mc on
-wait 3000
+wait 3200
 light BT faint
 radio silent on 15
 tap BT

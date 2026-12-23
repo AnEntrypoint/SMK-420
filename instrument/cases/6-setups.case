@@ -106,19 +106,23 @@ covers pad,-empty rec@tap play@tap <@tap
 in M A
 clear
 tap PAD1
+wait 100
 radio plays 10 36
 mc loop 1 records
 light PAD1 red-blink
 clear
 tap REC
+wait 100
 radio plays 16 95
 mc loop 1 plays
 light PAD1 green
 clear
 tap PLAY
+wait 100
 radio plays 16 81
 clear
 tap UNDO
+wait 100
 radio plays 16 94
 
 case mc-take-from-the-smk-side
@@ -296,7 +300,7 @@ covers pad,-playing-/-muted
 in S>M
 given beat
 mc on
-wait 3000
+wait 3200
 listen on 2000
 on onsets 4 every 500
 light PAD1 red-faint
@@ -356,3 +360,29 @@ wait 4000
 clear
 wait 2000
 jack clocks 96
+
+case input-level-under-its-key
+covers k1@globe-+-low-g#,-a#:m
+in M A
+clear
+down GLOBE
+wait 400
+down L9
+wait 100
+radio plays 16 126
+knob K1 named "INPUT 1"
+turn K1 2 over 300
+radio turns 16 20
+up L9
+wait 100
+radio releases 16 126
+clear
+turn K1 2 over 300
+radio silent on 16
+down L11
+wait 100
+radio plays 16 127
+turn K1 2 over 300
+radio turns 16 20
+up L11
+up GLOBE

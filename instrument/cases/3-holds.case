@@ -181,13 +181,18 @@ covers k8@knob-bank
 in S
 down U1
 given beat
-listen flat 2000
+down KB
+given hold
+dial K8 0
+up KB
+wait 500
+listen flat 2100
 down KB
 given hold
 dial K8 100
 up KB
 listen pumping 2100
-pumping differs from flat
+pumping dips by 4 after drum L1
 pumping onsets 4 every 500 of drum L1
 up U1
 
@@ -307,6 +312,8 @@ down PATCH
 wait 400
 tap L7
 up PATCH
+tap PATCH
+wait 100
 dial K4 -80
 tap PAD1
 wait 500
@@ -414,8 +421,8 @@ down U13
 down U20
 wait 200
 listen two 400
-two has key U13
-two has key U20
+two has note C3
+two has note G3
 up U13
 up U20
 down PARA

@@ -33,7 +33,7 @@ mc off
 wait 3500
 given beat
 mc on
-wait 3000
+wait 3200
 
 given hold
 wait 400

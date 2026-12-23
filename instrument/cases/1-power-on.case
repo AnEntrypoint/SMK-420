@@ -103,7 +103,7 @@ wait 200
 listen clean 500
 dial K6 100
 listen dirty 500
-dirty differs from clean
+dirty louder than clean above 300 by 6
 dirty louder than clean by -4
 clean louder than dirty by -4
 up U1

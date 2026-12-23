@@ -21,7 +21,7 @@ LINES = [
     rf'repeat \d+', rf'each( {TOUCH})+', 'end', r'given [a-z-]+', 'fill all pads', 'power off-on', 'clear( writes)?', 'count presses', r'presses are \d+',
     rf'listen {W} \d+', rf'during {W}( at \d+)? tap {TOUCH}( \d+)?( vel \d+)?',
     rf'{W} (sound|silent|moves|all-different|never above full)( from \d+)?', rf'{W} starts within \d+',
-    rf'{W} (louder|quieter|brighter|darker|thinner) than {W}( by -?\d+)?( from \d+)?', rf'{W} moves more than {W}',
+    rf'{W} (louder|quieter|brighter|darker|thinner) than {W}( above \d+)?( by -?\d+)?( from \d+)?', rf'{W} moves more than {W}', rf'{W} dips by \d+ (every \d+|after drum {KEY})', rf'{W} (has|lacks) note [A-G]#?\d',
     rf'{W} (same as|differs from) {W}', rf'{W} pitch ({N}|any|[+-]?\d+ of {W})', rf'{W} in scale [A-G]#? [a-z]+',
     rf'{W} (has|lacks) (key|drum) {KEY}( at( \d+)+| until \d+)?', rf'{W} rises over \d+', rf'{W} repeats every {N}( after \d+)?',
     rf'{W} onsets \d+ every {N}( of (key|drum) {KEY})?', rf'{W} onsets at( \d+)+', rf'{W} onsets \d+ in 16 places without( \d+)+ of key {KEY}',

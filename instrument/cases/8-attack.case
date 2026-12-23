@@ -35,7 +35,8 @@ wait 100
 light PAD3 dark
 wait 2500
 tap PAD3
-light PAD3 red-blink
+wait 100
+light PAD3 red
 
 case runaway-echo-with-its-time
 covers k2@fx k3:s low-white-keys@fx

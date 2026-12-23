@@ -64,6 +64,7 @@ up KB
 wait 500
 listen pumped 2000
 pumped moves more than plain
+pumped dips by 20 every 500
 up U13
 
 case rumble-sits-on-the-kick
