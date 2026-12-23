@@ -44,7 +44,7 @@ const row = ({ how, says, setup, state }) => `<div class="row${setup ? ' only-' 
 const holds = JSON.parse(await read(live + '/holds.json')), HOLD_OF = ['', 0, 1, 12, 13, 14, 15, 6, 7, 8, 9, 10];
 const jobRow = (i, id, side, page = 0) => {
   const j = facts.jobs[id];
-  const shown = side ? '' : holds[HOLD_OF[page]]?.dials[i][1] ?? '', start = !shown || shown === '0' || /^(FAR_|SOUND$|SET$|TEMPO$)/.test(j.id) || /FILTER$/.test(j.id) ? '' : /\ds$/.test(j.most) && /^[\d.]+$/.test(shown) ? shown + ' ms' : shown;
+  const shown = side ? '' : holds[HOLD_OF[page]]?.dials[i][1] ?? '', start = !shown || shown === '0' || /^(FAR_|SOUND$|SET$|TEMPO$)/.test(j.id) || /FILTER$/.test(j.id) ? '' : /\ds$/.test(j.most) && /^[\d.]+$/.test(shown) ? shown + ' ms' : shown.replace(/^(\d+\/\d+)\.$/, '$1 dotted');
   return `<div class="row${side === undefined ? '' : side ? ' only-mc' : ' not-mc'}"><dt>${KNOB(i)}: ${esc(j.name)}</dt><dd>${side ? '<strong class="mark">Not there yet.</strong> ' : ''}${say(j.id)}${JOB_LATER[j.id] ? ` <strong class="mark">Not there yet.</strong> ${JOB_LATER[j.id]}` : ''} <span>${esc(valueOf(j))}${start ? '. At switch-on: ' + esc(start) : ''}${start.endsWith('.') ? '' : '.'}</span></dd></div>`;
 };
 const knobRows = page => facts.pages[page].map[0].map((id, i) => { const far = facts.pages[page].map[1][i]; return (id ? jobRow(i, id, far && far !== id ? 0 : undefined, page) : '') + (far && far !== id ? jobRow(i, far, 1, page) : ''); }).join('');

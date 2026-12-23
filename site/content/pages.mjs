@@ -1,10 +1,13 @@
 import { panel, drawing } from '../panel.mjs';
 import { rescue } from './rescue.mjs';
 import { PLAIN, stateOf } from './faults.mjs';
+import { DEMOS } from './demos.mjs';
 
 const setups = `<fieldset class="choice"><legend hidden>Setup</legend><label><input type="radio" name="setup" value="alone" checked>Alone</label><label><input type="radio" name="setup" value="ko">With a KO</label><label><input type="radio" name="setup" value="mc">With an MC-420</label></fieldset>`;
 const power = '<button type="button" class="go" data-power aria-pressed="false">Switch on</button>';
-const showButton = (id, text = 'Show me') => `<button type="button" class="go quiet show" data-show="${id}">${text}</button>`;
+const showButton = (id, text = 'Show me') => `<button type="button" class="go quiet show" data-show="${id}" aria-label="${text}: ${NAMES[id]}">${text}</button>`;
+const NAMES = Object.fromEntries(DEMOS.map(d => [d.id, d.title]));
+const HOLD = `To hold a button with a mouse, press it longer than SECONDS seconds: it stays held. Press it again to let go. On a computer keyboard, Shift and Enter hold it and let it go.`;
 const intro = 'The panel runs the firmware\'s own code for controls, screen, lights and sound. It does not run the chip: load, Bluetooth and flash memory behave differently on a keyboard.';
 
 export const pages = c => {
@@ -12,13 +15,14 @@ export const pages = c => {
   const demo = id => demos.find(d => d.id === id);
   const live = text => `<div class="live"><div class="bar">${power}<p id="caption" role="status">${text}</p></div><a class="skip here" href="#after">Skip the panel</a>${panel('ready.png', c.brief, c.start)}</div><p class="text soft" id="after" tabindex="-1">${intro} It is not finished.</p>`;
   const dock = text => `<div id="dock"><button type="button" id="dock-name" aria-expanded="false" aria-controls="says"></button><div id="says" class="part" aria-live="polite"><p class="soft">${text}</p></div></div>`;
+  const hold = HOLD.replace('SECONDS', facts.tapMs / 1000);
   const signed = analysis.signed;
   const nothing = `<strong>There is nothing to install yet.</strong> The firmware has not run on a keyboard, and our audit has not signed it. <a href="install.html">What is missing</a>`;
 
   return [
 { path: 'index.html', nav: '', title: 'SMK-420, firmware for the M-VAVE SMK-37 Elite', description: 'Sixteen loops, four sounds, drums and dub effects on the SMK-37 Elite. Try the panel in the browser. Not ready to install.',
 body: `<h1>SMK-420, firmware for the M-VAVE SMK-37 Elite</h1>
-<p class="text lead">Drums on the lowest keys, four sounds on the others, sixteen loops on the pads. Hold a button and the knobs and low keys change their work: FX makes them echo and reverb. ${signed ? '' : '<strong>There is nothing to install yet.</strong> <a href="install.html">Why</a>'}</p>
+<p class="text lead">Drums on the lowest keys, four sounds on the others, sixteen loops on the pads. Hold a button and the knobs and low keys change their work: with FX held, low E freezes the reverb. ${signed ? '' : '<strong>There is nothing to install yet.</strong> <a href="install.html">Why</a>'}</p>
 <ul class="tasks first">
 <li><button type="button" class="go quiet show" data-show="loop">Record a loop</button></li>
 <li><button type="button" class="go quiet show" data-show="echo">Throw an echo</button></li>
@@ -27,7 +31,7 @@ body: `<h1>SMK-420, firmware for the M-VAVE SMK-37 Elite</h1>
 </ul>
 ${live('A button with ▶ shows it here, with sound. Or touch a control to read what it does.')}
 <div class="bar">${setups}<p class="soft">KO: a KO II or EP-40 on the MIDI jack. MC-420: our other instrument, not joined yet.</p></div>
-${dock(`Touch a control on the panel. Its taps, holds and turns appear here. With a mouse, press a button for longer than ${facts.tapMs / 1000} seconds and it stays held, so you can turn a knob or press a key with it. On a computer keyboard, Shift and Enter hold it.`)}
+${dock(`Touch a control on the panel. Its taps, holds and turns appear here. ${hold}`)}
 <div class="state"><p>The firmware has not run on a keyboard, and our audit has not signed it. V016 is the maker's firmware; keep it for now. The page keeps its sound (${kb('live.wasm')} KB) for use without a connection.</p></div>` },
 
 { path: 'play.html', nav: 'Play', title: 'Ways to play', description: 'A first loop, a dub set, a drop, playing with a KO.',
@@ -43,6 +47,7 @@ body: `<h1>Ways to play</h1>
 </div>
 ${live('Press "Show me" where you see it. The panel plays that step with sound.')}
 <div class="text">
+<p class="soft">${hold}</p>
 <h2 id="dub">A dub set</h2>
 <ol><li>${esc(demo('dub').short)} ${showButton('dub')}</li>
 <li>Turn K2 for echo on the sound in hand, K1 for reverb. Hold FX and turn K2 for longer echoes, K4 for darker ones.</li>
@@ -73,7 +78,8 @@ ${live('Touch a control to read what it does.')}
 <div class="bar">${setups}<p><a href="sheet.html">All of it on one printed page</a></p></div>
 ${dock('Touch a control on the panel, or read on.')}
 <h2>Rules that hold everywhere</h2>
-<ul class="text"><li>A tap is shorter than ${facts.tapMs / 1000} seconds. A tap switches; a hold lasts as long as your finger.</li>
+<ul class="text"><li>On this page: ${hold}</li>
+<li>A tap is shorter than ${facts.tapMs / 1000} seconds. A tap switches; a hold lasts as long as your finger.</li>
 <li>Hold a button and the knobs change their work. Let go, and they are back.</li>
 <li>"At switch-on" gives the value with the first sound, ${facts.sounds[0][0]}. Other sounds start with other values.</li>
 <li>Knobs move from the value they have. Nothing jumps. Turn fast for more.</li>
@@ -91,7 +97,7 @@ ${facts.kits.map((kit, n) => `<tr><th scope="row">${kit}</th>${facts.sounds.map(
 </tbody></table></div>
 <p class="text">Notes at once: BASS ${facts.notesOf[0]}, LEAD ${facts.notesOf[1]}, STAB ${facts.notesOf[2]}, PAD ${facts.notesOf[3]}. Hold PATCH and turn K2 to choose; K1 takes a sound from another family, K8 the kit.</p>
 <h2 id="recordings">Recordings</h2>
-<p class="text">Played by the whole firmware in an emulator, version <a href="${repo}/commit/${c.tapes.build}">${c.tapes.build}</a>. The notes came over USB from a computer; they are not loops made on the keyboard. The sound is still being worked on, and nobody has judged these by ear yet.</p>
+<p class="text">Played by the whole firmware in an emulator, version <a href="${repo}/commit/${c.tapes.build}">${c.tapes.build}</a>. The notes came over USB from a computer; they are not loops made on the keyboard. The sound is still being worked on, and nobody has judged these by ear yet. They need a connection.</p>
 <ul class="pieces">${c.tapes.pieces.map(t => `<li><div><b>${t.title}</b><span>${t.bpm} BPM, ${t.length.toLowerCase()}</span></div><audio controls preload="none" src="${t.file}.mp3" aria-label="${t.title}"></audio></li>`).join('')}</ul>
 <h2 id="drums">Twelve drums on the lowest keys</h2>
 <p class="text">From low C: ${facts.drums.map(d => d.toLowerCase()).join(', ')}.</p>
@@ -164,7 +170,7 @@ body: `<div class="text"><h1>Source and credits</h1>
 <p>This project has nothing to do with M-VAVE. SMK-37 is the name of their keyboard. Other names belong to their owners.</p>
 <h2>The music</h2>
 <p>The kits and sounds are named after music that others made first. Dub: King Tubby and Lee "Scratch" Perry, in Kingston, Jamaica. Techno: Juan Atkins, Derrick May and Kevin Saunderson, from Belleville near Detroit. The bass sound REESE has its name from a record Saunderson made as Reese.</p>
-<h2>This site</h2><p>No cookies, no counting of visitors, nothing loaded from elsewhere. After one visit it works without a connection.</p></div>` },
+<h2>This site</h2><p>No cookies, no counting of visitors, nothing loaded from elsewhere. After one visit it works without a connection, except the recordings.</p></div>` },
   ];
 };
 

@@ -30,6 +30,7 @@ async function explain(part) {
 }
 
 if (narrow.matches) $$('.k .n').forEach(n => { n.textContent = brief[n.textContent] || n.textContent; });
+const CALLED = new Map($$('.panel .b').map(b => [b, b.getAttribute('aria-label') || b.textContent])), name = (b, light) => { const all = CALLED.get(b) + light; if (b.getAttribute('aria-label') !== all) b.setAttribute('aria-label', all); };
 const LOOP = ['', 'opens', 'records', 'plays', 'muted'], KEY = $$('.panel [data-a="2"]').map(k => k.getAttribute('aria-label'));
 function paint({ dots, lights, dials, keys, lines, values, loops, did, ended }) {
   if (did) { mark(did[0], did[1], did[2]); return; }
@@ -50,7 +51,7 @@ function paint({ dots, lights, dials, keys, lines, values, loops, did, ended }) 
     pad.classList.toggle('lit', lit && most > 14);
     if (lit) pad.style.setProperty('--l', rgb.map(c => Math.round(Math.min(255, 255 * Math.pow(c / 48, .5)))).join(' ')); else pad.style.removeProperty('--l');
   });
-  if (lights) $$('.panel .b').forEach(b => { const lit = lights[48 + +b.dataset.i]; b.classList.toggle('faint', lit === 1); b.classList.toggle('bright', lit === 2); });
+  if (lights) $$('.panel .b').forEach(b => { const lit = lights[48 + +b.dataset.i]; b.classList.toggle('faint', lit === 1); b.classList.toggle('bright', lit === 2); name(b, lit === 2 ? ', lit' : lit === 1 ? ', dim' : ''); });
   dials.forEach(([name, value], i) => {
     const s = i < 8 ? at(3, i) : at(4, i - 8), box = s.parentElement;
     box.firstElementChild.textContent = (narrow.matches && brief[name]) || name || (i < 8 ? 'K' + (i + 1) : 'FADER' + (i - 7));
@@ -118,7 +119,7 @@ function off() {
   if (stage) stage.classList.remove('on');
   $$('.p').forEach((p, i) => { p.classList.remove('lit'); p.style.removeProperty('--l'); delete p.dataset.loop; p.setAttribute('aria-label', 'Pad ' + (i + 1)); });
   if (stage) still('').catch(() => {});
-  $$('.panel .b').forEach(b => b.classList.remove('faint', 'bright'));
+  $$('.panel .b').forEach(b => { b.classList.remove('faint', 'bright'); name(b, ''); });
   $$('[data-power]').forEach(b => { b.setAttribute('aria-pressed', 'false'); b.textContent = 'Switch on'; });
 }
 
@@ -224,6 +225,12 @@ if (stage) {
   };
   stage.addEventListener('pointerup', release);
   stage.addEventListener('pointercancel', release);
+  stage.addEventListener('click', event => {
+    const e = event.target.closest('button[data-c]');
+    if (!e || event.detail) return;
+    explain(e.dataset.c);
+    if (e.dataset.a) { press(e, e.dataset.a === '0' ? 1 : 104); setTimeout(() => press(e, 0), 120); }
+  });
   stage.addEventListener('contextmenu', event => event.preventDefault());
   const pressed = new Set();
   stage.addEventListener('keydown', event => {
