@@ -9,9 +9,9 @@
 #define FL_FAR(fn) (&fn)
 #include "fm1_flash_map.h"
 
-enum { CHIP_BYTES = 1 << 20, CHIP_SECTORS = CHIP_BYTES / 4096, HEAD_BYTES = 32, CUT_NOTHING = 0, CUT_DONE, CUT_FRONT, CUT_BACK, CUT_BITS, CUT_NEARLY, CUT_WAYS };
+enum { CHIP_BYTES = 1 << 20, CHIP_SECTORS = CHIP_BYTES / 4096, HEAD_BYTES = 32, CUT_NOTHING = 0, CUT_DONE, CUT_FRONT, CUT_BACK, CUT_BITS, CUT_NEARLY, CUT_WAYS, ONE_TOO_MANY = CUT_WAYS, BAD_WAYS };
 typedef struct { uint32_t sfc_con, spi_con; } fl_saved_t;
-static struct { uint8_t mem[CHIP_BYTES], page[256], command; uint32_t cs, count, address, wel, busy, clock, acts, cut_at, cut_way, last_bytes, erases[CHIP_SECTORS]; } chip;
+static struct { uint8_t mem[CHIP_BYTES], page[256], command; uint32_t cs, count, address, wel, busy, clock, acts, cut_at, cut_way, power_stays, last_bytes, erases[CHIP_SECTORS]; } chip;
 static jmp_buf power_lost;
 static uint32_t seed = 11;
 static uint32_t chance(uint32_t most) { seed = seed * 1664525u + 1013904223u; return (seed >> 8) % most; }
@@ -25,6 +25,7 @@ static uint8_t part_done(uint8_t was, uint8_t wanted, uint32_t at, uint32_t n, u
     case CUT_FRONT: return at < edge ? wanted : was;
     case CUT_BACK: return at >= edge ? wanted : was;
     case CUT_BITS: return (uint8_t)(was ^ (moving & chance(256)));
+    case ONE_TOO_MANY: return at == left_bit / 8u % n ? (uint8_t)(wanted & ~(1u << left_bit % 8u)) : wanted;
     default: return at == left_bit / 8u % n ? (uint8_t)(was ^ (moving & ~(1u << left_bit % 8u))) : wanted;
     }
 }
@@ -40,7 +41,7 @@ static void chip_acts(uint32_t from, uint32_t n, int erases)
     }
     chip.wel = 0;
     chip.busy = 2;
-    if (cut) longjmp(power_lost, 1);
+    if (cut && !chip.power_stays) longjmp(power_lost, 1);
 }
 static int fl_enter(fl_saved_t *s) { (void)s; return 0; }
 static void fl_exit(const fl_saved_t *s) { (void)s; if (chip.busy) abort(); }

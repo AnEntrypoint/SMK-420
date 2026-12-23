@@ -1,0 +1,53 @@
+melodee: places_erase stands in the tables: STORE_FLASH
+melodee: places_write stands in the tables: STORE_FLASH
+melodee: ota_erase stands in the tables: none
+melodee: ota_prog stands in the tables: none
+melodee: fl_write stands in the tables: none
+melodee: STORE_FLASH is named by: bring_reads, fm1_main
+melodee: SPI0: fl_erase4k_ram, fl_jedec_ram, fl_prog_ram, fl_read_ram, fl_status_ram
+melodee: the cache port: fl_erase4k_ram, fl_jedec_ram, fl_prog_ram, fl_read_ram, fl_status_ram
+melodee: the flash pins: fl_erase4k_ram, fl_jedec_ram, fl_prog_ram, fl_read_ram, fl_status_ram
+melodee: an address inside the driver: nobody
+melodee: fl_erase4k_ram: _start <- nobody
+melodee: fl_erase4k_ram: fl_erase4k_ram <- ota_erase, places_erase
+melodee: fl_erase4k_ram: fm1_cstart <- _start
+melodee: fl_erase4k_ram: fm1_main <- fm1_cstart
+melodee: fl_erase4k_ram: ota_boot_cleanup <- fm1_main
+melodee: fl_erase4k_ram: ota_erase <- ota_boot_cleanup, ota_stage, ota_unstage
+melodee: fl_erase4k_ram: ota_session <- fm1_main
+melodee: fl_erase4k_ram: ota_stage <- ota_session
+melodee: fl_erase4k_ram: ota_unstage <- ota_session
+melodee: fl_erase4k_ram: places_erase <- nobody
+melodee: fl_prog_ram: _start <- nobody
+melodee: fl_prog_ram: fl_prog_ram <- fl_write
+melodee: fl_prog_ram: fl_write <- ota_prog, places_write
+melodee: fl_prog_ram: fm1_cstart <- _start
+melodee: fl_prog_ram: fm1_main <- fm1_cstart
+melodee: fl_prog_ram: ota_prog <- ota_session, ota_stage, ota_stage_head
+melodee: fl_prog_ram: ota_session <- fm1_main
+melodee: fl_prog_ram: ota_stage <- ota_session
+melodee: fl_prog_ram: ota_stage_head <- ota_stage
+melodee: fl_prog_ram: places_write <- nobody
+loader: SPI0: fl_erase4k_ram, fl_jedec_ram, fl_prog_ram, fl_read_ram, fl_status_ram
+loader: the cache port: fl_erase4k_ram, fl_jedec_ram, fl_prog_ram, fl_read_ram, fl_status_ram
+loader: the flash pins: fl_erase4k_ram, fl_jedec_ram, fl_prog_ram, fl_read_ram, fl_status_ram
+loader: an address inside the driver: nobody
+loader: fl_erase4k_ram: _start <- nobody
+loader: fl_erase4k_ram: fl_erase4k_ram <- ldr_main, ldr_sector
+loader: fl_erase4k_ram: ldr_cstart <- _start
+loader: fl_erase4k_ram: ldr_main <- ldr_cstart
+loader: fl_erase4k_ram: ldr_sector <- ldr_main
+loader: fl_prog_ram: _start <- nobody
+loader: fl_prog_ram: fl_prog_ram <- ldr_main, ldr_prog
+loader: fl_prog_ram: ldr_cstart <- _start
+loader: fl_prog_ram: ldr_main <- ldr_cstart
+loader: fl_prog_ram: ldr_prog <- ldr_main, ldr_sector
+loader: fl_prog_ram: ldr_sector <- ldr_main
+stub: SPI0: nobody
+stub: the cache port: nobody
+stub: the flash pins: nobody
+stub: an address inside the driver: nobody
+tables in text: pointers to the writing driver: 0
+tables in data: pointers to the writing driver: 0
+tables in dsptables: pointers to the writing driver: 0
+tables in smkx: pointers to the writing driver: 0

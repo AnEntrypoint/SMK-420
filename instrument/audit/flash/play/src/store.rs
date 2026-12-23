@@ -67,7 +67,9 @@ fn same_kept(a: &[u8], b: &[u8]) -> bool { KEPT.iter().all(|(_, span)| a[span.cl
 pub fn what_store_leaves(f: &Files, r: &mut Report) {
     let own = home(f);
     let stored = stored_by_ours(f, &layout(&f.ours, &own));
-    r.expect(&format!("K20 ours stores a set in the emulator: places {:?}", kept(&stored).keys()), kept(&stored).contains_key(&1));
+    let has_store = symbol(&f.symbols, "store_writer").is_some();
+    if has_store { r.expect(&format!("K20 ours stores a set in the emulator: places {:?}", kept(&stored).keys()), kept(&stored).contains_key(&1)); }
+    else { println!("  this build has no STORE: only sectors made here"); }
     let noise = |salt: usize, n: usize| -> Vec<u8> { (0..n).map(|i| ((i + salt) * 197 >> 3) as u8).collect() };
     let full: Vec<u8> = (0..9u8).flat_map(|s| sector(100 + s as u32, s % 8, 1 + s % 6, 0, 1, &noise(s as usize, SECTOR - HEAD))).collect();
     let mut cut = full.clone();
@@ -81,7 +83,7 @@ pub fn what_store_leaves(f: &Files, r: &mut Report) {
         for (at, bytes) in [(0, &b"TRIMCOPY"[..]), (0x224, b"trimdat\0"), (0x800, b"FELU"), (0xFF8, b"usrdata\0")] { words[s * SECTOR + at..s * SECTOR + at + bytes.len()].copy_from_slice(bytes); }
     }
     let plain = starts(f, &starts(f, &own));
-    for (name, left) in [("a set stored by ours", stored[PLACES_AT].to_vec()), ("nine full sectors", full), ("nine sectors cut off while written", cut), ("V016's own marks in all nine", words), ("zeros", vec![0; 9 * SECTOR])] {
+    for (name, left) in [(if has_store { "a set stored by ours" } else { "one set" }, if has_store { stored[PLACES_AT].to_vec() } else { [sector(1, 1, 4, 0, 1, &noise(3, 900)), vec![0xFF; 8 * SECTOR]].concat() }), ("nine full sectors", full), ("nine sectors cut off while written", cut), ("V016's own marks in all nine", words), ("zeros", vec![0; 9 * SECTOR])] {
         let mut flash = own.clone();
         flash[PLACES_AT].copy_from_slice(&left);
         let first = starts(f, &flash);

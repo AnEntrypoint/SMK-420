@@ -1,7 +1,7 @@
 import concurrent.futures, pathlib, re, shutil, subprocess, sys, tempfile
 from prove import body, number, root, here
 
-PLACES = {"places": "instrument/controls/places.h", "store": "instrument/controls/store.h", "smk": "firmware/src/smk.c", "driver": "firmware/hal/fm1_flash.h", "map": "firmware/hal/fm1_flash_map.h"}
+PLACES = {"places": "instrument/controls/places.h", "store": "instrument/controls/store.h", "smk": "firmware/src/smk.c", "sound": "firmware/src/instrument.c", "driver": "firmware/hal/fm1_flash.h", "map": "firmware/hal/fm1_flash_map.h"}
 PAGES_DONE = "    if (!w->failed && w->at % PAGE_BYTES) writer_page(w);\n"
 HEADS_DONE = "    uint32_t serial = p->newest + 1u;\n    places_find(p, f);\n"
 TAKEN_ASIDE = "    static uint8_t aside[PLACE_SECTORS][SECTOR_BYTES];\n    for (uint32_t n = 0; n < parts; n++) { f->read(f->self, sector_at(w->sector[n]), aside[n], SECTOR_BYTES); f->erase(f->self, sector_at(w->sector[n])); }\n"
@@ -20,9 +20,12 @@ BREAKS = [
     ("the first free sector instead of the next one", "red", [("places", "(p->last + s) % PLACE_SECTORS", "s % PLACE_SECTORS")]),
     ("the old copy's sectors count as free", "red", [("places", "if (!(taken >> at & 1u)) sector[frees++]", "if (taken | 1u) sector[frees++]")]),
     ("a set with a part missing is taken", "red", [("places", "parts == (1u << head[s].parts) - 1u", "parts")]),
+    ("STORE fills the last sectors too", "red", [("places", "w->frees - parts + old < spare", "0")]),
+    ("what was written is not compared", "other net", [("places", "if (back[b] != ((const uint8_t *)from)[at + b]) return 0;", ";")]),
     ("a new one carries the serial of the last", "red", [("places", ".serial = p->newest + 1u", ".serial = p->newest")]),
     ("the newest copy is taken away first", "red", [("places", "h.serial < oldest", "h.serial > oldest")]),
     ("an unchanged pairing is written", "red", [("smk", "return differs && (", "return (")]),
+    ("STORE writes when the sound does not rest", "red", [("smk", "sound_rests() && flash_ok", "(sound_rests() | 1) && flash_ok")]),
     ("no limit to the pairings of a start", "red", [("smk", " || pairing.writes >= PAIRINGS_A_START", "")]),
 ]
 
@@ -48,7 +51,7 @@ def build(folder, texts):
     sizes = (root / "firmware/src/ble/ble_store.h").read_text()
     glue = part(texts["smk"], "_Static_assert(PLACES_FROM == FL_GAP_LO", "static const flash_t STORE_FLASH = {0, places_read, places_erase, places_write, places_rest};")
     pairing = part(texts["smk"], "typedef struct { uint8_t valid, flags, addr[6]", "\nstatic void store_turn(void)\n").removesuffix("static void store_turn(void)\n")
-    defines = "".join(f"#define {n} {number(sizes, n)}\n" for n in ("BLE_DEV_STORE_SIZE", "BLE_DEV_BONDED")) + "#define BLE_RF_COPY_SIZE 32u\n"
+    defines = "".join(f"#define {n} {number(sizes, n)}\n" for n in ("BLE_DEV_STORE_SIZE", "BLE_DEV_BONDED")) + "#define BLE_RF_COPY_SIZE 32u\n#define FM1_TICKS_PER_US 24u\n" + "".join(re.findall(r"^enum \{ REST_BLOCKS = \d+ \};\n", texts["sound"], re.M))
     (folder / "smk_parts.h").write_text(defines + saved + "\nstatic mel_ble_saved_t mb_saved;\n" + glue + "\n" + pairing + body(texts["smk"], "store_turn") + "\n")
     made = subprocess.run(["gcc", "-std=gnu11", "-O2", "-w", "-DBOARD_SMK37=1", "-fsanitize=address,undefined", "-fno-sanitize-recover=all", f"-I{folder}", f"-I{folder}/controls", "-o", folder / "run", folder / "store_power.c"], capture_output=True, text=True)
     return made.stderr if made.returncode else ""

@@ -10,6 +10,7 @@ SET = re.compile(r"^\s*(r\d+) = " + NUMBER + r"(?:\s|$)")
 ADD = re.compile(r"^\s*(r\d+) = (r\d+) ([+-]) " + NUMBER + r"(?:\s|$)")
 COPY = re.compile(r"^\s*(r\d+) = (r\d+)\s*#?\s*$")
 WRITES = re.compile(r"^\s*(r\d+)(?:_r\d+)? (?:=|\+=|-=|&=|\|=|\^=|\*=|<<=|>>=)")
+CLOSES = re.compile(r"^\s*\}.*<.* : [0-9a-f]+ >\s*$")
 MEMORY = re.compile(r"\[(r\d+)\s*\+\s*" + NUMBER + r"\]")
 
 
@@ -22,6 +23,8 @@ def functions(text):
         found = LINE.match(line)
         if found and name:
             out[name].append((int(found[1], 16), found[2]))
+        elif name and out[name] and CLOSES.match(line):
+            out[name].append((out[name][-1][0], "call by condition " + line.strip()))
     return {k: v for k, v in out.items() if v}
 
 
@@ -123,6 +126,8 @@ def early(folder):
         for at, text in code[name]:
             if LATER.search(text):
                 wrong.append(f"{name} jumps through a register at {at:#x}")
+            if not re.search(r"\b(?:call|goto)\b", text):
+                continue
             for value in re.findall(r": ([0-9a-f]+) >", text):
                 target = int(value, 16)
                 if target in starts:
@@ -133,8 +138,27 @@ def early(folder):
     return ["melodee: before unpacking: " + ", ".join(sorted(seen)), "melodee: before unpacking, memory named: " + ", ".join(f"{v:#x}" for v in memory)] + ["melodee: before unpacking, WRONG: " + w for w in wrong], len(wrong)
 
 
+def handed_on(folder):
+    spots = {}
+    for line in (folder / "melodee.sym").read_text().splitlines():
+        parts = line.split()
+        if len(parts) >= 5 and re.match(r"^[0-9a-f]{8}$", parts[0]) and re.match(r"^[0-9a-f]{8}$", parts[-2]):
+            spots[parts[-1]] = (int(parts[0], 16), int(parts[-2], 16))
+    code, lines, data = functions((folder / "melodee.dis").read_text()), [], (folder / "text.bin").read_bytes()
+    for name in ("places_erase", "places_write", "ota_erase", "ota_prog", "fl_erase4k", "fl_write"):
+        if name not in spots:
+            continue
+        at = [0x02001000 + i for i in range(0, len(data) - 3, 2) if struct.unpack_from("<I", data, i)[0] == spots[name][0]]
+        tables = sorted({table for a in at for table, (low, size) in spots.items() if low <= a < low + size})
+        lines.append(f"melodee: {name} stands in the tables: " + (", ".join(tables) or "none"))
+    if "STORE_FLASH" in spots:
+        low, size = spots["STORE_FLASH"]
+        lines.append("melodee: STORE_FLASH is named by: " + ", ".join(sorted(n for n, body in code.items() if any(low <= v < low + size for v in touched(body)))))
+    return lines
+
+
 def report(folder):
-    lines = []
+    lines = handed_on(folder)
     for program in ("melodee", "loader", "stub"):
         code, callers, facts = look(folder, program)
         for what in ("SPI0", "the cache port", "the flash pins", "an address inside the driver"):

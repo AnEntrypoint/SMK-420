@@ -136,6 +136,54 @@ fn gesture_in_a_set(f: &Files, base: &[u8], r: &mut Report) {
     }
 }
 
+fn p33(k: &mut Keyboard, operation: u32, at: u32, value: u32) {
+    const CON: u32 = 0x13E08;
+    k.m.soc.write32(CON, 0);
+    for byte in [operation << 5 | at >> 8 & 3, at & 255, value] {
+        k.m.soc.write32(CON + 4, byte);
+        k.m.soc.write32(CON, 0x11);
+    }
+    k.m.soc.write32(CON, 0);
+}
+
+fn starts_again(w: &mut Watch, cause: u32) {
+    let before = w.k.m.soc.resets;
+    p33(&mut w.k, 1, 0xA0, 0x10);
+    for _ in 0..1000 {
+        w.k.m.run(20).expect("runs");
+        if w.k.m.soc.resets != before { break; }
+    }
+    assert_eq!(w.k.m.soc.resets, before + 1, "one reset");
+    p33(&mut w.k, 0, 0x12, cause);
+}
+
+fn restarts(f: &Files, base: &[u8], r: &mut Report) {
+    for (name, causes, ends_in_download) in [
+        ("switched off and on, the memory kept", &[1u32, 1, 1, 1, 1, 1][..], false),
+        ("switched off and on, both power bits", &[3, 3, 3, 3, 3, 3][..], false),
+        ("the watchdog", &[4, 4, 4][..], true),
+        ("the watchdog, a power bit left standing", &[5, 5, 5][..], true),
+        ("a restart of its own", &[0x40, 0x40, 0x40][..], true),
+        ("no cause told", &[0, 0, 0][..], true),
+        ("switched on in between", &[4, 1, 4, 1, 4][..], true),
+    ] {
+        let mut w = Watch::on(f, &f.ours, Some(base));
+        w.wait(4000);
+        let mut at = None;
+        for (turn, &cause) in causes.iter().enumerate() {
+            starts_again(&mut w, cause);
+            w.wait(4000);
+            if w.downloads > 0 { at = Some(turn + 1); break; }
+        }
+        let sounds = at.is_none() && w.sounds();
+        r.expect(&format!("A5 {name}: {} restarts within 30 s each, download mode after {at:?}, sounds {sounds}", causes.len()), if ends_in_download { at == Some(causes.len()) } else { at.is_none() && sounds } && w.k.touched.is_empty());
+    }
+    let mut w = Watch::on(f, &f.ours, Some(base));
+    for _ in 0..4 { w.wait(32_000); starts_again(&mut w, 4); }
+    w.wait(4000);
+    r.expect(&format!("A5 the watchdog four times, 32 s apart: {} times in download mode", w.downloads), w.downloads == 0);
+}
+
 fn failed_starts(f: &Files, base: &[u8], r: &mut Report) {
     let mut w = Watch::on(f, &f.ours, Some(base));
     for turn in 1..=3 {
@@ -401,6 +449,7 @@ fn main() {
         ("pressed", Box::new(|r| pressed(&f, &base, r))),
         ("gesture", Box::new(|r| gesture_in_a_set(&f, &base, r))),
         ("failed-starts", Box::new(|r| failed_starts(&f, &base, r))),
+        ("restarts", Box::new(|r| restarts(&f, &base, r))),
         ("slow-erase", Box::new(|r| { slow_erase(&f, &base, 700_000, 600, 9, r); slow_erase(&f, &base, 300_000, 3_000, 6, r); })),
         ("dead-chip", Box::new(|r| { let (restarts, downloads) = slow_erase(&f, &base, 600_000_000, 600, 60, r); println!("  a chip that never gets ready: {restarts} restarts, {downloads} times in download mode in 60 s"); })),
         ("refused", Box::new(|r| refused(&f, r))),

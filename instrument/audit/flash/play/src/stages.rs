@@ -3,8 +3,10 @@ use fm1_core::Bus;
 use fm1_soc::{smk, Action};
 use smk37::keyboard::*;
 use smk37::Report;
+use std::panic::{catch_unwind, AssertUnwindSafe};
 
 const FLASH_WINDOW: u32 = 0x0200_0000;
+const APPLICATION: u32 = 0x0200_1000;
 const MAILBOX: u32 = 0x01C7FD80;
 const WORD: &[u8] = b"usb_update_mode";
 const FOR_EVER: [u8; 2] = [0xF7, 0x9F];
@@ -16,24 +18,33 @@ const AFTER_POWER: std::ops::Range<u64> = 450..1200;
 #[derive(Clone, Copy, PartialEq)]
 enum Press { Never, FromPowerOn, After(u64) }
 
-struct Seen { reached: bool, download: Option<u64>, resets: u32, halted: Option<String> }
+struct Seen { reached: bool, download: Option<u64>, resets: u32, halted: Option<String>, first: Option<(u64, u32)> }
 
 fn starts(f: &Files, patches: &[(u32, &[u8])], press: Press, limit_ms: u64) -> Seen {
     let mut k = Keyboard::on(&f.ours, "stages", &f.out, false, None);
-    for (at, bytes) in patches {
-        let from = (at - FLASH_WINDOW) as usize;
-        k.m.soc.xip[from..from + bytes.len()].copy_from_slice(bytes);
-    }
+    let whole = k.m.soc.xip.clone();
+    let (mut spoiled, mut resets_seen) = (false, k.m.soc.resets);
     let hold = |k: &mut Keyboard| for b in [KNOB_BANK, REC] { k.act(Action::Key { id: smk::BTN0 + b, down: true }); };
     if press == Press::FromPowerOn { hold(&mut k); }
     let place = patches.first().map(|(at, bytes)| *at..=at + bytes.len() as u32);
-    let mut seen = Seen { reached: place.is_none(), download: None, resets: 0, halted: None };
+    let mut seen = Seen { reached: place.is_none(), download: None, resets: 0, halted: None, first: None };
     let (mut pressed, from) = (press == Press::FromPowerOn, k.m.soc.resets);
     loop {
         let ms = k.microseconds() / 1000;
         if ms >= limit_ms { break; }
         if let Press::After(when) = press { if !pressed && ms >= when { pressed = true; hold(&mut k); } }
-        if let Err(why) = k.m.run(1000) { seen.halted = Some(why); break; }
+        let pc = k.m.cpu.pc;
+        if k.m.soc.resets != resets_seen {
+            resets_seen = k.m.soc.resets;
+            spoiled = false;
+            for (at, bytes) in patches { let from = (at - FLASH_WINDOW) as usize; k.m.soc.xip[from..from + bytes.len()].copy_from_slice(&whole[from..from + bytes.len()]); }
+        }
+        if !spoiled && pc >= APPLICATION {
+            spoiled = true;
+            for (at, bytes) in patches { let from = (at - FLASH_WINDOW) as usize; k.m.soc.xip[from..from + bytes.len()].copy_from_slice(bytes); }
+        }
+        if let Err(why) = k.m.run(if spoiled { 1000 } else { 100 }) { seen.halted = Some(why); break; }
+        if seen.first.is_none() && k.m.soc.resets != from { seen.first = Some((ms, pc)); }
         seen.reached |= place.as_ref().is_some_and(|span| span.contains(&k.m.cpu.pc));
         if (0..WORD.len() as u32).all(|i| k.m.soc.read8(MAILBOX + i) == WORD[i as usize]) { seen.download = Some(k.microseconds() / 1000); break; }
     }
@@ -43,11 +54,19 @@ fn starts(f: &Files, patches: &[(u32, &[u8])], press: Press, limit_ms: u64) -> S
 
 fn told(seen: &Seen) -> String {
     let end = match (&seen.download, &seen.halted) { (Some(ms), _) => format!("download mode after {ms} ms"), (None, Some(why)) => format!("the emulator halted: {why}"), _ => "no download mode".into() };
-    format!("{end}, {} restarts", seen.resets)
+    let first = seen.first.map(|(ms, pc)| format!(", the first at {ms} ms from {pc:08x}")).unwrap_or_default();
+    format!("{end}, {} restarts{first}", seen.resets)
 }
 
 pub fn stages(f: &Files, r: &mut Report) {
     let has_door = symbol(&f.symbols, "door_held").is_some();
+    let whole = starts(f, &[], Press::Never, 12_000);
+    r.expect(&format!("K16 nothing stuck: it starts and stays: {}", told(&whole)), whole.download.is_none() && whole.resets == 0 && whole.halted.is_none());
+    let mut changed = Keyboard::on(&f.ours, "changed", &f.out, false, None);
+    let last = symbol(&f.symbols, "fm1_main").expect("fm1_main") - FLASH_WINDOW;
+    changed.m.soc.xip[last as usize] ^= 1;
+    let caught = catch_unwind(AssertUnwindSafe(|| { changed.wait(3000); (0..WORD.len() as u32).all(|i| changed.m.soc.read8(MAILBOX + i) == WORD[i as usize]) }));
+    println!("  one wrong bit in the application: the boot stub's own check ends in download mode {caught:?}");
     println!("  the door is {} this build", if has_door { "in" } else { "not in" });
     for (stage, name, patch) in [
         ("before memory is cleared, in the door itself", "door_held", &FOR_EVER[..]),

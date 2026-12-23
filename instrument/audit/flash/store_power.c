@@ -6,13 +6,15 @@ static instrument_t instrument;
 static uint8_t flash_ok = 1;
 static volatile uint8_t instrument_rests;
 static struct { uint32_t halves; } smk_sound;
-static uint32_t fm1_ms, mb_revision, wild_now, wild_taken;
+static uint32_t fm1_ms, mb_revision, wild_now, wild_taken, sound_stopped;
 static struct { struct { struct { uint32_t info; } dev; } store; } mb;
-static void fm1_wdt_feed(void) { smk_sound.halves++; fm1_ms++; }
+static void time_goes_on(void) { chip.clock += 24000u; fm1_ms++; if (!sound_stopped) smk_sound.halves++; }
+static void fm1_wdt_feed(void) { time_goes_on(); }
+static uint32_t fm1_ticks(void) { time_goes_on(); return chip.clock; }
 static void screen_turn(void);
 static void mel_ble_poll(void);
 #include "smk_parts.h"
-static void view_turn(void) {}
+static void view_turn(void) { time_goes_on(); }
 static void screen_turn(void) {}
 
 static uint32_t wild_tries(uint32_t from, uint32_t to)
@@ -121,11 +123,12 @@ static void pairs(uint32_t salt)
     for (uint32_t n = 0; n < sizeof mb_saved.dev; n++) mb_saved.dev[n] = (uint8_t)(salt * 7u + n);
     mb_saved.bond[0] = 0xB5;
     instrument.store.state = STORE_CLOSED;
+    instrument.ms += 60000u;
     mb_revision++;
     store_turn();
 }
-static void old_set(void) { set_of(50, MOMENTS, 1); stores(HOLDS_SET, 1); }
-static void new_set(void) { set_of(64, MOMENTS, 2); stores(HOLDS_SET, 1); }
+static void old_set(void) { set_of(26, 1, 1); stores(HOLDS_SET, 1); }
+static void new_set(void) { set_of(34, 3, 2); stores(HOLDS_SET, 1); }
 static void new_pairing(void) { pairs(9); }
 static void ours_again(void) { stores(HOLDS_START, 1); }
 
@@ -201,9 +204,78 @@ static void cuts(const char *check, const char *what, uint32_t place, void (*doe
             expect(is_new, check, "after a cut the next one is not stored");
         }
     }
+    printf("  the uncut one: state %u, full %u, %u sectors\n", instrument.store.state, instrument.store.full, instrument.places.place[place].parts);
     printf("  %s %s: %u acts, %u cuts, the old one stood after %u, the new one after %u\n", check, what, acts, tries, olds, news);
     expect(olds && news, check, "both ends were seen");
     result(check, what, wrong);
+}
+
+static void bad_acts(const char *check, const char *what, uint32_t place, void (*does)(void))
+{
+    static seen_t old, fresh, now;
+    uint32_t wrong = bad, tries = 0, olds = 0, news = 0, from, acts;
+    furnished();
+    memcpy(before, chip.mem, sizeof before);
+    power_on();
+    old = seen();
+    from = chip.acts;
+    does();
+    acts = chip.acts - from;
+    power_on();
+    fresh = seen();
+    for (uint32_t at = 1; at <= acts; at++) for (uint32_t way = 0; way < 6u * BAD_WAYS; way++) {
+        memcpy(chip.mem, before, sizeof before);
+        power_on();
+        chip.cut_at = chip.acts + at;
+        chip.cut_way = way % BAD_WAYS;
+        chip.power_stays = 1;
+        does();
+        chip.power_stays = 0;
+        tries++;
+        now = seen();
+        int says_done = instrument.store.state == STORE_DONE, is_new = same_kept(&now.place[place], &fresh.place[place]);
+        if (place != PLACE_PAIRING) expect(says_done == is_new, check, "the screen says something else than what is kept");
+        power_on();
+        judged(check, place, &old, &fresh, &olds, &news);
+        does();
+        power_on();
+        now = seen();
+        expect(same_kept(&now.place[place], &fresh.place[place]), check, "after a bad page the next one is not stored");
+    }
+    printf("  %s %s: %u acts, %u of them bad, the old one stood after %u, the new one after %u\n", check, what, acts, tries, olds, news);
+    expect(tries && olds, check, "a bad act was seen");
+    result(check, what, wrong);
+}
+
+static void to_the_brim(void)
+{
+    uint32_t wrong = bad, kept = 0;
+    for (uint32_t moments = 0; moments <= 6; moments++) {
+        memcpy(chip.mem, first_chip, sizeof chip.mem);
+        for (uint32_t p = 1; p <= PLACE_LAST; p++) {
+            power_on();
+            set_of(moments * 10u, moments, p);
+            stores(HOLDS_SET, p);
+            if (instrument.store.state != STORE_DONE) { set_of(0, 0, p); stores(HOLDS_SOUND, p); }
+            kept += instrument.store.state == STORE_DONE;
+        }
+        for (uint32_t n = 0; n < 3; n++) {
+            power_on();
+            pairs(20u + n);
+            expect(!memcmp(&pairing.kept.addr, mb_saved.addr, sizeof mb_saved.addr), "S13", "no room left for a pairing");
+            power_on();
+            expect(mb_saved.valid && mb_saved.addr[0] == (uint8_t)((20u + n) * 3u), "S13", "the pairing is gone after a start");
+        }
+        for (uint32_t p = 1; p <= PLACE_LAST; p++) {
+            power_on();
+            if (!instrument.places.place[p].holds) continue;
+            set_of(0, 0, 40u + p);
+            stores(HOLDS_SOUND, p);
+            expect(instrument.store.state == STORE_DONE, "S13", "a place can no longer be replaced");
+        }
+    }
+    printf("  S13 filled seven times, %u things kept\n", kept);
+    result("S13", "a full keyboard still keeps a pairing and lets a place be replaced", wrong);
 }
 
 static uint32_t erased[PLACE_SECTORS];
@@ -251,6 +323,7 @@ static void wear(void)
     uint32_t acts = chip.acts;
     for (uint32_t n = 0; n < 1000; n++) {
         power_on();
+        instrument.ms += 60000u;
         mb_revision++;
         store_turn();
     }
@@ -296,6 +369,24 @@ static void wild(void)
     result("S7 S8", "wild calls and an unknown chip", wrong);
 }
 
+static void silent(void)
+{
+    uint32_t wrong = bad, acts;
+    furnished();
+    power_on();
+    acts = chip.acts;
+    sound_stopped = 1;
+    new_set();
+    expect(instrument.store.state == STORE_FAILED && chip.acts == acts, "S12", "STORE writes although the sound does not rest");
+    new_pairing();
+    expect(chip.acts == acts, "S12", "the pairing is written although the sound does not rest");
+    sound_stopped = 0;
+    power_on();
+    new_set();
+    expect(instrument.store.state == STORE_DONE, "S12", "STORE does not work afterwards");
+    result("S12", "a sound interrupt that has stopped", wrong);
+}
+
 int main(void)
 {
     setvbuf(stdout, 0, _IOLBF, 0);
@@ -307,6 +398,10 @@ int main(void)
     cuts("S1", "a full set over an older one", 1, new_set);
     cuts("S2", "a pairing over an older one", PLACE_PAIRING, new_pairing);
     cuts("S9", "our base state taken away", PLACE_START, ours_again);
+    bad_acts("S14", "a bad page or erase under a full set", 1, new_set);
+    bad_acts("S15", "a bad page or erase under a pairing", PLACE_PAIRING, new_pairing);
+    to_the_brim();
+    silent();
     printf("STORE on the chip model: %u checks, %u wrong\n", checks, bad);
     return bad != 0;
 }
