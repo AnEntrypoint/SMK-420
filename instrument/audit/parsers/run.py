@@ -13,15 +13,15 @@ BLE = "-DBLE_LINKS=2 -DBLE_CENTRAL=1 -Itests -Ifirmware/src "
 INCLUDE = "-Ifirmware/hal -Ifirmware/src "
 FUZZERS = {
     "loops_model": "", "loops_shift": "", "loops_once": "", "loops_once_over": "",
-    "fuzz_ways": "", "fuzz_store": "", "fuzz_store_legal": "", "fuzz_store_past": "", "fuzz_store_legal_past": "",
+    "fuzz_ways": "", "fuzz_store": "", "fuzz_store_legal": "", "fuzz_store_past": "", "fuzz_store_legal_past": "", "fuzz_link": "",
     "fuzz_usb": "-Itests -DBOARD_SMK37=1 " + INCLUDE,
     "fuzz_ota": INCLUDE, "fuzz_ble": BLE,
 }
-PLAIN = {"usb_lost": ASAN + "-Itests -DBOARD_SMK37=1 " + INCLUDE, "two_cores": CC + " -std=gnu11 -g -O1 -w -fsanitize=thread " + INCLUDE, "ring_overflow": ASAN + INCLUDE, "pulse_range": ASAN, "again_full": ASAN}
+PLAIN = {"usb_lost": ASAN + "-Itests -DBOARD_SMK37=1 " + INCLUDE, "two_cores": CC + " -std=gnu11 -g -O1 -w -fsanitize=thread " + INCLUDE, "ring_overflow": ASAN + INCLUDE, "pulse_range": ASAN, "again_full": ASAN, "flood": CC + " -std=gnu11 -O2 -w "}
 PROOFS = {"proof_shift": 4, "proof_length": 12, "proof_ring": 5, "proof_pulse": 4, "proof_apart": 3, "proof_scale": 14, "proof_chord": 8}
 FAULTS = re.findall(r'^    apart\("([^"]+)"', (root / here / "faults.c").read_text(), re.M)
 STARTS = 60
-RED_TODAY = ["usb_lost", "fuzz_store", "fuzz_store_legal"]
+RED_TODAY = ["usb_lost", "fuzz_store", "fuzz_store_legal", "flood"]
 NO_START = r"ThreadSanitizer: (CHECK failed: tsan_platform_linux|unexpected memory mapping)"
 KEPT = pathlib.Path(os.environ.get("AUDIT_CORPUS", "/tmp/audit-corpus"))
 AT_COMMIT = os.environ.get("AUDIT_COMMIT")
@@ -123,7 +123,7 @@ def broken(line):
             (tree / source).write_text(original)
             if not whole_is_green(name, tree):
                 return "RED WITHOUT THE BREAK", name, old[:60].replace("\n", " ") + text[-600:]
-        reason = re.search(r"OPEN +\S+: .*|\b(MODEL|SHIFT|USB|OTA|BLE|ONCE|WAYS|STORE): .*|runtime error: .*|ERROR: AddressSanitizer: \S+|WARNING: ThreadSanitizer: .*|.*FAILURE", text)
+        reason = re.search(r"OPEN +\S+: .*|\b(MODEL|SHIFT|USB|OTA|BLE|ONCE|WAYS|STORE|LINK|PULSE|AGAIN): .*|runtime error: .*|ERROR: AddressSanitizer: \S+|WARNING: ThreadSanitizer: .*|.*FAILURE", text)
         return ("caught" if code else "NOT CAUGHT"), name, old[:60].replace("\n", " ") + "  ->  " + (reason.group(0)[:110] if reason else f"exit {code}")
 
 

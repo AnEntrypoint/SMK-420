@@ -45,3 +45,5 @@ fuzz_store_legal_past|instrument/controls/store.h|p->swing = (uint8_t)reader_byt
 fuzz_store_legal_past|instrument/controls/store.h|(uint16_t)(length ? length : 1u)|(uint16_t)(length & 0x7FFFu)
 pulse_range|instrument/controls/values.h|ducks <= start ? VALUE_MIDDLE|0 ? VALUE_MIDDLE
 again_full|instrument/controls/instrument.h|        if (r.part != DRUM_PART && q == LATER_COUNT) continue;\n|
+fuzz_link|instrument/controls/far.h|        if (b[0] >= FAR_LOOPS) break;\n|
+fuzz_link|instrument/controls/far.h|[FAR_OUTLINE] = 18|[FAR_OUTLINE] = 2
