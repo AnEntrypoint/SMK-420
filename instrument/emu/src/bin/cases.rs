@@ -63,7 +63,11 @@ fn spread(lines: &[String], given: &HashMap<String, Vec<String>>) -> Vec<String>
         match words[0] {
             "given" => out.extend(spread(&given[words[1]], given)),
             "repeat" | "each" => {
-                let end = at + lines[at..].iter().position(|l| l == "end").expect("end");
+                let mut depth = 0;
+                let end = at + lines[at..].iter().position(|l| {
+                    depth += (l.starts_with("repeat ") || l.starts_with("each ")) as i32 - (l == "end") as i32;
+                    depth == 0
+                }).expect("end");
                 let inside = &lines[at + 1..end];
                 if words[0] == "repeat" { for _ in 0..number(words[1]) as usize { out.extend(spread(inside, given)); } }
                 else { for one in &words[1..] { out.extend(spread(&inside.iter().map(|l| l.replace("EACH", one)).collect::<Vec<_>>(), given)); } }
@@ -427,7 +431,7 @@ impl<'a> Player<'a> {
             let right = match parts[..] {
                 ["dark"] => only(&["dark"]),
                 [name] => if long { only(&[name]) } else { last == name },
-                [name, "faint"] => (if long { only(&[name]) } else { last == name }) && peak <= 90,
+                [name, "faint"] => (if long { only(&[name]) } else { last == name }) && peak <= 17,
                 [name, "blink"] => if long { only(&[name, "dark"]) } else { last == name },
                 [is, becomes, "blink"] => if long { only(&[is, becomes]) } else { last == is || last == becomes },
                 _ => false,
@@ -447,7 +451,7 @@ impl<'a> Player<'a> {
         let mean = seen.iter().map(|s| s.1).sum::<f32>() / seen.len().max(1) as f32;
         let before = self.watched.insert(w[1].clone(), mean);
         let (right, why) = match w.get(3).map(String::as_str) {
-            Some("steady") => (most > 5.0 && most - least <= 6.0, format!("between {least} and {most}")),
+            Some("steady") => (most > 5.0 && most - least <= 1.0, format!("between {least} and {most}")),
             Some("dimmer") => (before.map_or(false, |b| mean < b * 0.92) && least > 5.0, format!("{mean:.0} on average, before {before:?}")),
             Some("peaks") => {
                 let (mut low, mut armed, mut peaks) = (255.0f32, true, vec![]);
@@ -538,6 +542,8 @@ impl<'a> Player<'a> {
             for l in self.lights.iter_mut().filter(|l| l.1 == l.2) { if now > l.1 { l.2 = now; } }
         }
         if self.lights.iter().any(|l| l.1 == l.2) { self.pass(900); let now = self.now(); for l in self.lights.iter_mut().filter(|l| l.1 == l.2) { l.2 = now; } }
+        let brightest = self.looks.iter().flat_map(|l| l.pads).map(strongest).max().unwrap_or(0);
+        self.check("pads stay at 48 or below", brightest <= 48, format!("{brightest} at most"));
         for (line, from, to) in std::mem::take(&mut self.lights) { self.light(&line, from, to); }
     }
 }

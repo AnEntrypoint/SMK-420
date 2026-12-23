@@ -344,7 +344,7 @@ given hold
 knob K6 named GROOVE
 knob K4 named LIGHT
 dial K6 66
-dial K4 10
+dial K4 40
 listen loud 400
 during loud tap U1
 fader F4 600
