@@ -1,0 +1,405 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 lanmower */
+#pragma once
+#include <stdint.h>
+
+enum { SIGN_ONE = 1024, SIGN_MIDDLE = 512, SIGN_PIECES = 120, SIGN_BAR = 4096, SIGN_VOLUMES = 8, SIGN_LANE = 32 };
+enum { SIGN_HELD, SIGN_PLAIN, SIGN_SHADE, SIGN_SOON, SIGN_INKS };
+enum {
+    SIGN_DARK, SIGN_LEVEL, SIGN_FILTER, SIGN_ECHO, SIGN_REVERB, SIGN_PITCH, SIGN_GATE, SIGN_DECAY, SIGN_WIDTH, SIGN_DRIVE,
+    SIGN_REPEATS, SIGN_START, SIGN_LENGTH, SIGN_SPEED, SIGN_STOP, SIGN_RATE, SIGN_TONE, SIGN_COMB, SIGN_CRUSH, SIGN_WOBBLE,
+    SIGN_CLOUD, SIGN_NOISE, SIGN_SCATTER, SIGN_SHIMMER, SIGN_PUMP, SIGN_PEAK, SIGN_TIME, SIGN_PAN, SIGN_OFFBEAT, SIGN_GALLOP, SIGN_TREMOLO, SIGN_SHORTEN, SIGN_SWELL, SIGN_DROPS, SIGN_KINDS
+};
+
+typedef struct { int16_t left, right, low_left, high_left, low_right, high_right; uint8_t ink; } sign_piece_t;
+typedef struct { uint32_t count; sign_piece_t piece[SIGN_PIECES]; } sign_t;
+
+static int32_t sign_between(int32_t from, int32_t to, int32_t at, int32_t of) { return of ? from + (to - from) * at / of : to; }
+static int32_t sign_kept(int32_t v, int32_t low, int32_t high) { return v < low ? low : v > high ? high : v; }
+
+static void sign_slope(sign_t *s, uint32_t ink, int32_t left, int32_t right, int32_t low_left, int32_t high_left, int32_t low_right, int32_t high_right)
+{
+    int32_t wide = right - left, from = sign_kept(left, 0, SIGN_ONE), to = sign_kept(right, 0, SIGN_ONE);
+    if (from >= to || s->count >= SIGN_PIECES) return;
+    s->piece[s->count++] = (sign_piece_t){
+        (int16_t)from, (int16_t)to,
+        (int16_t)sign_between(low_left, low_right, from - left, wide), (int16_t)sign_between(high_left, high_right, from - left, wide),
+        (int16_t)sign_between(low_left, low_right, to - left, wide), (int16_t)sign_between(high_left, high_right, to - left, wide), (uint8_t)ink};
+}
+
+static void sign_box(sign_t *s, uint32_t ink, int32_t left, int32_t right, int32_t low, int32_t high) { if (high > low) sign_slope(s, ink, left, right, low, high, low, high); }
+
+static int32_t sign_wave(int32_t phase)
+{
+    int32_t half = phase & 511, high = half * (512 - half) / 64;
+    return phase & 512 ? -high : high;
+}
+
+static int32_t sign_dice(int32_t n) 
+{
+    uint32_t x = (uint32_t)n * 2654435769u + 1013904223u;
+    x ^= x >> 15;
+    x *= 2246822519u;
+    x ^= x >> 13;
+    x *= 3266489917u;
+    return (int32_t)((x ^ x >> 16) & 1023u);
+}
+
+static void sign_curve(sign_t *s, uint32_t ink, int32_t thick, const int32_t *x, const int32_t *y, uint32_t points)
+{
+    for (uint32_t i = 1; i < points; i++) {
+        int32_t up = y[i] - y[i - 1], rise = up < 0 ? -up : up, more = x[i] > x[i - 1] ? thick + rise * thick / (x[i] - x[i - 1]) / 3 : thick;
+        if (more > thick * 3) more = thick * 3;
+        sign_slope(s, ink, x[i - 1], x[i], y[i - 1] - more, y[i - 1] + more, y[i] - more, y[i] + more);
+    }
+}
+
+static void sign_level(sign_t *s, int32_t v)
+{
+    sign_box(s, SIGN_PLAIN, 0, 110, 380, 644);
+    sign_slope(s, SIGN_PLAIN, 110, 270, 380, 644, 180, 844);
+    for (int32_t i = 0; i < 6; i++) {
+        int32_t left = 350 + i * 114, high = 120 + i * 78, lit = sign_kept(v - i * SIGN_ONE / 6, 0, SIGN_ONE / 6) * 84 * 6 / SIGN_ONE;
+        sign_box(s, SIGN_SHADE, left, left + 84, 512 - high, 512 + high);
+        if (lit > 0) sign_box(s, SIGN_HELD, left, left + lit, 512 - high, 512 + high);
+    }
+}
+
+static void sign_filter(sign_t *s, int32_t v)
+{
+    int32_t away = v < SIGN_MIDDLE ? SIGN_MIDDLE - v : v - SIGN_MIDDLE, edge = 1180 - away * 2, high = 720, peak = away > 24 ? 940 : 720;
+    const int32_t x[5] = {0, edge - 220, edge - 50, edge + 40, edge + 210}, y[5] = {high, high, peak, peak - 60, 0};
+    sign_box(s, SIGN_SHADE, 0, SIGN_ONE, 0, high);
+    for (int32_t i = 1; i < 5; i++) {
+        if (x[i] <= x[i - 1]) continue;
+        if (v <= SIGN_MIDDLE) sign_slope(s, SIGN_HELD, x[i - 1], x[i], 0, y[i - 1], 0, y[i]);
+        else sign_slope(s, SIGN_HELD, SIGN_ONE - x[i], SIGN_ONE - x[i - 1], 0, y[i], 0, y[i - 1]);
+    }
+}
+
+static void sign_echo(sign_t *s, int32_t v, int32_t beat)
+{
+    int32_t high = v;
+    sign_box(s, SIGN_PLAIN, 20, 130, 0, SIGN_ONE);
+    for (int32_t i = 1; i < 5; i++) {
+        int32_t left = 20 + i * 218;
+        high = high * (i == 1 ? 860 : 720) / SIGN_ONE;
+        sign_box(s, SIGN_SHADE, left, left + 110, 0, 70);
+        sign_box(s, beat / 205 == i && v ? SIGN_PLAIN : SIGN_HELD, left, left + 110, 0, high);
+    }
+}
+
+static void sign_reverb(sign_t *s, int32_t v)
+{
+    int32_t reach = v * 880 / SIGN_ONE;
+    sign_box(s, SIGN_PLAIN, 20, 110, 40, 984);
+    for (int32_t i = 0; i < 18; i++) {
+        int32_t at = 26 + i * 49, left = 134 + i * 49, rest = reach > at ? (reach - at) * SIGN_ONE / reach : 0, high = 440 * rest / SIGN_ONE * (rest + SIGN_ONE) / 2048;
+        sign_box(s, SIGN_SHADE, left, left + 28, 512 - 90 + i * 4, 512 + 90 - i * 4);
+        if (high > 12) sign_box(s, SIGN_HELD, left, left + 28, 512 - high, 512 + high);
+    }
+}
+
+static void sign_pitch(sign_t *s, int32_t v)
+{
+    int32_t to = 90 + v * 844 / SIGN_ONE;
+    for (int32_t i = 0; i < 5; i++) sign_box(s, SIGN_SHADE, 0, SIGN_ONE, 82 + i * 211, 98 + i * 211);
+    sign_box(s, SIGN_HELD, 470, 530, to < 512 ? to : 512, to < 512 ? 512 : to);
+    sign_box(s, SIGN_PLAIN, 40, 500, 442, 582);
+    sign_box(s, SIGN_HELD, 500, 984, to - 70, to + 70);
+}
+
+static void sign_decay(sign_t *s, int32_t v)
+{
+    int32_t reach = 120 + v * 860 / SIGN_ONE;
+    sign_slope(s, SIGN_HELD, 0, 50, 0, 0, 0, 1000);
+    for (int32_t i = 0; i < 8; i++) sign_slope(s, SIGN_HELD, 50 + reach * i / 8, 50 + reach * (i + 1) / 8, 0, 1000 * (8 - i) * (8 - i) / 64, 0, 1000 * (7 - i) * (7 - i) / 64);
+}
+
+static void sign_width(sign_t *s, int32_t v)
+{
+    int32_t wide = 30 + v * 482 / SIGN_ONE;
+    sign_slope(s, SIGN_SHADE, 0, 512, 940, 980, 60, 980);
+    sign_slope(s, SIGN_SHADE, 512, 1024, 60, 980, 940, 980);
+    sign_slope(s, SIGN_HELD, 512 - wide, 512, 940, 980, 60, 980);
+    sign_slope(s, SIGN_HELD, 512, 512 + wide, 60, 980, 940, 980);
+}
+
+static void sign_pan(sign_t *s, int32_t v)
+{
+    int32_t at = 110 + v * 804 / SIGN_ONE;
+    sign_box(s, SIGN_SHADE, 0, SIGN_ONE, 480, 544);
+    sign_box(s, SIGN_SHADE, 488, 536, 300, 724);
+    sign_box(s, SIGN_HELD, at < 512 ? at : 512, at < 512 ? 512 : at, 480, 544);
+    sign_box(s, SIGN_HELD, at - 110, at + 110, 180, 844);
+}
+
+static void sign_drive(sign_t *s, int32_t v)
+{
+    int32_t x[33], y[33];
+    for (int32_t i = 0; i < 33; i++) { x[i] = i * 32; y[i] = 512 + sign_kept(sign_wave(i * 48) * (SIGN_ONE + v * 9) / SIGN_ONE * 380 / SIGN_ONE, -380, 380); }
+    sign_box(s, SIGN_SHADE, 0, SIGN_ONE, 940, 970);
+    sign_box(s, SIGN_SHADE, 0, SIGN_ONE, 54, 84);
+    for (int32_t i = 1; i < 33; i++) sign_slope(s, SIGN_HELD, x[i - 1], x[i], y[i - 1] < 512 ? y[i - 1] : 512, y[i - 1] < 512 ? 512 : y[i - 1], y[i] < 512 ? y[i] : 512, y[i] < 512 ? 512 : y[i]);
+}
+
+static void sign_repeats(sign_t *s, int32_t v, int32_t beat)
+{
+    int32_t many = 1 << (v * 4 + SIGN_MIDDLE) / SIGN_ONE, step = SIGN_ONE / many, wide = step * 5 / 8;
+    for (int32_t i = 0; i < many; i++) sign_box(s, beat / step == i ? SIGN_PLAIN : SIGN_HELD, i * step, i * step + (wide > 300 ? 300 : wide), 100, 924);
+}
+
+static void sign_sound(sign_t *s, int32_t from, int32_t to)
+{
+    static const int16_t HIGH[16] = {480, 430, 390, 300, 330, 260, 290, 210, 380, 340, 250, 270, 180, 200, 130, 90};
+    for (int32_t i = 0; i < 16; i++) {
+        int32_t left = i * 64 + 6, right = i * 64 + 52, low = sign_kept(from, left, right), high = sign_kept(to, left, right);
+        sign_box(s, SIGN_SHADE, left, right, 512 - HIGH[i], 512 + HIGH[i]);
+        if (high > low) sign_box(s, SIGN_HELD, low, high, 512 - HIGH[i], 512 + HIGH[i]);
+    }
+}
+
+static void sign_length(sign_t *s, int32_t v)
+{
+    int32_t to = 60 + v * 920 / SIGN_ONE;
+    for (int32_t i = 0; i < 9; i++) sign_box(s, SIGN_SHADE, i * 124, i * 124 + 28, i % 4 ? 250 : 100, i % 4 ? 774 : 924);
+    sign_box(s, SIGN_HELD, 0, to, 380, 644);
+    sign_box(s, SIGN_PLAIN, to, to + 44, 200, 824);
+}
+
+static void sign_speed(sign_t *s, int32_t v, int32_t beat)
+{
+    int32_t lit = 256 + v * 768 / SIGN_ONE, runs = beat * 4 / SIGN_ONE;
+    for (int32_t i = 0; i < 4; i++) {
+        int32_t left = i * 256;
+        sign_slope(s, left >= lit ? SIGN_SHADE : runs == i ? SIGN_PLAIN : SIGN_HELD, left, left + 236, 100, 924, 502, 522);
+    }
+}
+
+static void sign_stop(sign_t *s, int32_t v)
+{
+    int32_t x[33], y[33], phase = 0;
+    for (int32_t i = 0; i < 33; i++) {
+        int32_t runs = sign_kept(SIGN_ONE - v * i * 50 / SIGN_ONE, 0, SIGN_ONE);
+        x[i] = i * 32;
+        y[i] = 512 + sign_wave(phase) * runs / SIGN_ONE * 440 / SIGN_ONE;
+        phase += 100 + 28 * runs / SIGN_ONE;
+    }
+    sign_box(s, SIGN_SHADE, 0, SIGN_ONE, 480, 544);
+    for (int32_t i = 1; i < 33; i++) sign_slope(s, SIGN_HELD, x[i - 1], x[i], (y[i - 1] < 512 ? y[i - 1] : 512) - 30, (y[i - 1] < 512 ? 512 : y[i - 1]) + 30, (y[i] < 512 ? y[i] : 512) - 30, (y[i] < 512 ? 512 : y[i]) + 30);
+}
+
+static void sign_rate(sign_t *s, int32_t v)
+{
+    int32_t x[65], y[65], turns = SIGN_ONE + v * 5;
+    for (int32_t i = 0; i < 65; i++) { x[i] = i * 16; y[i] = 512 + sign_wave(i * turns / 64) * 400 / SIGN_ONE; }
+    sign_curve(s, SIGN_HELD, 34, x, y, 65);
+}
+
+static void sign_tone(sign_t *s, int32_t v)
+{
+    for (int32_t i = 0; i < 8; i++) {
+        int32_t high = sign_kept(500 + (v - SIGN_MIDDLE) * (i * 2 - 7) / 8, 60, 980);
+        sign_box(s, SIGN_SHADE, i * 128 + 10, i * 128 + 118, 0, 500);
+        sign_box(s, SIGN_HELD, i * 128 + 10, i * 128 + 118, 0, high);
+    }
+}
+
+static void sign_comb(sign_t *s, int32_t v)
+{
+    int32_t away = v < SIGN_MIDDLE ? SIGN_MIDDLE - v : v - SIGN_MIDDLE, many = v < SIGN_MIDDLE ? 3 : 8, step = SIGN_ONE / many, deep = 840 - away * 800 / SIGN_MIDDLE;
+    sign_box(s, SIGN_SHADE, 0, SIGN_ONE, 0, 840);
+    for (int32_t i = 0; i < many; i++) {
+        sign_slope(s, SIGN_HELD, i * step, i * step + step / 2, 0, 840, 0, deep);
+        sign_slope(s, SIGN_HELD, i * step + step / 2, i * step + step, 0, deep, 0, 840);
+        sign_slope(s, SIGN_SHADE, i * step, i * step + step / 2, 800, 850, 40, 90);
+        sign_slope(s, SIGN_SHADE, i * step + step / 2, i * step + step, 40, 90, 800, 850);
+    }
+}
+
+static void sign_crush(sign_t *s, int32_t v)
+{
+    int32_t many = 32 >> (v * 3 + SIGN_MIDDLE) / SIGN_ONE, step = SIGN_ONE / many;
+    for (int32_t i = 0; i < many; i++) {
+        int32_t high = 512 + sign_wave(i * step + step / 2) * 440 / SIGN_ONE;
+        sign_box(s, SIGN_HELD, i * step, i * step + step, high < 512 ? high : 512, high < 512 ? 512 : high);
+    }
+}
+
+static void sign_wobble(sign_t *s, int32_t v)
+{
+    int32_t x[41], y[41];
+    for (int32_t i = 0; i < 41; i++) { x[i] = i * 1024 / 40; y[i] = 512 + (sign_wave(i * 41) + sign_wave(i * 97 + 200) * 3 / 4) * v / SIGN_ONE * 125 / SIGN_ONE; }
+    for (int32_t line = -1; line < 2; line++) {
+        for (int32_t i = 0; i < 41; i++) y[i] += line == -1 ? -240 : 240;
+        for (int32_t i = 2; i < 41; i += 2) sign_slope(s, SIGN_HELD, x[i - 2], x[i], y[i - 2] - 45, y[i - 2] + 45, y[i] - 45, y[i] + 45);
+    }
+}
+
+static void sign_cloud(sign_t *s, int32_t v)
+{
+    for (int32_t i = 0; i < 28; i++) {
+        int32_t x = sign_dice(i * 3 + 1) * 900 / SIGN_ONE, y = sign_dice(i * 3 + 2) * 900 / SIGN_ONE, big = 60 + sign_dice(i * 3 + 3) / 16;
+        sign_box(s, i * SIGN_ONE < v * 28 ? SIGN_HELD : SIGN_SHADE, x, x + big, y, y + big);
+    }
+}
+
+static void sign_noise(sign_t *s, int32_t v)
+{
+    for (int32_t i = 0; i < 32; i++) {
+        int32_t up = 12 + sign_dice(i + 40) * v / SIGN_ONE * 480 / SIGN_ONE, down = 12 + sign_dice(i + 90) * v / SIGN_ONE * 480 / SIGN_ONE;
+        sign_box(s, SIGN_HELD, i * 32, i * 32 + 24, 512 - down, 512 + up);
+    }
+}
+
+static void sign_scatter(sign_t *s, int32_t v)
+{
+    static const int8_t GOES[8] = {4, -1, 3, -3, 2, -4, 1, -2};
+    for (int32_t i = 0; i < 8; i++) {
+        int32_t lift = GOES[i] * v * 90 / SIGN_ONE;
+        sign_box(s, SIGN_SHADE, i * 128 + 8, i * 128 + 120, 452, 572);
+        sign_box(s, SIGN_HELD, i * 128 + 8, i * 128 + 120, 452 + lift, 572 + lift);
+    }
+}
+
+static void sign_shimmer(sign_t *s, int32_t v)
+{
+    sign_box(s, SIGN_PLAIN, 20, 110, 0, 260);
+    for (int32_t i = 0; i < 12; i++) {
+        int32_t left = 140 + i * 74, foot = i * 60, on = i * SIGN_ONE < v * 12;
+        sign_box(s, on ? SIGN_HELD : SIGN_SHADE, left, left + 48, foot, foot + 260);
+    }
+}
+
+static void sign_peak(sign_t *s, int32_t v)
+{
+    int32_t high = 420 + v * 580 / SIGN_ONE, wide = 300 - v * 190 / SIGN_ONE;
+    sign_slope(s, SIGN_HELD, 0, 600 - wide, 0, 420, 0, 420);
+    sign_slope(s, SIGN_HELD, 600 - wide, 600, 0, 420, 0, high);
+    sign_slope(s, SIGN_HELD, 600, 600 + wide, 0, high, 0, 60);
+    sign_slope(s, SIGN_HELD, 600 + wide, SIGN_ONE, 0, 60, 0, 0);
+}
+
+static const uint8_t SIGN_VOLUME[SIGN_VOLUMES] = {SIGN_PUMP, SIGN_GATE, SIGN_OFFBEAT, SIGN_GALLOP, SIGN_TREMOLO, SIGN_SHORTEN, SIGN_SWELL, SIGN_DROPS};
+
+static int32_t sign_volume_at(uint32_t kind, int32_t v, int32_t at)
+{
+    static const uint8_t FALLS[16] = {15, 6, 10, 2, 13, 4, 8, 1, 14, 5, 11, 0, 12, 7, 3, 9};
+    static const int16_t ACCENT[4] = {0, 1024, 600, 820};
+    int32_t beat = at & 1023, slice = at >> 8 & 15, in = at & 255, first = v < SIGN_MIDDLE ? v * 2 : SIGN_ONE, second = v < SIGN_MIDDLE ? 0 : v * 2 - SIGN_ONE, back, wave;
+    switch (kind) {
+    case SIGN_PUMP:
+        back = 300 + v * 660 / SIGN_ONE;
+        return beat >= back ? SIGN_ONE : SIGN_ONE - v * (SIGN_ONE - beat * SIGN_ONE / back * beat / back) / SIGN_ONE;
+    case SIGN_GATE:
+        wave = sign_kept(SIGN_MIDDLE + sign_wave((in * 4 + 60) & 1023) * (SIGN_ONE + second * 9) / SIGN_ONE / 2, 0, SIGN_ONE);
+        return SIGN_ONE - first * (SIGN_ONE - wave) / SIGN_ONE;
+    case SIGN_OFFBEAT: return beat < 512 ? SIGN_ONE - v : SIGN_ONE;
+    case SIGN_GALLOP: return slice % 4 ? SIGN_ONE - second * (SIGN_ONE - ACCENT[slice % 4]) / SIGN_ONE - first * in / 512 : SIGN_ONE - first;
+    case SIGN_TREMOLO: return SIGN_ONE - first * (SIGN_MIDDLE - sign_wave((at / 2 * (SIGN_ONE + second * 7) / SIGN_ONE + 256) & 1023) / 2) / SIGN_ONE;
+    case SIGN_SHORTEN: return sign_kept(SIGN_ONE - in * v / 256 * (SIGN_ONE + v * 9) / SIGN_ONE, 0, SIGN_ONE);
+    case SIGN_SWELL: return SIGN_ONE - first * (SIGN_ONE - sign_between(beat, at / 4, second, SIGN_ONE)) / SIGN_ONE;
+    case SIGN_DROPS: return SIGN_ONE - sign_kept(v * 13 - FALLS[slice] * SIGN_ONE, 0, SIGN_ONE);
+    default: return SIGN_ONE;
+    }
+}
+
+static int32_t sign_volumes_at(const int16_t v[SIGN_VOLUMES], int32_t at)
+{
+    int32_t level = SIGN_ONE;
+    for (uint32_t i = 0; i < SIGN_VOLUMES; i++) if (v[i]) level = level * sign_volume_at(SIGN_VOLUME[i], v[i], at) / SIGN_ONE;
+    return level;
+}
+
+static void sign_volume(sign_t *s, uint32_t kind, int32_t v)
+{
+    int32_t whole = kind == SIGN_SWELL || kind == SIGN_DROPS, wide = whole ? 128 : 64, end = kind == SIGN_TREMOLO ? SIGN_MIDDLE : SIGN_ONE;
+    for (int32_t i = 0; i < 32; i++) {
+        int32_t from = i * wide, to = from + wide - 1, a = sign_volume_at(kind, v, from), b = sign_volume_at(kind, v, to), c = sign_volume_at(kind, end, from), d = sign_volume_at(kind, end, to);
+        if (a < 1000 || b < 1000) sign_box(s, SIGN_SHADE, i * 32, i * 32 + 32, 0, 960);
+        if (v <= end && (a > c + 8 || b > d + 8)) { sign_slope(s, SIGN_SOON, i * 32, i * 32 + 32, 0, a * 960 / SIGN_ONE, 0, b * 960 / SIGN_ONE); a = a < c ? a : c; b = b < d ? b : d; }
+        sign_slope(s, SIGN_HELD, i * 32, i * 32 + 32, 0, a * 960 / SIGN_ONE, 0, b * 960 / SIGN_ONE);
+    }
+}
+
+static void sign_volumes(sign_t *s, const int16_t v[SIGN_VOLUMES], int32_t beat)
+{
+    s->count = 0;
+    sign_box(s, SIGN_SHADE, 0, SIGN_ONE, 0, 960);
+    for (int32_t i = 0; i < 64; i++) sign_slope(s, SIGN_HELD, i * 16, i * 16 + 16, 0, sign_volumes_at(v, i * 64) * 960 / SIGN_ONE, 0, sign_volumes_at(v, i * 64 + 63) * 960 / SIGN_ONE);
+    sign_box(s, SIGN_PLAIN, sign_kept(beat - 4, 0, 1016), sign_kept(beat - 4, 0, 1016) + 8, 0, SIGN_ONE);
+}
+
+static void sign_time(sign_t *s, int32_t v)
+{
+    int32_t to = 200 + v * 700 / SIGN_ONE;
+    sign_box(s, SIGN_SHADE, 0, SIGN_ONE, 0, 40);
+    sign_box(s, SIGN_PLAIN, 0, 110, 0, 924);
+    sign_box(s, SIGN_HELD, 110, to, 430, 490);
+    sign_box(s, SIGN_HELD, to, to + 110, 0, 924);
+}
+
+static void sign_of(uint32_t kind, int32_t v, int32_t beat, sign_t *s)
+{
+    s->count = 0;
+    v = sign_kept(v, 0, SIGN_ONE);
+    beat &= 1023;
+    switch (kind) {
+    case SIGN_LEVEL: sign_level(s, v); break;
+    case SIGN_FILTER: sign_filter(s, v); break;
+    case SIGN_ECHO: sign_echo(s, v, beat); break;
+    case SIGN_REVERB: sign_reverb(s, v); break;
+    case SIGN_PITCH: sign_pitch(s, v); break;
+    case SIGN_GATE: sign_volume(s, SIGN_GATE, v); break;
+    case SIGN_DECAY: sign_decay(s, v); break;
+    case SIGN_WIDTH: sign_width(s, v); break;
+    case SIGN_DRIVE: sign_drive(s, v); break;
+    case SIGN_REPEATS: sign_repeats(s, v, beat); break;
+    case SIGN_START: sign_sound(s, v, SIGN_ONE); sign_box(s, SIGN_PLAIN, sign_kept(v, 0, 980), sign_kept(v, 0, 980) + 44, 0, SIGN_ONE); break;
+    case SIGN_LENGTH: sign_length(s, v); break;
+    case SIGN_SPEED: sign_speed(s, v, beat); break;
+    case SIGN_STOP: sign_stop(s, v); break;
+    case SIGN_RATE: sign_rate(s, v); break;
+    case SIGN_TONE: sign_tone(s, v); break;
+    case SIGN_COMB: sign_comb(s, v); break;
+    case SIGN_CRUSH: sign_crush(s, v); break;
+    case SIGN_WOBBLE: sign_wobble(s, v); break;
+    case SIGN_CLOUD: sign_cloud(s, v); break;
+    case SIGN_NOISE: sign_noise(s, v); break;
+    case SIGN_SCATTER: sign_scatter(s, v); break;
+    case SIGN_SHIMMER: sign_shimmer(s, v); break;
+    case SIGN_PUMP: sign_volume(s, SIGN_PUMP, v); break;
+    case SIGN_PEAK: sign_peak(s, v); break;
+    case SIGN_TIME: sign_time(s, v); break;
+    case SIGN_PAN: sign_pan(s, v); break;
+    case SIGN_OFFBEAT: case SIGN_GALLOP: case SIGN_TREMOLO: case SIGN_SHORTEN: case SIGN_SWELL: case SIGN_DROPS: sign_volume(s, kind, v); break;
+    default: break;
+    }
+}
+
+static void sign_ghost(uint32_t kind, int32_t v, int32_t thin, sign_t *s)
+{
+    uint32_t kept = 0, marker = kind == SIGN_START || kind == SIGN_LENGTH;
+    sign_of(kind, v, 0, s);
+    for (uint32_t i = 0; i < s->count; i++) {
+        sign_piece_t p = s->piece[i];
+        if (p.ink != (marker ? SIGN_PLAIN : SIGN_HELD)) continue;
+        if (kind == SIGN_WIDTH) { p.high_left = (int16_t)(p.low_left + thin * 2); p.high_right = (int16_t)(p.low_right + thin * 2); }
+        else if (!marker) { p.low_left = (int16_t)(p.high_left - thin); p.low_right = (int16_t)(p.high_right - thin); }
+        p.ink = SIGN_HELD;
+        if (kind == SIGN_LEVEL) kept = 0;
+        s->piece[kept++] = p;
+    }
+    s->count = kept;
+}
+
+static void sign_move(const int16_t value[SIGN_LANE], int32_t place, int32_t from, int32_t written, sign_t *s)
+{
+    s->count = 0;
+    for (int32_t i = 0; i < SIGN_LANE; i++) {
+        int32_t here = value[i], next = value[(i + 1) % SIGN_LANE], since = (i - from) & (SIGN_LANE - 1);
+        if (i == SIGN_LANE - 1) next = here;
+        sign_slope(s, written < SIGN_LANE && since >= written ? SIGN_SHADE : SIGN_HELD, i * 32, i * 32 + 32, 0, 24 + here * 1000 / SIGN_ONE, 0, 24 + next * 1000 / SIGN_ONE);
+    }
+    sign_box(s, SIGN_PLAIN, sign_kept(place - 10, 0, 1004), sign_kept(place - 10, 0, 1004) + 20, 0, SIGN_ONE);
+}

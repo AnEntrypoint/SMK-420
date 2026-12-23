@@ -1,0 +1,91 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 lanmower */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "screen.h"
+#include "draw.h"
+#include "sign_draw.h"
+
+static const char *const NAME[SIGN_KINDS] = {"dark", "level", "filter", "echo", "reverb", "pitch", "gate", "decay", "width", "drive", "repeats", "start", "length", "speed", "stop", "rate", "tone", "comb", "crush", "wobble", "cloud", "noise", "scatter", "shimmer", "pump", "peak", "time", "pan", "offbeat", "gallop", "tremolo", "shorten", "swell", "drops"};
+static const int32_t RESTS[SIGN_KINDS] = {[SIGN_FILTER] = 512, [SIGN_PITCH] = 512, [SIGN_COMB] = 512, [SIGN_TONE] = 512, [SIGN_PAN] = 512, [SIGN_LENGTH] = 1024, [SIGN_DECAY] = 1024, [SIGN_LEVEL] = 768};
+static uint16_t dots[240 * 240];
+
+static void picture(const char *folder, const char *name, uint32_t w, uint32_t h)
+{
+    char path[512];
+    snprintf(path, sizeof path, "%s/%s.ppm", folder, name);
+    FILE *f = fopen(path, "wb");
+    if (!f) { perror(path); exit(1); }
+    fprintf(f, "P6\n%u %u\n255\n", w, h);
+    for (uint32_t i = 0; i < w * h; i++) {
+        uint32_t c = (uint32_t)(dots[i] >> 8 | (dots[i] & 255u) << 8);
+        fputc((int)((c >> 11) * 255u / 31u), f);
+        fputc((int)((c >> 5 & 63u) * 255u / 63u), f);
+        fputc((int)((c & 31u) * 255u / 31u), f);
+    }
+    fclose(f);
+}
+
+static void draws(uint32_t kind, int32_t v, int32_t beat, int32_t ghost, uint32_t big)
+{
+    sign_t s;
+    const scr_canvas_t to = {dots, 0, 0, (int16_t)big, (int16_t)big};
+    const sign_place_t at = {(int32_t)big / 12, (int32_t)big / 12, (int32_t)big * 10 / 12, (int32_t)big * 10 / 12};
+    memset(dots, 0, sizeof dots);
+    sign_of(kind, v, beat, &s);
+    sign_draw(&to, &at, &s, SCR_SIDE_INK[0], SCR_INK, SCR_SHADE);
+    if (ghost >= 0) { sign_ghost(kind, ghost, 2 * SIGN_ONE / at.h, &s); sign_draw(&to, &at, &s, SCR_FAINT, SCR_FAINT, SCR_FAINT); }
+}
+
+static uint32_t apart(const uint16_t *a, const uint16_t *b, uint32_t many)
+{
+    uint32_t other = 0;
+    for (uint32_t i = 0; i < many; i++) other += a[i] != b[i];
+    return other;
+}
+
+int main(int count, char **words)
+{
+    static uint16_t seen[SIGN_KINDS][3][3600];
+    const char *folder = count > 1 ? words[1] : ".";
+    uint32_t bad = 0, most = 0;
+    char name[64];
+    if (count > 2) {
+        for (uint32_t kind = 1; kind < SIGN_KINDS; kind++) for (int32_t v = 0; v <= SIGN_ONE; v += 256) {
+            sign_t s;
+            sign_of(kind, v, 300, &s);
+            for (uint32_t i = 0; i < s.count; i++) { const sign_piece_t *p = &s.piece[i]; printf("%s %d %d %d %d %d %d %d %u\n", NAME[kind], v, p->left, p->right, p->low_left, p->high_left, p->low_right, p->high_right, p->ink); }
+        }
+        return 0;
+    }
+    for (uint32_t kind = 1; kind < SIGN_KINDS; kind++) {
+        for (uint32_t i = 0; i < 3; i++) {
+            int32_t v = i == 0 ? RESTS[kind] : i == 1 ? kind == SIGN_FILTER || kind == SIGN_PITCH || kind == SIGN_COMB || kind == SIGN_TONE || kind == SIGN_PAN ? 200 : 512 : kind == SIGN_LENGTH || kind == SIGN_DECAY ? 128 : 1000;
+            draws(kind, v, 0, -1, 60);
+            memcpy(seen[kind][i], dots, sizeof seen[kind][i]);
+            snprintf(name, sizeof name, "%02u-%s-%u", kind, NAME[kind], i);
+            picture(folder, name, 60, 60);
+            draws(kind, v, 0, -1, 200);
+            snprintf(name, sizeof name, "big-%02u-%s-%u", kind, NAME[kind], i);
+            picture(folder, name, 200, 200);
+        }
+        draws(kind, 420, 0, RESTS[kind], 60);
+        snprintf(name, sizeof name, "%02u-%s-3", kind, NAME[kind]);
+        picture(folder, name, 60, 60);
+        for (int32_t v = -100; v < 1200; v += 7) {
+            sign_t s;
+            sign_of(kind, v, v * 5, &s);
+            if (s.count > most) most = s.count;
+            if (!s.count || s.count >= SIGN_PIECES) { bad++; printf("%s at %d has %u pieces\n", NAME[kind], v, s.count); }
+            for (uint32_t i = 0; i < s.count; i++) if (s.piece[i].left < 0 || s.piece[i].right > SIGN_ONE || s.piece[i].high_left > 1100 || s.piece[i].low_left < -80 || s.piece[i].high_right > 1100 || s.piece[i].low_right < -80) { bad++; printf("%s at %d leaves its square\n", NAME[kind], v); break; }
+        }
+        for (uint32_t i = 1; i < 3; i++) if (apart(seen[kind][0], seen[kind][i], 3600) < 150) { bad++; printf("%s hardly changes\n", NAME[kind]); }
+    }
+    for (uint32_t a = 1; a < SIGN_KINDS; a++) for (uint32_t b = a + 1; b < SIGN_KINDS; b++) for (uint32_t i = 0; i < 9; i++) {
+        uint32_t other = apart(seen[a][i / 3], seen[b][i % 3], 3600);
+        if (other < 250) { bad++; printf("%s %u and %s %u look alike: %u dots\n", NAME[a], i / 3, NAME[b], i % 3, other); }
+    }
+    printf("%u pictures, at most %u pieces of %u, %u wrong\n", SIGN_KINDS - 1u, most, (unsigned)SIGN_PIECES, bad);
+    return bad != 0;
+}
