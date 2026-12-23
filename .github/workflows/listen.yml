@@ -9,9 +9,9 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
-      score: {description: 'own: the pieces and tests, parts: every part of every piece alone, demos: six short patterns', type: choice, options: [own, parts, demos], default: own}
+      score: {description: 'own: the pieces and tests, parts: every part of every piece alone, demos: six short patterns, everything: all three in one artifact', type: choice, options: [own, parts, demos, everything], default: own}
 concurrency:
-  group: listen-${{ github.ref }}-${{ inputs.score || 'own' }}
+  group: listen-${{ github.ref }}-${{ github.event.workflow_run.conclusion == 'cancelled' && github.run_id || inputs.score || 'own' }}
   cancel-in-progress: true
 permissions: {contents: read, actions: read}
 jobs:
