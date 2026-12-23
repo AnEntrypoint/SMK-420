@@ -73,6 +73,7 @@ static inline void reset_intended(void) { bootguard.pending = 0; }
 static struct { uint32_t since, held_since, deaf_until; uint8_t asks, let_go, notice; } question;
 #include "instrument.c"
 #include "../../instrument/screen/screen.h"
+#include "../../instrument/screen/player.h"
 #include "../../instrument/screen/shown.h"
 
 extern uint8_t _ustack_top[], _cpu1_stacks_lo[], _cpu1_stacks_hi[], _app_xip_end[];
@@ -279,18 +280,12 @@ static void lights_turn(void)
 
 static void view_turn(void)
 {
-    uint32_t revision;
-    for (uint32_t again = 0; again < 3u; again++) {
-        revision = *(volatile uint32_t *)&instrument.revision;
-        RING_PUBLISH();
-        screen_loops(&live, &instrument.loops, instrument_tick(&instrument), fm1_ms, instrument.picked, instrument.now.level, &view);
-        RING_PUBLISH();
-        if (revision == *(volatile uint32_t *)&instrument.revision) break;
-    }
-    screen_controls(&live, &instrument.controls, fm1_ms, &view);
-    screen_route(&instrument.route, &view);
-    view.tempo = (uint16_t)(instrument.beat.bpm / 100u);
-    view.sound = set_sound(&instrument.now, instrument.now.sound)->name;
+    static uint32_t turns;
+    uint32_t turned = *(volatile uint32_t *)&instrument.turns;
+    if (turned != turns) { turns = turned; screen_touch(&live, instrument.turned, fm1_ms); }
+    screen_player(&live, &instrument, fm1_ms, &view);
+    if (!smk_trim_ok) view.flags = "NOT CALIBRATED";
+    else if (!smk_start.watchdog) view.flags = "NO WATCHDOG";
 }
 
 static void screen_turn(void)

@@ -20,6 +20,15 @@ static void byte_out(void *self, uint32_t ports, uint32_t tick, uint8_t byte)
     if (byte == 0xFC) stops++;
 }
 
+static void divides(void)
+{
+    static const uint32_t by[] = {1, 3, 1000000, 93750000, 460800000, 2147483647};
+    for (uint32_t i = 0; i < 6; i++) for (uint32_t n = 0; n < 2000; n++) {
+        uint64_t value = ((uint64_t)any(1u << 27) << 37 | (uint64_t)any(1u << 27) << 10 | any(1024)) >> any(60);
+        EXPECT("the long division", long_divided(value, by[i]) == value / by[i]);
+    }
+}
+
 static void a_day_without_drift(void)
 {
     static const uint32_t speeds[] = {40000, 73300, 120000, 137100, 174500, 240000};
@@ -181,6 +190,7 @@ static void the_players(void)
 
 int main(void)
 {
+    divides();
     a_day_without_drift();
     follows_a_radio();
     the_ko_starts_with_the_first_loop();

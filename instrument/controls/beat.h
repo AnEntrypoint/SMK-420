@@ -7,20 +7,20 @@
 enum { BEAT_TICKS = 960, BAR_TICKS = 4 * BEAT_TICKS, BPM_LOWEST = 40000, BPM_HIGHEST = 240000, LATE_COUNT = 16, STEER_MOST = 20000, STEER_SECONDS = 2 };
 
 typedef struct {
-    uint64_t at, step;
+    uint64_t at, step, plain;
     uint32_t bpm, far_bpm;
     int64_t slewed;
     int32_t late[LATE_COUNT], steer;
     uint8_t lates, late_at, follows;
 } beat_t;
 
-static uint64_t beat_step(uint32_t bpm) { return (((uint64_t)bpm * 34u << 32) + 46875000u) / 93750000u; }
+static uint64_t beat_step(uint32_t bpm) { return long_divided(((uint64_t)bpm * 34u << 32) + 46875000u, 93750000u); }
 
 static void beat_speed(beat_t *b)
 {
     uint32_t bpm = b->follows ? b->far_bpm : b->bpm;
-    uint64_t step = beat_step(bpm);
-    b->step = b->follows ? (uint64_t)((int64_t)step + (int64_t)step / 1000000 * b->steer) : step;
+    uint64_t step = b->plain = beat_step(bpm);
+    b->step = b->follows ? step + (uint64_t)((int64_t)long_divided(step, 1000000u) * b->steer) : step;
 }
 
 static void beat_tempo(beat_t *b, uint32_t bpm)
@@ -41,7 +41,7 @@ static int32_t beat_apart(int32_t ticks)
 static uint32_t beat_run(beat_t *b, uint32_t frames)
 {
     b->at += b->step * frames;
-    if (b->follows) b->slewed += (int64_t)(b->step - beat_step(b->far_bpm)) * frames;
+    if (b->follows) b->slewed += (int64_t)(b->step - b->plain) * frames;
     return beat_now(b);
 }
 
@@ -62,7 +62,8 @@ static void beat_heard(beat_t *b, uint32_t bpm, uint32_t beat_1024, int may_jump
     int32_t least = b->late[0];
     for (uint32_t i = 1; i < b->lates; i++) if (beat_apart(b->late[i] - least) < 0) least = b->late[i];
     int32_t away = beat_apart(least + (int32_t)(b->slewed >> 32));
-    int64_t steer = -(int64_t)away * 1000000 * 60000 / ((int64_t)bpm * BEAT_TICKS * STEER_SECONDS);
+    int64_t steer = (int64_t)long_divided((uint64_t)(away < 0 ? -away : away) * 60000000000u, bpm * BEAT_TICKS * STEER_SECONDS);
+    if (away > 0) steer = -steer;
     b->steer = steer > STEER_MOST ? STEER_MOST : steer < -STEER_MOST ? -STEER_MOST : (int32_t)steer;
     beat_speed(b);
 }

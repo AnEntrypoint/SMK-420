@@ -227,8 +227,8 @@ static uint32_t loops_finish(loops_t *l, uint32_t now, uint32_t sets_tempo)
         note_t *n = &l->note[*link];
         if (n->length == OPEN) n->length = (uint16_t)(since - n->at > 1u ? since - n->at : 1u);
         if (sets_tempo) {
-            n->at = (uint16_t)((uint64_t)n->at * length / from);
-            uint32_t long_now = (uint32_t)((uint64_t)n->length * length / from);
+            n->at = (uint16_t)((uint32_t)n->at * length / from);
+            uint32_t long_now = (uint32_t)n->length * length / from;
             n->length = (uint16_t)(long_now ? long_now : 1u);
         }
         if (n->at < length) { link = &n->next; continue; }

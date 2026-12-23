@@ -194,6 +194,21 @@ static void holds(void)
     EXPECT("what was just played", state(5) == LOOP_PLAYING && in.loops.chain[in.loops.loop[5].chain].count >= 1);
 }
 
+static void to_the_top(void)
+{
+    for (uint32_t alone = 0; alone < 2; alone++) {
+        fresh();
+        beat_loop(0);
+        wait(2700);
+        in.out.runs = !alone;
+        uint32_t top = in.loops.top, tick = instrument_tick(&in);
+        press(GLOBE); wait(400); key(LOW_C, 40); let(GLOBE); wait(900);
+        uint32_t moved = in.loops.loop[0].origin;
+        EXPECT("the loops start on a whole beat", (int32_t)(moved - tick) > 0 && (moved - top) % TICKS_A_BEAT == 0);
+        EXPECT("the bar moves only alone", (in.loops.top == moved) == (int)alone && (alone || in.loops.top == top));
+    }
+}
+
 static uint32_t chance_seed = 1;
 static uint32_t chance(uint32_t below) { chance_seed = chance_seed * 1664525u + 1013904223u; return (chance_seed >> 8) % below; }
 
@@ -238,6 +253,7 @@ int main(int count, char **words)
     first_things();
     knobs();
     holds();
+    to_the_top();
     for (uint32_t seed = 1; seed <= 6 && bad < 20; seed++) { uint32_t was = bad; random_player(seed * 7919u, minutes); if (bad != was) printf("seed %u\n", seed); }
     printf("instrument: %u checks, %u wrong\n", checks, bad);
     return bad != 0;

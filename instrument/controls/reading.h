@@ -2,6 +2,7 @@
  * Copyright (C) 2026 lanmower */
 #pragma once
 #include <stdint.h>
+#include "memory.h"
 
 enum {
     VALUE_TOP = 16383, VALUE_MIDDLE = 8192, VALUE_BITS = 8,
@@ -49,15 +50,15 @@ static int32_t fader_place(fader_t *f, uint32_t raw)
     else if (f->place >= 0 && raw > PLACE_EDGE && raw < 1023 - PLACE_EDGE) return f->place;
     int32_t low = PLACE_EDGE << PLACE_BITS, high = (1023 - PLACE_EDGE) << PLACE_BITS;
     int32_t inside = raw <= PLACE_EDGE ? low : raw >= 1023 - PLACE_EDGE ? high : f->level < low ? low : f->level > high ? high : f->level;
-    f->place = (int32_t)((int64_t)(inside - low) * VALUE_TOP / (high - low));
+    f->place = (int32_t)((inside - low) * VALUE_TOP / (high - low));
     return f->place;
 }
 
 static int32_t fader_glide(int32_t value, int32_t from, int32_t to)
 {
     int32_t top = VALUE_TOP << VALUE_BITS;
-    if (to > from) return value + (int32_t)((int64_t)(top - value) * (to - from) / (VALUE_TOP - from));
-    if (to < from) return value - (int32_t)((int64_t)value * (from - to) / from);
+    if (to > from) return value + (int32_t)long_divided((uint64_t)(top - value) * (uint32_t)(to - from), (uint32_t)(VALUE_TOP - from));
+    if (to < from) return value - (int32_t)long_divided((uint64_t)value * (uint32_t)(from - to), (uint32_t)from);
     return value;
 }
 
@@ -78,11 +79,11 @@ static int32_t wheel_bend(wheel_t *w, uint32_t raw, uint32_t now_ms)
     if (fine > w->high) w->high = fine;
     away = fine - w->centre;
     if (away > rest) {
-        int32_t span = w->high - w->centre - 2 * rest, bend = VALUE_MIDDLE + (int32_t)((int64_t)(away - rest) * (VALUE_TOP - VALUE_MIDDLE) / span);
+        int32_t span = w->high - w->centre - 2 * rest, bend = VALUE_MIDDLE + (int32_t)((away - rest) * (VALUE_TOP - VALUE_MIDDLE) / span);
         return bend > VALUE_TOP ? VALUE_TOP : bend;
     }
     if (away < -rest) {
-        int32_t span = w->centre - w->low - 2 * rest, bend = VALUE_MIDDLE - (int32_t)((int64_t)(-away - rest) * VALUE_MIDDLE / span);
+        int32_t span = w->centre - w->low - 2 * rest, bend = VALUE_MIDDLE - (int32_t)((-away - rest) * VALUE_MIDDLE / span);
         return bend < 0 ? 0 : bend;
     }
     return VALUE_MIDDLE;

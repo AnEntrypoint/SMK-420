@@ -38,7 +38,7 @@ typedef struct {
     recent_t again[AGAIN_COUNT];
     key_t37 key[KEY_COUNT];
     fader_t fader[CONTROL_FADERS];
-    uint32_t revision, ms, pad_ms[PAD_COUNT], choice_ms[LOW_KEYS], button_ms[BUTTON_COUNT], struck_ms, notice_ms, taps_ms[4], drop_at, top_at, cut_since, again_at, again_length;
+    uint32_t revision, turns, turned, ms, pad_ms[PAD_COUNT], choice_ms[LOW_KEYS], button_ms[BUTTON_COUNT], struck_ms, notice_ms, taps_ms[4], drop_at, top_at, cut_since, again_at, again_length;
     uint32_t slowed_origin[LOOP_COUNT], keys_step;
     int32_t loop_value[CONTROL_KNOBS];
     int32_t bend, wheel;
@@ -176,7 +176,7 @@ static void tempo_apply(instrument_t *i)
 static void tempo_set(instrument_t *i, uint32_t bpm)
 {
     beat_tempo(&i->beat, bpm);
-    i->now.value[0][J_TEMPO] = (int16_t)((int64_t)(i->beat.bpm - BPM_LOWEST) * VALUE_TOP / (BPM_HIGHEST - BPM_LOWEST));
+    i->now.value[0][J_TEMPO] = (int16_t)((i->beat.bpm - BPM_LOWEST) * (uint32_t)VALUE_TOP / (BPM_HIGHEST - BPM_LOWEST));
     i->tempo_set = 1;
     tempo_apply(i);
 }
@@ -379,7 +379,7 @@ static uint32_t take_ends(instrument_t *i)
     int fresh = !loop_full(&l->loop[pad]), first = first_take(i), sets = first && !i->tempo_set && !i->beat.follows;
     uint32_t since = now - l->loop[pad].origin, length = loops_finish(l, now, (uint32_t)sets);
     if (!length || !fresh) return pad;
-    if (sets) tempo_set(i, (uint32_t)((uint64_t)i->beat.bpm * length / since));
+    if (sets) tempo_set(i, (uint32_t)long_divided((uint64_t)i->beat.bpm * length, since));
     else if (first && !i->out.runs) l->top = l->loop[pad].origin;
     loop_starts_ko(i, pad);
     return pad;
@@ -866,7 +866,7 @@ static void instrument_button(instrument_t *i, uint32_t button, int down)
     controls_button(&i->controls, button, down, i->ms);
 }
 
-static void instrument_turn(instrument_t *i, uint32_t knob, int32_t by) { if (by) { i->revision++; if (controls_hold(&i->controls) == SEQ) i->waiting_pads = 0; controls_knob(&i->controls, knob, by); } }
+static void instrument_turn(instrument_t *i, uint32_t knob, int32_t by) { if (by) { i->revision++; i->turned = knob; i->turns++; if (controls_hold(&i->controls) == SEQ) i->waiting_pads = 0; controls_knob(&i->controls, knob, by); } }
 static void instrument_fader(instrument_t *i, uint32_t fader, uint32_t raw)
 {
     int32_t place = fader_place(&i->fader[fader], raw);
@@ -936,7 +936,7 @@ static void instrument_run(instrument_t *i, uint32_t now_ms, uint32_t frames)
         i->tops = 0;
         for (uint32_t p = 0; p < LOOP_COUNT; p++) if (loop_full(&i->loops.loop[p])) { i->loops.loop[p].origin = i->top_at; i->loops.cursor[p].ready = 0; }
         loop_quiet(&i->loops, NO_PAD, from);
-        i->loops.top = i->top_at;
+        if (!i->out.runs && !i->out.linked && !i->beat.follows) i->loops.top = i->top_at;
         i->revision++;
     }
     if (i->drops && (int32_t)(i->drop_at - to) < 0) { i->drops = 0; drop(i); }

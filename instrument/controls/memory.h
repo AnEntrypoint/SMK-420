@@ -1,6 +1,17 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 lanmower */
 #pragma once
+#include <stdint.h>
+static uint64_t long_divided(uint64_t value, uint32_t by)
+{
+    uint32_t rest = 0;
+    for (uint32_t n = 0; n < 64u; n++) {
+        rest = rest << 1 | (uint32_t)(value >> 63);
+        value <<= 1;
+        if (rest >= by) { rest -= by; value |= 1u; }
+    }
+    return value;
+}
 #ifdef INSTRUMENT_ON_KEYBOARD
 void *memset(void *to, int value, unsigned bytes);
 void *memcpy(void *to, const void *from, unsigned bytes);
