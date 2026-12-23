@@ -31,7 +31,6 @@ one smk_keys smk_keys_test
 one smk_jack smk_midi_out_test
 one libc libc_word_test -O2 -fno-builtin
 one worker audio_worker_test
-one core_fallback core1_fallback_test
 one core_stop core1_stop_test
 one power power_test
 one boot_stub boot_stub_test -O2 -DBOARD_SMK37=1

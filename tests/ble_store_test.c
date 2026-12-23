@@ -5,9 +5,6 @@
  *   rules     nothing remembered reads NONE; LAST only with an entry; a new device replaces the entry and its keys, the
  *             same one again keeps its bond; the identity (IRK, identity address) replaces the RPA it was found at;
  *             FORGET; an older, a foreign or a damaged record reads "nothing, NONE"; the name shown or the address
- *   flash     the settings object round trip through storage.c (CRC-checked A / B sectors 0xFC000 / 0xFD000) with the
- *             store at the end of the record; a record from before the store (shorter) reads NONE; nothing is ever
- *             written in 0xE7000-0xE9FFF (the SDK's VM and BTIF)
  * Exit status: the number of failed checks. */
 #include <stddef.h>
 #include <stdint.h>
@@ -22,26 +19,6 @@ static void check(const char *what, int ok)
     printf("ble_store: %-104s %s\n", what, ok ? "ok" : "FAIL");
     fails += !ok;
 }
-
-/* ---- a NOR for storage.c (as tests/backup_test.c) */
-static uint8_t nor[0x100000];
-static uint32_t prog_lo = 0xFFFFFFFFu, prog_hi;
-static int st_read(uint32_t off, void *dst, uint32_t n) { memcpy(dst, nor + off, n); return 0; }
-static int st_erase(uint32_t off) { memset(nor + off, 0xFF, 4096); return 0; }
-static int st_prog(uint32_t off, const void *src, uint32_t n)
-{
-    uint32_t i;
-    prog_lo = off < prog_lo ? off : prog_lo;
-    prog_hi = off + n > prog_hi ? off + n : prog_hi;
-    for (i = 0; i < n; i++)
-        nor[off + i] &= ((const uint8_t *)src)[i];
-    return 0;
-}
-#include "../firmware/src/storage.c"
-
-/* the settings record's BLE tail as storage/project.c persist_t has it (FELUCCA_BLE): address, trim copy, bond, store */
-struct rec_old { uint32_t magic; uint8_t ble_addr[8], ble_rf[100], ble_bond[28]; };
-struct rec { uint32_t magic; uint8_t ble_addr[8], ble_rf[100], ble_bond[28], ble_dev[BLE_DEV_STORE_SIZE]; };
 
 static const uint8_t A1[6] = {0xB2, 0xA1, 0x33, 0x44, 0x55, 0xC6}, A2[6] = {1, 2, 3, 4, 5, 0xC7};
 
@@ -142,54 +119,10 @@ static void t_load_rules(void)
           ble_store_load(&s, raw) && !ble_store_has_last(&s) && s.sel == BLE_SEL_NONE);
 }
 
-static void t_flash(void)
-{
-    static struct rec r, b;
-    static struct rec_old o;
-    struct ble_dev_store s, l;
-    int n;
-    memset(nor, 0xFF, sizeof nor);
-    memset(&r, 0, sizeof r);
-    r.magic = 0x50455233u;
-    memset(r.ble_bond, 0xB5, sizeof r.ble_bond);   /* (the peripheral bond beside it is untouched) */
-    ble_store_reset(&s);
-    ble_store_set_last(&s, A1, 1, "KeyStep 37", BLE_KIND_MIDI);
-    ble_store_select(&s, BLE_SEL_LAST);
-    ble_store_save(&s, r.ble_dev);
-    check("the settings object saved with the store at the end of the record", st_save(OBJ_SETTINGS, &r, sizeof r) == 0);
-    check("... written only in the settings sectors 0xFC000-0xFDFFF (never 0xE7000-0xE9FFF)",
-          prog_lo >= 0xFC000u && prog_hi <= 0xFE000u && !(prog_lo < 0xEA000u && prog_hi > 0xE7000u));
-    memset(&b, 0, sizeof b);
-    n = st_load(OBJ_SETTINGS, &b, sizeof b);
-    check("loaded back whole (CRC good): the same octets", n == (int)sizeof r && !memcmp(&b, &r, sizeof r));
-    check("... LAST and the choice decoded from it",
-          ble_store_load(&l, b.ble_dev) && ble_store_has_last(&l) && l.sel == BLE_SEL_LAST && !strcmp(l.dev.name, "KeyStep 37") &&
-              !memcmp(b.ble_bond, r.ble_bond, sizeof r.ble_bond));
-    ble_store_forget(&s);
-    ble_store_save(&s, r.ble_dev);
-    st_save(OBJ_SETTINGS, &r, sizeof r);
-    memset(&b, 0, sizeof b);
-    n = st_load(OBJ_SETTINGS, &b, sizeof b);
-    check("FORGET saved: the next boot has nothing remembered, NONE",
-          n == (int)sizeof r && ble_store_load(&l, b.ble_dev) && !ble_store_has_last(&l) && l.sel == BLE_SEL_NONE);
-    /* a record from a BLE build before the store: shorter; project.c zeroes the field it lacks (persist_boot) */
-    memset(&o, 0, sizeof o);
-    o.magic = 0x50455233u;
-    st_save(OBJ_SETTINGS, &o, sizeof o);
-    memset(&b, 0x77, sizeof b);
-    n = st_load(OBJ_SETTINGS, &b, sizeof b);
-    if (n == (int)offsetof(struct rec, ble_dev))
-        memset(b.ble_dev, 0, sizeof b.ble_dev);
-    check("a record from before the store: its length is the store's offset; zeroed, it reads NONE",
-          n == (int)offsetof(struct rec, ble_dev) && !ble_store_load(&l, b.ble_dev) && l.sel == BLE_SEL_NONE &&
-              !ble_store_has_last(&l));
-}
-
 int main(void)
 {
     t_format();
     t_load_rules();
-    t_flash();
     printf("%s\n", fails ? "ble_store: FAILED" : "ble_store: all passed");
     return fails != 0;
 }

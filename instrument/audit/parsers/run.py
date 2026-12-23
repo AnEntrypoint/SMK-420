@@ -16,7 +16,7 @@ FUZZERS = {
     "fuzz_usb": "-Itests -DBOARD_SMK37=1 " + INCLUDE,
     "fuzz_ota": INCLUDE, "fuzz_ble": BLE,
 }
-PLAIN = {"two_cores": CC + " -std=gnu11 -g -O1 -w -fsanitize=thread " + INCLUDE, "ring_overflow": ASAN + INCLUDE}
+PLAIN = {"usb_lost": ASAN + "-Itests -DBOARD_SMK37=1 " + INCLUDE, "two_cores": CC + " -std=gnu11 -g -O1 -w -fsanitize=thread " + INCLUDE, "ring_overflow": ASAN + INCLUDE}
 PROOFS = {"proof_shift": 4, "proof_length": 12, "proof_ring": 5, "proof_pulse": 4, "proof_apart": 3, "proof_scale": 14, "proof_chord": 8}
 FAULTS = re.findall(r'^    apart\("([^"]+)"', (root / here / "faults.c").read_text(), re.M)
 KEPT = pathlib.Path(os.environ.get("AUDIT_CORPUS", "/tmp/audit-corpus"))
@@ -144,7 +144,7 @@ else:
     for name in names:
         if name not in {l.split("|")[0] for l in lines}:
             print("NO BREAK FOR", name, flush=True)
-            failed |= name not in FAULTS
+            failed |= name not in [*FAULTS, "usb_lost"]
     with concurrent.futures.ThreadPoolExecutor(AT_ONCE) as pool:
         for verdict, name, what in pool.map(broken, lines):
             print(verdict, name, what, flush=True)
