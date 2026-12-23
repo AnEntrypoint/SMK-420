@@ -72,6 +72,14 @@ int main(int count, char **words)
     memset(&view, 0, sizeof view);
     screen_start(&glass);
     pass(50);
+    reads("the start", shown.line[2], "SMK-420");
+    picture("the-start");
+    key(LOW_C, 20);
+    reads("the start ends with the first key", shown.line[2], "ROUND");
+    live.starts = 0;
+    pass(1400);
+    reads("the start again", shown.line[2], "SMK-420");
+    pass(200);
     reads("sound", shown.line[2], "ROUND");
     reads("family", shown.line[4], "BASS");
     picture("switched-on");
@@ -153,7 +161,14 @@ int main(int count, char **words)
     hold(PLAY, 30); let_go(PLAY); pass(1600);
     in.places.place[1].holds = HOLDS_SET;
     in.places.place[1].tells[0] = 5; in.places.place[1].tells[1] = 2; in.places.place[1].tells[2] = 1380 & 255; in.places.place[1].tells[3] = 1380 >> 8;
-    instrument_button(&in, OCTAVE_DOWN, 1); instrument_button(&in, OCTAVE_UP, 1); pass(600);
+    for (uint32_t odd = 0; odd < 2u; odd++) {
+        while ((in.ms & 1u) != odd) pass(1);
+        instrument_button(&in, OCTAVE_DOWN, 1); instrument_button(&in, OCTAVE_UP, 1); pass(600);
+        checks++;
+        if (in.store.state != STORE_CLOSED || view.store != SCR_STORE_OPENING || view.progress < 50 || view.progress > 65) { bad++; printf("both OCTAVE held for 600 ms: state %u, shown %u, %u %%\n", in.store.state, view.store, view.progress); }
+        if (odd) break;
+        let_go(OCTAVE_DOWN); let_go(OCTAVE_UP); pass(100);
+    }
     picture("STORE-opens");
     pass(600);
     let_go(OCTAVE_DOWN); let_go(OCTAVE_UP); pass(30);

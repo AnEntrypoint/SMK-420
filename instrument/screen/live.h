@@ -4,14 +4,14 @@
 #include "level.h"
 #include "../controls/route.h"
 
-enum { SCR_FINE = TICKS_A_BEAT / SCR_BEAT, SCR_TOUCH_MS = 1500 };
+enum { SCR_FINE = TICKS_A_BEAT / SCR_BEAT, SCR_TOUCH_MS = 1500, SCR_START_MS = 1500 };
 typedef struct {
     uint8_t outline[LOOP_COUNT][SCR_PARTS_MOST];
     uint32_t shape[LOOP_COUNT], turned_ms;
     scr_levels_t levels;
     scr_strip_t strip;
-    uint32_t touched_ms;
-    uint8_t touched, page, side, drum, loop;
+    uint32_t touched_ms, began_ms, began;
+    uint8_t starts, touched, page, side, drum, loop;
     int32_t fader[CONTROL_FADERS];
     char gate[8], set[12], flags[16], what[16], where[16], now[3][12], there[3][12];
 } screen_live_t;

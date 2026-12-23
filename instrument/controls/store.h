@@ -205,7 +205,7 @@ static void store_run(instrument_t *i)
     uint32_t both = 1u << OCTAVE_DOWN | 1u << OCTAVE_UP;
     if (s->state == STORE_CLOSED) {
         if ((i->controls.held & both) != both || i->controls.depth != 2u) { s->both_ms = 0; return; }
-        if (!s->both_ms) s->both_ms = i->ms | 1u;
+        if (!s->both_ms) s->both_ms = i->ms ? i->ms : 1u;
         if (i->ms - s->both_ms >= STORE_HOLD_MS) store_opens(i);
         return;
     }

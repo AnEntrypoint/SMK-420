@@ -206,6 +206,9 @@ static void scr_player_notice(screen_live_t *s, const instrument_t *i, screen_vi
     };
     uint32_t says = i->notice, with = i->notice_with;
     v->notice = v->notice_small = v->notice_value = 0;
+    if (!s->starts) { s->starts = 1; s->began_ms = v->now_ms; s->began = i->revision; }
+    if (s->starts == 1 && (v->now_ms - s->began_ms >= SCR_START_MS || s->began != i->revision || s->touched)) s->starts = 2;
+    if (s->starts == 1) v->notice = "SMK-420";
     if (!says || says >= sizeof SAID / sizeof SAID[0] || i->ms - i->notice_ms >= NOTICE_MS) return;
     if (s->touched && (int32_t)(s->touched_ms - i->notice_ms) > 0) return;
     v->notice = SAID[says].text;
