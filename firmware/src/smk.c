@@ -68,6 +68,7 @@ static inline void reset_intended(void) { bootguard.pending = 0; }
 static struct { int32_t master_q12; } song = {2048};
 #include "instrument.c"
 #include "../../instrument/screen/screen.h"
+#include "../../instrument/screen/shown.h"
 
 extern uint8_t _ustack_top[], _cpu1_stacks_lo[], _cpu1_stacks_hi[], _app_xip_end[];
 extern uint32_t _data_start[], _data_end[], _data_load[], _bss_start[], _bss_end[];
@@ -228,6 +229,7 @@ static void fm1_fault(const fm1_crash_t *c)
 
 static screen_t screen;
 static screen_view_t view;
+screen_shown_t shown __attribute__((used, section(".pool")));
 
 static void view_start(void)
 {
@@ -236,6 +238,7 @@ static void view_start(void)
     memcpy(view.value, VALUES, sizeof VALUES);
     memcpy(view.base, VALUES, sizeof VALUES);
     screen_start(&screen);
+    screen_shown(&view, &shown);
 }
 
 static void screen_turn(void)
@@ -249,6 +252,8 @@ static void screen_turn(void)
 static void fm1_main(void)
 {
     fm1__pc_out(6, 0);
+    (void)res_want[0];
+    (void)smkx_want[0];
     lcd_init();
     lcd_fill(0, 0, 240, 240, 0);
     flash_ok = FL_JEDEC_OK(FL_FAR(fl_jedec_ram)());
