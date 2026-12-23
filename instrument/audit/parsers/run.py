@@ -25,7 +25,7 @@ RED_TODAY = ["usb_lost", "fuzz_store", "fuzz_store_legal", "flood"]
 NO_START = r"ThreadSanitizer: (CHECK failed: tsan_platform_linux|unexpected memory mapping)"
 KEPT = pathlib.Path(os.environ.get("AUDIT_CORPUS", "/tmp/audit-corpus"))
 AT_COMMIT = os.environ.get("AUDIT_COMMIT")
-AT_ONCE = int(os.environ.get("AUDIT_JOBS", "4"))
+AT_ONCE = int(os.environ.get("AUDIT_JOBS", "1"))
 
 
 def prepare(tree):
@@ -51,7 +51,8 @@ def check(name, tree, first):
         return code, "\n".join(l for l in text.splitlines() if "FAILURE" in l or "VERIFICATION" in l or "error" in l.lower())[-3000:]
     binary = f"{tree}/{name}.run"
     if name in FAULTS:
-        code, text = shell(f"{ASAN}{INCLUDE}-o {binary} {here}faults.c -lm -lpthread", tree, 300)
+        pedal = "" if "static void pedal_turn(" in (tree / "firmware/src/instrument.c").read_text() else "-DNO_PEDAL "
+        code, text = shell(f"{ASAN}{INCLUDE}{pedal}-o {binary} {here}faults.c -lm -lpthread", tree, 300)
         return (2, "DOES NOT BUILD\n" + text[-3000:]) if code else shell(f"{binary} {name}", tree, 300)
     if name in PLAIN:
         code, text = shell(f"{PLAIN[name]} -o {binary} {here}{name}.c -lm -lpthread", tree, 300)

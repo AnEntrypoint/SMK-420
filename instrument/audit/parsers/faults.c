@@ -190,6 +190,7 @@ static void lost_link(void)
     say("N-LOST", "a held note ends when USB or Bluetooth is lost", held < 0.001f || after > 0.0005f, text);
 }
 
+#ifndef NO_PEDAL
 static void pedal_wanders(void)
 {
     char text[96];
@@ -205,6 +206,7 @@ static void pedal_wanders(void)
     snprintf(text, sizeof text, "%u presses by itself, held %u of 4000 readings", presses, held);
     say("N-PEDAL", "an input that wanders between 350 and 650 is no pedal", presses != 0, text);
 }
+#endif
 
 static void days_plain(void) { days(0); }
 static void days_double(void) { days(1); }
@@ -240,7 +242,9 @@ int main(int count, char **given)
     apart("L-OVER", twice_over);
     apart("T-JACK", jack_clock);
     apart("N-LOST", lost_link);
+#ifndef NO_PEDAL
     apart("N-PEDAL", pedal_wanders);
+#endif
     printf("%u open of %u\n", open_faults, looked);
     return open_faults != 0 || !looked;
 }

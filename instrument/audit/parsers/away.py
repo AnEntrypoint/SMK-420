@@ -43,10 +43,14 @@ def main():
         must(step, cwd=tree)
     env = dict(os.environ, AUDIT_CORPUS=str(PLACE / 'corpus'), AUDIT_JOBS=str(os.cpu_count()), PYTHONDONTWRITEBYTECODE='1')
     red = False
-    for job in JOBS:
-        name, *rest = job.split()
-        code, text = do(' '.join([ORDER[name], *rest]), cwd=tree, env=env)
-        (WORK / f'{name}.txt').write_text(f'{COMMIT}\n{text}\nexit {code}\n')
+    for number, job in enumerate(JOBS):
+        words = job.split()
+        given = dict(w.split('=', 1) for w in words if '=' in w)
+        name, *rest = [w for w in words if '=' not in w]
+        if 'AUDIT_COMMIT' in given:
+            must(f'git fetch -q --depth 1 origin {given["AUDIT_COMMIT"]}', cwd=tree)
+        code, text = do(' '.join([ORDER[name], *rest]), cwd=tree, env={**env, **given})
+        (WORK / f'{number}_{name}.txt').write_text(f'{COMMIT}\n{job}\n{text}\nexit {code}\n')
         print(f'== {job}: exit {code}\n{text[-6000:]}', flush=True)
         red |= code != 0
     sys.exit(red)
