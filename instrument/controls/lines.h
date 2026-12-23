@@ -4,10 +4,10 @@
 #include <stdint.h>
 #include <string.h>
 
-enum { POINTS_A_BEAT = 16, POINTS_A_BAR = 64, LINE_BARS = 16, LINE_COUNT = 64, LINE_CHUNKS = 112, NO_CHUNK = 255, TOUCH_POINTS = POINTS_A_BEAT / 2 };
+enum { POINTS_A_BEAT = 16, POINTS_A_BAR = 64, LINE_BARS = 16, LINE_COUNT = 64, LINE_CHUNKS = 112, NO_CHUNK = 255, TOUCH_POINTS = POINTS_A_BEAT / 2, NEAR_START = 16384 / 20 };
 
 typedef struct { uint64_t recorded; uint8_t value[POINTS_A_BAR]; } chunk_t;
-typedef struct { uint8_t key, touched, bars, chunk[LINE_BARS]; uint16_t moved, still; int32_t live, last; } line_t;
+typedef struct { uint8_t key, touched, plain, bars, chunk[LINE_BARS]; uint16_t moved, still; int32_t live, last, first; } line_t;
 typedef struct { line_t line[LINE_COUNT]; chunk_t chunk[LINE_CHUNKS]; uint8_t taken[LINE_CHUNKS]; uint8_t used; } lines_t;
 
 static void lines_start(lines_t *l) { memset(l, 0, sizeof *l); }
@@ -44,17 +44,27 @@ static int lines_touch(lines_t *l, uint32_t key, int32_t value, uint32_t bars)
         lines_empty(l, e);
         e->bars = (uint8_t)(bars ? bars : 1u);
         e->moved = 0;
+        e->first = value;
+        e->plain = 1;
     }
+    if (value - e->first > NEAR_START || value - e->first < -NEAR_START) e->plain = 0;
     e->touched = 1;
     e->still = 0;
     e->live = e->last = value;
     return 1;
 }
 
+static void line_ends(lines_t *l, line_t *e)
+{
+    int32_t away = e->last - e->first;
+    e->touched = 0;
+    if (e->moved - e->still < POINTS_A_BAR && (away > NEAR_START || away < -NEAR_START || e->plain)) lines_free(l, e->key);
+}
+
 static void lines_let_go(lines_t *l, uint32_t key)
 {
     line_t *e = lines_find(l, key);
-    if (e) e->touched = 0;
+    if (e && e->touched) line_ends(l, e);
 }
 
 static void lines_record(lines_t *l, line_t *e, uint32_t point)
@@ -82,8 +92,8 @@ static int lines_point(lines_t *l, uint32_t index, uint32_t point, int32_t *valu
     if (!e->bars) return 0;
     if (e->touched) {
         lines_record(l, e, point);
-        if (++e->still >= TOUCH_POINTS) e->touched = 0;
         *value = e->live;
+        if (++e->still >= TOUCH_POINTS) line_ends(l, e);
         return 1;
     }
     uint32_t at = point % (e->bars * POINTS_A_BAR), bar = at / POINTS_A_BAR, place = at % POINTS_A_BAR;

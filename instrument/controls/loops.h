@@ -1,0 +1,474 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 lanmower */
+#pragma once
+#include <stdint.h>
+#include <string.h>
+
+enum {
+    TICKS_A_BEAT = 960, TICKS_A_STEP = TICKS_A_BEAT / 4, SHORTEST = TICKS_A_BEAT / 4, LONGEST = 64 * TICKS_A_BEAT, EARLIEST = TICKS_A_STEP / 2, LATEST = TICKS_A_STEP,
+    LOOP_COUNT = 16, NOTE_COUNT = 2048, CHAIN_COUNT = 56, BACK_COUNT = 32, SOUNDING_COUNT = 48,
+    NO_NOTE = 0xFFFF, NO_CHAIN = 0xFF, NO_PAD = 0xFF, OPEN = 0xFFFF, NATURAL = 0xFF, LENGTH_ONE = 256, DRUM_PART = 4
+};
+enum { LOOP_EMPTY, LOOP_WAITING, LOOP_RECORDING, LOOP_PLAYING, LOOP_MUTED };
+
+typedef struct { uint16_t at, length, next; uint8_t note, velocity, part; } note_t;
+typedef struct { uint16_t head, count; uint8_t owners; } chain_t;
+typedef struct {
+    uint32_t origin;
+    uint16_t content, copied, room, note_length;
+    uint8_t state, chain, quantise, swing;
+    int8_t speed, transpose;
+} loop_t;
+typedef struct { loop_t loop; uint16_t step; uint8_t pad, thrown; } back_t;
+typedef struct { uint32_t off; uint8_t part, note, pad; } sounding_t;
+typedef struct { uint32_t lap; uint16_t note; uint8_t ready; } cursor_t;
+typedef void (*play_t)(void *self, uint32_t tick, uint32_t part, uint32_t note, uint32_t velocity, uint32_t pad);
+
+typedef struct {
+    note_t note[NOTE_COUNT];
+    chain_t chain[CHAIN_COUNT];
+    loop_t loop[LOOP_COUNT], coming[LOOP_COUNT];
+    cursor_t cursor[LOOP_COUNT];
+    back_t back[BACK_COUNT];
+    sounding_t sounding[SOUNDING_COUNT];
+    uint32_t top, turn_at[LOOP_COUNT];
+    uint16_t free, notes_used, step, waits, changes;
+    uint8_t backs, soundings, take, stopped, any_beat;
+    play_t play;
+    void *self;
+} loops_t;
+
+static void loops_start(loops_t *l, play_t play, void *self)
+{
+    memset(l, 0, sizeof *l);
+    for (uint32_t i = 0; i < NOTE_COUNT; i++) l->note[i].next = (uint16_t)(i + 1u < NOTE_COUNT ? i + 1u : NO_NOTE);
+    for (uint32_t i = 0; i < LOOP_COUNT; i++) l->loop[i] = (loop_t){.chain = NO_CHAIN, .quantise = NATURAL, .note_length = LENGTH_ONE};
+    l->take = NO_PAD;
+    l->play = play;
+    l->self = self;
+}
+
+static uint32_t loop_copies(const loop_t *p) { return p->copied > p->content ? (p->copied + p->content - 1u) / p->content : 1u; }
+static uint32_t loop_period(const loop_t *p) { return (uint32_t)p->copied + p->room; }
+static uint32_t loop_lap(const loop_t *p, uint32_t lap)
+{
+    uint32_t copies = loop_copies(p);
+    return lap / copies * loop_period(p) + lap % copies * p->content;
+}
+static uint32_t loop_lap_length(const loop_t *p, uint32_t lap)
+{
+    uint32_t left = p->copied - lap % loop_copies(p) * p->content;
+    return left < p->content ? left : p->content;
+}
+static uint32_t loop_position(const loop_t *p, uint32_t now)
+{
+    uint32_t since = now - p->origin;
+    return p->speed >= 0 ? since << p->speed : since >> -p->speed;
+}
+static uint32_t loop_ticks(const loop_t *p, uint32_t inside) { return p->speed >= 0 ? inside >> p->speed : inside << -p->speed; }
+static int loop_sounds(const loop_t *p) { return p->state == LOOP_PLAYING; }
+static int loop_full(const loop_t *p) { return p->state == LOOP_PLAYING || p->state == LOOP_MUTED; }
+
+static void chain_drop(loops_t *l, uint32_t chain)
+{
+    if (chain == NO_CHAIN || --l->chain[chain].owners) return;
+    for (uint32_t i = l->chain[chain].head; i != NO_NOTE;) {
+        uint32_t next = l->note[i].next;
+        l->note[i].next = l->free;
+        l->free = (uint16_t)i;
+        l->notes_used--;
+        i = next;
+    }
+}
+
+static void back_remove(loops_t *l, uint32_t at)
+{
+    chain_drop(l, l->back[at].loop.chain);
+    l->backs--;
+    memmove(&l->back[at], &l->back[at + 1u], (l->backs - at) * sizeof l->back[0]);
+}
+
+static uint32_t chain_new(loops_t *l)
+{
+    for (;;) {
+        for (uint32_t c = 0; c < CHAIN_COUNT; c++) if (!l->chain[c].owners) { l->chain[c] = (chain_t){NO_NOTE, 0, 1}; return c; }
+        if (!l->backs) return NO_CHAIN;
+        back_remove(l, 0);
+    }
+}
+
+static uint32_t note_new(loops_t *l)
+{
+    while (l->free == NO_NOTE && l->backs) back_remove(l, 0);
+    uint32_t i = l->free;
+    if (i != NO_NOTE) { l->free = l->note[i].next; l->notes_used++; }
+    return i;
+}
+
+static uint32_t chain_add(loops_t *l, uint32_t chain, note_t note)
+{
+    uint32_t i = note_new(l);
+    if (i == NO_NOTE) return NO_NOTE;
+    uint16_t *link = &l->chain[chain].head;
+    while (*link != NO_NOTE && l->note[*link].at <= note.at) link = &l->note[*link].next;
+    note.next = *link;
+    l->note[i] = note;
+    *link = (uint16_t)i;
+    l->chain[chain].count++;
+    return i;
+}
+
+static void back_keep(loops_t *l, uint32_t pad, int thrown)
+{
+    if (l->backs == BACK_COUNT) back_remove(l, 0);
+    l->back[l->backs++] = (back_t){.loop = l->loop[pad], .step = l->step, .pad = (uint8_t)pad, .thrown = (uint8_t)thrown};
+    if (l->loop[pad].chain != NO_CHAIN) l->chain[l->loop[pad].chain].owners++;
+}
+
+static void loop_quiet(loops_t *l, uint32_t pad, uint32_t now)
+{
+    for (uint32_t i = 0; i < l->soundings;) {
+        sounding_t *s = &l->sounding[i];
+        if (pad != NO_PAD && s->pad != pad) { i++; continue; }
+        l->play(l->self, now, s->part, s->note, 0, s->pad);
+        *s = l->sounding[--l->soundings];
+    }
+}
+
+static void loop_put(loops_t *l, uint32_t pad, loop_t to, uint32_t now)
+{
+    uint32_t old = l->loop[pad].chain;
+    if (to.chain != NO_CHAIN) l->chain[to.chain].owners++;
+    l->loop[pad] = to;
+    chain_drop(l, old);
+    l->cursor[pad].ready = 0;
+    l->waits &= (uint16_t)~(1u << pad);
+    l->changes &= (uint16_t)~(1u << pad);
+    loop_quiet(l, pad, now);
+}
+
+static void loop_empty(loops_t *l, uint32_t pad, uint32_t now)
+{
+    loop_put(l, pad, (loop_t){.chain = NO_CHAIN, .quantise = NATURAL, .note_length = LENGTH_ONE}, now);
+}
+
+static uint32_t whole_length(uint32_t ticks, int any_beat)
+{
+    if (ticks >= LONGEST) return LONGEST;
+    if (any_beat && ticks >= TICKS_A_BEAT) return (ticks + TICKS_A_BEAT / 2u) / TICKS_A_BEAT * TICKS_A_BEAT;
+    uint32_t low = SHORTEST;
+    while (low * 2u <= ticks) low *= 2u;
+    return ticks > low && ticks - low >= low * 2u - ticks ? low * 2u : low;
+}
+
+static uint32_t loops_free_pad(const loops_t *l, uint32_t after)
+{
+    for (uint32_t i = 1; i <= LOOP_COUNT; i++) if (l->loop[(after + i) % LOOP_COUNT].state == LOOP_EMPTY) return (after + i) % LOOP_COUNT;
+    return NO_PAD;
+}
+
+static int loops_playing(const loops_t *l)
+{
+    for (uint32_t i = 0; i < LOOP_COUNT && !l->stopped; i++) if (loop_full(&l->loop[i])) return 1;
+    return 0;
+}
+
+static int loops_record(loops_t *l, uint32_t pad, uint32_t now, int first_key_starts)
+{
+    if (l->take != NO_PAD || l->loop[pad].state != LOOP_EMPTY) return 0;
+    uint32_t chain = chain_new(l);
+    if (chain == NO_CHAIN) return 0;
+    l->loop[pad].chain = (uint8_t)chain;
+    l->loop[pad].origin = now;
+    l->loop[pad].state = first_key_starts ? LOOP_WAITING : LOOP_RECORDING;
+    l->take = (uint8_t)pad;
+    return 1;
+}
+
+static void loops_throw(loops_t *l, uint32_t now)
+{
+    if (l->take == NO_PAD) return;
+    uint32_t pad = l->take;
+    loop_t *p = &l->loop[pad];
+    l->take = NO_PAD;
+    if (p->state == LOOP_RECORDING && l->chain[p->chain].count) {
+        uint32_t length = whole_length(now - p->origin, l->any_beat);
+        p->content = p->copied = (uint16_t)length;
+        p->state = LOOP_PLAYING;
+        for (uint32_t i = l->chain[p->chain].head; i != NO_NOTE; i = l->note[i].next)
+            if (l->note[i].length == OPEN) l->note[i].length = (uint16_t)(now - p->origin - l->note[i].at);
+        l->step++;
+        back_keep(l, pad, 1);
+    }
+    loop_empty(l, pad, now);
+}
+
+static uint32_t loops_finish(loops_t *l, uint32_t now, uint32_t sets_tempo)
+{
+    if (l->take == NO_PAD) return 0;
+    uint32_t pad = l->take, since = now - l->loop[pad].origin;
+    loop_t *p = &l->loop[pad];
+    if (p->state == LOOP_WAITING || !since) { l->take = NO_PAD; loop_empty(l, pad, now); return 0; }
+    uint32_t length = whole_length(since, l->any_beat), from = since;
+    if (sets_tempo) for (length = SHORTEST; length < LONGEST && (uint64_t)length * 100u < (uint64_t)since * 71u; ) length *= 2u;
+    uint16_t *link = &l->chain[p->chain].head;
+    while (*link != NO_NOTE) {
+        note_t *n = &l->note[*link];
+        if (n->length == OPEN) n->length = (uint16_t)(since - n->at > 1u ? since - n->at : 1u);
+        if (sets_tempo) {
+            n->at = (uint16_t)((uint64_t)n->at * length / from);
+            uint32_t long_now = (uint32_t)((uint64_t)n->length * length / from);
+            n->length = (uint16_t)(long_now ? long_now : 1u);
+        }
+        if (n->at < length) { link = &n->next; continue; }
+        uint16_t gone = *link;
+        *link = n->next;
+        n->next = l->free;
+        l->free = gone;
+        l->notes_used--;
+        l->chain[p->chain].count--;
+    }
+    if (sets_tempo) { p->origin = now - length; l->top = p->origin; }
+    l->take = NO_PAD;
+    loop_t done = *p;
+    done.content = done.copied = (uint16_t)length;
+    done.state = LOOP_PLAYING;
+    l->step++;
+    loop_t *slot = &l->loop[pad];
+    uint8_t chain = slot->chain;
+    *slot = (loop_t){.chain = NO_CHAIN, .quantise = NATURAL, .note_length = LENGTH_ONE};
+    back_keep(l, pad, 0);
+    *slot = done;
+    slot->chain = chain;
+    l->cursor[pad].ready = 0;
+    return length;
+}
+
+static uint32_t loop_own_chain(loops_t *l, uint32_t pad)
+{
+    loop_t *p = &l->loop[pad];
+    uint32_t copies = loop_copies(p), whole = loop_period(p);
+    if (l->chain[p->chain].owners == 1u && copies == 1u && whole == p->content) return p->chain;
+    uint32_t old = p->chain, chain = chain_new(l);
+    if (chain == NO_CHAIN) return NO_CHAIN;
+    for (uint32_t c = 0; c < copies; c++) for (uint32_t i = l->chain[old].head; i != NO_NOTE; i = l->note[i].next) {
+        note_t n = l->note[i];
+        if (n.at >= loop_lap_length(p, c)) continue;
+        n.at = (uint16_t)(n.at + c * p->content);
+        if (chain_add(l, chain, n) == NO_NOTE) { chain_drop(l, chain); return NO_CHAIN; }
+    }
+    p->chain = (uint8_t)chain;
+    p->content = p->copied = (uint16_t)whole;
+    p->room = 0;
+    chain_drop(l, old);
+    l->cursor[pad].ready = 0;
+    return chain;
+}
+
+static int loops_overdub(loops_t *l, uint32_t pad)
+{
+    if (!loop_full(&l->loop[pad]) || l->take != NO_PAD) return 0;
+    l->step++;
+    back_keep(l, pad, 0);
+    if (loop_own_chain(l, pad) == NO_CHAIN) { if (l->backs) back_remove(l, l->backs - 1u); return 0; }
+    l->take = (uint8_t)pad;
+    return 1;
+}
+
+static void loops_overdub_end(loops_t *l, uint32_t now)
+{
+    if (l->take == NO_PAD || !loop_full(&l->loop[l->take])) return;
+    loop_t *p = &l->loop[l->take];
+    uint32_t at = loop_position(p, now) % p->content;
+    for (uint32_t i = l->chain[p->chain].head; i != NO_NOTE; i = l->note[i].next)
+        if (l->note[i].length == OPEN) { uint32_t held = (at + p->content - l->note[i].at) % p->content; l->note[i].length = (uint16_t)(held ? held : 1u); }
+    l->take = NO_PAD;
+}
+
+static int loops_note(loops_t *l, uint32_t part, uint32_t note, uint32_t velocity, uint32_t now)
+{
+    if (l->take == NO_PAD) return 0;
+    loop_t *p = &l->loop[l->take];
+    if (p->state == LOOP_WAITING) {
+        if (!velocity) return 0;
+        p->state = LOOP_RECORDING;
+        p->origin = now;
+    }
+    uint32_t at = now - p->origin;
+    if (loop_full(p)) at = loop_position(p, now) % p->content;
+    else if (at >= LONGEST) return 0;
+    if (velocity) return chain_add(l, p->chain, (note_t){(uint16_t)at, OPEN, 0, (uint8_t)note, (uint8_t)velocity, (uint8_t)part}) != NO_NOTE;
+    for (uint32_t i = l->chain[p->chain].head; i != NO_NOTE; i = l->note[i].next) {
+        note_t *n = &l->note[i];
+        if (n->length != OPEN || n->note != note || n->part != part) continue;
+        uint32_t held = loop_full(p) ? (at + p->content - n->at) % p->content : at - n->at;
+        n->length = (uint16_t)(held ? held : 1u);
+    }
+    return 1;
+}
+
+static void loops_erase(loops_t *l, uint32_t pad, uint32_t now)
+{
+    if (!loop_full(&l->loop[pad]) || l->take == pad) return;
+    l->step++;
+    back_keep(l, pad, 0);
+    loop_empty(l, pad, now);
+}
+
+static void loops_clear(loops_t *l, uint32_t now)
+{
+    loops_throw(l, now);
+    l->step++;
+    for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) if (loop_full(&l->loop[pad])) { back_keep(l, pad, 0); loop_empty(l, pad, now); }
+}
+
+static uint32_t loops_undo(loops_t *l, uint32_t pad, uint32_t now)
+{
+    if (l->take != NO_PAD) loops_overdub_end(l, now);
+    if (l->take != NO_PAD) { uint32_t was = l->take; loops_throw(l, now); return 1u << was; }
+    uint32_t done = 0, step = 0, found = 0;
+    for (uint32_t i = l->backs; i-- && !found;) if (pad == NO_PAD ? !l->back[i].thrown : l->back[i].pad == pad) { step = l->back[i].step; found = 1; }
+    if (!found) return 0;
+    for (uint32_t i = l->backs; i--;) {
+        back_t b = l->back[i];
+        if (b.step != step || (pad == NO_PAD ? b.thrown : b.pad != pad) || done >> b.pad & 1u) continue;
+        loop_t now_there = l->loop[b.pad];
+        if (now_there.chain != NO_CHAIN) l->chain[now_there.chain].owners++;
+        loop_put(l, b.pad, b.loop, now);
+        chain_drop(l, b.loop.chain);
+        l->back[i].loop = now_there;
+        l->back[i].thrown = !b.thrown;
+        done |= 1u << b.pad;
+    }
+    return done;
+}
+
+static void loop_mute(loops_t *l, uint32_t pad, uint32_t now)
+{
+    loop_t *p = &l->loop[pad];
+    if (!loop_full(p)) return;
+    p->state = p->state == LOOP_PLAYING ? LOOP_MUTED : LOOP_PLAYING;
+    l->cursor[pad].ready = 0;
+    if (p->state == LOOP_MUTED) loop_quiet(l, pad, now);
+}
+
+static void loop_mute_at(loops_t *l, uint32_t pad, uint32_t tick)
+{
+    if (!loop_full(&l->loop[pad])) return;
+    l->waits ^= (uint16_t)(1u << pad);
+    l->turn_at[pad] = tick;
+}
+
+static void loop_change(loops_t *l, uint32_t pad, loop_t to)
+{
+    if (!loop_full(&l->loop[pad])) return;
+    if (!(l->changes >> pad & 1u)) { l->step++; back_keep(l, pad, 0); }
+    l->coming[pad] = to;
+    l->changes |= (uint16_t)(1u << pad);
+}
+
+static loop_t loop_wanted(const loops_t *l, uint32_t pad) { return l->changes >> pad & 1u ? l->coming[pad] : l->loop[pad]; }
+
+static void loops_top(loops_t *l, uint32_t now)
+{
+    loop_quiet(l, NO_PAD, now);
+    for (uint32_t i = 0; i < LOOP_COUNT; i++) {
+        loop_t *p = &l->loop[i];
+        if (!loop_full(p)) continue;
+        uint32_t period = loop_ticks(p, loop_period(p)), ahead = (p->origin - l->top) % period;
+        if ((int32_t)(p->origin - l->top) < 0) ahead = (period - (l->top - p->origin) % period) % period;
+        p->origin = now - (period - ahead) % period;
+        l->cursor[i].ready = 0;
+    }
+    l->top = now;
+}
+
+static void loops_stop(loops_t *l, uint32_t now) { l->stopped = 1; loop_quiet(l, NO_PAD, now); }
+static void loops_resume(loops_t *l, uint32_t now) { if (!l->stopped) return; l->stopped = 0; loops_top(l, now); }
+
+static int32_t loop_shift(const loop_t *p, const note_t *n)
+{
+    uint32_t place = p->origin % (2u * TICKS_A_STEP) + n->at, step = (place + TICKS_A_STEP / 2u) / TICKS_A_STEP;
+    int32_t away = (int32_t)(step * TICKS_A_STEP) - (int32_t)place, by = p->quantise == NATURAL ? n->part == DRUM_PART ? 128 : 64 : p->quantise;
+    return away * by / 128 + (step & 1u ? p->swing : 0);
+}
+
+static void loop_sound(loops_t *l, uint32_t pad, const note_t *n, uint32_t tick)
+{
+    const loop_t *p = &l->loop[pad];
+    int32_t note = n->note + (n->part == DRUM_PART ? 0 : p->transpose);
+    if (note < 0 || note > 127) return;
+    uint32_t held = (uint32_t)((uint64_t)(n->length == OPEN ? TICKS_A_STEP : n->length) * p->note_length / LENGTH_ONE);
+    held = loop_ticks(p, held);
+    uint32_t at = l->soundings, first = 0;
+    for (uint32_t i = 0; i < l->soundings; i++) {
+        if (l->sounding[i].part == n->part && l->sounding[i].note == note) at = i;
+        if ((int32_t)(l->sounding[i].off - l->sounding[first].off) < 0) first = i;
+    }
+    if (at == SOUNDING_COUNT) at = first;
+    if (at < l->soundings) l->play(l->self, tick, l->sounding[at].part, l->sounding[at].note, 0, l->sounding[at].pad);
+    else l->soundings++;
+    l->sounding[at] = (sounding_t){tick + (held ? held : 1u), n->part, (uint8_t)note, (uint8_t)pad};
+    l->play(l->self, tick, n->part, (uint32_t)note, n->velocity, pad);
+}
+
+static void loop_offs(loops_t *l, uint32_t to)
+{
+    for (uint32_t i = 0; i < l->soundings;) {
+        sounding_t s = l->sounding[i];
+        if ((int32_t)(s.off - to) >= 0) { i++; continue; }
+        l->sounding[i] = l->sounding[--l->soundings];
+        l->play(l->self, s.off, s.part, s.note, 0, s.pad);
+    }
+}
+
+static void loop_run(loops_t *l, uint32_t pad, uint32_t from, uint32_t to)
+{
+    loop_t *p = &l->loop[pad];
+    cursor_t *c = &l->cursor[pad];
+    if (!l->chain[p->chain].count) return;
+    int64_t begin = loop_position(p, from), end = loop_position(p, to);
+    if (!c->ready) {
+        uint32_t period = loop_period(p), whole = begin > LATEST ? (uint32_t)(begin - LATEST) / period : 0;
+        *c = (cursor_t){whole * loop_copies(p), l->chain[p->chain].head, 1};
+    }
+    while ((int64_t)loop_lap(p, c->lap) + l->note[c->note].at < begin - LATEST) {
+        c->note = l->note[c->note].next;
+        if (c->note == NO_NOTE) { c->note = l->chain[p->chain].head; c->lap++; }
+    }
+    for (cursor_t w = *c;;) {
+        const note_t *n = &l->note[w.note];
+        int64_t at = (int64_t)loop_lap(p, w.lap) + n->at;
+        if (at >= end + EARLIEST) break;
+        int64_t heard = at + loop_shift(p, n);
+        if (heard >= begin && heard < end && n->at < loop_lap_length(p, w.lap) && !(l->take == pad && n->length == OPEN)) loop_sound(l, pad, n, from + loop_ticks(p, (uint32_t)(heard - begin)));
+        w.note = n->next;
+        if (w.note == NO_NOTE) { w.note = l->chain[p->chain].head; w.lap++; }
+    }
+}
+
+static void loops_run(loops_t *l, uint32_t from, uint32_t to)
+{
+    loop_offs(l, to);
+    if (l->take != NO_PAD && l->loop[l->take].state == LOOP_RECORDING && to - l->loop[l->take].origin >= LONGEST) loops_finish(l, l->loop[l->take].origin + LONGEST, 0);
+    if (l->stopped) return;
+    for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) {
+        loop_t *p = &l->loop[pad];
+        if (!loop_full(p)) continue;
+        if (l->waits >> pad & 1u && (int32_t)(l->turn_at[pad] - to) < 0) { l->waits &= (uint16_t)~(1u << pad); loop_mute(l, pad, from); }
+        if (l->changes >> pad & 1u) {
+            uint32_t period = loop_period(p), begin = loop_position(p, from), end = loop_position(p, to);
+            if (begin / period != end / period) {
+                loop_t next = l->coming[pad];
+                next.origin = from + loop_ticks(p, end / period * period - begin);
+                next.state = p->state;
+                *p = next;
+                l->cursor[pad].ready = 0;
+                l->changes &= (uint16_t)~(1u << pad);
+                if ((int32_t)(p->origin - from) > 0) continue;
+            }
+        }
+        if ((int32_t)(p->origin - from) > 0) { if ((int32_t)(p->origin - to) >= 0) continue; }
+        if (loop_sounds(p)) loop_run(l, pad, (int32_t)(p->origin - from) > 0 ? p->origin : from, to);
+    }
+}

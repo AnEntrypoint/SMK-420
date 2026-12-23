@@ -1,0 +1,241 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 lanmower */
+#include <stdio.h>
+#include <stdlib.h>
+#include "loops.h"
+
+static uint32_t bad, checks;
+#define EXPECT(what, ok) do { checks++; if (!(ok) && ++bad < 20) printf("FAIL line %d: %s\n", __LINE__, what); } while (0)
+
+enum { HEARD = 1 << 20 };
+typedef struct { uint32_t tick; uint8_t part, note, velocity, pad; } heard_t;
+static heard_t heard[HEARD];
+static uint32_t heards, on[8][128];
+static loops_t l;
+static uint32_t now, seed = 1;
+
+static uint32_t any(uint32_t below) { seed = seed * 1664525u + 1013904223u; return (uint32_t)((uint64_t)(seed >> 4) * below >> 28); }
+
+static void hear(void *self, uint32_t tick, uint32_t part, uint32_t note, uint32_t velocity, uint32_t pad)
+{
+    (void)self;
+    if (velocity) { EXPECT("never two starts without an end", !on[part][note]); on[part][note]++; }
+    else { EXPECT("an end has its start", on[part][note] == 1); on[part][note] = 0; }
+    if (heards < HEARD) heard[heards++] = (heard_t){tick, (uint8_t)part, (uint8_t)note, (uint8_t)velocity, (uint8_t)pad};
+}
+
+static uint32_t hanging(void) { uint32_t n = 0; for (uint32_t p = 0; p < 8; p++) for (uint32_t i = 0; i < 128; i++) n += on[p][i]; return n; }
+
+static void fresh(void) { loops_start(&l, hear, 0); memset(on, 0, sizeof on); heards = 0; now = 100000; }
+
+static void run(uint32_t ticks) { for (uint32_t end = now + ticks; now != end;) { uint32_t step = end - now > 1 ? 1 : end - now; loops_run(&l, now, now + step); now += step; } }
+
+static void counts_agree(void)
+{
+    uint32_t notes = 0, owners[CHAIN_COUNT] = {0};
+    for (uint32_t c = 0; c < CHAIN_COUNT; c++) if (l.chain[c].owners) {
+        uint32_t n = 0, last = 0;
+        for (uint32_t i = l.chain[c].head; i != NO_NOTE; i = l.note[i].next, n++) { EXPECT("in order", l.note[i].at >= last); last = l.note[i].at; }
+        EXPECT("count", n == l.chain[c].count);
+        notes += n;
+    }
+    for (uint32_t i = 0; i < LOOP_COUNT; i++) if (l.loop[i].chain != NO_CHAIN) owners[l.loop[i].chain]++;
+    for (uint32_t i = 0; i < l.backs; i++) if (l.back[i].loop.chain != NO_CHAIN) owners[l.back[i].loop.chain]++;
+    for (uint32_t c = 0; c < CHAIN_COUNT; c++) EXPECT("every chain has its owners", owners[c] == l.chain[c].owners);
+    uint32_t spare = 0;
+    for (uint32_t i = l.free; i != NO_NOTE && spare <= NOTE_COUNT; i = l.note[i].next) spare++;
+    EXPECT("no note is lost", spare + notes == NOTE_COUNT && l.notes_used == notes);
+}
+
+static void take(uint32_t pad, uint32_t ticks, uint32_t notes)
+{
+    EXPECT("records", loops_record(&l, pad, now, 0));
+    for (uint32_t i = 0; i < notes; i++) {
+        uint32_t part = any(5), note = 36 + any(40);
+        loops_note(&l, part, note, 1 + any(127), now);
+        run(ticks / notes / 2);
+        loops_note(&l, part, note, 0, now);
+        run(ticks / notes - ticks / notes / 2);
+    }
+    run(l.loop[pad].origin + ticks - now);
+}
+
+static void the_first_take_makes_the_tempo(void)
+{
+    fresh();
+    loops_record(&l, 0, now, 1);
+    run(5000);
+    EXPECT("waits for the first key", l.loop[0].state == LOOP_WAITING);
+    uint32_t begun = now;
+    loops_note(&l, 4, 36, 100, now); run(100); loops_note(&l, 4, 36, 0, now);
+    run(3500);
+    uint32_t since = now - begun, length = loops_finish(&l, now, 1);
+    EXPECT("four beats for about four", length == 4 * TICKS_A_BEAT && since == 3600);
+    heards = 0;
+    run(1);
+    EXPECT("comes round at once", heards == 1 && heard[0].tick == begun + since && heard[0].velocity == 100);
+}
+
+static void later_takes_take_the_nearest_length(void)
+{
+    static const uint32_t in[][2] = {{100, 240}, {350, 240}, {370, 480}, {900, 960}, {3000, 3840}, {2800, 1920}, {30000, 30720}, {70000, 61440}};
+    for (uint32_t i = 0; i < sizeof in / sizeof in[0]; i++) { fresh(); take(0, in[i][0], 1); EXPECT("nearest", loops_finish(&l, now, 0) == in[i][1] || (in[i][0] > LONGEST && l.loop[0].content == LONGEST)); }
+    fresh(); l.any_beat = 1; take(0, 2900, 1); EXPECT("any beat", loops_finish(&l, now, 0) == 2880);
+}
+
+static void every_note_at_its_time_for_hours(void)
+{
+    for (uint32_t round = 0; round < 60; round++) {
+        fresh();
+        uint32_t pads = 1 + any(4);
+        for (uint32_t pad = 0; pad < pads; pad++) {
+            take(pad, 240u << any(6), 1 + any(12));
+            loops_finish(&l, now, 0);
+            loop_t *p = &l.loop[pad];
+            p->swing = (uint8_t)any(121);
+            if (any(2)) p->quantise = (uint8_t)any(129);
+            p->speed = (int8_t)((int32_t)any(5) - 2);
+            if (any(3) == 0) p->copied = (uint16_t)(p->content * (1 + any(3)));
+            if (any(3) == 0) p->copied = (uint16_t)(p->content / 2);
+            if (any(3) == 0) p->room = TICKS_A_BEAT;
+            l.cursor[pad].ready = 0;
+        }
+        loop_quiet(&l, NO_PAD, now);
+        heards = 0;
+        uint32_t begin = now, length = round ? 200000 : 14400000;
+        for (uint32_t at = now; at != begin + length;) { uint32_t s = 1 + any(6); if (s > begin + length - at) s = begin + length - at; loops_run(&l, at, at + s); at += s; }
+        now = begin + length;
+        for (uint32_t pad = 0; pad < pads; pad++) {
+            const loop_t *p = &l.loop[pad];
+            uint32_t wanted = 0, got = 0, near = 0, search = 0;
+            int64_t from = loop_position(p, begin), to = loop_position(p, now);
+            for (uint32_t i = 0; i < heards; i++) got += heard[i].pad == pad && heard[i].velocity;
+            uint32_t slow = p->speed < 0 ? 1u << -p->speed : 1u;
+            for (uint32_t lap = 0; loop_lap(p, lap) < to + EARLIEST; lap++) for (uint32_t i = l.chain[p->chain].head; i != NO_NOTE; i = l.note[i].next) {
+                const note_t *n = &l.note[i];
+                int64_t t = (int64_t)loop_lap(p, lap) + n->at + loop_shift(p, n);
+                if (n->at >= loop_lap_length(p, lap) || t < from || t >= to) continue;
+                wanted++;
+                uint32_t tick = p->origin + loop_ticks(p, (uint32_t)t);
+                if (round && heards < HEARD) for (uint32_t h = 0; h < heards; h++) {
+                    const heard_t *e = &heard[h];
+                    if (e->pad == pad && e->velocity == n->velocity && e->note == n->note && e->part == n->part && e->tick + slow >= tick && e->tick <= tick + slow) { near++; break; }
+                }
+                search++;
+            }
+            if (heards < HEARD) EXPECT("as many as written", wanted == got);
+            if (round && heards < HEARD) EXPECT("each at its time", near == wanted);
+        }
+        loops_stop(&l, now);
+        EXPECT("stop leaves nothing", !hanging() && !l.soundings);
+    }
+}
+
+static void undo_brings_everything_back(void)
+{
+    fresh();
+    take(3, 3840, 8);
+    loops_finish(&l, now, 0);
+    loop_t one = l.loop[3];
+    loops_erase(&l, 3, now);
+    EXPECT("erased", l.loop[3].state == LOOP_EMPTY);
+    EXPECT("back", loops_undo(&l, NO_PAD, now) == 8 && l.loop[3].chain == one.chain && l.loop[3].origin == one.origin && l.loop[3].state == LOOP_PLAYING);
+    EXPECT("the take undone", loops_undo(&l, NO_PAD, now) == 8 && l.loop[3].state == LOOP_EMPTY);
+    EXPECT("held undo and its pad: there again", loops_undo(&l, 3, now) == 8 && l.loop[3].state == LOOP_PLAYING);
+    take(4, 1920, 4);
+    loops_undo(&l, NO_PAD, now);
+    EXPECT("a running take is thrown", l.loop[4].state == LOOP_EMPTY && l.take == NO_PAD && l.loop[3].state == LOOP_PLAYING);
+    EXPECT("and comes back", loops_undo(&l, 4, now) == 16 && l.loop[4].state == LOOP_PLAYING && l.chain[l.loop[4].chain].count == 4);
+    loops_clear(&l, now);
+    EXPECT("all empty", !loops_playing(&l));
+    EXPECT("one undo for all", loops_undo(&l, NO_PAD, now) == 24);
+    counts_agree();
+}
+
+static void overdub_keeps_the_old(void)
+{
+    fresh();
+    take(0, 3840, 4);
+    loops_finish(&l, now, 0);
+    EXPECT("overdubs", loops_overdub(&l, 0));
+    run(1000); loops_note(&l, 1, 60, 99, now); run(300); loops_note(&l, 1, 60, 0, now);
+    loops_overdub_end(&l, now);
+    EXPECT("one more", l.chain[l.loop[0].chain].count == 5);
+    loops_undo(&l, NO_PAD, now);
+    EXPECT("four again", l.chain[l.loop[0].chain].count == 4);
+    counts_agree();
+}
+
+static void changes_land_when_it_comes_round(void)
+{
+    fresh();
+    take(0, 3840, 4);
+    loops_finish(&l, now, 0);
+    run(1000);
+    loop_t to = loop_wanted(&l, 0);
+    to.copied = 7680; to.speed = 1;
+    loop_change(&l, 0, to);
+    run(2000);
+    EXPECT("not yet", l.loop[0].copied == 3840 && l.loop[0].speed == 0);
+    uint32_t round = l.loop[0].origin + 2 * 3840;
+    run(1000);
+    EXPECT("now", l.loop[0].copied == 7680 && l.loop[0].speed == 1 && l.loop[0].origin == round);
+}
+
+static void from_the_top(void)
+{
+    fresh();
+    take(0, 3840, 4); loops_finish(&l, now, 0); l.top = l.loop[0].origin;
+    run(777); take(1, 1920, 4); loops_finish(&l, now, 0);
+    uint32_t apart = (l.loop[1].origin - l.loop[0].origin) % 1920;
+    run(12345);
+    loops_stop(&l, now);
+    EXPECT("silent", !hanging());
+    heards = 0; run(5000); EXPECT("stays silent", !heards);
+    loops_resume(&l, now);
+    EXPECT("the first loop at its top", l.loop[0].origin == now);
+    EXPECT("the others where they belong", (l.loop[1].origin - now) % 1920 == apart % 1920 || (now - l.loop[1].origin) % 1920 == (1920 - apart) % 1920);
+}
+
+static void a_random_player(void)
+{
+    fresh();
+    for (uint32_t i = 0; i < 400000; i++) {
+        uint32_t pad = any(16);
+        switch (any(14)) {
+        case 0: case 1: if (l.take == pad) loops_finish(&l, now, any(8) == 0); else if (l.loop[pad].state == LOOP_EMPTY) { if (l.take != NO_PAD) { loops_overdub_end(&l, now); loops_finish(&l, now, 0); } loops_record(&l, pad, now, any(2)); } else loop_mute(&l, pad, now); break;
+        case 2: case 3: case 4: case 5: loops_note(&l, any(6), 30 + any(60), any(2) ? 1 + any(127) : 0, now); break;
+        case 6: loops_erase(&l, pad, now); break;
+        case 7: if (any(4) == 0) loops_undo(&l, any(2) ? NO_PAD : pad, now); break;
+        case 8: if (any(60) == 0) loops_clear(&l, now); break;
+        case 9: if (l.stopped) loops_resume(&l, now); else if (any(10) == 0) loops_stop(&l, now); break;
+        case 10: { loop_t t = loop_wanted(&l, pad); if (!loop_full(&t)) break; t.transpose = (int8_t)((int32_t)any(49) - 24); t.note_length = (uint16_t)(32 + any(993)); t.speed = (int8_t)((int32_t)any(5) - 2); if (loop_period(&t) <= LONGEST / 2) { if (any(2)) t.copied = (uint16_t)(t.copied * 2); else t.room = (uint16_t)(t.room + TICKS_A_BEAT); } loop_change(&l, pad, t); break; }
+        case 11: loops_overdub(&l, pad); break;
+        case 12: loop_mute_at(&l, pad, now + any(3000)); break;
+        case 13: if (any(20) == 0) loops_top(&l, now); break;
+        }
+        uint32_t s = any(30);
+        loops_run(&l, now, now + s);
+        now += s;
+        if (i % 512 == 0) counts_agree();
+        if (l.stopped) EXPECT("stopped is silent", !hanging());
+        EXPECT("the list of what sounds is right", hanging() == l.soundings);
+        heards = 0;
+    }
+    loops_stop(&l, now);
+    EXPECT("nothing hangs after hours", !hanging());
+}
+
+int main(void)
+{
+    the_first_take_makes_the_tempo();
+    later_takes_take_the_nearest_length();
+    undo_brings_everything_back();
+    overdub_keeps_the_old();
+    changes_land_when_it_comes_round();
+    from_the_top();
+    every_note_at_its_time_for_hours();
+    a_random_player();
+    printf("loops: %u of %u checks failed; %u bytes\n", bad, checks, (unsigned)sizeof l);
+    return bad != 0;
+}

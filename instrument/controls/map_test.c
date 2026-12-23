@@ -32,12 +32,13 @@ static void a_move_repeats(void)
 {
     lines_start(&l);
     uint32_t p = 1000;
-    for (uint32_t i = 0; i < 32; i++, p++) { lines_touch(&l, 7, (int32_t)i * 512, 2); EXPECT("live while touched", play(p) == (int32_t)i * 512); }
+    for (uint32_t i = 0; i < 32; i++, p++) { int32_t v = (int32_t)(i < 16 ? i : 31 - i) * 512; lines_touch(&l, 7, v, 2); EXPECT("live while touched", play(p) == v); }
     for (uint32_t i = 0; i < TOUCH_POINTS; i++, p++) play(p);
     line_t *e = lines_find(&l, 7);
-    EXPECT("half a beat of rest ends the touch", !e->touched);
+    EXPECT("half a beat of rest ends the touch", e && !e->touched);
+    if (!e) return;
     for (uint32_t round = 1; round < 200; round++) for (uint32_t i = 0; i < 128; i++) {
-        int32_t v = play(1000 + round * 128 + i), want = i < 32 ? (int32_t)i * 512 : 31 * 512;
+        int32_t v = play(1000 + round * 128 + i), want = i < 32 ? (int32_t)(i < 16 ? i : 31 - i) * 512 : 0;
         EXPECT("the same every round, the last value stays", abs(v - want) <= 64);
     }
 }
@@ -46,9 +47,11 @@ static void a_new_touch_starts_clean(void)
 {
     uint32_t p = 1000 + 200 * 128;
     for (uint32_t i = 0; i < 4; i++, p++) { lines_touch(&l, 7, 9000, 2); play(p); }
-    for (uint32_t i = 0; i < 300; i++, p++) EXPECT("nothing of the old line", abs(play(p) - 9000) <= 64);
-    lines_free(&l, 7);
-    EXPECT("freed", !lines_find(&l, 7) && l.used == 0);
+    for (uint32_t i = 0; i < 300; i++, p++) { int32_t v = play(p); EXPECT("nothing of the old line", v < 0 || abs(v - 9000) <= 64); }
+    EXPECT("a small set leaves no line", !lines_find(&l, 7) && l.used == 0);
+    for (uint32_t i = 0; i < 20; i++, p++) { lines_touch(&l, 7, (int32_t)i * 400, 2); play(p); }
+    for (uint32_t i = 0; i <= TOUCH_POINTS; i++, p++) play(p);
+    EXPECT("a turn within a bar that ends elsewhere only sets", !lines_find(&l, 7) && l.used == 0);
 }
 
 static void a_long_move_grows(void)

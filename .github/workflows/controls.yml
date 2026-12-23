@@ -17,3 +17,4 @@ jobs:
               gcc -std=gnu11 -O2 -Wall -Wextra -Wno-unused-function -fsanitize=address,undefined -fno-sanitize-recover=all -o "$RUNNER_TEMP/test" "$test"
               timeout 600 "$RUNNER_TEMP/test"
           done
+      - run: python3 instrument/controls/breaks.py instrument/controls
