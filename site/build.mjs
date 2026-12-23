@@ -125,7 +125,7 @@ for (const p of all) for (const m of p.body.matchAll(/<(?:h[23]|tr) id="([^"]+)"
 facts.sounds.flat().forEach((n, i) => index.push([n, ['BASS', 'LEAD', 'STAB', 'PAD'][Math.floor(i / 6)] + ' sound. Hear it.', 'sound.html#sounds', '']));
 await writeFile(out + '/search.json', JSON.stringify(index));
 await writeFile(out + '/parts.json', JSON.stringify(Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, v.replace(/ id="[^"]*"/g, '')]))));
-await writeFile(out + '/demos.json', JSON.stringify(DEMOS.map(({ id, says, events, before }) => ({ id, says, events, before }))));
+await writeFile(out + '/demos.json', JSON.stringify(DEMOS.map(({ id, short, says, events, before }) => ({ id, short, says, events, before }))));
 const kept = (await readdir(out)).filter(f => f !== 'sw.js' && !f.endsWith('.mp3') && f !== '404.html' && f !== 'index.html');
 await writeFile(out + '/sw.js', (await read(here + 'look/sw.js')).replace('%BUILD%', id + '-' + commit.slice(0, 7)).replace('%FILES%', JSON.stringify(['./', ...kept])));
 console.log(all.length + 2, 'pages,', kept.length + 1, 'files for offline');

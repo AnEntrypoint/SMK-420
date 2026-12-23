@@ -127,7 +127,7 @@ function hold(e, down) { e.classList.toggle('held', down); e.setAttribute('aria-
 function tell(text) { if (caption) caption.textContent = text; }
 function letAll() { for (const i of latched) { act(0, i, 0); at(0, i).classList.remove('down'); } latched.clear(); $$('.panel .down').forEach(e => e.classList.remove('down')); $$('.panel .held').forEach(e => hold(e, false)); }
 
-let timers = [], showing = null;
+let timers = [], showing = null, shown = '';
 function endShow() { timers.forEach(clearTimeout); timers = []; showing = null; $$('[data-show]').forEach(b => b.removeAttribute('aria-pressed')); if (sound) $$('[data-power]').forEach(b => { b.textContent = 'Switch off'; }); }
 function stopShow() { endShow(); sound?.node.port.postMessage({ stop: true, fresh: true }); letAll(); tell('Stopped. The panel is on: play it.'); }
 async function show(id) {
@@ -138,13 +138,14 @@ async function show(id) {
   const { node } = await wait;
   letAll();
   showing = id;
+  shown = demo.short;
   $$(`[data-show="${id}"]`).forEach(b => b.setAttribute('aria-pressed', 'true'));
   $$('[data-power]').forEach(b => { b.textContent = 'Stop'; });
   node.port.postMessage({ fresh: true, before: demo.before, events: demo.events, script: id });
   for (const [t, text] of demo.says) timers.push(setTimeout(() => tell(text), t));
   if (stage) { const top = stage.getBoundingClientRect().top; if (top < 0 || top > innerHeight * .5) stage.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
 }
-document.addEventListener('script-ended', () => { if (showing) { endShow(); tell('Now you. The loops stay as they are.'); } });
+document.addEventListener('script-ended', () => { if (showing) { endShow(); tell('Now you. ' + shown); } });
 
 document.addEventListener('click', event => {
   const button = event.target.closest('button');
