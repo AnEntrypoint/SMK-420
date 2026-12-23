@@ -7,7 +7,7 @@ enum { SND_COMB = 256 };
 
 typedef struct {
     float target, heard, stage[2][4], back[2], sway[2], hold[2], count, crush, crush_heard;
-    uint32_t phase, at;
+    uint32_t phase, at, filled;
     int16_t comb[SND_COMB];
 } snd_colour_t;
 
@@ -47,9 +47,10 @@ static void snd_colour_block(snd_colour_t *c, float *left, float *right, float h
         if (was >= 0.0f && x >= 0.0f) {
             for (uint32_t i = 0; i < 4; i++) c->stage[0][i] = c->stage[1][i] = 0.0f;
             c->back[0] = c->back[1] = 0.0f;
-            for (uint32_t i = 0; i < n; i++) { c->comb[c->at] = 0; c->at = (c->at + 1u) & (SND_COMB - 1u); }
+            c->filled = 0;
             return;
         }
+        c->filled = 0;
         float a[2], a_up[2], fed = 0.55f * amount;
         for (uint32_t k = 0; k < 2; k++) {
             float g = snd_tan(snd_note_turns(74.0f + 24.0f * snd_sine(c->phase + k * 0x40000000u))), goal = (1.0f - g) / (1.0f + g);
@@ -68,6 +69,15 @@ static void snd_colour_block(snd_colour_t *c, float *left, float *right, float h
             }
         }
         for (uint32_t k = 0; k < 2; k++) { for (uint32_t j = 0; j < 4; j++) c->stage[k][j] = snd_quiet(c->stage[k][j]); c->back[k] = snd_quiet(c->back[k]); }
+        return;
+    }
+    if (c->filled < SND_COMB) {
+        c->heard = 0.0f;
+        c->filled += n;
+        for (uint32_t i = 0; i < n; i++) {
+            c->comb[c->at] = (int16_t)(int32_t)snd_clamp(4096.0f * (left[i] + right[i]), -32767.0f, 32767.0f);
+            c->at = (c->at + 1u) & (SND_COMB - 1u);
+        }
         return;
     }
     float d[2], d_up[2], fed = 0.7f * amount;

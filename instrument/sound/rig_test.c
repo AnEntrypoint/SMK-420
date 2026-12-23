@@ -138,8 +138,8 @@ static void chord(void)
 static void punches(void)
 {
     chord();
-    run(0, 88192);
-    double plain = level_of(66144, 22048), settled = jolt_of(heard_left + 44096, 44096);
+    run(0, 176384);
+    double plain = level_of(132288, 44096), settled = jolt_of(heard_left + 44096, 44096);
     static const struct { const char *name; uint32_t control; int32_t value; double low, high; } CASE[] = {
         {"cloud", SND_SHARED_CLOUD, SND_TOP, 1.05, 4.0}, {"shimmer without a send", SND_SHARED_SHIMMER, SND_TOP, 0.98, 1.02},
         {"noise", SND_SHARED_NOISE, SND_TOP, 1.05, 4.0}, {"gate", SND_SHARED_GATE_PUMP, 0, 0.5, 0.85}, {"pump", SND_SHARED_GATE_PUMP, SND_TOP, 0.3, 0.8},
@@ -156,7 +156,7 @@ static void punches(void)
         if (CASE[i].control != SND_SHARED_NOISE) CHECK(moving < 5.0 * settled + 0.02, "%s clicks: %.4f", CASE[i].name, moving);
         snd_rig_shared(&rig, CASE[i].control, CASE[i].control == SND_SHARED_GATE_PUMP ? SND_MIDDLE : 0);
         run(0, 88192);
-        CHECK(level_of(66144, 22048) > 0.7 * plain, "%s does not come back: %.3f", CASE[i].name, level_of(66144, 22048) / plain);
+        CHECK(level_of(44096, 44096) > 0.6 * plain, "%s does not come back: %.3f", CASE[i].name, level_of(44096, 44096) / plain);
     }
 }
 

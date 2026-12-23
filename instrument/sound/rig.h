@@ -229,7 +229,7 @@ static void snd_rig_mix(snd_rig_t *r, float *left, float *right, uint32_t n)
     r->shimmer_heard = brighter;
     if (shine > 0.0f || brighter > 0.0f) {
         snd_octave_block(&r->octave, r->back.left, r->back.right, r->shine, n);
-        for (uint32_t i = 0; i < n; i++) { shine += climb; r->shine[i] *= 0.9f * shine; }
+        for (uint32_t i = 0; i < n; i++) { shine += climb; r->shine[i] *= 0.5f * shine; }
     } else for (uint32_t i = 0; i < n; i++) r->shine[i] = 0.0f;
     snd_duck_apply(&r->duck, ducked, 0.6f, r->back.left, r->back.right, n);
     for (uint32_t i = 0; i < n; i++) {
