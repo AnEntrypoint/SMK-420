@@ -29,11 +29,11 @@ Read = found by reading the source; run = reproduced by a machine.
 | D4 | a path to a flash command that does not pass the guard (update loader, boot stub, a wild jump into the driver in RAM) | nothing looks at the linked binary | none |
 | D5 | pairing: the rules allow 0xC0000-0xC0FFF for a new pairing, the driver refuses it always; the day it is opened it lies beside the calibration | the refusal | none |
 | D6 | wear: a sector erased again and again, by a cleanup at each start, a failing erase or repeated update messages | `base.rs` prints the writes of the first 6 s and judges nothing | none |
-| D7 | an install that cannot be undone, with either boot loader | `install.rs`; no finished green run seen yet | none |
+| D7 | an install that cannot be undone, with either boot loader | `install.rs`, runs 51339787842 and 51343717054: red. Shown with the maker's boot loader: ours installs over V016, 7 cuts are finished by the same loader, no state on the way touches boot loader or calibration. **Not shown: the way back.** The unpacked loader for V016 halts in the emulator at 0x16800. V016 makes no sound in the test even before ours was installed, so "it starts and sounds" proves nothing about a restore. After a restore, V016's own start changes 0xC0000 and 0xC1000 (calibration) again; which bytes is unknown. The other boot loader was never reached | seen red, causes not separated |
 | D8 | power lost during an install, an erase or STORE | `install.rs` for the install; STORE is not written | none |
 | D9 | supply too low during a write | nothing | none |
 | **Silence, gaps** | | | |
-| S1 | a block takes longer than its time | `fit.rs`: starved, late, longest block; first measured 1,350 of 725 us | seen red |
+| S1 | a block takes longer than its time | `fit.rs`: starved, late, longest block. Run 51343717054, 725 us a block: normal set 671 us at most, none missed; 13 notes and 4 drums 761 us, blocks missed; with 12 drums 1,070 us, about half of the blocks missed. Aim: 60 %, 435 us | seen red |
 | S2 | the second core faults, misreads or hangs | `audio_worker` retires it after 10 ms; whether one core alone can then play is not measured | none |
 | S3 | interrupts closed too long: flash reads, radio, screen | nothing measures the longest closed stretch | none |
 | S4 | not a number or infinity stays in a filter, delay or reverb | sanitizers in the sound tests do not look for it | none |
