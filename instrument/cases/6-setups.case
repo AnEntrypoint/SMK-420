@@ -179,6 +179,8 @@ wait 300
 radio plays 16 47
 clear
 up L3
+wait 100
+radio releases 16 47
 clear
 tap L1
 radio plays 16 123

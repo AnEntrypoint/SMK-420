@@ -25,7 +25,7 @@ LINES = [
     r'watch PAD\d+ \d+ (lit|steady|dimmer|peaks \d+ every \d+)',
     r'writes (none|at most \d+ sectors)', r'usb silent', r'usb gets (clock \d+ for \d+|program \d+|controls all)',
     r'jack (silent|starts( \d+| at the top| with [a-z][a-z0-9]*)?|stops|notes none|clocks \d+|(plays|ends) \d+( \d+)+|counts \d+ \d+ \d+)',
-    r'radio (silent on \d+|bends-or-turns \d+|plays \d+ (any|\d+( \d+)*)|turns \d+( \d+)+)',
+    r'radio (silent on \d+|releases \d+( \d+)+|bends-or-turns \d+|plays \d+ (any|\d+( \d+)*)|turns \d+( \d+)+)',
     r'mc (on|off|clocks-the-ko|beats \d+|loop \d+ (plays|records|mutes|empty|closes in \d+)|sends [0-9A-F]{2}( (\d+|"[^"]+"))+|says parameter \d+ is not there)',
 ]
 LINE = re.compile('|'.join(f'(?:{one})' for one in LINES))

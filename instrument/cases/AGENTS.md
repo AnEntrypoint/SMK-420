@@ -18,7 +18,7 @@ Every row of the table in `/data/workspace/hyperagent/specs/smk37-quality-of-lif
 - Pitches without a base are Hz, with one semitones; 30 cents either way. `at` counts within a bar of 2,000 ms from the kick; without a kick any place may be the first.
   `until 2000` in a recording of 4,000: the key sounds in one half of the round, wherever the recording began. Onsets may be 10 ms off, a start after a key 15 ms after its contact.
 - `clear` forgets the MIDI and link messages heard so far. `jack`, `usb` and `radio` lines speak of what was sent since.
-- Channels are 1 to 16. `radio plays 10 36`: a note on. `radio turns 16 23`: a CC on channel 16. Numbers are the MC-420's (`docs/SMK37-LINK.md`).
+- Channels are 1 to 16. `radio plays 10 36`: a note on. `radio turns 16 23`: a CC on channel 16. `radio releases 16 47`: that note was let go. Numbers are the MC-420's (`docs/SMK37-LINK.md`).
 - `jack starts 1`: how many starts and continues were sent; `jack starts with top`: one came within 15 ms of a kick in the recording `top`.
 - Lights follow section 5 of the map: `faint` is up to a third of full, `on` more. `red-blink`: red and dark in turn; `red-green-blink`: the two in turn; a colour alone
   stays, however bright. All that is judged only when 700 ms pass before the next look.
@@ -33,22 +33,16 @@ Every row of the table in `/data/workspace/hyperagent/specs/smk37-quality-of-lif
 One structure, `shown`, filled from what is drawn and nothing else, kept in RAM (`used`, so the linker leaves it in `symbols.txt`):
 
 ```c
-struct { char line[6][32]; struct { char name[12], text[12]; int16_t tenths; } dial[12]; char choice[12][12]; } shown;
+struct { char line[6][32]; struct { char name[12], text[12]; int16_t tenths; } dial[12]; char choice[12][12], mode[4][12]; } shown;
 ```
 
 The lines of text; K1 to K8 and F1 to F4 as drawn, value in tenths of the table's unit; the twelve names of the low keys; while GLOBE is held four modes of 12 letters: gate, loop lengths, IN 1, IN 2. 696 bytes. `screen has` reads the lines and the modes.
-The jack is read from the ring `smo` of `firmware/src/smk_midi_out.h` (ring, w, r, wait, lost), because the emulator has no wire there: the
-runner takes the bytes and moves r itself, so the last step, UART to jack, is not tested.
 
 ## Playing them
 
-`instrument/emu/src/bin/cases.rs` plays every case in every setup and says what was right. The `cases` workflow, started by hand with
-the number of a firmware run, plays that run's package on four machines without building it: `cases` = `all` or parts of names; `dry` = 1 plays a firmware
-without `shown`, to test the runner. In a firmware run only the cases of `ready.txt` are played.
-Without `shown` in the firmware it only says that it waits. `ready.txt`, one name a line, lists the cases that must pass; only those can fail the run.
-`hear.rs` judges the recordings and has its own tests. `partner.rs` is the MC-420 a case plays with: every `mc` line is a call on its trait
-`Partner`. `StandIn` answers HELLO over USB and tells states, loops, time and, when asked, the beat. A real MC-420 behind the same trait checks
-such a line instead of telling it.
+The tool `smk37` of AnEntrypoint/smk37-emulator plays them: `smk37 <run> run <parts of names> --cases instrument/cases`. Here only a few at a time. All of them in Actions: the
+`cases` workflow, started by hand with the number of a firmware run, plays that run's package on four machines without building it. `ready.txt`, one name a line, lists the cases that
+must pass (`smk37 run ready`). What a run saw is kept a week as `seen-0` to `seen-3`.
 
 ## Writing one
 
@@ -57,5 +51,4 @@ Names are those of `instrument/controls/map.h` and the words of `instrument/scre
 
 ## State
 
-2026-12-23: every row covered. The runner has played 25 runs of 14 cases on a package without our controls (Actions run 51322388110): nothing
-crashed, about 6 s a run on four machines, and nearly all fail, as they must. None has been played on our own controls.
+2026-12-23: every row covered. No case has been played on a firmware with our controls yet.
