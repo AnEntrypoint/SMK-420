@@ -15,17 +15,17 @@ jobs:
       max-parallel: 3
       matrix:
         include:
-          - {firmware: stalls, faults: battery}
+          - {firmware: stalls, faults: battery cable link}
           - {firmware: ours, faults: battery plugs}
           - {firmware: before, faults: calibration orders}
           - {firmware: ours, faults: calibration second_core worn link}
           - {firmware: ours, faults: cable flood orders clocks}
           - {firmware: planted, faults: watched memory}
           - {firmware: ours, faults: watched same memory flicker}
+          - {firmware: ours, faults: long}
           - {firmware: ours, faults: watched, seed: 1}
           - {firmware: ours, faults: watched, seed: 2}
           - {firmware: ours, faults: watched, seed: 3}
-          - {firmware: ours, faults: long}
     env:
       JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
       AC79_SDK: /home/runner/ac79-sdk

@@ -171,11 +171,29 @@ fn worn(s: &Stage, r: &mut Report) {
     let left = settles(&mut k, 12_000);
     r.expect(&format!("bouncing contacts: nothing hangs after 75 presses, level {left}"), left < 30);
     k.act(Action::Key { id: 20, down: true });
-    let held = settles(&mut k, 1500);
-    r.expect(&format!("a key that stays down is heard by the same look, level {held}"), held >= 30);
+    let held = settles(&mut k, 12_000);
+    r.expect(&format!("a key that stays down is heard by the same look after the same 12 s, level {held}"), held >= 30);
     k.act(Action::Key { id: 20, down: false });
     k.wait(500);
     r.expect("no restart", k.m.soc.resets == 0);
+}
+
+const PAD_SOUND: u8 = 3;
+const PAD_ON: [u8; 3] = [0x90 | PAD_SOUND, 60, 110];
+const SOUNDING: u32 = 200;
+
+fn level(k: &mut Keyboard) -> u32 {
+    k.forget();
+    k.wait(400);
+    k.loudest()
+}
+
+fn pad_lasts(s: &Stage, r: &mut Report, ms: u64) {
+    let mut k = s.on("pad held", None);
+    k.wait(3000);
+    k.send(&PAD_ON);
+    let end = settles(&mut k, 1500 + ms);
+    r.expect(&format!("a PAD note that nobody lets go still sounds after {ms} ms more, level {end}, so silence means it was let go"), end > SOUNDING);
 }
 
 fn link(s: &Stage, r: &mut Report) {
@@ -189,13 +207,14 @@ fn link(s: &Stage, r: &mut Report) {
     r.expect("a link is made", ready);
     if !ready { return; }
     k.forget();
-    k.m.soc.radio.central.to_keyboard.push_back(vec![0x80, 0x80, 0x92, 60, 110]);
+    k.m.soc.radio.central.to_keyboard.push_back(vec![0x80, 0x80, PAD_ON[0], PAD_ON[1], PAD_ON[2]]);
     k.wait(1500);
-    let held = k.loudest();
-    r.expect(&format!("a note over the radio sounds, peak {held}"), held > 200);
+    let held = level(&mut k);
+    r.expect(&format!("a PAD note over the radio sounds in the last 400 ms before the loss, level {held}"), held > SOUNDING);
     k.m.soc.radio.central.vanish();
     let after = settles(&mut k, 25_000);
-    r.expect(&format!("the link vanishes with a note held: the note ends, level {after}"), after < 30);
+    r.expect(&format!("the link vanishes with a PAD note held: the note ends, level {after}"), after < 30);
+    pad_lasts(s, r, 25_000);
     k.m.soc.radio.central.loss = 0.4;
     k.m.soc.radio.central.connect(9, 247);
     random_playing(&mut k, &mut Dice(9), 30_000);
@@ -208,13 +227,14 @@ fn link(s: &Stage, r: &mut Report) {
 fn cable(s: &Stage, r: &mut Report) {
     let mut k = s.on("cable", None);
     k.wait(3000);
-    k.forget();
-    k.send(&[0x92, 60, 110]);
+    k.send(&PAD_ON);
     k.wait(1500);
-    r.expect("a note over the cable sounds", k.loudest() > 200);
+    let held = level(&mut k);
+    r.expect(&format!("a PAD note over the cable sounds in the last 400 ms before the loss, level {held}"), held > SOUNDING);
     k.m.soc.usb.cable = false;
     let after = settles(&mut k, 15_000);
-    r.expect(&format!("the cable is pulled with a note held: the note ends, level {after}"), after < 30);
+    r.expect(&format!("the cable is pulled with a PAD note held: the note ends, level {after}"), after < 30);
+    pad_lasts(s, r, 15_000);
     k.m.soc.usb_plug();
     k.wait(3000);
     r.expect("plugged in again it plays", sounds(&mut k, 0, 60) > 200);
@@ -325,13 +345,13 @@ fn beaten(k: &mut Keyboard, pulls: bool) -> (Vec<u32>, u32, u64, [u32; 16], u32)
     }
     k.act(Action::Key { id: 33, down: true });
     while pulled < 10 {
-        k.send(&[0x92, 64, 100]);
+        k.send(&PAD_ON);
         k.wait(400);
         if pulls { k.m.soc.usb.cable = false; }
         k.wait(700);
         if pulls { k.m.soc.usb_plug(); }
         k.wait(1500);
-        k.send(&[0x82, 64, 0]);
+        if !pulls { k.send(&[0x80 | PAD_SOUND, PAD_ON[1], 0]); }
         pulled += 1;
     }
     k.act(Action::Key { id: 33, down: false });
