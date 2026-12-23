@@ -1,0 +1,47 @@
+name: audit-static
+on:
+  push:
+    branches: [main]
+    paths: ['instrument/audit/static/**', '.github/workflows/audit-static.yml']
+  workflow_dispatch:
+concurrency: {group: audit-static, cancel-in-progress: true}
+permissions: {contents: read}
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - run: sudo apt-get update -q && sudo apt-get install -y -q gcc-multilib clang clang-tidy cppcheck libraqm0 libfribidi0 && pip3 install --break-system-packages -q -r tools/requirements-build.txt numpy
+      - run: python3 -c "import sys; sys.path.insert(0, 'tools'); import build; build.generate()"
+      - run: bash instrument/audit/static/lint.sh "$PWD" "$RUNNER_TEMP/lint"
+  machine:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
+      AC79_SDK: /home/runner/ac79-sdk
+      HALF_FRAMES: 32
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - id: maker
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            ~/.jieli
+            ~/ac79-sdk
+          key: jieli-${{ hashFiles('instrument/ci/maker.sh') }}
+      - if: steps.maker.outputs.cache-hit != 'true'
+        run: bash instrument/ci/maker.sh
+      - run: sudo apt-get install -y -q libraqm0 libfribidi0 && pip3 install --break-system-packages -q -r tools/requirements-build.txt numpy
+      - run: |
+          bash instrument/ci/build.sh "$RUNNER_TEMP/out"
+          cat "$RUNNER_TEMP/out/build.log" | tail -40
+          ls -la build
+          "$JIELI_TOOLCHAIN/common/bin/objdump" -h build/melodee.elf
+          mkdir -p "$RUNNER_TEMP/machine"
+          cp build/melodee.dis build/melodee_audio.ll build/stack-budget.json "$RUNNER_TEMP/out/symbols.txt" "$RUNNER_TEMP/machine" || true
+          xz -9 -T0 "$RUNNER_TEMP"/machine/*
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: {name: machine, path: '${{ runner.temp }}/machine', retention-days: 2}
