@@ -107,6 +107,7 @@ const WHOLE_BLOCK: u32 = 7;
 const TICKS_A_US: f64 = 24.0;
 const AIM_US: f64 = 362.0;
 const BLOCKS_UNTIL_THE_WORKER_GIVES_UP: u64 = 15;
+const BLOCKS_UNTIL_THE_LIST_GIVES_UP: u64 = 18;
 
 fn load(s: &Stage, k: &mut Keyboard, what: &str) -> u64 {
     let Some(cost) = s.all.iter().find(|x| x.name == "instrument_cost") else { panic!("no symbol instrument_cost") };
@@ -226,6 +227,229 @@ fn wakes(s: &Stage, r: &mut Report) {
         r.expect(&format!("the second core stops for {wakes_after} us in a job: every part at least half as loud afterwards, no restart"), caught && k.m.soc.resets == 0 && whole.iter().zip(&peaks).all(|(&a, &b)| 2 * b >= a));
         r.expect(&format!("the second core stops for {wakes_after} us in a job: {late} blocks late"), late <= BLOCKS_UNTIL_THE_WORKER_GIVES_UP);
     }
+}
+
+const JOB_NAMES: [&str; 18] = ["drums open", "parts open", "drums close", "stab close", "pad close", "drums 0", "drums 1", "drums 2", "stab 0", "stab 1", "stab 2", "stab 3", "effects", "lead", "pad 0", "pad 1", "pad 2", "bass"];
+const ALL_JOBS: u32 = (1 << JOB_NAMES.len()) - 1;
+const SEAL: u32 = 0x5A3C_96E1;
+const CORE_CONTROL: [u32; 2] = [0x1EE_E000, 0x1EE_E004];
+
+fn hold_core(k: &mut Keyboard, core: usize, held: bool) {
+    if k.m.soc.core_paused(core as u32) == held { return; }
+    let con = k.m.soc.read32(CORE_CONTROL[core]);
+    k.m.soc.write32(CORE_CONTROL[core], if held { con & !8 | 4 } else { con & !4 | 8 });
+}
+
+#[derive(Clone, Copy)]
+struct List { jobs: u32, worker: u32 }
+
+impl List {
+    fn of(s: &Stage) -> List { List { jobs: s.symbol("jobs"), worker: s.symbol("audio_worker") } }
+    fn claimed(self, k: &mut Keyboard, core: u32) -> u32 { k.word(self.jobs + 32 * core) }
+    fn claim_whole(self, k: &mut Keyboard, core: u32) -> bool { k.word(self.jobs + 32 * core) ^ k.word(self.jobs + 32 * core + 4) == SEAL }
+    fn owned(self, k: &mut Keyboard) -> u32 { k.word(self.jobs + 32 + 8) }
+    fn done(self, k: &mut Keyboard, core: u32) -> u32 { k.word(self.jobs + 32 * core + 16) }
+    fn busy(self, k: &mut Keyboard) -> bool { k.word(self.worker) != k.word(self.worker + 36) }
+}
+
+fn heavy(k: &mut Keyboard) {
+    for (channel, notes) in [(0u8, vec![36u8]), (1, vec![60, 64, 67, 71]), (2, vec![48, 55, 60, 64, 67, 72]), (3, vec![36, 43, 48, 55, 60])] {
+        for &note in &notes { k.send(&[0x90 | channel, note, 120]); }
+    }
+    for drum in 0..6 { k.send(&[0x94, 36 + drum, 120]); }
+}
+
+fn let_all_go(k: &mut Keyboard) {
+    for channel in 0..4u8 { for note in 36..73 { k.send(&[0x80 | channel, note, 0]); } }
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Where { InThePiece, BetweenClaimAndOwned }
+
+fn stopped_in(s: &Stage, whole: &[u32], job: usize, place: Where, wakes_after: Option<u64>) -> Result<String, String> {
+    let list = List::of(s);
+    let mut k = s.on("stopped in a piece", None);
+    k.wait(2500);
+    heavy(&mut k);
+    k.wait(200);
+    let mut dice = Dice(1000 + job as u64);
+    while list.busy(&mut k) { k.m.run(64)?; }
+    let mut caught = false;
+    let mut torn = false;
+    for attempt in 0..60u32 {
+        while !list.busy(&mut k) { k.m.run(16)?; }
+        hold_core(&mut k, 0, true);
+        for _ in 0..400_000 {
+            if !list.busy(&mut k) { break; }
+            let (claimed, owned, done) = (list.claimed(&mut k, 1), list.owned(&mut k), list.done(&mut k, 1));
+            let here = match place { Where::InThePiece => owned & !done, Where::BetweenClaimAndOwned => claimed & !owned };
+            if here >> job & 1 != 0 && claimed & !ALL_JOBS == 0 { caught = true; break; }
+            k.m.run(1)?;
+        }
+        if caught {
+            let over = |k: &mut Keyboard| match place { Where::InThePiece => list.done(k, 1), Where::BetweenClaimAndOwned => list.owned(k) } >> job & 1 != 0;
+            let most = if place == Where::InThePiece { 4000 } else { 12 } >> attempt.min(12);
+            for _ in 0..dice.roll(most + 1) { if !over(&mut k) { k.m.run(1)?; } }
+            if !over(&mut k) { torn = !list.claim_whole(&mut k, 1); break; }
+            caught = false;
+        }
+        hold_core(&mut k, 0, false);
+        while list.busy(&mut k) { k.m.run(64)?; }
+    }
+    if !caught { return Err("core 1 never came there".into()); }
+    hold_core(&mut k, 1, true);
+    hold_core(&mut k, 0, false);
+    let (late, given_up) = (k.starved(), k.word(list.worker + 20));
+    match wakes_after {
+        Some(us) => { run_us(&mut k, us); hold_core(&mut k, 1, false); k.wait(100); }
+        None => k.wait(100),
+    }
+    let late = k.starved() - late;
+    let given_up = k.word(list.worker + 20) - given_up;
+    let_all_go(&mut k);
+    k.wait(3000);
+    let peaks = five_parts(&mut k);
+    let told = format!("claim half written {torn}, given up {given_up} times, {late} late, {} resets, fault {:?}, peaks {peaks:?}", k.m.soc.resets, k.m.soc.cpu1_fault);
+    let well = k.m.soc.resets == 0 && late <= BLOCKS_UNTIL_THE_LIST_GIVES_UP && whole.iter().zip(&peaks).all(|(&a, &b)| 2 * b >= a);
+    if well { Ok(told) } else { Err(told) }
+}
+
+fn five_parts(k: &mut Keyboard) -> Vec<u32> { [(0, 48), (1, 60), (2, 60), (3, 60), (4, 36)].iter().map(|&(c, note)| sounds(k, c, note)).collect() }
+
+fn pieces(s: &Stage, r: &mut Report) {
+    let mut k = s.on("nothing stops", None);
+    k.wait(2500);
+    heavy(&mut k);
+    k.wait(300);
+    let_all_go(&mut k);
+    k.wait(3000);
+    let whole = five_parts(&mut k);
+    r.expect(&format!("every part sounds when nothing stops, peaks {whole:?}"), whole.iter().all(|&p| p >= 30));
+    for wakes_after in [None, Some(3000), Some(10_100)] {
+        for place in [Where::InThePiece, Where::BetweenClaimAndOwned] {
+            for (job, name) in JOB_NAMES.iter().enumerate() {
+                let what = format!("core 1 stops in {name}, {place:?}, {}", wakes_after.map_or("for good".into(), |us| format!("wakes after {us} us")));
+                let tried = std::panic::catch_unwind(|| stopped_in(s, &whole, job, place, wakes_after));
+                let (well, told) = match tried { Ok(Ok(told)) => (true, told), Ok(Err(told)) => (false, told), Err(_) => (false, "the firmware halted".into()) };
+                r.expect(&format!("{what}: {told}"), well);
+            }
+        }
+    }
+}
+
+struct Shared { audio: Vec<i16>, late: u64, twice: u32, missing: u32, blocks: u32, by_core_1: u32, given_back: [u32; 2], most_us: u64, resets: u32 }
+
+fn shared(s: &Stage, moment_us: u64, held: [u32; 2], out_of: u32, most_at_once: u64) -> Shared {
+    let list = List::of(s);
+    let cost = s.symbol("instrument_cost");
+    let mut k = s.on("two speeds", None);
+    k.wait(2500);
+    run_us(&mut k, moment_us);
+    heavy(&mut k);
+    k.wait(200);
+    while list.busy(&mut k) { k.m.run(64).expect("the firmware goes on"); }
+    let (late, from, until) = (k.starved(), k.m.soc.periph.audio.len(), k.microseconds() + 150_000);
+    for at in (0..60).step_by(4) { put(&mut k, cost + at, 0); }
+    let mut dice = Dice(moment_us + 7);
+    let mut out = Shared { audio: vec![], late: 0, twice: 0, missing: 0, blocks: 0, by_core_1: 0, given_back: [0; 2], most_us: 0, resets: 0 };
+    let mut last = [0u32; 2];
+    let mut wanted = [0u32; 2];
+    let mut turn = 0u32;
+    while k.microseconds() < until {
+        let done = [list.done(&mut k, 0), list.done(&mut k, 1)];
+        if done != [0, 0] { for core in 0..2 { last[core] |= done[core]; } }
+        if done == [0, 0] && last != [0, 0] {
+            out.blocks += 1;
+            out.by_core_1 += last[1].count_ones();
+            if last[0] & last[1] != 0 { out.twice += 1; }
+            if last[0] | last[1] != ALL_JOBS { out.missing += 1; }
+            last = [0, 0];
+        }
+        for core in 0..2 {
+            let claimed = list.claimed(&mut k, core as u32);
+            if claimed != 0 && wanted[core] & !claimed != 0 { out.given_back[core] += 1; }
+            wanted[core] = claimed;
+        }
+        if list.busy(&mut k) {
+            turn = turn.wrapping_add(1);
+            for core in 0..2 { let hold = held[core] > 0 && turn % out_of < held[core]; hold_core(&mut k, core, hold); }
+            k.m.run(1 + dice.roll(most_at_once) as u32).expect("the firmware goes on");
+        } else {
+            for core in 0..2 { hold_core(&mut k, core, false); }
+            k.m.run(16).expect("the firmware goes on");
+        }
+    }
+    for core in 0..2 { hold_core(&mut k, core, false); }
+    out.audio = k.m.soc.periph.audio[from..].to_vec();
+    out.late = k.starved() - late;
+    out.most_us = (k.word(cost + 4 + 4 * WHOLE_BLOCK) as f64 / TICKS_A_US) as u64;
+    out.resets = k.m.soc.resets;
+    out
+}
+
+fn apart(a: &[i16], b: &[i16]) -> u32 { a.iter().zip(b).map(|(&a, &b)| (a as i32 - b as i32).unsigned_abs()).max().unwrap_or(0) }
+
+fn speeds(s: &Stage, r: &mut Report) {
+    let plain = shared(s, 0, [0, 0], 1, 1024);
+    r.expect("the heavy scene sounds", plain.audio.iter().any(|&v| v.unsigned_abs() > 1000));
+    let judged = |r: &mut Report, what: String, x: Shared, against: Option<&[i16]>| {
+        let away = against.map(|a| apart(a, &x.audio));
+        println!("  {what}: {} blocks, {} of {} pieces by core 1, claims given back by core 0 and 1 {:?}, longest whole block {} us, {} late, furthest from the plain run {away:?}", x.blocks, x.by_core_1, x.blocks as usize * JOB_NAMES.len(), x.given_back, x.most_us, x.late);
+        r.expect(&format!("{what}: no piece done twice ({}) or left out ({}), none late, no restart", x.twice, x.missing), x.twice == 0 && x.missing == 0 && x.late == 0 && x.resets == 0 && x.blocks > 100);
+        if let Some(away) = away { r.expect(&format!("{what}: the same sound as the plain run, furthest sample {away} apart"), away <= 4); }
+    };
+    for most_at_once in [1, 2, 8, 64] { judged(r, format!("both alike, 1 to {most_at_once} instructions at a time"), shared(s, 0, [0, 0], 1, most_at_once), Some(&plain.audio)); }
+    for (what, held, out_of) in [("core 1 slower by 3 %", [0, 1], 33), ("core 1 slower by 10 %", [0, 1], 10), ("core 1 slower by half", [0, 1], 2), ("core 0 slower by 3 %", [1, 0], 33), ("core 0 slower by 10 %", [1, 0], 10), ("core 0 slower by half", [1, 0], 2)] {
+        judged(r, what.to_string(), shared(s, 0, held, out_of, 2), Some(&plain.audio));
+    }
+    for moment in 0..20 { judged(r, format!("begun {} us later", moment * 137), shared(s, moment * 137, [0, 0], 1, 3), None); }
+}
+
+const TIMEOUTS: u32 = 36;
+const RETRIES: u32 = 52;
+const TAKEN: u32 = 24;
+const GIVEN: u32 = 28;
+
+fn stream(s: &Stage, r: &mut Report) {
+    let mut k = s.on("stream", None);
+    let usb = s.symbol("usb");
+    k.wait(3000);
+    let start = [TAKEN, GIVEN, RETRIES].map(|at| k.word(usb + at));
+    let mut dice = Dice(42);
+    let (mut most, mut pressed, mut last_note) = (0, 0u32, 0u8);
+    let mut heard_on = 0u32;
+    let late = k.starved();
+    let _ = k.m.soc.usb.midi_take();
+    k.act(Action::Vel { us: 6000 });
+    let count = |k: &mut Keyboard| k.heard.iter().filter(|h| h.bytes.len() == 3 && h.bytes[0] & 0xF0 == 0x90 && h.bytes[2] > 0).count() as u32;
+    k.forget();
+    for ms in 0..60_000u32 {
+        let (channel, note) = (dice.roll(4) as u8, 36 + dice.roll(48) as u8);
+        if ms % 2 == 0 { last_note = note; k.send(&[0x90 | (ms / 2 % 4) as u8, note, 90]); } else { k.send(&[0x80 | (ms / 2 % 4) as u8, last_note, 0]); }
+        k.send(&[0xB0 | channel, 74, dice.roll(128) as u8]);
+        k.send(&[0xF8]);
+        if ms % 40 == 0 { k.act(Action::Key { id: (ms / 40 % 37) as u8, down: true }); pressed += 1; }
+        if ms % 40 == 20 { k.act(Action::Key { id: (ms / 40 % 37) as u8, down: false }); }
+        if ms % 5 == 0 { k.act(Action::Enc { enc: (ms / 5 % 8) as u8, clicks: if ms / 400 % 2 == 0 { 1 } else { -1 } }); }
+        k.wait(1);
+        most = most.max(k.word(usb + TIMEOUTS));
+        if ms % 1000 == 999 { heard_on += count(&mut k); k.forget(); k.m.soc.periph.audio.clear(); k.forget(); }
+    }
+    heard_on += count(&mut k);
+    let now = [TAKEN, GIVEN, RETRIES].map(|at| k.word(usb + at));
+    println!("  a minute: {} packets in, {} out, {pressed} keys pressed, {heard_on} notes on heard at the computer, {} messages still waiting at the host", now[0] - start[0], now[1] - start[1], k.m.soc.usb.midi_pending());
+    r.expect("the stream runs both ways", now[0] - start[0] > 10_000 && now[1] - start[1] > 1000);
+    r.expect(&format!("usb.timeouts stays 0, at most {most}"), most == 0);
+    r.expect(&format!("usb.retries stays 0, {} at the end", now[2]), now[2] == start[2] && now[2] == 0);
+    r.expect(&format!("{} blocks late, {} resets", k.starved() - late, k.m.soc.resets), k.starved() == late && k.m.soc.resets == 0);
+    let_all_go(&mut k);
+    let left = settles(&mut k, 12_000);
+    r.expect(&format!("no note stays after the stream, level {left}"), left < QUIET);
+    k.m.soc.usb.pull_and_fall_silent();
+    let mut most = 0;
+    for _ in 0..3000 { run_us(&mut k, 1000); most = most.max(k.word(usb + TIMEOUTS)); }
+    let retries = k.word(usb + RETRIES);
+    r.expect(&format!("a silent controller shows in both counts, timeouts {most}, retries {retries}, so zero means something"), most > 0 && retries > 0);
 }
 
 const SOUND_SOURCE: u8 = 11;
@@ -661,7 +885,7 @@ fn main() {
     let mut r = Report::default();
     let play: fn(&Stage, &mut Report) = match a[3].as_str() {
         "same" => same, "memory" => memory, "flicker" => flicker, "calibration" => calibration, "second_core" => second_core, "worn" => worn,
-        "link" => link, "cable" => cable, "flood" => flood, "orders" => orders, "clocks" => clocks, "battery" => battery, "plugs" => plugs, "replug" => replug, "unpaid" => unpaid, "unplugged" => unplugged, "wakes" => wakes, "store" => store, "long" => long,
+        "link" => link, "cable" => cable, "flood" => flood, "orders" => orders, "clocks" => clocks, "battery" => battery, "plugs" => plugs, "replug" => replug, "unpaid" => unpaid, "unplugged" => unplugged, "wakes" => wakes, "store" => store, "pieces" => pieces, "speeds" => speeds, "stream" => stream, "long" => long,
         other => panic!("no fault called {other}"),
     };
     play(&s, &mut r);
