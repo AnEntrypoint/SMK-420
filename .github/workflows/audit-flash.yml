@@ -2,7 +2,7 @@ name: audit-flash
 on:
   push:
     branches: [main]
-    paths: ['instrument/audit/flash/**', '.github/workflows/audit-flash.yml', 'firmware/hal/fm1_flash*.h', 'firmware/loader/**', 'firmware/stub/**', 'firmware/src/ota.c', 'firmware/src/smk.c', 'instrument/emu/src/update.rs']
+    paths: ['instrument/audit/flash/**', '.github/workflows/audit-flash.yml']
   workflow_dispatch:
 permissions: {contents: read}
 concurrency: {group: audit-flash, cancel-in-progress: false}
@@ -21,8 +21,9 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
-        kind: [now, before, broken]
+        kind: [now, before, broken, edges, chips, tool]
     env:
       JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
       AC79_SDK: /home/runner/ac79-sdk
@@ -45,8 +46,20 @@ jobs:
         run: git checkout -q "$BEFORE" -- firmware tools build.sh instrument/ci instrument/sound instrument/screen instrument/controls
       - if: matrix.kind == 'broken'
         run: python3 instrument/audit/flash/break.py
-      - run: bash instrument/ci/build.sh "$RUNNER_TEMP/out"
-      - run: bash instrument/audit/flash/run.sh "$RUNNER_TEMP/out" ${{ matrix.kind }}
+      - if: matrix.kind == 'edges'
+        run: python3 instrument/audit/flash/open_edges.py
+      - if: matrix.kind == 'chips'
+        run: bash instrument/audit/flash/chips.sh "$RUNNER_TEMP/out"
+      - if: matrix.kind != 'chips'
+        run: bash instrument/ci/build.sh "$RUNNER_TEMP/out"
+      - if: matrix.kind == 'tool'
+        run: |
+          smk37 "$RUNNER_TEMP/out" flash > "$RUNNER_TEMP/out/tool-flash.txt" 2>&1 || echo "flash ends with $?" >> "$RUNNER_TEMP/out/tool-flash.txt"
+          timeout 2700 smk37 "$RUNNER_TEMP/out" flash --against shelf > "$RUNNER_TEMP/out/tool-against.txt" 2>&1 || echo "flash --against ends with $?" >> "$RUNNER_TEMP/out/tool-against.txt"
+          cat "$RUNNER_TEMP"/out/tool-*.txt
+          ! grep -E 'ends with|^FAIL' "$RUNNER_TEMP"/out/tool-*.txt
+      - if: matrix.kind != 'chips' && matrix.kind != 'tool'
+        run: bash instrument/audit/flash/run.sh "$RUNNER_TEMP/out" ${{ matrix.kind }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

@@ -337,3 +337,71 @@ pub fn damaged_mapping(f: &Files, _: &mut Report) {
         println!("  V016 with {name}: keys 1 6 13 21 32 37 send {notes:?}, loudest after PATCH {}", k.loudest());
     }
 }
+
+const WRITTEN: Range<usize> = 0x4000..0x100000;
+const HEAD: usize = 0x4000;
+
+fn in_order(head_last: bool) -> Vec<usize> {
+    let all = WRITTEN.step_by(4096);
+    if head_last { all.filter(|&at| at != HEAD).chain([HEAD]).collect() } else { all.collect() }
+}
+
+fn cut_at(before: &[u8], image: &[u8], order: &[usize], done: usize, head_last: bool) -> Vec<u8> {
+    let mut flash = before.to_vec();
+    if head_last { flash[HEAD..HEAD + 4096].fill(0xFF); }
+    for &at in &order[..done] { flash[at..at + 4096].copy_from_slice(&image[at..at + 4096]); }
+    if let Some(&at) = order.get(done) { flash[at..at + 4096].fill(0xFF); }
+    flash
+}
+
+fn started_as_it_is(f: &Files, flash: &[u8]) -> (bool, Vec<u8>) {
+    let mut k = Keyboard::on(&f.stock, "cut", &f.out, false, Some(flash));
+    let runs = catch_unwind(AssertUnwindSafe(|| k.wait(3000))).is_ok();
+    (runs, k.flash())
+}
+
+pub fn restore(f: &Files, r: &mut Report) {
+    let image = home(f);
+    let ours = layout(&f.ours, &image);
+    let mut others = ours.clone();
+    others[0xC0000..0xEB000].fill(0xFF);
+    others[0xC2000..0xC2004].copy_from_slice(b"FELU");
+    for (name, before) in [("over ours", &ours), ("over a firmware that took V016's data and mark", &others)] {
+        let mut whole = before.clone();
+        whole[WRITTEN].copy_from_slice(&image[WRITTEN]);
+        let mut now = whole.clone();
+        for _ in 0..2 { now = starts(f, &now); }
+        r.expect(&format!("K12 a whole restore {name}: after two starts of V016 {}", apart(&image, &now)), KEPT.iter().all(|(_, span)| same(&image, &now, span.clone())));
+        for head_last in [false, true] {
+            let order = in_order(head_last);
+            let tried: Vec<usize> = (0..=order.len()).filter(|&i| order.get(i).is_none_or(|&at| at >= 0x9C000 || at == HEAD || at % 0x10000 == 0)).collect();
+            let (order, tried) = (&order, &tried);
+            let mut lost: Vec<(usize, bool)> = std::thread::scope(|s| {
+                let all: Vec<_> = (0..4usize).map(|part| { let image = &image; s.spawn(move || {
+                    let mut out = vec![];
+                    for &i in tried.iter().skip(part).step_by(4) {
+                        let flash = cut_at(before, image, order, i, head_last);
+                        let had = same(&flash, image, RECORD);
+                        let (runs, after) = started_as_it_is(f, &flash);
+                        if had && !same(&after, image, RECORD) { out.push((order.get(i).copied().unwrap_or(0), runs)); }
+                    }
+                    out
+                }) }).collect();
+                all.into_iter().flat_map(|t| t.join().unwrap()).collect()
+            });
+            lost.sort();
+            let places: Vec<String> = lost.iter().map(|(at, _)| format!("{at:05x}")).collect();
+            if head_last {
+                r.expect(&format!("K13 restore {name}, 0x4000 erased first and written last: of {} cuts, started as they are, these lose the calibration: {places:?}", tried.len()), lost.is_empty());
+            } else {
+                r.expect(&format!("K14 restore {name}, from 0x4000 upwards: of {} cuts, started as they are, these are seen to lose the calibration: {places:?}", tried.len()), !lost.is_empty());
+                let worst = cut_at(before, &image, order, order.iter().position(|&at| at == MARK_SECTOR.start).unwrap(), false);
+                let mut again = starts(f, &worst);
+                r.expect("K14 the cut at 0xEA000 leaves V016 without its mark, and its start loses the calibration", !same(&again, &image, RECORD));
+                again[WRITTEN].copy_from_slice(&image[WRITTEN]);
+                let after = starts(f, &starts(f, &again));
+                r.expect(&format!("K15 the restore repeated in full brings everything back: {}", apart(&image, &after)), KEPT.iter().all(|(_, span)| same(&image, &after, span.clone())));
+            }
+        }
+    }
+}

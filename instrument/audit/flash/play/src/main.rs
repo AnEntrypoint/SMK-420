@@ -368,6 +368,11 @@ fn driver(name: &str, k: &mut Keyboard, folder: &str, low: u32, high: u32, r: &m
     println!("  {name}: the linked erase takes {:x?}", ranges(&erased, 0x1000));
     let inside = |at: u32, n: u32| at >= low && at < high && n <= high - at && !(at < 0xEB000 && at + n > 0xC0000);
     r.expect(&format!("D1 D2 D3 {name}: of 1048576 sector addresses the linked erase takes {} and no protected one, and {crooked} crooked ones", erased.len()), !erased.is_empty() && erased.iter().all(|&at| inside(at, 0x1000)) && crooked == 0);
+    for at in [0x0u32, 0x3FFF, 0xC0000, 0xC1000, 0xC1FFF, 0xC2000, 0xEA000, 0xEAFFF, 0xF4000, 0xFF000, 0xFFFFF] {
+        if (low..0xC0000).contains(&at) { continue; }
+        let written = !returns_early(k, program, stack, [at, from, 1, from]);
+        r.expect(&format!("E{at:05x} {name}: the linked code refuses to write it, taken {written}, and to erase its sector, taken {}", erased.contains(&(at & !0xFFF))), !written && !erased.contains(&(at & !0xFFF)));
+    }
     let (mut taken, mut wrong, mut tried) = (0u32, vec![], 0u32);
     let mut one = |k: &mut Keyboard, at: u32, n: u32| {
         tried += 1;
@@ -404,6 +409,7 @@ fn main() {
         ("signs", Box::new(|r| maker::signs_of_life(&f, r))),
         ("way-back", Box::new(|r| maker::way_back(&f, r))),
         ("mapping", Box::new(|r| maker::damaged_mapping(&f, r))),
+        ("restore", Box::new(|r| maker::restore(&f, r))),
         ("factory-reset", Box::new(|r| maker::factory_reset(&f, r))),
         ("wear", Box::new(|r| wear(&f, &base, r))),
         ("staging-cut", Box::new(|r| staging_cut(&f, &base, r))),
