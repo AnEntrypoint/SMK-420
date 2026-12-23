@@ -167,6 +167,76 @@ turn K7 2 over 300
 turn K8 2 over 300
 radio turns 16 20 21 22 23 24 25 26 27
 
+case mc-globe-low-keys-are-its-own
+covers low-octave@globe
+in M A
+mc loop 1 plays
+down GLOBE
+wait 400
+clear
+down L3
+wait 300
+radio plays 16 47
+clear
+up L3
+clear
+tap L1
+radio plays 16 123
+clear
+tap L4
+radio plays 16 124
+clear
+tap L2
+radio plays 16 125
+clear
+tap L9
+radio plays 16 126
+clear
+tap L11
+radio plays 16 127
+radio silent on 10
+up GLOBE
+
+case mc-tells-its-modes
+covers low-octave@globe
+in M A
+mc sends 21 3 6
+down GLOBE
+wait 400
+screen has "DUCK"
+screen has "POWERS"
+screen lacks "PLAIN"
+tap L4
+wait 200
+screen has "DUCK"
+mc sends 21 4 3
+wait 100
+screen has "SWELL"
+screen has "ANY BEAT"
+screen has "PLAIN"
+up GLOBE
+
+case mc-throws-and-punch-ins-are-its-own
+covers low-white-keys@fx low-black-keys@fx
+in M A
+mc loop 1 plays
+tap BT
+down FX
+wait 300
+clear
+each L1 L3 L5 L6 L8 L10 L12
+tap EACH 200
+wait 100
+end
+radio plays 16 40 41 42 43 44 45 46
+clear
+each L2 L4 L7 L9 L11
+tap EACH 200
+wait 100
+end
+radio plays 16 82 83 84 85 86
+up FX
+
 case mc-big-moves-from-both-sides
 covers k4@knob-bank knob-bank@tap fx@tap k6@fx:m
 in M A
