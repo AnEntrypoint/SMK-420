@@ -3,7 +3,7 @@
 #pragma once
 #include "fast.h"
 
-enum { SND_SINE_BITS = 10 };
+enum { SND_SINE_BITS = 12 };
 static int16_t snd_sines[(1u << SND_SINE_BITS) + 1u];
 
 enum { SND_TURNS = 137, SND_POLES = 120, SND_POLE_FIRST = 16 };
@@ -27,6 +27,8 @@ static void snd_sines_start(void)
         snd_pole[i][1] = g * 0.7587f / (1.0f + g * 0.7587f);
     }
 }
+
+static inline int32_t snd_sine_near(uint32_t phase) { return snd_sines[(phase + (1u << (31 - SND_SINE_BITS))) >> (32 - SND_SINE_BITS)]; }
 
 static inline int32_t snd_sine_of(uint32_t phase)
 {

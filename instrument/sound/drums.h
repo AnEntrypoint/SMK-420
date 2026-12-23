@@ -140,10 +140,9 @@ static void snd_drum_plan(snd_drum_voice_t *v, const snd_drum_t *k, float moved)
     float g = snd_tan(snd_note_turns(snd_clamp(k->air + 0.7f * tune + 12.0f * hard - 14.0f * soft, 20.0f, 134.0f))), damp = k->air_width * (1.0f - 0.75f * ring);
     s->a[0] = 1.0f / (1.0f + g * (g + damp));
     s->a[1] = g * s->a[0];
-    s->a[2] = g * s->a[1];
+    s->a[2] = g;
     s->out[0] = k->air_high;
     s->out[1] = damp * (1.0f - 2.0f * k->air_high);
-    s->out[2] = -k->air_high;
     s->goal[SND_RAMP_BASE] = snd_note_turns(k->note + tune);
     s->goal[SND_RAMP_PUSH] = push;
     s->goal[SND_RAMP_HELD] = k->tone / snd_sat(push < 1.6f ? push : 1.6f);
@@ -168,7 +167,7 @@ static inline __attribute__((always_inline)) float *snd_drum_wave(snd_strike_t *
         amp += amp_up;
         if (ringing) {
             turn += turn_up;
-            at += turn * (uint32_t)snd_sine_of(ring);
+            at += turn * (uint32_t)snd_sine_near(ring);
             ring_step += ring_bend;
             ring += ring_step;
         }
@@ -220,7 +219,9 @@ static void snd_drum_body(snd_drum_voice_t *v, const snd_drum_t *k, float *out, 
             s.ring_bend = (uint32_t)(int32_t)(bend * k->ratio);
             s.turn = (uint32_t)bent;
             s.turn_up = (uint32_t)(int32_t)((bent_now - bent) * each);
-            out = snd_drum_wave(&s, out, span, 1, 1, 1);
+            if (push != goal[SND_RAMP_PUSH]) out = snd_drum_wave(&s, out, span, 1, 1, 1);
+            else if (hot) out = snd_drum_wave(&s, out, span, 1, 1, 0);
+            else out = snd_drum_wave(&s, out, span, 1, 0, 0);
         } else if (push != goal[SND_RAMP_PUSH]) out = snd_drum_wave(&s, out, span, 0, 1, 1);
         else if (hot) out = snd_drum_wave(&s, out, span, 0, 1, 0);
         else out = snd_drum_wave(&s, out, span, 0, 0, 0);
@@ -256,7 +257,7 @@ static inline __attribute__((always_inline)) void snd_drum_hiss(snd_drum_voice_t
 {
     const snd_drum_plan_t *p = &v->plan;
     uint32_t seed = *seed_at;
-    float b0 = v->band[0], b1 = v->band[1], a1 = p->a[0], a2 = p->a[1], a3 = p->a[2], c0 = p->out[0], c1 = p->out[1], c2 = p->out[2];
+    float b0 = v->band[0], b1 = v->band[1], a1 = p->a[0], a2 = p->a[1], g = p->a[2], c0 = p->out[0], c1 = p->out[1];
     float white = p->white * (1.0f / 2147483648.0f), tick = click ? v->snap * p->click * (1.0f / 2147483648.0f) : 0.0f, tick_fall = p->snap_fall, sum = 0.0f, burst_fall = snd_fall(0.03f, 1);
     for (uint32_t left = n; left;) {
         uint32_t span = v->burst_left && v->burst_wait < left ? v->burst_wait : left;
@@ -266,10 +267,10 @@ static inline __attribute__((always_inline)) void snd_drum_hiss(snd_drum_voice_t
             seed = seed * 1664525u + 1013904223u;
             float raw = (float)(int32_t)seed, x = raw * white;
             if (metal) { sum += *flips++; x += sum; }
-            float v3 = x - b1, v1 = a1 * b0 + a2 * v3, v2 = b1 + a2 * b0 + a3 * v3;
+            float v3 = x - b1, v1 = a1 * b0 + a2 * v3, v2 = b1 + g * v1;
             b0 = v1 + v1 - b0;
             b1 = v2 + v2 - b1;
-            float y = (c0 * x + c1 * v1 + c2 * v2) * loud;
+            float y = (c0 * (x - v2) + c1 * v1) * loud;
             loud *= fall;
             if (click) { tick *= tick_fall; y += raw * tick; }
             *out++ += y;
@@ -290,7 +291,7 @@ static inline __attribute__((always_inline)) void snd_drum_drive(snd_drum_voice_
     for (uint32_t i = 0; i < n; i++) {
         if (moving) { wet += wet_up; hot += hot_up; held += held_up; fold += fold_up; }
         float x = out[i], driven = x * hot, torn = snd_sat(driven) * held;
-        if (folding) torn += (0.7f * snd_sine((uint32_t)(int32_t)snd_clamp(driven * 429496729.6f, -2.1e9f, 2.1e9f)) - torn) * fold;
+        if (folding) torn += ((0.7f / 32767.0f) * (float)snd_sine_of((uint32_t)(int32_t)snd_clamp(driven * 429496729.6f, -2.1e9f, 2.1e9f)) - torn) * fold;
         out[i] = x + (torn - x) * wet;
     }
 }
@@ -420,7 +421,8 @@ static void snd_rumble_block(snd_rumble_t *r, const float *kick, float *out, uin
 
 static void snd_drums_block(snd_drums_t *d, float *left, float *right, float *kick, float *to_reverb, float *to_delay, uint32_t n)
 {
-    float one[SND_BLOCK], side[SND_BLOCK], over = 1.0f / (float)n;
+    float one[SND_BLOCK], side[SND_BLOCK], same[SND_BLOCK], over = 1.0f / (float)n, same_wet = 0.0f, same_echo = 0.0f;
+    int rumbles = d->rumble.amount > 0.0f || d->rumble.heard > 0.0f;
     for (uint32_t i = 0; i < n; i++) left[i] = side[i] = kick[i] = to_reverb[i] = to_delay[i] = 0.0f;
     for (uint32_t drum = 0; drum < SND_DRUMS; drum++) {
         snd_drum_voice_t *v = &d->voice[drum];
@@ -430,12 +432,19 @@ static void snd_drums_block(snd_drums_t *d, float *left, float *right, float *ki
         snd_drum_block(d, drum, one, &h, n);
         float gain = h.gain, gain_up = h.gain_up;
         float wet_up = (v->heard[SND_DRUM_REVERB] - wet) * over, echo_up = (v->heard[SND_DRUM_DELAY] - echo) * over;
-        if (drum == SND_KICK || drum == SND_KICK_SHORT) {
+        if (rumbles && (drum == SND_KICK || drum == SND_KICK_SHORT)) {
             float x = gain;
             SND_FOUR
             for (uint32_t i = 0; i < n; i++) { x += gain_up; kick[i] += one[i] * x; }
         }
-        if (wet > 0.0f || wet_up > 0.0f || echo > 0.0f || echo_up > 0.0f) {
+        int sent = wet > 0.0f || wet_up > 0.0f || echo > 0.0f || echo_up > 0.0f, steady = wet_up == 0.0f && echo_up == 0.0f;
+        if (sent && steady && same_wet == 0.0f && same_echo == 0.0f) {
+            same_wet = wet;
+            same_echo = echo;
+            for (uint32_t i = 0; i < n; i++) same[i] = 0.0f;
+        }
+        int joins = sent && steady && wet == same_wet && echo == same_echo;
+        if (sent && !joins) {
             SND_TWO
             for (uint32_t i = 0; i < n; i++) {
                 gain += gain_up;
@@ -448,13 +457,31 @@ static void snd_drums_block(snd_drums_t *d, float *left, float *right, float *ki
                 echo += echo_up;
             }
         } else {
-            SND_FOUR
-            for (uint32_t i = 0; i < n; i++) {
-                gain += gain_up;
-                float x = one[i] * gain;
-                left[i] += x;
-                side[i] += x * apart;
+            float *to = joins ? same : left;
+            if (apart != 0.0f) {
+                SND_FOUR
+                for (uint32_t i = 0; i < n; i++) {
+                    gain += gain_up;
+                    float x = one[i] * gain;
+                    to[i] += x;
+                    side[i] += x * apart;
+                }
+            } else {
+                SND_FOUR
+                for (uint32_t i = 0; i < n; i++) {
+                    gain += gain_up;
+                    to[i] += one[i] * gain;
+                }
             }
+        }
+    }
+    if (same_wet > 0.0f || same_echo > 0.0f) {
+        SND_TWO
+        for (uint32_t i = 0; i < n; i++) {
+            float x = same[i];
+            left[i] += x;
+            to_reverb[i] += x * same_wet;
+            to_delay[i] += x * same_echo;
         }
     }
     snd_rumble_block(&d->rumble, kick, left, n);
