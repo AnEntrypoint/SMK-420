@@ -1,0 +1,58 @@
+name: page
+on:
+  push:
+    branches: [main]
+    paths: ['instrument/page/**', '.github/workflows/page.yml']
+  workflow_run:
+    workflows: [firmware]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+concurrency: {group: page, cancel-in-progress: true}
+permissions: {contents: read, actions: read}
+jobs:
+  page:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - name: Newest package of the firmware workflow
+        run: |
+          mkdir -p "$RUNNER_TEMP/given" "$RUNNER_TEMP/out"
+          gh api "repos/$REPO/actions/artifacts?name=firmware&per_page=20" --jq '.artifacts[] | select(.expired | not) | "\(.workflow_run.id) \(.workflow_run.head_sha)"' > "$RUNNER_TEMP/runs"
+          while read -r run commit; do
+              rm -rf "$RUNNER_TEMP/try" && mkdir "$RUNNER_TEMP/try"
+              gh run download "$run" -R "$REPO" -n firmware -D "$RUNNER_TEMP/try" || continue
+              package=$(find "$RUNNER_TEMP/try" -name package.fwsc | head -1)
+              modules=$(find "$RUNNER_TEMP/try" -name modules.bin | head -1)
+              [ -n "$package" ] && [ -n "$modules" ] || continue
+              cp "$package" "$modules" "$RUNNER_TEMP/given/"
+              echo "$commit" > "$RUNNER_TEMP/given/commit"
+              echo "package of $commit"
+              break
+          done < "$RUNNER_TEMP/runs"
+          test -s "$RUNNER_TEMP/given/package.fwsc"
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            ~/.cargo/git
+            ~/.cargo/registry
+            ~/fm1-emu
+            instrument/page/prepare/target
+          key: page-${{ hashFiles('instrument/page/build.sh', 'instrument/page/prepare/Cargo.toml', 'instrument/emu/Cargo.toml') }}
+      - run: bash instrument/page/build.sh "$RUNNER_TEMP/given" "$RUNNER_TEMP/out"
+      - name: Speed with four tracks
+        run: |
+          export PATH="$(ls -d /opt/hostedtoolcache/node/24*/x64/bin | tail -1):$PATH"
+          node instrument/page/speed.mjs "$RUNNER_TEMP/out/emulator.wasm" "$RUNNER_TEMP/out/firmware.fwsc" "$RUNNER_TEMP/out/sectors.bin" "$RUNNER_TEMP/out/pictures" | tee "$RUNNER_TEMP/out/speed.txt"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: page-checks
+          retention-days: 14
+          path: |
+            ${{ runner.temp }}/out/pictures
+            ${{ runner.temp }}/out/speed.txt

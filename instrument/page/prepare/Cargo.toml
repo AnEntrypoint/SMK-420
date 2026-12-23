@@ -1,0 +1,12 @@
+[package]
+name = "prepare"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-only"
+publish = false
+
+[dependencies]
+smk37 = { path = "../../emu" }
+
+[profile.release]
+opt-level = 3
