@@ -2,6 +2,7 @@
  * Copyright (C) 2026 lanmower */
 #pragma once
 #include "level.h"
+#include "../controls/route.h"
 
 enum { SCR_FINE = TICKS_A_BEAT / SCR_BEAT, SCR_TOUCH_MS = 1500 };
 typedef struct {
@@ -98,4 +99,11 @@ static void screen_controls(screen_live_t *s, const controls_t *c, uint32_t now_
     for (uint32_t i = 0; i < 4u; i++) v->envelope[i] = plays->get(plays->self, PARA, F1 + i);
     v->cutoff = plays->get(plays->self, NO_HOLD, c->side ? K6 : K4);
     v->resonance = plays->get(plays->self, NO_HOLD, K5);
+}
+
+static void screen_route(const route_t *r, screen_view_t *v)
+{
+    int out_plays_all = !r->drums_low && r->out && (!r->far || r->last_was_out);
+    v->keys_to = out_plays_all ? SCR_TO_KO : r->far ? SCR_TO_MC420 : SCR_TO_SMK;
+    v->low_to = r->drums_low && r->out ? SCR_TO_KO : v->keys_to;
 }

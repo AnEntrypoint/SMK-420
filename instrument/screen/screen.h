@@ -46,17 +46,17 @@ typedef struct {
     uint16_t ink, paper, second;
     int16_t at, more[5];
     char text[16], small[16];
-} scr_cell_t;
+} __attribute__((aligned(4))) scr_cell_t;
 _Static_assert(sizeof(scr_cell_t) == 60, "cells are compared by their bytes");
 
 enum { SCR_BAND = 24, SCR_PIXELS = 120 * SCR_BAND, SCR_COLUMN = 8, SCR_COLUMNS = 30, SCR_BANDS = 4, SCR_PANEL_BANDS = 10 };
 typedef struct { uint8_t x, y, w, h; } screen_rect_t;
 typedef struct {
-    uint32_t drawn[SCR_CELLS], focus[SCR_BANDS][SCR_COLUMNS], curve[2][SCR_BANDS][SCR_COLUMNS], panel[SCR_PANEL_BANDS][SCR_COLUMNS];
+    uint32_t seen, drawn[SCR_CELLS], focus[SCR_BANDS][SCR_COLUMNS], curve[2][SCR_BANDS][SCR_COLUMNS], panel[SCR_PANEL_BANDS][SCR_COLUMNS];
     scr_cell_t cell;
     const scr_strip_t *strip;
     int16_t edges[2];
-    uint8_t reached[SCR_CELLS], next, touched, top, low, current, tall, band, left, right, above, below, focus_left;
+    uint8_t reached[SCR_CELLS], next, touched, top, low, current, tall, band, left, right, above, below, focus_left, clean, again;
 } screen_t;
 
 #define SCR_RGB(r, g, b) ((uint16_t)(((r) >> 3) << 11 | ((g) >> 2) << 5 | (b) >> 3))
@@ -590,12 +590,35 @@ static void scr_describe(const screen_view_t *v, uint32_t cell, scr_cell_t *c)
 
 #include "draw.h"
 
+typedef uint32_t __attribute__((may_alias)) scr_word_t;
+static uint32_t scr_mixed(uint32_t sum, const void *from, uint32_t words)
+{
+    for (const scr_word_t *word = from; words--; word++) { sum = (sum ^ *word) * 16777619u; sum ^= sum >> 15; }
+    return sum;
+}
+
 static uint32_t scr_print(const scr_cell_t *c)
 {
-    const uint8_t *byte = (const uint8_t *)c;
-    uint32_t sum = 2166136261u;
-    for (uint32_t i = 0; i < sizeof *c; i++) sum = (sum ^ byte[i]) * 16777619u;
+    uint32_t sum = scr_mixed(2166136261u, c, sizeof *c / 4u);
     return sum ? sum : 1u;
+}
+
+static uint32_t scr_mixed_text(uint32_t sum, const char *text)
+{
+    while (text && *text) sum = (sum ^ (uint8_t)*text++) * 16777619u;
+    return sum * 31u;
+}
+
+static uint32_t scr_seen(const screen_view_t *v)
+{
+    uint32_t beat = v->beat, blink = v->runs ? 0u : v->now_ms >> 8 & 1u;
+    const char *const words[] = {v->sound, v->family, v->flags, v->state, v->chosen, v->notice, v->notice_small, v->notice_value, v->store_what, v->store_where};
+    uint32_t sum = scr_mixed(beat * 2u + blink, v->value, (uint32_t)(sizeof *v - __builtin_offsetof(screen_view_t, value)) / 4u);
+    if (v->strip) sum = scr_mixed(sum, v->strip, __builtin_offsetof(scr_strip_t, mark) / 4u);
+    for (uint32_t i = 0; i < CONTROL_COUNT; i++) if (v->given[i]) sum = scr_mixed_text(sum, v->given[i]);
+    for (uint32_t i = 0; i < sizeof words / sizeof words[0]; i++) if (words[i]) sum = scr_mixed_text(sum, words[i]);
+    for (uint32_t i = 0; i < 3u && v->store; i++) sum = scr_mixed_text(scr_mixed_text(sum, v->store_now[i]), v->store_there[i]);
+    return sum;
 }
 
 static void screen_start(screen_t *s)
@@ -660,11 +683,13 @@ static void scr_reshape(screen_t *s, const screen_view_t *v, uint32_t cell)
         if (scr_bars(v)) h |= 128u;
         if (s->tall == h) return;
         s->tall = h;
+        s->again = 1;
         for (uint32_t i = 0; i < SCR_CELL_BAR; i++) s->drawn[i] = 0;
     } else if (cell == SCR_CELL_NAME || cell == SCR_CELL_VALUE) {
         uint8_t edge = cell == SCR_CELL_NAME ? s->cell.w : s->cell.x;
         if (s->focus_left == edge) return;
         s->focus_left = edge;
+        s->again = 1;
         scr_forget(s->focus, SCR_BANDS);
         s->drawn[SCR_CELL_NAME] = s->drawn[SCR_CELL_VALUE] = 0;
         s->next = SCR_CELL_NAME;
@@ -672,6 +697,7 @@ static void scr_reshape(screen_t *s, const screen_view_t *v, uint32_t cell)
         uint32_t row = (cell - SCR_CELL_LABEL) & 1u;
         if (s->edges[row] == s->cell.more[0]) return;
         s->edges[row] = s->cell.more[0];
+        s->again = 1;
         for (uint32_t i = SCR_CELL_LABEL + row; i < SCR_CELL_ARC; i += 2u) s->drawn[i] = 0;
     }
 }
@@ -721,16 +747,21 @@ static void scr_lay_out(screen_t *s, uint32_t top, uint32_t low)
     s->next = SCR_CELL_NAME;
 }
 
+static int screen_busy(const screen_t *s) { return s->clean < SCR_CELLS || s->current != SCR_NOBODY; }
+
 static int screen_next(screen_t *s, const screen_view_t *v, screen_rect_t *out, uint16_t *pixels)
 {
-    uint32_t top = scr_top(v), low = scr_low(v);
+    uint32_t seen = scr_seen(v), top = scr_top(v), low = scr_low(v);
+    if (seen != s->seen) { s->seen = seen; s->clean = 0; }
+    if (!screen_busy(s)) return 0;
     if (top != s->top || low != s->low) scr_lay_out(s, top, low);
     if (v->touched != s->touched) { s->touched = v->touched; s->next = SCR_CELL_NAME; }
-    for (uint32_t tries = 0; tries <= SCR_CELLS; tries++) {
-        while (s->current != SCR_NOBODY) if (scr_band(s, out, pixels)) return 1;
+    while (s->current == SCR_NOBODY && s->clean < SCR_CELLS) {
         uint32_t cell = s->next;
         s->next = (uint8_t)((cell + 1u) % SCR_CELLS);
+        s->again = 0;
         scr_take(s, v, cell);
+        s->clean = s->again || s->current != SCR_NOBODY ? 0 : (uint8_t)(s->clean + 1u);
     }
-    return 0;
+    return s->current != SCR_NOBODY && scr_band(s, out, pixels);
 }

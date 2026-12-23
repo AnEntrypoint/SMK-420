@@ -60,10 +60,11 @@ impl Glass {
         self.longest_view = self.longest_view.max(took);
         self.us += took;
     }
-    fn piece(&mut self) -> bool {
+    fn piece(&mut self) -> (bool, bool) {
         let (took, drew) = self.chip.call("bench_piece", &[]);
         self.us += took;
-        if drew == 0 { self.idle += took; self.idles += 1; return false; }
+        let busy = drew & 2 != 0;
+        if drew & 1 == 0 { self.idle += took; self.idles += 1; self.longest_draw = self.longest_draw.max(took); return (false, busy); }
         self.draw += took;
         self.longest_draw = self.longest_draw.max(took);
         self.pieces += 1;
@@ -73,12 +74,12 @@ impl Glass {
         let wire = (11 + 2 * w * h) as f64 * 8.0 / 12.0 + 10.0;
         self.wire += wire;
         self.us += wire;
-        true
+        (true, busy)
     }
     fn settle(&mut self, what: &str) {
         self.forget();
         self.look();
-        while self.piece() {}
+        loop { let (drew, busy) = self.piece(); if !drew && !busy { break; } }
         println!("chip {what}: drawn {:.1} ms and sent {:.1} ms in {} pieces, longest drawing of a piece {:.2} ms", self.draw / 1000.0, self.wire / 1000.0, self.pieces, self.longest_draw / 1000.0);
     }
     fn run(&mut self, what: &str, seconds: f64, knob: bool) {
@@ -88,10 +89,10 @@ impl Glass {
             if knob && self.us - turned > 10000.0 { turned = self.us; let ms = self.ms(); self.chip.call("bench_knob", &[3, 60, ms]); }
             self.look();
             looks += 1;
-            if !self.piece() { self.us += 500.0; }
+            if self.piece() == (false, false) { self.us += 500.0; }
         }
         let all = self.us - from;
-        println!("chip {what}: drawing {:.1} %, the view {:.1} %, looking for changes {:.1} %, the wire {:.1} % of the time; a view {:.0} us, at most {:.0}; nothing to draw takes {:.0} us; longest piece {:.2} ms; {} turns a second",
+        println!("chip {what}: drawing {:.1} %, the view {:.1} %, looking for changes {:.1} %, the wire {:.1} % of the time; a view {:.0} us, at most {:.0}; a turn without a piece takes {:.0} us; longest turn {:.2} ms; {} turns a second",
             100.0 * self.draw / all, 100.0 * self.view / all, 100.0 * self.idle / all, 100.0 * self.wire / all, self.view / looks as f64, self.longest_view, self.idle / self.idles.max(1) as f64, self.longest_draw / 1000.0, (looks as f64 / seconds) as u32);
     }
     fn picture(&self, folder: &str, name: &str) {

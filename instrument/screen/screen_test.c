@@ -17,7 +17,7 @@ static double wire_time(const screen_rect_t *r) { return (11 + 2.0 * r->w * r->h
 static int one_piece(panel_t *p, const screen_view_t *v)
 {
     screen_rect_t r;
-    if (!screen_next(&p->screen, v, &r, scratch)) return 0;
+    while (!screen_next(&p->screen, v, &r, scratch)) if (!screen_busy(&p->screen)) return 0;
     if (!r.w || !r.h || r.x + r.w > 240 || r.y + r.h > 240 || r.w * r.h > SCR_PIXELS) { printf("bad piece %d %d %d %d\n", r.x, r.y, r.w, r.h); exit(1); }
     for (int y = 0; y < r.h; y++) for (int x = 0; x < r.w; x++) p->glass[(r.y + y) * 240 + r.x + x] = scratch[y * r.w + x];
     double us = wire_time(&r);

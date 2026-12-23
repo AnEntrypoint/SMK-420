@@ -14,6 +14,7 @@ uint16_t pixels[SCR_PIXELS];
 static int32_t kept[2][BUTTON_COUNT + 1][CONTROL_COUNT];
 static uint8_t volume[LOOP_COUNT];
 static uint32_t ran;
+static route_t route;
 
 void *memset(void *to, int value, size_t bytes) { uint8_t *at = to; while (bytes--) *at++ = (uint8_t)value; return to; }
 void *memcpy(void *to, const void *from, size_t bytes) { uint8_t *at = to; const uint8_t *take = from; while (bytes--) *at++ = *take++; return to; }
@@ -83,12 +84,13 @@ void bench_start(uint32_t count)
     view.family = "BASS";
     view.flags = "C MINOR";
     view.loud[0] = 80; view.loud[1] = 95; view.loud[2] = 110;
+    route_start(&route);
     screen_start(&screen);
     ran = 0;
 }
 
 void bench_button(uint32_t button, uint32_t down, uint32_t ms) { controls_button(&controls, button, (int)down, ms); }
-void bench_side(uint32_t side) { controls_side(&controls, side); }
+void bench_side(uint32_t side) { controls_side(&controls, side); route_far(&route, (int)side); }
 void bench_knob(uint32_t knob, uint32_t turn, uint32_t ms) { controls_knob(&controls, knob, (int32_t)turn); screen_touch(&live, knob, ms); }
 void bench_take(uint32_t ms) { loops_record(&loops, loops_free_pad(&loops, 0), ticks_at(ms), 0); loops_note(&loops, 0, 48, 100, ticks_at(ms)); }
 
@@ -103,6 +105,7 @@ void bench_view(uint32_t ms)
 {
     screen_loops(&live, &loops, ticks_at(ms), ms, 1, volume, &view);
     screen_controls(&live, &controls, ms, &view);
+    screen_route(&route, &view);
 }
 
-uint32_t bench_piece(void) { return (uint32_t)screen_next(&screen, &view, &rect, pixels); }
+uint32_t bench_piece(void) { uint32_t drew = (uint32_t)screen_next(&screen, &view, &rect, pixels); return drew | (uint32_t)screen_busy(&screen) << 1; }
