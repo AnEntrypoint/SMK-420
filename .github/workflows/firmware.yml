@@ -17,6 +17,7 @@ jobs:
       HALF_FRAMES: ${{ inputs.half || '32' }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - uses: AnEntrypoint/smk37-emulator@main
       - id: maker
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         with:

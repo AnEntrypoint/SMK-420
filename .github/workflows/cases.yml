@@ -16,6 +16,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - uses: AnEntrypoint/smk37-emulator@main
       - run: python3 -I instrument/cases/check.py instrument/cases
       - run: rustc --edition 2021 -O --test -o "$RUNNER_TEMP/hear" instrument/cases/hear.rs && "$RUNNER_TEMP/hear"
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
@@ -36,6 +37,7 @@ jobs:
     env: {GH_TOKEN: '${{ github.token }}', CASES: '${{ inputs.cases }}', DRY: '${{ inputs.dry }}', SHARE: '${{ matrix.share }}/4', RUN: '${{ inputs.run }}'}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - uses: AnEntrypoint/smk37-emulator@main
       - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
           path: |

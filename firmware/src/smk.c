@@ -292,9 +292,10 @@ static void fm1_main(void)
         ota_service();
         if (usb.ota_req) {
             usb.ota_req = 0;
+            fm1_audio_stop();
             if (flash_ok) ota_session();
-            lcd_fill(0, 0, 240, 240, 0);
-            screen_start(&screen);
+            reset_intended();
+            fm1_reboot();
         }
         if (usb.uboot_req) {
             fm1_audio_stop();

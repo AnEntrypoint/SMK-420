@@ -6,9 +6,8 @@ license = "GPL-3.0-only"
 publish = false
 
 [dependencies]
-fm1-soc = { git = "https://github.com/joakimeriksson/fm1-emu", rev = "e8efd2af90113f96818f20a825807b8f816643ed" }
-
-fm1-core = { git = "https://github.com/joakimeriksson/fm1-emu", rev = "e8efd2af90113f96818f20a825807b8f816643ed" }
+fm1-soc = { path = "../../../smk37-emulator/crates/fm1-soc" }
+fm1-core = { path = "../../../smk37-emulator/crates/fm1-core" }
 
 [profile.release]
 opt-level = 3

@@ -3,7 +3,7 @@ use smk37::keyboard::*;
 use smk37::Report;
 
 const TRAVEL_US: u64 = 1000;
-const RATE: f64 = 0.0441;
+const RATE: f64 = 24.0 / 544.0;
 
 fn frames(k: &Keyboard) -> usize { k.m.soc.periph.audio.len() / 2 }
 
