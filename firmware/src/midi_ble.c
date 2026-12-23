@@ -160,6 +160,9 @@ BLE_API void ble_app_midi_in(uint32_t pkt, uint16_t ts, uint16_t last)
         for (uint32_t i = 0; i < k; i++)
             msx_byte(pkt >> (8u + 8u * i) & 255u, MSX_BLE);
 #endif
+#ifdef SYSEX_HEARD
+        for (uint32_t i = 0; i < k; i++) SYSEX_HEARD(1u + ble_ll_link(), (uint8_t)(pkt >> (8u + 8u * i)));
+#endif
 #if MELODEE_BLE_EDITOR
         if (MB_ED_HERE()) mb_ed_in(pkt);       /* (Studio: on the computer's link only) */
 #endif

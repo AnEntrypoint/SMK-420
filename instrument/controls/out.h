@@ -10,12 +10,13 @@ typedef struct {
     out_byte_t send;
     void *self;
     uint32_t top, start_at, lost_at;
-    uint8_t linked, far_clocks, held_back, runs, starts;
+    uint8_t far_port, linked, far_clocks, held_back, runs, starts;
 } out_t;
 
-static void out_start(out_t *o, out_byte_t send, void *self, uint32_t now) { *o = (out_t){.send = send, .self = self, .top = now}; }
+static void out_start(out_t *o, out_byte_t send, void *self, uint32_t now) { *o = (out_t){.send = send, .self = self, .top = now, .far_port = PORT_RADIO}; }
+static uint32_t out_aside(const out_t *o) { return (PORT_USB | PORT_RADIO) & ~(o->linked ? (uint32_t)o->far_port : 0u); }
 
-static uint32_t out_ports(const out_t *o) { return PORT_USB | (o->linked ? 0u : PORT_RADIO) | (o->held_back || (o->linked && o->far_clocks) ? 0u : PORT_JACK); }
+static uint32_t out_ports(const out_t *o) { return out_aside(o) | (o->held_back || (o->linked && o->far_clocks) ? 0u : PORT_JACK); }
 
 static void out_link(out_t *o, int linked, int far_clocks, uint32_t now_ms)
 {

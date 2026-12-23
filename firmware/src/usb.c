@@ -640,6 +640,9 @@ static void sysex_byte(uint8_t b)
 #ifdef MSX_ROUTES
     msx_byte(b, MSX_USB);                              /* a synth's SysEx: its module's (sysex_rx.c) */
 #endif
+#ifdef SYSEX_HEARD
+    SYSEX_HEARD(0u, b);
+#endif
     if (b >= 0xF8u)
         return;                                        /* realtime may occur anywhere in SysEx */
     if ((b & 0x80u) && b != 0xF0u && b != 0xF7u) {

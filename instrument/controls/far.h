@@ -13,15 +13,16 @@ enum {
 enum { FAR_IS_EMPTY, FAR_RECORDS, FAR_FINISHING, FAR_PLAYS, FAR_MUTED };
 enum { FAR_HOLDS_DRUMS = 1, FAR_HOLDS_KEYS = 2, FAR_HOLDS_INPUT = 4 };
 enum { FAR_ANY_BEAT = 1, FAR_IN1 = 2, FAR_IN2 = 4 };
-enum { FAR_NUMBER_LEVEL = 16, FAR_NUMBER_LENGTH = 45, FAR_ALL_LOOPS = 9, FAR_DRUMS = 11 };
+enum { FAR_NUMBER_LEVEL = 16, FAR_NUMBER_TYPE = 34, FAR_NUMBER_LENGTH = 45, FAR_ALL_LOOPS = 9, FAR_DRUMS = 11, FAR_OF_STATION = 128 };
+static const uint8_t FAR_STATION[CONTROL_KNOBS] = {31, 32, 33, 12, 13, 15, 30, 29};
 
 typedef struct {
-    uint32_t revision, count, rest, at_ms, heard_ms, held_ms, due_ms, hold_ms, origin, start[FAR_LOOPS], pending_at, ours_ms[PAGE_COUNT][CONTROL_COUNT];
-    int16_t value[PAGE_COUNT][CONTROL_COUNT];
+    uint32_t revision, count, rest, at_ms, heard_ms, held_ms, due_ms, hold_ms, origin, start[FAR_LOOPS], pending_at, ours_ms[PAGE_COUNT][CONTROL_COUNT], synth_ms[CONTROL_KNOBS];
+    int16_t value[PAGE_COUNT][CONTROL_COUNT], synth[CONTROL_KNOBS];
     uint16_t session, tempo, held, needed, places, missing_big, missing_fx, length[FAR_LOOPS];
     uint8_t state[FAR_LOOPS], volume[FAR_LOOPS], holds[FAR_LOOPS], groups[FAR_LOOPS], outline[FAR_LOOPS][FAR_GROUP * 2];
     uint8_t dial[FAR_DIALS], number[FAR_NUMBERS], not_there[(FAR_NUMBERS + 6) / 7];
-    uint8_t there, lost, frames, flags, save, hold, hold_loop, undo, undo_loop, limits, pending, pending_loop, gate, switches, text_of, page_told, page_held, fresh, picked;
+    uint8_t there, lost, frames, flags, save, hold, hold_loop, undo, undo_loop, limits, pending, pending_loop, gate, switches, text_of, page_told, page_held, fresh, picked, station;
     char name[FAR_TEXT], sound[FAR_TEXT], family[FAR_TEXT], text[FAR_TEXT];
 } far_t;
 
@@ -36,6 +37,7 @@ static void far_start(far_t *f)
     f->picked = f->text_of = FAR_NO_PAGE;
     f->page_told = f->page_held = PAGE_FIXED;
     for (uint32_t page = 0; page < PAGE_COUNT; page++) for (uint32_t c = 0; c < CONTROL_COUNT; c++) f->value[page][c] = (int16_t)job_base(job_at(page, SIDE_MC420, c));
+    f->synth[K7] = f->synth[K8] = VALUE_MIDDLE;
 }
 
 static uint32_t far_count(const far_t *f, uint32_t now_ms)
@@ -158,15 +160,16 @@ static int far_message(far_t *f, const uint8_t *bytes, uint32_t length, uint32_t
     return 1;
 }
 
-static int far_take_over(far_t *f, uint32_t page, uint32_t control, uint32_t seven, uint32_t now_ms)
+static int far_takes(far_t *f, int16_t *value, uint32_t *ours_ms, uint32_t seven, uint32_t now_ms)
 {
-    int32_t told = far_wide(seven), kept = f->value[page][control];
+    int32_t told = far_wide(seven), kept = *value;
     if ((uint32_t)(kept * 127 + VALUE_TOP / 2) / VALUE_TOP == seven && seven && seven != 127u) return 1;
-    if (f->ours_ms[page][control] && now_ms - f->ours_ms[page][control] < FAR_OURS_MS) return 0;
-    f->ours_ms[page][control] = 0;
-    if (told != kept) { f->value[page][control] = (int16_t)told; f->revision++; }
+    if (*ours_ms && now_ms - *ours_ms < FAR_OURS_MS) return 0;
+    *ours_ms = 0;
+    if (told != kept) { *value = (int16_t)told; f->revision++; }
     return 1;
 }
+static int far_take_over(far_t *f, uint32_t page, uint32_t control, uint32_t seven, uint32_t now_ms) { return far_takes(f, &f->value[page][control], &f->ours_ms[page][control], seven, now_ms); }
 
 static void far_turn(far_t *f, uint32_t now_ms)
 {
@@ -177,6 +180,7 @@ static void far_turn(far_t *f, uint32_t now_ms)
     int whole = 1;
     if (page < PAGE_COUNT && page == f->page_told) for (uint32_t c = 0; c < CONTROL_KNOBS; c++) whole &= far_take_over(f, page, c, f->dial[c], now_ms);
     for (uint32_t c = 0; c < CONTROL_COUNT; c++) whole &= far_take_over(f, PAGE_PARA, c, f->number[c], now_ms);
+    for (uint32_t k = 0; k < CONTROL_KNOBS; k++) whole &= far_takes(f, &f->synth[k], &f->synth_ms[k], f->number[FAR_STATION[k]], now_ms);
     whole &= far_take_over(f, PAGE_FIXED, F1, f->number[FAR_NUMBER_LEVEL], now_ms);
     whole &= far_take_over(f, PAGE_FIXED, F2, f->dial[FAR_ALL_LOOPS], now_ms);
     whole &= far_take_over(f, PAGE_FIXED, F3, f->dial[FAR_DRUMS], now_ms);
@@ -194,9 +198,19 @@ static void far_held(far_t *f, uint32_t hold, uint32_t now_ms)
     f->due_ms = now_ms + FAR_HOLD_MS;
 }
 
+static int far_missing(const far_t *f, uint32_t hold, uint32_t control)
+{
+    uint32_t page = far_page_of(hold), knob = control & 7u, number = control & FAR_OF_STATION ? FAR_STATION[knob] : page == PAGE_PARA ? control : FAR_NUMBERS;
+    if (number < FAR_NUMBERS) return f->not_there[number / 7u] >> number % 7u & 1u;
+    if (control >= CONTROL_KNOBS) return 0;
+    return page == PAGE_BIG ? f->missing_big >> control & 1u : page == PAGE_FX ? f->missing_fx >> control & 1u : 0;
+}
+
 static int32_t far_value(const far_t *f, uint32_t hold, uint32_t control)
 {
     uint32_t page = far_page_of(hold), picked = f->picked;
+    if (control & FAR_OF_STATION) return f->synth[control & 7u];
+    if (page == PAGE_PATCH && control == K4) return far_wide(f->number[FAR_NUMBER_TYPE]);
     if (control >= CONTROL_COUNT) return 0;
     if (page == PAGE_LOOPS && control >= F1 && picked < 16u) return far_wide(f->volume[picked / 4u * 4u + control - F1]);
     if (page == PAGE_GLOBE && control == K3) { int32_t place = (int32_t)f->tempo - 400; return place <= 0 ? 0 : place >= 2000 ? VALUE_TOP : place * VALUE_TOP / 2000; }
@@ -206,8 +220,9 @@ static int32_t far_value(const far_t *f, uint32_t hold, uint32_t control)
 static void far_turned(far_t *f, uint32_t hold, uint32_t control, int32_t value, uint32_t now_ms)
 {
     uint32_t page = far_page_of(hold), picked = f->picked;
-    if (control >= CONTROL_COUNT) return;
     value = value < 0 ? 0 : value > VALUE_TOP ? VALUE_TOP : value;
+    if (control & FAR_OF_STATION) { f->synth[control & 7u] = (int16_t)value; f->synth_ms[control & 7u] = now_ms ? now_ms : 1u; f->revision++; return; }
+    if (control >= CONTROL_COUNT) return;
     f->revision++;
     if (page == PAGE_LOOPS && control >= F1 && picked < 16u) { f->volume[picked / 4u * 4u + control - F1] = (uint8_t)((value * 127 + VALUE_TOP / 2) / VALUE_TOP); return; }
     if (!MAP[page][SIDE_MC420][control]) page = PAGE_FIXED;

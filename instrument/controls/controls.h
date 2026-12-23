@@ -15,7 +15,7 @@ typedef struct {
 
 typedef struct {
     const provider_t *provider[2];
-    uint32_t own_holds, held, used, modifiers;
+    uint32_t own_holds, far_holds, held, used, modifiers;
     uint32_t since[BUTTON_COUNT];
     int32_t place[CONTROL_FADERS], exact[CONTROL_FADERS];
     uint8_t order[BUTTON_COUNT], depth, side, exact_hold[CONTROL_FADERS], exact_side[CONTROL_FADERS];
@@ -29,7 +29,8 @@ static void controls_start(controls_t *c, const provider_t *own, const provider_
 
 static uint32_t controls_side_of(const controls_t *c, uint32_t hold)
 {
-    return hold != NO_HOLD && c->own_holds >> hold & 1u ? 0u : c->side;
+    if (hold == NO_HOLD) return c->side;
+    return c->far_holds >> hold & 1u ? 1u : c->own_holds >> hold & 1u ? 0u : c->side;
 }
 
 static uint32_t controls_hold(const controls_t *c) { return c->depth ? c->order[c->depth - 1u] : NO_HOLD; }
@@ -60,13 +61,26 @@ static void controls_button(controls_t *c, uint32_t button, int down, uint32_t n
 static void controls_side(controls_t *c, uint32_t side)
 {
     if (side == c->side) return;
-    for (uint32_t i = 0; i < c->depth; i++) if (!(c->own_holds >> c->order[i] & 1u)) {
+    for (uint32_t i = 0; i < c->depth; i++) if (!((c->own_holds | c->far_holds) >> c->order[i] & 1u)) {
         const provider_t *from = c->provider[c->side], *to = c->provider[side];
         from->hold(from->self, c->order[i], 0);
         to->hold(to->self, c->order[i], 1);
     }
     c->used |= c->held;
     c->side = (uint8_t)side;
+}
+
+static void controls_far(controls_t *c, uint32_t holds)
+{
+    uint32_t were = c->far_holds, own = c->own_holds;
+    for (uint32_t i = 0; i < c->depth; i++) {
+        uint32_t button = c->order[i], from = were >> button & 1u ? 1u : own >> button & 1u ? 0u : c->side, to = holds >> button & 1u ? 1u : own >> button & 1u ? 0u : c->side;
+        if (from == to) continue;
+        c->provider[from]->hold(c->provider[from]->self, button, 0);
+        c->provider[to]->hold(c->provider[to]->self, button, 1);
+        c->used |= 1u << button;
+    }
+    c->far_holds = holds;
 }
 
 static void controls_touch(controls_t *c, uint32_t hold) { if (hold != NO_HOLD) c->used |= 1u << hold; }
@@ -81,12 +95,12 @@ static void controls_knob(controls_t *c, uint32_t knob, int32_t turn)
     p->set(p->self, hold, knob, value < 0 ? 0 : value > VALUE_TOP ? VALUE_TOP : value);
 }
 
-static void controls_fader(controls_t *c, uint32_t fader, int32_t place)
+static void controls_fader_to(controls_t *c, uint32_t fader, int32_t place, uint32_t side)
 {
     int32_t from = c->place[fader];
     c->place[fader] = place;
     if (from < 0 || place == from) return;
-    uint32_t hold = controls_hold(c), side = controls_side_of(c, hold);
+    uint32_t hold = controls_hold(c);
     const provider_t *p = c->provider[side];
     int32_t value = p->get(p->self, hold, CONTROL_KNOBS + fader);
     if (c->exact_side[fader] != side || c->exact_hold[fader] != hold || c->exact[fader] >> VALUE_BITS != value)
@@ -97,3 +111,5 @@ static void controls_fader(controls_t *c, uint32_t fader, int32_t place)
     controls_touch(c, hold);
     p->set(p->self, hold, CONTROL_KNOBS + fader, c->exact[fader] >> VALUE_BITS);
 }
+
+static void controls_fader(controls_t *c, uint32_t fader, int32_t place) { controls_fader_to(c, fader, place, controls_side_of(c, controls_hold(c))); }

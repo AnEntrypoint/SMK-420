@@ -24,11 +24,31 @@ static colour_t colour_of_state(uint32_t state, uint32_t loud)
 }
 static int light_turn(const instrument_t *i) { return (int)((instrument_tick(i) - i->loops.top) / TICKS_A_BEAT & 1u); }
 
+static colour_t light_far(const instrument_t *i, const screen_view_t *v, uint32_t pad)
+{
+    const scr_loop_t *l = &v->loop[pad];
+    const far_t *f = &i->far;
+    uint32_t hold = controls_hold(&i->controls), told = f->state[pad], holds = f->holds[pad];
+    if (hold == BACK) return f->undo && f->undo_loop == pad ? told == FAR_IS_EMPTY ? colour_to(RED, 10) : colour_of_state(l->state, SCR_STEPS) : NO_COLOUR;
+    if (told == FAR_RECORDS || told == FAR_FINISHING) return light_turn(i) ? RED : told == FAR_RECORDS ? NO_COLOUR : GREEN;
+    if (told == FAR_IS_EMPTY) return pad == v->next_free && v->take == SCR_NOBODY ? colour_to(RED, 10) : NO_COLOUR;
+    if (hold == FADER_BANK && holds) {
+        colour_t c = holds & FAR_HOLDS_KEYS ? SOUND_COLOUR[SOUND_BASS] : holds & FAR_HOLDS_INPUT ? SOUND_COLOUR[SOUND_LEAD] : SOUND_COLOUR[SOUND_DRUMS];
+        return (i->picked_far && pad != f->picked) || told == FAR_MUTED ? colour_to(c, 16) : c;
+    }
+    colour_t c = colour_of_state(l->state, f->groups[pad] ? l->loud : SCR_STEPS);
+    return v->erases == pad ? colour_at(c, 256u - v->progress * 256u / 100u) : c;
+}
+
 static colour_t light_pad(const instrument_t *i, const screen_view_t *v, uint32_t pad)
 {
     const loop_t *p = &i->loops.loop[pad];
     const scr_loop_t *l = &v->loop[pad];
     uint32_t hold = controls_hold(&i->controls);
+    if (hold != SEQ && i->loops.take == NO_PAD) {
+        if (i->dead) return NO_COLOUR;
+        if (mc_there(i)) return light_far(i, v, pad);
+    }
     if (hold == BACK) {
         for (uint32_t n = i->loops.backs < BACK_COUNT ? i->loops.backs : BACK_COUNT; n--;) if (i->loops.back[n].pad == pad) {
             uint32_t state = i->loops.back[n].loop.state;
@@ -71,6 +91,36 @@ static int inside_open(const instrument_t *i)
     return 0;
 }
 
+static int far_open(const far_t *f, uint32_t hold)
+{
+    uint32_t page = far_page_of(hold);
+    for (uint32_t c = 0; c < CONTROL_KNOBS; c++) {
+        uint32_t job = job_at(page, SIDE_MC420, c);
+        int32_t away = f->value[page][c] - job_base(job);
+        if (job != J_RATE && job != J_MOD_RATE && (away > VALUE_TOP / 64 || away < -VALUE_TOP / 64)) return 1;
+    }
+    return 0;
+}
+
+static void lights_far(const instrument_t *i, uint8_t lit[BUTTON_COUNT])
+{
+    const far_t *f = &i->far;
+    uint32_t records = 0, free = 0, sounds = 0, own = (uint32_t)loops_playing(&i->loops);
+    for (uint32_t n = 0; n < LOOP_COUNT; n++) {
+        records |= f->state[n] == FAR_RECORDS || f->state[n] == FAR_FINISHING;
+        free |= f->state[n] == FAR_IS_EMPTY;
+        sounds |= f->state[n] == FAR_PLAYS || f->state[n] == FAR_FINISHING;
+    }
+    if (!i->drops) lit[KNOB_BANK] = far_open(f, KNOB_BANK) ? BRIGHT : DARK;
+    if (i->loops.take == NO_PAD) { lit[REC] = records ? BRIGHT : free ? FAINT : DARK; lit[BACK] = records ? BRIGHT : f->undo ? FAINT : DARK; }
+    if (sounds) lit[PLAY] = BRIGHT;
+    if (own && !i->loops.waits) lit[SEQ] = FAINT;
+    if (!mc_side(i)) return;
+    lit[PATCH] = DARK;
+    lit[PARA] = f->station ? BRIGHT : DARK;
+    lit[FX] = far_open(f, FX) ? BRIGHT : DARK;
+}
+
 static void lights_buttons(const instrument_t *i, const screen_view_t *v, uint8_t lit[BUTTON_COUNT])
 {
     uint32_t tick = instrument_tick(i) - i->loops.top, beat = tick % TICKS_A_BEAT, sound = i->now.sound, half = beat < TICKS_A_BEAT / 2u, sounds = 0, free = 0, octave = (uint32_t)(i->route.octave < 0 ? -i->route.octave : i->route.octave);
@@ -85,7 +135,7 @@ static void lights_buttons(const instrument_t *i, const screen_view_t *v, uint8_
     lit[CHORD] = i->now.chords >> sound & 1u ? BRIGHT : i->now.chords ? FAINT : DARK;
     lit[NOTE_REPEAT] = i->now.repeats ? i->repeat.latched && !i->repeat.down && !half ? DARK : BRIGHT : DARK;
     lit[SCALE] = i->now.scales ? BRIGHT : DARK;
-    if (i->tempo_set || loops_playing(&i->loops)) lit[GLOBE] = beat < TICKS_A_STEP / 2u ? tick % BAR_TICKS < TICKS_A_STEP / 2u ? BRIGHT : FAINT : DARK;
+    if (i->tempo_set || i->beat.follows || loops_playing(&i->loops)) lit[GLOBE] = beat < TICKS_A_STEP / 2u ? tick % BAR_TICKS < TICKS_A_STEP / 2u ? BRIGHT : FAINT : DARK;
     lit[BT] = i->controls.side ? BRIGHT : v->link == SCR_LINK_THERE ? FAINT : DARK;
     for (uint32_t p = 0; p < LOOP_COUNT; p++) if (sounds >> p & 1u && v->loop[p].sign == "BLSP"[sound]) lit[PATCH] = FAINT;
     lit[PARA] = i->station ? BRIGHT : inside_open(i) ? FAINT : DARK;
@@ -93,6 +143,7 @@ static void lights_buttons(const instrument_t *i, const screen_view_t *v, uint8_
     lit[SEQ] = i->loops.waits ? half ? BRIGHT : DARK : !sounds && i->out_mask ? BRIGHT : DARK;
     lit[PLAY] = i->loops.stopped ? FAINT : loops_playing(&i->loops) ? i->out.starts && !half ? DARK : BRIGHT : DARK;
     lit[REC] = i->loops.take != NO_PAD ? BRIGHT : free ? FAINT : DARK;
+    if (mc_there(i)) lights_far(i, lit);
     for (uint32_t b = 0; b < BUTTON_COUNT; b++) if (i->controls.held >> b & 1u) lit[b] = BRIGHT;
     if (i->store.both_ms && i->store.state == STORE_CLOSED) lit[OCTAVE_DOWN] = lit[OCTAVE_UP] = (i->ms - i->store.both_ms) / 125u & 1u ? DARK : BRIGHT;
 }

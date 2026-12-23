@@ -202,7 +202,7 @@ static void scr_player_notice(screen_live_t *s, const instrument_t *i, screen_vi
     static const struct { char text[12]; uint8_t with; } SAID[] = {
         [SAYS_NOTHING] = {"", 0}, [SAYS_FULL] = {"FULL", 0}, [SAYS_ALONE] = {"ALONE", 0}, [SAYS_CLEAN] = {"CLEAN", 0}, [SAYS_DROP] = {"DROP", 0}, [SAYS_STOP] = {"STOP", 0},
         [SAYS_PLAY] = {"PLAY", 0}, [SAYS_BACK] = {"BACK", 1}, [SAYS_THROWN] = {"THROWN", 1}, [SAYS_STORED] = {"KEPT", 2}, [SAYS_CALLED] = {"CALLED", 2},
-        [SAYS_EMPTIED] = {"EMPTIED", 2}, [SAYS_KEPT] = {"KEPT", 1}, [SAYS_NOT_THERE] = {"NOTHING", 0}, [SAYS_CLEARED] = {"ALL CLEAR", 0}, [SAYS_DROPPED] = {"DROPPED", 0}, [SAYS_LOADED] = {"LOADED", 3}, [SAYS_ARP_LATCHED] = {"ARP", 4}, [SAYS_REPEAT_LATCHED] = {"REPEAT", 4}, [SAYS_SCALE] = {"SCALE", 5},
+        [SAYS_EMPTIED] = {"EMPTIED", 2}, [SAYS_KEPT] = {"KEPT", 1}, [SAYS_NOT_THERE] = {"NOTHING", 0}, [SAYS_CLEARED] = {"ALL CLEAR", 0}, [SAYS_DROPPED] = {"DROPPED", 0}, [SAYS_LOADED] = {"LOADED", 3}, [SAYS_ARP_LATCHED] = {"ARP", 4}, [SAYS_REPEAT_LATCHED] = {"REPEAT", 4}, [SAYS_SCALE] = {"SCALE", 5}, [SAYS_PADS] = {"PADS", 6},
     };
     uint32_t says = i->notice, with = i->notice_with;
     v->notice = v->notice_small = v->notice_value = 0;
@@ -214,7 +214,7 @@ static void scr_player_notice(screen_live_t *s, const instrument_t *i, screen_vi
     v->notice = SAID[says].text;
     if (!SAID[says].with) return;
     s->what[0] = 0;
-    scr_say(s->what, sizeof s->what, SAID[says].with == 4 ? "LATCHED" : SAID[says].with == 3 || SAID[says].with == 5 ? "" : SAID[says].with == 2 ? "A" : with < LOOP_COUNT ? "LOOP " : "SOUNDS");
+    scr_say(s->what, sizeof s->what, SAID[says].with == 4 ? "LATCHED" : SAID[says].with == 3 || SAID[says].with == 5 ? "" : SAID[says].with == 6 ? (with ? "MC-420" : "SMK-420") : SAID[says].with == 2 ? "A" : with < LOOP_COUNT ? "LOOP " : "SOUNDS");
     if (SAID[says].with == 5) { scr_say(s->what, sizeof s->what, SCR_PAGE[PAGE_SCALE].low[i->now.root % 12u]); scr_say(s->what, sizeof s->what, " "); scr_say(s->what, sizeof s->what, SCR_SCALE_NAME[job_place(J_SCALE_KIND, i->now.value[0][J_SCALE_KIND])]); }
     else if (SAID[says].with == 3) (void)scr_place_said(s->what, sizeof s->what, i, with);
     else if (SAID[says].with == 2 || (SAID[says].with == 1 && with < LOOP_COUNT)) scr_say_number(s->what, sizeof s->what, (int32_t)with + 1);
@@ -267,7 +267,7 @@ static void screen_player(screen_live_t *s, const instrument_t *i, uint32_t now_
     if (v->page == PAGE_FIXED) hold = NO_HOLD;
     scr_player_values(s, i, hold, v);
     v->station = i->station;
-    v->picks = i->picked_drum < LOW_KEYS ? is_kick(i->picked_drum) ? SCR_PICKS_KICK : SCR_PICKS_DRUM : i->picked_loop < LOOP_COUNT ? SCR_PICKS_LOOP : SCR_PICKS_NOTHING;
+    v->picks = i->picked_drum < LOW_KEYS ? is_kick(i->picked_drum) ? SCR_PICKS_KICK : SCR_PICKS_DRUM : i->picked_loop < LOOP_COUNT || i->picked_far ? SCR_PICKS_LOOP : SCR_PICKS_NOTHING;
     v->tempo = (uint16_t)((i->beat.follows ? i->beat.far_bpm : i->beat.bpm) / 100u);
     v->link = i->out.linked ? SCR_LINK_THERE : SCR_LINK_NONE;
     v->sound = set_sound(&i->now, sound)->name;

@@ -16,6 +16,8 @@ static int16_t rig_room[SND_REVERB_WORDS] __attribute__((section(".pool"), align
 static float rig_left[SND_BLOCK], rig_right[SND_BLOCK], rig_master;
 static instrument_t instrument __attribute__((section(".pool"), aligned(4)));
 static wheel_t bend_wheel;
+static struct { uint8_t known, rests, down; } pedal;
+enum { PEDAL_LOW = 400, PEDAL_HIGH = 600 };
 static uint8_t rig_ready;
 static volatile uint8_t instrument_rests;
 static uint8_t resting;
@@ -74,6 +76,36 @@ static void ways_send(uint32_t ports, uint32_t packet)
     fm1_icfg_set(ie);
 }
 
+static void sysex_heard(uint32_t port, uint8_t byte) { if (port < LINK_PORTS) link_in_byte(&instrument.link_in[port], byte); }
+
+static void link_looks(void)
+{
+    link_t *l = &instrument.link;
+    uint32_t up = usb_midi_out_ready() ? 1u : 0u;
+    l->room[0] = cable_room(0);
+    for (uint32_t n = 0; n < BLE_LINKS; n++) {
+        void *self = (void *)(uintptr_t)n;
+        if (radio_ready(self)) up |= 2u << n;
+        l->room[1u + n] = radio_room(self);
+    }
+    l->up = (uint8_t)up;
+}
+
+static void link_pays(void)
+{
+    link_t *l = &instrument.link;
+    uint32_t ie = fm1_icfg();
+    fm1_irq_off();
+    for (; l->r != l->w; l->r++) {
+        uint32_t packet = l->packet[l->r % LINK_QUEUE], port = l->to[l->r % LINK_QUEUE], needs = (packet >> 8 & 255u) == 0xF0u ? 4u : 1u;
+        const way_out_t *o = &WAY_OUT[port ? WAY_RADIO + port - 1u : WAY_USB];
+        if (port > BLE_LINKS || !o->ready(o->self)) continue;
+        if (o->room(o->self) < needs) break;
+        o->put(o->self, packet);
+    }
+    fm1_icfg_set(ie);
+}
+
 static void ways_pay(void)
 {
     uint32_t ie = fm1_icfg();
@@ -101,6 +133,14 @@ static void instrument_start(void)
     wheel_start(&bend_wheel, 512, 100, 924);
     smk_pad_key = SMK_PK_NONE;
     rig_ready = 1;
+}
+
+static void pedal_turn(uint32_t raw)
+{
+    if (!pedal.known) { pedal.known = 1; pedal.rests = raw >= (PEDAL_LOW + PEDAL_HIGH) / 2; pedal.down = pedal.rests; }
+    if (raw > PEDAL_HIGH) pedal.down = 1;
+    if (raw < PEDAL_LOW) pedal.down = 0;
+    instrument_pedal(&instrument, pedal.down != pedal.rests);
 }
 
 static int instrument_plays(void) { return loops_playing(&instrument.loops) || instrument.loops.take != NO_PAD; }
@@ -132,6 +172,7 @@ static void instrument_events(void)
 {
     static uint64_t keys_were;
     links_lost();
+    link_looks();
     for (uint32_t left = 64; left && mi_r != mi_w; left--) {
         uint32_t packet = midi_in_q[mi_r % MQ], status = packet >> 8 & 255u, note = packet >> 16 & 127u, value = packet >> 24 & 127u, from = midi_in_source[mi_r % MQ], at = mi_r;
         RING_PUBLISH();
@@ -180,6 +221,7 @@ static void instrument_events(void)
     if (fm1_in.adc_ok > 64u) {
         for (uint32_t f = 0; f < CONTROL_FADERS; f++) instrument_fader(&instrument, f, fm1_in.fad_raw[f]);
         instrument_bend(&instrument, wheel_bend(&bend_wheel, fm1_in.wheel[0], fm1_ms));
+        pedal_turn(fm1_in.pedal);
         instrument_wheel(&instrument, (int32_t)(fm1_in.wheel[1] > 1023u ? 1023u : fm1_in.wheel[1]) * VALUE_TOP / 1023);
     }
 }
@@ -243,6 +285,7 @@ static void instrument_block(int32_t *out, uint32_t n)
     instrument_events();
     instrument_run(&instrument, fm1_ms, n);
     ways_pay();
+    link_pays();
     cost_add(COST_HANDS, whole);
     jobs_share();
     int far = audio_worker_submit(instrument_far, 0);
@@ -251,7 +294,7 @@ static void instrument_block(int32_t *out, uint32_t n)
     int whole_rig = !far || audio_worker_join();
     if (!far) jobs_run(far_jobs);
     cost_add(COST_WAIT, since);
-    if (!whole_rig) { far_lost(out, n); return; }
+    if (!whole_rig) { far_lost(out, n); cost_add(COST_WHOLE, whole); return; }
     since = fm1_ticks();
     snd_rig_mix_apart(&rig, rig_left, rig_right, n);
     cost_add(COST_MIX, since);

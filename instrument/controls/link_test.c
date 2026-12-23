@@ -1,0 +1,552 @@
+#include "lights.h"
+#include "../screen/player.h"
+#include "../screen/far.h"
+#include <stdio.h>
+#include <stdlib.h>
+
+static instrument_t in;
+static snd_rig_t rig;
+static uint8_t tape[66400];
+static int16_t room[SND_REVERB_WORDS];
+static uint32_t ms_whole, frames, checks, bad, talks, frames_told, jack_pulses, jack_starts, jack_start_tick, side_bytes, port_now, holds_back;
+static float left[SND_BLOCK], right[SND_BLOCK], loudest;
+static screen_live_t live;
+static screen_far_t shown;
+static screen_view_t view;
+enum { HEARD_MOST = 4096 };
+static struct { uint8_t type, channel, one, two; uint32_t ms; } heard[HEARD_MOST];
+static uint32_t heards, hellos, last_session, last_state, refreshes, places, tempos, modes;
+static uint8_t held_notes[17][128];
+#define EXPECT(what, that) do { checks++; if (!(that)) { bad++; printf("FAIL line %d: %s\n", __LINE__, what); } } while (0)
+
+static void sent(void *self, uint32_t ports, uint32_t tick, uint8_t byte)
+{
+    (void)self;
+    if (ports & (in.out.far_port) && in.out.linked) side_bytes++;
+    if (ports & PORT_JACK && byte == 0xF8) jack_pulses++;
+    if (ports & PORT_JACK && byte == 0xFA) { jack_starts++; jack_start_tick = tick; }
+}
+
+static void tells(uint32_t type, const uint8_t *body, uint32_t count)
+{
+    static const uint8_t HEAD[5] = {0xF0, 0x7D, 0x4D, 0x34, 0x01};
+    for (uint32_t n = 0; n < 5; n++) link_in_byte(&in.link_in[port_now], HEAD[n]);
+    link_in_byte(&in.link_in[port_now], type);
+    for (uint32_t n = 0; n < count; n++) link_in_byte(&in.link_in[port_now], body[n]);
+    link_in_byte(&in.link_in[port_now], 0xF7);
+    if (type != FAR_ANNOUNCE) frames_told = (frames_told + 1u) & 127u;
+}
+static void told(uint32_t type, const char *hex)
+{
+    uint8_t body[32];
+    uint32_t count = 0;
+    for (char *end; *hex && count < 32u; hex = end) { body[count] = (uint8_t)strtoul(hex, &end, 16); if (end == hex) break; count++; }
+    tells(type, body, count);
+}
+static void announces(void) { tells(FAR_ANNOUNCE, (const uint8_t[]){0, 21, 1, (uint8_t)frames_told, 0}, 5); }
+static uint8_t states[FAR_LOOPS];
+static void state(uint32_t loop, uint32_t is)
+{
+    uint8_t b[10] = {0};
+    states[loop] = (uint8_t)is;
+    for (uint32_t n = 0; n < FAR_LOOPS; n++) b[n / 2u] |= (uint8_t)(states[n] << (n & 1u) * 3u);
+    tells(FAR_STATES, b, 10);
+}
+
+static void takes(void)
+{
+    static uint8_t frame[16];
+    static uint32_t count;
+    link_t *l = &in.link;
+    l->up = (uint8_t)(talks & 2u ? 1u << port_now : 0u);
+    for (uint32_t p = 0; p < LINK_PORTS; p++) l->room[p] = holds_back ? 0u : 64u;
+    if (holds_back) return;
+    for (; l->r != l->w; l->r++) {
+        uint32_t packet = l->packet[l->r % LINK_QUEUE], kind = packet & 15u, port = l->to[l->r % LINK_QUEUE], status = packet >> 8 & 255u;
+        EXPECT("only to the port that is there", port == port_now);
+        if (kind >= 4u && kind <= 7u) {
+            for (uint32_t n = 0; n < (kind == 6u ? 2u : 3u); n++) { if (count < 16u) frame[count] = (uint8_t)(packet >> (8u + 8u * n)); count++; }
+            if (kind == 4u) continue;
+            EXPECT("eleven bytes a frame", count == 11u && frame[0] == 0xF0 && frame[1] == 0x7D && frame[2] == 0x4D && frame[3] == 0x34 && frame[4] == 1 && frame[10] == 0xF7);
+            for (uint32_t n = 1; n < 10; n++) EXPECT("seven bits", frame[n] < 128u);
+            if (frame[5] == LINK_HELLO) { hellos++; last_session = frame[7] | (uint32_t)frame[8] << 7; last_state = frame[9]; EXPECT("the model", frame[6] == 3); if (talks & 1u) announces(); }
+            if (frame[5] == LINK_MODE) { modes++; last_state = frame[6]; }
+            refreshes += frame[5] == LINK_REFRESH;
+            places += frame[5] == LINK_PLACES;
+            tempos += frame[5] == LINK_TEMPO;
+            count = 0;
+            continue;
+        }
+        EXPECT("nothing inside a frame", count == 0);
+        EXPECT("a whole message", kind == status >> 4 && status >= 0x80u && status < 0xF0u);
+        uint32_t channel = (status & 15u) + 1u, one = packet >> 16 & 127u, two = packet >> 24 & 127u;
+        if (kind == 9u) held_notes[channel][one]++;
+        if (kind == 8u) held_notes[channel][one] = 0;
+        heard[heards++ % HEARD_MOST] = (__typeof__(heard[0])){(uint8_t)kind, (uint8_t)channel, (uint8_t)one, (uint8_t)two, ms_whole};
+    }
+}
+
+static void turn(void)
+{
+    takes();
+    instrument_run(&in, ms_whole, SND_BLOCK);
+    snd_rig_block(&rig, left, right, SND_BLOCK);
+    for (uint32_t i = 0; i < SND_BLOCK; i++) if (snd_abs(left[i]) > loudest) loudest = snd_abs(left[i]);
+    frames += SND_BLOCK;
+    ms_whole = (uint32_t)((uint64_t)frames * 17u / 750u);
+}
+static void wait(uint32_t ms) { for (uint32_t until = ms_whole + ms; ms_whole < until;) turn(); }
+static void clear(void) { wait(30); heards = 0; loudest = 0.0f; }
+static uint32_t count_of(uint32_t type, uint32_t channel, uint32_t one)
+{
+    uint32_t found = 0;
+    for (uint32_t n = 0; n < heards && n < HEARD_MOST; n++) found += heard[n].type == type && heard[n].channel == channel && (one == 255u || heard[n].one == one);
+    return found;
+}
+static uint32_t on_channel(uint32_t channel) { return count_of(9, channel, 255) + count_of(8, channel, 255) + count_of(11, channel, 255) + count_of(14, channel, 255); }
+static int32_t steps_of(uint32_t channel, uint32_t cc)
+{
+    int32_t steps = 0;
+    for (uint32_t n = 0; n < heards && n < HEARD_MOST; n++) if (heard[n].type == 11u && heard[n].channel == channel && heard[n].one == cc) steps += (int32_t)heard[n].two - 64;
+    return steps;
+}
+static uint32_t still_down(void) { uint32_t n = 0; for (uint32_t c = 0; c < 17u; c++) for (uint32_t k = 0; k < 128u; k++) n += held_notes[c][k] != 0; return n; }
+
+static void fresh(int there)
+{
+    memset(&rig, 0, sizeof rig);
+    snd_rig_start(&rig, tape, sizeof tape, room);
+    instrument_begin(&in, &rig, sent, 0);
+    memset(states, 0, sizeof states);
+    memset(held_notes, 0, sizeof held_notes);
+    ms_whole = frames = heards = hellos = frames_told = refreshes = places = tempos = modes = jack_pulses = jack_starts = side_bytes = holds_back = 0;
+    talks = there ? 3 : 0;
+    wait(50);
+    if (!there) return;
+    told(FAR_TIME, "01 30 09 10 00 00 00");
+    state(0, FAR_IS_EMPTY);
+    wait(DEAD_MS + 100);
+    clear();
+}
+static void press(uint32_t button) { instrument_button(&in, button, 1); wait(40); }
+static void let(uint32_t button) { instrument_button(&in, button, 0); wait(10); }
+static void tap(uint32_t button) { press(button); let(button); wait(20); }
+static void key(uint32_t k, uint32_t held) { instrument_key(&in, k, 100); wait(held); instrument_key(&in, k, 0); wait(5); }
+static void tap_pad(uint32_t pad) { instrument_pad(&in, pad, 100); wait(30); instrument_pad(&in, pad, 0); wait(5); }
+static void turn_knob(uint32_t knob, int32_t by) { for (uint32_t n = 0; n < 16; n++) { instrument_turn(&in, knob, by / 16); wait(8); } wait(20); }
+static void click(uint32_t knob, int32_t way) { for (uint32_t n = 0; n < 4u; n++) { instrument_turn(&in, knob, way * TURN_SLOW); wait(12); } wait(20); }
+static void looks(void) { screen_player(&live, &in, in.ms, &view); screen_far(&shown, &in.far, view.held ? controls_hold(&in.controls) : NO_HOLD, in.ms, &view); }
+
+static void session(void)
+{
+    fresh(0);
+    EXPECT("no word without a link", !hellos && !in.link.w);
+    tap(BT);
+    EXPECT("alone is said and nothing changes", in.notice == SAYS_ALONE && !in.controls.side && !in.route.far);
+    talks = 2;
+    wait(12);
+    EXPECT("HELLO at once on a new link", hellos == 1u && last_session == 0u && last_state == MC_WANTS_BEAT);
+    wait(3000);
+    EXPECT("HELLO each second", hellos >= 3u && hellos <= 5u);
+    EXPECT("no session yet", !mc_there(&in) && last_session == 0u && !in.out.linked);
+    talks = 3;
+    wait(2100);
+    EXPECT("the session is named", mc_there(&in) && last_session == 149u && in.out.linked && tempos && places);
+    side_bytes = jack_pulses = 0;
+    wait(2000);
+    EXPECT("the clock goes to the jack and not back to the MC-420", jack_pulses > 90u && jack_pulses < 100u && !side_bytes);
+    told(FAR_TIME, "11 30 09 10 00 00 00");
+    wait(50);
+    jack_pulses = 0;
+    wait(2000);
+    EXPECT("silent on the jack while the MC-420 clocks the KO", !jack_pulses);
+    frames_told = (frames_told + 3u) & 127u;
+    refreshes = 0;
+    wait(2100);
+    EXPECT("missing frames are asked for", refreshes >= 1u);
+    tap(BT);
+    EXPECT("BT: its side, told at once", in.controls.side && in.route.far && modes == 1u && last_state == (MC_WANTS_BEAT | 1u));
+    told(FAR_BYE, "");
+    wait(20);
+    EXPECT("BYE ends it and the side is ours", !mc_there(&in) && !in.controls.side && !in.route.far && !in.out.linked);
+    wait(1500);
+    EXPECT("back with the next HELLO", mc_there(&in) && !in.controls.side);
+    talks = 2;
+    wait(2000);
+    tap(BT);
+    wait(1200);
+    EXPECT("three seconds of silence end it", !mc_there(&in) && !in.controls.side);
+    talks = 3;
+    wait(1500);
+    press(BT);
+    EXPECT("held: a visit", in.controls.side);
+    wait(400);
+    let(BT);
+    EXPECT("and back", !in.controls.side && mc_there(&in));
+    talks = 0;
+    wait(20);
+    EXPECT("a lost link ends it at once", !mc_there(&in) && !in.out.linked);
+    port_now = 2;
+    fresh(1);
+    EXPECT("by radio too", mc_there(&in) && in.out.far_port == PORT_RADIO);
+    port_now = 0;
+}
+
+static void whose_side(void)
+{
+    fresh(1);
+    tap_pad(0);
+    EXPECT("a pad is its loop", count_of(9, 10, 36) == 1u && count_of(8, 10, 36) == 1u && in.loops.loop[0].state == LOOP_EMPTY);
+    clear();
+    tap(REC);
+    EXPECT("REC", count_of(9, 16, 95) == 1u && in.loops.take == NO_PAD);
+    state(0, FAR_PLAYS);
+    clear();
+    tap(PLAY);
+    EXPECT("PLAY", count_of(9, 16, 81) == 1u);
+    clear();
+    tap(BACK);
+    EXPECT("undo", count_of(9, 16, 94) == 1u && count_of(8, 16, 94) == 1u);
+    clear();
+    key(20, 200);
+    EXPECT("dark: the keys are ours", !on_channel(13) && loudest > 0.001f);
+    turn_knob(K4, 800);
+    EXPECT("and the knobs", !on_channel(16) && !on_channel(15) && in.now.value[SOUND_BASS][J_FILTER] != 8192);
+    press(KNOB_BANK);
+    wait(400);
+    turn_knob(K4, 1600);
+    let(KNOB_BANK);
+    EXPECT("big moves are its own", count_of(9, 16, 109) == 1u && count_of(8, 16, 109) == 1u && steps_of(16, 23) == 100 && in.now.value[0][J_ALL_FILTER] == 8192);
+    clear();
+    instrument_fader(&in, 1, 300);
+    wait(100);
+    instrument_fader(&in, 1, 700);
+    wait(100);
+    EXPECT("LOOPS is its fader", count_of(11, 16, 103) && count_of(11, 16, 71) && in.now.value[0][J_LOOPS] == 12288);
+    tap(BT);
+    clear();
+    key(0, 40);
+    key(11, 40);
+    EXPECT("its drums", count_of(9, 10, 52) == 1u && count_of(9, 10, 63) == 1u && count_of(8, 10, 63));
+    loudest = 0.0f;
+    wait(1500);
+    loudest = 0.0f;
+    key(20, 100);
+    wait(50);
+    EXPECT("its keys, and nothing of ours", count_of(9, 13, 44) == 1u && count_of(8, 13, 44) == 1u && loudest < 0.001f);
+    clear();
+    for (uint32_t k = K1; k <= K8; k++) { turn_knob(k, 1600); turn_knob(k, -1600); }
+    for (uint32_t k = K1; k <= K8; k++) EXPECT("the eight of DUB", count_of(11, 16, 20u + k) && steps_of(16, 20u + k) == 0);
+    clear();
+    tap(PARA);
+    static const uint8_t STATION[8] = {31, 32, 33, 12, 13, 15, 30, 29};
+    for (uint32_t k = K1; k <= K8; k++) turn_knob(k, 1600);
+    for (uint32_t k = K1; k <= K8; k++) EXPECT("the synth's eight after PARA", steps_of(15, STATION[k]) == 100);
+    EXPECT("and only those", !on_channel(16));
+    press(PARA);
+    wait(400);
+    clear();
+    for (uint32_t k = K1; k <= K8; k++) turn_knob(k, 1600);
+    for (uint32_t f = 0; f < 4u; f++) { instrument_fader(&in, f, 400); wait(60); instrument_fader(&in, f, 800); wait(60); }
+    for (uint32_t k = 0; k < 12u; k++) EXPECT("inside the synth", steps_of(15, k) > 0);
+    let(PARA);
+    told(FAR_NOT_THERE, "00 00 00 00 01");
+    press(PARA);
+    wait(400);
+    clear();
+    turn_knob(K1, 1600);
+    looks();
+    EXPECT("a parameter that is not there sends nothing and shows it", !on_channel(15) && view.missing & 1u);
+    let(PARA);
+    clear();
+    tap(PATCH);
+    EXPECT("next sound", count_of(9, 15, 1) == 1u);
+    press(BACK);
+    tap(PATCH);
+    let(BACK);
+    EXPECT("as it came", count_of(9, 15, 2) == 1u && !still_down());
+    clear();
+    press(BACK);
+    turn_knob(K5, 160);
+    let(BACK);
+    EXPECT("undo held and a knob: undo first, let go after", heard[0].one == 94u && heard[0].type == 9u && steps_of(15, 13) && heard[heards - 1u].one == 94u && heard[heards - 1u].type == 8u);
+    clear();
+    instrument_bend(&in, 12000);
+    instrument_wheel(&in, 9000);
+    instrument_pedal(&in, 1);
+    wait(30);
+    instrument_pedal(&in, 0);
+    wait(30);
+    EXPECT("the wheels and the pedal", count_of(14, 13, 255) == 1u && count_of(11, 13, 1) == 1u && count_of(11, 13, 64) == 2u);
+    clear();
+    tap(BT);
+    EXPECT("leaving its side centres the bend", count_of(14, 13, 0) == 1u && heard[heards - 1u].type != 9u);
+}
+
+static void low_keys(void)
+{
+    static const uint8_t FXS[LOW_KEYS] = {40, 82, 41, 83, 42, 43, 84, 44, 85, 45, 86, 46}, GLOBES[LOW_KEYS] = {123, 125, 47, 124, 70, 71, 98, 64, 126, 113, 127, 91};
+    fresh(1);
+    press(GLOBE);
+    wait(400);
+    for (uint32_t k = 0; k < LOW_KEYS; k++) { clear(); key(k, 100); wait(30); EXPECT("GLOBE's low keys are its own, lit or not", count_of(9, 16, GLOBES[k]) == 1u && count_of(8, 16, GLOBES[k]) == 1u && on_channel(16) == 2u); }
+    let(GLOBE);
+    EXPECT("and never ours", !in.loops.any_beat && !in.now.gate_mode);
+    press(FX);
+    wait(400);
+    for (uint32_t k = 0; k < LOW_KEYS; k++) { clear(); key(k, 100); wait(30); EXPECT("dark: throws stay ours, drops go to both", count_of(9, 16, FXS[k]) == (k == LOW_C || k == LOW_D ? 0u : 1u)); }
+    let(FX);
+    tap(BT);
+    clear();
+    press(FX);
+    wait(400);
+    EXPECT("FX is held there", count_of(9, 16, 110) == 1u);
+    for (uint32_t k = 0; k < LOW_KEYS; k++) { clear(); key(k, 100); wait(30); EXPECT("lit: all twelve", count_of(9, 16, FXS[k]) == 1u && count_of(8, 16, FXS[k]) == 1u); }
+    clear();
+    turn_knob(K6, 1600);
+    let(FX);
+    EXPECT("DRIVE", steps_of(16, 25) == 100 && count_of(8, 16, 110) == 1u);
+    press(PATCH);
+    wait(400);
+    static const uint8_t A[12] = {0, 1, 8, 9, 16, 17, 24, 25, 32, 33, 66, 65};
+    for (uint32_t k = 0; k < LOW_KEYS; k++) { clear(); key(k, 100); wait(30); EXPECT("A1 to A10, DRUM REC, SAMPLE REC", count_of(9, 16, A[k]) == 1u && count_of(8, 16, A[k]) == 1u); }
+    let(PATCH);
+    EXPECT("nothing hangs", !still_down());
+}
+
+static uint32_t place_of(int32_t step, uint32_t places) { return (uint32_t)(step < 0 ? 0 : step * (int32_t)places / 1024) >= places ? places - 1u : (uint32_t)(step < 0 ? 0 : step * (int32_t)places / 1024); }
+static uint32_t roll_of(int32_t step) { return step < 31 ? 0u : 1u + place_of((step - 31) * 1024 / 993, 4); }
+
+static void one_click(void)
+{
+    static const struct { uint8_t hold, knob, channel, cc, places; int16_t from; } DIAL[] = {{PATCH, K4, 15, 34, 8, 64}, {KNOB_BANK, K3, 16, 22, 5, 512}, {FX, K3, 16, 22, 8, 320}, {KNOB_BANK, K2, 16, 21, 0, 0}};
+    fresh(1);
+    tap(BT);
+    for (uint32_t d = 0; d < 4u; d++) {
+        int32_t at = DIAL[d].from;
+        uint8_t dials[13] = {0}, type[2] = {34, (uint8_t)(at >> 3)};
+        for (uint32_t k = 0; k < 12; k++) dials[k + 1u] = (uint8_t)(at >> 3);
+        press(DIAL[d].hold);
+        if (DIAL[d].hold == KNOB_BANK) told(FAR_NAME, "20 42 49 47 20 4D 4F 56 45 53");
+        if (DIAL[d].hold == FX) told(FAR_NAME, "20 46 58");
+        tells(FAR_SYNTH, type, 2);
+        tells(FAR_VALUES, dials, 13);
+        wait(700);
+        for (int32_t n = 0; n < 24; n++) {
+            int32_t way = n / 3 & 1 ? -1 : 1;
+            uint32_t was = DIAL[d].places ? place_of(at, DIAL[d].places) : roll_of(at), last = DIAL[d].places ? DIAL[d].places - 1u : 4u;
+            clear();
+            click(DIAL[d].knob, way);
+            at += steps_of(DIAL[d].channel, DIAL[d].cc);
+            at = at < 0 ? 0 : at > 1024 ? 1024 : at;
+            uint32_t now = DIAL[d].places ? place_of(at, DIAL[d].places) : roll_of(at), wanted = way > 0 ? was < last ? was + 1u : was : was ? was - 1u : 0u;
+            if (now != wanted) printf("dial %u click %d: %u to %u instead of %u, %d steps\n", d, n, was, now, wanted, steps_of(DIAL[d].channel, DIAL[d].cc));
+            EXPECT("one click, one place", now == wanted);
+        }
+        let(DIAL[d].hold);
+    }
+    press(PATCH);
+    wait(400);
+    for (uint32_t k = 0; k < 3u; k++) for (int32_t way = -1; way <= 1; way += 2) {
+        clear();
+        click(k == 2u ? K8 : k, way);
+        EXPECT("families, sounds and kits by one", steps_of(15, 112u + k) == way && on_channel(15) == 1u);
+    }
+    let(PATCH);
+}
+
+static void comes_and_goes(void)
+{
+    fresh(0);
+    instrument_pad(&in, 3, 100);
+    wait(30);
+    instrument_pad(&in, 3, 0);
+    for (uint32_t n = 0; n < 4; n++) { key(0, 60); wait(440); }
+    talks = 3;
+    wait(60);
+    told(FAR_TIME, "01 30 09 10 00 00 00");
+    state(3, FAR_IS_EMPTY);
+    wait(30);
+    heards = 0;
+    tap_pad(5);
+    EXPECT("dead for two seconds", !on_channel(10) && in.loops.loop[5].state == LOOP_EMPTY);
+    tap_pad(3);
+    EXPECT("our open take ends on its own pad", in.loops.take == NO_PAD && in.loops.loop[3].state == LOOP_PLAYING && !on_channel(10));
+    wait(DEAD_MS);
+    tap_pad(3);
+    EXPECT("then the pad is its loop and ours plays on", count_of(9, 10, 39) == 1u && in.loops.loop[3].state == LOOP_PLAYING);
+    press(SEQ);
+    tap_pad(3);
+    let(SEQ);
+    EXPECT("SEQ held: ours", in.picked == 3u && count_of(9, 10, 39) == 1u);
+    if (in.loops.waits) wait(3000);
+    state(7, FAR_RECORDS);
+    tap(BT);
+    clear();
+    instrument_key(&in, 20, 100);
+    instrument_key(&in, 5, 100);
+    wait(50);
+    talks = 0;
+    wait(50);
+    instrument_key(&in, 20, 0);
+    instrument_key(&in, 5, 0);
+    talks = 3;
+    memset(states, 0, sizeof states);
+    memset(held_notes, 0, sizeof held_notes);
+    wait(50);
+    EXPECT("held keys leave nothing behind", !on_channel(17) && in.route.went[20].goes == 0);
+    talks = 0;
+    wait(DEAD_MS + 200);
+    tap_pad(7);
+    EXPECT("the pad of its open take waits ten seconds", in.loops.loop[7].state == LOOP_EMPTY && in.loops.take == NO_PAD);
+    wait(FAR_OPEN_MS);
+    tap_pad(7);
+    EXPECT("then it is ours", in.loops.take == 7u);
+    loudest = 0.0f;
+    key(20, 100);
+    EXPECT("and the keys sound here again", loudest > 0.001f);
+}
+
+static void ko_starts(void)
+{
+    fresh(1);
+    state(0, FAR_RECORDS);
+    wait(500);
+    EXPECT("recording starts nothing", !jack_starts);
+    told(FAR_PENDING, "01 00 40 00");
+    state(0, FAR_FINISHING);
+    uint32_t from = instrument_tick(&in);
+    wait(700);
+    EXPECT("its first loop starts the KO at its top, a beat on", jack_starts == 1u && jack_start_tick - from > 900u && jack_start_tick - from < 1020u);
+    state(0, FAR_PLAYS);
+    wait(500);
+    state(1, FAR_PLAYS);
+    wait(500);
+    EXPECT("once", jack_starts == 1u);
+    fresh(0);
+    talks = 3;
+    wait(60);
+    state(0, FAR_PLAYS);
+    wait(3000);
+    EXPECT("loops that already played when it came start nothing", !jack_starts);
+}
+
+static void follows(void)
+{
+    fresh(1);
+    uint32_t bpm = 133500;
+    float beat = 0.0f;
+    for (uint32_t n = 0; n < 60; n++) {
+        uint32_t place = (uint32_t)(beat * 1024.0f) % 131072u;
+        tells(FROM_FAR, (const uint8_t[]){bpm & 127u, bpm >> 7 & 127u, (uint8_t)(bpm >> 14), place & 127u, place >> 7 & 127u, (uint8_t)(place >> 14)}, 6);
+        uint32_t begun = frames;
+        wait(503);
+        beat += (float)(frames - begun) / 44117.647f * (float)bpm / 60000.0f;
+    }
+    uint32_t place = (uint32_t)(beat * 960.0f) % BAR_TICKS, ours = (instrument_tick(&in) - in.beat.bar) % BAR_TICKS, away = (place - ours + BAR_TICKS) % BAR_TICKS;
+    EXPECT("the beat is followed", in.beat.follows && in.beat.bpm == bpm && (away < 40u || away > BAR_TICKS - 40u));
+    talks = 0;
+    wait(50);
+    EXPECT("alone again, no jump in tempo", !in.beat.follows && in.beat.bpm == bpm);
+}
+
+static void lights(void)
+{
+    colour_t pad[PAD_COUNT];
+    uint8_t lit[BUTTON_COUNT];
+    fresh(1);
+    state(0, FAR_PLAYS);
+    state(1, FAR_MUTED);
+    wait(100);
+    looks();
+    lights_pads(&in, &view, pad);
+    lights_buttons(&in, &view, lit);
+    EXPECT("its loops on the pads and BT faint", pad[0].green > 15 && !pad[0].blue == !pad[0].blue && pad[1].red && pad[1].green && lit[BT] == FAINT && lit[PLAY] == BRIGHT && lit[REC] == FAINT);
+    tap(BT);
+    told(FAR_NAME, "22 53 54 41 52 54");
+    wait(50);
+    looks();
+    lights_buttons(&in, &view, lit);
+    EXPECT("BT bright, its sound on the screen", lit[BT] == BRIGHT && !strcmp(view.sound, "START") && view.side == SIDE_MC420);
+    talks = 0;
+    wait(50);
+    looks();
+    lights_pads(&in, &view, pad);
+    lights_buttons(&in, &view, lit);
+    EXPECT("dark while the pads do nothing", !pad[0].green && !pad[1].red && lit[BT] == DARK && view.notice && !strcmp(view.notice, "PADS"));
+}
+
+static void sustains(void)
+{
+    fresh(0);
+    in.now.sound = in.route.sound = SOUND_PAD;
+    instrument_pedal(&in, 1);
+    key(20, 100);
+    wait(2500);
+    loudest = 0.0f;
+    wait(200);
+    float held = loudest;
+    instrument_pedal(&in, 0);
+    wait(12000);
+    loudest = 0.0f;
+    wait(200);
+    EXPECT("the pedal holds and lets go", held > 0.002f && loudest < held / 4.0f);
+}
+
+static void crowded(void)
+{
+    fresh(1);
+    tap(BT);
+    clear();
+    holds_back = 1;
+    for (uint32_t n = 0; n < 60; n++) { key(12 + n % 25u, 5); turn_knob(K4, 160); }
+    EXPECT("a stuck radio loses, never grows", in.link.w - in.link.r <= LINK_QUEUE);
+    holds_back = 0;
+    wait(200);
+    EXPECT("and no note stays down", !still_down());
+}
+
+static void hostile(uint32_t seed)
+{
+    srand(seed);
+    fresh(1);
+    for (uint32_t n = 0; n < 60000 && bad < 20; n++) {
+        uint32_t what = (uint32_t)rand() % 24u;
+        if (what < 6) { uint8_t body[36]; uint32_t count = (uint32_t)rand() % 36u; for (uint32_t k = 0; k < count; k++) body[k] = (uint8_t)(rand() & (rand() % 50 ? 127 : 255)); tells((uint32_t)rand() % 40u, body, count); }
+        else if (what < 8) for (uint32_t k = 0; k < 20; k++) link_in_byte(&in.link_in[(uint32_t)rand() % LINK_PORTS], (uint32_t)rand() & 255u);
+        else if (what < 12) instrument_key(&in, (uint32_t)rand() % KEY_COUNT, rand() & 1 ? 100 : 0);
+        else if (what < 14) instrument_pad(&in, (uint32_t)rand() % PAD_COUNT, rand() & 1 ? 100 : 0);
+        else if (what < 18) { uint32_t b = (uint32_t)rand() % BUTTON_COUNT; instrument_button(&in, b, rand() & 1); }
+        else if (what < 20) instrument_turn(&in, (uint32_t)rand() % 8u, rand() % 2000 - 1000);
+        else if (what < 21) instrument_fader(&in, (uint32_t)rand() % 4u, (uint32_t)rand() % 1024u);
+        else if (what < 22) instrument_pedal(&in, rand() & 1);
+        else if (what < 23 && !(rand() % 40)) talks = talks ? 0 : 3;
+        turn();
+        looks();
+    }
+    EXPECT("a take stays a pad", in.loops.take == NO_PAD || in.loops.take < LOOP_COUNT);
+    for (uint32_t k = 0; k < KEY_COUNT; k++) instrument_key(&in, k, 0);
+    for (uint32_t b = 0; b < BUTTON_COUNT; b++) instrument_button(&in, b, 0);
+    for (uint32_t p = 0; p < PAD_COUNT; p++) instrument_pad(&in, p, 0);
+    if (in.controls.side || in.loops.take != NO_PAD) wait(100);
+    talks = 0;
+    wait(100);
+    EXPECT("whatever was said, the keyboard is itself again", !in.controls.side && !in.route.far && !in.controls.far_holds && !in.out.linked && !in.far_pads);
+}
+
+int main(void)
+{
+    session();
+    whose_side();
+    low_keys();
+    one_click();
+    comes_and_goes();
+    ko_starts();
+    follows();
+    lights();
+    sustains();
+    crowded();
+    for (uint32_t seed = 1; seed <= 12u && bad < 20u; seed++) hostile(seed * 7919u);
+    printf("link: %u checks, %u wrong\n", checks, bad);
+    return bad != 0;
+}

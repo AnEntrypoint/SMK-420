@@ -68,6 +68,8 @@ static uint8_t fm1_power_ready;
 struct { uint32_t magic, failed, pending, plain; } bootguard __attribute__((section(".noinit")));
 static inline void reset_intended(void) { bootguard.pending = 0; }
 
+static void sysex_heard(uint32_t port, uint8_t byte);
+#define SYSEX_HEARD(port, byte) sysex_heard((port), (byte))
 #include "usb.c"
 #include "midi_ble.c"
 
@@ -75,6 +77,7 @@ static struct { uint32_t since, held_since, deaf_until; uint8_t asks, let_go, no
 #include "instrument.c"
 #include "../../instrument/screen/screen.h"
 #include "../../instrument/screen/player.h"
+#include "../../instrument/screen/far.h"
 #include "../../instrument/screen/shown.h"
 
 extern uint8_t _ustack_top[], _cpu1_stacks_lo[], _cpu1_stacks_hi[], _app_xip_end[];
@@ -348,6 +351,7 @@ static void view_start(void)
 }
 
 static screen_live_t live __attribute__((section(".pool")));
+static screen_far_t far_shown __attribute__((section(".pool")));
 
 static void lights_turn(void)
 {
@@ -370,6 +374,7 @@ static void view_turn(void)
     uint32_t turned = *(volatile uint32_t *)&instrument.turns;
     if (turned != turns) { turns = turned; screen_touch(&live, instrument.turned, fm1_ms); }
     screen_player(&live, &instrument, fm1_ms, &view);
+    screen_far(&far_shown, &instrument.far, view.held ? controls_hold(&instrument.controls) : NO_HOLD, fm1_ms, &view);
     if (!smk_trim_ok) view.flags = "NOT CALIBRATED";
     else if (!smk_start.watchdog) view.flags = "NO WATCHDOG";
     else if (bootguard.failed) view.flags = "START LEFT OUT";

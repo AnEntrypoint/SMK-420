@@ -60,19 +60,35 @@ static void scr_far_strip(screen_far_t *s, const far_t *f, uint32_t count, scree
     scr_strip_parts(&s->strip, part, groups * FAR_GROUP, length, v->loop[picked].state);
 }
 
+static uint32_t scr_far_number(const screen_view_t *v, uint32_t c)
+{
+    if (v->station && !v->held && c < CONTROL_KNOBS) return FAR_STATION[c];
+    if (v->page == PAGE_PATCH && c == K4) return FAR_NUMBER_TYPE;
+    return v->page == PAGE_PARA ? c : c == F1 ? (uint32_t)FAR_NUMBER_LEVEL : c == F4 ? (uint32_t)FAR_NUMBER_LENGTH : (uint32_t)FAR_NO_PAGE;
+}
+
+static void scr_far_seen(const far_t *f, uint32_t hold, screen_view_t *v)
+{
+    uint32_t from = v->page == PAGE_BIG ? (uint32_t)K1 : v->page == PAGE_LOOPS && v->picks == SCR_PICKS_LOOP ? (uint32_t)F1 : (uint32_t)F2, to = v->page == PAGE_BIG ? (uint32_t)K8 : v->page == PAGE_LOOPS && v->picks == SCR_PICKS_LOOP ? (uint32_t)F4 : (uint32_t)F2;
+    if (v->page == PAGE_BIG) { v->missing = f->missing_big; v->moves = 0; }
+    else if (v->page != PAGE_FIXED && v->page != PAGE_LOOPS) return;
+    for (uint32_t c = from; c <= to; c++) { v->value[c] = far_value(f, v->page == PAGE_FIXED ? NO_HOLD : hold, c); v->given[c] = 0; }
+}
+
 static void scr_far_controls(screen_far_t *s, const far_t *f, uint32_t hold, screen_view_t *v)
 {
     v->moves = 0;
-    v->station = 0;
-    v->missing = v->page == PAGE_BIG ? f->missing_big : v->page == PAGE_FX ? f->missing_fx : 0u;
+    v->station = f->station;
+    v->missing = 0;
+    for (uint32_t c = 0; c < CONTROL_COUNT; c++) v->missing |= (uint16_t)(far_missing(f, v->held ? hold : NO_HOLD, f->station && !v->held && c < CONTROL_KNOBS ? c | FAR_OF_STATION : c) << c);
     if (v->page == PAGE_ARP || v->page == PAGE_REPEAT || v->page == PAGE_SCALE || v->page == PAGE_CHORD) return;
     if (v->page == PAGE_FIXED) hold = NO_HOLD;
     memcpy(s->text, f->text, sizeof s->text);
     s->text[FAR_TEXT - 1] = 0;
     for (uint32_t c = 0; c < CONTROL_COUNT; c++) {
-        uint32_t number = v->page == PAGE_PARA ? c : c == F1 ? FAR_NUMBER_LEVEL : c == F4 ? FAR_NUMBER_LENGTH : FAR_NO_PAGE;
-        v->value[c] = far_value(f, hold, c);
-        v->base[c] = job_base(job_at(v->page, SIDE_MC420, c));
+        uint32_t number = scr_far_number(v, c), station = v->station && !v->held && c < CONTROL_KNOBS, job = station ? SCR_STATION[c] : job_at(v->page, SIDE_MC420, c);
+        v->value[c] = far_value(f, hold, station ? c | FAR_OF_STATION : c);
+        v->base[c] = job < J_COUNT ? job_base(job) : VALUE_TOP;
         v->given[c] = v->touched == c && number == f->text_of && s->text[0] ? s->text : 0;
     }
     for (uint32_t c = 0; c < 4u; c++) v->envelope[c] = far_value(f, PARA, F1 + c);
@@ -85,7 +101,7 @@ static void scr_far_controls(screen_far_t *s, const far_t *f, uint32_t hold, scr
 
 static void screen_far(screen_far_t *s, const far_t *f, uint32_t hold, uint32_t now_ms, screen_view_t *v)
 {
-    if (v->side != SIDE_MC420 || (v->held && v->page == PAGE_SEQ)) return;
+    if ((v->held && v->page == PAGE_SEQ) || (v->side != SIDE_MC420 && (!f->there || v->take != SCR_NOBODY))) return;
     uint32_t count = 0, picked = f->picked < LOOP_COUNT ? f->picked : LOOP_COUNT;
     for (uint32_t tries = 0; tries < 3u; tries++) {
         uint32_t revision = *(const volatile uint32_t *)&f->revision;
@@ -95,7 +111,8 @@ static void screen_far(screen_far_t *s, const far_t *f, uint32_t hold, uint32_t 
         scr_far_loops(s, f, count, now_ms, picked, v);
         v->picked = v->take != SCR_NOBODY ? v->take : (uint8_t)picked;
         scr_far_strip(s, f, count, v);
-        scr_far_controls(s, f, hold, v);
+        if (v->side == SIDE_MC420) scr_far_controls(s, f, hold, v);
+        else scr_far_seen(f, hold, v);
         __asm__ volatile("" ::: "memory");
         if (revision == *(const volatile uint32_t *)&f->revision) break;
     }
@@ -103,9 +120,7 @@ static void screen_far(screen_far_t *s, const far_t *f, uint32_t hold, uint32_t 
     v->tempo = f->tempo;
     v->link = f->there ? SCR_LINK_THERE : SCR_LINK_LOST;
     if (!f->there) v->take = SCR_NOBODY;
-    v->family = f->family;
-    v->sound = f->sound;
-    v->filled = f->places;
+    if (v->side == SIDE_MC420) { v->family = f->family; v->sound = f->sound; v->filled = f->places; }
     v->limits = f->limits;
     uint32_t held = f->held + (now_ms - f->hold_ms) / 10u, needed = *(const volatile uint16_t *)&f->needed;
     v->erases = f->hold == 1u && f->hold_loop < LOOP_COUNT ? f->hold_loop : f->hold == 2u ? LOOP_COUNT : SCR_NOBODY;

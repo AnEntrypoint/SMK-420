@@ -158,7 +158,7 @@ static int something_sounds(const instrument_t *i)
     uint32_t held = 0;
     for (uint32_t k = 0; k < KEY_COUNT; k++) held |= i->key[k].count;
     for (uint32_t s = 0; s < SOUND_DRUMS; s++) held |= i->arp[s].on && i->arp[s].sounding;
-    return i->outside || (i->drum_ms && i->ms - i->drum_ms < DRUM_RINGS_MS) || plays(i) || i->loops.take != NO_PAD || i->out.runs || held || i->again_on;
+    return i->outside || i->sustain || (i->drum_ms && i->ms - i->drum_ms < DRUM_RINGS_MS) || plays(i) || i->loops.take != NO_PAD || i->out.runs || held || i->again_on;
 }
 
 static int store_offers(const instrument_t *i) { return i->store.state == STORE_OPEN && !something_sounds(i) && i->bring.state == BRING_NONE && (i->store.place || STORES[i->store.what] == HOLDS_START); }
@@ -179,6 +179,7 @@ static int store_button(instrument_t *i, uint32_t button, int down)
 {
     if (i->store.state != STORE_OPEN || (button != OCTAVE_DOWN && button != OCTAVE_UP) || !down) return 0;
     if (button == OCTAVE_DOWN) { store_closes(i); says(i, SAYS_DROPPED, NOBODY); return 1; }
+    if (mc_side(i) && mc_there(i)) { link_tap(&i->link, MC, MC_SAVE); store_closes(i); return 1; }
     if (store_offers(i)) { i->store.state = STORE_WRITES; i->revision++; }
     i->store.touched_ms = i->ms;
     return 1;
