@@ -174,6 +174,107 @@ fn second_core(s: &Stage, r: &mut Report) {
     r.expect("the second core stops for good: every part still sounds, no restart", k.m.soc.resets == 0 && after.iter().all(|&p| p > 200));
 }
 
+fn run_us(k: &mut Keyboard, for_us: u64) {
+    let until = k.microseconds() + for_us;
+    while k.microseconds() < until { k.m.run(200).expect("the firmware goes on"); }
+}
+
+fn steepest(samples: &[i16]) -> u32 { samples.windows(3).map(|w| (w[2] as i32 - w[0] as i32).unsigned_abs()).max().unwrap_or(0) }
+
+const CHORD: [[u8; 3]; 6] = [[0x90, 36, 110], [0x91, 60, 110], [0x92, 60, 110], [0x92, 67, 110], [0x93, 48, 110], [0x93, 55, 110]];
+const WAKES_AFTER_US: [u64; 14] = [50, 300, 2000, 9000, 9500, 9800, 9900, 10_000, 10_100, 10_200, 10_400, 10_800, 12_000, 300_000];
+
+fn wakes(s: &Stage, r: &mut Report) {
+    let worker = s.symbol("audio_worker");
+    let mut dice = Dice(31);
+    let mut whole: Vec<u32> = vec![];
+    for (n, wakes_after) in std::iter::once(0).chain(WAKES_AFTER_US).enumerate() {
+        let mut k = s.on("waking core", None);
+        k.wait(2500);
+        for note in CHORD { k.send(&note); }
+        k.wait(600);
+        let busy = |k: &mut Keyboard| k.word(worker) != k.word(worker + 36);
+        let into = dice.roll(120);
+        for _ in 0..200_000 {
+            while busy(&mut k) { k.m.run(100).expect("the firmware goes on"); }
+            while !busy(&mut k) { k.m.run(100).expect("the firmware goes on"); }
+            run_us(&mut k, into);
+            if busy(&mut k) { break; }
+        }
+        let (caught, late, from) = (busy(&mut k), k.starved(), k.m.soc.periph.audio.len());
+        let before = steepest(&k.m.soc.periph.audio[from.saturating_sub(40_000)..from]);
+        let mut woken = "never stopped".to_string();
+        if n > 0 {
+            let con = k.m.soc.read32(0x1EE_E004);
+            k.m.soc.write32(0x1EE_E004, con | 4);
+            run_us(&mut k, wakes_after);
+            woken = if k.m.cpu1.is_some() {
+                let con = k.m.soc.read32(0x1EE_E004);
+                k.m.soc.write32(0x1EE_E004, con & !4 | 8);
+                "woke up".into()
+            } else { "was held by then".into() };
+        }
+        k.wait(200);
+        let step = steepest(&k.m.soc.periph.audio[from..]);
+        let late = k.starved() - late;
+        let gave_up = k.word(worker + 20);
+        for note in CHORD { k.send(&[note[0] & 0x8F, note[1], 0]); }
+        k.wait(3000);
+        let peaks: Vec<u32> = [(0, 48), (1, 60), (2, 60), (3, 60), (4, 36)].iter().map(|&(c, note)| sounds(&mut k, c, note)).collect();
+        println!("  stopped {into} us into a job, {wakes_after} us long: {woken}, given up {gave_up} times, {late} late, steepest step {step} against {before} before, then peaks {peaks:?}");
+        if n == 0 { r.expect("every part sounds when nothing stops", peaks.iter().all(|&p| p >= 30)); whole = peaks; continue; }
+        r.expect(&format!("the second core stops for {wakes_after} us in a job: every part at least half as loud afterwards, no restart"), caught && k.m.soc.resets == 0 && whole.iter().zip(&peaks).all(|(&a, &b)| 2 * b >= a));
+        r.expect(&format!("the second core stops for {wakes_after} us in a job: {late} blocks late"), late <= BLOCKS_UNTIL_THE_WORKER_GIVES_UP);
+    }
+}
+
+const SOUND_SOURCE: u8 = 11;
+
+fn sound_interrupt(k: &mut Keyboard, on: bool) {
+    let (at, bit) = (0x1EE_F100 + 4 * (SOUND_SOURCE as u32 / 8), 1u32 << (4 * (SOUND_SOURCE as u32 % 8)));
+    let was = k.m.soc.read32(at);
+    k.m.soc.write32(at, if on { was | bit } else { was & !bit });
+}
+
+fn store(s: &Stage, r: &mut Report) {
+    for stops in [false, true] {
+        let what = if stops { "the sound interrupt stops during STORE" } else { "STORE as it should be" };
+        let mut k = s.on("store", None);
+        k.wait(8000);
+        let flash = k.flash();
+        k.button(smk37::keyboard::OCTAVE_DOWN, true);
+        k.button(smk37::keyboard::OCTAVE_UP, true);
+        k.wait(1300);
+        k.button(smk37::keyboard::OCTAVE_DOWN, false);
+        k.button(smk37::keyboard::OCTAVE_UP, false);
+        k.wait(300);
+        let asks = k.screen();
+        k.picture(&format!("store-asks-{stops}"));
+        k.m.soc.turns.forget();
+        k.button(smk37::keyboard::OCTAVE_UP, true);
+        run_us(&mut k, 10_000);
+        if stops {
+            sound_interrupt(&mut k, false);
+            r.expect("the sound interrupt is off", !k.m.soc.periph.irq_enabled(0, SOUND_SOURCE));
+        }
+        k.wait(1500);
+        k.button(smk37::keyboard::OCTAVE_UP, false);
+        k.picture(&format!("store-answers-{stops}"));
+        let turn = us(&k, k.m.soc.turns.longest);
+        let wrote = k.flash() != flash;
+        println!("  {what}: longest turn {turn} us, flash {}, screen {}", if wrote { "written" } else { "unchanged" }, if k.screen() == asks { "unchanged" } else { "changed" });
+        r.expect(&format!("{what}: {}", if stops { "nothing is written" } else { "it is written, so the look sees a STORE" }), wrote != stops);
+        let quiet = k.microseconds();
+        k.m.soc.turns.forget();
+        k.wait(12_000);
+        let goes_on = us(&k, k.m.soc.turns.longest_ended_at) > quiet;
+        r.expect(&format!("{what}: the main loop goes on, no restart in twelve seconds, longest turn before {turn} us"), goes_on && k.m.soc.resets == 0 && (!stops || turn < 400_000));
+        if stops { sound_interrupt(&mut k, true); k.wait(4000); }
+        let peak = sounds(&mut k, 3, 60);
+        r.expect(&format!("{what}: a PAD note sounds afterwards, peak {peak}"), peak > SOUNDING);
+    }
+}
+
 fn worn(s: &Stage, r: &mut Report) {
     let mut k = s.on("worn", None);
     k.m.soc.make_real(Reality::worn(), Some(FlashTimes::SLOWEST));
@@ -468,7 +569,7 @@ fn main() {
     let mut r = Report::default();
     let play: fn(&Stage, &mut Report) = match a[3].as_str() {
         "same" => same, "memory" => memory, "flicker" => flicker, "calibration" => calibration, "second_core" => second_core, "worn" => worn,
-        "link" => link, "cable" => cable, "flood" => flood, "orders" => orders, "clocks" => clocks, "battery" => battery, "plugs" => plugs, "replug" => replug, "long" => long,
+        "link" => link, "cable" => cable, "flood" => flood, "orders" => orders, "clocks" => clocks, "battery" => battery, "plugs" => plugs, "replug" => replug, "wakes" => wakes, "store" => store, "long" => long,
         other => panic!("no fault called {other}"),
     };
     play(&s, &mut r);

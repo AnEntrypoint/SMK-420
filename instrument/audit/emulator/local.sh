@@ -16,5 +16,5 @@ given=/data/workspace/tmp/audit-package/$run
 }
 export CARGO_TARGET_DIR=$place/target
 gate=(/data/workspace/tmp/audit-gate.sh emulator)
-"${gate[@]}" cargo build -j 3 --release --manifest-path "$here/Cargo.toml"
+"${gate[@]}" cargo build -j 1 --release --manifest-path "$here/Cargo.toml"
 for name in "$@"; do BINS=$place/target/release "${gate[@]}" bash "$here/run.sh" "$place/$run" "$firmware" "$name" || true; done
