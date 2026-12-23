@@ -13,7 +13,7 @@ from audio_ram import FUNCTION, REFERENCE
 ROOTS = {"main": ["fm1_cstart"], "ble": ["isr_ble_event", "isr_ble_rx"], "sound": ["isr_alnk0"], "timer": ["isr_timer5"], "far": ["fm1_core1_main"]}
 RANK = {"main": 0, "ble": 1, "sound": 2, "timer": 3}
 SLOW = {"sound": {"arp_twice", "cable_put", "cable_ready", "cable_room", "effects_clean", "instrument_sends", "jack_put", "jack_ready", "jack_room", "places_read", "radio_put", "radio_ready", "radio_room", "repeat_twice", "scale_twice", "loop_place_of", "loop_plays", "loop_sound_of", "mc_get", "mc_hold", "mc_set", "mc_tap", "own_get", "own_hold", "own_set", "own_tap", "smo_bytes", "smo_put", "what_at"}, "timer": {"isr_timer5"}, "far": set()}
-CLOSED = {"_start": 1, "fm1_core1_start": 1, "fl_write": 1, "fm1_alnk0_irq": 1, "fm1_enter_uboot": 1, "fm1_fault": 1, "fm1_fault_c": 1, "fm1_main": 2, "instrument_block": 1, "instrument_events": 1, "instrument_sends": 1, "mb_lock": 1, "mb_unlock": 1, "ota_erase": 1, "ota_prog": 1, "ota_session": 1, "places_erase": 1, "st_read": 1, "usb_prepare": 1, "usb_start": 1}
+CLOSED = {"_start": 1, "fm1_core1_start": 1, "fl_write": 1, "fm1_alnk0_irq": 1, "fm1_enter_uboot": 1, "fm1_fault": 1, "fm1_fault_c": 1, "fm1_main": 2, "instrument_block": 1, "instrument_events": 1, "instrument_sends": 1, "mb_lock": 1, "mb_unlock": 1, "ota_erase": 1, "ota_prog": 1, "ota_session": 1, "pairing_now": 1, "places_erase": 1, "st_read": 1, "usb_prepare": 1, "usb_start": 1}
 OTHER_TYPE = {"writer_byte": ("cable_", "jack_", "radio_")}
 READS_STORE = "places_read"
 DRIVER = ("fl_erase4k_ram", "fl_prog_ram", "fl_read_ram", "fl_jedec_ram", "fl_status_ram")

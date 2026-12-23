@@ -26,6 +26,7 @@ instrument_rests|main sound
 instrument_sends.have|main sound
 instrument_sends.packet|main sound
 jobs|far sound
+jobs_since|far sound
 lk_p|ble main
 ll_b|ble main
 ll_p|ble main

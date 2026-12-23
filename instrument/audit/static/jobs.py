@@ -1,0 +1,113 @@
+import pathlib, shutil, subprocess, sys, time
+
+HERE = pathlib.Path(__file__).resolve().parent
+TREE, WORK = pathlib.Path(sys.argv[1]).resolve(), pathlib.Path(sys.argv[2]).resolve()
+MODEL = (HERE / 'jobs_model.cpp').read_text()
+wrong = []
+shutil.rmtree(WORK, ignore_errors=True)
+WORK.mkdir(parents=True)
+shutil.copytree(TREE / 'instrument', WORK / 'instrument')
+SOUND = WORK / 'instrument/sound'
+src = (SOUND / 'jobs.h').read_text()
+
+
+def part(first, last):
+    a = src.index(first)
+    return src[a:src.index(last, a)]
+
+
+body = part('static inline void snd_mark(', 'static void snd_job_run(') + part('typedef struct { uint32_t claimed, owned, done; } snd_own_t;', 'static uint32_t snd_jobs_run(') + part('static void snd_jobs_rest(', 'static uint32_t snd_jobs_lost(')
+
+
+def swapped(old, new):
+    assert body.count(old) == 1, (body.count(old), old)
+    return body.replace(old, new)
+
+
+claim = 'snd_mark(&mine->claimed, own->claimed | 1u << job);\n    SND_FENCE();'
+sealed = 'return (w ^ s) == SND_JOB_SEAL && !(w & ~SND_JOB_ALL);'
+wait = 'if (snd_marked(&other->owned, &owned) && owned >> job & 1u) break;'
+loop = 'for (uint32_t tries = 0; tries < 256u; tries++) {'
+did = 'own->done |= 1u << job;\n    SND_FENCE();'
+arrive = 'SND_ARRIVE();\n'
+variants = {
+ 'as written': body,
+ 'RED no fence after the claim': swapped(claim, claim.replace('\n    SND_FENCE();', '')),
+ 'RED no seal': swapped(sealed, 'return !(w & ~SND_JOB_ALL);'),
+ 'RED core 0 takes it without waiting': swapped(wait, 'own->claimed |= 1u << job; own->owned |= 1u << job; return job;'),
+ 'RED core 0 gives way at once as core 1': swapped(loop, 'for (uint32_t tries = 0; tries < 0u; tries++) {'),
+ 'RED core 0 does not look at owned': swapped(wait, ''),
+ 'RED no fence before done': swapped(did, did.replace('\n    SND_FENCE();', '')),
+ 'the fence after reading done left out': swapped(arrive, ''),
+}
+
+
+def build(what, shape, ends):
+    text = variants[what]
+    text = text.replace('tries < 256u', 'tries < 2u' if ends else 'tries < ~0u')
+    p = WORK / 'model.cpp'; p.write_text(MODEL.replace('BODY\n', text + '\n'))
+    d = subprocess.run(['g++', '-O2', '-w', '-std=c++17', '-fno-strict-aliasing', f'-DSHAPE={shape}', f'-DENDS={int(ends)}', '-o', WORK / 'model', p], text=True, capture_output=True)
+    if d.returncode: print(d.stderr[-3000:]); sys.exit(1)
+
+
+def go(what, shape, ends, flags, red=False, most=60000000):
+    build(what, shape, ends)
+    t = time.time()
+    try: d = subprocess.run([WORK / 'model', f'{what} [{shape} {flags} {"2 tries" if ends else "waits"}]', flags, str(most)], text=True, capture_output=True, timeout=2400)
+    except subprocess.TimeoutExpired: wrong.append(f'{what} {shape} {flags}: over time'); return
+    print(d.stdout.strip()[:3000], f'({time.time() - t:.0f} s)', flush=True)
+    if d.returncode not in (0, 1) or (red is not None and d.returncode != int(red)):
+        wrong.append(f'{what} {shape} {flags}: code {d.returncode}')
+
+
+def compiled(name, *command):
+    d = subprocess.run(['gcc', '-std=gnu11', '-O1', '-w', *map(str, command)], text=True, capture_output=True)
+    if d.returncode:
+        sys.exit(f'{name}: {d.stderr[-3000:]}')
+
+
+def threads(name, red, *flags):
+    compiled(name, '-g', '-fsanitize=thread', *flags, '-o', WORK / 'threads', SOUND / 'jobs_test.c', '-lm', '-lpthread')
+    d = subprocess.run([WORK / 'threads'], text=True, errors='replace', stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=1500)
+    races = d.stdout.count('WARNING: ThreadSanitizer')
+    print(f'threads, {name}: code {d.returncode}, {races} races', d.stdout[-250:].strip(), sep='\n', flush=True)
+    if (races != 0) != red or (not red and d.returncode):
+        wrong.append(f'threads, {name}')
+
+
+def pairs(name, red, file=None, old=None, new=None):
+    text = file and (SOUND / file).read_text()
+    if file:
+        assert text.count(old) == 1, old
+        (SOUND / file).write_text(text.replace(old, new))
+    test = (SOUND / 'jobs_test.c').read_text()
+    (SOUND / 'pairs.c').write_text((HERE / 'pairs.c').read_text().replace('TESTHEAD', test[:test.index('static void work(')]))
+    compiled(name, '-fsanitize=thread', '--param', 'tsan-instrument-func-entry-exit=0', '-c', '-o', WORK / 'pairs.o', SOUND / 'pairs.c')
+    subprocess.run(['gcc', '-o', WORK / 'pairs', WORK / 'pairs.o', '-lm'], check=True)
+    d = subprocess.run([WORK / 'pairs'], text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=1500)
+    print(f'pairs, {name}: code {d.returncode}', d.stdout[:2500], sep='\n', flush=True)
+    if d.returncode != int(red):
+        wrong.append(f'pairs, {name}')
+    if file:
+        (SOUND / file).write_text(text)
+
+
+pairs('as written', False)
+pairs('one bench for both cores', True, 'rig.h', 'snd_bench_t *b = &r->bench[core];', 'snd_bench_t *b = &r->bench[0];')
+pairs('one group buffer for both cores', True, 'drums.h', 'float *to = d->group[core][g];', 'float *to = d->group[0][g];')
+threads('as written', False)
+threads('marks without an order', True, '-DSND_LOAD(at)=__atomic_load_n(at,__ATOMIC_RELAXED)', '-DSND_STORE(at,value)=__atomic_store_n(at,value,__ATOMIC_RELAXED)')
+for shape in (4, 5, 55):
+    for flags in ('pg', 'tg', 'pm', 'pc', 'tc', 'pcm', 'pcu'):
+        go('as written', shape, True, flags)
+    go('as written', shape, False, 'pg')
+for flags in ('p', 'pc', 'pm'):
+    go('as written', 6, True, flags)
+for what, flags in (('RED no fence after the claim', 'p'), ('RED no fence after the claim', 't'), ('RED no seal', 'pm'), ('RED no seal', 'pc'), ('RED core 0 takes it without waiting', 'p'), ('RED core 0 takes it without waiting', 't'), ('RED no fence before done', 'p'), ('RED no fence before done', 'pc')):
+    go(what, 4, True, flags, True)
+go('RED core 0 gives way at once as core 1', 4, False, 'pg', True)
+go('RED core 0 does not look at owned', 4, False, 'pg', True)
+go('RED no seal', 4, True, 'pg', None)
+go('the fence after reading done left out', 4, True, 'pg', None)
+print('unexpected:', wrong or 'nothing')
+sys.exit(bool(wrong))

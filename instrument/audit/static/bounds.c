@@ -113,6 +113,20 @@ static uint32_t remembered(uint32_t from)
     for (uint32_t n = 0; n < RECENT_COUNT; n++) closed += in.recent[n].length != 0;
     return closed;
 }
+#ifdef HAS_PHRASE
+static void phrase_over(uint32_t at)
+{
+    memset(chip, 0xFF, sizeof chip);
+    power_on();
+    in.recents = (uint16_t)at;
+    phrase_opens(&in);
+    for (uint32_t n = 0; n < 8; n++) { key(3 + n, 60); wait(60); }
+    phrase_closes(&in);
+    uint32_t longest = 0;
+    for (uint32_t n = 0; n < in.phrase.count; n++) if (in.phrase.note[n].length > longest) longest = in.phrase.note[n].length;
+    printf("a phrase of 8 notes of 60 ms, counter at %u: %u notes, the longest lasts %u ticks\n", at, in.phrase.count, longest);
+}
+#endif
 int main(void)
 {
     printf("pointer %u bytes, line_t %u bytes, places at %u\n", (unsigned)sizeof(void *), (unsigned)sizeof(line_t), (unsigned)offsetof(line_t, chunk));
@@ -120,5 +134,8 @@ int main(void)
     printf("releases that find their strike, counter at 100: %u of 6; at 65533: %u of 6\n", remembered(100), remembered(65533));
     static const uint32_t at[] = {100, 65500, 65532, 65533, 65534, 65535};
     for (uint32_t n = 0; n < 6; n++) printf("counter at %u: AGAIN held over 4 strikes repeats %u strikes in 4 s; keep-what-I-played of 8 notes takes %u\n", at[n], heard(at[n]), kept_notes(at[n]));
+#ifdef HAS_PHRASE
+    phrase_over(100); phrase_over(65528); phrase_over(65532); phrase_over(65535);
+#endif
     return wrote_outside != 0;
 }
