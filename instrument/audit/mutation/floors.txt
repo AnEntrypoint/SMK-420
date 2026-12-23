@@ -7,8 +7,8 @@ controls/out.h 69
 controls/play.h 47
 controls/reading.h 39
 controls/route.h 53
-judges/check.py 35
-judges/hear.rs 36
+judges/check.py 59
+judges/hear.rs 61
 screen/draw.h 26
 screen/level.h 34
 screen/live.h 29
