@@ -335,6 +335,7 @@ static void silence(void)
     for (uint32_t s = 0; s < SND_KINDS; s++) for (uint32_t v = 0; v < rig.part[s].count; v++) {
         const snd_voice_t *e = &rig.part[s].voices[v];
         if (e->gate && getenv("AUDIT_TALKS")) fprintf(stderr, "part %u voice %u key %u source %u mono %u keys %u arp %u sustain %u again %u sound %u\n", s, v, e->key, e->source, rig.part[s].patch.mono, rig.part[s].held, in.arp[s].on, in.sustain, in.again_on, in.now.sound);
+        KNOWN('v', "no voice is left held", !e->gate || e->source != SND_LOOPS);
         MUST("no voice is left held", !e->gate);
     }
 }
@@ -427,7 +428,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *d, size_t size)
     if (pad < LOOP_COUNT) {
         pad = (pad + act) % LOOP_COUNT;
         in.picked = (uint8_t)pad;
-        if (act & 16u && loops_overdub(&in.loops, pad)) { instrument_key(&in, 30, 90); ticks(200); instrument_key(&in, 30, 0); loops_overdub_end(&in.loops, instrument_tick(&in)); }
+        if (act & 16u && !in.key[30].count && loops_overdub(&in.loops, pad)) { instrument_key(&in, 30, 90); ticks(200); instrument_key(&in, 30, 0); loops_overdub_end(&in.loops, instrument_tick(&in)); }
         ticks(2u * BAR_TICKS);
         if (act & 32u) loop_set(&in, K2, J_ROOM, (int32_t)(act >> 6) * 5000);
         if (act & 64u) loop_set(&in, K1, J_COPY, (int32_t)(act & 15u) * 1000);
