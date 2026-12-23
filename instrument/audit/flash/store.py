@@ -10,23 +10,23 @@ HEADS_FIRST = [("places", PAGES_DONE, PAGES_DONE + TAKEN_ASIDE), ("places", HEAD
 NO_DATA_CHECK = [("places", "return check == h->check;", "return 1;")]
 NO_HEAD_CHECK = [("places", " || h->head_check != check_of(0, h, sizeof *h - 4u)", "")]
 BREAKS = [
-    ("heads before the pages, and the data not checked", "red", HEADS_FIRST + NO_DATA_CHECK),
+    ("heads before the pages, and the data not checked", "S1", HEADS_FIRST + NO_DATA_CHECK),
     ("heads before the pages", "other net", HEADS_FIRST),
     ("the data not checked", "other net", NO_DATA_CHECK),
-    ("the head not checked", "red", NO_HEAD_CHECK),
-    ("store_may always 1", "red", [("smk", "static uint8_t store_may;", "static uint8_t store_may = 1;"), ("smk", "    store_may = 0;\n", "")]),
-    ("STORE erases without its own range", "red", [("smk", "store_may && FL_IN(sector, SECTOR_BYTES, FL_GAP_LO, FL_GAP_HI)", "store_may")]),
-    ("STORE writes without its own range", "red", [("smk", "store_may && FL_IN(to, n, FL_GAP_LO, FL_GAP_HI)", "store_may")]),
-    ("the first free sector instead of the next one", "red", [("places", "(p->last + s) % PLACE_SECTORS", "s % PLACE_SECTORS")]),
-    ("the old copy's sectors count as free", "red", [("places", "if (!(taken >> at & 1u)) sector[frees++]", "if (taken | 1u) sector[frees++]")]),
-    ("a set with a part missing is taken", "red", [("places", "parts == (1u << head[s].parts) - 1u", "parts")]),
-    ("STORE fills the last sectors too", "red", [("places", "w->frees - parts + old < spare", "0")]),
+    ("the head not checked", "S2", NO_HEAD_CHECK),
+    ("store_may always 1", "S7", [("smk", "static uint8_t store_may;", "static uint8_t store_may = 1;"), ("smk", "    store_may = 0;\n", "")]),
+    ("STORE erases without its own range", "S7", [("smk", "store_may && FL_IN(sector, SECTOR_BYTES, FL_GAP_LO, FL_GAP_HI)", "store_may")]),
+    ("STORE writes without its own range", "S7", [("smk", "store_may && FL_IN(to, n, FL_GAP_LO, FL_GAP_HI)", "store_may")]),
+    ("the first free sector instead of the next one", "S4", [("places", "(p->last + s) % PLACE_SECTORS", "s % PLACE_SECTORS")]),
+    ("the old copy's sectors count as free", "S1", [("places", "if (!(taken >> at & 1u)) sector[frees++]", "if (taken | 1u) sector[frees++]")]),
+    ("a set with a part missing is taken", "S1", [("places", "parts == (1u << head[s].parts) - 1u", "parts")]),
+    ("STORE fills the last sectors too", "S13", [("places", "w->frees - parts + old < spare", "0")]),
     ("what was written is not compared", "other net", [("places", "if (back[b] != ((const uint8_t *)from)[at + b]) return 0;", ";")]),
-    ("a new one carries the serial of the last", "red", [("places", ".serial = p->newest + 1u", ".serial = p->newest")]),
-    ("the newest copy is taken away first", "red", [("places", "h.serial < oldest", "h.serial > oldest")]),
-    ("an unchanged pairing is written", "red", [("smk", "return differs && (", "return (")]),
-    ("STORE writes when the sound does not rest", "red", [("smk", "sound_rests() && flash_ok", "(sound_rests() | 1) && flash_ok")]),
-    ("no limit to the pairings of a start", "red", [("smk", " || pairing.writes >= PAIRINGS_A_START", "")]),
+    ("a new one carries the serial of the last", "S0", [("places", ".serial = p->newest + 1u", ".serial = p->newest")]),
+    ("the newest copy is taken away first", "S9", [("places", "h.serial < oldest", "h.serial > oldest")]),
+    ("an unchanged pairing is written", "S5", [("smk", "return differs && (", "return (")]),
+    ("STORE writes when the sound does not rest", "S12", [("smk", "sound_rests() && flash_ok", "(sound_rests() | 1) && flash_ok")]),
+    ("no limit to the pairings of a start", "S6", [("smk", " || pairing.writes >= PAIRINGS_A_START", "")]),
 ]
 
 
@@ -84,11 +84,13 @@ def main():
         sys.exit(wrong)
     with concurrent.futures.ThreadPoolExecutor(int(os.environ.get("AUDIT_JOBS", "1"))) as pool:
         for (name, wanted, _), (verdict, said) in zip(BREAKS, pool.map(lambda b: run(b[2]), BREAKS)):
-            first = next((l.strip() for l in said.splitlines() if "FAIL" in l), said[:600] if verdict not in ("green", "red") else "")
-            good = verdict == "red" if wanted == "red" else verdict in ("red", "green")
+            fails = [l.strip() for l in said.splitlines() if "FAIL" in l]
+            red = sorted({m for l in fails for m in re.findall(r"\bS\d+\b", l[:12])})
+            open_net = wanted == "other net"
+            good = verdict in ("red", "green") if open_net else verdict == "red" and wanted in red
             wrong |= not good
-            note = "" if wanted == "red" else "(another net may catch it) "
-            print("ok  " if good else "FAIL", "break:", name, "|", note + verdict, "|", first, flush=True)
+            first = next((l for l in fails if l.startswith("FAIL " + wanted + " ")), said[:600] if verdict not in ("green", "red") else "")
+            print("ok  " if good else "FAIL", "break:", name, "|", "(another net may catch it)" if open_net else "wanted " + wanted, verdict, *red, "|", first, flush=True)
     sys.exit(bool(wrong))
 
 
