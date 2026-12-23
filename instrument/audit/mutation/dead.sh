@@ -12,12 +12,12 @@ if [ -z "${TOOL:-}" ]; then
     rm -rf "$work/copy" && mkdir -p "$work/copy" || exit 2
     git -C "$emulator" archive HEAD | tar -x -C "$work/copy" || exit 2
     python3 "$here/dead.py" "$work/copy" || exit 2
-    CARGO_TARGET_DIR=$work/target cargo build --release --locked -j "${JOBS:-3}" -q -p smk37-live --manifest-path "$work/copy/Cargo.toml" || exit 2
+    CARGO_TARGET_DIR=$work/target cargo build --release --locked -j "${JOBS:-1}" -q -p smk37-live --manifest-path "$work/copy/Cargo.toml" || exit 2
 fi
 result=0
 for dead in "$@"; do
     said=$work/$dead.txt
-    DEAD=$dead "$tool" "$package" run ${CASES:-all} --share "$share" --cases "$cases" --out "$work/$dead" > "$said" 2>&1
+    DEAD=$dead "$tool" "$package" run ${CASES:-all} --players "${JOBS:-1}" --share "$share" --cases "$cases" --out "$work/$dead" > "$said" 2>&1
     echo "GATE run ${CASES:-all}, $dead: exit $?"
     if ! grep ' played right, ' "$said"; then tail -5 "$said"; result=2; continue; fi
     passes=$(sed -n 's/^ok *\([^ ]*\).*/\1/p' "$said" | sort -u)

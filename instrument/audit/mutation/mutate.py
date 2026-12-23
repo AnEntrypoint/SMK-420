@@ -9,7 +9,7 @@ GROUPS = {
     'screen': (ROOT / 'screen', ['*_test.c'], SAN, 60),
 }
 JUDGES = {
-    str(EMULATOR / 'crates/smk37-live/src/hear.rs'): (['rustc', '--edition', '2021', '-O', '-A', 'warnings', '--test', '-o', '{place}/hear', '{file}'], ['{place}/hear']),
+    str(EMULATOR / 'crates/smk37-live/src/hear.rs'): (['rustc', '--edition', '2021', '-O', '-A', 'warnings', '--test', '-o', '{place}/hear', '{place}/tests/hear_limits.rs'], ['{place}/hear', '--test-threads=1']),
     'listen/check.py': (None, ['python3', '{folder}/check_test.py']),
 }
 GIVEN = {'far_test.c': [str(ROOT / 'screen/messages.txt')]}
@@ -121,7 +121,9 @@ def judges(blind, out):
     def one(job):
         name, (at, old, new, kind), build_it, run_it = job
         with tempfile.TemporaryDirectory() as place:
-            folder = pathlib.Path(place) / 'x'
+            folder = pathlib.Path(place) / (ROOT / name).parent.name
+            if (ROOT / name).parent.with_name('tests').exists():
+                shutil.copytree((ROOT / name).parent.with_name('tests'), pathlib.Path(place) / 'tests')
             shutil.copytree((ROOT / name).parent, folder, ignore=shutil.ignore_patterns('target', 'player', 'rig', 'scores', 'bin'))
             file = folder / pathlib.Path(name).name
             text = file.read_text()

@@ -7,7 +7,7 @@ group=$4
 shares=${5:-1}
 blind=${6:-}
 gate=${GATE:-/data/workspace/tmp/audit-gate.sh}
-export TMPDIR=$work/tmp JOBS=${JOBS:-6} EMULATOR=$work/emulator PYTHONDONTWRITEBYTECODE=1 MINUTES=240
+export TMPDIR=$work/tmp JOBS=${JOBS:-1} EMULATOR=$work/emulator PYTHONDONTWRITEBYTECODE=1 MINUTES=240
 tree=$work/tree-$group
 rm -rf "$tree" && mkdir -p "$tree" "$TMPDIR" "$EMULATOR"
 git -C "$source" archive HEAD instrument | tar -x -C "$tree"
