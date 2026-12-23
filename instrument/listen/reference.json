@@ -1,0 +1,46 @@
+{
+ "techno": {
+  "lufs": -21.6,
+  "bands": {
+   "sub": -2.0,
+   "bass": -10.8,
+   "lowmid": -10.4,
+   "mid": -13.6,
+   "presence": -22.9,
+   "air": -22.4
+  }
+ },
+ "psytrance": {
+  "lufs": -22.6,
+  "bands": {
+   "sub": -4.8,
+   "bass": -8.3,
+   "lowmid": -10.3,
+   "mid": -13.0,
+   "presence": -19.6,
+   "air": -20.3
+  }
+ },
+ "dub-techno": {
+  "lufs": -22.8,
+  "bands": {
+   "sub": -4.1,
+   "bass": -6.4,
+   "lowmid": -10.6,
+   "mid": -17.2,
+   "presence": -24.1,
+   "air": -24.2
+  }
+ },
+ "psydub": {
+  "lufs": -20.5,
+  "bands": {
+   "sub": -2.9,
+   "bass": -14.0,
+   "lowmid": -10.8,
+   "mid": -11.9,
+   "presence": -15.9,
+   "air": -24.0
+  }
+ }
+}
