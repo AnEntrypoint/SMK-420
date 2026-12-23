@@ -92,17 +92,35 @@ static void snd_colour_steps(snd_colour_t *c, float *left, float *right, float h
             a_up[k] = (goal - a[k]) * over;
             c->sway[k] = goal;
         }
-        for (uint32_t i = 0; i < n; i++) {
-            amount += up;
-            for (uint32_t k = 0; k < 2; k++) {
-                float *io = k ? right : left, *s = c->stage[k], y = io[i] + fed * c->back[k];
-                a[k] += a_up[k];
-                for (uint32_t j = 0; j < 4; j++) { float v = y + a[k] * s[j], z = s[j] - a[k] * v; s[j] = v; y = z; }
-                c->back[k] = snd_sat(y);
-                io[i] += amount * 0.8f * y;
+        for (uint32_t k = 0; k < 2; k++) {
+            float *io = k ? right : left, *s = c->stage[k], s0 = s[0], s1 = s[1], s2 = s[2], s3 = s[3], back = c->back[k];
+            float pole = a[k], pole_up = a_up[k], wet = 0.8f * amount, wet_up = 0.8f * up;
+            SND_TWO
+            for (uint32_t i = 0; i < n; i++) {
+                float in = io[i], y = in + fed * back;
+                pole += pole_up;
+                wet += wet_up;
+                float v0 = y + pole * s0;
+                y = s0 - pole * v0;
+                s0 = v0;
+                float v1 = y + pole * s1;
+                y = s1 - pole * v1;
+                s1 = v1;
+                float v2 = y + pole * s2;
+                y = s2 - pole * v2;
+                s2 = v2;
+                float v3 = y + pole * s3;
+                y = s3 - pole * v3;
+                s3 = v3;
+                back = snd_sat(y);
+                io[i] = in + wet * y;
             }
+            s[0] = snd_quiet(s0);
+            s[1] = snd_quiet(s1);
+            s[2] = snd_quiet(s2);
+            s[3] = snd_quiet(s3);
+            c->back[k] = snd_quiet(back);
         }
-        for (uint32_t k = 0; k < 2; k++) { for (uint32_t j = 0; j < 4; j++) c->stage[k][j] = snd_quiet(c->stage[k][j]); c->back[k] = snd_quiet(c->back[k]); }
         return;
     }
     if (turned) snd_colour_comb(c, thin);

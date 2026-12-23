@@ -360,7 +360,7 @@ static void snd_rig_effects_of(snd_rig_t *r, const snd_page_t *page)
         for (uint32_t i = 0; i < SND_LOW; i++) {
             g += up;
             float next = repeat[i] + back[i] * g;
-            to[i] = here + 0.075f * (was + next - here - here);
+            to[i] = here + 0.09f * (was + next - here - here);
             was = here;
             here = next;
         }

@@ -98,4 +98,8 @@ static inline float snd_near(float heard, float target, float share)
     float away = target - heard;
     return away < 1e-4f && away > -1e-4f ? target : heard + away * share;
 }
-static inline float snd_quiet(float x) { return x < 1e-15f && x > -1e-15f ? 0.0f : x; }
+static inline float snd_quiet(float x)
+{
+    snd_bits_t b = {.f = x};
+    return b.u << 1 < 0x4D203AFAu ? 0.0f : x;
+}

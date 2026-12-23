@@ -44,15 +44,17 @@ static void snd_filter_resonance(snd_filter_t *f, int32_t value) { f->target_res
 enum { SND_FILTER_SPAN = 8 };
 typedef struct { float c[8], up[8], wet, wet_up, dry, dry_up; } snd_sweep_t;
 
-static inline __attribute__((always_inline)) void snd_filter_side(const snd_sweep_t *w, float *io, float *s, uint32_t n, int low)
+static inline __attribute__((always_inline)) void snd_filter_side(const snd_sweep_t *w, float *io, float *s, uint32_t n, int low, int still)
 {
     float c[8], wet = w->wet, wet_up = w->wet_up, dry = w->dry, dry_up = w->dry_up, s0 = s[0], s1 = s[1], s2 = s[2], s3 = s[3];
     for (uint32_t j = 0; j < 8; j++) c[j] = w->c[j];
-    for (uint32_t done = 0; done < n; done += SND_FILTER_SPAN) {
-        uint32_t span = n - done < SND_FILTER_SPAN ? n - done : SND_FILTER_SPAN;
+    const uint32_t most = still ? SND_BLOCK : SND_FILTER_SPAN;
+    for (uint32_t done = 0; done < n; done += most) {
+        uint32_t span = n - done < most ? n - done : most;
         float a0 = c[0], a1 = c[1], a2 = c[2], b0 = c[4], b1 = c[5], b2 = c[6], k0 = c[3], k1 = c[7];
-        do {
-            float x = *io, v3 = x - s1, v1 = a0 * s0 + a1 * v3, v2 = s1 + a1 * s0 + a2 * v3;
+        SND_TWO
+        for (uint32_t i = 0; i < span; i++) {
+            float x = io[i], v3 = x - s1, v1 = a0 * s0 + a1 * v3, v2 = s1 + a1 * s0 + a2 * v3;
             s0 = v1 + v1 - s0;
             s1 = v2 + v2 - s1;
             float y = low ? v2 : x - k0 * v1 - v2;
@@ -64,11 +66,13 @@ static inline __attribute__((always_inline)) void snd_filter_side(const snd_swee
             s2 = s2 * (1.0f - z * (0.011851852f - z * 6.3209882e-5f));
             s3 = snd_clamp(v2 + v2 - s3, -8.0f, 8.0f);
             y = low ? v2 : y - k1 * v1 - v2;
+            if (still) { io[i] = y * wet; continue; }
             wet += wet_up;
             dry += dry_up;
-            *io++ = x * dry + y * wet;
-        } while (--span);
-        for (uint32_t j = 0; j < 8; j++) c[j] += w->up[j];
+            io[i] = x * dry + y * wet;
+        }
+        io += span;
+        if (!still) for (uint32_t j = 0; j < 8; j++) c[j] += w->up[j];
     }
     s[0] = snd_quiet(s0);
     s[1] = snd_quiet(s1);
@@ -110,9 +114,14 @@ static void snd_filter_steps(snd_filter_t *f, float *left, float *right, uint32_
     w.wet_up = (trim * wet - w.wet) * over;
     w.dry = 1.0f - mix;
     w.dry_up = (mix - wet) * over;
+    int still = w.wet_up == 0.0f && w.dry_up == 0.0f && w.dry == 0.0f;
+    for (uint32_t i = 0; still && i < 8; i++) if (w.up[i] != 0.0f) still = 0;
     for (uint32_t channel = 0; channel < (right ? 2u : 1u); channel++) {
-        if (side < 0) snd_filter_side(&w, channel ? right : left, f->state[channel], n, 1);
-        else snd_filter_side(&w, channel ? right : left, f->state[channel], n, 0);
+        float *io = channel ? right : left, *state = f->state[channel];
+        if (side < 0 && still) snd_filter_side(&w, io, state, n, 1, 1);
+        else if (side < 0) snd_filter_side(&w, io, state, n, 1, 0);
+        else if (still) snd_filter_side(&w, io, state, n, 0, 1);
+        else snd_filter_side(&w, io, state, n, 0, 0);
     }
     if (!right) for (uint32_t i = 0; i < 4; i++) f->state[1][i] = f->state[0][i];
     f->trim = trim;

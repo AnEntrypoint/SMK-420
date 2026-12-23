@@ -53,7 +53,7 @@ typedef struct {
     uint32_t paced;
     float low_was[2][SND_LATE], full_was[2][SND_LATE];
     uint8_t stacked, sided, halved, turned, whole, bright;
-    float level[SND_SOURCES], level_heard[SND_SOURCES], fall;
+    float level[SND_SOURCES], level_heard[SND_SOURCES], fall, jump[2][SND_BLOCK + 2];
     uint32_t seed, clock;
     uint8_t count, held, keys[SND_KEYS];
 } snd_part_t;
@@ -255,28 +255,21 @@ static float snd_contour(float level, uint8_t *stage, int gate, float attack, fl
     return level;
 }
 
-typedef struct { float at[2], slope[2], jump[2][SND_BLOCK + 2]; } snd_stack_t;
+typedef struct { float at[2], slope[2], (*jump)[SND_BLOCK + 2]; } snd_stack_t;
 
 static inline float snd_signed(uint32_t phase) { return (float)(int32_t)(phase ^ 0x80000000u) * (1.0f / 2147483648.0f); }
 
-static void snd_stack_start(snd_stack_t *k, uint32_t n, uint32_t sides)
+static void snd_stack_heard(snd_stack_t *k, uint32_t side, float *to, uint32_t n)
 {
-    for (uint32_t s = 0; s < sides; s++) {
-        k->at[s] = k->slope[s] = 0.0f;
-        for (uint32_t i = 0; i < n + 2u; i++) k->jump[s][i] = 0.0f;
-    }
-}
-
-static void snd_stack_heard(const snd_stack_t *k, uint32_t side, float *to, uint32_t n)
-{
-    const float *jump = k->jump[side];
-    float slope = k->slope[side], at = k->at[side] - slope;
+    float *jump = k->jump[side], slope = k->slope[side], at = k->at[side] - slope;
     SND_FOUR
     for (uint32_t i = 0; i < n; i++) {
         at += slope;
         at += jump[i];
+        jump[i] = 0.0f;
         to[i] = at;
     }
+    jump[n] = jump[n + 1u] = 0.0f;
 }
 
 static inline __attribute__((always_inline)) void snd_saw(snd_stack_t *k, uint32_t n, uint32_t phase, uint32_t step, float gain, float turned)
@@ -355,8 +348,9 @@ typedef struct { float now, move, turn; } snd_spin_t;
 
 static inline snd_spin_t snd_spin(uint32_t phase, uint32_t step, float gain)
 {
-    float half = 2.0f * snd_sine(step >> 1);
-    return (snd_spin_t){gain * snd_sine(phase), gain * half * snd_sine(phase - (step >> 1) + 0x40000000u), half * half};
+    float x = (float)(int32_t)(step >> 1) * (1.0f / 2147483648.0f), z = x * x, half = 2.0f * x * (SND_PI + z * (-5.16771278f + z * 2.55016404f));
+    gain *= 1.0f / 32767.0f;
+    return (snd_spin_t){gain * (float)snd_sine_of(phase), gain * half * (float)snd_sine_of(phase - (step >> 1) + 0x40000000u), half * half};
 }
 
 static void snd_sine_one(float *to, uint32_t n, uint32_t phase, uint32_t step, float gain)
@@ -390,10 +384,16 @@ static void snd_sine_bent(float *mid, float *side, uint32_t n, uint32_t phase, u
     int32_t turn = (int32_t)(index * 20861.0f);
     gain *= 1.0f / 32767.0f;
     turned *= 1.0f / 32767.0f;
-    for (uint32_t i = 0; i < n; i++, phase += step) {
-        float x = (float)snd_sine_near(phase + (uint32_t)turn * (uint32_t)snd_sine_near((phase >> 8) * other));
-        mid[i] += gain * x;
-        if (side) side[i] += turned * x;
+    if (side) {
+        SND_TWO
+        for (uint32_t i = 0; i < n; i++, phase += step) {
+            float x = (float)snd_sine_near(phase + (uint32_t)turn * (uint32_t)snd_sine_near((phase >> 8) * other));
+            mid[i] += gain * x;
+            side[i] += turned * x;
+        }
+    } else {
+        SND_TWO
+        for (uint32_t i = 0; i < n; i++, phase += step) mid[i] += gain * (float)snd_sine_near(phase + (uint32_t)turn * (uint32_t)snd_sine_near((phase >> 8) * other));
     }
 }
 
@@ -438,17 +438,17 @@ static inline float snd_common(float voices)
 }
 
 typedef struct { float saw, pulse, sine; const float *share; } snd_gains_t;
-typedef struct { uint32_t phase[SND_OSCILLATORS + 1], step[SND_OSCILLATORS + 1], offset, bend, count; float ratio[SND_OSCILLATORS], other, index; } snd_pitches_t;
+typedef struct { uint32_t phase[SND_OSCILLATORS + 1], step[SND_OSCILLATORS + 1], offset, bend, count; float ratio[SND_OSCILLATORS], other, index, (*jump)[SND_BLOCK + 2]; } snd_pitches_t;
 
 static void snd_voice_waves(const snd_pitches_t *w, const snd_gains_t *g, float *mid, float *side, uint32_t n)
 {
     uint32_t sides = w->count > 1u ? 2u : 1u;
     if (g->saw > 1e-4f || g->pulse > 1e-4f) {
-        snd_stack_t k;
-        snd_stack_start(&k, n, 2u);
+        static const float SIGN[SND_OSCILLATORS] = {0.0f, 1.0f, -1.0f, 1.0f, -1.0f, 1.0f, -1.0f};
+        snd_stack_t k = {.jump = w->jump};
         for (uint32_t o = 0; o < w->count; o++) {
             if (g->share[o] == 0.0f) continue;
-            float sign = !o ? 0.0f : o & 1u ? 1.0f : -1.0f, saw = g->saw * g->share[o], pulse = -g->pulse * g->share[o];
+            float sign = SIGN[o], saw = g->saw * g->share[o], pulse = -g->pulse * g->share[o];
             uint32_t phase = w->phase[o], step = w->step[o];
             float gain = saw;
             int synced = w->ratio[o] > 1.0001f;
@@ -571,6 +571,7 @@ static void snd_voice_block(snd_part_t *p, snd_voice_t *v, const snd_tone_t *ton
     static const float apart[SND_OSCILLATORS] = {-0.08f, 0.5f, -0.5f, 0.31f, -0.33f, 0.17f, -0.19f};
     uint32_t offset = (uint32_t)(duty * 4294967040.0f), offset_was = (uint32_t)(was.duty * 4294967040.0f);
     snd_pitches_t w;
+    w.jump = p->jump;
     w.offset = offset_was;
     w.count = p->stacked;
     w.other = patch->ratio;
@@ -730,11 +731,13 @@ static void snd_part_rates(snd_part_t *p, uint32_t n)
     p->trim = 4.0f / (patch->push * (1.0f + 0.18f * p->loop));
 }
 
+static const float SND_DARK_BELOW[SND_KINDS] = {112.0f, 112.0f, 119.0f, 114.0f};
+
 static int snd_part_dark(const snd_part_t *p, const snd_tone_t *tone)
 {
     const snd_patch_t *patch = &p->patch;
     const float *heard = p->heard;
-    float limit = (p->halved ? 107.0f : 104.0f) - 10.0f * heard[SND_RESONANCE], depth = snd_clamp(heard[SND_MOTION] + heard[SND_WHEEL], 0.0f, 1.0f);
+    float limit = SND_DARK_BELOW[patch->kind] + (p->halved ? 3.0f : 0.0f) - 10.0f * heard[SND_RESONANCE], depth = snd_clamp(heard[SND_MOTION] + heard[SND_WHEEL], 0.0f, 1.0f);
     float filter = heard[SND_FILTER] < 0.0f ? -heard[SND_FILTER] : 0.0f, contour = heard[SND_ENVELOPE] * (1.0f - 0.7f * filter);
     float bite = snd_clamp(tone->bite + depth * patch->motion_bite, 0.0f, 1.0f), moves = heard[SND_PITCH] + 2.0f * snd_abs(heard[SND_BEND]) + depth * patch->motion_pitch;
     float above = heard[SND_INTERVAL] > 0.0f ? heard[SND_INTERVAL] : 0.0f, sides = patch->sync ? 0.0f : patch->ratio * (1.0f + 5.0f * bite) * (bite > 1e-4f ? 1.0f : 0.0f);
@@ -762,8 +765,8 @@ static void snd_part_raise(float *was, const float *low, float *to, uint32_t n)
     SND_TWO
     for (uint32_t i = 0; i < n; i++) {
         const float *a = &x[i];
-        to[2u * i] = 0.73092777f * (a[3] + a[4]) + -0.31820674f * (a[2] + a[5]) + 0.11483017f * (a[1] + a[6]) + -0.02829772f * (a[0] + a[7]);
-        to[2u * i + 1u] = 1.26f * a[4] - 0.13f * (a[3] + a[5]);
+        to[2u * i] = 0.7551012f * (a[3] + a[4]) + -0.34994928f * (a[2] + a[5]) + 0.12470227f * (a[1] + a[6]) + -0.03066156f * (a[0] + a[7]);
+        to[2u * i + 1u] = 1.32f * a[4] - 0.16f * (a[3] + a[5]);
     }
     for (uint32_t i = 0; i < SND_LATE; i++) was[i] = x[n + i];
 }

@@ -12,6 +12,7 @@ static const uint8_t CHORD[SND_KINDS][5] = {[SND_BASS] = {36}, [SND_LEAD] = {67}
 void *memset(void *to, int value, unsigned long bytes)
 {
     uint8_t *at = to;
+    if (!((uintptr_t)to & 3u)) for (uint32_t *word = to, all = (uint8_t)value * 0x01010101u; bytes >= 4u; bytes -= 4u, at += 4) *word++ = all;
     while (bytes--) *at++ = (uint8_t)value;
     return to;
 }
@@ -20,6 +21,11 @@ void *memcpy(void *to, const void *from, unsigned long bytes)
 {
     uint8_t *at = to;
     const uint8_t *take = from;
+    if (!(((uintptr_t)to | (uintptr_t)from) & 3u)) {
+        uint32_t *word = to;
+        const uint32_t *other = from;
+        for (; bytes >= 4u; bytes -= 4u, at += 4, take += 4) *word++ = *other++;
+    }
     while (bytes--) *at++ = *take++;
     return to;
 }
