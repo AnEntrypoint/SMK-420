@@ -24,7 +24,7 @@ for (const f of html) {
   for (const m of page.matchAll(/<img [^>]*>/g)) if (!/ alt="/.test(m[0])) no(f, 'picture without alt');
   for (const m of page.matchAll(/(?:src|href)="([^"]+)"/g)) {
     const to = m[1];
-    if (/^https:\/\/github\.com\/(AnEntrypoint\/smk37-instrument)|^https:\/\/jvitkauskas\.github\.io\/m-apps\//.test(to)) { if (/ src="/.test(m[0])) no(f, 'loads from elsewhere: ' + to); continue; }
+    if (/^https:\/\/github\.com\/AnEntrypoint\/(SMK-420|smk37-instrument)|^https:\/\/jvitkauskas\.github\.io\/m-apps\//.test(to)) { if (/ src="/.test(m[0])) no(f, 'loads from elsewhere: ' + to); continue; }
     if (/^[a-z]+:/.test(to)) { no(f, 'link to an unlisted place: ' + to); continue; }
     const [path, hash] = to.split('#'), name = path === './' ? 'index.html' : path || f;
     if (!files.includes(name)) no(f, 'broken link ' + to);

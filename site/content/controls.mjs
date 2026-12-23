@@ -80,23 +80,23 @@ export const JOB_SAYS = {
   TEMPO: 'The tempo.',
   LIGHT: 'Brightness of the pads.',
   GROOVE: 'Swing of arpeggio and repeats.',
-  SET: 'The place of a stored set.',
+  SET: 'The place that LOAD takes.',
   OUTPUT: 'Level of the audio output.',
 };
-export const JOB_LATER = { SCATTER: 'Turning it does nothing on its own yet.', SET: 'Sets cannot be stored yet.' };
+export const JOB_LATER = { SCATTER: 'Turning it does nothing on its own yet.' };
 
 export const LOW_SAYS = {
-  PATCH: { says: 'Empty place: a press stores the sound, the effects and which loops play. Full place: a short press brings it back, held for a second it is emptied. From switch-on, the first places hold {kits}. All places are lost at switch-off.', later: [10, 11] },
+  PATCH: { says: 'Empty place: a press stores the sound, the effects and which loops play. Full place: a short press brings it back, held for a second it is emptied. From switch-on, the first places hold {kits}. The places are kept over switch-off only as part of a stored set.', later: [10, 11] },
   PARA: { says: 'White keys choose what the movement changes: FILTER, SHAPE, PITCH, LEVEL, PAN, BITE, WIDTH. Black keys choose its wave: SINE, SAW, SAW UP, SQUARE, RANDOM.' },
   FX: { says: 'Each lasts as long as the key is down. C throws the sound in hand to the reverb, D to the delay. E freezes the reverb. F cuts the bass, G sweeps the bass and the middle away, A cuts in sixteenths, B stops like a tape. The black keys repeat what was just played: a beat, a half, a quarter, an eighth, a sixteenth.' },
   SCALE: { says: 'The root note.' },
   CHORD: { says: 'The chord that one key plays.' },
-  GLOBE: { says: 'C starts all loops from the top on the next beat. C# lets a loop end on any beat instead of 1, 2, 4, 8 beats. D is silence while the key is down, echoes ring on. D# steps through the gates: off, half beat, eighth, duck, swell. E is half speed and F double speed while the key is down. B, held for 1.6 seconds, clears all loops; &lt; brings them back.', later: [6, 7, 8, 9, 10] },
+  GLOBE: { says: 'C starts all loops from the top on the next beat. C# lets a loop end on any beat instead of 1, 2, 4, 8 beats. D is silence while the key is down, echoes ring on. D# steps through the gates: off, half beat, eighth, duck, swell. E is half speed and F double speed while the key is down. A loads what is stored in the place chosen with K8. B, held for 1.6 seconds, clears all loops; &lt; brings them back.', later: [6, 7, 8, 10] },
   'FADER BANK': { says: 'Picks a drum. K1, K2 and K4 to K8 then change this drum alone, K3 is the rumble of the kick, FADER3 is the drum\'s level and FADER4 its length.' },
 };
 export const LOW_PLAIN = {
   PATCH: ['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8', 'A9', 'A10', 'record a drum', 'record a phrase'],
-  GLOBE: ['from the top', 'any length', 'silence', 'gates', 'half speed', 'double speed', 'resample', 'live input', 'input 1', 'load a set', 'input 2', 'clear all'],
+  GLOBE: ['from the top', 'any length', 'silence', 'gates', 'half speed', 'double speed', 'resample', 'live input', 'input 1', 'load', 'input 2', 'clear all'],
 };
 
 export const CONTROLS = [
@@ -135,7 +135,8 @@ export const CONTROLS = [
     { how: 'Hold and press a pad', says: 'Takes back the last change of this pad. The pads that can go back are lit.', covers: ['<@held-+-pad'] },
     { how: 'Hold and turn a knob', says: 'Puts this knob back to where the sound starts.', covers: ['<@held-+-touch'] },
     { how: 'Hold and press a button', says: 'PATCH: the whole sound back. PARA: its inside back. FX: sends and effects back. KNOB BANK: the drop. SEQ: knob movements off. OCTAVE: octave 0. GLOBE: 120 BPM.' },
-    { how: 'Hold and press SEQ PLAY', says: 'All notes off, here and on the KO. Use it when a note hangs.' }] },
+    { how: 'Hold and press SEQ PLAY', says: 'All notes off, here and on the KO. Use it when a note hangs.' },
+    { how: 'Hold while switching on', says: 'Starts without the stored state.' }] },
   { id: 'out', name: '&gt;', at: 'b3', plain: '> (out)', rows: [
     { how: 'Tap', setup: 'ko', says: 'The keys play the KO instead of the inner sounds. Tap again: back.', covers: ['>@tap-/-hold'] },
     { how: 'Hold', setup: 'ko', says: 'The same, only while it is held.' },
@@ -143,7 +144,7 @@ export const CONTROLS = [
     { how: 'Alone', setup: 'alone', says: 'The keys you switch over are silent, because nothing is connected. Tap again to come back.' }] },
   { id: 'octave', name: 'OCTAVE −, OCTAVE +', at: 'b4 b5', rows: [
     { how: 'Tap', says: 'The upper keys an octave lower or higher, up to three. With FADER BANK dark: all keys.', covers: ['octave--,-+@tap'] },
-    { how: 'Hold both for a second', says: 'Will open the page for storing a set.', covers: ['octave---and-+@held-1-s'], state: 'later' }] },
+    { how: 'Hold both for a second', says: 'Opens the STORE page. K1 chooses what: the whole set, the loops, the sound in hand, the kit, or the state at switch-on. K8 chooses the place, 1 to 6. OCTAVE + stores, OCTAVE − leaves. It stores only when nothing plays.', covers: ['octave---and-+@held-1-s'] }] },
   { id: 'play', name: 'SEQ PLAY', at: 'b16', rows: [
     { how: 'Press', says: 'Stops all loops. Press again: the same loops come back from the top.', covers: ['play@tap'] }] },
   { id: 'rec', name: 'SEQ REC', at: 'b17', rows: [
@@ -164,11 +165,14 @@ export const CONTROLS = [
     { how: 'Hold and play', says: 'Adds the notes to the picked loop.', covers: ['upper-and-low-keys@seq'] }],
     holds: 'The picked loop.' },
   { id: 'arp', name: 'ARP', at: 'b6', page: 7, rows: [
-    { how: 'Tap', says: 'Arpeggio on or off for the sound in hand.', covers: ['arp@tap'] }], holds: 'The arpeggio of the sound in hand.' },
+    { how: 'Tap', says: 'Arpeggio on or off for the sound in hand.', covers: ['arp@tap'] },
+    { how: 'Tap twice', says: 'On, and it goes on when you let go of the keys. One tap ends it.', covers: ['arp@twice'] }], holds: 'The arpeggio of the sound in hand.' },
   { id: 'repeat', name: 'NOTE REPEAT', at: 'b7', page: 8, rows: [
-    { how: 'Tap', says: 'Repeats a held drum key in time. With FADER BANK dark: a held note. Tap again: off.', covers: ['note-repeat@tap'] }], holds: 'The repeats.' },
+    { how: 'Tap', says: 'Repeats a held drum key in time. With FADER BANK dark: a held note. Tap again: off.', covers: ['note-repeat@tap'] },
+    { how: 'Tap twice', says: 'On, and it goes on when you let go. One tap ends it.', covers: ['note-repeat@twice'] }], holds: 'The repeats.' },
   { id: 'scale', name: 'SCALE', at: 'b8', page: 9, rows: [
-    { how: 'Tap', says: 'On: the upper keys play only notes of the scale. Off: all notes.', covers: ['scale@tap'] }], holds: 'Root and scale.' },
+    { how: 'Tap', says: 'On: the upper keys play only notes of the scale. Off: all notes.', covers: ['scale@tap'] },
+    { how: 'Tap twice', says: 'On, in the next of the eight scales.', covers: ['scale@twice'] }], holds: 'Root and scale.' },
   { id: 'chord', name: 'CHORD', at: 'b9', page: 10, rows: [
     { how: 'Tap', says: 'On: one key plays a chord with the sound in hand.', covers: ['chord@tap'] }], holds: 'Which chord, and how it is played.' },
   { id: 'globe', name: 'GLOBE', at: 'b10', page: 11, rows: [
@@ -177,5 +181,5 @@ export const CONTROLS = [
     { how: 'Tap', setup: 'alone', says: 'Says ALONE on the screen: no MC-420 is connected.' },
     { how: 'Tap', setup: 'mc', says: 'Turns the knobs and keys over to the MC-420. Hold: only while it is held.', covers: ['bt@tap-/-hold'] }] },
 ];
-export const DECIDED_NOT_BUILT = ['arp@twice', 'note-repeat@twice', 'scale@twice'];
+export const DECIDED_NOT_BUILT = [];
 export const MC_ROWS = ['k4@patch:m', 'para@tap:m', 'k1-k8@after-a-para-tap:m', 'k1-k8@para:m', 'k1-k8@fader-bank:m'];

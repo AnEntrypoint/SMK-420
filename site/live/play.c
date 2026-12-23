@@ -25,6 +25,15 @@ static uint64_t frames;
 static char facts[FACTS_ROOM];
 static uint32_t facts_at;
 
+static uint8_t chip[PLACE_SECTORS * SECTOR_BYTES];
+static writer_t writer;
+
+static int chip_read(void *self, uint32_t from, void *to, uint32_t n) { (void)self; memcpy(to, chip + from - PLACES_FROM, n); return 0; }
+static int chip_erase(void *self, uint32_t sector) { (void)self; memset(chip + sector - PLACES_FROM, 0xFF, SECTOR_BYTES); return 0; }
+static int chip_write(void *self, uint32_t to, const void *from, uint32_t n) { (void)self; for (uint32_t b = 0; b < n; b++) chip[to - PLACES_FROM + b] &= ((const uint8_t *)from)[b]; return 0; }
+static void chip_rest(void *self) { (void)self; }
+static const flash_t FLASH = {0, chip_read, chip_erase, chip_write, chip_rest};
+
 static uint32_t now_ms(void) { return (uint32_t)(frames * 10u / 441u); }
 static void sends(void *self, uint32_t ports, uint32_t tick, uint8_t byte) { (void)self; (void)tick; if (ports & PORT_JACK && sent_count < sizeof sent) sent[sent_count++] = byte; }
 
@@ -38,6 +47,8 @@ GIVES(start) void start(void)
     sent_count = 0;
     snd_rig_start(&rig, tape, TAPE_BYTES, room);
     instrument_begin(&in, &rig, sends, 0);
+    memset(chip, 0xFF, sizeof chip);
+    places_find(&in.places, &FLASH);
     for (uint32_t f = 0; f < CONTROL_FADERS; f++) instrument_fader(&in, f, PLACES[f]);
     screen_start(&glass);
 }
@@ -88,6 +99,8 @@ GIVES(run) void run(uint32_t blocks)
         float gain = gain_of(in.now.value[0][J_OUTPUT]) * 0.35f;
         for (uint32_t i = 0; i < SND_BLOCK && b < MOST_BLOCKS; i++) { out[0][b * SND_BLOCK + i] = left[i] * gain; out[1][b * SND_BLOCK + i] = right[i] * gain; }
         frames += SND_BLOCK;
+        if (in.store.state == STORE_WRITES) store_writes(&in, &FLASH, &writer);
+        if (in.bring.state == BRING_ASKED) bring_reads(&in, &FLASH);
         if (frames / SND_BLOCK % LOOK_EVERY == 0) see();
     }
 }
@@ -140,7 +153,7 @@ static void put_value(uint32_t job, int32_t value)
 {
     char text[20] = "";
     what_t w = {WHAT_VALUE, 0, (uint8_t)job, 0};
-    scr_say_value(text, sizeof text, SCR_JOB[job].shows, JOB[job].places, value, scr_given_at(&live, &w, value));
+    scr_say_value(text, sizeof text, SCR_JOB[job].shows, JOB[job].places, value, scr_given_at(&live, &in, &w, value));
     put_text(text);
 }
 static void put_colour(const char *name, colour_t c)

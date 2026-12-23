@@ -50,6 +50,10 @@ export const DEMOS = [
     ...script(s => s.say('Hold KNOB BANK and turn K4. The low end goes away.').down(B.KNOB_BANK).wait(500).turn(3, 6200, 3200).wait(200).up(B.KNOB_BANK).wait(900).say('Tap KNOB BANK. Everything is back at once.').tap(B.KNOB_BANK).wait(3200)), ends: { plays: [0], sounds: true } },
   { id: 'keep', title: 'Keep what you just played', short: 'Nothing was recording? Hold SEQ and press an empty pad.', before: script(loop).events,
     ...script(s => { stab(s); s.wait(1000).say('Play something. Nothing records.').bar(BEAT, [[0, 26, 0.3], [0.75, 29, 0.3], [1.5, 26, 0.3], [2.5, 31, 0.3]]).wait(4 * BEAT).say('Hold SEQ and press the faint green pad. It plays as a loop.').down(B.SEQ).wait(500).pad(1).wait(400).up(B.SEQ).wait(3500); }), ends: { plays: [0, 1], sounds: true } },
+  { id: 'store', title: 'Store a set and load it', short: 'Stop the loops. Hold OCTAVE − and + for a second, then press OCTAVE +.', before: script(loop).events,
+    ...script(s => s.say('Stop the loops with SEQ PLAY. Storing needs silence.').tap(B.PLAY).wait(1500).say('Hold OCTAVE − and OCTAVE + for a second. The STORE page opens.').down(B.OCTAVE_DOWN).down(B.OCTAVE_UP).wait(1300).up(B.OCTAVE_DOWN).up(B.OCTAVE_UP).wait(1500)
+      .say('Press OCTAVE +. The set is stored.').tap(B.OCTAVE_UP).wait(2200).say('Hold GLOBE and low B until everything is cleared.').down(B.GLOBE).wait(600).key(11, 1900).wait(2400).say('Low A loads the set again.').key(9, 200).wait(600).up(B.GLOBE).wait(800)
+      .say('Press SEQ PLAY. The loop is back.').tap(B.PLAY).wait(3500)), ends: { plays: [0], sounds: true } },
   { id: 'ko', title: 'Play a KO from the lowest keys', short: 'Tap >. The 12 lowest keys now play the KO.', silent: 'The page has no KO, so these keys are silent here.', before: script(loop).events,
     ...script(s => s.say('Tap >. The bar on the screen turns green.').tap(B.OUT).wait(300).say('The lowest keys send notes 36 to 47 on channel 1.').bar(BEAT, four).wait(4 * BEAT).say('Tap > again to come back.').tap(B.OUT).wait(1500)), ends: { plays: [0], sends: [0x90, 36] } },
 ];

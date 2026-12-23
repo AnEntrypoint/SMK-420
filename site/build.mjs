@@ -7,20 +7,20 @@ import { rescue } from './content/rescue.mjs';
 import { pages, sheet } from './content/pages.mjs';
 import { stateOf } from './content/faults.mjs';
 
-const [live, out] = process.argv.slice(2), here = new URL('.', import.meta.url).pathname, root = here + '../', repo = 'https://github.com/AnEntrypoint/smk37-instrument';
+const [live, out] = process.argv.slice(2), here = new URL('.', import.meta.url).pathname, root = here + '../', repo = 'https://github.com/AnEntrypoint/SMK-420';
 const facts = JSON.parse(await readFile(live + '/facts.json', 'utf8')), read = path => readFile(path, 'utf8'), git = (...a) => execFileSync('git', ['-C', root, ...a], { encoding: 'utf8' }).trim();
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const commit = git('rev-parse', 'HEAD'), date = git('show', '-s', '--format=%cs', 'HEAD');
 await mkdir(out, { recursive: true });
 
 const audit = await read(root + 'ANALYSIS.md');
-const need = (pattern, what) => { const m = audit.match(pattern); if (!m) throw new Error('ANALYSIS.md no longer says: ' + what); return m; };
 const faults = [...audit.split('## Ways to fail')[0].matchAll(/^\| (A\d+) \|.*\|\s*([^|]*?)\s*\|$/gm)].map(m => ({ id: m[1], state: m[2] }));
-const load = need(/usual playing (\d+) us at most, everything with 12 drums (\d+) us \((\d+) %\), none missed in ([\d,]+) blocks/, 'the load of the current build');
+const load = audit.match(/usual playing (\d+) us at most, everything with 12 drums (\d+) us \((\d+) %\), none missed in ([\d,]+) blocks/);
+if (!load) console.log('WANTED the load of the current build in ANALYSIS.md, in the words build.mjs looks for');
 const kinds = faults.map(f => stateOf(f.state)), count = k => kinds.filter(x => x === k).length;
 const analysis = {
   signed: /^Signed: [0-9a-f]{64}$/m.test(audit), faults, count: faults.length - count('was no fault'), closed: count('closed'), changed: count('changed, not yet shown to work'), open: count('open') + count('not closed'),
-  usualUs: +load[1], heavyUs: +load[2], usual: Math.round(+load[1] / 7.25), heavy: +load[3], blocks: load[4] + ' blocks', aim: +need(/Aim: (\d+) %/, 'the aim for the load')[1],
+  load: !!load, ...(load && { usualUs: +load[1], heavyUs: +load[2], usual: Math.round(+load[1] / 7.25), heavy: +load[3], blocks: load[4] + ' blocks' }),
 };
 
 const valueOf = j => j.names.length && j.names.length <= 6 ? j.names.join(', ') : j.least === j.most ? '' : j.least + ' to ' + j.most;
@@ -74,32 +74,32 @@ for (const f of ['live.wasm', 'ready.png']) await cp(live + '/' + f, out + '/' +
 const kb = async f => Math.round((await stat(out + '/' + f)).size / 1024);
 const sizes = { 'live.wasm': await kb('live.wasm') };
 
-const approved = JSON.parse(await read(here + 'content/approved.json')), rescueText = rescue({ repo });
+const approved = JSON.parse(await read(here + 'content/approved.json')), rescueText = rescue({ repo: approved.repo });
 const rescueSum = createHash('sha256').update(rescueText).digest('hex');
 console.log('rescue page', rescueSum, approved.rescue === rescueSum ? 'approved' : 'NOT approved, held back');
 const changes = git('log', '-12', '--format=%h%x09%cs%x09%s', '--', 'instrument/controls', 'instrument/sound', 'instrument/screen', 'firmware').split('\n').map(l => { const [h, d, text] = l.split('\t'); return { id: h, date: d, text: text.replace(/ ?\[skip ci\]/, '') }; });
 
 const brief = Object.fromEntries(facts.jobs.filter(j => j.brief && j.name.length > 6 && j.brief !== j.name).map(j => [j.name, j.brief]));
-const context = { brief, facts, demos: DEMOS, esc, repo, commit, date, analysis, changes, partsHtml, rescueApproved: approved.rescue === rescueSum, kb: f => sizes[f] };
+const context = { brief, facts, demos: DEMOS, esc, repo, commit, date, analysis, changes, partsHtml, rescueApproved: approved.rescue === rescueSum, rescueRepo: approved.repo, kb: f => sizes[f] };
 const all = pages(context), nav = all.filter(p => p.nav);
 const shell = (p, body, print = false) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(p.title)}</title><meta name="description" content="${esc(p.description)}"><meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff"><meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d0e11"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">${print ? '<link rel="stylesheet" href="sheet.css">' : `<link rel="stylesheet" href="style.css"><link rel="preload" href="inter-tight.woff2" as="font" type="font/woff2" crossorigin>`}<link rel="icon" href="icon.svg" type="image/svg+xml"></head>
 <body>${body}</body></html>
 `;
 const frame = p => shell(p, `<a class="skip" href="#main">To the text</a>
-<header class="top"><div class="wide"><a class="name" href="./"${p.path === 'index.html' ? ' aria-current="page"' : ''}>SMK37 Instrument</a><nav aria-label="Pages"><ul>${nav.map(n => `<li><a href="${n.path}"${n.path === p.path ? ' aria-current="page"' : ''}>${n.nav}</a></li>`).join('')}</ul></nav><form class="find" role="search" action="controls.html"><label for="find" hidden>Search</label><input id="find" type="search" placeholder="Search" autocomplete="off" aria-label="Search the manual"><ol id="found" hidden></ol></form></div></header>
+<header class="top"><div class="wide"><a class="name" href="./"${p.path === 'index.html' ? ' aria-current="page"' : ''}>SMK-420</a><nav aria-label="Pages"><ul>${nav.map(n => `<li><a href="${n.path}"${n.path === p.path ? ' aria-current="page"' : ''}>${n.nav}</a></li>`).join('')}</ul></nav><form class="find" role="search" action="controls.html"><label for="find" hidden>Search</label><input id="find" type="search" placeholder="Search" autocomplete="off" aria-label="Search the manual"><ol id="found" hidden></ol></form></div></header>
 <main id="main" class="wide">${p.body}</main>
 <footer><div class="wide"><a href="source.html">Source and credits</a><a href="sheet.html">One printed page</a><a href="${repo}">GitHub</a><span>Not connected with M-VAVE.</span></div></footer><script src="app.js" defer></script>`);
 for (const p of all) await writeFile(out + '/' + p.path, frame(p));
 await writeFile(out + '/404.html', frame({ path: '404.html', title: 'Not found', description: 'This page does not exist.', body: '<h1>This page does not exist</h1><p>Use the search above, or go to the <a href="./">start</a>.</p>' }));
 await cp(here + 'look/sheet.css', out + '/sheet.css');
 await cp(here + 'look/icon.svg', out + '/icon.svg');
-await writeFile(out + '/sheet.html', shell({ title: 'SMK37 Instrument, all controls on one page', description: 'All controls on one page, A4, for printing.' }, `<p class="screen-only"><a href="controls.html">Back to the controls</a>. Print this page on A4 or Letter, across.</p><main>${sheet({ facts, valueOf: j => esc(valueOf(j)).replace(/ to /, '…'), commit, date, lowOf })}</main>`, true));
+await writeFile(out + '/sheet.html', shell({ title: 'SMK-420, all controls on one page', description: 'All controls on one page, A4, for printing.' }, `<p class="screen-only"><a href="controls.html">Back to the controls</a>. Print this page on A4 or Letter, across.</p><main>${sheet({ facts, valueOf: j => esc(valueOf(j)).replace(/ to /, '…'), commit, date, lowOf })}</main>`, true));
 
 const strip = h => h.replace(/<[^>]*>/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 const index = [];
-const ALSO = { loop: 'record first start', echo: 'delay throw dub', dub: 'dub loop hear listen', undo: 'back mistake delete', mute: 'stop silence', drop: 'filter build', keep: 'forgot capture last', ko: 'ep-133 ep-40 midi' };
-for (const d of DEMOS) index.push([d.title, d.short, 'play.html#' + ({ dub: 'dub', echo: 'dub', drop: 'drop', ko: 'ko' }[d.id] || 'first'), ALSO[d.id]]);
+const ALSO = { loop: 'record first start', echo: 'delay throw dub', dub: 'dub loop hear listen', undo: 'back mistake delete', mute: 'stop silence', drop: 'filter build', store: 'save keep load memory preset', keep: 'forgot capture last', ko: 'ep-133 ep-40 midi' };
+for (const d of DEMOS) index.push([d.title, d.short, 'play.html#' + ({ store: 'store', dub: 'dub', echo: 'dub', drop: 'drop', ko: 'ko' }[d.id] || 'first'), ALSO[d.id]]);
 index.push(['Go back to V016', 'Back up, what not to do, what you see.', 'rescue.html', 'restore return factory original stock flash backup calibration reset brick dead']);
 index.push(['Install', 'There is nothing to install yet, and why.', 'install.html', 'download flash firmware update pro elite mke']);
 index.push(['Stuck note: all notes off', 'Hold < and press SEQ PLAY.', 'controls.html#back', 'hangs panic hanging']);

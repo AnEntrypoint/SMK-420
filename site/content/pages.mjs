@@ -16,9 +16,9 @@ export const pages = c => {
   const nothing = `<strong>There is nothing to install yet.</strong> The firmware has not run on a keyboard, and our audit has not signed it. <a href="install.html">What is missing</a>`;
 
   return [
-{ path: 'index.html', nav: '', title: 'SMK37 Instrument: a firmware for the M-VAVE SMK-37 Elite', description: 'Sixteen loops, five sounds, drums and dub effects on the SMK-37 Elite. Try the panel in the browser. Not ready to install.',
-body: `<h1>A loop instrument for the M-VAVE SMK-37 Elite</h1>
-<p class="text">Drums on the lowest keys, four sounds on the others, sixteen loops on the pads, echo and reverb under one button. ${signed ? '' : '<strong>There is nothing to install yet.</strong> <a href="install.html">Why</a>'}</p>
+{ path: 'index.html', nav: '', title: 'SMK-420, firmware for the M-VAVE SMK-37 Elite', description: 'Sixteen loops, five sounds, drums and dub effects on the SMK-37 Elite. Try the panel in the browser. Not ready to install.',
+body: `<h1>SMK-420, firmware for the M-VAVE SMK-37 Elite</h1>
+<p class="text">A loop instrument: drums on the lowest keys, four sounds on the others, sixteen loops on the pads, echo and reverb under one button. ${signed ? '' : '<strong>There is nothing to install yet.</strong> <a href="install.html">Why</a>'}</p>
 <ul class="tasks first">
 <li><button type="button" data-show="loop"><b>Record a loop</b></button></li>
 <li><button type="button" data-show="echo"><b>Throw an echo</b></button></li>
@@ -48,6 +48,8 @@ ${live('Press "Show me" at any step. The panel plays it with sound.')}
 <li>Hold FX and low C to throw the same sound to the reverb. Hold low F to cut the bass.</li>
 <li>Hold GLOBE and low D: everything is silent, the echoes ring on. Let go and it is back.</li>
 <li>Mute the drums, throw one chord, bring them back.</li></ol>
+<h2 id="store">Keep a set</h2>
+<ol><li>${esc(demo('store').short)} ${showButton('store')}</li><li>Hold GLOBE, choose the place with K8, press low A: it is loaded. Loops that play are replaced; &lt; brings them back.</li></ol>
 <h2 id="rolling">A rolling bass</h2>
 <ol><li>Record four kicks on one pad.</li><li>With BASS in hand, tap ARP and hold a key. ROLL plays the three sixteenths between two kicks.</li><li>Hold ARP and turn K1 forward. The bass goes on when you let go.</li><li>Turn K4 slowly to open the filter. The movement repeats until you turn the knob again.</li></ol>
 <h2 id="drop">A drop</h2>
@@ -93,7 +95,7 @@ ${facts.kits.map((kit, n) => `<tr><th scope="row">${kit}</th>${facts.sounds.map(
 <p class="text later">Whole pieces played by the firmware in the emulator are being made again, because the last ones used the wrong sounds.</p>` },
 
 { path: 'rescue.html', nav: 'Back to V016', title: 'Back up and go back to V016', description: 'Backup, the way back to V016 and what not to do, for the SMK-37 Elite.',
-body: rescueApproved ? `<div class="text">${rescue(c)}</div>` : `<div class="text"><h1>Back up and go back to V016</h1>
+body: rescueApproved ? `<div class="text">${rescue({ repo: c.rescueRepo })}</div>` : `<div class="text"><h1>Back up and go back to V016</h1>
 <p>This page is being checked by the person who audits the firmware. A wrong word here could cost a keyboard its factory calibration, so it appears when the check is done.</p>
 <p>There is nothing of ours to install yet, so there is nothing of ours to go back from.</p>
 <p>Until then, the conditions the audit has written down are in <a href="${repo}/blob/main/ANALYSIS.md#conditions-for-every-install">ANALYSIS.md</a>.</p></div>` },
@@ -104,7 +106,7 @@ body: signed ? (() => { throw new Error('The analysis is signed: write the insta
 <h2 id="missing">What is missing</h2>
 <ul><li>The way there and the way back, shown with a power cut at any moment, with the calibration unchanged.</li>
 <li>Every fault that was found, closed or shown to do no harm. Now: ${analysis.closed} of ${analysis.count} are closed, ${analysis.changed} changed but not yet shown to work, ${analysis.open} open. <a href="state.html#faults">The list</a></li>
-<li>Room in the heaviest set: ${analysis.heavy} % of the time is used, the aim is ${analysis.aim} %.</li></ul>
+${analysis.load ? `<li>Time to spare in the heaviest set: its longest block takes ${analysis.heavy} % of its time. The aim is 30 to 50 %, on both processors.</li>` : ''}</ul>
 <h2 id="mine">Will it run on mine?</h2>
 <table><thead><tr><th>Keyboard</th><th>Answer</th></tr></thead><tbody>
 <tr><th scope="row">SMK-37 Elite</th><td>Yes, this is the one it is made for. V016 must be on it, not V013 or V015.</td></tr>
@@ -131,13 +133,13 @@ body: `<h1>What works and what does not</h1>
 <h2 id="checks">Checked in this build</h2>
 <p class="text">Each of these was played on the firmware's own code just before this page was published, and ended as told.</p>
 <ul class="text">${demos.map(d => `<li>${esc(d.title)}</li>`).join('')}</ul>
-<h2 id="load">Time to compute the sound</h2>
+${analysis.load ? `<h2 id="load">Time to compute the sound</h2>
 <p class="text">Measured in the emulator, not on a keyboard. The sound is made in blocks of 725 millionths of a second.</p>
 <table class="stack"><thead><tr><th>What plays</th><th>Longest block</th><th>Part of the time</th></tr></thead><tbody>
 <tr><th scope="row">Usual playing</th><td>${analysis.usualUs} µs</td><td>${analysis.usual} %</td></tr><tr><th scope="row">Everything at once, with 12 drums</th><td>${analysis.heavyUs} µs</td><td>${analysis.heavy} %</td></tr></tbody></table>
-<p class="text">No block was missed in ${analysis.blocks}. The aim is at most ${analysis.aim} %. Time from key to sound: not measured yet.</p>
+<p class="text">No block was missed in ${analysis.blocks}. The aim: the longest block of the heaviest set takes 30 to 50 % of its time, on both processors. Time from key to sound: not measured yet.</p>` : ''}
 <h2 id="not-yet">Not there yet</h2>
-<ul class="text"><li>Storing sets. All loops and settings are lost at switch-off.</li><li>GLOBE with the low keys F# to A#: resample, live input, input 1, load, input 2.</li><li>PATCH with low A# and B: your own drums and phrases.</li><li>SCATTER, K6 with KNOB BANK, on its own.</li><li>The pedal.</li><li>Playing together with an MC-420.</li><li>A keyboard that runs it.</li></ul>
+<ul class="text"><li>GLOBE with the low keys F#, G, G# and A#: resample, live input, input 1, input 2.</li><li>PATCH with low A# and B: your own drums and phrases.</li><li>SCATTER, K6 with KNOB BANK, on its own.</li><li>The pedal.</li><li>Playing together with an MC-420. The link has not come up in the emulator yet.</li><li>Storing is new. It works in this build, and faults A27 to A29 below are about it.</li><li>A keyboard that runs it.</li></ul>
 <h2 id="faults">Faults our audit found</h2>
 <p class="text">In plain words. The exact text is in <a href="${repo}/blob/${commit}/ANALYSIS.md">ANALYSIS.md</a>. "Changed, not yet shown to work" means: the source was corrected, but no test has proved it.</p>
 <table class="stack"><thead><tr><th>No.</th><th>Fault</th><th>State</th></tr></thead><tbody>
@@ -163,8 +165,8 @@ body: `<div class="text"><h1>Source and credits</h1>
 export const sheet = ({ facts, valueOf, commit, date, lowOf }) => {
   const knob = (p, n) => { const j = facts.pages[p].map[0][n]; return j ? facts.jobs[j] : null; };
   const names = { 1: 'KNOB BANK', 2: 'FADER BANK', 3: 'PATCH', 4: 'PARA', 5: 'FX', 6: 'SEQ', 7: 'ARP', 8: 'NOTE REPEAT', 9: 'SCALE', 10: 'CHORD', 11: 'GLOBE' };
-  const cell = j => j ? ['SCATTER', 'SET'].includes(j.id) ? `<i>${j.name}</i>` : `<b>${j.name}</b> ${valueOf(j)}` : '';
-  return `<h1>SMK37 Instrument, all controls</h1>
+  const cell = j => j ? j.id === 'SCATTER' ? `<i>${j.name}</i>` : `<b>${j.name}</b> ${valueOf(j)}` : '';
+  return `<h1>SMK-420, all controls</h1>
 ${drawing()}
 <table class="map"><thead><tr><th>Hold</th>${[1, 2, 3, 4, 5, 6, 7, 8].map(n => `<th>K${n}</th>`).join('')}</tr></thead><tbody>
 ${[0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(p => `<tr><th scope="row">${p ? names[p] : 'nothing'}</th>${[0, 1, 2, 3, 4, 5, 6, 7].map(n => `<td>${cell(knob(p, n))}</td>`).join('')}</tr>`).join('')}
@@ -176,5 +178,5 @@ ${[['nothing', facts.drums.map(d => d.toLowerCase())], ...[3, 4, 5, 9, 10, 11].m
 <div><h2>Pads</h2><p><b>empty</b> record · <b>red</b> close the loop · <b>green</b> mute · <b>yellow</b> play · <b>held 1 s</b> erase · with <b>&lt;</b> this pad's last change · with <b>SEQ</b> empty: keep what you played, full: pick · with <b>FADER BANK</b> pick, for the knobs and levels</p></div>
 <div><h2>Faders</h2><p><b>1</b> keys · <b>2</b> loops · <b>3</b> drums · <b>4</b> length. With <b>PARA</b>: attack, decay, sustain, release. With <b>FADER BANK</b>: levels of four loops. With <b>GLOBE</b>: 4 is the output.</p>
 <h2>When it hangs</h2><p>Hold <b>&lt;</b>, press <b>SEQ PLAY</b>: all notes off.</p></div></div>
-<p class="foot">In grey: not there yet. Not ready to install. Source ${commit.slice(0, 7)}, ${date}. anentrypoint.github.io/smk37-instrument</p>`;
+<p class="foot">In grey: not there yet. Not ready to install. Source ${commit.slice(0, 7)}, ${date}. anentrypoint.github.io/SMK-420</p>`;
 };
