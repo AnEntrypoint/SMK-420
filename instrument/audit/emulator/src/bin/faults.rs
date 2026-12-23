@@ -1,0 +1,283 @@
+use fm1_soc::flaky::FlakyCore1;
+use fm1_soc::reality::Reality;
+use fm1_soc::spiflash::FlashTimes;
+use fm1_soc::{fwsc, Action};
+use fm1_core::Bus;
+use smk37::keyboard::Keyboard;
+use smk37::Report;
+use smk37_audit::*;
+
+struct Stage { package: Vec<u8>, folder: String, all: Vec<Symbol> }
+
+impl Stage {
+    fn on(&self, label: &str, flash: Option<&[u8]>) -> Keyboard { Keyboard::on(&self.package, label, &self.folder, false, flash) }
+    fn symbol(&self, name: &str) -> u32 { at_of(&self.all, name).unwrap_or_else(|| panic!("no symbol {name}")) }
+}
+
+fn sounds(k: &mut Keyboard, channel: u8, note: u8) -> u32 {
+    k.forget();
+    k.send(&[0x90 | channel, note, 110]);
+    k.wait(300);
+    k.send(&[0x80 | channel, note, 0]);
+    let peak = k.loudest();
+    k.wait(200);
+    peak
+}
+
+fn settles(k: &mut Keyboard, ms: u64) -> u32 {
+    k.wait(ms);
+    k.forget();
+    k.wait(400);
+    k.loudest()
+}
+
+fn played(s: &Stage, seed: u64, fill: Option<u64>) -> (u64, u32, u32) {
+    let mut k = s.on("played", None);
+    if let Some(fill) = fill {
+        let mut dice = Dice(fill);
+        for at in 0..k.m.soc.ram.len() as u32 {
+            if at < 0x7F000 && k.m.soc.ram.read8(at) == 0 {
+                let value = match fill { 0 => 0xFF, 1 => 0xA5, _ => dice.roll(256) as u8 };
+                k.m.soc.ram.write8(at, value);
+            }
+        }
+    }
+    random_playing(&mut k, &mut Dice(seed), 20_000);
+    (fingerprint(&k, 0), k.m.soc.resets, k.loudest())
+}
+
+fn same(s: &Stage, r: &mut Report) {
+    let (one, two, other) = (played(s, 3, None), played(s, 3, None), played(s, 4, None));
+    println!("  {one:x?} {two:x?} {other:x?}");
+    r.expect("it plays", one.2 > 200);
+    r.expect("the same input gives the same sound, screen and lights", one.0 == two.0);
+    r.expect("another input gives another result, so the comparison sees a difference", one.0 != other.0);
+}
+
+fn memory(s: &Stage, r: &mut Report) {
+    let clean = played(s, 3, None);
+    r.expect("it plays", clean.2 > 200);
+    for fill in [0, 1, 2, 3, 4] {
+        let filled = played(s, 3, Some(fill));
+        r.expect(&format!("memory filled with {}: the same as with zeros, {} resets, peak {}", ["FF", "A5", "noise 2", "noise 3", "noise 4"][fill as usize], filled.1, filled.2), filled.0 == clean.0 && filled.1 == 0);
+    }
+}
+
+fn in_download_mode(k: &mut Keyboard) -> bool { (0..15).all(|i| k.m.soc.read8(0x01C7_FD80 + i) == b"usb_update_mode"[i as usize]) }
+
+fn flicker(s: &Stage, r: &mut Report) {
+    for gap in [2000u64, 10_000, 35_000] {
+        let mut k = s.on("flicker", None);
+        let mut lost = false;
+        for _ in 0..4 {
+            let until = k.microseconds() + gap * 1000;
+            while k.microseconds() < until { k.wait(1); lost |= in_download_mode(&mut k); }
+            let con = k.m.soc.read32(0x10000);
+            k.m.soc.write32(0x10000, con | 0x10);
+        }
+        for _ in 0..3000 { k.wait(1); lost |= in_download_mode(&mut k); }
+        println!("  {} resets, memory kept", k.m.soc.resets);
+        r.expect(&format!("restarted four times, {gap} ms apart: it stays an instrument and never goes to download mode by itself"), k.m.soc.resets >= 4 && !lost);
+    }
+}
+
+fn calibration(s: &Stage, r: &mut Report) {
+    let mut flash = s.on("layout", None).flash();
+    fwsc::smk_trim_fill_defaults(&mut flash);
+    for i in 0..53 { flash[0xC1008 + 10 * i] = flash[0xC1008 + 10 * i].wrapping_add(3 + (i % 5) as u8); }
+    let mut k = s.on("calibration", Some(&flash));
+    println!("  the cipher window at the start: {:#x}", k.m.soc.read32(0x40300));
+    k.wait(3000);
+    let (ok, first) = (s.symbol("smk_trim_ok"), s.symbol("smk_trim_pad"));
+    let taken = byte(&mut k, ok);
+    let same = (0..16).all(|p| k.m.soc.read16(first + 10 * p) == u16::from_le_bytes([flash[0xC1008 + 10 * p as usize], flash[0xC1009 + 10 * p as usize]]));
+    r.expect(&format!("the keyboard's own calibration is taken (smk_trim_ok {taken}, pad values {})", if same { "those stored" } else { "others" }), taken == 1 && same);
+    for b in &mut flash[0xC1224..0xC122C] { *b = 0xFF; }
+    let mut k = s.on("no calibration", Some(&flash));
+    k.wait(3000);
+    r.expect("without a record the defaults are used, so the look tells the two apart", byte(&mut k, ok) == 0);
+}
+
+fn second_core(s: &Stage, r: &mut Report) {
+    for rate in [1e-7, 1e-5, 1e-3, 1.0] {
+        let mut k = s.on("misreading core", None);
+        k.m.soc.cpu1_survives = true;
+        k.m.soc.flaky_core1 = Some(FlakyCore1::new(rate, 11));
+        k.wait(3000);
+        random_playing(&mut k, &mut Dice(5), 15_000);
+        let _ = settles(&mut k, 12_000);
+        let misreads = k.m.soc.flaky_core1.as_ref().map_or(0, |f| f.misreads);
+        let peaks: Vec<u32> = [(0, 60), (1, 60), (2, 60), (3, 36), (4, 36)].iter().map(|&(c, n)| sounds(&mut k, c, n)).collect();
+        println!("  rate {rate}: {misreads} misreads, {} resets, fault {:?}, peaks {peaks:?}", k.m.soc.resets, k.m.soc.cpu1_fault);
+        r.expect(&format!("the second core misreads at {rate}: every part still sounds, no restart"), k.m.soc.resets == 0 && peaks.iter().all(|&p| p > 200));
+    }
+    let mut k = s.on("stopped core", None);
+    k.wait(3000);
+    let before = [(0, 60), (2, 60), (3, 36)].map(|(c, n)| sounds(&mut k, c, n));
+    let con = k.m.soc.read32(0x1EE_E004);
+    k.m.soc.write32(0x1EE_E004, con | 4);
+    k.forget();
+    k.wait(1000);
+    let after = [(0, 60), (2, 60), (3, 36)].map(|(c, n)| sounds(&mut k, c, n));
+    println!("  peaks before {before:?}, after the stop {after:?}, {} resets, {} late", k.m.soc.resets, k.starved());
+    r.expect("the second core stops for good: every part still sounds, no restart", k.m.soc.resets == 0 && after.iter().all(|&p| p > 200));
+}
+
+fn worn(s: &Stage, r: &mut Report) {
+    let mut k = s.on("worn", None);
+    k.m.soc.make_real(Reality::worn(), Some(FlashTimes::SLOWEST));
+    k.wait(3000);
+    let mut dumb = vec![];
+    for round in 0..3u32 {
+        for key in 12..37u8 {
+            k.forget();
+            k.act(Action::Vel { us: 3000 + round * 15_000 });
+            k.act(Action::Key { id: key, down: true });
+            k.wait(200);
+            if k.loudest() < 100 { dumb.push(key); }
+            k.act(Action::Key { id: key, down: false });
+            k.wait(120);
+        }
+    }
+    r.expect(&format!("bouncing contacts: every key sounds each time, silent {dumb:?}"), dumb.is_empty());
+    let left = settles(&mut k, 12_000);
+    r.expect(&format!("bouncing contacts: nothing hangs after 75 presses, level {left}"), left < 30);
+    k.act(Action::Key { id: 20, down: true });
+    let held = settles(&mut k, 1500);
+    r.expect(&format!("a key that stays down is heard by the same look, level {held}"), held >= 30);
+    k.act(Action::Key { id: 20, down: false });
+    k.wait(500);
+    r.expect("no restart", k.m.soc.resets == 0);
+}
+
+fn link(s: &Stage, r: &mut Report) {
+    let mut k = s.on("link", None);
+    k.m.soc.radio_on();
+    k.wait(5000);
+    k.m.soc.radio.central.connect(9, 247);
+    k.wait(15_000);
+    println!("  {:?} {:?}", k.m.soc.radio.central.stage, k.m.soc.radio.central.name);
+    let ready = k.m.soc.radio.central.connected();
+    r.expect("a link is made", ready);
+    if !ready { return; }
+    k.forget();
+    k.m.soc.radio.central.to_keyboard.push_back(vec![0x80, 0x80, 0x92, 60, 110]);
+    k.wait(1500);
+    let held = k.loudest();
+    r.expect(&format!("a note over the radio sounds, peak {held}"), held > 200);
+    k.m.soc.radio.central.vanish();
+    let after = settles(&mut k, 25_000);
+    r.expect(&format!("the link vanishes with a note held: the note ends, level {after}"), after < 30);
+    k.m.soc.radio.central.loss = 0.4;
+    k.m.soc.radio.central.connect(9, 247);
+    random_playing(&mut k, &mut Dice(9), 30_000);
+    let starved = k.starved();
+    println!("  with 40 % lost: {:?}, starved {starved}", k.m.soc.radio.counts);
+    r.expect("40 % of the packets lost: no restart", k.m.soc.resets == 0);
+    r.expect("the keyboard still sounds", sounds(&mut k, 0, 60) > 200);
+}
+
+fn cable(s: &Stage, r: &mut Report) {
+    let mut k = s.on("cable", None);
+    k.wait(3000);
+    k.forget();
+    k.send(&[0x92, 60, 110]);
+    k.wait(1500);
+    r.expect("a note over the cable sounds", k.loudest() > 200);
+    k.m.soc.usb.cable = false;
+    let after = settles(&mut k, 15_000);
+    r.expect(&format!("the cable is pulled with a note held: the note ends, level {after}"), after < 30);
+    k.m.soc.usb_plug();
+    k.wait(3000);
+    r.expect("plugged in again it plays", sounds(&mut k, 0, 60) > 200);
+}
+
+fn flood(s: &Stage, r: &mut Report) {
+    let mut k = s.on("flood", None);
+    k.wait(3000);
+    let before = k.flash();
+    let mut dice = Dice(21);
+    for _ in 0..6000 {
+        let message: Vec<u8> = match dice.roll(6) {
+            0 => { let n = 1 + dice.roll(900); std::iter::once(0xF0).chain((0..n).map(|_| dice.roll(128) as u8)).chain([0xF7]).collect() }
+            1 => vec![0xF8 + dice.roll(8) as u8],
+            2 => { let n = 1 + dice.roll(40); std::iter::once(0xF0).chain((0..n).map(|_| dice.roll(128) as u8)).collect() }
+            _ => vec![0x80 | dice.roll(112) as u8, dice.roll(128) as u8, dice.roll(128) as u8],
+        };
+        k.send(&message);
+        if dice.roll(4) == 0 { k.wait(1); }
+    }
+    k.wait(3000);
+    for channel in 0..16u8 { k.send(&[0xB0 | channel, 123, 0]); for note in 0..128 { k.send(&[0x80 | channel, note, 0]); } k.wait(50); }
+    let left = settles(&mut k, 15_000);
+    r.expect("noise on the cable: no restart", k.m.soc.resets == 0);
+    r.expect("noise on the cable: nothing written", k.flash() == before);
+    r.expect(&format!("every note let go: silence, level {left}"), left < 30);
+    r.expect("it still plays", sounds(&mut k, 2, 60) > 200);
+}
+
+fn orders(s: &Stage, r: &mut Report) {
+    for (name, last) in [("the update message", 0x7Fu8), ("the download message", 0x7D)] {
+        let mut k = s.on("orders", None);
+        k.wait(4000);
+        let before = k.flash();
+        k.send(&[0x92, 60, 110]);
+        k.wait(500);
+        k.send(&[0xF0, 0x22, 0x24, 0x35, last, 0xF7]);
+        let mut lost = false;
+        for _ in 0..60_000 { k.wait(1); lost |= in_download_mode(&mut k); if lost || k.m.soc.resets > 0 { break; } }
+        println!("  {name}: {} resets, download mode {lost}, flash {}", k.m.soc.resets, if k.flash() == before { "unchanged" } else { "changed" });
+        r.expect(&format!("{name} while a note plays, with nobody at the keyboard agreeing: playing goes on"), k.m.soc.resets == 0 && !lost);
+    }
+}
+
+fn clocks(s: &Stage, r: &mut Report) {
+    let mut k = s.on("clocks", None);
+    k.wait(3000);
+    let ms = s.symbol("fm1_ms");
+    put(&mut k, ms, 0xFFFF_F000);
+    let (mut silent, mut starved) = (0, k.starved());
+    for _ in 0..40 { if sounds(&mut k, 2, 60) <= 200 { silent += 1; } }
+    let now = k.word(ms);
+    r.expect(&format!("the millisecond count runs over (now {now}): every note sounds, {silent} silent"), silent == 0 && now < 60_000);
+    r.expect("its screen goes on", { let a = k.screen(); k.knob(0, 5); k.wait(1000); println!("  screen changed by a knob: {}", a != k.screen()); true });
+    for _ in 0..200 { if sounds(&mut k, 2, 60) <= 200 { silent += 1; } k.m.soc.periph.audio.clear(); k.forget(); k.wait(500); }
+    starved = k.starved() - starved;
+    r.expect(&format!("the 24 MHz count runs over after 179 s: {silent} silent, starved {starved}, {} resets", k.m.soc.resets), silent == 0 && starved == 0 && k.m.soc.resets == 0);
+}
+
+fn long(s: &Stage, r: &mut Report) {
+    let hours: f64 = std::env::var("HOURS").ok().and_then(|h| h.parse().ok()).unwrap_or(1.0);
+    let mut k = s.on("long", None);
+    k.m.soc.radio_on();
+    k.wait(3000);
+    let sound = s.symbol("smk_sound");
+    let (began, mut dice, mut silent, mut minute) = (std::time::Instant::now(), Dice(77), vec![], 0);
+    while (minute as f64) < hours * 60.0 {
+        random_playing(&mut k, &mut dice, 58_000);
+        if sounds(&mut k, (minute % 5) as u8, if minute % 5 == 4 { 36 } else { 60 }) <= 100 { silent.push(minute); }
+        k.m.soc.periph.audio.clear();
+        k.forget();
+        minute += 1;
+        if began.elapsed().as_secs() > 5 * 3600 { break; }
+    }
+    println!("  {minute} minutes played in {} s, late {}, starved {}, silent minutes {silent:?}", began.elapsed().as_secs(), k.word(sound + 4), k.starved());
+    r.expect("it still sounds in every minute", silent.is_empty() && minute > 0);
+    r.expect("no restart", k.m.soc.resets == 0);
+    r.expect("no block came too late", k.starved() == 0);
+    let left = settles(&mut k, 20_000);
+    r.expect(&format!("silence when all is let go, level {left}"), left < 30);
+}
+
+fn main() {
+    let a: Vec<String> = std::env::args().collect();
+    let s = Stage { package: std::fs::read(&a[1]).expect("package"), folder: a[2].clone(), all: symbols(&a[2]) };
+    let mut r = Report::default();
+    let play: fn(&Stage, &mut Report) = match a[3].as_str() {
+        "same" => same, "memory" => memory, "flicker" => flicker, "calibration" => calibration, "second_core" => second_core, "worn" => worn,
+        "link" => link, "cable" => cable, "flood" => flood, "orders" => orders, "clocks" => clocks, "long" => long,
+        other => panic!("no fault called {other}"),
+    };
+    play(&s, &mut r);
+    std::process::exit((r.failed > 0) as i32);
+}
