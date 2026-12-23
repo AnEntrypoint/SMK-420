@@ -52,7 +52,7 @@ static const snd_sound_t SND_SOUND[SND_SOUNDS] = {
      .cutoff = 72.0f, .resonance = 0.55f, .contour = 30.0f, .track = 0.6f, .attack = 0.012f, .decay = 0.8f, .sustain = 0.6f, .release = 0.2f,
      .open_attack = 0.06f, .open_decay = 0.4f, .open_sustain = 0.2f, .detune = 12.0f, .interval = 5.0f, .spread = 0.45f, .motion = 0.3f, .speed = 5.5f,
      .motion_open = 18.0f, .motion_pitch = 0.4f, .ratio = 2.0f, .glide = 0.09f, .push = 1.0f, .level = 0.349f}},
-    {"WAREHOUSE", {.tone = {0.0f, 0.9f, 0.2f, 0.4f, 0.0f, 0.02f, 0.0f, 0.0f}, .kind = SND_STAB, .width = 3,
+    {"WAREHOUSE", {.full = 107.0f, .tone = {0.0f, 0.9f, 0.2f, 0.4f, 0.0f, 0.02f, 0.0f, 0.0f}, .kind = SND_STAB, .width = 3,
      .cutoff = 70.0f, .resonance = 0.25f, .contour = 34.0f, .track = 0.4f, .attack = 0.001f, .decay = 0.6f, .release = 0.3f, .open_attack = 0.001f,
      .open_decay = 0.25f, .detune = 16.0f, .interval = 7.0f, .spread = 0.5f, .speed = 0.3f, .motion_open = 12.0f, .ratio = 2.0f, .push = 1.0f,
      .level = 0.431f}},

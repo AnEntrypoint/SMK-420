@@ -59,7 +59,7 @@ int main(int count, char **given)
             snprintf(name, sizeof name, "%s-%s-%02u", chance ? "hits" : "drum", SND_KIT_NAME[s], (unsigned)d);
             begin(s, folder, name);
             if (chance) rest(2000);
-            for (uint32_t i = 0; i < (chance ? 64u : 3u); i++) { snd_rig_hit(&rig, d, chance ? 110 : 60 + 30 * i); play(chance ? 350 : 700); }
+            for (uint32_t i = 0; i < (chance ? 256u : 3u); i++) { snd_rig_hit(&rig, d, chance ? 110 : 60 + 30 * i); play(chance ? 350 : 700); }
             fclose(file);
         }
         for (uint32_t busy = 0; busy < 2; busy++) {
@@ -69,17 +69,17 @@ int main(int count, char **given)
                 snd_rig_set(&rig, t, SND_TRACK_REVERB, 11520);
                 snd_rig_set(&rig, t, SND_TRACK_DELAY, 11520);
                 snd_rig_set(&rig, t, SND_TRACK_DRIVE, 11520);
-                snd_rig_set(&rig, t, SND_FILTER, 11000);
+                if (t != SND_BASS) snd_rig_set(&rig, t, SND_FILTER, 11000);
                 snd_rig_set(&rig, t, SND_TRACK_COLOUR, 5000);
             }
             snd_rig_shared(&rig, SND_SHARED_RUMBLE, busy ? 9000 : 0);
             snd_rig_shared(&rig, SND_SHARED_DUCK, 9000);
-            for (uint32_t i = 0; i < 16; i++) {
+            for (uint32_t i = 0; i < 64; i++) {
                 for (uint32_t k = 0; k < SND_KINDS; k++) {
                     snd_part_off(&rig.part[k], root[k] + step[(i + 3) % 4]);
                     snd_part_on(&rig.part[k], root[k] + step[i % 4], 100);
                 }
-                if (busy) for (uint32_t t = 0; t < SND_KINDS; t++) snd_rig_set(&rig, t, SND_SHAPE, (int32_t)(i * 1000));
+                if (busy) for (uint32_t t = 0; t < SND_KINDS; t++) snd_rig_set(&rig, t, SND_SHAPE, (int32_t)(i % 16 * 1000));
                 snd_rig_hit(&rig, i % SND_DRUMS, 110);
                 if (i % 4 == 0) snd_rig_hit(&rig, SND_KICK, 110);
                 play(172);

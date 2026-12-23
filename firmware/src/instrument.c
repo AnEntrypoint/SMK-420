@@ -4,10 +4,20 @@
 #include "../../instrument/controls/ways.h"
 #include "../../instrument/controls/heard.h"
 
+static int jobs_stuck(uint32_t core);
+static void job_timed(snd_rig_t *r, uint32_t job, uint32_t core);
+#define SND_FENCE() fm1_aw_fence()
+#define SND_LOAD(at) (*(at))
+#define SND_STORE(at, value) (*(at) = (value))
+#define SND_ARRIVE() SND_FENCE()
+#define SND_PAUSE() fm1_aw_relax()
+#define SND_STUCK(core) jobs_stuck(core)
+#define SND_JOB_RUN(rig, job, core) job_timed(rig, job, core)
+#include "../../instrument/sound/jobs.h"
+
 enum { TAPE_BYTES = 66400 };
 enum { REST_BLOCKS = 8 };
 enum { COST_LEAD, COST_STAB, COST_PAD, COST_BASS, COST_DRUMS, COST_WAIT, COST_MIX, COST_WHOLE, COST_HANDS, COST_EFFECTS, COST_FAR, COSTS };
-enum { JOB_EFFECTS = SND_TRACKS, JOBS };
 _Static_assert(CTL == SND_BLOCK, "one block size");
 
 static snd_rig_t rig __attribute__((aligned(32)));
@@ -24,12 +34,13 @@ static uint8_t resting;
 static float said_last[2];
 volatile struct { uint32_t blocks, most[COSTS], sum[COSTS]; } instrument_cost __attribute__((used));
 
-static void cost_add(uint32_t which, uint32_t since)
+static void cost_put(uint32_t which, uint32_t took)
 {
-    uint32_t took = fm1_ticks() - since;
     instrument_cost.sum[which] += took;
     if (took > instrument_cost.most[which]) instrument_cost.most[which] = took;
 }
+
+static void cost_add(uint32_t which, uint32_t since) { cost_put(which, fm1_ticks() - since); }
 
 static void clock_sends(uint32_t ports, uint32_t packet)
 {
@@ -237,52 +248,45 @@ static void instrument_events(void)
     }
 }
 
-static uint32_t job_took[JOBS];
-static uint8_t near_jobs, far_jobs;
-static const uint8_t JOB_ORDER[JOBS] = {SND_PAD, SND_TRACK_DRUMS, SND_STAB, JOB_EFFECTS, SND_BASS, SND_LEAD};
+enum { JOBS_STUCK_US = 2000 };
+static snd_jobs_t jobs __attribute__((aligned(32)));
+static uint32_t job_spent[2][SND_TRACKS + 1], jobs_since;
 
-static void rig_job(uint32_t t)
+static int jobs_stuck(uint32_t core)
 {
-    static const uint8_t COST_OF[JOBS] = {[SND_BASS] = COST_BASS, [SND_LEAD] = COST_LEAD, [SND_STAB] = COST_STAB, [SND_PAD] = COST_PAD, [SND_TRACK_DRUMS] = COST_DRUMS, [JOB_EFFECTS] = COST_EFFECTS};
+    return !core && (fm1_core1_fault.count || fm1_ticks() - jobs_since >= JOBS_STUCK_US * FM1_TICKS_PER_US);
+}
+
+static void job_timed(snd_rig_t *r, uint32_t job, uint32_t core)
+{
     uint32_t since = fm1_ticks();
-    if (t == JOB_EFFECTS) snd_rig_effects(&rig, SND_BLOCK);
-    else snd_rig_track(&rig, t, SND_BLOCK);
-    uint32_t took = fm1_ticks() - since;
-    job_took[t] = took > job_took[t] ? took : job_took[t] - (job_took[t] - took) / 8u;
-    cost_add(COST_OF[t], since);
-}
-
-static void jobs_run(uint32_t jobs)
-{
-    for (uint32_t n = 0; n < JOBS; n++) if (jobs >> JOB_ORDER[n] & 1u) rig_job(JOB_ORDER[n]);
-}
-
-static void jobs_share(void)
-{
-    uint32_t near = 0, far = 0, left = (1u << JOBS) - 1u, near_has = 0, far_has = 0;
-    for (uint32_t n = 0; n < JOBS; n++) {
-        uint32_t longest = JOBS;
-        for (uint32_t k = 0; k < JOBS; k++) if (left >> JOB_ORDER[k] & 1u && (longest == JOBS || job_took[JOB_ORDER[k]] > job_took[longest])) longest = JOB_ORDER[k];
-        left &= ~(1u << longest);
-        if (far <= near) { far += job_took[longest] + 1u; far_has |= 1u << longest; }
-        else { near += job_took[longest] + 1u; near_has |= 1u << longest; }
-    }
-    near_jobs = (uint8_t)near_has;
-    far_jobs = (uint8_t)far_has;
+    snd_job_run(r, job, core);
+    job_spent[core][job == SND_JOB_PARTS_OPEN ? SND_STAB : (uint32_t)__builtin_ctz(snd_job_tracks(job))] += fm1_ticks() - since;
 }
 
 static void instrument_far(void *context)
 {
     (void)context;
     uint32_t since = fm1_ticks();
-    jobs_run(far_jobs);
+    snd_jobs_run(&rig, &jobs, 1);
     cost_add(COST_FAR, since);
+}
+
+static void jobs_paid(void)
+{
+    static const uint8_t COST_OF[SND_TRACKS + 1] = {[SND_BASS] = COST_BASS, [SND_LEAD] = COST_LEAD, [SND_STAB] = COST_STAB, [SND_PAD] = COST_PAD, [SND_TRACK_DRUMS] = COST_DRUMS, [SND_TRACKS] = COST_EFFECTS};
+    for (uint32_t t = 0; t <= SND_TRACKS; t++) {
+        cost_put(COST_OF[t], job_spent[0][t] + job_spent[1][t]);
+        job_spent[0][t] = job_spent[1][t] = 0;
+    }
 }
 
 static void far_lost(int32_t *out, uint32_t n)
 {
-    for (uint32_t t = 0; t < SND_TRACKS; t++) if (far_jobs >> t & 1u) snd_rig_heal_track(&rig, t, n);
-    if (far_jobs >> JOB_EFFECTS & 1u) snd_rig_heal_shared(&rig);
+    snd_jobs_rest(&rig, &jobs);
+    uint32_t lost = snd_jobs_lost(&jobs);
+    for (uint32_t t = 0; t < SND_TRACKS; t++) if (lost >> t & 1u) snd_rig_heal_track(&rig, t, n);
+    if (lost >> SND_TRACKS & 1u) snd_rig_heal_shared(&rig);
     for (uint32_t i = 0; i < n; i++) for (uint32_t side = 0; side < 2u; side++) out[2u * i + side] = (int32_t)(said_last[side] * (float)(n - 1u - i) / (float)n);
     said_last[0] = said_last[1] = rig_master = 0.0f;
 }
@@ -298,13 +302,15 @@ static void instrument_block(int32_t *out, uint32_t n)
     ways_pay();
     link_pays();
     cost_add(COST_HANDS, whole);
-    jobs_share();
+    snd_jobs_start(&jobs);
+    jobs_since = fm1_ticks();
     int far = audio_worker_submit(instrument_far, 0);
-    jobs_run(near_jobs);
+    int all = (int)snd_jobs_run(&rig, &jobs, 0);
     since = fm1_ticks();
     int whole_rig = !far || audio_worker_join();
-    if (!far) jobs_run(far_jobs);
+    if (whole_rig && !all) snd_jobs_rest(&rig, &jobs);
     cost_add(COST_WAIT, since);
+    jobs_paid();
     if (!whole_rig) { far_lost(out, n); cost_add(COST_WHOLE, whole); return; }
     since = fm1_ticks();
     snd_rig_mix_apart(&rig, rig_left, rig_right, n);

@@ -10,7 +10,7 @@ bhs_key_refused|ble main
 bscan|ble main
 drv_b|ble main
 drv_p|ble main
-far_jobs|far sound
+job_spent|far sound
 fm1_ble_bc|ble main
 fm1_ble_step_at|ble main
 fm1_core1_bar|main sound
@@ -25,7 +25,7 @@ instrument_cost|far sound
 instrument_rests|main sound
 instrument_sends.have|main sound
 instrument_sends.packet|main sound
-job_took|far sound
+jobs|far sound
 lk_p|ble main
 ll_b|ble main
 ll_p|ble main

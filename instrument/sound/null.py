@@ -17,7 +17,7 @@ def bands(x):
 
 
 def alike(x):
-    hits = x.sum(1).reshape(64, -1)[:, :4096]
+    hits = x.sum(1).reshape(256, -1)[:, :4096]
     hits = hits / np.sqrt((hits ** 2).sum(1, keepdims=True) + 1e-30)
     return (hits[1:] * hits[:-1]).sum(1).max()
 

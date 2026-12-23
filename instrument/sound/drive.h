@@ -3,7 +3,7 @@
 #pragma once
 #include "sine.h"
 
-enum { SND_CURVE = 512, SND_CURVE_STEP = 32 };
+enum { SND_CURVE = 256, SND_CURVE_STEP = 32 };
 
 typedef struct {
     float target, heard, low[2][2], tone[2], power_in, power_out, held, ramp[5], split, lean[2];
@@ -97,7 +97,7 @@ static inline __attribute__((always_inline)) void snd_drive_drawn(const float *c
             high = dry - low1;
         }
         high *= scale;
-        float at = snd_clamp(high, -255.99f, 255.99f) + (float)(SND_CURVE / 2);
+        float at = snd_clamp(high, -127.99f, 127.99f) + (float)(SND_CURVE / 2);
         int32_t place = (int32_t)at;
         const float *near = &curve[place];
         float one = near[0];

@@ -9,6 +9,7 @@
 #include "fm1_core1_bar.h"
 typedef volatile uint32_t fm1_aw_word;
 #define AW_WORD fm1_aw_word
+static inline __attribute__((always_inline)) void fm1_aw_fence(void) { __asm__ volatile("csync" ::: "memory"); }
 static inline __attribute__((always_inline)) uint32_t fm1_aw_load(volatile uint32_t *p)
 {
     uint32_t value = *p;

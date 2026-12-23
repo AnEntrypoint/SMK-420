@@ -9,7 +9,12 @@ Values are 0..16383 with the middle at 8192, as in `instrument/controls`. Nothin
   `colour.h` (phaser back, flanger forward, crush), `punch.h` (gate, pump, the octave voice of SHIMMER, the rate tables).
 - `rig.h` joins them: `snd_rig_track` for tracks 0..4, on either core, then `snd_rig_mix` once all five are done. Tracks write nothing in common.
   Faster on two cores: `snd_rig_effects` (sends, delay, reverb) as a sixth job beside the tracks, then `snd_rig_mix_apart`. It works on the tracks of the block before
-  (`page`, two of them in turn), so repeats and room come 0.73 ms later; the dry sound does not. Any core may take any job: PAD, drums, STAB, effects, BASS, LEAD is a good order.
+  (`page`, two of them in turn), so repeats and room come 0.73 ms later; the dry sound does not. Any core may take any job.
+- `jobs.h` cuts a block into 18 jobs for two cores: an opening, pieces and a closing for the drums (3 pieces), STAB (4) and PAD (3), and effects, LEAD and BASS whole. A job's number is its rank;
+  a core takes the lowest one that is ready. There is no lock, since the chip has no instruction for one that is known to work across its cores: each core writes its own claim, then reads the
+  other's; if both want one job, core 1 gives way. Each word has a seal beside it, because core 1 of some units misreads shared memory; a word that does not fit its seal counts as nothing read.
+  Each core adds into buffers of its own (`bench`, `group`), which the closing joins. After core 1 is lost: `snd_jobs_rest` runs what nobody claimed, `snd_jobs_lost` names the tracks to heal.
+  `jobs_test.c` loses core 1 at every job, misreads words and runs two real threads. `firmware/src/instrument.c` gives the fence, the pause and the clock.
 - After a value that is not a number, a track starts afresh by itself (`snd_rig_heal_track`), likewise what is shared; `healed` counts it. Clamps turn it into a limit.
 - `snd_rig_clock` gives the place in beats; without it the rig counts on by the tempo. Gate, pump and the sixteenth gate read it.
 - A throw overrides the sends of the sound in hand (never BASS) and of rim, snare and clap until it is let go. FREEZE also takes BASS and all
@@ -46,14 +51,17 @@ float add or multiply 2, float to whole and back 2, divide 10 for whole numbers 
   Only one voice in four takes the new tone in a block (`round`), so the voices of a chord share the cost; each voice follows every fourth block, on a ramp.
 - A part whose filter is dark (`snd_part_dark`: cutoff, contour, resonance, pitch, sidebands) is made at 22,050 Hz and stays there through crush, drive, filter, colour,
   level and sends (16 steps, `thin` 2). The mix adds the low tracks, the delay and the reverb at that rate and raises the sum once (`snd_part_raise`); full-rate tracks
-  wait 7 frames for it. `snd_rig_turn` hands the last 7 frames over when a track changes its rate. `snd_rig_heard` gives one track as 32 frames for a test.
-  The limit is `SND_DARK_BELOW` a kind; a sound that loses or gains more than the null test allows has its own in `.full` (MELODICA, KALIMBA, ECHO REED).
+  wait 7 frames for it. `snd_rig_turn` hands the last 7 frames over when a track changes its rate; the ladder lags differently at each rate, so `snd_part_level_out` lets the step at the seam fade in 1 ms. `snd_rig_heard` gives one track as 32 frames for a test.
+  The limit is `SND_DARK_BELOW` a kind; it falls by 0.7 semitones for every semitone above note 75 (`SND_FOLDS_ABOVE`), because the harmonics of high notes fold at half rate, and FM stays at full rate
+  unless its sidebands are very low (`SND_SIDES_BELOW`). A sound that loses or gains more than the null test allows has its own limit in `.full` (MELODICA, KALIMBA, ECHO REED, WAREHOUSE).
+  At half rate a saw's corner has five points instead of two (`snd_fine_jumps`), which holds folded tones at about -50 dB; `instrument/audit/sound/nearer.py` measures them.
   Only blocks of 32 frames are taken by the rig.
-- A noisy drum plays a loop of 8-bit noise that is worked out ahead (`snd_drums_ahead`, 43 KB in the rig). The noise is a maximum-length sequence, whose spectrum is exactly
-  flat, so a short loop is not coloured by chance. Metals of the open hat and ride fit the loop; the closed hat has its metal as an exact shot of 4,096 frames that starts like a hit, and its noise as a loop beside it that starts anywhere, so no two hits are the same.
+- A noisy drum plays a loop of 8-bit noise that is worked out ahead (`snd_drums_ahead`, 34 KB in the rig). The noise is a maximum-length sequence, whose spectrum is exactly
+  flat, so a short loop is not coloured by chance. The loop is read in stretches of random start and length, so no hit repeats at a fixed interval (likeness of a ride with itself later: 0.71 when read round and round, 0.03 now), and no hit starts near where the last one did.
+  Metals of the open hat and ride fit the loop; the closed hat has its metal as an exact shot of 4,096 frames that starts like a hit, and its noise as a loop beside it that starts anywhere, so no two hits are the same.
   Until a new loop is ready, at most two drums make their noise live (none while more than six sound); the others play the loop that is there, with the new envelope,
   level and body. More than six sounding drums let the work on loops go on only in every fourth block.
-- The curve of a resting drive is drawn into a table of 513 places, 32 a block, and read with interpolation.
+- The curve of a resting drive is drawn into a table of 257 places, 32 a block, and read with interpolation.
 - The ladder's coefficients step every 8 frames, amplitude ramps every frame. Its states are kept shifted by the bias, which saves two additions a stage.
   Stages 2 to 4 use a shorter curve, since what reaches them is already bounded.
 - A drum's settings are worked out only when one of them moves (`snd_drum_plan`). Its envelopes run in straight pieces of 8 frames, 16 or 32 once the hit is over.
@@ -63,11 +71,11 @@ float add or multiply 2, float to whole and back 2, divide 10 for whole numbers 
 - Voices and drums add into a middle and a side. A track whose side is silent goes through drive and filter once.
 - Reverb and delay run at half the rate, one line after the other for the whole block.
 - What is silent is skipped: a drum that has died away, the reverb and the tape after their contents are gone, a send at zero.
-- Never assign a whole large struct on the stack (`*r = (snd_rig_t){0}`): the start runs on a small stack. Clear in place. The rig has room for about 500 bytes more before the firmware no longer links (2026-12-23).
+- Never assign a whole large struct on the stack (`*r = (snd_rig_t){0}`): the start runs on a small stack. Clear in place. In the build of 2026-12-23 the RAM has 82,560 of 98,304 bytes in use.
 
 A change for speed is compared with the reference, commit a878ae6: `null.c` plays every sound, every drum and full mixes with both versions, `null.py`
 prints what is left of the difference, after allowing for the 7 frames, and fails when a sound is not a number, keeps more than -15 dB, or moves by 0.3 dB in level or 1 dB in
-a band (2 dB in bands 40 dB and more below the loudest). A drum with noise or a click differs from hit to hit, so it is judged by the mean of 64 hits after its loop is ready:
+a band (2 dB in bands 40 dB and more below the loudest). A drum with noise or a click differs from hit to hit, so it is judged by the mean of 256 hits after its loop is ready:
 0.3 dB in level, 1 dB in every band within 20 dB of the strongest. No two neighbouring hits may be more alike than 0.95 (correlation), unless they are in the reference too; commit c39f9f1 fails this for every closed hat. The live noise before that is not judged. When a test fails, the sound is mended, never the limit; what cannot be mended is for the owner's ear. In full mixes only level and bands count, since the parts are late against the drums.
 
 `chip` prints four worst blocks: with 4 drums (the control map asks for three at once), with all 12 and filter and phaser on every track, just after another sound was chosen, and in the heaviest set while kit and sounds change. For a closer look, give it five more

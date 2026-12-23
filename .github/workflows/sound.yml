@@ -18,12 +18,14 @@ jobs:
           status=0
           for test in *_test.c; do
               name=${test%_test.c}
-              gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Wdouble-promotion -Wno-unused-function -fsanitize=address,undefined -fno-sanitize-recover=all -o "$RUNNER_TEMP/$name" "$test" -lm
-              gcc -std=gnu11 -O2 -Wno-unused-function -o "$RUNNER_TEMP/$name-cost" "$test" -lm
+              gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Wdouble-promotion -Wno-unused-function -fsanitize=address,undefined -fno-sanitize-recover=all -o "$RUNNER_TEMP/$name" "$test" -lm -pthread
+              gcc -std=gnu11 -O2 -Wno-unused-function -o "$RUNNER_TEMP/$name-cost" "$test" -lm -pthread
               mkdir -p "$RUNNER_TEMP/waves/$name"
               { timeout 900 "$RUNNER_TEMP/$name" "$RUNNER_TEMP/waves/$name" > "$RUNNER_TEMP/$name.txt" 2>&1; echo $? > "$RUNNER_TEMP/$name.status"; } &
           done
           wait
+          gcc -std=gnu11 -O1 -g -w -fsanitize=thread -pthread -o "$RUNNER_TEMP/threads" jobs_test.c -lm
+          timeout 600 "$RUNNER_TEMP/threads" || status=1
           for test in *_test.c; do
               name=${test%_test.c}
               head -c 12000 "$RUNNER_TEMP/$name.txt"

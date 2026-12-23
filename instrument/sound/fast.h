@@ -86,6 +86,13 @@ static inline float snd_noise(uint32_t *seed)
     return (float)(int32_t)*seed * (1.0f / 2147483648.0f);
 }
 
+static inline uint32_t snd_noise_after(uint32_t seed, uint32_t n)
+{
+    if (n == SND_BLOCK) return seed * 666245249u + 95141024u;
+    while (n--) seed = seed * 1664525u + 1013904223u;
+    return seed;
+}
+
 static inline float snd_hertz(float note) { return 440.0f * snd_pow2((note - 69.0f) * (1.0f / 12.0f)); }
 static inline float snd_note_turns(float note) { return snd_hertz(note) * (1.0f / SND_RATE); }
 static inline uint32_t snd_step(float turns) { return (uint32_t)(snd_clamp(turns, 1e-6f, 0.45f) * 4294967296.0f); }

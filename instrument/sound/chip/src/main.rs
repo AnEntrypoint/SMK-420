@@ -59,7 +59,7 @@ fn chip(image: &[u8], names: &HashMap<String, u32>) -> Chip {
 const PARTS: [&str; 7] = ["bass", "lead", "stab", "pad", "drums", "effects", "mix"];
 const ORDER: [usize; 6] = [3, 4, 2, 5, 0, 1];
 
-struct Timed { mean: [f64; 7], most: [f64; 7], whole: f64, longest: f64 }
+struct Timed { mean: [f64; 7], most: [f64; 7], whole: f64, longest: f64, jobs: [f64; JOBS], sum: f64, idle: f64 }
 
 fn both_cores(took: &[f64; 7]) -> f64 {
     let mut busy = [0.0f64; 2];
@@ -67,16 +67,75 @@ fn both_cores(took: &[f64; 7]) -> f64 {
     busy[0].max(busy[1]) + took[6]
 }
 
+const JOBS: usize = 18;
+const TRACK_OF: [usize; JOBS] = [4, 3, 4, 2, 3, 4, 4, 4, 2, 2, 2, 2, 5, 1, 3, 3, 3, 0];
+
+fn sounds(c: &mut Chip, style: u32, block: u32, drums: u32, changes: bool) {
+    if changes && block % 120 == 0 { c.call("bench_kit", &[(style + block / 120 + 1) % 6]); }
+    if changes && block % 120 == 60 { c.call("bench_sounds", &[(style + block / 120 + 1) % 6]); }
+    let later = block / 120 * 4;
+    if block % 120 == 0 { c.call("bench_notes", &[if later == 0 { drums } else { 0 }]); }
+    if later > 0 && block % 120 == later { c.call("bench_drums", &[drums]); }
+}
+
+fn block(c: &mut Chip, each: &mut [f64; JOBS]) -> (f64, f64) {
+    let (mut clock, mut busy) = ([c.call("bench_begin", &[]); 2], 0.0);
+    let mut open: Vec<(f64, u32, u32)> = vec![];
+    let mut over = [false; 2];
+    while !(over[0] && over[1]) {
+        let core = if over[0] { 1 } else if over[1] { 0 } else { usize::from(clock[1] < clock[0]) };
+        open.retain(|&(when, who, job)| { if when <= clock[core] { c.call("bench_did", &[who, job]); false } else { true } });
+        let took = c.call("bench_take", &[core as u32]);
+        let job = c.cpu.regs[0];
+        clock[core] += took;
+        if job == JOBS as u32 { over[core] = true; continue; }
+        if job > JOBS as u32 { clock[core] = open.iter().map(|x| x.0).fold(f64::MAX, f64::min).max(clock[core]); continue; }
+        let long = c.call("bench_job", &[job, core as u32]);
+        each[job as usize] = long;
+        busy += long;
+        clock[core] += long + 0.35;
+        open.push((clock[core], core as u32, job));
+    }
+    for (_, who, job) in open { c.call("bench_did", &[who, job]); }
+    (clock[0].max(clock[1]), busy)
+}
+
+fn shared(c: &mut Chip, style: u32, busy: u32, drums: u32, settled: bool, changes: bool) -> Timed {
+    c.counting = false;
+    c.call("bench_setup", &[style, busy]);
+    let mut each = [0.0; JOBS];
+    if settled {
+        c.call("bench_notes", &[0]);
+        for _ in 0..1000 { block(c, &mut each); c.call("bench_mix", &[]); }
+    }
+    let mut t = Timed { mean: [0.0; 7], most: [0.0; 7], whole: 0.0, longest: 0.0, jobs: [0.0; JOBS], sum: 0.0, idle: 0.0 };
+    const BLOCKS: u32 = 360;
+    for number in 0..BLOCKS {
+        sounds(c, style, number, drums, changes);
+        let (end, worked) = block(c, &mut each);
+        let mix = c.call("bench_mix", &[]);
+        let mut took = [0.0; 7];
+        for job in 0..JOBS { took[TRACK_OF[job]] += each[job]; t.jobs[job] = t.jobs[job].max(each[job]); }
+        took[6] = mix;
+        for part in 0..7 { t.mean[part] += took[part] / BLOCKS as f64; t.most[part] = t.most[part].max(took[part]); }
+        let long = end + mix;
+        if long > t.longest { (t.longest, t.sum, t.idle) = (long, worked + mix, 2.0 * end - worked); }
+        t.whole += long / BLOCKS as f64;
+    }
+    t
+}
+
 struct Look { part: usize, over: f64 }
 
 fn play(c: &mut Chip, style: u32, busy: u32, drums: u32, settled: bool, counted: bool, look: &Option<Look>, changes: bool) -> Timed {
     c.counting = false;
+    if look.is_none() { return shared(c, style, busy, drums, settled, changes); }
     c.call("bench_setup", &[style, busy]);
     if settled {
         c.call("bench_notes", &[0]);
         for _ in 0..1000 { for part in 0..5 { c.call("bench_track", &[part]); } c.call("bench_effects", &[]); c.call("bench_mix", &[]); }
     }
-    let mut t = Timed { mean: [0.0; 7], most: [0.0; 7], whole: 0.0, longest: 0.0 };
+    let mut t = Timed { mean: [0.0; 7], most: [0.0; 7], whole: 0.0, longest: 0.0, jobs: [0.0; JOBS], sum: 0.0, idle: 0.0 };
     const BLOCKS: u32 = 360;
     for block in 0..BLOCKS {
         c.counting = false;
@@ -127,7 +186,8 @@ fn main() {
         worst[which] = worst[which].max(t.longest);
         let when = if *changes { " changing" } else if *settled { "" } else { " just chosen" };
         let text: Vec<String> = (0..7).map(|i| format!("{} {:.0}/{:.0}", PARTS[i], t.mean[i], t.most[i])).collect();
-        println!("chip style {style} busy {busy} drums {drums:2}{when}: {} | all {:.0} us, both cores {:.0}/{:.0} us of 725.6", text.join(", "), t.mean.iter().sum::<f64>(), t.whole, t.longest);
+        println!("chip style {style} busy {busy} drums {drums:2}{when}: {} | all {:.0} us, both cores {:.0}/{:.0} us of 725.6; in the longest block {:.0} us of work, {:.0} us of taking and waiting", text.join(", "), t.mean.iter().sum::<f64>(), t.whole, t.longest, t.sum, t.idle);
+        println!("jobs {}", t.jobs.iter().map(|x| format!("{x:.0}")).collect::<Vec<_>>().join(" "));
     }
     println!("chip worst {:.0} us with 4 drums, {:.0} with 12, {:.0} just chosen, {:.0} as kit and sounds change, aim 362", worst[0], worst[1], worst[2], worst[3]);
     let (spent, times) = (&done[0].1, &done[0].2);
