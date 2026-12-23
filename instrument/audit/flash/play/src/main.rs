@@ -1,4 +1,5 @@
 mod maker;
+mod stages;
 
 use fm1_core::Bus;
 use fm1_soc::reality::Reality;
@@ -410,6 +411,7 @@ fn main() {
         ("way-back", Box::new(|r| maker::way_back(&f, r))),
         ("mapping", Box::new(|r| maker::damaged_mapping(&f, r))),
         ("restore", Box::new(|r| maker::restore(&f, r))),
+        ("stages", Box::new(|r| stages::stages(&f, r))),
         ("factory-reset", Box::new(|r| maker::factory_reset(&f, r))),
         ("wear", Box::new(|r| wear(&f, &base, r))),
         ("staging-cut", Box::new(|r| staging_cut(&f, &base, r))),

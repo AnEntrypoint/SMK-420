@@ -103,6 +103,36 @@ def paths(callers, first):
     return sorted(out)
 
 
+IN_FLASH = range(0x02000000, 0x03000000)
+LATER = re.compile(r"\b(?:call|goto)s? +(r\d+)\b")
+
+
+def early(folder):
+    code = functions((folder / "melodee.dis").read_text())
+    if "door_held" not in code:
+        return ["melodee: before unpacking: no door_held"], 0
+    starts = {lines[0][0]: name for name, lines in code.items()}
+    seen, left, wrong = set(), ["door_held", "fm1_enter_uboot"], []
+    while left:
+        name = left.pop()
+        if name in seen:
+            continue
+        seen.add(name)
+        if code[name][0][0] not in IN_FLASH:
+            wrong.append(f"{name} lies at {code[name][0][0]:#x}")
+        for at, text in code[name]:
+            if LATER.search(text):
+                wrong.append(f"{name} jumps through a register at {at:#x}")
+            for value in re.findall(r": ([0-9a-f]+) >", text):
+                target = int(value, 16)
+                if target in starts:
+                    left.append(starts[target])
+                elif target not in IN_FLASH:
+                    wrong.append(f"{name} reaches {target:#x}")
+    memory = sorted({v for name in seen for v in touched(code[name]) if 0x01C00000 <= v < 0x01C80000})
+    return ["melodee: before unpacking: " + ", ".join(sorted(seen)), "melodee: before unpacking, memory named: " + ", ".join(f"{v:#x}" for v in memory)] + ["melodee: before unpacking, WRONG: " + w for w in wrong], len(wrong)
+
+
 def report(folder):
     lines = []
     for program in ("melodee", "loader", "stub"):
@@ -124,6 +154,8 @@ def report(folder):
 
 folder = pathlib.Path(sys.argv[1])
 now = report(folder)
+before, unready = early(folder)
+print("\n".join(before))
 lock = pathlib.Path(__file__).with_name("reach.txt")
 if "--write" in sys.argv:
     lock.write_text("\n".join(now) + "\n")
@@ -134,4 +166,4 @@ for l in new:
     print("NEW ", l)
 for l in gone:
     print("GONE", l)
-sys.exit(bool(new or gone))
+sys.exit(bool(new or gone or unready))

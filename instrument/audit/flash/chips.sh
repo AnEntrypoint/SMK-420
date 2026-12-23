@@ -4,7 +4,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../.." && pwd)
 out=$1
 cd "$root"
-cargo build --release -q --manifest-path instrument/emu/Cargo.toml --bin chip
+cargo build --release -q --manifest-path instrument/emu/Cargo.toml --bin chip --bin door
 played() {
     bash instrument/ci/build.sh "$out/$1" > "$out/build-$1.txt" 2>&1 || { tail -30 "$out/build-$1.txt"; return 2; }
     mkdir -p "$out/$1/pictures"
@@ -31,6 +31,10 @@ played whole
 broken always firmware/src/smk.c 'flash_ok = FL_JEDEC_OK(FL_FAR(fl_jedec_ram)());' 'flash_ok = (uint8_t)(FL_FAR(fl_jedec_ram)() | 1u);'
 broken cleanup firmware/src/smk.c 'if (flash_ok) ota_boot_cleanup();' 'ota_boot_cleanup();'
 broken other firmware/hal/fm1_flash_map.h '((id) == 0xEB6014u ||' '((id) == 0x856015u || (id) == 0xEB6014u ||'
+doors() { instrument/emu/target/release/door "$out/$1/package.fwsc" "$out/$1/pictures" "$out/$1" > "$out/play-door-$1.txt" 2>&1 || true; echo "== door, $1"; cat "$out/play-door-$1.txt"; }
+doors whole
+broken shut firmware/hal/smk_door.h '    return !misses;' '    return 0;'
+doors shut
 python3 -I - "$out" <<'PY'
 import pathlib, sys
 out, wrong = pathlib.Path(sys.argv[1]), 0
@@ -43,5 +47,11 @@ for name, wanted in WANTED.items():
     good = red == wanted and len(checks) == 14
     wrong += not good
     print("ok  " if good else "FAIL", name, "red for", sorted(red), "wanted", sorted(wanted), len(checks), "checks")
+for name, red in {"whole": False, "shut": True}.items():
+    lines = [l.strip() for l in (out / f"play-door-{name}.txt").read_text().splitlines()]
+    failed = [l for l in lines if l.startswith("FAIL")]
+    good = (any("both held: download mode after" in l for l in failed) if red else not failed) and len([l for l in lines if l.startswith("ok")]) > 3
+    wrong += not good
+    print("ok  " if good else "FAIL", "door", name, len(failed), "red")
 sys.exit(bool(wrong))
 PY
