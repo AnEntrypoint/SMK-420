@@ -19,6 +19,12 @@ static void begin(uint32_t style, const char *folder, const char *name)
     snd_rig_kit(&rig, style);
 }
 
+static void rest(uint32_t blocks)
+{
+    float left[SND_BLOCK], right[SND_BLOCK];
+    while (blocks--) snd_rig_block(&rig, left, right, SND_BLOCK);
+}
+
 static void play(uint32_t blocks)
 {
     float left[SND_BLOCK], right[SND_BLOCK], both[2 * SND_BLOCK];
@@ -49,9 +55,11 @@ int main(int count, char **given)
             fclose(file);
         }
         for (uint32_t d = 0; d < SND_DRUMS; d++) {
-            snprintf(name, sizeof name, "drum-%s-%02u", SND_KIT_NAME[s], (unsigned)d);
+            int chance = SND_KIT[s][d].noise > 0.0f || SND_KIT[s][d].click > 0.0f;
+            snprintf(name, sizeof name, "%s-%s-%02u", chance ? "hits" : "drum", SND_KIT_NAME[s], (unsigned)d);
             begin(s, folder, name);
-            for (uint32_t i = 0; i < 3; i++) { snd_rig_hit(&rig, d, 60 + 30 * i); play(700); }
+            if (chance) rest(2000);
+            for (uint32_t i = 0; i < (chance ? 64u : 3u); i++) { snd_rig_hit(&rig, d, chance ? 110 : 60 + 30 * i); play(chance ? 350 : 700); }
             fclose(file);
         }
         for (uint32_t busy = 0; busy < 2; busy++) {

@@ -51,6 +51,9 @@ void bench_notes(uint32_t drums)
     for (uint32_t d = 0; d < drums; d++) snd_rig_hit(&rig, d, 110);
 }
 
+void bench_kit(uint32_t style) { snd_rig_kit(&rig, style); }
+void bench_sounds(uint32_t style) { for (uint32_t k = 0; k < SND_KINDS; k++) snd_rig_sound(&rig, k, style); }
+
 void bench_track(uint32_t track) { snd_rig_track(&rig, track, SND_BLOCK); }
 void bench_effects(void) { snd_rig_effects(&rig, SND_BLOCK); }
 void bench_mix(void) { snd_rig_mix_apart(&rig, left, right, SND_BLOCK); }

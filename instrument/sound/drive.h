@@ -15,8 +15,11 @@ typedef struct {
 static void snd_drive_start(snd_drive_t *d, float clean_below_hertz, int folds)
 {
     snd_sines_start();
-    *d = (snd_drive_t){.held = 1.0f, .fresh = 1, .folds = folds != 0,
-                       .split = clean_below_hertz > 0.0f ? 1.0f - snd_pow2(-9.0647f * clean_below_hertz / SND_RATE) : 0.0f};
+    __builtin_memset(d, 0, sizeof *d);
+    d->held = 1.0f;
+    d->fresh = 1;
+    d->folds = folds != 0;
+    d->split = clean_below_hertz > 0.0f ? 1.0f - snd_pow2(-9.0647f * clean_below_hertz / SND_RATE) : 0.0f;
 }
 
 static void snd_drive_heal(snd_drive_t *d)

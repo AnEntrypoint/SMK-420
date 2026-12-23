@@ -37,9 +37,14 @@ def main(before, after):
         far = np.flatnonzero(np.abs(a - b).max(1) > 1e-3)
         print(f'null {path.stem:22} left {left:6.1f} dB, late {late}, level {loud:+5.2f}, bands ' + ' '.join(f'{x:+.1f}' for x in change)
               + f', first {far[0] if len(far) else -1}, peak {np.abs(b).max():.2f}, mean {b.mean():+.5f}')
-        drum = path.stem.startswith('drum-')
-        far_off = abs(loud) > 1 or np.abs(change[p > p.max() * 1e-2]).max() > 3.5 if drum else (left > -15 and not mixed) or abs(loud) > 0.3 or any(np.abs(change[p > p.max() * near]).max() > most for near, most in ((1e-3, 1.2), (1e-4, 1.5), (0, 2)))
-        if far_off:
+        chance = path.stem.startswith('hits-')
+        names = [f'{low} Hz {x:+.2f}' for low, x, power in zip(EDGES, change, p) if abs(x) > (1 if power > p.max() * (1e-2 if chance else 1e-4) else 99 if chance else 2)]
+        if abs(loud) > 0.3:
+            names.append(f'level {loud:+.2f}')
+        if left > -15 and not mixed and not chance:
+            names.append(f'left {left:.1f}')
+        if names:
+            print(f'null {path.stem:22} OVER ' + ', '.join(names))
             wrong.append(path.stem)
     print(f'null: {len(wrong)} failures ' + ' '.join(wrong))
     return 1 if wrong else 0
