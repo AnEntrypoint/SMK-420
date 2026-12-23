@@ -422,7 +422,7 @@ static void live_controls(void)
     static screen_live_t live;
     controls_t c;
     screen_view_t v = playing();
-    uint32_t before = failures;
+    int before = failures;
     for (uint32_t side = 0; side < 2; side++) for (uint32_t row = 0; row <= BUTTON_COUNT; row++) for (uint32_t i = 0; i < CONTROL_COUNT; i++) kept[side][row][i] = (int32_t)(side * 8000u + row * 100u + i);
     controls_start(&c, &BOTH[0], &BOTH[1], 0);
     screen_controls(&live, &c, 10, &v);
@@ -443,7 +443,7 @@ static void live_controls(void)
     controls_side(&c, SIDE_MC420);
     screen_controls(&live, &c, 1620, &v);
     failures += v.side != SIDE_MC420 || v.value[K1] != 9800 || v.cutoff != 9805 || v.envelope[0] != 8000 + 100 * PARA + F1;
-    if (failures != before) printf("the live controls are shown wrong %u times\n", failures - before);
+    if (failures != before) printf("the live controls are shown wrong %d times\n", failures - before);
 }
 
 static void words(void)
