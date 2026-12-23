@@ -525,6 +525,29 @@ fn plugs(s: &Stage, r: &mut Report) {
     r.expect("no restart", pulled.4 == 0);
 }
 
+const HELLO: [u8; 5] = [0x7D, 0x4D, 0x34, 0x01, 0x41];
+
+fn hellos(k: &mut Keyboard) -> usize {
+    k.m.soc.radio.central.from_keyboard.clear();
+    k.wait(10_000);
+    let bytes: Vec<u8> = k.m.soc.radio.central.from_keyboard.drain(..).flat_map(|(_, packet)| packet).collect();
+    bytes.windows(HELLO.len()).filter(|w| *w == HELLO).count()
+}
+
+fn unpaid(s: &Stage, r: &mut Report) {
+    let mut k = s.on("unpaid", None);
+    k.m.soc.radio_on();
+    k.wait(5000);
+    k.m.soc.radio.central.connect(9, 247);
+    k.wait(15_000);
+    r.expect("a radio link is made", k.m.soc.radio.central.connected());
+    let read = [hellos(&mut k), hellos(&mut k), hellos(&mut k)];
+    r.expect(&format!("cable read by the computer: the radio hears HELLO about once a second, in tens of seconds {read:?}"), read.iter().all(|&n| n >= 5));
+    k.m.soc.usb.cable = false;
+    let out = [hellos(&mut k), hellos(&mut k), hellos(&mut k), hellos(&mut k), hellos(&mut k)];
+    r.expect(&format!("cable pulled, so nothing empties its queue: the radio goes on hearing HELLO, in tens of seconds {out:?}"), out.iter().all(|&n| n >= 5) && k.m.soc.radio.central.connected());
+}
+
 fn clocks(s: &Stage, r: &mut Report) {
     let mut k = s.on("clocks", None);
     k.wait(3000);
@@ -548,7 +571,9 @@ fn long(s: &Stage, r: &mut Report) {
     let sound = s.symbol("smk_sound");
     let (began, mut dice, mut silent, mut minute) = (std::time::Instant::now(), Dice(77), vec![], 0);
     while (minute as f64) < hours * 60.0 {
+        let (late, written) = (k.starved(), k.m.soc.flash.ops);
         random_playing(&mut k, &mut dice, 58_000);
+        if k.starved() > late || k.m.soc.flash.ops > written { println!("  minute {minute}: {} blocks late, {} flash operations", k.starved() - late, k.m.soc.flash.ops - written); }
         if sounds(&mut k, (minute % 5) as u8, if minute % 5 == 4 { 36 } else { 60 }) <= 100 { silent.push(minute); }
         k.m.soc.periph.audio.clear();
         k.forget();
@@ -570,7 +595,7 @@ fn main() {
     let mut r = Report::default();
     let play: fn(&Stage, &mut Report) = match a[3].as_str() {
         "same" => same, "memory" => memory, "flicker" => flicker, "calibration" => calibration, "second_core" => second_core, "worn" => worn,
-        "link" => link, "cable" => cable, "flood" => flood, "orders" => orders, "clocks" => clocks, "battery" => battery, "plugs" => plugs, "replug" => replug, "wakes" => wakes, "store" => store, "long" => long,
+        "link" => link, "cable" => cable, "flood" => flood, "orders" => orders, "clocks" => clocks, "battery" => battery, "plugs" => plugs, "replug" => replug, "unpaid" => unpaid, "wakes" => wakes, "store" => store, "long" => long,
         other => panic!("no fault called {other}"),
     };
     play(&s, &mut r);
