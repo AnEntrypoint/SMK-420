@@ -1,0 +1,31 @@
+name: screen
+on:
+  push:
+    branches: [main]
+    paths: ['instrument/screen/**', '.github/workflows/screen.yml']
+  workflow_dispatch:
+concurrency: {group: screen, cancel-in-progress: true}
+permissions: {contents: read}
+jobs:
+  pictures:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          sparse-checkout: |
+            instrument/screen
+            assets/fonts
+      - run: |
+          mkdir -p "$RUNNER_TEMP/pictures"
+          gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Wno-unused-function -fsanitize=address,undefined -fno-sanitize-recover=all -o "$RUNNER_TEMP/test" instrument/screen/screen_test.c
+          "$RUNNER_TEMP/test" "$RUNNER_TEMP/pictures" | tee "$RUNNER_TEMP/pictures/report.txt"
+          exit "${PIPESTATUS[0]}"
+      - if: always()
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv" && "$RUNNER_TEMP/venv/bin/pip" -q install Pillow==12.3.0
+          "$RUNNER_TEMP/venv/bin/python" instrument/screen/sheet.py "$RUNNER_TEMP/pictures" 'assets/fonts/InterTight[wght].ttf'
+          rm -f "$RUNNER_TEMP"/pictures/*.ppm
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: {name: pictures, path: '${{ runner.temp }}/pictures', retention-days: 14}
