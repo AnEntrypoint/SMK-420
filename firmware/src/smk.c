@@ -74,6 +74,7 @@ static void sysex_heard(uint32_t port, uint8_t byte);
 #include "midi_ble.c"
 
 static struct { uint32_t since, held_since, deaf_until; uint8_t asks, let_go, notice, agreed; } question;
+#define SND_TABLE __attribute__((section(".low"), aligned(4)))
 #include "instrument.c"
 #include "../../instrument/screen/screen.h"
 #include "../../instrument/screen/player.h"
@@ -84,7 +85,7 @@ extern uint8_t _ustack_top[], _cpu1_stacks_lo[], _cpu1_stacks_hi[], _app_xip_end
 extern uint32_t _data_start[], _data_end[], _data_load[], _bss_start[], _bss_end[];
 extern uint32_t _dsp_start[], _dsp_end[], _dsp_load[], _dt_start[], _dt_end[], _dt_load[];
 extern uint32_t _audio_start[], _audio_end[], _audio_load[];
-extern uint32_t _pool_start[], _pool_end[], _rt_start[], _rt_end[], _rt_load[];
+extern uint32_t _low_start[], _low_end[], _pool_start[], _pool_end[], _rt_start[], _rt_end[], _rt_load[];
 extern uint8_t _resource_start[];
 __attribute__((used)) static const volatile uint32_t res_want[3] = {0x544E5752u, 0u, 0u};
 __attribute__((used)) static const volatile uint32_t smkx_want[3] = {0x54575853u, 0u, 0u};
@@ -614,6 +615,8 @@ void fm1_cstart(void)
         *d = *s;
     }
     for (d = _pool_start; d < _pool_end; d++)
+        *d = 0;
+    for (d = _low_start; d < _low_end; d++)
         *d = 0;
     fm1_code_sync();
     fm1_mailbox_clear();

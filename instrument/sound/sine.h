@@ -4,7 +4,10 @@
 #include "fast.h"
 
 enum { SND_SINE_BITS = 12 };
-static int16_t snd_sines[(1u << SND_SINE_BITS) + 1u];
+#ifndef SND_TABLE
+#define SND_TABLE
+#endif
+SND_TABLE static int16_t snd_sines[(1u << SND_SINE_BITS) + 1u];
 
 enum { SND_TURNS = 137, SND_POLES = 120, SND_POLE_FIRST = 16 };
 static float snd_turns[SND_TURNS], snd_pole[SND_POLES][2];

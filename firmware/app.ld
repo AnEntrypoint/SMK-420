@@ -36,7 +36,8 @@ SECTIONS
     _dsp_load = LOADADDR(.dsp_text);
     .dsp_tables : AT (ALIGN(LOADADDR(.dsp_text) + SIZEOF(.dsp_text), 4)) { _dt_start = .; *(.dsp_tables*) . = ALIGN(4); _dt_end = .; } > RAMTEXT
     _dt_load = LOADADDR(.dsp_tables);
-    _resource_low_start = ALIGN(_dt_end, 4);
+    .low (NOLOAD) : { . = ALIGN(4); _low_start = .; *(.low*) . = ALIGN(4); _low_end = .; } > RAMTEXT
+    _resource_low_start = ALIGN(_low_end, 4);
     _resource_low_end = 0x01C07F00;
     .data : AT (ALIGN(LOADADDR(.dsp_tables) + SIZEOF(.dsp_tables), 4)) { . = ALIGN(4); _data_start = .; *(.data*) *(.sdata*) . = ALIGN(4); _data_end = .; } > RAM
     _data_load = LOADADDR(.data);
