@@ -2,7 +2,7 @@ name: sound
 on:
   push:
     branches: [main]
-    paths: ['instrument/sound/**', '.github/workflows/sound.yml']
+    paths: ['instrument/sound/**', '!instrument/sound/*.md', '.github/workflows/sound.yml']
   workflow_dispatch:
 concurrency: {group: 'sound-${{ github.ref }}', cancel-in-progress: true}
 permissions: {contents: read}

@@ -51,7 +51,7 @@ typedef struct {
     uint8_t place, kick_ducks, mod, low_cut, sweeping, stopping, thrown[SND_TRACKS];
     snd_page_t page[2];
     snd_pair_t back, repeats;
-    float wet[SND_BLOCK], wet_side[SND_BLOCK], echo[SND_BLOCK], kick[SND_BLOCK], shine[SND_BLOCK], ducked;
+    float wet[SND_BLOCK], wet_side[SND_BLOCK], echo[SND_BLOCK], kick[SND_BLOCK], shine[SND_BLOCK], ducked, duck_beats;
     uint8_t front;
 } snd_rig_t;
 
@@ -94,7 +94,7 @@ static void snd_rig_shared(snd_rig_t *r, uint32_t control, int32_t value)
     case SND_SHARED_WARBLE: snd_delay_set(&r->delay, SND_DELAY_WARBLE, value); break;
     case SND_SHARED_SPREAD: snd_delay_set(&r->delay, SND_DELAY_SPREAD, value); break;
     case SND_SHARED_DUCK: snd_duck_set(&r->duck, value); break;
-    case SND_SHARED_DUCK_LENGTH: snd_duck_length(&r->duck, r->beat * snd_pow2(-2.0f + 4.0f * snd_part_of(value))); break;
+    case SND_SHARED_DUCK_LENGTH: r->duck_beats = snd_pow2(-2.0f + 4.0f * snd_part_of(value)); snd_duck_length(&r->duck, r->beat * r->duck_beats); break;
     case SND_SHARED_FILTER: snd_filter_set(&r->all, value); break;
     case SND_SHARED_RUMBLE: snd_drums_rumble(&r->drums, value); break;
     case SND_SHARED_KICK_DUCKS: r->kick_ducks = value != 0; break;
@@ -136,6 +136,7 @@ static void snd_rig_tempo(snd_rig_t *r, float beat_seconds)
 {
     r->beat = snd_clamp(beat_seconds, 0.1f, 4.0f);
     snd_delay_time(&r->delay, r->place, r->beat);
+    snd_duck_length(&r->duck, r->beat * r->duck_beats);
 }
 
 static void snd_rig_sound(snd_rig_t *r, uint32_t kind, uint32_t style) { snd_part_sound(&r->part[kind % SND_KINDS], &snd_sound(kind, style)->patch); }
@@ -145,6 +146,7 @@ static void snd_rig_start(snd_rig_t *r, uint8_t *tape, uint32_t tape_bytes, int1
 {
     __builtin_memset(r, 0, sizeof *r);
     r->beat = 0.5f;
+    r->duck_beats = 0.6f;
     r->place = SND_TIME_BASE;
     r->kick_ducks = 1;
     r->mod = SND_MOD_BASE;
