@@ -15,19 +15,17 @@ sys.path[:0] = [str(here), str(here / 'scores')]
 import check
 import ear
 
-player, package, modules, out = sys.argv[1], *map(pathlib.Path, sys.argv[2:5])
-score = importlib.import_module(sys.argv[5] if len(sys.argv) > 5 else 'own')
+player, package, out = sys.argv[1], *map(pathlib.Path, sys.argv[2:4])
+score = importlib.import_module(sys.argv[4] if len(sys.argv) > 4 else 'own')
 for folder in ('scores', 'work', 'files', 'pictures', 'logs'):
     (out / folder).mkdir(parents=True, exist_ok=True)
-flash = out / 'flash.bin'
-subprocess.run([player, 'prepare', package, modules, flash, out / 'work'], check=True)
 takes = list(score.takes())
 
 
 def play(take):
     text, work = out / 'scores' / f'{take.name}.txt', out / 'work' / take.name
     text.write_text(take.text())
-    done = subprocess.run([player, package, text, work, '--flash', flash, *['--strict'] * take.strict, *['--usb-audio'] * take.usb_audio], capture_output=True, text=True)
+    done = subprocess.run([player, package, text, work, *['--strict'] * take.strict, *['--usb-audio'] * take.usb_audio], capture_output=True, text=True)
     (out / 'logs' / f'{take.name}.txt').write_text(done.stdout + done.stderr[-3000:])
     return done.returncode, done.stdout
 

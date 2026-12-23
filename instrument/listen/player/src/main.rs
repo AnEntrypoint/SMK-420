@@ -84,11 +84,6 @@ struct Take {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    if args[1] == "prepare" {
-        let (package, bundle) = (fs::read(&args[2]).expect("package"), fs::read(&args[3]).expect("modules"));
-        fs::write(&args[4], smk37::keyboard::with_modules(&package, &bundle, &args[5])).expect("flash");
-        return;
-    }
     let (package, score, out) = (fs::read(&args[1]).expect("package"), steps(&args[2]), &args[3]);
     let strict = args.iter().any(|a| a == "--strict");
     let usb_audio = args.iter().any(|a| a == "--usb-audio");
@@ -97,9 +92,6 @@ fn main() {
     let mut log = String::new();
     let mut m = Machine::from_package(&package, None, &options).expect("package");
     m.soc.flash.jedec = [0xB3, 0x60, 0x14];
-    if let Some(at) = args.iter().position(|a| a == "--flash") {
-        m.soc.restore_flash(&fs::read(&args[at + 1]).expect("flash"));
-    }
     m.soc.usb_plug();
     if usb_audio {
         m.soc.usb.audio_record(48000);
