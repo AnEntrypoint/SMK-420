@@ -2,7 +2,7 @@ name: audit-parsers
 on:
   push:
     branches: [main]
-    paths: ['instrument/audit/parsers/**', 'instrument/controls/**', 'firmware/src/usb.c', 'firmware/src/ota.c', 'firmware/src/instrument.c', 'firmware/src/ble/**', '.github/workflows/audit-parsers.yml']
+    paths: ['instrument/audit/parsers/**', 'instrument/controls/**', 'instrument/sound/rig.h', 'firmware/src/**', 'firmware/hal/**', 'firmware/stub/**', 'firmware/loader/**', 'tests/**', '.github/workflows/audit-parsers.yml']
   workflow_dispatch:
     inputs:
       seconds: {description: seconds for each fuzzer, default: '90'}
@@ -36,17 +36,16 @@ jobs:
           clang -std=gnu11 -g -O2 -w -fsanitize=address,undefined -fno-sanitize-recover=all -Ifirmware/hal -Ifirmware/src -o "$RUNNER_TEMP/faults" instrument/audit/parsers/faults.c -lm -lpthread
           "$RUNNER_TEMP/faults"
   upstream:
+    strategy:
+      fail-fast: false
+      matrix: {how: [bash instrument/audit/parsers/upstream.sh, python3 instrument/audit/parsers/upstream_breaks.py]}
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     env: {GH_TOKEN: '${{ github.token }}'}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
       - run: |
           sudo sysctl -q vm.mmap_rnd_bits=28
-          sudo apt-get install -y -q libraqm0 libfribidi0 > /dev/null
-          pip3 install --break-system-packages -q -r tools/requirements-build.txt numpy
           for run in $(gh run list -w firmware -L 15 --json databaseId --jq '.[].databaseId'); do gh run download "$run" -n firmware -D "$RUNNER_TEMP/firmware" 2> /dev/null && [ -f "$RUNNER_TEMP/firmware/package.fwsc" ] && echo "package of run $run" && break; done
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/other.fwsc" https://raw.githubusercontent.com/djStrombo/SMK-dee/5f80fcefe4c58ade53e73285eda30f4cacdf9af1/web/firmware/melodee-smk37-elite-v1.3.2.fwsc
-          PYTHONPATH=tools python3 -c 'import build; build.generate()'
-          python3 tools/gen_909_tables.py build/gen/x0x_drum_tables.h
-          bash instrument/audit/parsers/upstream.sh "$RUNNER_TEMP/firmware/package.fwsc" "$RUNNER_TEMP/other.fwsc"
+          ${{ matrix.how }} "$RUNNER_TEMP/firmware/package.fwsc" "$RUNNER_TEMP/other.fwsc"

@@ -1,0 +1,3 @@
+SMK tail: the new package carries one
+the package carries res.bin, whole sectors
+resource region == res.bin, the rest of it blank

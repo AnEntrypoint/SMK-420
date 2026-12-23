@@ -8,7 +8,7 @@ fuzz_usb|firmware/src/usb.c|(st >> 4) == cin && !((pkt >> 16) & 0x80u)|(st >> 4)
 fuzz_ota|firmware/src/ota.c|for (i = 0; i < OTA_AREA_LEN; i += 0x1000u)\n        if (ota_erase(OTA_AREA + i))|for (i = 0; i <= OTA_AREA_LEN; i += 0x1000u)\n        if (ota_erase(OTA_AREA + i))
 fuzz_ota|firmware/src/ota.c|ota_len != len + 0x20u || len > OTA_AREA_LEN - 0x200u|ota_len != len + 0x20u || len > 0xFFFFFFu
 fuzz_ble|firmware/src/ble/ble_ll.c|if (op >= sizeof LEN || n != LEN[op]) {|if (op >= sizeof LEN) {
-two_cores|instrument/sound/rig.h|float *left = r->bus[t].left, *right = r->bus[t].right;|static uint32_t both; both++; float *left = r->bus[t].left, *right = r->bus[t].right;
+two_cores|instrument/sound/rig.h|    float *left = page->bus[t].left, *right = page->bus[t].right;|    static uint32_t both; both++; float *left = page->bus[t].left, *right = page->bus[t].right;
 ring_overflow|firmware/src/instrument.c|for (uint32_t k = 0; k < SND_KINDS; k++) snd_part_all_off(&rig.part[k]);|
 proof_shift|instrument/controls/loops.h|away * by / 128 +|away * by / 60 +
 proof_length|instrument/controls/loops.h|if (ticks >= LONGEST) return LONGEST;|
