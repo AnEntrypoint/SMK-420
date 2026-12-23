@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 lanmower */
 #include <stdio.h>
+#include <stdlib.h>
 #include "../../controls/instrument.h"
 #include "store_stub.h"
 static instrument_t in;

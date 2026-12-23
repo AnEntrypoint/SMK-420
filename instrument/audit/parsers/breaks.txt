@@ -53,7 +53,7 @@ phrase_model|instrument/controls/phrase.h|    if (y->on) phrase_lets_go(p, y, ti
 fuzz_store_past|instrument/controls/store.h|    if (count > PHRASE_NOTES) return 0;\n|    p->count = (uint8_t)count;\n    if (count > PHRASE_NOTES) return 0;\n
 fuzz_store_past|instrument/controls/store.h|sound > SOUND_DRUMS ? 0u : sound|sound
 fuzz_store_legal_past|instrument/controls/store.h|        phrases_swap(i);\n|
-fuzz_store_legal_past|instrument/controls/store.h|(uint8_t)(note & 127u)|(uint8_t)(note & 63u)
+fuzz_store_legal_past|instrument/controls/store.h|s->sung_note[d - 1u] = (uint8_t)(note & 127u);|s->sung_note[d - 1u] = (uint8_t)(note & 63u);
 fuzz_store_legal_past|instrument/controls/instrument.h|    sung_run(i, to);\n|
 fuzz_store_hands_past|instrument/controls/store.h|, comes = e->bars && e->age == LINE_COMING;|, comes = 1;
 fuzz_link_past|instrument/controls/far.h|    if (!told || !f->beats) return 0;|    if (!f->beats) return 0;

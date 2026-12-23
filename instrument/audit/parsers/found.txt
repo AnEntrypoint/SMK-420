@@ -5,3 +5,5 @@ fuzz_link|6ea68776ffd639b36cce6abac36dbb3514d6ffd61cae92ec752a29de8a291caeffd61c
 fuzz_store_hands|00000000000000000001000000000277|a knob turned while its movement comes in
 fuzz_store_hands|fe00000054f8b4fb94d29634e834e85b|a pad held while its loop goes, then undo
 fuzz_link|6d49a1296919a1|REC let go while SEQ is held
+fuzz_link_past|08020e020000|an outline of two bytes
+fuzz_link_past|8802020700000000000000|a loop told without its place while the beat follows
