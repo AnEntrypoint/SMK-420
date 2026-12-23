@@ -143,16 +143,17 @@ static void scr_draw_arc(const scr_canvas_t *to, const scr_cell_t *c)
 
 static void scr_draw_loop(const scr_canvas_t *to, const scr_cell_t *c)
 {
-    if (c->more[0]) scr_rounded(to, 6, c->h / 2 - 6, 12, 12, SCR_RED, c->paper);
-    scr_write_text(to, c, c->text, SCR_FACE_VALUE, 1, c->h / 2, 0, c->ink);
-    if (c->lit) { scr_outline(to, 0, 0, 24, c->h, SCR_INK); scr_outline(to, 1, 1, 22, c->h - 2, SCR_INK); }
+    if (c->more[0]) scr_rounded(to, 5, c->h / 2 - 6, 12, 12, SCR_RED, c->paper);
+    scr_write_text(to, c, c->text, c->face, 1, c->h / 2, 0, c->ink);
+    if (c->lit) { scr_outline(to, 0, 0, c->w, c->h, SCR_INK); scr_outline(to, 1, 1, c->w - 2, c->h - 2, SCR_INK); }
 }
 
 static void scr_draw_loud(const scr_canvas_t *to, const scr_cell_t *c)
 {
     if (!c->lit) return;
-    scr_fill(to, 1, 0, 3, c->h, SCR_SHADE);
-    scr_fill(to, 1, c->key - c->at, 3, c->at, c->ink);
+    scr_fill(to, 1, 0, 5, c->h, SCR_SHADE);
+    scr_fill(to, 1, c->key - c->at, 5, c->at, c->ink);
+    for (int32_t step = 0; step < 4; step++) scr_fill(to, 1, step * c->h / 4, 5, 1, SCR_GROUND);
 }
 
 static void scr_draw_place(const scr_canvas_t *to, const scr_cell_t *c)

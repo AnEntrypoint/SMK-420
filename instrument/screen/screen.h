@@ -278,7 +278,7 @@ static void scr_describe_loop(const screen_view_t *v, uint32_t pad, scr_cell_t *
     uint32_t state = changes && scr_blink(v) ? l->coming : l->state;
     uint8_t y, h;
     scr_loop_row(v, pad / 8u, &y, &h);
-    *c = (scr_cell_t){.kind = SCR_DRAWS_LOOP, .x = (uint8_t)(pad % 8u * 30u), .y = y, .w = 24, .h = (uint8_t)(h - 8u)};
+    *c = (scr_cell_t){.kind = SCR_DRAWS_LOOP, .x = (uint8_t)(pad % 8u * 30u), .y = y, .w = 22, .h = (uint8_t)(h - 8u), .face = h > 32u ? SCR_FACE_VALUE : SCR_FACE_TEXT};
     c->lit = v->picked == pad;
     if (v->erases == pad) c->paper = scr_blink(v) ? SCR_RED : SCR_SHADE;
     else if (state != SCR_EMPTY) {
@@ -295,12 +295,12 @@ static void scr_describe_loud(const screen_view_t *v, uint32_t pad, scr_cell_t *
     const scr_loop_t *l = &v->loop[pad];
     uint8_t y, h;
     scr_loop_row(v, pad / 8u, &y, &h);
-    *c = (scr_cell_t){.kind = SCR_DRAWS_LOUD, .x = (uint8_t)(pad % 8u * 30u + 24u), .y = y, .w = 6, .h = (uint8_t)(h - 8u), .ink = SCR_INK};
+    *c = (scr_cell_t){.kind = SCR_DRAWS_LOUD, .x = (uint8_t)(pad % 8u * 30u + 22u), .y = y, .w = 8, .h = (uint8_t)(h - 8u), .ink = SCR_INK};
     c->key = c->h;
     if (l->state == SCR_EMPTY) return;
     c->lit = 1;
     if (v->held && v->page == PAGE_LOOPS) c->at = (int16_t)(l->level * c->h / 127);
-    else if (l->state != SCR_MUTED) c->at = (int16_t)(l->loud * c->h / 127);
+    else if (l->state != SCR_MUTED) c->at = (int16_t)(l->loud * c->h / 4);
 }
 
 static void scr_describe_place(const screen_view_t *v, uint32_t pad, scr_cell_t *c)
@@ -417,10 +417,10 @@ static void scr_place_label(const screen_view_t *v, uint32_t at, scr_cell_t *c)
         uint32_t knob = i * 2u + (at & 1u);
         wide[i] = v->missing >> knob & 1u ? 0 : scr_wide_of(&SCR_FACES[SCR_FACE_TEXT], SCR_JOB[scr_job(v, knob)].brief);
         from[i] = (int32_t)knob * 30 + 15 - wide[i] / 2;
-        int32_t least = i ? from[i - 1u] + wide[i - 1u] + 4 : 0;
+        int32_t least = i ? from[i - 1u] + wide[i - 1u] + 3 : 0;
         if (from[i] < least) from[i] = least;
     }
-    for (int32_t i = 3, most = 240; i >= 0; most = from[i--] - 4) if (from[i] + wide[i] > most) from[i] = most - wide[i];
+    for (int32_t i = 3, most = 240; i >= 0; most = from[i--] - 3) if (from[i] + wide[i] > most) from[i] = most - wide[i];
     uint32_t i = at / 2u;
     int32_t left = i ? (from[i - 1u] + wide[i - 1u] + from[i]) / 2 : 0, right = i < 3u ? (from[i] + wide[i] + from[i + 1u]) / 2 : 240;
     c->x = (uint8_t)left;

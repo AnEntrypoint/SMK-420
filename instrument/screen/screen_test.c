@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "strip.h"
+#include "level.h"
 #include "shown.h"
 
 typedef struct { screen_t screen; uint16_t glass[240 * 240]; double wire_us, longest_us; uint32_t pieces; } panel_t;
@@ -88,6 +88,9 @@ static void strips(void)
     put(5, LOOP_RECORDING, 4, BASS, 9);
     if (scr_strip_loop(&drums, &loops, 0, 1920) != 120 || drums.count != hits) { printf("the strip of loop 1 is wrong: %d marks\n", drums.count); failures++; }
     if (scr_strip_loop(&bass, &loops, 1, 5760) != 180 || bass.count != 10) { printf("the strip of loop 2 is wrong: %d marks\n", bass.count); failures++; }
+    uint8_t part[SCR_OUTLINE];
+    scr_outline_loop(part, &loops, 0);
+    if (!part[0] || !part[8] || part[1] || scr_level(part, 0, 256, 127) < 3 || scr_level(part, 0, 256, 0)) { printf("the outline of loop 1 is wrong\n"); failures++; }
     uint16_t before = bass.revision;
     scr_strip_loop(&bass, &loops, 1, 6000);
     if (bass.revision != before) { printf("a strip changes without a reason\n"); failures++; }
@@ -101,7 +104,7 @@ static screen_view_t playing(void)
         .touched = SCR_NOBODY, .erases = SCR_NOBODY, .sound = "ROUND", .family = "BASS", .flags = "C MINOR", .page = PAGE_FIXED, .strip = &bass, .strip_at = 180,
         .loud = {80, 95, 110}, .filled = 31, .bars_at = 3, .bars_of = 8};
     static const int32_t VALUES[12] = {4200, 2600, 11400, 5200, 6100, 3000, 8192, 9800, 12288, 12288, 11000, 8192}, BASES[12] = {0, 0, 11400, 8192, 4096, 3000, 8192, 8192, 12288, 12288, 12288, 8192};
-    static const uint8_t STATE[16] = {2, 2, 2, 3, 2, 0, 0, 0, 2, 3}, LEVEL[16] = {97, 90, 60, 100, 97, 0, 0, 0, 40, 100}, LOUD[16] = {90, 60, 20, 0, 70, 0, 0, 0, 30, 0};
+    static const uint8_t STATE[16] = {2, 2, 2, 3, 2, 0, 0, 0, 2, 3}, LEVEL[16] = {97, 90, 60, 100, 97, 0, 0, 0, 40, 100}, LOUD[16] = {4, 3, 1, 0, 2, 0, 0, 0, 1, 0};
     static const uint16_t LENGTH[16] = {256, 512, 1024, 512, 2048, 0, 0, 0, 128, 256};
     static const char SIGN[17] = "DBSLP   DB      ";
     memcpy(v.value, VALUES, sizeof VALUES);
@@ -138,7 +141,7 @@ static screen_view_t holding(screen_view_t v, uint32_t page, uint32_t touched)
 
 static screen_view_t recording(screen_view_t v)
 {
-    v.loop[5] = (scr_loop_t){.state = SCR_RECORDS, .coming = SCR_RECORDS, .start = 64 * 24, .sign = 'S', .loud = 90};
+    v.loop[5] = (scr_loop_t){.state = SCR_RECORDS, .coming = SCR_RECORDS, .start = 64 * 24, .sign = 'S', .loud = 3};
     v.take = v.picked = 5;
     v.next_free = 6;
     v.strip = &taking;
@@ -174,7 +177,7 @@ static void pictures(void)
     v = holding(base, PAGE_REPEAT, SCR_NOBODY); v.state = "NATURAL"; v.strip = &drums; picture("22-REPEAT", &v);
     v = base; v.erases = 4; v.progress = 62; picture("23-erasing", &v);
     v = base; v.notice = "UNDO"; v.notice_small = "2 BARS BASS"; v.notice_value = "LOOP 2"; picture("24-what-came-back", &v);
-    v = base; for (int i = 5; i < 14; i++) v.loop[i] = (scr_loop_t){.state = SCR_PLAYS, .coming = SCR_PLAYS, .length = 512, .loud = 40, .level = 97, .sign = i % 2 ? 'B' : 'D'}; v.next_free = 14; v.limits = 1; picture("29-fourteen-loops,-too-loud", &v);
+    v = base; for (int i = 5; i < 14; i++) v.loop[i] = (scr_loop_t){.state = SCR_PLAYS, .coming = SCR_PLAYS, .length = 512, .loud = (uint8_t)(i % 5), .level = 97, .sign = i % 2 ? 'B' : 'D'}; v.next_free = 14; v.limits = 1; picture("29-fourteen-loops,-too-loud", &v);
     v = recording(on_mc420(base)); v.loop[5].sign = 'K'; v.notice = "SMK IN TAKE"; v.alarm = 1; picture("30-smk-loops-sound-into-the-take", &v);
     v = base; v.link = SCR_LINK_LOST; picture("25-link-lost", &v);
     v = base; v.low_to = SCR_TO_KO; v.flags = "DRUMS > KO"; picture("26-left-hand-plays-the-KO", &v);
@@ -206,7 +209,7 @@ static void stir(screen_view_t *v)
     case 10: v->take = (uint8_t)(dice(2) ? SCR_NOBODY : dice(16)); if (v->take != SCR_NOBODY) v->loop[v->take].start = v->beat; break;
     case 11: v->choices = (uint16_t)dice(4096); v->filled = (uint16_t)dice(1024); break;
     case 12: v->envelope[dice(4)] = (int32_t)dice(16384); v->cutoff = (int32_t)dice(16384); v->resonance = (int32_t)dice(16384); break;
-    case 13: v->loud[dice(3)] = (uint8_t)dice(128); v->loop[dice(16)].loud = (uint8_t)dice(128); break;
+    case 13: v->loud[dice(3)] = (uint8_t)dice(128); v->loop[dice(16)].loud = (uint8_t)dice(5); break;
     case 14: v->missing = (uint16_t)(dice(256) & dice(256)); v->moves = (uint16_t)dice(256); break;
     case 15: v->strip = STRIP[dice(4)]; break;
     case 18: v->limits = (uint8_t)dice(2); v->alarm = (uint8_t)dice(2); v->take_length = (uint16_t)(dice(20) * 64u); v->bars_at = (uint8_t)dice(9); v->bars_of = (uint8_t)dice(9); break;
@@ -247,7 +250,7 @@ static void names_fit(void)
         for (uint32_t i = 0; i < 8; i++) {
             scr_describe_label(&v, i, &c);
             if (!c.text[0]) { printf("page %d knob %d has no name\n", v.page, i + 1); failures++; }
-            if (scr_wide_of(&SCR_FACES[SCR_FACE_TEXT], c.text) > c.w) { printf("page %d knob %d: %s is %d wide, room %d\n", v.page, i + 1, c.text, scr_wide_of(&SCR_FACES[SCR_FACE_TEXT], c.text), c.w); failures++; }
+            if (scr_wide_of(&SCR_FACES[SCR_FACE_TEXT], c.text) > c.w || c.inset + c.key > c.w) { printf("page %d knob %d: %s is %d wide, room %d\n", v.page, i + 1, c.text, scr_wide_of(&SCR_FACES[SCR_FACE_TEXT], c.text), c.w); failures++; }
         }
         for (uint32_t i = 0; i < 12; i++) for (int32_t at = 0; at <= VALUE_TOP; at += 1489) {
             v.touched = (uint8_t)i;
@@ -274,8 +277,23 @@ static double until_shown(panel_t *p, const screen_view_t *v, uint32_t y, uint32
     return last;
 }
 
+static uint8_t outline[16][SCR_OUTLINE];
+
+static uint32_t loops_heard(screen_view_t *v, scr_levels_t *levels)
+{
+    uint32_t changed = 0;
+    for (uint32_t i = 0; i < 16; i++) {
+        scr_loop_t *l = &v->loop[i];
+        uint8_t before = l->loud;
+        l->loud = (uint8_t)scr_level_turn(levels, i, l->state == SCR_PLAYS ? scr_level(outline[i], v->beat - l->start, l->length, l->level) : 0u);
+        changed += before != l->loud;
+    }
+    return changed;
+}
+
 static void run(panel_t *p, screen_view_t *v, int turns, const char *what)
 {
+    static scr_levels_t levels;
     uint32_t start = v->beat;
     p->wire_us = 0; p->pieces = 0;
     for (int ms = 0; ms < 10000; ms++) {
@@ -283,13 +301,37 @@ static void run(panel_t *p, screen_view_t *v, int turns, const char *what)
         v->strip_at = (uint8_t)(v->beat % 512u * 240u / 512u);
         if (ms % 50 == 0) {
             uint32_t fall = 127u - v->beat % 64u * 2u;
-            for (int i = 0; i < 16; i++) v->loop[i].loud = (uint8_t)(fall * (uint32_t)(16 - i % 5) / 16u);
+            loops_heard(v, &levels);
             for (int i = 0; i < 3; i++) v->loud[i] = (uint8_t)(fall * (uint32_t)(9 - i) / 9u);
         }
         if (turns && ms % 33 == 0) v->value[K4] = v->cutoff = 8192 + (ms % 2000 < 1000 ? ms % 1000 : 1000 - ms % 1000) * 7;
         one_piece(p, v);
     }
     printf("%s: %.1f %% of the wire, %u pieces a second\n", what, p->wire_us / 100000, p->pieces / 10);
+}
+
+static void level_costs(panel_t *p, screen_view_t v)
+{
+    static scr_levels_t levels;
+    uint32_t start = v.beat, frames = 0, steps = 0, pieces = 0;
+    double pads = 0, bars = 0, frame = 634 * 8 / 6.6667 + 10, longest = 0;
+    for (int ms = 0; ms < 60000; ms++) {
+        v.beat = start + (uint32_t)(ms * 1240ll * 64 / 600000);
+        if (ms % SCR_LEVEL_MS) continue;
+        uint32_t changed = loops_heard(&v, &levels);
+        steps += changed;
+        if (changed) { frames++; pads += frame; }
+        screen_rect_t r;
+        while (screen_next(&p->screen, &v, &r, scratch)) {
+            if (r.y >= 64 || r.x % 30 != 22 || r.w != 8) continue;
+            double us = wire_time(&r);
+            bars += us;
+            pieces++;
+            if (us > longest) longest = us;
+        }
+    }
+    printf("levels of 16 loops, %.1f steps a second: on the pads %.1f sendings a second, %.2f %% of the wire, %.2f ms each; on the screen %.1f pieces a second, %.2f %%, %.2f ms at most\n",
+        steps / 60.0, frames / 60.0, pads / 600000, frame / 1000, pieces / 60.0, bars / 600000, longest / 1000);
 }
 
 static void timing(void)
@@ -300,8 +342,11 @@ static void timing(void)
     settle(&p, &v);
     printf("full picture %.1f ms in %u pieces, longest piece %.2f ms\n", p.wire_us / 1000, p.pieces, p.longest_us / 1000);
     for (int i = 0; i < 16; i++) v.loop[i] = (scr_loop_t){.state = SCR_PLAYS, .coming = SCR_PLAYS, .level = 100, .length = (uint16_t)(256u << i % 4), .sign = 'B'};
+    for (uint32_t i = 0; i < 16; i++) for (uint32_t part = 0; part < SCR_OUTLINE; part++) outline[i][part] = (uint8_t)(i % 4 == 0 ? part % 8 ? 0 : 7 : i % 4 == 1 ? part % 4 == 2 ? 5 : 1 : i % 4 == 2 ? 7 - part % 8 : 3 + dice(5));
     settle(&p, &v);
-    run(&p, &v, 0, "16 loops at 124, all meters 20 times a second");
+    level_costs(&p, v);
+    settle(&p, &v);
+    run(&p, &v, 0, "16 loops at 124 with levels, places and meters");
     v.touched = K4;
     run(&p, &v, 1, "the same, FILTER turned without a pause");
     v.touched = SCR_NOBODY; settle(&p, &v);
