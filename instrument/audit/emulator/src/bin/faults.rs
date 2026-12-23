@@ -88,15 +88,39 @@ fn calibration(s: &Stage, r: &mut Report) {
     let mut k = s.on("calibration", Some(&flash));
     println!("  the cipher window at the start: {:#x}", k.m.soc.read32(0x40300));
     k.wait(3000);
+    println!("  after three seconds: {:#x}, plain from {:#x} to {:#x}, stored {:02x?}, read by the program {:02x?}", k.m.soc.read32(0x40300), k.m.soc.read32(0x4030C), k.m.soc.read32(0x40308), &flash[0xC1000..0xC1010], (0..16).map(|i| k.m.soc.read8(0x020B_D000 + i)).collect::<Vec<_>>());
+    let cipher = k.m.soc.read32(0x40300);
+    r.expect(&format!("the calibration lies where the program reads flash as stored, cipher control {cipher:#x}"), cipher & 1 == 0 || cipher & 2 != 0);
     let first = s.symbol("smk_trim_pad");
     let lowest = |k: &mut Keyboard| (0..16).map(|p| k.m.soc.read16(first + 10 * p)).collect::<Vec<_>>();
     let stored: Vec<u16> = (0..16).map(|p| u16::from_le_bytes([flash[0xC1008 + 10 * p], flash[0xC1009 + 10 * p]])).collect();
     let taken = lowest(&mut k);
-    r.expect(&format!("the keyboard's own calibration is taken: stored {stored:?}, in use {taken:?}"), taken == stored);
+    r.expect(&format!("a made-up calibration in the flash is taken: stored {stored:?}, in use {taken:?}"), taken == stored);
     for b in &mut flash[0xC1224..0xC122C] { *b = 0xFF; }
     let mut k = s.on("no calibration", Some(&flash));
     k.wait(3000);
     r.expect("without a record the defaults are used, so the look tells the two apart", lowest(&mut k) == [50; 16]);
+}
+
+const WHOLE_BLOCK: u32 = 7;
+const TICKS_A_US: f64 = 24.0;
+
+fn load(s: &Stage, k: &mut Keyboard, what: &str) -> f64 {
+    let Some(cost) = s.all.iter().find(|x| x.name == "instrument_cost") else { return 0.0 };
+    let kinds = (cost.length - 4) / 8;
+    for at in (0..cost.length).step_by(4) { put(k, cost.at + at, 0); }
+    let late = k.starved();
+    for (channel, notes) in [(0u8, vec![36u8]), (1, vec![60, 64, 67, 71]), (2, vec![48, 55, 60, 64, 67, 72]), (3, vec![36])] {
+        for &note in &notes { k.send(&[0x90 | channel, note, 120]); }
+    }
+    for beat in 0..16u8 { for drum in 0..4 { k.send(&[0x94, 36 + (beat + drum) % 12, 120]); } k.wait(125); }
+    let blocks = k.word(cost.at).max(1);
+    let most: Vec<f64> = (0..kinds).map(|i| (k.word(cost.at + 4 + 4 * i) as f64 / TICKS_A_US).round()).collect();
+    let mean = k.word(cost.at + 4 + 4 * (kinds + WHOLE_BLOCK)) as f64 / blocks as f64 / TICKS_A_US;
+    println!("  {what}: {blocks} blocks, longest in us by part {most:?}, whole block {mean:.0} us on average, {} too late", k.starved() - late);
+    for channel in 0..4u8 { for note in 36..73 { k.send(&[0x80 | channel, note, 0]); } }
+    k.wait(500);
+    mean
 }
 
 fn second_core(s: &Stage, r: &mut Report) {
@@ -115,11 +139,13 @@ fn second_core(s: &Stage, r: &mut Report) {
     let mut k = s.on("stopped core", None);
     k.wait(3000);
     let before = [(0, 60), (2, 60), (3, 36)].map(|(c, n)| sounds(&mut k, c, n));
+    let _ = load(s, &mut k, "both cores, full chords and drums");
     let con = k.m.soc.read32(0x1EE_E004);
     k.m.soc.write32(0x1EE_E004, con | 4);
     k.forget();
     k.wait(1000);
     let after = [(0, 60), (2, 60), (3, 36)].map(|(c, n)| sounds(&mut k, c, n));
+    let _ = load(s, &mut k, "one core, full chords and drums");
     println!("  peaks before {before:?}, after the stop {after:?}, {} resets, {} late", k.m.soc.resets, k.starved());
     r.expect("the second core stops for good: every part still sounds, no restart", k.m.soc.resets == 0 && after.iter().all(|&p| p > 200));
 }

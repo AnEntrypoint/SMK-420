@@ -12,7 +12,7 @@ def into(name, anchor, before, inside):
     path.write_text(text.replace(anchor, before + anchor + inside))
 
 
-into("instrument.c", "static void rig_track(uint32_t t)\n{\n", """
+into("instrument.c", "static void rig_job(uint32_t t)\n{\n", """
 volatile uint32_t planted_shared;
 volatile uint8_t planted_small[5];
 volatile uint8_t planted_next[8];

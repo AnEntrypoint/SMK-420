@@ -6,6 +6,8 @@ run=$1
 firmware=$2
 shift 2
 mkdir -p "$place/$run"
+given=/data/workspace/tmp/audit-package/$run
+[ ! -d "$given" ] || cp "$given/package.fwsc" "$given/symbols.txt" "$place/$run/"
 [ -s "$place/$run/symbols.txt" ] || {
     rm -rf "$place/fetched-$run"
     gh run download "$run" -R AnEntrypoint/smk37-instrument -n firmware -D "$place/fetched-$run"
@@ -13,5 +15,6 @@ mkdir -p "$place/$run"
     cp "$found/package.fwsc" "$found/symbols.txt" "$place/$run/"
 }
 export CARGO_TARGET_DIR=$place/target
-nice -n 19 ionice -c 3 cargo build -j 2 --release --manifest-path "$here/Cargo.toml"
-for name in "$@"; do BINS=$place/target/release nice -n 19 ionice -c 3 bash "$here/run.sh" "$place/$run" "$firmware" "$name" || true; done
+gate=(/data/workspace/tmp/audit-gate.sh emulator)
+"${gate[@]}" cargo build -j 6 --release --manifest-path "$here/Cargo.toml"
+for name in "$@"; do BINS=$place/target/release "${gate[@]}" bash "$here/run.sh" "$place/$run" "$firmware" "$name" || true; done
