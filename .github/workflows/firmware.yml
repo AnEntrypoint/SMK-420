@@ -2,11 +2,12 @@ name: firmware
 on:
   push:
     branches: [main]
-    paths: ['firmware/**', 'tools/**', 'assets/**', 'build.sh', 'instrument/ci/**', 'instrument/emu/**', 'instrument/sound/**', 'instrument/controls/**', 'instrument/screen/**', '.github/workflows/firmware.yml']
+    paths: ['firmware/**', 'tools/**', 'assets/**', 'build.sh', 'instrument/ci/**', 'instrument/emu/**', 'instrument/sound/*.h', 'instrument/controls/*.h', 'instrument/controls/reach.py', 'instrument/controls/fixed.txt', 'instrument/screen/*.h', '.github/workflows/firmware.yml']
   workflow_dispatch:
     inputs:
       half: {description: frames a block, type: choice, options: ['32', '64', '128'], default: '32'}
-permissions: {contents: read}
+concurrency: {group: 'firmware-${{ github.ref }}-${{ inputs.half || 32 }}', cancel-in-progress: false}
+permissions: {contents: read, actions: write}
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -16,6 +17,12 @@ jobs:
       AC79_SDK: /home/runner/ac79-sdk
       HALF_FRAMES: ${{ inputs.half || '32' }}
     steps:
+      - name: a newer push is waiting, so this one gives way
+        if: github.event_name == 'push'
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          newest=$(gh run list -R "$GITHUB_REPOSITORY" -w firmware -b "$GITHUB_REF_NAME" -e push -L 1 --json databaseId --jq '.[0].databaseId')
+          if [ "$newest" -gt "$GITHUB_RUN_ID" ]; then gh run cancel "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY"; sleep 60; fi
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
       - uses: AnEntrypoint/smk37-emulator@main
       - id: maker

@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       commit: {description: "compare the sound code of this full commit on the chip only", default: "", type: string}
-concurrency: {group: "audit-sound-${{ inputs.commit }}", cancel-in-progress: true}
+concurrency: {group: 'audit-sound-${{ github.ref }}-${{ inputs.commit }}', cancel-in-progress: true}
 permissions: {contents: read}
 jobs:
   computer:

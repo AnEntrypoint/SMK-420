@@ -4,7 +4,7 @@ on:
     branches: [main]
     paths: ['instrument/sound/**', '.github/workflows/sound.yml']
   workflow_dispatch:
-concurrency: {group: sound, cancel-in-progress: true}
+concurrency: {group: 'sound-${{ github.ref }}', cancel-in-progress: true}
 permissions: {contents: read}
 jobs:
   test:

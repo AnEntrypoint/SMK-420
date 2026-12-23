@@ -4,7 +4,7 @@ on:
     inputs:
       blind: {description: '1: the checks are not run, so every change must survive and the job must go red', default: ''}
       package: {description: 'firmware run whose package the dead keyboards use', default: ''}
-concurrency: {group: 'audit-mutation-${{ inputs.blind }}', cancel-in-progress: true}
+concurrency: {group: 'audit-mutation-${{ github.ref }}-${{ inputs.blind }}-${{ inputs.package }}', cancel-in-progress: true}
 permissions: {contents: read, actions: read}
 jobs:
   change:

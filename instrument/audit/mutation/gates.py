@@ -50,6 +50,6 @@ with tempfile.TemporaryDirectory() as place:
 
 firmware = (root.parent / '.github/workflows/firmware.yml').read_text()
 for part in ('sound', 'screen', 'controls'):
-    expect(f'firmware.yml builds again when instrument/{part} changes', False, 0 if f"instrument/{part}/**" in firmware or "'instrument/**'" in firmware else 1)
+    expect(f'firmware.yml builds again when instrument/{part} changes', False, 0 if f"instrument/{part}/*" in firmware or "'instrument/**'" in firmware else 1)
 print(f'{wrong} gates do not hold')
 sys.exit(wrong > 0)

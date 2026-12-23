@@ -1,7 +1,7 @@
 name: audit-static
 on:
   workflow_dispatch:
-concurrency: {group: audit-static, cancel-in-progress: true}
+concurrency: {group: 'audit-static-${{ github.ref }}', cancel-in-progress: true}
 permissions: {contents: read}
 jobs:
   source:

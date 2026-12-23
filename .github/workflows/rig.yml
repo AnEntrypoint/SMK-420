@@ -4,7 +4,7 @@ on:
     branches: [main]
     paths: ['instrument/listen/rig/**', 'instrument/listen/scores/rig_score.py', 'instrument/listen/check.py', 'instrument/sound/*.h', '.github/workflows/rig.yml']
   workflow_dispatch:
-concurrency: {group: rig, cancel-in-progress: true}
+concurrency: {group: 'rig-${{ github.ref }}', cancel-in-progress: true}
 permissions: {contents: read}
 jobs:
   play:

@@ -4,7 +4,7 @@ on:
     inputs:
       hours: {description: hours of playing in the long run, default: '1'}
       commit: {description: whole number of the firmware commit to judge, default: ''}
-concurrency: {group: 'audit-emulator-${{ inputs.commit }}', cancel-in-progress: true}
+concurrency: {group: 'audit-emulator-${{ github.ref }}-${{ inputs.hours }}-${{ inputs.commit }}', cancel-in-progress: true}
 permissions: {contents: read}
 jobs:
   play:
