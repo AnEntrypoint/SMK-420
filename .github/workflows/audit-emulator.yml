@@ -26,6 +26,8 @@ jobs:
           - {firmware: ours, faults: watched, seed: 3}
           - {firmware: planted, faults: watched memory}
           - {firmware: before, faults: calibration orders}
+          - {firmware: ours, faults: battery plugs}
+          - {firmware: stalls, faults: battery}
     env:
       JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
       AC79_SDK: /home/runner/ac79-sdk
@@ -39,7 +41,7 @@ jobs:
         env: {ASKED: '${{ inputs.commit }}'}
         run: |
           pinned=$(awk '$1 == "${{ matrix.firmware }}" {print $2}' instrument/audit/emulator/commits.txt)
-          [ "${{ matrix.firmware }}" = before ] || pinned=${ASKED:-$pinned}
+          [ "${{ matrix.firmware }}" = before ] || [ "${{ matrix.firmware }}" = stalls ] || pinned=${ASKED:-$pinned}
           echo "sha=$pinned" | tee -a "$GITHUB_OUTPUT"
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with: {ref: '${{ steps.commit.outputs.sha }}', path: tree}

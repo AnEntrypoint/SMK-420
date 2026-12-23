@@ -1,3 +1,4 @@
+use fm1_soc::check::{Checks, Kind};
 use fm1_soc::flaky::FlakyCore1;
 use fm1_soc::reality::Reality;
 use fm1_soc::spiflash::FlashTimes;
@@ -258,6 +259,102 @@ fn orders(s: &Stage, r: &mut Report) {
     }
 }
 
+const LONGEST_TURN_US: u64 = 20_000;
+const BLOCK_US: f64 = 32.0 * 544.0 / 24.0;
+
+fn us(k: &Keyboard, cycles: u64) -> u64 { (cycles as u128 * 1_000_000 / k.m.soc.periph.hz as u128) as u64 }
+
+fn watch_waits(k: &mut Keyboard) {
+    k.m.soc.turns.forget();
+    k.m.check(Checks { undefined: false, bounds: false, races: false, stacks: false, coverage: false, late_us: BLOCK_US, stop: false, ..Checks::default() });
+}
+
+fn waits(k: &Keyboard, what: &str) -> (u64, usize) {
+    let turns = &k.m.soc.turns;
+    println!("  {what}: longest turn of the main loop {} us, ended at {} us", us(k, turns.longest), us(k, turns.longest_ended_at));
+    for i in k.m.interrupts() { println!("    {} taken {}, longest wait {:.0} us at {} us, {}", i.name, i.taken, i.longest_wait_us, i.longest_at_us, i.held_up_by); }
+    let late: Vec<_> = k.m.findings().iter().filter(|f| matches!(f.kind, Kind::InterruptLate | Kind::InterruptLost)).collect();
+    for f in late.iter().take(12) { println!("    {} times {}", f.times, f.text.chars().take(260).collect::<String>()); }
+    (us(k, turns.longest), late.len())
+}
+
+fn battery(s: &Stage, r: &mut Report) {
+    for cable in [true, false] {
+        let what = if cable { "with a cable" } else { "without a cable" };
+        let mut k = s.on("battery", None);
+        k.m.soc.usb.cable = cable;
+        watch_waits(&mut k);
+        k.wait(2000);
+        let _ = waits(&k, &format!("{what}, the first two seconds, told only"));
+        watch_waits(&mut k);
+        let late = k.starved();
+        k.act(Action::Vel { us: 6000 });
+        for key in [12, 16, 19] { k.act(Action::Key { id: key, down: true }); }
+        k.forget();
+        k.wait(8000);
+        let peak = k.loudest();
+        let (turn, waited) = waits(&k, &format!("{what}, eight seconds with three keys held"));
+        r.expect(&format!("{what}: the held keys sound, peak {peak}"), peak > 200);
+        r.expect(&format!("{what}: no turn of the main loop over {LONGEST_TURN_US} us, longest {turn}"), turn <= LONGEST_TURN_US);
+        r.expect(&format!("{what}: no interrupt waits longer than a block or is lost, {waited} places, {} blocks late", k.starved() - late), waited == 0 && k.starved() == late);
+    }
+}
+
+fn beaten(k: &mut Keyboard, pulls: bool) -> (Vec<u32>, u32, u64, [u32; 16], u32) {
+    k.wait(2500);
+    let late = k.starved();
+    let mut pulled = 0;
+    k.act(Action::Vel { us: 6000 });
+    for take in 0..2u8 {
+        k.act(Action::Adc { ch: take, value: 900 });
+        k.wait(60);
+        k.act(Action::Adc { ch: take, value: 0 });
+        k.wait(440);
+        for beat in 0..4 {
+            if beat == 2 { pulled += 1; k.m.soc.usb.cable &= !pulls; }
+            k.act(Action::Key { id: 14 + take * 7, down: true });
+            k.wait(120);
+            k.act(Action::Key { id: 14 + take * 7, down: false });
+            k.wait(380);
+            if beat == 2 && pulls { k.m.soc.usb_plug(); }
+        }
+        k.act(Action::Adc { ch: take, value: 900 });
+        k.wait(60);
+        k.act(Action::Adc { ch: take, value: 0 });
+        k.wait(1000);
+    }
+    k.act(Action::Key { id: 33, down: true });
+    while pulled < 10 {
+        k.send(&[0x92, 64, 100]);
+        k.wait(400);
+        if pulls { k.m.soc.usb.cable = false; }
+        k.wait(700);
+        if pulls { k.m.soc.usb_plug(); }
+        k.wait(1500);
+        k.send(&[0x82, 64, 0]);
+        pulled += 1;
+    }
+    k.act(Action::Key { id: 33, down: false });
+    k.wait(4000);
+    let bars = (0..4).map(|_| { k.forget(); k.wait(2000); k.loudest() }).collect();
+    let pads = k.pads();
+    let late = k.starved() - late;
+    k.tap(smk37::keyboard::PLAY);
+    (bars, settles(k, 12_000), late, pads, k.m.soc.resets)
+}
+
+fn plugs(s: &Stage, r: &mut Report) {
+    let still = beaten(&mut s.on("still", None), false);
+    let pulled = beaten(&mut s.on("pulled", None), true);
+    println!("  cable left in {still:?}\n  cable out and in ten times {pulled:?}");
+    r.expect("two loops play with the cable left in, so a lost one would show", still.0.iter().all(|&p| p > 100) && still.3[0] != 0 && still.3[1] != 0);
+    r.expect("PLAY silences them, so a stuck note would show", still.1 < 30);
+    r.expect("cable out and in ten times: every bar as loud as without, 1 dB", still.0.iter().zip(&pulled.0).all(|(&a, &b)| b as f64 > a as f64 * 0.89 && (b as f64) < a as f64 * 1.12));
+    r.expect("cable out and in ten times: no stuck note", pulled.1 < 30);
+    r.expect(&format!("cable out and in ten times: {} blocks late, {} with the cable left in", pulled.2, still.2), pulled.2 == 0);
+    r.expect("no restart", pulled.4 == 0);
+}
+
 fn clocks(s: &Stage, r: &mut Report) {
     let mut k = s.on("clocks", None);
     k.wait(3000);
@@ -303,7 +400,7 @@ fn main() {
     let mut r = Report::default();
     let play: fn(&Stage, &mut Report) = match a[3].as_str() {
         "same" => same, "memory" => memory, "flicker" => flicker, "calibration" => calibration, "second_core" => second_core, "worn" => worn,
-        "link" => link, "cable" => cable, "flood" => flood, "orders" => orders, "clocks" => clocks, "long" => long,
+        "link" => link, "cable" => cable, "flood" => flood, "orders" => orders, "clocks" => clocks, "battery" => battery, "plugs" => plugs, "long" => long,
         other => panic!("no fault called {other}"),
     };
     play(&s, &mut r);
