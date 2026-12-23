@@ -27,7 +27,7 @@ jobs:
       - uses: AnEntrypoint/smk37-emulator/tool@main
       - name: Newest package of the firmware workflow
         run: |
-          gh api "repos/$REPO/actions/artifacts?name=firmware&per_page=20" --jq '.artifacts[] | select(.expired | not) | "\(.workflow_run.id) \(.workflow_run.head_sha)"' > "$RUNNER_TEMP/runs"
+          gh api "repos/$REPO/actions/artifacts?name=firmware&per_page=20" --jq '[.artifacts[] | select(.expired | not)] | sort_by(.created_at) | reverse | .[] | "\(.workflow_run.id) \(.workflow_run.head_sha)"' > "$RUNNER_TEMP/runs"
           while read -r run commit; do
               rm -rf "$RUNNER_TEMP/given" && mkdir "$RUNNER_TEMP/given"
               gh run download "$run" -R "$REPO" -n firmware -D "$RUNNER_TEMP/given" || continue
