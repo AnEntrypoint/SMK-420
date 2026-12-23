@@ -8,6 +8,10 @@ static volatile uint8_t instrument_rests;
 static struct { uint32_t halves; } smk_sound;
 static uint32_t fm1_ms, mb_revision, wild_now, wild_taken, sound_stopped;
 static struct { struct { struct { uint32_t info; } dev; } store; } mb;
+static uint32_t interrupts = 0x100u;
+static uint32_t fm1_icfg(void) { return interrupts; }
+static void fm1_icfg_set(uint32_t v) { interrupts = v; }
+static void fm1_irq_off(void) { interrupts = 0; }
 static void time_goes_on(void) { chip.clock += 24000u; fm1_ms++; if (!sound_stopped) smk_sound.halves++; }
 static void fm1_wdt_feed(void) { time_goes_on(); }
 static uint32_t fm1_ticks(void) { time_goes_on(); return chip.clock; }
@@ -401,6 +405,31 @@ static void silent(void)
     result("S12", "a sound interrupt that has stopped", wrong);
 }
 
+static void hands_off(void)
+{
+    uint32_t wrong = bad, acts;
+    furnished();
+    power_on();
+    acts = chip.acts;
+    instrument.ms = 60000u;
+    mb_saved.valid = 1;
+    memset(mb_saved.addr, 77, sizeof mb_saved.addr);
+    mb_saved.bond[0] = 0xB5;
+    instrument.store.state = STORE_CLOSED;
+    mb_revision++;
+    for (uint32_t since = 0; since < 5000u; since += 71u) { instrument.touched_ms = instrument.ms - since; store_turn(); }
+    instrument.touched_ms = instrument.ms - 4999u;
+    store_turn();
+    expect(chip.acts == acts, "S17", "a pairing is written less than 5 s after a touch");
+    instrument.touched_ms = instrument.ms - 5001u;
+    store_turn();
+    expect(chip.acts > acts, "S17", "a pairing is not written 5 s after the last touch");
+    expect(interrupts == 0x100u, "S17", "the interrupts stay closed afterwards");
+    power_on();
+    expect(mb_saved.addr[0] == 77, "S17", "the pairing kept is not the new one");
+    result("S17", "a pairing waits for 5 s without a touch", wrong);
+}
+
 int main(void)
 {
     setvbuf(stdout, 0, _IOLBF, 0);
@@ -416,6 +445,7 @@ int main(void)
     bad_acts("S15", "a bad page or erase under a pairing", PLACE_PAIRING, new_pairing);
     to_the_brim();
     silent();
+    hands_off();
     printf("STORE on the chip model: %u checks, %u wrong\n", checks, bad);
     return bad != 0;
 }

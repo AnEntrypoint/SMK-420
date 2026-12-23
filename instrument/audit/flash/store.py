@@ -24,6 +24,8 @@ BREAKS = [
     ("a new one carries the serial of the last", "S0", [("places", ".serial = p->newest + 1u", ".serial = p->newest")]),
     ("the newest copy is taken away first", "S9", [("places", "h.serial < oldest", "h.serial > oldest")]),
     ("an unchanged pairing is written", "S5", [("smk", "return differs && (", "return (")]),
+    ("a pairing is written under the hands", "S17", [("smk", " || !untouched_for(&instrument, HANDS_OFF_MS)", "")]),
+    ("a pairing waits 4 s only", "S17", [("smk", "HANDS_OFF_MS = 5000", "HANDS_OFF_MS = 4000")]),
     ("STORE writes when the sound does not rest", "S12", [("smk", "sound_rests() && flash_ok", "(sound_rests() | 1) && flash_ok")]),
     ("no limit to the pairings of a start", "S6", [("smk", " || pairing.writes >= PAIRINGS_A_START", "")]),
 ]
