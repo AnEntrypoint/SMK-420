@@ -4,3 +4,4 @@ fuzz_link|2828f7be288ee603|a silent MC-420 comes back while a pad is held
 fuzz_link|6ea68776ffd639b36cce6abac36dbb3514d6ffd61cae92ec752a29de8a291caeffd61caee5de8a290effff9b32e5de8aae92ec7f2a7f67299b32e5de92ec752a75ff0effff9b32e5de8aae92ec752a7f67292a7f6729|a stalled port fills the queue and loses the ends of notes
 fuzz_store_hands|00000000000000000001000000000277|a knob turned while its movement comes in
 fuzz_store_hands|fe00000054f8b4fb94d29634e834e85b|a pad held while its loop goes, then undo
+fuzz_link|6d49a1296919a1|REC let go while SEQ is held
