@@ -172,7 +172,7 @@ watch PAD2 2000
 down FB
 tap PAD1
 fader F2 700
-fader F2 500
+fader F2 120
 up FB
 wait 300
 watch PAD2 2000 dimmer
