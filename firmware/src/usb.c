@@ -68,7 +68,8 @@ static struct {
     uint32_t suspends, max_gap, retries, frame_stalls;   /* diagnostics: suspend events, longest run of polls without SOF */
     uint16_t frame, frame_same;  /* last SOF frame number and how long it has not moved (x 10 ms) */
 #ifndef MELODEE_LOADER
-    uint8_t serving;
+    uint8_t serving, unanswered;
+    uint32_t longest_wait;
 #endif
     uint8_t detached;            /* usb_detach() was called: no retry */
     uint32_t retry_ms;           /* usb_retry's last attempt (usb_replug sets it) */
@@ -344,14 +345,19 @@ static int get_desc(uint32_t wvalue, const uint8_t **d, uint16_t *l)
 #ifdef MELODEE_LOADER
 #define SIE_WAIT 20000u
 #define SIE_LEFT 0
+#define SIE_WAITED(left) ((void)0)
 static void sie_gone(void) { if (++usb.timeouts > 50u) usb.up = 0; }
 #else
 #define SIE_WAIT (usb.up ? 4000u : 20000u)
 #define SIE_LEFT (usb.serving && !usb.up)
+#define SIE_WAITED(left) sie_waited(SIE_WAIT - (left))
+enum { SIE_UNANSWERED = 3 };
+static void sie_waited(uint32_t turns) { if (turns > usb.longest_wait) usb.longest_wait = turns; }
+static void usb_serving(int on) { usb.serving = (uint8_t)on; usb.unanswered = 0; }
 static void sie_gone(void)
 {
     usb.timeouts++;
-    if (!usb.up)
+    if (!usb.up || ++usb.unanswered < SIE_UNANSWERED)
         return;
     usb.up = 0;
     usb.config = 0;
@@ -368,9 +374,10 @@ static void sie_wr(uint32_t r, uint32_t v)
     fm1_usb_sie_wr_start(r, v);
     while (!fm1_usb_sie_done() && --n)
         ;
-    if (n)
+    if (n) {
+        SIE_WAITED(n);
         usb.timeouts = 0;                               /* consecutive failures only */
-    else
+    } else
         sie_gone();
 }
 
@@ -385,6 +392,7 @@ static uint32_t sie_rd(uint32_t r)
             sie_gone();
             return 0;
         }
+    SIE_WAITED(n);
     usb.timeouts = 0;
     return fm1_usb_sie_data();
 }

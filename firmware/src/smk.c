@@ -135,10 +135,10 @@ void fm1_timer5_irq(void)
     last = now;
     while (rest >= 1000u * FM1_TICKS_PER_US) { rest -= 1000u * FM1_TICKS_PER_US; fm1_ms++; }
     if (++turn >= FM1_TICK_HZ / 2000u) { turn = 0; usb_due = 1; }
-    if (now - last_usb >= 250u * FM1_TICKS_PER_US) { last_usb = now; usb.serving = 1; ua_service(); usb.serving = 0; }
+    if (now - last_usb >= 250u * FM1_TICKS_PER_US) { last_usb = now; usb_serving(1); ua_service(); usb_serving(0); }
     if (sound_runs) { smk_sound.nested += fm1_ticks() - now; return; }
     mel_ble_drain();
-    if (usb_due) { usb_due = 0; usb.serving = 1; usb_poll(); usb.serving = 0; }
+    if (usb_due) { usb_due = 0; usb_serving(1); usb_poll(); usb_serving(0); }
 }
 extern void isr_timer5(void);
 
