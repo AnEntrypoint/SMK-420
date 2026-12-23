@@ -100,6 +100,18 @@ static void numbers(void)
 
 enum { LOST = 77 };
 typedef struct { const char *name; uint32_t from, to; } place_t;
+static int address(uint32_t word)
+{
+    uint32_t at[SND_KINDS + SND_DRUMS + 3], n = 0;
+    for (uint32_t k = 0; k < SND_KINDS; k++) at[n++] = offsetof(snd_rig_t, part) + k * sizeof(snd_part_t) + offsetof(snd_part_t, voices);
+    for (uint32_t d = 0; d < SND_DRUMS; d++) at[n++] = offsetof(snd_rig_t, drums) + offsetof(snd_drums_t, voice) + d * sizeof(snd_drum_voice_t) + offsetof(snd_drum_voice_t, plan) + offsetof(snd_drum_plan_t, kit);
+    at[n++] = offsetof(snd_rig_t, drums) + offsetof(snd_drums_t, kit);
+    at[n++] = offsetof(snd_rig_t, delay) + offsetof(snd_delay_t, tape);
+    at[n++] = offsetof(snd_rig_t, reverb) + offsetof(snd_reverb_t, memory);
+    while (n--) if (4u * word >= at[n] && 4u * word < at[n] + sizeof(void *)) return 1;
+    return 0;
+}
+
 static void healing(void)
 {
     static const uint32_t bits[2] = {0x7FC00000u, 0x7F000000u};
@@ -112,7 +124,7 @@ static void healing(void)
         {"reverb", offsetof(snd_rig_t, reverb), offsetof(snd_rig_t, reverb) + sizeof rig.reverb}, {"limiter", offsetof(snd_rig_t, limiter), offsetof(snd_rig_t, limiter) + sizeof rig.limiter},
         {"buses", offsetof(snd_rig_t, page), offsetof(snd_rig_t, front)}, {"shared", offsetof(snd_rig_t, position), offsetof(snd_rig_t, seed)},
         {"width", offsetof(snd_rig_t, part) + offsetof(snd_part_t, heard) + 4u * SND_WIDTH, offsetof(snd_rig_t, part) + offsetof(snd_part_t, heard) + 4u * SND_WIDTH + 4u}};
-    uint32_t dead = 0, tried = 0, fell = 0;
+    uint32_t dead = 0, tried = 0, fell = 0, addresses = 0, idle = 0;
     begin();
     for (uint32_t t = 0; t < SND_TRACKS; t++) { snd_rig_set(&rig, t, SND_TRACK_REVERB, 9000); snd_rig_set(&rig, t, SND_TRACK_DELAY, 9000); snd_rig_set(&rig, t, SND_TRACK_DRIVE, 5000); snd_rig_set(&rig, t, SND_FILTER, 11000); snd_rig_set(&rig, t, SND_TRACK_COLOUR, 4000); }
     snd_part_on(&rig.part[SND_PAD], 60, 100);
@@ -128,7 +140,8 @@ static void healing(void)
             memcpy(&was, (uint8_t *)&before + 4u * word, 4);
             float value;
             memcpy(&value, &was, 4);
-            if (!(fabsf(value) > 1e-20f && fabsf(value) < 1e6f)) continue;
+            if (address(word)) { addresses++; continue; }
+            if (!(fabsf(value) > 1e-20f && fabsf(value) < 1e6f)) { idle++; continue; }
             count++;
             fflush(stdout);
             pid_t one = fork();
@@ -155,6 +168,7 @@ static void healing(void)
         fell += wild;
         tried += count;
     }
+    SAY(tried >= 240, "%u words damaged of %u drawn, left out: %u addresses, %u that hold nothing or no number", tried, tried + addresses + idle, addresses, idle);
     SAY(!dead, "after one bad number the sound comes back within 3 s: not in %u of %u", dead, tried);
     SAY(!fell, "one bad number never leads outside the memory: %u of %u do", fell, tried);
 }
