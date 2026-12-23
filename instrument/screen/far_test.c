@@ -3,12 +3,16 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "far.h"
+#include "picture.h"
 
-static screen_far_t far;
+static instrument_t instrument;
+static screen_live_t live;
+static far_t far;
+static screen_far_t shown;
 static screen_view_t view;
 static screen_t glass;
 static uint16_t piece[SCR_PIXELS];
-static uint32_t bad, checks, now64, now_ms, frames, side;
+static uint32_t bad, checks, now_ms = 1000, frames, side, hold = NO_HOLD;
 static struct { int state[FAR_LOOPS], volume[FAR_LOOPS], holds[FAR_LOOPS], undo, undo_loop, limits, value[FAR_DIALS]; char name[3][12]; } told;
 
 static void same(uint32_t line, const char *what, int got, int wanted)
@@ -22,10 +26,21 @@ static void same(uint32_t line, const char *what, int got, int wanted)
 static void draws(void)
 {
     screen_rect_t r;
-    screen_far(&far, now64, now_ms, 0, &view);
-    for (uint32_t i = 0; i < 3000 && (screen_next(&glass, &view, &r, piece) || screen_busy(&glass)); i++) ;
+    screen_player(&live, &instrument, now_ms, &view);
+    screen_far(&shown, &far, hold, now_ms, &view);
+    for (uint32_t i = 0; i < 3000 && (screen_next(&glass, &view, &r, piece) ? 1 : (r.w = 0, screen_busy(&glass))); i++)
+        for (uint32_t k = 0; r.w && k < (uint32_t)r.w * r.h; k++) dots[(r.y + k / r.w) * 240u + r.x + k % r.w] = piece[k];
     if (screen_busy(&glass)) { bad++; printf("the glass never settles\n"); }
 }
+
+static uint32_t greets;
+static void greeted(void)
+{
+    uint8_t frame[] = {0xF0, 0x7D, 0x4D, 0x34, 0x01, FAR_ANNOUNCE, 0, 12, 1, far.frames, 0, 0xF7};
+    if (!far_message(&far, frame, sizeof frame, now_ms) || far.lost) { bad++; printf("the greeting is refused\n"); }
+}
+
+static void waits(uint32_t ms) { for (uint32_t i = 0; i < ms; i += 10) { now_ms += 10; if (greets && now_ms % 1000u < 10u) greeted(); far_turn(&far, now_ms); instrument.ms = now_ms; } }
 
 static void compare(uint32_t line)
 {
@@ -38,8 +53,8 @@ static void compare(uint32_t line)
     same(line, "undo", far.undo, told.undo);
     same(line, "the loop of undo", far.undo_loop, told.undo_loop);
     same(line, "limiting", view.limits, told.limits);
-    for (uint32_t i = 0; i < 8u && side; i++) same(line, "a value", far.dial[i], told.value[i]);
-    same(line, "the names", strcmp(far.name[0], told.name[0]) || strcmp(far.name[2], told.name[1]) || strcmp(far.name[1], told.name[2]), 0);
+    for (uint32_t i = 0; i < 8u && side; i++) same(line, "a value", (far_value(&far, NO_HOLD, i) * 127 + VALUE_TOP / 2) / VALUE_TOP, told.value[i]);
+    same(line, "the names", strcmp(far.name, told.name[0]) || strcmp(view.sound, told.name[1]) || strcmp(view.family, told.name[2]), 0);
 }
 
 static void state_told(char *words)
@@ -62,66 +77,250 @@ static void replay(const char *path)
     if (!f) { perror(path); exit(1); }
     while (fgets(words, sizeof words, f)) {
         line++;
-        if (words[0] != 'd' && came && waited >= 300u) { draws(); if (words[0] != 't') compare(line); waited = came = 0; }
+        if (words[0] != 'd' && came && waited >= 300u) { waits(60); draws(); if (words[0] != 't') compare(line); waited = came = 0; }
         if (words[0] == 's') state_told(words + 2);
         unsigned type, first, second, third, fourth;
         if (sscanf(words, "u F0 7D 4D 34 01 %x %x %x %x %x", &type, &first, &second, &third, &fourth) == 5 && (type == 0x41 || type == 0x42)) side = (type == 0x41 ? fourth : first) & 1u;
-        if (words[0] == 't') { waited = (uint32_t)atoi(words + 2); now_ms += waited; now64 += waited * 128u / 1000u; }
+        if (words[0] == 't') { waited = (uint32_t)atoi(words + 2); waits(waited); }
         if (words[0] != 'd') continue;
         uint8_t frame[64];
         uint32_t bytes = 0;
         for (char *at = words + 2, *end; bytes < sizeof frame; at = end) { unsigned long byte = strtoul(at, &end, 16); if (end == at) break; frame[bytes++] = (uint8_t)byte; }
         frames++;
         came = 1;
-        if (!screen_far_message(&far, frame, bytes, now64)) { bad++; printf("line %u: a message is not understood\n", line); }
+        same(line, "frames lost", far.lost, 0);
+        if (!far_message(&far, frame, bytes, now_ms)) { bad++; printf("line %u: a message is not understood\n", line); }
     }
     fclose(f);
     draws();
     same(line, "the link after BYE", view.link, SCR_LINK_LOST);
 }
 
-static void a_loud_loop_at_half_speed(void)
+static void arrives(uint32_t type, const uint8_t *payload, uint32_t count)
 {
-    uint8_t outline[25] = {0xF0, 0x7D, 0x4D, 0x34, 0x01, FAR_OUTLINE, 2, 0, 7}, loop[14] = {0xF0, 0x7D, 0x4D, 0x34, 0x01, FAR_LOOP, 2, FAR_PLAYS, 127, 0, 8, 0, 0, 0xF7};
-    outline[24] = 0xF7;
-    checks += 3;
-    if (!screen_far_message(&far, loop, sizeof loop, now64) || !screen_far_message(&far, outline, sizeof outline, now64)) { bad++; printf("a loop's outline is refused\n"); }
-    uint32_t first = scr_level_of(far.outline[2], far.groups[2] * 32u, 0, far.length[2], 127), later = scr_level_of(far.outline[2], far.groups[2] * 32u, 32, far.length[2], 127);
-    if (far.length[2] != 1024 || first != SCR_STEPS || later) { bad++; printf("a loop of 16 beats with one group: length %d, first %u, later %u\n", far.length[2], first, later); }
+    uint8_t frame[48] = {0xF0, 0x7D, 0x4D, 0x34, 0x01, (uint8_t)type};
+    memcpy(frame + 6, payload, count);
+    frame[6 + count] = 0xF7;
+    if (!far_message(&far, frame, 7 + count, now_ms)) { bad++; printf("message %02x is refused\n", type); }
+}
+#define ARRIVES(type, ...) arrives(type, (const uint8_t[]){__VA_ARGS__}, sizeof (const uint8_t[]){__VA_ARGS__})
+
+static void a_loop_moves(void)
+{
+    uint8_t outline[18] = {2, 0, 7};
+    waits(100);
+    ARRIVES(FAR_ANNOUNCE, 0, 9, 1, 0, 0);
+    ARRIVES(FAR_STATES, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0);
+    ARRIVES(FAR_TIME, 1, 1200 & 127, 1200 >> 7, 16, 0, 0, 0);
+    ARRIVES(FAR_LOOP, 2, FAR_PLAYS, 127, 0, 8, 0, 0);
+    arrives(FAR_OUTLINE, outline, sizeof outline);
+    draws();
+    same(0, "the level at the top of the loop", view.loop[2].loud, SCR_STEPS);
+    waits(1000);
+    draws();
+    same(0, "the place after a second at 120", (int)(view.beat - view.loop[2].start), 128);
+    same(0, "the length", view.loop[2].length, 1024);
+    waits(6000);
+    same(0, "a silent MC-420 is there", far.there, 0);
+    ARRIVES(FAR_ANNOUNCE, 0, 10, 1, 0, 0);
+    ARRIVES(FAR_TIME, 1, 1200 & 127, 1200 >> 7, 16, 0, 0, 0);
+    ARRIVES(FAR_ANNOUNCE, 0, 10, 1, 3, 0);
+    same(0, "two frames that never came", far.lost, 1);
+}
+
+static void pages_keep_their_values(void)
+{
+    ARRIVES(FAR_ANNOUNCE, 0, 11, 1, 0, 0);
+    ARRIVES(FAR_VALUES, 0, 10, 20, 30, 40, 50, 60, 64, 64, 0, 127, 0);
+    ARRIVES(FAR_NAME, 32, 'D', 'U', 'B');
+    waits(100);
+    same(0, "REVERB", far_value(&far, NO_HOLD, K1), 1280);
+    same(0, "PITCH in the middle", far_value(&far, NO_HOLD, K7), VALUE_MIDDLE);
+    same(0, "all loops", far_value(&far, NO_HOLD, F2), VALUE_TOP);
+    hold = FX;
+    far_held(&far, FX, now_ms);
+    waits(20);
+    ARRIVES(FAR_VALUES, 0, 90, 91, 92, 93, 94, 95, 96, 0);
+    waits(20);
+    ARRIVES(FAR_NAME, 32, 'F', 'X');
+    waits(100);
+    same(0, "TAIL", far_value(&far, FX, K1), far_wide(90));
+    same(0, "REVERB while FX is held", far_value(&far, NO_HOLD, K1), 1280);
+    far_turned(&far, FX, K1, 9000, now_ms);
+    ARRIVES(FAR_VALUES, 0, 80);
+    waits(100);
+    same(0, "TAIL while it is turned", far_value(&far, FX, K1), 9000);
+    ARRIVES(FAR_VALUES, 0, 70);
+    waits(700);
+    same(0, "TAIL after the turn keeps its fine place", far_value(&far, FX, K1), 9000);
+    ARRIVES(FAR_VALUES, 0, 20);
+    waits(100);
+    same(0, "TAIL moved by somebody else", far_value(&far, FX, K1), 2560);
+    hold = NO_HOLD;
+    far_held(&far, NO_HOLD, now_ms);
+    ARRIVES(FAR_VALUES, 0, 11, 20, 30, 40, 50, 60, 64, 64);
+    waits(20);
+    ARRIVES(FAR_NAME, 32, 'D', 'U', 'B');
+    waits(100);
+    same(0, "REVERB after FX", far_value(&far, NO_HOLD, K1), 1408);
+    ARRIVES(FAR_VALUES, 0, 99, 99, 99, 99, 99, 99, 99, 99);
+    waits(20);
+    ARRIVES(FAR_NAME, 32, 'A', '1');
+    waits(200);
+    same(0, "REVERB while a pad is held", far_value(&far, NO_HOLD, K1), 1408);
 }
 
 static void rubbish(void)
 {
-    uint8_t frame[40];
+    static const uint8_t HEAD[5] = {0xF0, 0x7D, 0x4D, 0x34, 0x01};
+    static const uint8_t HOLDS[5] = {NO_HOLD, FX, KNOB_BANK, PARA, FADER_BANK};
+    uint8_t frame[48];
     srand(7);
-    for (uint32_t i = 0; i < 400000; i++) {
+    for (uint32_t i = 0; i < 300000; i++) {
         uint32_t bytes = 1u + (uint32_t)rand() % sizeof frame;
         for (uint32_t k = 0; k < bytes; k++) frame[k] = (uint8_t)(rand() & (rand() % 50 ? 127 : 255));
-        static const uint8_t HEAD[5] = {0xF0, 0x7D, 0x4D, 0x34, 0x01};
         for (uint32_t k = 0; k < 5u && k < bytes; k++) frame[k] = HEAD[k];
         if (bytes > 5u) frame[5] = (uint8_t)(rand() % 0x24);
         frame[bytes - 1u] = 0xF7;
-        (void)screen_far_message(&far, frame, bytes, now64);
-        now64 += 3; now_ms += 20;
-        view.held = (uint8_t)(rand() & 1);
-        view.page = view.held ? PAGE_FX : PAGE_FIXED;
-        screen_far(&far, now64, now_ms, (uint32_t)rand() % 16u, &view);
+        (void)far_message(&far, frame, bytes, now_ms);
+        waits(20);
+        if (i % 50 == 0) { hold = HOLDS[rand() % 5]; far_held(&far, hold, now_ms); far.picked = (uint8_t)rand(); }
+        far_turned(&far, hold, (uint32_t)rand() % CONTROL_COUNT, rand() % 20000 - 1000, now_ms);
         screen_rect_t r;
-        (void)screen_next(&glass, &view, &r, piece);
+        view.side = SIDE_MC420;
+        view.page = (uint8_t)far_page_of(hold);
+        view.held = hold != NO_HOLD;
+        view.picked = (uint8_t)rand();
+        screen_far(&shown, &far, hold, now_ms, &view);
+        for (uint32_t k = 0; k < 4; k++) (void)screen_next(&glass, &view, &r, piece);
     }
+}
+
+static int32_t get(void *self, uint32_t at, uint32_t control) { return far_value(self, at, control); }
+static void set(void *self, uint32_t at, uint32_t control, int32_t value) { far_turned(self, at, control, value, now_ms); }
+static void holds(void *self, uint32_t button, int on) { (void)button; (void)on; far_held(self, controls_hold(&instrument.controls), now_ms); }
+static void taps(void *self, uint32_t button) { (void)self; (void)button; }
+static void sent(void *self, uint32_t ports, uint32_t tick, uint8_t byte) { (void)self; (void)ports; (void)tick; (void)byte; }
+
+static void presses(uint32_t button, int down)
+{
+    controls_button(&instrument.controls, button, down, now_ms);
+    hold = controls_hold(&instrument.controls);
+}
+
+static void turns(uint32_t knob, int32_t by) { controls_knob(&instrument.controls, knob, by); screen_touch(&live, knob, now_ms); }
+
+static void scenes(void)
+{
+    uint8_t drums[18] = {0, 0}, chords[18] = {1, 0}, bass[18] = {4, 0};
+    for (uint32_t i = 0; i < 16; i++) { drums[2 + i] = i % 2 ? 5 | 2 << 3 : 7 | 3 << 3; chords[2 + i] = i % 8 < 3 ? 6 | 5 << 3 : 2; bass[2 + i] = 4 | 6 << 3; }
+    ARRIVES(FAR_ANNOUNCE, 0, 12, 1, 0, 0);
+    ARRIVES(FAR_STATES, 3 | 3 << 3, 4, 3, 0, 0, 0, 0, 0, 0, 0);
+    ARRIVES(FAR_TIME, 1, 1240 & 127, 1240 >> 7, 16, 40, 0, 0);
+    ARRIVES(FAR_LOOP, 0, FAR_PLAYS, 110, 0, 4, 40, 0);
+    ARRIVES(FAR_LOOP, 1, FAR_PLAYS, 90, 0, 8, 40, 0);
+    ARRIVES(FAR_LOOP, 2, FAR_MUTED, 90, 0, 2, 40, 0);
+    ARRIVES(FAR_LOOP, 4, FAR_PLAYS, 100, 0, 2, 40, 0);
+    ARRIVES(FAR_PLACES, 5, 0);
+    ARRIVES(FAR_MODES, 3, 2);
+    ARRIVES(FAR_NOT_THERE, 0, 0, 0, 1, 0);
+    ARRIVES(FAR_VALUES, 0, 40, 25, 60, 0, 30, 127, 64, 64, 0, 100, 0);
+    ARRIVES(FAR_SYNTH, 0, 40, 70, 30, 80, 20, 50, 64, 64, 10, 60, 90, 50, 100, 30, 9, 0, 100);
+    ARRIVES(FAR_NAME, 32, 'D', 'U', 'B');
+    ARRIVES(FAR_NAME, 34, 'G', 'L', 'A', 'S', 'S');
+    ARRIVES(FAR_NAME, 35, 'P', 'A', 'D');
+    ARRIVES(FAR_HOLDS, 1 | 2 << 3, 2, 2, 0, 0, 0, 0, 0, 0, 0);
+    arrives(FAR_OUTLINE, drums, sizeof drums);
+    arrives(FAR_OUTLINE, chords, sizeof chords);
+    arrives(FAR_OUTLINE, bass, sizeof bass);
+    greets = 1;
+    far.picked = 1;
+    waits(1200);
+    draws();
+    picture("the-MC-420's-loops");
+    turns(K6, -5200);
+    draws();
+    picture("LOWPASS-turned");
+    waits(2000);
+    presses(FX, 1);
+    draws();
+    waits(20);
+    ARRIVES(FAR_VALUES, 0, 64, 52, 40, 44, 64, 0, 40, 0);
+    ARRIVES(FAR_NAME, 32, 'F', 'X');
+    waits(400);
+    draws();
+    same(0, "TAIL under FX", view.value[K1], VALUE_MIDDLE);
+    same(0, "knob 8 is not there", view.missing, 128);
+    picture("FX-held-there");
+    presses(FX, 0);
+    waits(20);
+    ARRIVES(FAR_VALUES, 0, 40, 25, 60, 0, 30, 87, 64, 64);
+    ARRIVES(FAR_NAME, 32, 'D', 'U', 'B');
+    waits(200);
+    same(0, "REVERB again", far_value(&far, NO_HOLD, K1), far_wide(40));
+    presses(PARA, 1);
+    waits(400);
+    draws();
+    turns(K2, 1500);
+    ARRIVES(FAR_SYNTH_TEXT, 1, '6', '6', ' ', '%');
+    draws();
+    same(0, "its text", view.given[K2] && !strcmp(view.given[K2], "66 %"), 1);
+    picture("MOTION-turned-there");
+    presses(PARA, 0);
+    waits(1600);
+    presses(GLOBE, 1);
+    waits(400);
+    ARRIVES(FAR_TIME, 1, 1240 & 127, 1240 >> 7, 16, 0, 0, 0);
+    draws();
+    same(0, "the saved places", view.filled, 5);
+    picture("GLOBE-held-there");
+    presses(GLOBE, 0);
+    waits(1600);
+    ARRIVES(FAR_HOLD, 1, 1, 25, 0, 72, 1);
+    waits(900);
+    ARRIVES(FAR_TIME, 1, 1240 & 127, 1240 >> 7, 16, 0, 0, 0);
+    draws();
+    same(0, "erasing loop 2", view.erases, 1);
+    same(0, "after 1.15 of 2 seconds", view.progress, 57);
+    picture("erasing-there");
+    ARRIVES(FAR_HOLD, 0, 0, 0, 0, 0, 0);
+    ARRIVES(FAR_STATES, 3 | 3 << 3, 4 | 1 << 3, 3, 0, 0, 0, 0, 0, 0, 0);
+    ARRIVES(FAR_LOOP, 3, FAR_RECORDS, 127, 0, 0, 0, 0);
+    waits(1300);
+    draws();
+    same(0, "the take", view.take, 3);
+    picture("a-take-runs-there");
+    greets = 0;
+    arrives(FAR_BYE, drums, 0);
+    draws();
+    same(0, "the link", view.link, SCR_LINK_LOST);
+    same(0, "a take nobody hears of", view.take, SCR_NOBODY);
+    picture("the-link-is-lost");
 }
 
 int main(int count, char **words)
 {
-    memset(&view, 0, sizeof view);
-    view.touched = view.erases = SCR_NOBODY;
-    view.side = SIDE_MC420;
-    view.keys_to = view.low_to = SCR_TO_MC420;
-    view.flags = "";
+    static snd_rig_t rig;
+    static uint8_t tape[66400];
+    static int16_t room[SND_REVERB_WORDS];
+    const provider_t other = {&far, get, set, holds, taps};
+    folder = count > 2 ? words[2] : ".";
+    snd_rig_start(&rig, tape, sizeof tape, room);
+    instrument_begin(&instrument, &rig, sent, 0);
+    far_start(&far);
+    instrument.controls.provider[SIDE_MC420] = &other;
+    controls_side(&instrument.controls, SIDE_MC420);
+    route_far(&instrument.route, 1);
+    setvbuf(stdout, 0, _IOLBF, 0);
     screen_start(&glass);
     replay(count > 1 ? words[1] : "messages.txt");
-    a_loud_loop_at_half_speed();
+    far_start(&far);
+    a_loop_moves();
+    far_start(&far);
+    pages_keep_their_values();
+    far_start(&far);
+    scenes();
     rubbish();
-    printf("the MC-420's side from the recorded conversation: %u messages, %u checks, %u wrong; 400000 broken messages read nothing outside; %zu bytes\n", frames, checks, bad, sizeof far);
+    printf("the MC-420's side: %u recorded messages, %u checks, %u wrong; 300000 broken messages read nothing outside; %zu bytes for its state, %zu for its view\n", frames, checks, bad, sizeof far, sizeof shown);
     return bad != 0;
 }

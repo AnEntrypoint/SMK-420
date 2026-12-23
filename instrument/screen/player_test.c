@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include "player.h"
 #include "shown.h"
+#include "picture.h"
 
 enum { TAPE = 66400, FRAMES = 32 };
 static instrument_t in;
@@ -13,11 +14,10 @@ static int16_t room[SND_REVERB_WORDS];
 static screen_live_t live;
 static screen_view_t view;
 static screen_t glass;
-static uint16_t dots[240 * 240], piece[SCR_PIXELS];
+static uint16_t piece[SCR_PIXELS];
 static screen_shown_t shown;
 static uint64_t frames;
-static uint32_t bad, checks, pictures;
-static const char *folder;
+static uint32_t bad, checks;
 
 static void sent(void *self, uint32_t ports, uint32_t tick, uint8_t byte) { (void)self; (void)ports; (void)tick; (void)byte; }
 static uint32_t ms(void) { return (uint32_t)(frames * 10u / 441u); }
@@ -43,22 +43,6 @@ static void reads(const char *what, const char *where, const char *wanted)
     if (!strcmp(where, wanted)) return;
     bad++;
     printf("%s: \"%s\" instead of \"%s\"\n", what, where, wanted);
-}
-
-static void picture(const char *name)
-{
-    char path[512];
-    snprintf(path, sizeof path, "%s/%02u-%s.ppm", folder, ++pictures, name);
-    FILE *f = fopen(path, "wb");
-    if (!f) { perror(path); exit(1); }
-    fprintf(f, "P6 240 240 255\n");
-    for (uint32_t i = 0; i < 240u * 240u; i++) {
-        uint32_t c = (uint32_t)(dots[i] >> 8 | (dots[i] & 255u) << 8);
-        fputc((int)((c >> 11) * 255u / 31u), f);
-        fputc((int)((c >> 5 & 63u) * 255u / 63u), f);
-        fputc((int)((c & 31u) * 255u / 31u), f);
-    }
-    fclose(f);
 }
 
 static void key(uint32_t at, uint32_t for_ms) { instrument_key(&in, at, 100); pass(for_ms); instrument_key(&in, at, 0); }

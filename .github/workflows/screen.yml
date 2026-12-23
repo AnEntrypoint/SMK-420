@@ -32,7 +32,8 @@ jobs:
           gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Wno-unused-function -fsanitize=address,undefined -fno-sanitize-recover=all -o "$RUNNER_TEMP/player_test" instrument/screen/player_test.c -lm
           "$RUNNER_TEMP/player_test" "$RUNNER_TEMP/player" | tee -a "$RUNNER_TEMP/pictures/report.txt" || failed=1
           gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Wno-unused-function -fsanitize=address,undefined -fno-sanitize-recover=all -o "$RUNNER_TEMP/far_test" instrument/screen/far_test.c -lm
-          "$RUNNER_TEMP/far_test" instrument/screen/messages.txt | tee -a "$RUNNER_TEMP/pictures/report.txt" || failed=1
+          mkdir -p "$RUNNER_TEMP/far"
+          "$RUNNER_TEMP/far_test" instrument/screen/messages.txt "$RUNNER_TEMP/far" | tee -a "$RUNNER_TEMP/pictures/report.txt" || failed=1
           exit $failed
       - if: always()
         run: |
@@ -40,6 +41,8 @@ jobs:
           "$RUNNER_TEMP/venv/bin/python" instrument/screen/sheet.py "$RUNNER_TEMP/pictures" 'assets/fonts/InterTight[wght].ttf'
           "$RUNNER_TEMP/venv/bin/python" instrument/screen/sheet.py "$RUNNER_TEMP/player" 'assets/fonts/InterTight[wght].ttf'
           mv "$RUNNER_TEMP/player/sheet.png" "$RUNNER_TEMP/pictures/player.png"
+          "$RUNNER_TEMP/venv/bin/python" instrument/screen/sheet.py "$RUNNER_TEMP/far" 'assets/fonts/InterTight[wght].ttf'
+          mv "$RUNNER_TEMP/far/sheet.png" "$RUNNER_TEMP/pictures/far.png"
           rm -f "$RUNNER_TEMP"/pictures/*.ppm
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

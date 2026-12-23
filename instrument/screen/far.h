@@ -1,181 +1,118 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 lanmower */
 #pragma once
-#include "live.h"
-
-enum { FAR_LOOPS = 20, FAR_NUMBERS = 50, FAR_DIALS = 11, FAR_NAMES = 3, FAR_GROUPS = 4, FAR_HEAD = 6 };
-enum {
-    FAR_ANNOUNCE = 0x01, FAR_BYE = 0x0F, FAR_TIME = 0x10, FAR_LOOP = 0x11, FAR_NAME = 0x12, FAR_VALUES = 0x13, FAR_HOLD = 0x14, FAR_UNDO = 0x15, FAR_LIMITING = 0x16,
-    FAR_PLACES = 0x18, FAR_SYNTH = 0x19, FAR_SYNTH_TEXT = 0x1A, FAR_NOT_THERE = 0x1B, FAR_STATES = 0x1C, FAR_OUTLINE = 0x1D, FAR_HOLDS = 0x1E, FAR_PENDING = 0x1F, FAR_MODES = 0x21
-};
-enum { FAR_IS_EMPTY, FAR_RECORDS, FAR_FINISHING, FAR_PLAYS, FAR_MUTED };
-enum { FAR_PAGE_NAME, FAR_FAMILY_NAME, FAR_SOUND_NAME };
+#include "../controls/far.h"
+#include "player.h"
 
 typedef struct {
-    uint32_t start[FAR_LOOPS], origin, pending_at;
-    uint16_t length[FAR_LOOPS], session, tempo, held, needed, places, missing_big, missing_fx;
-    uint8_t state[FAR_LOOPS], volume[FAR_LOOPS], holds[FAR_LOOPS], groups[FAR_LOOPS], outline[FAR_LOOPS][SCR_PARTS_MOST];
-    uint8_t dial[FAR_DIALS], number[FAR_NUMBERS], not_there[(FAR_NUMBERS + 6) / 7];
-    uint8_t there, runs, save, hold, hold_loop, undo, undo_loop, limits, pending, pending_loop, gate, switches, text_of, was_loop;
-    char name[FAR_NAMES][12], text[12];
     scr_levels_t levels;
     scr_strip_t strip;
-    uint32_t turned_ms, revision, was_shape;
+    uint32_t turned_ms, outline;
+    char state[12], text[FAR_TEXT];
 } screen_far_t;
 
-static uint32_t far_two(const uint8_t *b) { return b[0] | (uint32_t)b[1] << 7; }
+static uint32_t scr_far_part(const far_t *f, uint32_t loop, uint32_t groups, uint32_t since, uint32_t length) { return far_part(f, loop, since % length * (groups * FAR_GROUP) / length); }
 
-static void far_text(char to[12], const uint8_t *from, uint32_t count)
-{
-    uint32_t n = 0;
-    for (; n < count && n < 10u; n++) to[n] = (char)from[n];
-    to[n] = 0;
-}
-
-static void far_pairs(uint8_t to[FAR_LOOPS], const uint8_t *from)
-{
-    for (uint32_t i = 0; i < FAR_LOOPS; i++) to[i] = from[i / 2u] >> (i & 1u) * 3u & 7u;
-}
-
-static void far_states(screen_far_t *f, const uint8_t *from)
-{
-    far_pairs(f->state, from);
-    for (uint32_t i = 0; i < FAR_LOOPS; i++) if (f->state[i] == FAR_IS_EMPTY) {
-        f->groups[i] = 0;
-        f->length[i] = 0;
-        memset(f->outline[i], 0, sizeof f->outline[i]);
-    }
-}
-
-static int screen_far_message(screen_far_t *f, const uint8_t *frame, uint32_t bytes, uint32_t now64)
-{
-    static const uint8_t HEAD[5] = {0xF0, 0x7D, 0x4D, 0x34, 0x01};
-    static const uint8_t LEAST[0x22] = {
-        [FAR_ANNOUNCE] = 5, [FAR_TIME] = 7, [FAR_LOOP] = 7, [FAR_NAME] = 1, [FAR_VALUES] = 2, [FAR_HOLD] = 6, [FAR_UNDO] = 2, [FAR_LIMITING] = 1, [FAR_PLACES] = 2,
-        [FAR_SYNTH] = 2, [FAR_SYNTH_TEXT] = 1, [FAR_NOT_THERE] = 5, [FAR_STATES] = 10, [FAR_OUTLINE] = 18, [FAR_HOLDS] = 10, [FAR_PENDING] = 4, [FAR_MODES] = 2,
-    };
-    if (bytes < FAR_HEAD + 1u || frame[bytes - 1u] != 0xF7) return 0;
-    for (uint32_t i = 0; i < sizeof HEAD; i++) if (frame[i] != HEAD[i]) return 0;
-    uint32_t type = frame[5], count = bytes - FAR_HEAD - 1u;
-    const uint8_t *b = frame + FAR_HEAD;
-    for (uint32_t i = 0; i < count; i++) if (b[i] & 0x80u) return 0;
-    if (type >= sizeof LEAST || count < LEAST[type]) return 0;
-    f->revision++;
-    switch (type) {
-    case FAR_ANNOUNCE: {
-        uint32_t session = far_two(b + 1);
-        if (f->there && session == f->session) return 1;
-        uint32_t revision = f->revision;
-        if (!f->there) memset(f, 0, sizeof *f);
-        f->session = (uint16_t)session;
-        f->there = 1;
-        f->revision = revision;
-        return 1;
-    }
-    case FAR_BYE: f->there = 0; return 1;
-    case FAR_TIME:
-        f->runs = b[0] >> 3 & 1u;
-        if (b[0] & 1u) f->tempo = (uint16_t)far_two(b + 1);
-        f->origin = now64 - far_two(b + 4);
-        f->save = b[6];
-        return 1;
-    case FAR_LOOP:
-        if (b[0] >= FAR_LOOPS) return 0;
-        f->state[b[0]] = b[1] & 7u;
-        f->volume[b[0]] = b[2];
-        f->length[b[0]] = (uint16_t)far_two(b + 3);
-        f->start[b[0]] = now64 - far_two(b + 5);
-        return 1;
-    case FAR_NAME:
-        if (b[0] != 32u && b[0] != 34u && b[0] != 35u) return 1;
-        far_text(f->name[b[0] == 32u ? FAR_PAGE_NAME : b[0] == 34u ? FAR_SOUND_NAME : FAR_FAMILY_NAME], b + 1, count - 1u);
-        return 1;
-    case FAR_VALUES: for (uint32_t i = 1; i < count && b[0] + i - 1u < FAR_DIALS; i++) f->dial[b[0] + i - 1u] = b[i]; return 1;
-    case FAR_SYNTH: for (uint32_t i = 1; i < count && b[0] + i - 1u < FAR_NUMBERS; i++) f->number[b[0] + i - 1u] = b[i]; return 1;
-    case FAR_SYNTH_TEXT: f->text_of = b[0]; far_text(f->text, b + 1, count - 1u); return 1;
-    case FAR_HOLD: f->hold = b[0]; f->hold_loop = b[1]; f->held = (uint16_t)far_two(b + 2); f->needed = (uint16_t)far_two(b + 4); return 1;
-    case FAR_UNDO: f->undo = b[0]; f->undo_loop = b[1]; return 1;
-    case FAR_LIMITING: f->limits = b[0] & 1u; return 1;
-    case FAR_PLACES: f->places = (uint16_t)far_two(b); return 1;
-    case FAR_NOT_THERE:
-        f->missing_big = (uint16_t)far_two(b);
-        f->missing_fx = (uint16_t)far_two(b + 2);
-        for (uint32_t i = 4; i < count && i - 4u < sizeof f->not_there; i++) f->not_there[i - 4u] = b[i];
-        return 1;
-    case FAR_STATES: far_states(f, b); return 1;
-    case FAR_HOLDS: far_pairs(f->holds, b); return 1;
-    case FAR_PENDING: f->pending = b[0]; f->pending_loop = b[1]; f->pending_at = now64 + far_two(b + 2); return 1;
-    case FAR_MODES: f->gate = b[0]; f->switches = b[1]; return 1;
-    case FAR_OUTLINE: {
-        uint32_t group = b[1] & 3u;
-        if (b[0] >= FAR_LOOPS) return 0;
-        if (group > (b[1] >> 2 & 3u)) return 0;
-        f->groups[b[0]] = (uint8_t)((b[1] >> 2 & 3u) + 1u);
-        for (uint32_t i = 0; i < SCR_OUTLINE; i++) f->outline[b[0]][group * SCR_OUTLINE + i] = b[2u + i / 2u] >> (i & 1u) * 3u & 7u;
-        return 1;
-    }
-    default: return 1;
-    }
-}
-
-static void scr_far_loop(screen_far_t *f, uint32_t i, uint32_t now64, uint32_t turns, scr_loop_t *to)
+static void scr_far_loops(screen_far_t *s, const far_t *f, uint32_t count, uint32_t now_ms, uint32_t picked, screen_view_t *v)
 {
     static const uint8_t STATE[8] = {SCR_EMPTY, SCR_RECORDS, SCR_RECORDS, SCR_PLAYS, SCR_MUTED};
-    to->state = STATE[f->state[i]];
-    to->coming = f->state[i] == FAR_FINISHING || (f->pending && f->pending_loop == i && to->state == SCR_RECORDS) ? SCR_PLAYS : to->state;
-    to->length = f->length[i];
-    to->start = f->start[i] - f->origin;
-    to->level = f->volume[i];
-    to->sign = f->holds[i] & 1u ? 'D' : f->holds[i] & 2u ? 'K' : f->holds[i] & 4u ? 'I' : 0;
-    int sounds = to->state == SCR_PLAYS && f->groups[i];
-    if (turns) to->loud = (uint8_t)scr_level_turn(&f->levels, i, sounds ? scr_level_of(f->outline[i], f->groups[i] * (uint32_t)SCR_OUTLINE, now64 - f->start[i], f->length[i], f->volume[i]) : 0u);
-}
-
-static void scr_far_strip(screen_far_t *f, uint32_t picked, uint32_t now64, screen_view_t *v)
-{
-    v->strip = &f->strip;
-    v->strip_at = 0;
-    if (picked >= 16u || !f->groups[picked] || !f->length[picked]) { if (f->strip.count) { f->strip.count = 0; f->strip.revision++; } f->was_loop = SCR_NOBODY; return; }
-    if (f->was_loop != picked || f->was_shape != f->revision) {
-        scr_strip_parts(&f->strip, f->outline[picked], f->groups[picked] * (uint32_t)SCR_OUTLINE, f->length[picked], v->loop[picked].state);
-        f->was_loop = (uint8_t)picked;
-        f->was_shape = f->revision;
-    }
-    v->strip_at = (uint8_t)((now64 - f->start[picked]) % f->length[picked] * 240u / f->length[picked]);
-}
-
-static void screen_far(screen_far_t *f, uint32_t now64, uint32_t now_ms, uint32_t picked, screen_view_t *v)
-{
-    static const char GATE[5][12] = {"OFF", "1/2 BEAT", "1/8", "DUCK", "SWELL"};
-    uint32_t turns = now_ms - f->turned_ms >= SCR_LEVEL_MS, longest = 0, longest_at = 0;
-    if (turns) f->turned_ms = now_ms;
-    v->beat = now64 - f->origin;
-    v->now_ms = now_ms;
-    v->runs = f->runs;
-    v->tempo = f->tempo;
-    v->link = f->there ? SCR_LINK_THERE : SCR_LINK_LOST;
-    v->take = SCR_NOBODY;
+    uint32_t turns = now_ms - s->turned_ms >= SCR_LEVEL_MS, longest = 0, longest_at = 0;
+    if (turns) s->turned_ms = now_ms;
+    v->take = v->next_free = SCR_NOBODY;
     v->take_length = 0;
-    v->next_free = SCR_NOBODY;
-    for (uint32_t i = 0; i < 16u; i++) {
+    for (uint32_t i = 0; i < LOOP_COUNT; i++) {
         scr_loop_t *to = &v->loop[i];
-        scr_far_loop(f, i, now64, turns, to);
+        uint32_t told = *(const volatile uint8_t *)&f->state[i] & 7u, length = *(const volatile uint16_t *)&f->length[i], start = f->start[i], volume = f->volume[i], groups = *(const volatile uint8_t *)&f->groups[i], holds = f->holds[i];
+        uint32_t parts = groups * FAR_GROUP <= FAR_PARTS ? groups : 0u;
+        to->state = STATE[told];
+        to->coming = told == FAR_FINISHING ? SCR_PLAYS : to->state;
+        to->length = (uint16_t)(to->state > SCR_RECORDS ? length : 0u);
+        to->start = start - f->origin;
+        to->level = (uint8_t)volume;
+        to->sign = holds & FAR_HOLDS_DRUMS ? 'D' : holds & FAR_HOLDS_KEYS ? 'K' : holds & FAR_HOLDS_INPUT ? 'I' : 0;
+        uint32_t loud = to->state == SCR_PLAYS && parts && length ? scr_level_heard(scr_far_part(f, i, parts, count - start, length), volume) : 0u;
+        if (turns) to->loud = (uint8_t)scr_level_turn(&s->levels, i, loud);
         if (to->state == SCR_RECORDS && v->take == SCR_NOBODY) v->take = (uint8_t)i;
-        if (to->state > SCR_RECORDS && to->length > longest) { longest = to->length; longest_at = (now64 - f->start[i]) % longest; }
+        if (to->length > longest) { longest = to->length; longest_at = (count - start) % longest; }
     }
-    for (uint32_t i = 1; i <= 16u && v->next_free == SCR_NOBODY; i++) if (v->loop[(picked + i) % 16u].state == SCR_EMPTY) v->next_free = (uint8_t)((picked + i) % 16u);
-    v->picked = v->take != SCR_NOBODY ? v->take : (uint8_t)picked;
+    for (uint32_t i = 1; i <= LOOP_COUNT && v->next_free == SCR_NOBODY; i++) if (v->loop[(picked + i) % LOOP_COUNT].state == SCR_EMPTY) v->next_free = (uint8_t)((picked + i) % LOOP_COUNT);
     v->bars_of = (uint8_t)(longest > SCR_BAR ? (longest + SCR_BAR - 1u) / SCR_BAR : 0u);
     v->bars_at = (uint8_t)(longest_at / SCR_BAR + 1u);
-    scr_far_strip(f, v->picked, now64, v);
-    v->family = f->name[FAR_FAMILY_NAME];
-    v->sound = f->name[FAR_SOUND_NAME];
+}
+
+static void scr_far_strip(screen_far_t *s, const far_t *f, uint32_t count, screen_view_t *v)
+{
+    uint32_t picked = v->picked, key = 1;
+    uint8_t part[SCR_PARTS_MOST];
+    v->strip = &s->strip;
+    v->strip_at = 0;
+    uint32_t groups = picked < LOOP_COUNT ? *(const volatile uint8_t *)&f->groups[picked] : 0u, length = picked < LOOP_COUNT ? v->loop[picked].length : 0u;
+    if (!groups || groups * FAR_GROUP > SCR_PARTS_MOST || !length) {
+        if (s->strip.count) { s->strip.count = 0; s->strip.revision++; }
+        s->outline = 0;
+        return;
+    }
+    v->strip_at = (uint8_t)((count - f->start[picked]) % length * 240u / length);
+    for (uint32_t i = 0; i < groups * FAR_GROUP; i++) { part[i] = (uint8_t)far_part(f, picked, i); key = key * 31u + part[i]; }
+    key = ((key * 31u + picked) * 31u + length) * 31u + v->loop[picked].state;
+    if (key == s->outline) return;
+    s->outline = key;
+    scr_strip_parts(&s->strip, part, groups * FAR_GROUP, length, v->loop[picked].state);
+}
+
+static void scr_far_controls(screen_far_t *s, const far_t *f, uint32_t hold, screen_view_t *v)
+{
+    v->moves = 0;
+    v->station = 0;
+    v->missing = v->page == PAGE_BIG ? f->missing_big : v->page == PAGE_FX ? f->missing_fx : 0u;
+    if (v->page == PAGE_ARP || v->page == PAGE_REPEAT || v->page == PAGE_SCALE || v->page == PAGE_CHORD) return;
+    if (v->page == PAGE_FIXED) hold = NO_HOLD;
+    memcpy(s->text, f->text, sizeof s->text);
+    s->text[FAR_TEXT - 1] = 0;
+    for (uint32_t c = 0; c < CONTROL_COUNT; c++) {
+        uint32_t number = v->page == PAGE_PARA ? c : c == F1 ? FAR_NUMBER_LEVEL : c == F4 ? FAR_NUMBER_LENGTH : FAR_NO_PAGE;
+        v->value[c] = far_value(f, hold, c);
+        v->base[c] = job_base(job_at(v->page, SIDE_MC420, c));
+        v->given[c] = v->touched == c && number == f->text_of && s->text[0] ? s->text : 0;
+    }
+    for (uint32_t c = 0; c < 4u; c++) v->envelope[c] = far_value(f, PARA, F1 + c);
+    v->cutoff = far_value(f, NO_HOLD, K6);
+    v->resonance = far_value(f, NO_HOLD, K5);
+    s->state[0] = 0;
+    if (v->page == PAGE_PARA) v->state = f->sound;
+    if (v->page == PAGE_GLOBE) { scr_say_tenths(s->state, sizeof s->state, f->tempo); v->state = s->state; }
+}
+
+static void screen_far(screen_far_t *s, const far_t *f, uint32_t hold, uint32_t now_ms, screen_view_t *v)
+{
+    if (v->side != SIDE_MC420 || (v->held && v->page == PAGE_SEQ)) return;
+    uint32_t count = 0, picked = f->picked < LOOP_COUNT ? f->picked : LOOP_COUNT;
+    for (uint32_t tries = 0; tries < 3u; tries++) {
+        uint32_t revision = *(const volatile uint32_t *)&f->revision;
+        __asm__ volatile("" ::: "memory");
+        count = far_count(f, now_ms);
+        v->beat = count - f->origin;
+        scr_far_loops(s, f, count, now_ms, picked, v);
+        v->picked = v->take != SCR_NOBODY ? v->take : (uint8_t)picked;
+        scr_far_strip(s, f, count, v);
+        scr_far_controls(s, f, hold, v);
+        __asm__ volatile("" ::: "memory");
+        if (revision == *(const volatile uint32_t *)&f->revision) break;
+    }
+    v->runs = f->tempo != 0;
+    v->tempo = f->tempo;
+    v->link = f->there ? SCR_LINK_THERE : SCR_LINK_LOST;
+    if (!f->there) v->take = SCR_NOBODY;
+    v->family = f->family;
+    v->sound = f->sound;
+    v->filled = f->places;
     v->limits = f->limits;
-    v->erases = f->hold == 1u ? f->hold_loop : f->hold == 2u ? 16u : SCR_NOBODY;
-    v->progress = (uint8_t)(f->needed ? f->held >= f->needed ? 100u : f->held * 100u / f->needed : 0u);
-    v->missing = v->held && v->page == PAGE_BIG ? f->missing_big : v->held && v->page == PAGE_FX ? f->missing_fx : 0u;
-    v->modes[SCR_MODE_GATE] = GATE[f->gate < 5u ? f->gate : 0u];
-    v->modes[SCR_MODE_LENGTHS] = f->switches & 1u ? "ANY BEAT" : "POWERS";
-    v->modes[SCR_MODE_IN1] = f->switches & 2u ? "FX" : "PLAIN";
-    v->modes[SCR_MODE_IN2] = f->switches & 4u ? "FX" : "PLAIN";
+    uint32_t held = f->held + (now_ms - f->hold_ms) / 10u, needed = *(const volatile uint16_t *)&f->needed;
+    v->erases = f->hold == 1u && f->hold_loop < LOOP_COUNT ? f->hold_loop : f->hold == 2u ? LOOP_COUNT : SCR_NOBODY;
+    v->progress = (uint8_t)(needed && held < needed ? held * 100u / needed : needed ? 100u : 0u);
+    v->modes[SCR_MODE_GATE] = SCR_GATE_NAME[f->gate % GATE_MODES];
+    v->modes[SCR_MODE_LENGTHS] = f->switches & FAR_ANY_BEAT ? "ANY BEAT" : "POWERS";
+    v->modes[SCR_MODE_IN1] = f->switches & FAR_IN1 ? "FX" : "PLAIN";
+    v->modes[SCR_MODE_IN2] = f->switches & FAR_IN2 ? "FX" : "PLAIN";
+    if (f->save && !v->notice) { v->notice = f->save == 1u ? "SAVING" : "NOT SAVED"; v->notice_small = v->notice_value = 0; }
 }

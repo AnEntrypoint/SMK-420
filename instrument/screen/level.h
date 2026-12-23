@@ -33,15 +33,17 @@ static void scr_outline_loop(uint8_t part[SCR_PARTS_MOST], const loops_t *l, uin
     }
 }
 
-static uint32_t scr_level_of(const uint8_t part[SCR_PARTS_MOST], uint32_t parts, uint32_t since, uint32_t length, uint32_t volume)
+static uint32_t scr_level_heard(uint32_t loud, uint32_t volume)
 {
-    uint32_t loud = length ? part[since % length * parts / length] & 7u : 0u;
     if (!loud) return 0;
     uint32_t under = (7u - loud) * 5u + scr_quieter(volume);
     return under >= 35u ? 0u : ((35u - under) * SCR_STEPS + 17u) / 35u;
 }
 
-static uint32_t scr_level(const uint8_t part[SCR_PARTS_MOST], uint32_t since, uint32_t length, uint32_t volume) { return scr_level_of(part, scr_parts(length), since, length, volume); }
+static uint32_t scr_level(const uint8_t part[SCR_PARTS_MOST], uint32_t since, uint32_t length, uint32_t volume)
+{
+    return scr_level_heard(length ? part[since % length * scr_parts(length) / length] & 7u : 0u, volume);
+}
 
 static uint32_t scr_level_turn(scr_levels_t *s, uint32_t pad, uint32_t heard)
 {
