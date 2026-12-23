@@ -344,9 +344,9 @@ static void timing(void)
     for (int i = 0; i < 16; i++) v.loop[i] = (scr_loop_t){.state = SCR_PLAYS, .coming = SCR_PLAYS, .level = 100, .length = (uint16_t)(256u << i % 4), .sign = 'B'};
     for (uint32_t i = 0; i < 16; i++) for (uint32_t part = 0; part < SCR_PARTS_MOST; part++) outline[i][part] = (uint8_t)(i % 4 == 0 ? part % 8 ? 0 : 7 : i % 4 == 1 ? part % 4 == 2 ? 5 : 1 : i % 4 == 2 ? 7 - part % 8 : 3 + dice(5));
     settle(&p, &v);
-    level_costs(&p, v);
+    if (SCR_LEVEL_BARS) level_costs(&p, v);
     settle(&p, &v);
-    run(&p, &v, 0, "16 loops at 124 with levels, places and meters");
+    run(&p, &v, 0, SCR_LEVEL_BARS ? "16 loops at 124 with level bars, places and meters" : "16 loops at 124 with places and meters");
     v.touched = K4;
     run(&p, &v, 1, "the same, FILTER turned without a pause");
     v.touched = SCR_NOBODY; settle(&p, &v);

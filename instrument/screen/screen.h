@@ -4,6 +4,10 @@
 #include "faces.h"
 #include "pages.h"
 
+#ifndef SCR_LEVEL_BARS
+#define SCR_LEVEL_BARS 0
+#endif
+
 enum { SCR_EMPTY, SCR_RECORDS, SCR_PLAYS, SCR_MUTED };
 enum { SCR_LINK_NONE, SCR_LINK_THERE, SCR_LINK_LOST };
 enum { SCR_TO_SMK, SCR_TO_MC420, SCR_TO_KO };
@@ -269,6 +273,8 @@ static void scr_state_inks(uint32_t state, uint16_t *ink, uint16_t *paper)
     *paper = INKS[state & 3u][1];
 }
 
+static int scr_bars(const screen_view_t *v) { return SCR_LEVEL_BARS || (v->held && v->page == PAGE_LOOPS); }
+
 static void scr_loop_row(const screen_view_t *v, uint32_t row, uint8_t *y, uint8_t *h)
 {
     int used[2] = {v->next_free < 8u, v->next_free >= 8u && v->next_free < 16u};
@@ -293,7 +299,7 @@ static void scr_describe_loop(const screen_view_t *v, uint32_t pad, scr_cell_t *
     uint32_t state = changes && scr_blink(v) ? l->coming : l->state;
     uint8_t y, h;
     scr_loop_row(v, pad / 8u, &y, &h);
-    *c = (scr_cell_t){.kind = SCR_DRAWS_LOOP, .x = (uint8_t)(pad % 8u * 30u), .y = y, .w = 22, .h = (uint8_t)(h - 8u), .face = h > 32u ? SCR_FACE_VALUE : SCR_FACE_TEXT};
+    *c = (scr_cell_t){.kind = SCR_DRAWS_LOOP, .x = (uint8_t)(pad % 8u * 30u), .y = y, .w = scr_bars(v) ? 22 : 28, .h = (uint8_t)(h - 8u), .face = h > 32u ? SCR_FACE_VALUE : SCR_FACE_TEXT};
     c->lit = v->picked == pad;
     if (v->erases == pad) c->paper = scr_blink(v) ? SCR_RED : SCR_SHADE;
     else if (state != SCR_EMPTY) {
@@ -315,9 +321,10 @@ static void scr_describe_loud(const screen_view_t *v, uint32_t pad, scr_cell_t *
     const scr_loop_t *l = &v->loop[pad];
     uint8_t y, h;
     scr_loop_row(v, pad / 8u, &y, &h);
-    *c = (scr_cell_t){.kind = SCR_DRAWS_LOUD, .x = (uint8_t)(pad % 8u * 30u + 22u), .y = y, .w = 8, .h = (uint8_t)(h - 8u), .ink = SCR_INK};
+    uint32_t left = scr_bars(v) ? 22u : 28u;
+    *c = (scr_cell_t){.kind = SCR_DRAWS_LOUD, .x = (uint8_t)(pad % 8u * 30u + left), .y = y, .w = (uint8_t)(30u - left), .h = (uint8_t)(h - 8u), .ink = SCR_INK};
     c->key = c->h;
-    if (l->state == SCR_EMPTY) return;
+    if (l->state == SCR_EMPTY || !scr_bars(v)) return;
     c->lit = 1;
     if (v->held && v->page == PAGE_LOOPS) c->at = (int16_t)(l->level * c->h / 127);
     else if (l->state != SCR_MUTED) c->at = (int16_t)(l->loud * c->h / 4);
@@ -650,6 +657,7 @@ static void scr_reshape(screen_t *s, const screen_view_t *v, uint32_t cell)
     if (cell < SCR_CELL_BAR) {
         uint8_t y, h;
         scr_loop_row(v, 0, &y, &h);
+        if (scr_bars(v)) h |= 128u;
         if (s->tall == h) return;
         s->tall = h;
         for (uint32_t i = 0; i < SCR_CELL_BAR; i++) s->drawn[i] = 0;

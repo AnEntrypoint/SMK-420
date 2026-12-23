@@ -129,7 +129,7 @@ static void scr_draw_arc(const scr_canvas_t *to, const scr_cell_t *c)
 
 static void scr_draw_loop(const scr_canvas_t *to, const scr_cell_t *c)
 {
-    if (c->more[0]) scr_rounded(to, 5, c->h / 2 - 6, 12, 12, SCR_RED, c->paper);
+    if (c->more[0]) scr_rounded(to, c->w / 2 - 6, c->h / 2 - 6, 12, 12, SCR_RED, c->paper);
     scr_write_text(to, c, c->text, c->face, 1, c->h / 2, 0, c->ink);
     if (c->lit) { scr_outline(to, 0, 0, c->w, c->h, SCR_INK); scr_outline(to, 1, 1, c->w - 2, c->h - 2, SCR_INK); }
 }
