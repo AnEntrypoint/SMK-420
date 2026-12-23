@@ -115,18 +115,16 @@ knob K7 named PITCH
 dial K7 5
 down L3
 wait 500
-knob K7 named TUNE
 knob K7 is 0
 dial K7 12
 up L3
 wait 200
-knob K7 named PITCH
 knob K7 is 5
 tap REP
 wait 100
 down L3
 wait 600
-knob K7 named PITCH
+knob K7 is 5
 up L3
 
 case a-played-drum-leaves-the-knobs
