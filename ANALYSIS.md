@@ -17,7 +17,8 @@ Read = found by reading the source; run = reproduced by a machine.
 | A6 | A flash chip still busy after the driver's limit (500 ms erase, 10 ms page) is handed back to the cache: `fl_exit` runs while the chip works, and the next instruction fetched from flash is garbage | an erase of 600 ms in the emulator | read | fixed in 330c326 by reading: the driver stays in RAM until the chip is ready, the watchdog ends a dead one; waits for the slow erase |
 | A7 | A refused V016 update shows its reason with `fm1_delay_ms(8000)`, which does not feed the watchdog, armed for about 8 s (0x0D). The keyboard probably restarts there and loses all loops, though since 330c326 it is meant to go on playing | refuse V016 with another boot loader while a loop plays, and look for a restart | read | open |
 | A8 | The press that confirms an update or download mode is GLOBE held for 1 s, which is also how tempo and half speed are played. A stray message in a set followed by that gesture stops the set. While it asks, the question also covers the screen and `padled_flush` does not run: up to 15 s, again 5 s later if the message repeats | send F0 22 24 35 7D F7 while a loop plays, then hold GLOBE for 1 s | read | open |
-| A9 | Any path that installs a V016 image without the calibration in it can erase the factory calibration. It happened on the owner's keyboard: after V016 was installed by a way other than the restore kit, 0xC1000-0xC122B was blank, and it was put back from a backup. Our own USB updater is such a path: it accepts V016 when the boot loaders match. A keyboard without a backup would lose its calibration for good | in the emulator, with a valid calibration: ours to V016 by the updater, then V016's first start; compare the sector after each | seen on the real keyboard (comparison of backups by the coordinator); 0xC0000 and 0xFF000 were blank too, 0xC2000 held 134 bytes, and the first 0x4000 had not changed, so it was no erase of the whole chip. That fits V016's own first start, which is known to erase 0xC0000-0xC2FFF, better than its loader; not proven | open; until shown harmless our updater should refuse V016, and only a restore that carries the calibration is offered |
+| A9 | V016 can erase the factory calibration at its own start when its data area is not its own. It happened on the owner's keyboard on 23 December: V016 was written in download mode, 0x04000-0x9CFFF only as the tool reported, over fMini-1 and with the maker's boot loader; afterwards 0xC0000-0xC1FFF was erased, while V016 was running. 0x9D000 had been blank and 0xC2000 held another firmware's data beginning with "FELU". The specification of m-bootloader says the same: stock firmware has been seen to erase calibration and pairing when 0xC2000-0xEAFFF is blank. The factory reset, which had been suggested to the user, is the other candidate | in the emulator, with a synthetic calibration: V016 starts with 0x9D000 blank and "FELU" at 0xC2000; with its own data; after the factory reset; after our firmware; each with and without m-bootloader | loss seen on the real keyboard, cause not proven. The backups alone do not rule out an erase of the whole chip; the report of the flashing tool speaks against it | open; our updater should refuse V016, and the only way back is the restore kit with its image that contains the calibration |
+| A10 | Our own flash map invites A9. The driver may write 0xC2000-0xE9FFF and erase 0xEA000; upstream's storage erases V016's end marker there before its first write, on purpose, so that V016 sets up the area afresh, and "FELU" is that storage's own mark. The area also holds this keyboard's wheel values around 0xC2060 and 0xC2080, which nothing can recreate. `smk.c` does not contain that storage today, so nothing is written there yet; STORE is still to come | let STORE write once, then start V016 in the emulator and read 0xC1000 | read; wheel values and erasing by V016 according to m-bootloader's specification 3.1, 5.5 and 12 | open; asked for: 0xC2000-0xEAFFF forbidden in our driver, STORE only in 0xEB000-0xF3FFF, which no known region of V016 covers |
 
 ## Ways to fail
 
@@ -25,12 +26,13 @@ Read = found by reading the source; run = reproduced by a machine.
 |---|---|---|---|
 | **Damage** | | | |
 | D1 | a write to the boot loader, 0x0-0x3FFF | `FL_GUARD` in the driver, compile-time asserts; `install.rs` compares sectors | none |
-| D2 | a write to the calibration, 0xC1000-0xC1FFF | the same; it covers our own writes only, not those of a V016 loader or of V016 itself, see A9 | none |
+| D2 | a write to the calibration, 0xC1000-0xC1FFF | `FL_GUARD` and compile-time asserts; they cover our own writes only, not V016's, see A9 | none |
 | D3 | a write to 0xF4000 and up | the same | none |
+| D10 | a write to 0xFF000-0xFFFFF: m-bootloader 3.1 keeps its copy of the calibration there, "TRIMCOPY" and the record from 0xFF010, and the chip's keys lie at its end | `FL_PROTECTED` in the driver; the loader's ranges end at 0xC0000 | none, needed |
 | D4 | a path to a flash command that does not pass the guard (update loader, boot stub, a wild jump into the driver in RAM) | nothing looks at the linked binary | none |
 | D5 | pairing: the rules allow 0xC0000-0xC0FFF for a new pairing, the driver refuses it always; the day it is opened it lies beside the calibration | the refusal | none |
 | D6 | wear: a sector erased again and again, by a cleanup at each start, a failing erase or repeated update messages | `base.rs` prints the writes of the first 6 s and judges nothing | none |
-| D7 | an install that cannot be undone, with either boot loader | `install.rs`, runs 51339787842 and 51343717054: red. Shown with the maker's boot loader: ours installs over V016, 7 cuts are finished by the same loader, no state on the way touches boot loader or calibration. **Not shown: the way back.** The unpacked loader for V016 halts in the emulator at 0x16800. V016 makes no sound in the test even before ours was installed, so "it starts and sounds" proves nothing about a restore. After a restore, V016's own start changes 0xC0000 and 0xC1000 (calibration) again; which bytes is unknown. The real keyboard does not seem to do this: its calibration stayed the same byte for byte in all backups from 00:54 to 03:24 on 23 December, across V016 starts, so the test calibration or the emulator is probably wrong. The other boot loader was never reached | seen red, causes not separated |
+| D7 | an install that cannot be undone, with either boot loader | `install.rs`, runs 51339787842 and 51343717054: red. Shown with the maker's boot loader: ours installs over V016, 7 cuts are finished by the same loader, no state on the way touches boot loader or calibration. **Not shown: the way back.** The unpacked loader for V016 halts in the emulator at 0x16800. V016 makes no sound in the test even before ours was installed, so "it starts and sounds" proves nothing about a restore. After a restore, V016's own start changes 0xC0000 and 0xC1000 (calibration) again; which bytes is unknown. The real keyboard kept its calibration in all backups from 00:54 to 03:24 on 23 December, with V016's own data in place and later m-bootloader; with another firmware's data it may not, see A9. The other boot loader was never reached | seen red, causes not separated |
 | D8 | power lost during an install, an erase or STORE | `install.rs` for the install; STORE is not written | none |
 | D9 | supply too low during a write | nothing | none |
 | **Silence, gaps** | | | |
@@ -70,7 +72,7 @@ Read = found by reading the source; run = reproduced by a machine.
 |---|---|---|
 | the cipher window at the start: 3 until now, against the FM-1's measured 1; being changed | A1 | show `smk_trim_ok` on the screen of the first build |
 | the boot loader does not run | an install the real one refuses, D7 | the unchanged platform once, already offered |
-| V016's start with a valid calibration changes 0xC1000 in the emulator, but apparently not on the real keyboard | the test calibration is wrong in at least one place: a real record begins with eight zero bytes and has no copy at 0xFF000, the emulator leaves the eight at FF and the test adds a copy. Hides A9 and spoils every check of the restore: until the emulator leaves a valid sector alone, neither a pass nor a failure counts | none needed: the backups of 23 December already show it |
+| the test calibration leaves the first eight bytes at FF, a real record has 00 there; the test puts a bare copy at 0xFF000, where m-bootloader 3.1 has "TRIMCOPY", address, length, CRC-16 and only then the record | A9, and every check of the restore: neither a pass nor a failure counts until V016 leaves a valid record alone while its own data is in place | none needed: the backups show it |
 | flash times are usual figures, not this chip's | A6, S3 | time one erase of the staging area during that install |
 | flash chip B3 60 14; upstream's board says EB 60 14 | a driver that refuses, or a different status register | read the number once |
 | no brown-out | D9 | none that is safe; needs a rule for low supply |
@@ -79,7 +81,28 @@ Read = found by reading the source; run = reproduced by a machine.
 | encryption, scanning and calling out find nobody | L1, L2 | one pairing with the MC-420 |
 | two cores reaching the same memory cost nothing | S1 | the same load measured by `smk_sound` on the unit |
 
+## The guard in m-bootloader 3.1
+
+Read in its public source, tag v3.1 (`rust/src/formats.rs`, `guard`; `docs/SPEC.md` 9.3). It runs at every start, before the application. It is documented as working on an SMK-37 Pro, not on an Elite.
+
+- Makes its copy at 0xFF000 once: when those 572 bytes are all blank and "trimdat" stands at 0xC1224. It never renews the copy.
+- Restores from the copy only when "trimdat" is missing at 0xC1224 and the copy is valid, CRC included. It erases 0xC1000-0xC1FFF and writes back the 556 bytes.
+- A record that is damaged but still has "trimdat" is not repaired.
+- If V016 erases the calibration while running, it comes back at the next start, not at once.
+- It does not cover the wheel values in 0xC2000. An official V016 update puts the maker's boot loader back; the copy then stays but nobody uses it.
+
+So it is a second net, never a reason to allow a write.
+
+## Conditions for every install
+
+1. A full backup first, with "trimdat" present at 0xC1224.
+2. After the first start, 0xC1000-0xC1FFF is read back and compared with the backup.
+3. Never the factory reset.
+4. The way back is only the restore kit with its image that contains the calibration, never the plain V016 file. That image is this one keyboard's own and is never used for another.
+5. Nothing of ours writes or erases 0x0-0x3FFF, 0xC1000-0xC1FFF or 0xFF000-0xFFFFF. 0xC0000-0xC0FFF only when the player pairs.
+6. Blocked until the way back is proven in the emulator with both boot loaders, in both directions, with a power cut after every write, and with our own data left behind when V016 starts.
+
 ## Signature
 
-None. It needs, for one exact package by its SHA-256: every fault above closed or shown harmless, D1 to D8 with a red proof, the way back proven with both boot loaders
+None. It needs, for one exact package by its SHA-256: every fault above closed or shown harmless, the conditions above met, D1 to D8 and D10 with a red proof, the way back proven with both boot loaders
 and a cut after every write, and S1 green in strict time.
