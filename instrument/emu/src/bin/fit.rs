@@ -4,7 +4,7 @@ use smk37::Report;
 
 const NAMES: [&str; 11] = ["lead", "stab", "pad", "bass", "drums", "waiting", "mix", "whole", "hands", "effects", "far"];
 const GOAL_US: f64 = 0.5 * 725.6;
-const HIGHEST_YET_US: f64 = 625.0;
+const HIGHEST_YET_US: f64 = 445.0;
 const LIMIT_US: f64 = if HIGHEST_YET_US > GOAL_US { HIGHEST_YET_US } else { GOAL_US };
 const CHORDS: [&[u8]; 5] = [&[36, 43], &[60, 67], &[60, 63, 67, 70], &[48, 55, 60, 63, 67], &[36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47]];
 
