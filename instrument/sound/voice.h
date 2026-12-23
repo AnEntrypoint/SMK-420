@@ -731,7 +731,7 @@ static void snd_part_rates(snd_part_t *p, uint32_t n)
     p->trim = 4.0f / (patch->push * (1.0f + 0.18f * p->loop));
 }
 
-static const float SND_DARK_BELOW[SND_KINDS] = {112.0f, 112.0f, 119.0f, 114.0f};
+static const float SND_DARK_BELOW[SND_KINDS] = {112.0f, 112.0f, 119.0f, 112.0f};
 
 static int snd_part_dark(const snd_part_t *p, const snd_tone_t *tone)
 {
@@ -765,8 +765,8 @@ static void snd_part_raise(float *was, const float *low, float *to, uint32_t n)
     SND_TWO
     for (uint32_t i = 0; i < n; i++) {
         const float *a = &x[i];
-        to[2u * i] = 0.7551012f * (a[3] + a[4]) + -0.34994928f * (a[2] + a[5]) + 0.12470227f * (a[1] + a[6]) + -0.03066156f * (a[0] + a[7]);
-        to[2u * i + 1u] = 1.32f * a[4] - 0.16f * (a[3] + a[5]);
+        to[2u * i] = 0.74301449f * (a[3] + a[4]) + -0.33407801f * (a[2] + a[5]) + 0.11976622f * (a[1] + a[6]) + -0.02947964f * (a[0] + a[7]);
+        to[2u * i + 1u] = 1.29f * a[4] - 0.145f * (a[3] + a[5]);
     }
     for (uint32_t i = 0; i < SND_LATE; i++) was[i] = x[n + i];
 }

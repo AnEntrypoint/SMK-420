@@ -4,7 +4,7 @@
 #include "fast.h"
 
 typedef struct {
-    float position, heard, target_resonance, resonance, wet, coefficient[8], state[2][4];
+    float position, heard, target_resonance, resonance, wet, coefficient[5], state[2][4];
     float down, up, trim;
     int8_t side;
     uint8_t thin;
@@ -42,37 +42,37 @@ static void snd_filter_set(snd_filter_t *f, int32_t value) { f->position = snd_t
 static void snd_filter_resonance(snd_filter_t *f, int32_t value) { f->target_resonance = snd_part_of(value); }
 
 enum { SND_FILTER_SPAN = 8 };
-typedef struct { float c[8], up[8], wet, wet_up, dry, dry_up; } snd_sweep_t;
+typedef struct { float c[5], up[5], wet, wet_up, dry, dry_up; } snd_sweep_t;
 
 static inline __attribute__((always_inline)) void snd_filter_side(const snd_sweep_t *w, float *io, float *s, uint32_t n, int low, int still)
 {
-    float c[8], wet = w->wet, wet_up = w->wet_up, dry = w->dry, dry_up = w->dry_up, s0 = s[0], s1 = s[1], s2 = s[2], s3 = s[3];
-    for (uint32_t j = 0; j < 8; j++) c[j] = w->c[j];
+    float g = w->c[0], r0 = w->c[1], d0 = w->c[2], r1 = w->c[3], d1 = w->c[4], wet = w->wet, wet_up = w->wet_up, dry = w->dry, dry_up = w->dry_up, s0 = s[0], s1 = s[1], s2 = s[2], s3 = s[3];
     const uint32_t most = still ? SND_BLOCK : SND_FILTER_SPAN;
     for (uint32_t done = 0; done < n; done += most) {
         uint32_t span = n - done < most ? n - done : most;
-        float a0 = c[0], a1 = c[1], a2 = c[2], b0 = c[4], b1 = c[5], b2 = c[6], k0 = c[3], k1 = c[7];
         SND_TWO
         for (uint32_t i = 0; i < span; i++) {
-            float x = io[i], v3 = x - s1, v1 = a0 * s0 + a1 * v3, v2 = s1 + a1 * s0 + a2 * v3;
-            s0 = v1 + v1 - s0;
-            s1 = v2 + v2 - s1;
-            float y = low ? v2 : x - k0 * v1 - v2;
-            v3 = y - s3;
-            v1 = b0 * s2 + b1 * v3;
-            v2 = s3 + b1 * s2 + b2 * v3;
-            s2 = snd_clamp(v1 + v1 - s2, -7.5f, 7.5f);
-            float z = s2 * s2;
-            s2 = s2 * (1.0f - z * (0.011851852f - z * 6.3209882e-5f));
-            s3 = snd_clamp(v2 + v2 - s3, -8.0f, 8.0f);
-            y = low ? v2 : y - k1 * v1 - v2;
+            float x = io[i], high = (x - r0 * s0 - s1) * d0, step = g * high, band = step + s0;
+            s0 = band + step;
+            step = g * band;
+            float deep = step + s1;
+            s1 = deep + step;
+            high = ((low ? deep : high) - r1 * s2 - s3) * d1;
+            step = g * high;
+            band = step + s2;
+            s2 = snd_clamp(band + step, -5.0f, 5.0f);
+            s2 -= s2 * s2 * s2 * 0.0113f;
+            step = g * band;
+            deep = step + s3;
+            s3 = deep + step;
+            float y = low ? deep : high;
             if (still) { io[i] = y * wet; continue; }
             wet += wet_up;
             dry += dry_up;
             io[i] = x * dry + y * wet;
         }
         io += span;
-        if (!still) for (uint32_t j = 0; j < 8; j++) c[j] += w->up[j];
+        if (!still) { g += w->up[0]; r0 += w->up[1]; d0 += w->up[2]; r1 += w->up[3]; d1 += w->up[4]; }
     }
     s[0] = snd_quiet(s0);
     s[1] = snd_quiet(s1);
@@ -101,9 +101,9 @@ static void snd_filter_steps(snd_filter_t *f, float *left, float *right, uint32_
     float g = snd_tan(snd_clamp(hertz * (float)thin * (1.0f / SND_RATE), 1e-5f, 0.45f)), r = f->resonance, peaked = r < 0.9f ? r * 1.1111f : 1.0f;
     float k0 = 1.848f, k1 = 0.765f * (1.0f - peaked * (1.9f - 0.94f * peaked)) - (r > 0.9f ? (r - 0.9f) * 1.0f : 0.0f);
     float a = 1.0f / (1.0f + g * (g + k0)), b = 1.0f / (1.0f + g * (g + k1)), over = 1.0f / (float)n, trim = 1.0f / (1.0f + 0.45f * peaked);
-    float goal[8] = {a, g * a, g * g * a, k0, b, g * b, g * g * b, k1}, share = n < SND_FILTER_SPAN ? 0.5f : 0.5f * (float)SND_FILTER_SPAN * over;
+    float goal[5] = {g, g + k0, a, g + k1, b}, share = n < SND_FILTER_SPAN ? 0.5f : 0.5f * (float)SND_FILTER_SPAN * over;
     snd_sweep_t w;
-    for (uint32_t i = 0; i < 8; i++) {
+    for (uint32_t i = 0; i < 5; i++) {
         float was = fresh || turned ? goal[i] : f->coefficient[i], up = (goal[i] - was) * share;
         w.c[i] = was + up;
         w.up[i] = up + up;
@@ -115,7 +115,7 @@ static void snd_filter_steps(snd_filter_t *f, float *left, float *right, uint32_
     w.dry = 1.0f - mix;
     w.dry_up = (mix - wet) * over;
     int still = w.wet_up == 0.0f && w.dry_up == 0.0f && w.dry == 0.0f;
-    for (uint32_t i = 0; still && i < 8; i++) if (w.up[i] != 0.0f) still = 0;
+    for (uint32_t i = 0; still && i < 5; i++) if (w.up[i] != 0.0f) still = 0;
     for (uint32_t channel = 0; channel < (right ? 2u : 1u); channel++) {
         float *io = channel ? right : left, *state = f->state[channel];
         if (side < 0 && still) snd_filter_side(&w, io, state, n, 1, 1);
