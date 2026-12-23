@@ -7,7 +7,7 @@ on:
     inputs:
       blind: {description: '1: the checks are not run, so every change must survive and the job must go red', default: ''}
       package: {description: 'firmware run whose package the dead keyboards use', default: ''}
-concurrency: {group: audit-mutation, cancel-in-progress: true}
+concurrency: {group: 'audit-mutation-${{ inputs.blind }}', cancel-in-progress: true}
 permissions: {contents: read, actions: read}
 jobs:
   change:
@@ -62,6 +62,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
       - run: pip install -q --break-system-packages numpy && python3 instrument/audit/mutation/gates.py
   dead:
+    if: ${{ !inputs.blind }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
@@ -73,6 +74,6 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with: {repository: AnEntrypoint/smk37-emulator, path: emulator}
       - run: |
-          test -n "$RUN" || RUN=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=firmware&per_page=20" --jq '[.artifacts[] | select((.expired | not) and .size_in_bytes > 100000)][0].workflow_run.id')
+          test -n "$RUN" || RUN=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=firmware&per_page=20" --jq '[.artifacts[] | select((.expired | not) and .size_in_bytes > 100000 and .workflow_run.head_branch == "main" and .workflow_run.head_repository_id == .workflow_run.repository_id)][0].workflow_run.id')
           gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n firmware -D "$RUNNER_TEMP/given"
           bash instrument/audit/mutation/dead.sh "$(find "$RUNNER_TEMP/given" -name package.fwsc | head -1)" emulator "$RUNNER_TEMP/work" ${{ matrix.share }} alive deaf mute frozen

@@ -10,7 +10,7 @@ cases=$here/../../cases
 rm -rf "$work/copy" && mkdir -p "$work/copy" || exit 2
 git -C "$emulator" archive HEAD | tar -x -C "$work/copy" || exit 2
 python3 "$here/dead.py" "$work/copy" || exit 2
-CARGO_TARGET_DIR=$work/target cargo build --release --locked -q -p smk37-live --manifest-path "$work/copy/Cargo.toml" || exit 2
+CARGO_TARGET_DIR=$work/target cargo build --release --locked -j "${JOBS:-6}" -q -p smk37-live --manifest-path "$work/copy/Cargo.toml" || exit 2
 tool=$work/target/release/smk37
 result=0
 for dead in "$@"; do
