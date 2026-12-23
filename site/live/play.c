@@ -146,6 +146,9 @@ static void put_colour(const char *name, colour_t c)
 {
     put_text(name); put(":["); put_number(c.red); put(","); put_number(c.green); put(","); put_number(c.blue); put("],");
 }
+#define JOB_ID(id, name, scope, draw, places, base, caught) #id,
+static const char *const JOB_IDS[J_COUNT] = {JOBS(JOB_ID)};
+#undef JOB_ID
 #define LIST(name, table) put_list(name, table[0], sizeof table[0], sizeof table / sizeof table[0])
 
 GIVES(tell) const char *tell(void)
@@ -171,7 +174,7 @@ GIVES(tell) const char *tell(void)
     put("],\"jobs\":[");
     for (uint32_t j = 0; j < J_COUNT; j++) {
         put(j ? ",{" : "{");
-        put("\"name\":"); put_text(JOB[j].name); put(",\"brief\":"); put_text(SCR_JOB[j].brief); put(",");
+        put("\"id\":"); put_text(JOB_IDS[j]); put(",\"name\":"); put_text(JOB[j].name); put(",\"brief\":"); put_text(SCR_JOB[j].brief); put(",");
         put_named("scope", JOB[j].scope); put_named("draw", JOB[j].draw); put_named("caught", JOB[j].caught); put_named("places", JOB[j].places);
         put("\"least\":"); put_value(j, 0); put(",\"base\":"); put_value(j, job_base(j)); put(",\"most\":"); put_value(j, VALUE_TOP);
         put(",\"names\":[");

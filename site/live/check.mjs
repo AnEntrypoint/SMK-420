@@ -1,5 +1,7 @@
 import { writeFile } from 'node:fs/promises';
 import { load } from './load.mjs';
+import { DEMOS } from '../content/demos.mjs';
+import { LOW_SAYS } from '../content/controls.mjs';
 
 const [path, to] = process.argv.slice(2);
 const live = await load(path), { e } = live, failed = [];
@@ -35,6 +37,34 @@ for (let i = 0; i < 90; i++) again = Math.max(again, live.loudest());
 must('the loop sounds with no key held', again > 0.01, again);
 live.settle();
 await writeFile(to + '/plays.png', live.png());
+for (const demo of DEMOS) {
+  e.start();
+  live.run(400);
+  if (demo.before) live.play(demo.before);
+  live.run(200);
+  e.sent_clear();
+  live.play(demo.events);
+  live.run(600);
+  live.settle();
+  await writeFile(to + '/show-' + demo.id + '.png', live.png());
+  const states = [...Array(16).keys()].map(p => e.loop_state(p)), playing = states.map((s, p) => s === 3 ? p : -1).filter(p => p >= 0);
+  must('show ' + demo.id + ': the pads end as told', JSON.stringify(playing) === JSON.stringify(demo.ends.plays), states);
+  if (demo.ends.sounds) { let most = 0; for (let i = 0; i < 90; i++) most = Math.max(most, live.loudest()); must('show ' + demo.id + ': it sounds at the end, below full scale', most > 0.01 && most < 1, most); }
+  if (demo.ends.sends) { const sent = live.sent(); must('show ' + demo.id + ': the KO gets its notes', sent.some((b, i) => b === demo.ends.sends[0] && sent[i + 1] === demo.ends.sends[1]), sent.slice(0, 40)); }
+}
+const HELD = { PATCH: 12, GLOBE: 10, FX: 14, PARA: 13, SCALE: 8, CHORD: 9 };
+for (const [name, button] of Object.entries(HELD)) for (let key = 0; key < 12; key++) {
+  e.start();
+  live.run(1000);
+  live.press(button, 1);
+  live.run(500);
+  e.says_nothing();
+  e.act(2, key, 100);
+  live.run(20);
+  const later = LOW_SAYS[name].later?.includes(key) ?? false;
+  must(name + ' + low key ' + key + (later ? ': marked as not there yet' : ': there'), (e.says_not_there() === 1) === later, e.says_not_there());
+}
+e.start();
 const begun = performance.now();
 live.run(10000);
 console.log('10 s of sound took', Math.round(performance.now() - begun), 'ms here;', JSON.stringify(live.shown()));

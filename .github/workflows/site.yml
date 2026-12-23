@@ -4,7 +4,7 @@ on:
     branches: [main]
     paths: ['site/**', 'instrument/controls/*.h', 'instrument/sound/*.h', 'instrument/screen/*.h', 'instrument/cases/rows.txt', 'ANALYSIS.md', '.github/workflows/site.yml']
   workflow_dispatch:
-concurrency: {group: site, cancel-in-progress: true}
+concurrency: {group: site, cancel-in-progress: false}
 permissions: {contents: read}
 jobs:
   build:

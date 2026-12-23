@@ -15,6 +15,11 @@ export async function load(path) {
     pad(p, velocity = 110) { e.act(1, p, velocity); run(80); e.act(1, p, 0); run(20); },
     key(k, velocity, ms) { e.act(2, k, velocity); run(ms); e.act(2, k, 0); },
     turn(knob, by) { e.act(3, knob, by); },
+    play(events, times = {}) {
+      let at = 0;
+      for (const [t, what, which, value] of events) { if (t > at) { times.each ? times.each(t - at) : run(t - at); at = t; } e.act(what, which, value); }
+    },
+    sent() { const at = e.at_sent(); return Array.from(bytes().slice(at, at + e.sent_size())); },
     lights() { return Array.from(bytes().slice(e.at_lights(), e.at_lights() + 66)); },
     shown() {
       const at = e.at_shown(), lines = [];
