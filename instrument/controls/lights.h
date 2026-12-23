@@ -1,0 +1,97 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 lanmower */
+#pragma once
+#include "instrument.h"
+#include "../screen/live.h"
+
+enum { DARK, FAINT, BRIGHT, PAD_MOST = 48, PAD_LEAST = 6 };
+typedef struct { uint8_t red, green, blue; } colour_t;
+static const colour_t RED = {48, 0, 0}, GREEN = {0, 48, 4}, YELLOW = {48, 32, 0}, NO_COLOUR = {0, 0, 0};
+static const colour_t SOUND_COLOUR[SOUND_COUNT] = {{0, 9, 48}, {48, 0, 28}, {0, 41, 48}, {22, 0, 48}, {48, 41, 38}};
+static const uint8_t GREEN_STEP[SCR_STEPS + 1] = {20, 20, 27, 36, 48};
+
+static uint8_t light_part(uint32_t value, uint32_t of256)
+{
+    uint32_t light = (value * of256 + 128u) >> 8;
+    return (uint8_t)(!value ? 0u : light < PAD_LEAST && value * 4u >= PAD_LEAST ? PAD_LEAST : light);
+}
+static colour_t colour_at(colour_t c, uint32_t of256) { return (colour_t){light_part(c.red, of256), light_part(c.green, of256), light_part(c.blue, of256)}; }
+static colour_t colour_to(colour_t c, uint32_t top) { return colour_at(c, (top * 256u + PAD_MOST / 2u) / PAD_MOST); }
+static colour_t colour_of_state(uint32_t state, uint32_t loud)
+{
+    if (state == SCR_PLAYS) return colour_to(GREEN, GREEN_STEP[loud > SCR_STEPS ? SCR_STEPS : loud]);
+    return state == SCR_MUTED ? colour_to(YELLOW, 16) : state == SCR_RECORDS ? RED : NO_COLOUR;
+}
+static int light_turn(const instrument_t *i) { return (int)((instrument_tick(i) - i->loops.top) / TICKS_A_BEAT & 1u); }
+
+static colour_t light_pad(const instrument_t *i, const screen_view_t *v, uint32_t pad)
+{
+    const loop_t *p = &i->loops.loop[pad];
+    const scr_loop_t *l = &v->loop[pad];
+    uint32_t hold = controls_hold(&i->controls);
+    if (hold == BACK) {
+        for (uint32_t n = i->loops.backs < BACK_COUNT ? i->loops.backs : BACK_COUNT; n--;) if (i->loops.back[n].pad == pad) {
+            uint32_t state = i->loops.back[n].loop.state;
+            return state == LOOP_PLAYING ? GREEN : state == LOOP_MUTED ? colour_to(YELLOW, 16) : colour_to(RED, 10);
+        }
+        return NO_COLOUR;
+    }
+    if (l->state == SCR_RECORDS) return p->state == LOOP_WAITING || light_turn(i) ? RED : NO_COLOUR;
+    if (hold == FADER_BANK || hold == SEQ) {
+        uint32_t picked = hold == FADER_BANK ? i->picked_loop : i->picked;
+        if (l->state == SCR_EMPTY) return hold == SEQ && pad == v->next_free && i->recents ? colour_to(GREEN, 10) : NO_COLOUR;
+        colour_t c = SOUND_COLOUR[loop_sound_of(i, pad)];
+        if (hold == SEQ && l->coming != l->state && light_turn(i)) return colour_to(c, 16);
+        if (picked < LOOP_COUNT) return pad == picked ? c : colour_to(c, 16);
+        return l->state == SCR_MUTED ? colour_to(c, 16) : c;
+    }
+    if (l->state == SCR_EMPTY) return pad == v->next_free && i->loops.take == NO_PAD ? colour_to(RED, 10) : NO_COLOUR;
+    colour_t c = colour_of_state(l->coming != l->state && light_turn(i) ? l->coming : l->state, l->loud);
+    if (i->pads >> pad & 1u && !(i->pads_took >> pad & 1u)) {
+        uint32_t held = i->ms - i->pad_ms[pad];
+        if (held > 150u) return held < ERASE_MS ? colour_at(c, 256u - held * 256u / ERASE_MS) : NO_COLOUR;
+    }
+    return c;
+}
+
+static void lights_pads(const instrument_t *i, const screen_view_t *v, colour_t pad[PAD_COUNT])
+{
+    uint32_t part = (uint32_t)i->now.value[0][J_LIGHT] >> 6, whole = 128u + part * part / 512u;
+    for (uint32_t p = 0; p < PAD_COUNT; p++) pad[p] = colour_at(light_pad(i, v, p), whole > 256u ? 256u : whole);
+}
+
+static int effects_open(const instrument_t *i)
+{
+    for (uint32_t s = 0; s < SOUND_COUNT; s++) for (uint32_t n = 0; n < sizeof EFFECTS; n++) if (i->now.value[s][EFFECTS[n]] != job_base(EFFECTS[n])) return 1;
+    return (i->choices & 0xFFFu) && controls_hold(&i->controls) == FX;
+}
+static int inside_open(const instrument_t *i)
+{
+    for (uint32_t n = 0; n < sizeof INSIDE; n++) if (i->now.value[i->now.sound][INSIDE[n]] != set_base(&i->now, i->now.sound, INSIDE[n])) return 1;
+    return 0;
+}
+
+static void lights_buttons(const instrument_t *i, const screen_view_t *v, uint8_t lit[BUTTON_COUNT])
+{
+    uint32_t tick = instrument_tick(i) - i->loops.top, beat = tick % TICKS_A_BEAT, sound = i->now.sound, half = beat < TICKS_A_BEAT / 2u, sounds = 0, free = 0, octave = (uint32_t)(i->route.octave < 0 ? -i->route.octave : i->route.octave);
+    for (uint32_t p = 0; p < LOOP_COUNT; p++) { sounds |= (uint32_t)loop_sounds(&i->loops.loop[p]) << p; free |= i->loops.loop[p].state == LOOP_EMPTY; }
+    memset(lit, DARK, BUTTON_COUNT);
+    lit[KNOB_BANK] = i->drops ? (uint8_t)(half ? BRIGHT : DARK) : big_open(i) ? BRIGHT : DARK;
+    lit[FADER_BANK] = i->route.drums_low ? BRIGHT : DARK;
+    lit[BACK] = i->loops.take != NO_PAD ? BRIGHT : i->loops.backs || i->swapped ? FAINT : DARK;
+    lit[OUT] = i->route.out ? BRIGHT : i->out.starts && !half ? DARK : i->out.runs ? FAINT : DARK;
+    if (octave) lit[i->route.octave < 0 ? OCTAVE_DOWN : OCTAVE_UP] = octave > 1u ? BRIGHT : FAINT;
+    lit[ARP] = i->now.arps >> sound & 1u ? i->arp[sound].latch && i->arp[sound].count && !i->arp[sound].down && !half ? DARK : BRIGHT : i->now.arps ? FAINT : DARK;
+    lit[CHORD] = i->now.chords >> sound & 1u ? BRIGHT : i->now.chords ? FAINT : DARK;
+    lit[NOTE_REPEAT] = i->now.repeats ? i->repeat.latched && !i->repeat.down && !half ? DARK : BRIGHT : DARK;
+    lit[SCALE] = i->now.scales ? BRIGHT : DARK;
+    if (i->tempo_set || loops_playing(&i->loops)) lit[GLOBE] = beat < TICKS_A_STEP / 2u ? tick % BAR_TICKS < TICKS_A_STEP / 2u ? BRIGHT : FAINT : DARK;
+    lit[BT] = i->controls.side ? BRIGHT : v->link == SCR_LINK_THERE ? FAINT : DARK;
+    for (uint32_t p = 0; p < LOOP_COUNT; p++) if (sounds >> p & 1u && v->loop[p].sign == "BLSP"[sound]) lit[PATCH] = FAINT;
+    lit[PARA] = i->station ? BRIGHT : inside_open(i) ? FAINT : DARK;
+    lit[FX] = effects_open(i) ? BRIGHT : DARK;
+    lit[SEQ] = i->loops.waits ? half ? BRIGHT : DARK : !sounds && i->out_mask ? BRIGHT : DARK;
+    lit[PLAY] = i->loops.stopped ? FAINT : loops_playing(&i->loops) ? i->out.starts && !half ? DARK : BRIGHT : DARK;
+    lit[REC] = i->loops.take != NO_PAD ? BRIGHT : free ? FAINT : DARK;
+    for (uint32_t b = 0; b < BUTTON_COUNT; b++) if (i->controls.held >> b & 1u) lit[b] = BRIGHT;
+}

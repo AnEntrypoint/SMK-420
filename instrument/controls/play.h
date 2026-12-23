@@ -2,7 +2,7 @@
  * Copyright (C) 2026 lanmower */
 #pragma once
 #include <stdint.h>
-#include <string.h>
+#include "memory.h"
 
 enum { PLAY_BEAT = 960, PLAY_STEP = 240, PLAY_BAR = 3840, ARP_NOTES = 16, ARP_RATES = 11, REPEAT_RATES = 7, SCALES = 8, CHORDS = 12, CHORD_NOTES = 5, DRUM_KEYS = 12 };
 enum { ARP_UP, ARP_DOWN, ARP_BOTH, ARP_RANDOM, ARP_PLAYED };

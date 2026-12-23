@@ -155,9 +155,7 @@ impl Keyboard {
         self.send(&[0xF0, 0x22, 0x24, 0x35, 0x7F, 0xF7]);
         if self.confirms {
             self.wait(500);
-            self.button(GLOBE, true);
-            self.wait(1200);
-            self.button(GLOBE, false);
+            self.both(KNOB_BANK, REC, 1200);
         }
         let (mut reads, mut done) = (0, false);
         for _ in 0..seconds * 1000 {

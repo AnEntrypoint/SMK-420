@@ -2,7 +2,7 @@
  * Copyright (C) 2026 lanmower */
 #pragma once
 #include <stdint.h>
-#include <string.h>
+#include "memory.h"
 
 enum { POINTS_A_BEAT = 16, POINTS_A_BAR = 64, LINE_BARS = 16, LINE_COUNT = 64, LINE_CHUNKS = 112, NO_CHUNK = 255, TOUCH_POINTS = POINTS_A_BEAT / 2, NEAR_START = 16384 / 20, GESTURE = 16384 * 8 / 100 };
 

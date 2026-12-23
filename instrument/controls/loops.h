@@ -2,7 +2,7 @@
  * Copyright (C) 2026 lanmower */
 #pragma once
 #include <stdint.h>
-#include <string.h>
+#include "memory.h"
 
 enum {
     TICKS_A_BEAT = 960, TICKS_A_STEP = TICKS_A_BEAT / 4, SHORTEST = TICKS_A_BEAT / 4, LONGEST = 64 * TICKS_A_BEAT, EARLIEST = TICKS_A_STEP / 2, LATEST = TICKS_A_STEP,

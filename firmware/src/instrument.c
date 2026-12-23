@@ -1,19 +1,18 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 lanmower */
-#include "../../instrument/sound/rig.h"
+#include "../../instrument/controls/lights.h"
 
 enum { TAPE_BYTES = 66400 };
-enum { COST_LEAD, COST_STAB, COST_PAD, COST_BASS, COST_DRUMS, COST_WAIT, COST_MIX, COST_WHOLE, COSTS };
+enum { COST_LEAD, COST_STAB, COST_PAD, COST_BASS, COST_DRUMS, COST_WAIT, COST_MIX, COST_WHOLE, COST_HANDS, COSTS };
 _Static_assert(CTL == SND_BLOCK, "one block size");
 
 static snd_rig_t rig __attribute__((section(".pool"), aligned(32)));
 static uint8_t rig_tape[TAPE_BYTES] __attribute__((section(".pool"), aligned(4)));
 static int16_t rig_room[SND_REVERB_WORDS] __attribute__((section(".pool"), aligned(4)));
 static float rig_left[SND_BLOCK], rig_right[SND_BLOCK], rig_master;
-static float rig_beats;
+static instrument_t instrument __attribute__((section(".pool"), aligned(4)));
+static wheel_t bend_wheel;
 static uint8_t rig_ready;
-#define RIG_TEMPO 124.0f
-#define CHIP_RATE (24000000.0f / 544.0f)
 volatile struct { uint32_t blocks, most[COSTS], sum[COSTS]; } instrument_cost __attribute__((used));
 
 static void cost_add(uint32_t which, uint32_t since)
@@ -23,11 +22,44 @@ static void cost_add(uint32_t which, uint32_t since)
     if (took > instrument_cost.most[which]) instrument_cost.most[which] = took;
 }
 
+static void clock_sends(uint32_t ports, uint32_t packet)
+{
+    uint32_t pulse = packet >> 8 == 0xF8u;
+    if (ports & PORT_JACK) smo_put(packet);
+    uint32_t ie = fm1_icfg();
+    fm1_irq_off();
+    if (ports & PORT_RADIO) mel_ble_sync(packet, pulse);
+    if (usb_midi_out_ready() && rt_w - rt_r < (pulse ? RTQ - 4u : RTQ)) {
+        midi_rt_q[rt_w % RTQ] = packet;
+        RING_PUBLISH();
+        rt_w++;
+    }
+    fm1_icfg_set(ie);
+}
+
+static void instrument_sends(void *self, uint32_t ports, uint32_t tick, uint8_t byte)
+{
+    static uint32_t packet, have;
+    (void)self;
+    (void)tick;
+    if (byte >= 0xF8u) { clock_sends(ports, 0xFu | (uint32_t)byte << 8); return; }
+    if (byte & 0x80u) { packet = (uint32_t)byte >> 4 | (uint32_t)byte << 8; have = 1; return; }
+    packet |= (uint32_t)byte << (8u + 8u * have);
+    if (++have < 3u) return;
+    if (ports & PORT_JACK) smo_put(packet);
+    (void)midi_track_emit(packet);
+}
+
 static void instrument_start(void)
 {
     snd_rig_start(&rig, rig_tape, TAPE_BYTES, rig_room);
+    instrument_begin(&instrument, &rig, instrument_sends, 0);
+    wheel_start(&bend_wheel, 512, 100, 924);
+    smk_pad_key = SMK_PK_NONE;
     rig_ready = 1;
 }
+
+static int instrument_plays(void) { return loops_playing(&instrument.loops) || instrument.loops.take != NO_PAD; }
 
 static void instrument_note(uint32_t channel, uint32_t note, uint32_t velocity)
 {
@@ -58,17 +90,31 @@ static void instrument_events(void)
         mi_r = mi_w;
         midi_in_overflow = 0;
     }
+    static uint32_t buttons_were;
     uint32_t ie = fm1_icfg();
     fm1_irq_off();
     uint64_t keys = fm1_in.keys;
+    uint32_t buttons = fm1_in.buttons;
+    int32_t turned[CONTROL_KNOBS];
+    for (uint32_t e = 0; e < CONTROL_KNOBS; e++) { turned[e] = smk_turned[e]; smk_turned[e] = 0; }
     fm1_icfg_set(ie);
+    for (uint32_t moved = question.asks ? 0u : buttons ^ buttons_were; moved; moved &= moved - 1u) {
+        uint32_t b = (uint32_t)__builtin_ctz(moved);
+        instrument_button(&instrument, b, (int)(buttons >> b & 1u));
+        buttons_were ^= 1u << b;
+    }
+    for (uint32_t e = 0; e < CONTROL_KNOBS; e++) instrument_turn(&instrument, e, turned[e]);
+    for (int32_t pad; (pad = smk_pad_take()) >= 0;) instrument_pad(&instrument, (uint32_t)pad >> 8, (uint32_t)pad & 127u);
     for (uint64_t moved = keys ^ keys_were; moved; moved &= moved - 1u) {
         uint32_t k = (uint32_t)moved ? (uint32_t)__builtin_ctz((uint32_t)moved) : 32u + (uint32_t)__builtin_ctz((uint32_t)(moved >> 32));
-        uint32_t velocity = keys >> k & 1u ? fm1_in.key_vel[k] : 0u;
-        if (k < SND_DRUMS) { if (velocity) snd_rig_hit(&rig, k, velocity); }
-        else instrument_note(SND_BASS, 24u + k, velocity);
+        instrument_key(&instrument, k, keys >> k & 1u ? fm1_in.key_vel[k] : 0u);
     }
     keys_were = keys;
+    if (fm1_in.adc_ok > 64u) {
+        for (uint32_t f = 0; f < CONTROL_FADERS; f++) instrument_fader(&instrument, f, fm1_in.fad_raw[f]);
+        instrument_bend(&instrument, wheel_bend(&bend_wheel, fm1_in.wheel[0], fm1_ms));
+        instrument_wheel(&instrument, (int32_t)(fm1_in.wheel[1] > 1023u ? 1023u : fm1_in.wheel[1]) * VALUE_TOP / 1023);
+    }
 }
 
 static void rig_track(uint32_t t)
@@ -92,9 +138,8 @@ static void instrument_block(int32_t *out, uint32_t n)
     if (!rig_ready) { memset(out, 0, 2u * n * sizeof *out); return; }
     uint32_t whole = fm1_ticks(), since;
     instrument_events();
-    rig_beats += (float)SND_BLOCK * (RIG_TEMPO / 60.0f / CHIP_RATE);
-    if (rig_beats >= 1024.0f) rig_beats -= 1024.0f;
-    snd_rig_clock(&rig, rig_beats);
+    instrument_run(&instrument, fm1_ms, n);
+    cost_add(COST_HANDS, whole);
     int far = audio_worker_submit(instrument_far, 0);
     rig_track(SND_TRACK_DRUMS);
     rig_track(SND_STAB);
@@ -105,7 +150,7 @@ static void instrument_block(int32_t *out, uint32_t n)
     since = fm1_ticks();
     snd_rig_mix(&rig, rig_left, rig_right, n);
     cost_add(COST_MIX, since);
-    float target = (float)song.master_q12 * (8388352.0f / 4096.0f), step = (target - rig_master) * (1.0f / (float)SND_BLOCK), gain = rig_master;
+    float target = gain_of(instrument.now.value[0][J_OUTPUT]) * (8388352.0f * 0.35f), step = (target - rig_master) * (1.0f / (float)SND_BLOCK), gain = rig_master;
     for (uint32_t i = 0; i < n; i++) {
         gain += step;
         out[2u * i] = (int32_t)(rig_left[i] * gain);

@@ -2,7 +2,7 @@
  * Copyright (C) 2026 lanmower */
 #pragma once
 #include <stdint.h>
-#include <string.h>
+#include "memory.h"
 
 enum { BEAT_TICKS = 960, BAR_TICKS = 4 * BEAT_TICKS, BPM_LOWEST = 40000, BPM_HIGHEST = 240000, LATE_COUNT = 16, STEER_MOST = 20000, STEER_SECONDS = 2 };
 
@@ -14,7 +14,7 @@ typedef struct {
     uint8_t lates, late_at, follows;
 } beat_t;
 
-static uint64_t beat_step(uint32_t bpm) { return ((uint64_t)bpm * 34u << 32) / 93750000u; }
+static uint64_t beat_step(uint32_t bpm) { return (((uint64_t)bpm * 34u << 32) + 46875000u) / 93750000u; }
 
 static void beat_speed(beat_t *b)
 {

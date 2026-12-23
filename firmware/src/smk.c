@@ -27,6 +27,7 @@
 #endif
 #define CTL 32u
 #define FS 44100u
+#define INSTRUMENT_ON_KEYBOARD 1
 
 #include <stdint.h>
 #include "fm1_time.h"
@@ -40,6 +41,10 @@
 #include "audio_profile.h"
 #define FM1_INPUT_PROFILE_START(name) AP_START(name)
 #define FM1_INPUT_PROFILE_END(id, name) AP_END(id, name)
+#include "../../instrument/controls/reading.h"
+static encoder_t smk_knob[8];
+static int32_t smk_turned[8];
+#define SMK_KNOB_FRAME(e, contacts) (smk_turned[e] += encoder_turn(&smk_knob[e], ((contacts) & 1u) << 1 | (contacts) >> 1, fm1_ticks() / FM1_TICKS_PER_US))
 #include "smk_input.h"
 #include "fm1_timer.h"
 #include "fm1_audio.h"
@@ -65,7 +70,7 @@ static inline void reset_intended(void) { bootguard.pending = 0; }
 #include "usb.c"
 #include "midi_ble.c"
 
-static struct { int32_t master_q12; } song = {2048};
+static struct { uint32_t since, held_since, deaf_until; uint8_t asks, let_go, notice; } question;
 #include "instrument.c"
 #include "../../instrument/screen/screen.h"
 #include "../../instrument/screen/shown.h"
@@ -202,7 +207,7 @@ static void ota_show(uint32_t step, int32_t code)
         say("ANOTHER BOOTLOADER", 170);
         say("RESTORE V016 IN", 200);
         say("DOWNLOAD MODE", 220);
-        fm1_delay_ms(8000);
+        for (uint32_t i = 0; i < 80u; i++) { fm1_wdt_feed(); fm1_delay_ms(100); }
     } else if (step >= 6u) fm1_delay_ms(1500);
 }
 static void ota_commit(const uint8_t *record)
@@ -233,6 +238,8 @@ static void fm1_fault(const fm1_crash_t *c)
     fm1_reboot();
 }
 
+typedef struct { uint32_t calibrated, watchdog; } smk_start_t;
+volatile smk_start_t smk_start __attribute__((used));
 static screen_t screen;
 static screen_view_t view;
 screen_shown_t shown __attribute__((used, section(".pool")));
@@ -245,12 +252,45 @@ static void view_start(void)
     view.take = view.touched = view.erases = SCR_NOBODY;
     view.sound = "ROUND";
     view.family = "BASS";
-    view.flags = smk_trim_ok ? "" : "NOT CALIBRATED";
+    view.flags = !smk_trim_ok ? "NOT CALIBRATED" : !smk_start.watchdog ? "NO WATCHDOG" : "";
     view.page = PAGE_FIXED;
     memcpy(view.value, VALUES, sizeof VALUES);
     memcpy(view.base, VALUES, sizeof VALUES);
     screen_start(&screen);
     screen_shown(&view, &shown);
+}
+
+static screen_live_t live __attribute__((section(".pool")));
+
+static void lights_turn(void)
+{
+    static uint32_t sent_ms;
+    colour_t pad[PAD_COUNT];
+    uint8_t lit[BUTTON_COUNT];
+    lights_buttons(&instrument, &view, lit);
+    for (uint32_t b = 0; b < BUTTON_COUNT; b++) fm1_led[b] = lit[b] == BRIGHT ? 1u : lit[b] == FAINT ? 2u : 0u;
+    if (fm1_ms - sent_ms < 50u) return;
+    lights_pads(&instrument, &view, pad);
+    for (uint32_t p = 0; p < PAD_COUNT; p++) padled_set(p, pad[p].red, pad[p].green, pad[p].blue);
+    if (!padled_dirty) return;
+    sent_ms = fm1_ms;
+    padled_flush();
+}
+
+static void view_turn(void)
+{
+    uint32_t revision;
+    for (uint32_t again = 0; again < 3u; again++) {
+        revision = *(volatile uint32_t *)&instrument.revision;
+        RING_PUBLISH();
+        screen_loops(&live, &instrument.loops, instrument_tick(&instrument), fm1_ms, instrument.picked, instrument.now.level, &view);
+        RING_PUBLISH();
+        if (revision == *(volatile uint32_t *)&instrument.revision) break;
+    }
+    screen_controls(&live, &instrument.controls, fm1_ms, &view);
+    screen_route(&instrument.route, &view);
+    view.tempo = (uint16_t)(instrument.beat.bpm / 100u);
+    view.sound = set_sound(&instrument.now, instrument.now.sound)->name;
 }
 
 static void screen_turn(void)
@@ -261,50 +301,59 @@ static void screen_turn(void)
     if (screen_next(&screen, &view, &at, strip)) lcd_blit(at.x, at.y, at.w, at.h, strip);
 }
 
-typedef struct { uint32_t calibrated, watchdog, half_started; } smk_start_t;
-volatile smk_start_t smk_start __attribute__((used));
+enum { YES_BUTTONS = 1u << 0 | 1u << 17, ASK_MS = 15000, YES_MS = 1000, DEAF_MS = 5000, TOLD_MS = 2000 };
 
-enum { GLOBE_BUTTON = 1u << 10, ASK_MS = 15000, HOLD_MS = 1000, DEAF_MS = 5000 };
-
-static int confirmed(const char *what)
+static void question_ends(uint32_t deaf_ms)
 {
-    uint32_t asked = fm1_ms, since = fm1_ms, let_go = 0, yes = 0;
-    lcd_fill(0, 0, 240, 240, 0);
-    say(what, 60);
-    say("ASKED FOR OVER USB", 90);
-    say("HOLD GLOBE: YES", 140);
-    say("WAIT: NO", 170);
-    while (!yes && fm1_ms - asked < ASK_MS) {
-        fm1_wdt_feed();
-        usb_retry(fm1_ms);
-        mel_ble_poll();
-        uint32_t down = fm1_in.buttons;
-        if (down != GLOBE_BUTTON) { let_go |= !down; since = fm1_ms; }
-        else yes = let_go && fm1_ms - since >= HOLD_MS;
-    }
-    return (int)yes;
-}
-
-static void asked_over_usb(void)
-{
-    static uint32_t deaf_until;
-    if (!usb.ota_req && !usb.uboot_req) return;
-    uint32_t update = usb.ota_req;
-    if ((int32_t)(fm1_ms - deaf_until) >= 0 && confirmed(update ? "UPDATE?" : "USB DOWNLOAD MODE?")) {
-        if (!update) {
-            audio_silence();
-            fm1_audio_stop();
-            usb_detach();
-            fm1_delay_ms(30);
-            reset_intended();
-            fm1_enter_uboot();
-        }
-        if (flash_ok) ota_session();
-    }
     usb.ota_req = usb.uboot_req = 0;
-    deaf_until = fm1_ms + DEAF_MS;
+    question.asks = question.notice = 0;
+    question.deaf_until = fm1_ms + deaf_ms;
     lcd_fill(0, 0, 240, 240, 0);
     screen_start(&screen);
+}
+
+static int question_stands(void)
+{
+    uint32_t down = fm1_in.buttons;
+    if (question.notice) {
+        if (fm1_ms - question.since >= TOLD_MS) question_ends(DEAF_MS);
+        return question.notice;
+    }
+    if (!question.asks) {
+        if (!usb.ota_req && !usb.uboot_req) return 0;
+        if ((int32_t)(fm1_ms - question.deaf_until) < 0) { usb.ota_req = usb.uboot_req = 0; return 0; }
+        question.since = question.held_since = fm1_ms;
+        question.let_go = 0;
+        lcd_fill(0, 0, 240, 240, 0);
+        say(usb.ota_req ? "UPDATE?" : "USB DOWNLOAD MODE?", 40);
+        say("ASKED FOR OVER USB", 70);
+        if (instrument_plays()) {
+            say("STOP THE LOOPS FIRST", 120);
+            question.notice = 1;
+            return 1;
+        }
+        say("YES: HOLD", 120);
+        say("KNOB BANK AND REC", 145);
+        say("NO: WAIT", 190);
+        question.asks = 1;
+        return 1;
+    }
+    question.let_go |= !down;
+    if (!question.let_go || down != YES_BUTTONS) question.held_since = fm1_ms;
+    if (fm1_ms - question.since >= ASK_MS || instrument_plays()) { question_ends(DEAF_MS); return 0; }
+    if (fm1_ms - question.held_since < YES_MS) return 1;
+    if (usb.ota_req) {
+        if (flash_ok) ota_session();
+        question_ends(0);
+        return 0;
+    }
+    audio_silence();
+    fm1_audio_stop();
+    usb_detach();
+    fm1_delay_ms(30);
+    reset_intended();
+    fm1_enter_uboot();
+    return 1;
 }
 
 static void half_started_twice(void)
@@ -358,9 +407,9 @@ static void fm1_main(void)
         if (fm1_ms > 30000u && bootguard.pending) bootguard.pending = bootguard.failed = 0;
         mel_ble_poll();
         ota_service();
-        asked_over_usb();
-        padled_flush();
-        screen_turn();
+        view_turn();
+        lights_turn();
+        if (!question_stands()) screen_turn();
     }
 }
 
