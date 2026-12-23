@@ -161,6 +161,16 @@ case pad-hits-do-not-move-the-faders
 covers f1 f2 f3 f4
 in S
 fill all pads
+fader F1 300
+knob F1 is moving
+fader F2 300
+knob F2 is moving
+fader F3 300
+knob F3 is moving
+fader F4 300
+knob F4 is moving
+light PAD1..PAD16 green
+wait 2500
 each PAD1 PAD4 PAD8 PAD9 PAD12 PAD16
 tap EACH
 wait 200
@@ -171,6 +181,10 @@ knob F1 is still
 knob F2 is still
 knob F3 is still
 knob F4 is still
+tap PAD1
+wait 600
+light PAD1 yellow
+wait 700
 
 case tap-tempo-press-by-mistake
 covers globe@tap
@@ -183,6 +197,9 @@ case knob-touched-by-a-sleeve
 covers k4:s
 in S
 given beat
+dial K4 -30
+knob K4 is moving
+wait 2500
 turn K4 1 over 60
 wait 2500
 knob K4 is still
@@ -261,6 +278,10 @@ down U17
 down U20
 down U25
 wait 4000
+listen full 2000
+full has key U1
+full has key U25
+full onsets 4 every 500 of drum L1
 audio never late
 up U1
 up U5

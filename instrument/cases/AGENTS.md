@@ -46,7 +46,7 @@ must pass (`smk37 run ready`). What a run saw is kept a week as `seen-0` to `see
 
 ## Writing one
 
-A case that only checks that nothing happens must first show that the machine is alive (a sound, a Start, a clock), or it passes on a dead one.
+A case that only checks that nothing happens must first show that the machine is alive (a sound, a Start, a clock), or it passes on a dead one. `check.py` refuses a case that checks nothing, one whose checks all hold on a dead keyboard, a recording that was never made and a name in `ready.txt` without a case.
 Names are those of `instrument/controls/map.h` and the words of `instrument/screen`; a notice has room for 15 letters.
 
 ## State

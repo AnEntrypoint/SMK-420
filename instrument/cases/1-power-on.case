@@ -212,9 +212,12 @@ covers f4
 in S
 given beat
 listen was 2000
+was onsets 4 every 500 of drum L1
 fader F4 500
 fader F4 1023
+knob F4 is moving
 listen now 2000
+now onsets 4 every 500 of drum L1
 now same as was
 
 case wheel-and-mod

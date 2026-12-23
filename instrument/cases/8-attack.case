@@ -176,6 +176,9 @@ given beat
 down FB
 knob K4 named FILTER
 turn K4 -10 over 200
+knob K4 is moving
+light PAD1 white
+wait 800
 up FB
 screen has "BASS"
 knob F2 named LOOPS

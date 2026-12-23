@@ -28,17 +28,22 @@ LINES = [
     r'radio (silent on \d+|releases \d+( \d+)+|bends-or-turns \d+|plays \d+ (any|\d+( \d+)*)|turns \d+( \d+)+)',
     r'mc (on|off|clocks-the-ko|beats \d+|loop \d+ (plays|records|mutes|empty|closes in \d+)|sends [0-9A-F]{2}( (\d+|"[^"]+"))+|says parameter \d+ is not there)',
 ]
+DOES = set('wait beats tap down up pedal at turn dial preset fader wheel repeat each end given fill power clear count listen during mc'.split())
+LOOKS = set('presses audio light screen knob watch writes usb jack radio'.split())
+NOTHING = re.compile(r'.* (still|silent|none|dark|off|same as \S+)|\S+ lacks .*|usb silent|jack notes none|audio never late|radio silent on \d+|presses are \d+|\S+ never above full')
 LINE = re.compile('|'.join(f'(?:{one})' for one in LINES))
 bad, seen, covered, given, used = [], set(), set(), set(), set()
 for path in sorted(here.glob('*.case')):
-    head, windows, depth, name = 0, set(), 0, None
+    head, windows, depth, name, judged = 0, set(), 0, None, None
     for number, line in enumerate(path.read_text().splitlines() + [''], 1):
         where = f'{path.name}:{number}: {line}'
         if not line:
             if depth: bad.append(where + ' open block')
-            name, depth = None, 0
+            if judged is not None and not judged: bad.append(f'{path.name}: {name} checks nothing')
+            elif judged and all(NOTHING.fullmatch(one) for one in judged): bad.append(f'{path.name}: {name} passes on a dead keyboard: ' + ', '.join(judged))
+            name, depth, judged = None, 0, None
         elif m := re.fullmatch(r'(case|given) ([a-z0-9-]+)', line) if name is None else None:
-            name, windows, head = m[2], set(), 2 if m[1] == 'case' else 0
+            name, windows, head, judged = m[2], set(), 2 if m[1] == 'case' else 0, [] if m[1] == 'case' else None
             (seen if m[1] == 'case' else given).add(name) if name not in seen | given else bad.append(where + ' twice')
         elif head == 2 and line.startswith('covers '):
             covered |= set(line.split()[1:])
@@ -48,11 +53,16 @@ for path in sorted(here.glob('*.case')):
         else:
             word = line.split()
             depth += word[0] in ('repeat', 'each') and 1 or word[0] == 'end' and -1 or 0
+            if judged is not None and word[0] not in DOES and not line.startswith('usb gets'): judged.append(line)
+            if word[0] not in DOES | LOOKS and word[0] not in windows: bad.append(where + ' never recorded')
+            if word[:3] == ['jack', 'starts', 'with'] and word[3] not in windows: bad.append(where + ' never recorded')
             if word[0] == 'given': used.add(word[1])
             if word[0] == 'listen': windows.add(word[1])
             if word[0] == 'during' and word[1] not in windows: bad.append(where + ' no such window')
             if m := re.search(r' (?:than|as|from|of) ([a-z][a-z0-9]*)( |$)', line):
                 if word[0] in windows and m[1] not in windows | {'key', 'drum'}: bad.append(where + ' no such window')
 bad += [f'no such row: {r}' for r in sorted(covered - rows)] + [f'no case for row: {r}' for r in sorted(rows - covered)] + [f'no such given: {g}' for g in sorted(used - given)]
+ready = here / 'ready.txt'
+bad += [f'ready.txt: no such case: {r}' for r in (ready.read_text().split() if ready.exists() else []) if r not in seen]
 print('\n'.join(bad) or f'{len(seen)} cases, {len(rows)} rows of the map, all covered')
 sys.exit(bool(bad))

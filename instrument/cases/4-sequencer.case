@@ -19,6 +19,8 @@ covers k2@seq
 in S
 given beat
 given bass
+listen was 4000
+was has key U1 until 4000
 down SEQ
 wait 400
 tap PAD2
@@ -26,6 +28,8 @@ turn K2 1 over 60
 up SEQ
 wait 2000
 listen room 4000
+room sound
+room differs from was
 room has key U1 until 2000
 down SEQ
 wait 400
@@ -34,6 +38,7 @@ turn K2 -1 over 60
 up SEQ
 wait 4000
 listen back 4000
+back sound
 back has key U1 until 4000
 
 case loop-speed-note-length-transpose

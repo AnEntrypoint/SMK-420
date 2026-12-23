@@ -251,6 +251,7 @@ given beat
 fader F2 900
 fader F2 300
 fader F2 700
+knob F2 is moving
 wait 5000
 knob F2 is still
 
