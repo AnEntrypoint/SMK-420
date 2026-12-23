@@ -117,8 +117,10 @@ def analyze(ir, dis, src):
     engine_definition = re.search(
         r'typedef struct\s*\{[^}]*\}\s*engine_t;', (src/'core.h').read_text(), re.S)[0]
     callback_names = re.findall(r'\(\*(\w+)\)', engine_definition)
-    layout = re.search(r'^%struct.engine_t = type \{(.*)\}$', ir, re.M)[1]
-    engine_fields, _ = call_arguments('('+layout+')', 1)
+    layout = re.search(r'^%struct.engine_t = type \{(.*)\}$', ir, re.M)
+    if not layout:
+        native_budget, callback_names = None, []
+    engine_fields = call_arguments('('+layout[1]+')', 1)[0] if layout else []
     callback_fields = [i for i, field in enumerate(
         engine_fields)if '(' in field]
     assert len(callback_fields) == len(callback_names)

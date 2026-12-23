@@ -10,7 +10,9 @@ static snd_rig_t rig __attribute__((section(".pool"), aligned(32)));
 static uint8_t rig_tape[TAPE_BYTES] __attribute__((section(".pool"), aligned(4)));
 static int16_t rig_room[SND_REVERB_WORDS] __attribute__((section(".pool"), aligned(4)));
 static float rig_left[SND_BLOCK], rig_right[SND_BLOCK], rig_master;
+static float rig_beats;
 static uint8_t rig_ready;
+#define RIG_TEMPO 124.0f
 volatile struct { uint32_t blocks, most[COSTS], sum[COSTS]; } instrument_cost __attribute__((used));
 
 static void cost_add(uint32_t which, uint32_t since)
@@ -68,14 +70,20 @@ static void instrument_events(void)
     keys_were = keys;
 }
 
+static void rig_track(uint32_t t)
+{
+    static const uint8_t COST_OF[SND_TRACKS] = {[SND_BASS] = COST_BASS, [SND_LEAD] = COST_LEAD, [SND_STAB] = COST_STAB, [SND_PAD] = COST_PAD, [SND_TRACK_DRUMS] = COST_DRUMS};
+    uint32_t since = fm1_ticks();
+    snd_rig_track(&rig, t, SND_BLOCK);
+    cost_add(COST_OF[t], since);
+}
+
+static const uint8_t FAR_HALF[3] = {SND_PAD, SND_BASS, SND_LEAD};
+
 static void instrument_far(void *context)
 {
     (void)context;
-    for (uint32_t t = SND_BASS + 1u; t < SND_KINDS; t++) {
-        uint32_t since = fm1_ticks();
-        snd_rig_track(&rig, t, SND_BLOCK);
-        cost_add(COST_LEAD + t - 1u, since);
-    }
+    for (uint32_t i = 0; i < 3u; i++) rig_track(FAR_HALF[i]);
 }
 
 static void instrument_block(int32_t *out, uint32_t n)
@@ -83,13 +91,12 @@ static void instrument_block(int32_t *out, uint32_t n)
     if (!rig_ready) { memset(out, 0, 2u * n * sizeof *out); return; }
     uint32_t whole = fm1_ticks(), since;
     instrument_events();
+    rig_beats += (float)SND_BLOCK * (RIG_TEMPO / 60.0f / (float)FS);
+    if (rig_beats >= 1024.0f) rig_beats -= 1024.0f;
+    snd_rig_clock(&rig, rig_beats);
     int far = audio_worker_submit(instrument_far, 0);
-    since = fm1_ticks();
-    snd_rig_track(&rig, SND_BASS, n);
-    cost_add(COST_BASS, since);
-    since = fm1_ticks();
-    snd_rig_track(&rig, SND_TRACK_DRUMS, n);
-    cost_add(COST_DRUMS, since);
+    rig_track(SND_TRACK_DRUMS);
+    rig_track(SND_STAB);
     since = fm1_ticks();
     if (far) (void)audio_worker_join();
     else instrument_far(0);

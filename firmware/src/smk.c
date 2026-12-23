@@ -83,7 +83,6 @@ enum { HALF_WORDS = HALF_FRAMES * 2u, OUT_SHIFT = 1, FRAME_TICKS = 544 };
 static int32_t sound_out[2u * HALF_WORDS] __attribute__((aligned(32)));
 volatile uint32_t fm1_audio_irq_start_ticks, fm1_audio_irq_elapsed_ticks;
 static volatile uint8_t sound_runs;
-static volatile uint32_t nested_ticks;
 volatile struct { uint32_t halves, late, most, nested; } smk_sound __attribute__((used));
 
 static void audio_block(int32_t *out, uint32_t n)
