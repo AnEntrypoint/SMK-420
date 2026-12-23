@@ -307,8 +307,45 @@ static void the_last_hit_is_heard_once(void)
     EXPECT("and it is there every round after", late == 1);
 }
 
+static void an_early_hit_over_a_loop_is_heard_once(void)
+{
+    fresh();
+    l.any_beat = 1;
+    l.top = now;
+    EXPECT("records", loops_record(&l, 0, now, 0));
+    loops_note(&l, DRUM_PART, 40, 100, now);
+    run(100);
+    loops_note(&l, DRUM_PART, 40, 0, now);
+    run(750);
+    loops_note(&l, DRUM_PART, 41, 100, now);
+    run(20);
+    loops_note(&l, DRUM_PART, 41, 0, now);
+    run(2970);
+    loops_finish(&l, now, 0);
+    run(3840);
+    uint32_t begin = l.loop[0].origin + 3840u * 2u;
+    EXPECT("overdubs", loops_overdub(&l, 0));
+    heards = 0;
+    run(begin + 860u - now);
+    loops_note(&l, DRUM_PART, 36, 100, now);
+    run(20);
+    loops_note(&l, DRUM_PART, 36, 0, now);
+    run(300);
+    uint32_t mine = 0, older = 0;
+    for (uint32_t i = 0; i < heards; i++) if (heard[i].velocity) { mine += heard[i].note == 36; older += heard[i].note == 41; }
+    EXPECT("an early hit over a loop is not heard again on the beat", !mine);
+    EXPECT("an older early hit beside it is", older == 1);
+    heards = 0;
+    run(3840);
+    loops_overdub_end(&l, now);
+    run(3840);
+    for (uint32_t i = 0; i < heards; i++) if (heard[i].velocity) mine += heard[i].note == 36;
+    EXPECT("and in every round after", mine == 2);
+}
+
 int main(void)
 {
+    an_early_hit_over_a_loop_is_heard_once();
     the_last_hit_is_heard_once();
     months();
     clear_while_overdubbing();

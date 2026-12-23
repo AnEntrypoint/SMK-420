@@ -146,12 +146,19 @@ static void store_says(void *self, writer_t *w)
     writer_byte(w, PART_END);
 }
 
+static int untouched_for(const instrument_t *i, uint32_t ms)
+{
+    uint32_t keys = 0;
+    for (uint32_t k = 0; k < KEY_COUNT; k++) keys |= i->key[k].count;
+    return !keys && !i->pads && !i->choices && !i->controls.held && i->ms - i->touched_ms >= ms;
+}
+
 static int something_sounds(const instrument_t *i)
 {
     uint32_t held = 0;
     for (uint32_t k = 0; k < KEY_COUNT; k++) held |= i->key[k].count;
     for (uint32_t s = 0; s < SOUND_DRUMS; s++) held |= i->arp[s].on && i->arp[s].sounding;
-    return plays(i) || i->loops.take != NO_PAD || i->out.runs || held || i->again_on;
+    return i->outside || (i->drum_ms && i->ms - i->drum_ms < DRUM_RINGS_MS) || plays(i) || i->loops.take != NO_PAD || i->out.runs || held || i->again_on;
 }
 
 static int store_offers(const instrument_t *i) { return i->store.state == STORE_OPEN && !something_sounds(i) && i->bring.state == BRING_NONE && (i->store.place || STORES[i->store.what] == HOLDS_START); }
@@ -337,7 +344,7 @@ static int bring_builds(instrument_t *i)
         b->at += take_number(r);
         uint32_t length = take_number(r), note = reader_byte(r), velocity = reader_byte(r), part = reader_byte(r), n = note_new(l);
         if (n == NO_NOTE) return -1;
-        l->note[n] = (note_t){(uint16_t)b->at, (uint16_t)(length ? length : 1u), NO_NOTE, (uint8_t)(note & 127u), (uint8_t)(velocity & 127u ? velocity & 127u : 1u), (uint8_t)part};
+        l->note[n] = (note_t){(uint16_t)b->at, (uint16_t)(length ? length : 1u), NO_NOTE, (uint8_t)(note & 127u), (uint8_t)(velocity & 127u ? velocity & 127u : 1u), (uint8_t)part, 0};
         if (b->tail == NO_NOTE) l->chain[p->chain].head = (uint16_t)n;
         else l->note[b->tail].next = (uint16_t)n;
         l->chain[p->chain].count++;

@@ -5,7 +5,8 @@
 #include "../../instrument/controls/heard.h"
 
 enum { TAPE_BYTES = 66400 };
-enum { COST_LEAD, COST_STAB, COST_PAD, COST_BASS, COST_DRUMS, COST_WAIT, COST_MIX, COST_WHOLE, COST_HANDS, COST_EFFECTS, COSTS };
+enum { REST_BLOCKS = 8 };
+enum { COST_LEAD, COST_STAB, COST_PAD, COST_BASS, COST_DRUMS, COST_WAIT, COST_MIX, COST_WHOLE, COST_HANDS, COST_EFFECTS, COST_FAR, COSTS };
 enum { JOB_EFFECTS = SND_TRACKS, JOBS };
 _Static_assert(CTL == SND_BLOCK, "one block size");
 
@@ -17,6 +18,8 @@ static instrument_t instrument __attribute__((section(".pool"), aligned(4)));
 static wheel_t bend_wheel;
 static uint8_t rig_ready;
 static volatile uint8_t instrument_rests;
+static uint8_t resting;
+static float said_last[2];
 volatile struct { uint32_t blocks, most[COSTS], sum[COSTS]; } instrument_cost __attribute__((used));
 
 static void cost_add(uint32_t which, uint32_t since)
@@ -46,14 +49,14 @@ static way_t way[WAYS] __attribute__((section(".pool"), aligned(4)));
 
 static int jack_ready(void *self) { (void)self; return trs_out && !smo.dead; }
 static uint32_t jack_room(void *self) { (void)self; return (SMO_RING - (smo.w - smo.r)) / 3u; }
-static void jack_put(void *self, uint32_t packet) { (void)self; smo_put(packet); }
+static int jack_put(void *self, uint32_t packet) { (void)self; smo_put(packet); return 1; }
 static int cable_ready(void *self) { (void)self; return usb_midi_out_ready(); }
 static uint32_t cable_room(void *self) { (void)self; return MQ - (mo_w - mo_r); }
-static void cable_put(void *self, uint32_t packet) { (void)self; midi_out_q[mo_w % MQ] = packet; RING_PUBLISH(); mo_w++; }
+static int cable_put(void *self, uint32_t packet) { (void)self; midi_out_q[mo_w % MQ] = packet; RING_PUBLISH(); mo_w++; return 1; }
 static uint32_t radio_link(void *self) { return (uint32_t)(uintptr_t)self; }
 static int radio_ready(void *self) { return mb.on && mb.ln[radio_link(self)].ready; }
 static uint32_t radio_room(void *self) { const struct mb_link *l = &mb.ln[radio_link(self)]; return MBQ - (l->tw - l->tr); }
-static void radio_put(void *self, uint32_t packet) { (void)mel_ble_emit_to(packet, 1u << radio_link(self)); }
+static int radio_put(void *self, uint32_t packet) { return mel_ble_emit_to(packet, 1u << radio_link(self)); }
 static const way_out_t WAY_OUT[] = {
     [WAY_JACK] = {jack_ready, jack_room, jack_put, 0}, [WAY_USB] = {cable_ready, cable_room, cable_put, 0},
     [WAY_RADIO] = {radio_ready, radio_room, radio_put, 0},
@@ -135,6 +138,7 @@ static void instrument_events(void)
         mi_r++;
         if (heard_stale(&heard, from, at)) continue;
         if ((status & 0xE0u) == 0x80u && (status & 15u) < HEARD_PARTS) heard_note(&heard, from, status & 15u, note, (status & 0x10u) ? value : 0u);
+        if ((status & 0xF0u) == 0x90u && value && (status & 15u) == SND_TRACK_DRUMS) instrument.drum_ms = fm1_ms ? fm1_ms : 1u;
         if ((status & 0xE0u) == 0x80u) instrument_note(status & 15u, note, (status & 0x10u) ? value : 0u);
         else if ((status & 0xF0u) == 0xB0u && (status & 15u) < SND_TRACKS) {
             if (note == 91u) snd_rig_set(&rig, status & 15u, SND_TRACK_REVERB, (int32_t)value << 7);
@@ -150,6 +154,7 @@ static void instrument_events(void)
         mi_r = mi_w;
         midi_in_overflow = 0;
     }
+    instrument.outside = (uint8_t)heard_any(&heard);
     static uint32_t buttons_were, unheard;
     uint32_t ie = fm1_icfg();
     fm1_irq_off();
@@ -216,12 +221,24 @@ static void jobs_share(void)
 static void instrument_far(void *context)
 {
     (void)context;
+    uint32_t since = fm1_ticks();
     jobs_run(far_jobs);
+    cost_add(COST_FAR, since);
+}
+
+static void far_lost(int32_t *out, uint32_t n)
+{
+    for (uint32_t t = 0; t < SND_TRACKS; t++) if (far_jobs >> t & 1u) snd_rig_heal_track(&rig, t, n);
+    if (far_jobs >> JOB_EFFECTS & 1u) snd_rig_heal_shared(&rig);
+    for (uint32_t i = 0; i < n; i++) for (uint32_t side = 0; side < 2u; side++) out[2u * i + side] = (int32_t)(said_last[side] * (float)(n - 1u - i) / (float)n);
+    said_last[0] = said_last[1] = rig_master = 0.0f;
 }
 
 static void instrument_block(int32_t *out, uint32_t n)
 {
-    if (!rig_ready || instrument_rests) { memset(out, 0, 2u * n * sizeof *out); rig_master = 0.0f; return; }
+    if (!instrument_rests) resting = 0;
+    if (!rig_ready || resting >= REST_BLOCKS) { memset(out, 0, 2u * n * sizeof *out); rig_master = said_last[0] = said_last[1] = 0.0f; return; }
+    if (instrument_rests) resting++;
     uint32_t whole = fm1_ticks(), since;
     instrument_events();
     instrument_run(&instrument, fm1_ms, n);
@@ -231,19 +248,22 @@ static void instrument_block(int32_t *out, uint32_t n)
     int far = audio_worker_submit(instrument_far, 0);
     jobs_run(near_jobs);
     since = fm1_ticks();
-    if (far) (void)audio_worker_join();
-    else instrument_far(0);
+    int whole_rig = !far || audio_worker_join();
+    if (!far) jobs_run(far_jobs);
     cost_add(COST_WAIT, since);
+    if (!whole_rig) { far_lost(out, n); return; }
     since = fm1_ticks();
     snd_rig_mix_apart(&rig, rig_left, rig_right, n);
     cost_add(COST_MIX, since);
-    float target = gain_of(instrument.now.value[0][J_OUTPUT]) * (8388352.0f * 0.35f), step = (target - rig_master) * (1.0f / (float)SND_BLOCK), gain = rig_master;
+    float target = gain_of(instrument.now.value[0][J_OUTPUT]) * (8388352.0f * 0.35f) * (float)(REST_BLOCKS - resting) * (1.0f / (float)REST_BLOCKS), step = (target - rig_master) * (1.0f / (float)SND_BLOCK), gain = rig_master;
     for (uint32_t i = 0; i < n; i++) {
         gain += step;
         out[2u * i] = (int32_t)(rig_left[i] * gain);
         out[2u * i + 1u] = (int32_t)(rig_right[i] * gain);
     }
     rig_master = target;
+    said_last[0] = rig_left[n - 1u] * gain;
+    said_last[1] = rig_right[n - 1u] * gain;
     cost_add(COST_WHOLE, whole);
     instrument_cost.blocks++;
 }

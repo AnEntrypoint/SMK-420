@@ -65,7 +65,7 @@ static int16_t usb_tracks[1] __attribute__((section(".pool"), aligned(4)));
 static volatile uint32_t fm1_ms;
 static uint8_t fm1_power_ready;
 #define BOOTGUARD_MAGIC 0x42475244u
-struct { uint32_t magic, failed, pending; } bootguard __attribute__((section(".noinit")));
+struct { uint32_t magic, failed, pending, plain; } bootguard __attribute__((section(".noinit")));
 static inline void reset_intended(void) { bootguard.pending = 0; }
 
 #include "usb.c"
@@ -198,12 +198,12 @@ static int places_erase(void *self, uint32_t sector)
     return store_may && FL_IN(sector, SECTOR_BYTES, FL_GAP_LO, FL_GAP_HI) ? fl_erase4k(sector, &took) : -8;
 }
 static int places_write(void *self, uint32_t to, const void *from, uint32_t n) { (void)self; return store_may && FL_IN(to, n, FL_GAP_LO, FL_GAP_HI) ? fl_write(to, from, n) : -8; }
-static void places_rest(void *self) { (void)self; fm1_wdt_feed(); mel_ble_poll(); }
+static int places_rest(void *self) { (void)self; fm1_wdt_feed(); mel_ble_poll(); return 0; }
 static const flash_t STORE_FLASH = {0, places_read, places_erase, places_write, places_rest};
 
 typedef struct { uint8_t valid, flags, addr[6], bond[sizeof mb_saved.bond], dev[sizeof mb_saved.dev]; } pairing_t;
 static struct { pairing_t kept; uint32_t seen, written_ms; uint8_t writes; } pairing;
-enum { PAIRINGS_A_START = 4, PAIRING_REST_MS = 10000, QUIET_BLOCKS = 4 };
+enum { PAIRINGS_A_START = 4, PAIRING_REST_MS = 10000, HANDS_OFF_MS = 5000, QUIET_BLOCKS = REST_BLOCKS + 4, QUIET_MS = 100 };
 
 static pairing_t pairing_now(void)
 {
@@ -228,7 +228,7 @@ static int pairing_waits(void)
 {
     if (mb_revision == pairing.seen || pairing.writes >= PAIRINGS_A_START) return 0;
     if (pairing.writes && fm1_ms - pairing.written_ms < PAIRING_REST_MS) return 0;
-    if (instrument.store.state != STORE_CLOSED || instrument.bring.state != BRING_NONE || something_sounds(&instrument)) return 0;
+    if (instrument.store.state != STORE_CLOSED || instrument.bring.state != BRING_NONE || something_sounds(&instrument) || !untouched_for(&instrument, HANDS_OFF_MS)) return 0;
     pairing.seen = mb_revision;
     pairing_t now = pairing_now();
     uint32_t differs = 0;
@@ -236,17 +236,23 @@ static int pairing_waits(void)
     return differs && (now.bond[0] == 0xB5u || mb.store.dev.info & BLE_DEV_BONDED || pairing.kept.valid);
 }
 
+static int sound_rests(void)
+{
+    uint32_t blocks = smk_sound.halves, since = fm1_ticks();
+    instrument_rests = 1;
+    while (smk_sound.halves - blocks < QUIET_BLOCKS) if (fm1_ticks() - since >= QUIET_MS * 1000u * FM1_TICKS_PER_US) return 0;
+    return 1;
+}
+
 static void store_turn(void)
 {
     if (instrument.bring.state == BRING_ASKED) bring_reads(&instrument, &STORE_FLASH);
     int stores = instrument.store.state == STORE_WRITES, pairs = !stores && pairing_waits();
     if (!stores && !pairs) return;
-    if (stores) for (uint32_t since = fm1_ms; fm1_ms - since < 60u;) { fm1_wdt_feed(); view_turn(); screen_turn(); }
-    instrument_rests = 1;
-    for (uint32_t blocks = smk_sound.halves; smk_sound.halves - blocks < QUIET_BLOCKS;) fm1_wdt_feed();
-    store_may = flash_ok;
-    if (stores) store_writes(&instrument, flash_ok ? &STORE_FLASH : 0, &store_writer);
-    else if (flash_ok) {
+    if (stores) for (uint32_t since = fm1_ms; fm1_ms - since < 60u;) { view_turn(); screen_turn(); }
+    store_may = (uint8_t)(sound_rests() && flash_ok);
+    if (stores) store_writes(&instrument, store_may ? &STORE_FLASH : 0, &store_writer);
+    else if (store_may) {
         pairing_t now = pairing_now();
         raw_t from = {(uint8_t *)&now, sizeof now};
         if (places_put(&instrument.places, &STORE_FLASH, &store_writer, PLACE_PAIRING, HOLDS_PAIRING, (const uint8_t[4]){0}, raw_says, &from) == PUT_DONE) pairing.kept = now;
@@ -366,6 +372,7 @@ static void view_turn(void)
     screen_player(&live, &instrument, fm1_ms, &view);
     if (!smk_trim_ok) view.flags = "NOT CALIBRATED";
     else if (!smk_start.watchdog) view.flags = "NO WATCHDOG";
+    else if (bootguard.failed) view.flags = "START LEFT OUT";
 }
 
 volatile struct { uint32_t took, most; } shown_cost __attribute__((used));
@@ -491,7 +498,7 @@ static void fm1_main(void)
     places_t kept = instrument.places;
     instrument_start();
     instrument.places = kept;
-    if (!(fm1_in.buttons >> BACK & 1u)) start_brings(&instrument, &STORE_FLASH);
+    if (!bootguard.failed && !bootguard.plain) start_brings(&instrument, &STORE_FLASH);
     audio_silence();
     fm1_audio_init(sound_out, HALF_WORDS, isr_alnk0, 3);
     usb_start();
@@ -547,6 +554,9 @@ static __attribute__((noinline)) void boot_images(void)
     (void)boot_take(_dsp_start, _dsp_end, at);
     boot_uncall((uint8_t *)_audio_start, audio);
 }
+enum { RESET_POWER = 0x03, RESET_WATCHDOG_OR_SOFT = 0x44, RESET_SOFT = 0x20 };
+static int power_was_away(uint32_t p3, uint32_t src) { return (p3 & RESET_POWER) && !(p3 & RESET_WATCHDOG_OR_SOFT) && !(src & RESET_SOFT); }
+
 void fm1_cstart(void)
 {
     uint32_t *s, *d, p3, src, wdt;
@@ -562,7 +572,7 @@ void fm1_cstart(void)
         bootguard.failed = 0;
         bootguard.pending = 0;
     }
-    if (bootguard.pending)
+    if (bootguard.pending && !power_was_away(p3, src))
         bootguard.failed++;
     bootguard.pending = 1;
     if (bootguard.failed > 2u) {
@@ -574,6 +584,7 @@ void fm1_cstart(void)
         bootguard.failed = bootguard.pending = 0;
         fm1_enter_uboot();
     }
+    bootguard.plain = (uint32_t)door_button(SMK_BTNC[SMK_BTN_LEFT]);
     fm1_irq_init();
     {
         uint32_t here;

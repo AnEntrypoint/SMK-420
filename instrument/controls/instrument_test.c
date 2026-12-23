@@ -400,6 +400,30 @@ static void every_job_has_a_place(void)
     }
 }
 
+static void a_roll_ends(void)
+{
+    fresh();
+    in.now.sound = in.route.sound = SOUND_PAD;
+    in.now.chords = 1u << SOUND_PAD;
+    for (uint32_t n = 0; n < 16; n++) { key(LOW_KEYS + n, 10); wait(3); }
+    in.now.value[0][J_ROLL] = place_value(J_ROLL, 1);
+    wait(3000);
+    EXPECT("a roll repeats the last beat", in.again_on);
+    uint32_t held = 0;
+    in.now.value[0][J_ROLL] = 0;
+    wait(1500);
+    for (uint32_t s = 0; s < SND_KINDS; s++) for (uint32_t v = 0; v < rig.part[s].count; v++) held += rig.part[s].voices[v].gate;
+    EXPECT("every note of a roll ends", !in.again_on && !held);
+    in.now.value[0][J_ROLL] = VALUE_TOP;
+    key(LOW_KEYS, 20);
+    wait(1500);
+    press(BACK); tap(PLAY); let(BACK);
+    wait(700);
+    held = 0;
+    for (uint32_t s = 0; s < SND_KINDS; s++) for (uint32_t v = 0; v < rig.part[s].count; v++) held += rig.part[s].voices[v].gate;
+    EXPECT("< with PLAY ends a roll", !in.again_on && !held);
+}
+
 static uint32_t chance_seed = 1;
 static uint32_t chance(uint32_t below) { chance_seed = chance_seed * 1664525u + 1013904223u; return (chance_seed >> 8) % below; }
 
@@ -431,6 +455,7 @@ static void random_player(uint32_t seed, uint32_t minutes)
     for (uint32_t p = 0; p < PAD_COUNT; p++) if (pads >> p & 1u) instrument_pad(&in, p, 0);
     if (in.loops.take != NO_PAD) tap(REC);
     if (plays(&in)) tap(PLAY);
+    press(BACK); tap(PLAY); let(BACK);
     wait(1500);
     uint32_t held = 0;
     for (uint32_t s = 0; s < SND_KINDS; s++) for (uint32_t v = 0; v < rig.part[s].count; v++) held += rig.part[s].voices[v].gate;
@@ -452,6 +477,7 @@ int main(int count, char **words)
     pads_offered_and_stopped();
     pump_dial();
     every_job_has_a_place();
+    a_roll_ends();
     for (uint32_t seed = 1; seed <= 6 && bad < 20; seed++) { uint32_t was = bad; random_player(seed * 7919u, minutes); if (bad != was) printf("seed %u\n", seed); }
     printf("instrument: %u checks, %u wrong\n", checks, bad);
     return bad != 0;

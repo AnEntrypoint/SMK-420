@@ -8,12 +8,13 @@ static int stub_reads(void *self, uint32_t from, void *to, uint32_t n)
 {
     (void)self;
     if (!stub_inside(from, n)) { fprintf(stderr, "STORE: reads outside its sectors, %x\n", from); abort(); }
-    memcpy(to, stub_chip + from - PLACES_FROM, n);
+    memcpy(to, &stub_chip[from - PLACES_FROM], n);
     return 0;
 }
-static int stub_erases(void *self, uint32_t sector) { (void)self; if (!stub_inside(sector, SECTOR_BYTES) || sector % SECTOR_BYTES) abort(); memset(stub_chip + sector - PLACES_FROM, 0xFF, SECTOR_BYTES); return 0; }
+static int stub_erases(void *self, uint32_t sector) { (void)self; if (!stub_inside(sector, SECTOR_BYTES) || sector % SECTOR_BYTES) abort(); memset(&stub_chip[sector - PLACES_FROM], 0xFF, SECTOR_BYTES); return 0; }
 static int stub_writes(void *self, uint32_t to, const void *from, uint32_t n) { (void)self; if (!stub_inside(to, n)) abort(); for (uint32_t b = 0; b < n; b++) stub_chip[to - PLACES_FROM + b] &= ((const uint8_t *)from)[b]; return 0; }
-static void stub_rests(void *self) { (void)self; }
+typedef __typeof__(((flash_t *)0)->rest((void *)0)) rest_t;
+static rest_t stub_rests(void *self) { (void)self; return __builtin_choose_expr(__builtin_types_compatible_p(rest_t, int), 0, (void)0); }
 static const flash_t STUB_FLASH = {0, stub_reads, stub_erases, stub_writes, stub_rests};
 
 static void say_byte(uint32_t v) { if (stored_bytes < sizeof stored) stored[stored_bytes++] = (uint8_t)v; }

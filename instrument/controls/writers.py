@@ -41,8 +41,8 @@ def wrong(files):
             told.append(f'{file}: {inside or "outside a function"} uses {name}')
         for file, inside in sorted(allowed - uses(files, name)):
             told.append(f'{file}: {inside or "the table"} no longer uses {name}')
-    if len(re.findall(r'\bstore_may = flash_ok\b', files['smk.c'])) != 1:
-        told.append('smk.c: writing is allowed in more than one place')
+    if len(re.findall(r'\bstore_may = (?!0;)', files['smk.c'])) != 1:
+        told.append('smk.c: writing is allowed in more than one place or in none')
     if len(re.findall(r'state = STORE_WRITES\b', '\n'.join(files.values()))) != 1:
         told.append('more than one way into STORE_WRITES')
     return told

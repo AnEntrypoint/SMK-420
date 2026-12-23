@@ -22,6 +22,7 @@ int main(void)
     plays(3, 1, 3, 127, 100);
     plays(1, 2, 0, 36, 100);
     heard_lost(&h, 3, 5, off, 0);
+    EXPECT("what is held is known", heard_any(&h));
     EXPECT("the link that dropped lets its notes go, the other keeps its own", sounding() == 1);
     plays(3, 4, 3, 64, 100);
     EXPECT("what it had still in the queue is not played", sounding() == 1);
@@ -31,7 +32,7 @@ int main(void)
     heard_lost(&h, 3, 7, off, 0);
     EXPECT("a note two of them hold stays with the other", sounding() == 2);
     heard_lost(&h, 1, 8, off, 0);
-    EXPECT("and ends with it", sounding() == 0);
+    EXPECT("and ends with it", sounding() == 0 && !heard_any(&h));
     printf("heard: %u checks, %u wrong\n", checks, bad);
     return bad != 0;
 }

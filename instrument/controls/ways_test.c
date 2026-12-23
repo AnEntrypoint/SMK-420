@@ -13,7 +13,7 @@ static uint32_t checks, bad, seed = 11;
 static uint32_t chance(uint32_t most) { seed = seed * 1664525u + 1013904223u; return (seed >> 8) % most; }
 static int ready(void *self) { return ((reader_way_t *)self)->up; }
 static uint32_t room(void *self) { reader_way_t *q = self; return ROOM - (q->w - q->r); }
-static void put(void *self, uint32_t packet) { reader_way_t *q = self; EXPECT("never into a full queue", q->w - q->r < ROOM); q->packet[q->w++ % ROOM] = packet; }
+static int put(void *self, uint32_t packet) { reader_way_t *q = self; EXPECT("never into a full queue", q->w - q->r < ROOM); q->packet[q->w++ % ROOM] = packet; return 1; }
 static const way_out_t OUT[3] = {{ready, room, put, &way[0]}, {ready, room, put, &way[1]}, {ready, room, put, &way[2]}};
 
 static void reads(reader_way_t *q, uint32_t most)

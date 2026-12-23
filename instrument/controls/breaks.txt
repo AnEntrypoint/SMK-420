@@ -51,8 +51,16 @@ instrument.h|instrument_test.c|if (loop_sounds(&l->loop[p])) l->loop[p].state = 
 instrument.h|instrument_test.c|if (job == J_REPEAT_LATCH && job_place(job, i->now.value[0][job])) i->now.repeats = 1;|(void)0;
 values.h|instrument_test.c|ducks <= start ? VALUE_MIDDLE|0 ? VALUE_MIDDLE
 ways.h|ways_test.c|w->owes++;|(void)0;
-ways.h|ways_test.c|w->played = 0; way_forgets(w);|w->played = 0;
+ways.h|ways_test.c|w->played; way_forgets(w);|w->played;
+ways.h|ways_test.c|w->silence |= w->played; way|w->silence |= w->played; w->played = 0; way
 heard.h|heard_test.c|h->gone[from] = 1;|(void)0;
 heard.h|heard_test.c|if (f != from) others|if (0) others
-loops.h|loops_test.c| && !played_by_hand(l, pad, from, at - begin)|
+loops.h|loops_test.c| && !played_by_hand(l, pad, n, from, at - begin)|
+loops.h|loops_test.c|return n->by_hand && l->by_hand|return l->by_hand
+loops.h|loops_test.c|l->by_hand_to[l->take] = now + 1u;|
 instrument.h|instrument_test.c|pressed - i->tapped_once.at_ms <= TWICE_MS|0
+instrument.h|instrument_test.c|if (r.part != DRUM_PART && q == LATER_COUNT) continue;|
+instrument.h|instrument_test.c|    i->agains = 0;\n|
+store.h|store_test.c|return i->outside|return 0
+store.h|store_test.c| && !i->pads && !i->choices && !i->controls.held|
+heard.h|heard_test.c|return any != 0;|return 0;

@@ -9,7 +9,7 @@ enum { WAY_CHANNELS = 16, WAY_WORDS = 4, WAY_BEND_ROOM = 2, ALL_NOTES_OFF = 123,
 typedef struct {
     int (*ready)(void *self);
     uint32_t (*room)(void *self);
-    void (*put)(void *self, uint32_t packet);
+    int (*put)(void *self, uint32_t packet);
     void *self;
 } way_out_t;
 typedef struct { uint32_t held[WAY_CHANNELS][WAY_WORDS], owed[WAY_CHANNELS][WAY_WORDS]; uint16_t bend[WAY_CHANNELS], holds, owes, played, silence, bends; uint8_t there; } way_t;
@@ -26,7 +26,7 @@ static void way_forgets(way_t *w)
 static int way_there(way_t *w, const way_out_t *o)
 {
     if (o->ready(o->self)) { w->there = 1; return 1; }
-    if (w->there) { w->silence |= w->played; w->played = 0; way_forgets(w); }
+    if (w->there) { w->silence |= w->played; way_forgets(w); }
     w->there = 0;
     return 0;
 }

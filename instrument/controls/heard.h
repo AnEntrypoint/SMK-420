@@ -14,6 +14,13 @@ static void heard_note(heard_t *h, uint32_t from, uint32_t part, uint32_t note, 
     *word = velocity ? *word | bit : *word & ~bit;
 }
 
+static uint32_t heard_any(const heard_t *h)
+{
+    uint32_t any = 0;
+    for (uint32_t f = 0; f < HEARD_FROM; f++) for (uint32_t p = 0; p < HEARD_PARTS; p++) for (uint32_t n = 0; n < HEARD_WORDS; n++) any |= h->held[f][p][n];
+    return any != 0;
+}
+
 static void heard_lost(heard_t *h, uint32_t from, uint32_t queued_to, heard_off_t off, void *self)
 {
     from %= HEARD_FROM;

@@ -13,7 +13,7 @@ typedef struct {
     int (*read)(void *self, uint32_t from, void *to, uint32_t n);
     int (*erase)(void *self, uint32_t sector);
     int (*write)(void *self, uint32_t to, const void *from, uint32_t n);
-    void (*rest)(void *self);
+    int (*rest)(void *self);
 } flash_t;
 typedef struct { uint32_t magic, serial, check; uint16_t length; uint8_t place, holds, part, parts, layout, tells[4], spare[5]; uint32_t head_check; } sector_head_t;
 _Static_assert(sizeof(sector_head_t) == SECTOR_HEAD, "the head fills its room");

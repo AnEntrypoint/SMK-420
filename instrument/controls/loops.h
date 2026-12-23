@@ -12,7 +12,7 @@ enum {
 };
 enum { LOOP_EMPTY, LOOP_WAITING, LOOP_RECORDING, LOOP_PLAYING, LOOP_MUTED };
 
-typedef struct { uint16_t at, length, next; uint8_t note, velocity, part; } note_t;
+typedef struct { uint16_t at, length, next; uint8_t note, velocity, part, by_hand; } note_t;
 typedef struct { uint16_t head, count; uint8_t owners; } chain_t;
 typedef struct {
     uint32_t origin;
@@ -216,6 +216,7 @@ static void loops_overdub_end(loops_t *l, uint32_t now)
     l->take = NO_PAD;
 }
 
+static int32_t loop_shift(const loops_t *l, const loop_t *p, const note_t *n);
 static uint32_t loops_finish(loops_t *l, uint32_t now, uint32_t sets_tempo)
 {
     if (l->take == NO_PAD) return 0;
@@ -257,6 +258,7 @@ static uint32_t loops_finish(loops_t *l, uint32_t now, uint32_t sets_tempo)
     l->cursor[pad].ready = 0;
     l->by_hand_to[pad] = now;
     l->by_hand |= (uint16_t)(1u << pad);
+    for (uint32_t i = l->chain[chain].head; i != NO_NOTE; i = l->note[i].next) l->note[i].by_hand = (int64_t)l->note[i].at + loop_shift(l, slot, &l->note[i]) >= (int64_t)loop_position(slot, now);
     return length;
 }
 
@@ -304,7 +306,8 @@ static int loops_note(loops_t *l, uint32_t part, uint32_t note, uint32_t velocit
     uint32_t at = now - p->origin;
     if (loop_full(p)) at = loop_position(p, now) % p->content;
     else if (at >= LONGEST) return 0;
-    if (velocity) return chain_add(l, p->chain, (note_t){(uint16_t)at, OPEN, 0, (uint8_t)note, (uint8_t)velocity, (uint8_t)part}) != NO_NOTE;
+    if (velocity && loop_full(p)) { l->by_hand_to[l->take] = now + 1u; l->by_hand |= (uint16_t)(1u << l->take); }
+    if (velocity) return chain_add(l, p->chain, (note_t){(uint16_t)at, OPEN, 0, (uint8_t)note, (uint8_t)velocity, (uint8_t)part, 1}) != NO_NOTE;
     for (uint32_t i = l->chain[p->chain].head; i != NO_NOTE; i = l->note[i].next) {
         note_t *n = &l->note[i];
         if (n->length != OPEN || n->note != note || n->part != part) continue;
@@ -438,9 +441,9 @@ static cursor_t cursor_next(const loops_t *l, const loop_t *p, cursor_t c)
     return c;
 }
 
-static int played_by_hand(const loops_t *l, uint32_t pad, uint32_t from, int64_t since)
+static int played_by_hand(const loops_t *l, uint32_t pad, const note_t *n, uint32_t from, int64_t since)
 {
-    return l->by_hand >> pad & 1u && since < 0 && (int32_t)(from - loop_ticks(&l->loop[pad], (uint32_t)-since) - l->by_hand_to[pad]) < 0;
+    return n->by_hand && l->by_hand >> pad & 1u && since < 0 && (int32_t)(from - loop_ticks(&l->loop[pad], (uint32_t)-since) - l->by_hand_to[pad]) < 0;
 }
 
 static void loop_run(loops_t *l, uint32_t pad, uint32_t from, uint32_t to)
@@ -460,7 +463,11 @@ static void loop_run(loops_t *l, uint32_t pad, uint32_t from, uint32_t to)
         int64_t at = (int64_t)loop_lap(p, w.lap) + (there ? n->at : 0);
         if (at >= end + EARLIEST) break;
         int64_t heard = at + loop_shift(l, p, n);
-        if (heard >= begin && heard < end && there && !(l->take == pad && n->length == OPEN) && !played_by_hand(l, pad, from, at - begin)) loop_sound(l, pad, n, from + loop_ticks(p, (uint32_t)(heard - begin)));
+        if (heard >= begin && heard < end && there) {
+            int again = !(l->take == pad && n->length == OPEN) && !played_by_hand(l, pad, n, from, at - begin);
+            l->note[w.note].by_hand = 0;
+            if (again) loop_sound(l, pad, n, from + loop_ticks(p, (uint32_t)(heard - begin)));
+        }
         w = cursor_next(l, p, w);
     }
 }

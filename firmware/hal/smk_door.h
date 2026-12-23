@@ -18,6 +18,13 @@ static uint32_t door_rows(uint32_t column)
     return smk__rows() & DOOR_ROWS;
 }
 
+static int door_button(uint32_t code)
+{
+    uint32_t row = 1u << (code & 15u), first = door_rows(code >> 4) & row;
+    fm1_delay_us(DOOR_SETTLE_US);
+    return first && door_rows(code >> 4) & row;
+}
+
 static int door_pair_alone(void)
 {
     uint32_t wrong = 0;

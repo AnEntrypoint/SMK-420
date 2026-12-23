@@ -37,7 +37,7 @@ static int chip_write(void *self, uint32_t to, const void *from, uint32_t n)
     for (uint32_t b = 0; b < most; b++) chip[to - PLACES_FROM + b] &= ((const uint8_t *)from)[b];
     return most < n ? -1 : 0;
 }
-static void chip_rest(void *self) { (void)self; }
+static int chip_rest(void *self) { (void)self; return 0; }
 static const flash_t FLASH = {0, chip_read, chip_erase, chip_write, chip_rest};
 
 static void sent(void *self, uint32_t ports, uint32_t tick, uint8_t byte) { (void)self; (void)ports; (void)tick; (void)byte; }
@@ -215,9 +215,42 @@ static void comes_back(void)
     EXPECT("and undo brings the played loops back", loops_sum(&in.loops) == mine);
     load(4);
     EXPECT("an empty place does nothing", loops_sum(&in.loops) == mine);
+    for (uint32_t n = 0; n < BACK_COUNT; n++) load(1);
     uint32_t used = in.loops.notes_used;
     for (uint32_t n = 0; n < 60; n++) load(1);
-    EXPECT("sixty loads leave no notes behind", in.loops.notes_used <= used + 40u);
+    EXPECT("sixty loads leave no notes behind", in.loops.notes_used == used);
+}
+
+static void hands_and_guests(void)
+{
+    memset(chip, 0xFF, sizeof chip);
+    power_on();
+    wait(3000);
+    EXPECT("nothing sounds, nobody touches", !something_sounds(&in) && untouched_for(&in, 3000));
+    in.outside = 1;
+    EXPECT("a note held from outside sounds", something_sounds(&in));
+    in.outside = 0;
+    in.drum_ms = in.ms;
+    wait(DRUM_RINGS_MS / 2);
+    EXPECT("a drum from outside still rings", something_sounds(&in));
+    wait(DRUM_RINGS_MS);
+    EXPECT("and has rung out", !something_sounds(&in));
+    instrument_turn(&in, K3, 32);
+    EXPECT("a turned knob is a touch", !untouched_for(&in, 1000));
+    wait(1100);
+    EXPECT("a second later the hands are off", untouched_for(&in, 1000));
+    instrument_button(&in, PATCH, 1);
+    wait(1100);
+    EXPECT("a held button is a hand", !untouched_for(&in, 1000));
+    instrument_button(&in, PATCH, 0);
+    instrument_key(&in, LOW_KEYS, 90);
+    wait(1100);
+    EXPECT("so is a held key", !untouched_for(&in, 1000));
+    instrument_key(&in, LOW_KEYS, 0);
+    instrument_pad(&in, 3, 90);
+    wait(1100);
+    EXPECT("and a pad", !untouched_for(&in, 1000));
+    instrument_pad(&in, 3, 0);
 }
 
 static void smaller(void)
@@ -275,7 +308,7 @@ static void full(void)
     tap(OCTAVE_DOWN);
     for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) {
         loop_t p = {.content = LONGEST, .copied = LONGEST, .state = LOOP_PLAYING, .quantise = NATURAL, .note_length = LENGTH_ONE, .chain = (uint8_t)chain_new(&in.loops)};
-        for (uint32_t n = 0; n < 128; n++) (void)chain_add(&in.loops, p.chain, (note_t){(uint16_t)(n * 470u), 200, NO_NOTE, (uint8_t)(n % 60u + 30u), 100, (uint8_t)(n % 5u)});
+        for (uint32_t n = 0; n < 128; n++) (void)chain_add(&in.loops, p.chain, (note_t){(uint16_t)(n * 470u), 200, NO_NOTE, (uint8_t)(n % 60u + 30u), 100, (uint8_t)(n % 5u), 0});
         in.loops.loop[pad] = p;
     }
     in.loops.stopped = 1;
@@ -417,6 +450,7 @@ int main(void)
 {
     page();
     comes_back();
+    hands_and_guests();
     smaller();
     full();
     pairing();
