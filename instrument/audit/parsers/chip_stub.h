@@ -15,8 +15,24 @@ static uint32_t stub_ticks, midi_in_q[MQ];
 static volatile uint32_t mi_w, mi_r;
 static volatile uint8_t midi_in_overflow, midi_usb_lost, midi_ble_lost;
 static volatile uint8_t midi_in_source[MQ];
-static struct { volatile uint64_t keys; uint8_t key_vel[37]; } fm1_in;
-static struct { int32_t master_q12; } song = {2048};
+static struct { volatile uint64_t keys; volatile uint32_t buttons; uint8_t key_vel[37]; uint32_t adc_ok; uint16_t fad_raw[8], wheel[2]; } fm1_in;
+static volatile uint32_t fm1_ms;
+static int32_t smk_turned[8];
+static const int8_t SMK_PK_NONE[16] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
+static const int8_t *volatile smk_pad_key;
+static int32_t smk_pad_take(void) { return -1; }
+static struct { uint8_t asks; } question;
+#define RTQ 16u
+static uint32_t midi_rt_q[RTQ];
+static volatile uint32_t rt_w, rt_r;
+static int usb_midi_out_ready(void) { return 0; }
+static int midi_track_emit(uint32_t packet) { (void)packet; return 1; }
+static void mel_ble_sync(uint32_t packet, uint32_t pulse) { (void)packet; (void)pulse; }
+static int uart_free = 1, uart_sent;
+static uint8_t uart_last;
+#define SMO_TX_DONE() uart_free
+#define SMO_TX_PUT(b) (uart_last = (b), uart_sent = 1)
+#include "../../../firmware/src/smk_midi_out.h"
 static uint32_t fm1_ticks(void) { return stub_ticks; }
 static uint32_t fm1_icfg(void) { return 0; }
 static void fm1_irq_off(void) {}
@@ -49,6 +65,9 @@ static float stub_play(uint32_t blocks)
     int32_t out[2 * CTL];
     float most = 0;
     for (uint32_t i = 0; i < blocks; i++) {
+        static uint32_t frames;
+        fm1_ms += (frames += CTL * 1000u) / FS;
+        frames %= FS;
         instrument_block(out, CTL);
         for (uint32_t k = 0; k < 2 * CTL; k++) { float a = fabsf((float)out[k] / 8388608.0f); if (a > most) most = a; }
     }

@@ -8,11 +8,6 @@
 #include "../../controls/out.h"
 #include "../../controls/beat.h"
 #include "../../controls/play.h"
-#define SMO_TX_DONE() uart_free
-#define SMO_TX_PUT(b) (uart_last = (b), uart_sent = 1)
-static int uart_free = 1, uart_sent;
-static uint8_t uart_last;
-#include "../../../firmware/src/smk_midi_out.h"
 
 static uint32_t open_faults;
 static void say(const char *no, const char *what, int faulty, const char *seen) { printf("%s %s: %s (%s)\n", faulty ? "OPEN  " : "closed", no, what, seen); open_faults += faulty != 0; }
@@ -31,12 +26,19 @@ static uint32_t record(uint32_t now, uint32_t ticks, uint32_t pad)
 
 static void clear_while_overdubbing(void)
 {
+    char text[120];
     loops_start(&l, hear, 0);
-    uint32_t now = record(1000, 3840, 0);
+    uint32_t now = record(record(1000, 3840, 0), 3840, 1);
     loops_overdub(&l, 0);
-    loops_clear(&l, now + 100);
-    loops_undo(&l, NO_PAD, now + 200);
-    say("L-CLEAR", "CLEAR ALL during an overdub, then one undo, brings the loop back", l.loop[0].state == LOOP_EMPTY, l.loop[0].state == LOOP_EMPTY ? "the pad stays empty" : "it is back");
+    loops_note(&l, 0, 64, 100, now + 100);
+    loops_note(&l, 0, 64, 0, now + 200);
+    loops_clear(&l, now + 300);
+    loops_undo(&l, NO_PAD, now + 400);
+    int first = l.loop[0].state != LOOP_EMPTY, second = l.loop[1].state != LOOP_EMPTY;
+    loops_undo(&l, NO_PAD, now + 500);
+    uint32_t notes = l.loop[0].state != LOOP_EMPTY ? l.chain[l.loop[0].chain].count : 0u;
+    snprintf(text, sizeof text, "after one undo pad 1 %s, pad 2 %s; after two pad 1 has %u of 2 notes", first ? "is back" : "stays empty", second ? "is back" : "stays empty", notes);
+    say("L-CLEAR", "CLEAR ALL during an overdub, then one undo, brings both loops back", !first || !second, text);
 }
 
 static void days(int speed)
@@ -84,7 +86,7 @@ static void clock_for_days(void)
 }
 
 static uint32_t strikes;
-static void strike(void *self, uint32_t tick, uint32_t note, uint32_t velocity) { (void)self; (void)tick; (void)note; strikes += velocity != 0; }
+static void arp_heard(void *self, uint32_t tick, uint32_t note, uint32_t velocity) { (void)self; (void)tick; (void)note; strikes += velocity != 0; }
 static void swing(void)
 {
     char text[200] = "";
@@ -95,7 +97,7 @@ static void swing(void)
         a.on = 1; a.swing = (uint8_t)much;
         arp_press(&a, 60, 100);
         strikes = 0;
-        for (uint32_t t = 0; t < 38400u; t += 2) arp_run(&a, 0, t, t + 2, strike, 0);
+        for (uint32_t t = 0; t < 38400u; t += 2) arp_run(&a, 0, t, t + 2, arp_heard, 0);
         uint32_t want = 38400u / ARP_TICKS[rate];
         if (strikes + 1u < want && !bad++) snprintf(text, sizeof text, "from swing %u at %u ticks: %u of %u notes", much, ARP_TICKS[rate], strikes, want);
     }
