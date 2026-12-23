@@ -12,7 +12,7 @@ enum { LONGEST = 44100 * 12 };
 static float heard_left[LONGEST], heard_right[LONGEST];
 static unsigned long checks, failures;
 
-#define CHECK(true_when, ...) do { checks++; if (!(true_when)) { failures++; printf("FAIL %s:%d ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
+#define CHECK(true_when, ...) do { checks++; if (!(true_when) && ++failures <= 30) { printf("FAIL %s:%d ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
 
 static int finish(const char *name)
 {

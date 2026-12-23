@@ -40,7 +40,7 @@ static inline float snd_sine(uint32_t phase)
 
 static inline float snd_tan(float turns)
 {
-    uint32_t phase = (uint32_t)(turns * 4294967296.0f);
+    uint32_t phase = (uint32_t)(turns * 2147483648.0f);
     return snd_sine(phase) / snd_sine(phase + 0x40000000u);
 }
 

@@ -30,7 +30,8 @@ typedef struct {
     uint32_t phase[SND_OSCILLATORS], sub, wobble, age;
     float stage[4], lag, side[2];
     float loud, open, loud_heard, note, target, velocity, drift;
-    float pole, lag_pole, input, loop;
+    float pole, lag_pole, input, loop, trim;
+    snd_tone_t tone;
     float last[2], rest[2];
     uint8_t key, gate, part_of_loud, part_of_open, fresh;
 } snd_voice_t;
@@ -197,36 +198,36 @@ static inline float snd_corner(uint32_t phase, uint32_t step, float over)
     return 0.0f;
 }
 
-static void snd_saw(float *mix, uint32_t n, uint32_t phase, uint32_t step, float gain)
+static void snd_saw(float *mix, uint32_t n, uint32_t phase, uint32_t step, float gain, float climb)
 {
-    float scale = gain * (1.0f / 2147483648.0f), over = 1.0f / (float)step;
-    for (uint32_t i = 0; i < n; i++, phase += step)
-        mix[i] += (float)(int32_t)(phase ^ 0x80000000u) * scale - gain * snd_corner(phase, step, over);
+    float over = 1.0f / (float)step;
+    for (uint32_t i = 0; i < n; i++, phase += step, gain += climb)
+        mix[i] += gain * ((float)(int32_t)(phase ^ 0x80000000u) * (1.0f / 2147483648.0f) - snd_corner(phase, step, over));
 }
 
-static void snd_saw_synced(float *mix, uint32_t n, uint32_t phase, uint32_t step, float ratio, float gain)
+static void snd_saw_synced(float *mix, uint32_t n, uint32_t phase, uint32_t step, float ratio, float gain, float climb)
 {
     uint32_t ratio16 = (uint32_t)(ratio * 65536.0f), part = ratio16 & 0xFFFFu;
     float drop = part ? (float)part * (1.0f / 65536.0f) : 1.0f, whole = (float)(ratio16 >> 16), over = 1.0f / (float)step;
     float mean = part ? (whole + drop * drop) / (whole + drop) - 1.0f : 0.0f;
     uint32_t fast = snd_step((float)step * (1.0f / 4294967296.0f) * ratio);
     float fast_over = 1.0f / (float)fast;
-    for (uint32_t i = 0; i < n; i++, phase += step) {
+    for (uint32_t i = 0; i < n; i++, phase += step, gain += climb) {
         uint32_t slave = (uint32_t)((uint64_t)phase * ratio16 >> 16);
         float edge = phase < step || phase > 0u - step ? drop * snd_corner(phase, step, over) : snd_corner(slave, fast, fast_over);
         mix[i] += gain * ((float)(int32_t)(slave ^ 0x80000000u) * (1.0f / 2147483648.0f) - mean - edge);
     }
 }
 
-static void snd_sines(float *mix, uint32_t n, uint32_t phase, uint32_t step, float ratio, float index, float gain)
+static void snd_sines(float *mix, uint32_t n, uint32_t phase, uint32_t step, float ratio, float index, float gain, float climb)
 {
     if (index < 1e-4f) {
-        for (uint32_t i = 0; i < n; i++, phase += step) mix[i] += gain * snd_sine(phase);
+        for (uint32_t i = 0; i < n; i++, phase += step, gain += climb) mix[i] += gain * snd_sine(phase);
         return;
     }
     uint32_t ratio8 = (uint32_t)(ratio * 256.0f);
     float turn = index * 683565275.0f;
-    for (uint32_t i = 0; i < n; i++, phase += step) {
+    for (uint32_t i = 0; i < n; i++, phase += step, gain += climb) {
         float other = snd_sine((uint32_t)((uint64_t)phase * ratio8 >> 8));
         mix[i] += gain * snd_sine(phase + (uint32_t)(int32_t)(turn * other));
     }
@@ -269,7 +270,11 @@ static void snd_voice_block(snd_part_t *p, snd_voice_t *v, const snd_tone_t *ton
     uint32_t width = patch->width < 1u ? 1u : patch->width > SND_OSCILLATORS ? SND_OSCILLATORS : patch->width;
     static const float share[SND_OSCILLATORS] = {1.0f, 0.62f, 0.5f, 0.44f, 0.4f, 0.37f, 0.35f};
     static const float apart[SND_OSCILLATORS] = {-0.08f, 0.5f, -0.5f, 0.31f, -0.33f, 0.17f, -0.19f};
-    uint32_t offset = (uint32_t)(duty * 4294967295.0f), moved = 0;
+    uint32_t offset = (uint32_t)(duty * 4294967040.0f), moved = 0;
+    float over = 1.0f / (float)n;
+    snd_tone_t was = v->fresh ? *tone : v->tone;
+    if (v->fresh) was.duty = duty;
+    uint32_t offset_was = (uint32_t)(was.duty * 4294967040.0f), offset_step = (uint32_t)((int32_t)(offset - offset_was) / (int32_t)n);
     for (uint32_t o = 0; o < width; o++) {
         float own = note + (width > 1u ? apart[o] * patch->detune * 0.01f : 0.0f), gain = share[width - 1u];
         float spread_gain = o & 1u ? gain : -gain;
@@ -281,21 +286,29 @@ static void snd_voice_block(snd_part_t *p, snd_voice_t *v, const snd_tone_t *ton
         uint32_t step = snd_step(turns);
         ratio = snd_clamp(ratio, 1.0f, 0.4f / turns < 1.0f ? 1.0f : 0.4f / turns);
         float raw[SND_BLOCK] = {0};
-        float saw = tone->saw + tone->pulse, sine = tone->sine + (patch->sync ? 0.0f : tone->bite * 0.6f);
-        if (saw > 1e-4f) {
-            if (ratio > 1.0001f) snd_saw_synced(raw, n, v->phase[o], step, ratio, saw);
-            else snd_saw(raw, n, v->phase[o], step, saw);
+        float fm = patch->sync ? 0.0f : 0.6f, saw_was = was.saw + was.pulse, saw_climb = (tone->saw + tone->pulse - saw_was) * over;
+        float sine_was = was.sine + fm * was.bite, sine_climb = (tone->sine + fm * tone->bite - sine_was) * over;
+        if (saw_was > 1e-4f || saw_climb > 0.0f) {
+            if (ratio > 1.0001f) snd_saw_synced(raw, n, v->phase[o], step, ratio, saw_was, saw_climb);
+            else snd_saw(raw, n, v->phase[o], step, saw_was, saw_climb);
         }
-        if (tone->pulse > 1e-4f) snd_saw(raw, n, v->phase[o] + offset, step, -tone->pulse);
-        if (sine > 1e-4f) snd_sines(raw, n, v->phase[o] + 0x80000000u, step, patch->ratio, patch->sync ? 0.0f : tone->bite * (0.4f + 0.6f * v->open) * 5.0f, sine);
+        if (was.pulse > 1e-4f || tone->pulse > 1e-4f)
+            snd_saw(raw, n, v->phase[o] + offset_was, step + offset_step, -was.pulse, (was.pulse - tone->pulse) * over);
+        if (sine_was > 1e-4f || sine_climb > 0.0f)
+            snd_sines(raw, n, v->phase[o] + 0x80000000u, step, patch->ratio, patch->sync ? 0.0f : tone->bite * (0.4f + 0.6f * v->open) * 5.0f, sine_was, sine_climb);
         for (uint32_t i = 0; i < n; i++) mix[i] += raw[i] * gain;
         if (o && patch->spread > 0.0f) { moved = 1; for (uint32_t i = 0; i < n; i++) sides[i] += raw[i] * spread_gain; }
         v->phase[o] += step * n;
     }
-    if (tone->noise > 1e-4f) for (uint32_t i = 0; i < n; i++) mix[i] += tone->noise * snd_noise(&p->seed);
+    if (was.noise > 1e-4f || tone->noise > 1e-4f) {
+        float gain = was.noise, climb = (tone->noise - was.noise) * over;
+        for (uint32_t i = 0; i < n; i++, gain += climb) mix[i] += gain * snd_noise(&p->seed);
+    }
     uint32_t sub_step = snd_step(snd_note_turns(note - (patch->sub_down ? 12.0f : 0.0f)));
-    if (tone->sub > 1e-4f) snd_sines(deep, n, v->sub, sub_step, 1.0f, 0.0f, tone->sub);
+    if (was.sub > 1e-4f || tone->sub > 1e-4f) snd_sines(deep, n, v->sub, sub_step, 1.0f, 0.0f, was.sub, (tone->sub - was.sub) * over);
     v->sub += sub_step * n;
+    v->tone = *tone;
+    v->tone.duty = duty;
 
     float filter = heard[SND_FILTER] < 0.0f ? -heard[SND_FILTER] : 0.0f;
     float at = patch->cutoff + tone->open + (v->note + heard[SND_PITCH] - 48.0f) * patch->track;
@@ -308,16 +321,15 @@ static void snd_voice_block(snd_part_t *p, snd_voice_t *v, const snd_tone_t *ton
     float p2 = pole * pole, solved = 1.0f / (1.0f + loop * lag_pole * p2 * p2);
     float kept = 1.0f + 0.55f * loop, quarter = 0.25f * patch->push * kept, trim = 4.0f / (patch->push * (1.0f + 0.18f * loop));
     float input = solved * quarter, back = loop * solved;
-    if (v->fresh) { v->pole = pole; v->lag_pole = lag_pole; v->input = input; v->loop = back; v->fresh = 0; }
-    float over = 1.0f / (float)n;
+    if (v->fresh) { v->pole = pole; v->lag_pole = lag_pole; v->input = input; v->loop = back; v->trim = trim; v->fresh = 0; }
     float d_pole = (pole - v->pole) * over, d_lag = (lag_pole - v->lag_pole) * over, d_input = (input - v->input) * over;
-    float d_back = (back - v->loop) * over, d_loud = (loud - loud_was) * over;
+    float d_back = (back - v->loop) * over, d_loud = (loud - loud_was) * over, d_trim = (trim - v->trim) * over;
     float s0 = v->stage[0], s1 = v->stage[1], s2 = v->stage[2], s3 = v->stage[3], lag = v->lag;
-    float a = v->pole, b = v->lag_pole, in = v->input, fb = v->loop, amp = loud_was;
+    float a = v->pole, b = v->lag_pole, in = v->input, fb = v->loop, amp = loud_was, lift = v->trim;
     float m0 = v->side[0], m1 = v->side[1], rest0 = v->rest[0], rest1 = v->rest[1], out0 = 0.0f, out1 = 0.0f;
     const float bias = 0.0457764f, bias_out = 0.0457582f;
     for (uint32_t i = 0; i < n; i++) {
-        a += d_pole; b += d_lag; in += d_input; fb += d_back; amp += d_loud;
+        a += d_pole; b += d_lag; in += d_input; fb += d_back; amp += d_loud; lift += d_trim;
         float ahead = (1.0f - a) * (s3 + a * (s2 + a * (s1 + a * s0)));
         float u = mix[i] * in - fb * (lag + b * (ahead - lag));
         float v1 = a * (snd_sat(u + bias) - bias_out - s0), y1 = v1 + s0;
@@ -330,7 +342,7 @@ static void snd_voice_block(snd_part_t *p, snd_voice_t *v, const snd_tone_t *ton
         s3 = y4 + v4;
         float w = b * (y4 - lag);
         lag += w + w;
-        float middle = (y4 * trim + deep[i]) * amp, side = 0.0f;
+        float middle = (y4 * lift + deep[i]) * amp, side = 0.0f;
         if (moved) {
             m0 += a * (sides[i] - m0);
             m1 += a * (m0 - m1);
@@ -345,7 +357,7 @@ static void snd_voice_block(snd_part_t *p, snd_voice_t *v, const snd_tone_t *ton
     }
     v->stage[0] = snd_quiet(s0); v->stage[1] = snd_quiet(s1); v->stage[2] = snd_quiet(s2); v->stage[3] = snd_quiet(s3);
     v->lag = snd_quiet(lag); v->side[0] = snd_quiet(m0); v->side[1] = snd_quiet(m1);
-    v->pole = pole; v->lag_pole = lag_pole; v->input = input; v->loop = back;
+    v->pole = pole; v->lag_pole = lag_pole; v->input = input; v->loop = back; v->trim = trim;
     v->last[0] = out0; v->last[1] = out1;
     v->rest[0] = snd_quiet(rest0); v->rest[1] = snd_quiet(rest1);
 }

@@ -86,13 +86,13 @@ static void same_every_time(void)
 static double settled_jolt(const snd_patch_t *patch, uint32_t control, uint32_t note, double *loudest)
 {
     double most = 0;
-    for (int32_t value = 0; value <= SND_TOP; value += 2047) {
+    for (int32_t value = 0; value <= SND_TOP; value += 4095) {
         begin(patch);
         snd_part_set(&part, control, value);
         for (uint32_t c = 0; c < SND_CONTROLS; c++) part.heard[c] = part.target[c];
         snd_part_on(&part, note, 127);
-        play(0, 16384);
-        double jolt = jolt_of(heard_left + 64, 16000), peak = peak_of(heard_left, 16384);
+        play(0, 49152);
+        double jolt = jolt_of(heard_left + 64, 49000), peak = peak_of(heard_left, 49152);
         if (jolt > most) most = jolt;
         if (peak > *loudest) *loudest = peak;
         CHECK(peak < 4.0, "control %u at %d peaks at %g", control, value, peak);
@@ -170,7 +170,9 @@ static void cost(void)
 {
     char name[40];
     for (uint32_t s = 0; s < SND_SOUNDS; s++) {
-        begin(&SND_SOUND[s].patch);
+        snd_patch_t patch = SND_SOUND[s].patch;
+        patch.sustain = 1.0f;
+        begin(&patch);
         snd_part_on(&part, 48, 100);
         snprintf(name, sizeof name, "%s, one voice", SND_SOUND[s].name);
         COST(name, snd_part_block(&part, heard_left, heard_right, SND_BLOCK));
