@@ -33,7 +33,7 @@ static void demo(const demo_t *d, const char *folder)
     begin();
     snd_rig_tempo(&rig, d->beat);
     for (uint32_t k = 0; k < SND_KINDS; k++) snd_rig_sound(&rig, k, d->style);
-    snd_rig_kit(&rig, d->style == SND_PSYDUB ? SND_DUB : d->style);
+    snd_rig_kit(&rig, d->style);
     snd_rig_shared(&rig, SND_SHARED_DUCK, d->duck);
     snd_rig_shared(&rig, SND_SHARED_RUMBLE, d->rumble);
     snd_rig_set(&rig, SND_STAB, SND_TRACK_DELAY, 9500);

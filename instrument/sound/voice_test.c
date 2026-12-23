@@ -102,8 +102,7 @@ static double settled_jolt(const snd_patch_t *patch, uint32_t control, uint32_t 
 
 static void travel(void)
 {
-    for (uint32_t s = 0; s < SND_SOUNDS; s++) for (uint32_t control = 0; control < SND_ATTACK; control++) {
-        if (control == SND_WIDTH || control == SND_INTERVAL || control == SND_GLIDE) continue;
+    for (uint32_t s = 0; s < SND_SOUNDS; s++) for (uint32_t control = 0; control < SND_CONTROLS; control++) {
         snd_patch_t patch = SND_SOUND[s].patch;
         patch.sustain = 1.0f;
         double loudest = 0, settled = settled_jolt(&patch, control, 45, &loudest);
@@ -166,6 +165,170 @@ static void resonance_holds(void)
     }
 }
 
+static snd_patch_t pure(void)
+{
+    return (snd_patch_t){.tone = {.duty = 0.5f, .sub = 1.0f}, .kind = SND_LEAD, .width = 1, .restart = 1, .cutoff = 128.0f, .attack = 0.001f, .decay = 0.2f,
+                         .sustain = 1.0f, .release = 0.02f, .open_attack = 0.001f, .open_decay = 0.2f, .speed = 0.3f, .ratio = 1.0f, .push = 1.0f, .level = 0.5f};
+}
+
+static double strength_at(double note, uint32_t from, uint32_t n)
+{
+    double turn = 2.0 * M_PI * 440.0 * pow(2.0, (note - 69.0) / 12.0) / 44100.0, real = 0, imaginary = 0;
+    for (uint32_t i = 0; i < n; i++) {
+        double fade = 0.5 - 0.5 * cos(2.0 * M_PI * i / n);
+        real += fade * (double)heard_left[from + i] * cos(turn * i);
+        imaginary += fade * (double)heard_left[from + i] * sin(turn * i);
+    }
+    return 4.0 * sqrt(real * real + imaginary * imaginary) / n;
+}
+
+static void interval(void)
+{
+    double before = -25;
+    for (uint32_t step = 0; step <= 64; step++) {
+        snd_patch_t patch = pure();
+        patch.tone = (snd_tone_t){.sine = 0.5f, .duty = 0.5f};
+        patch.width = 2;
+        begin(&patch);
+        snd_part_set(&part, SND_INTERVAL, (int32_t)(step * SND_TOP / 64u));
+        double apart = (double)part.target[SND_INTERVAL];
+        CHECK(apart >= before && apart == floor(apart), "interval %u goes from %g to %g", step, before, apart);
+        before = apart;
+        play(0, 4096);
+        snd_part_on(&part, 69, 127);
+        play(0, 40960);
+        double first = strength_at(69.0, 4096, 32768), second = strength_at(69.0 + apart, 4096, 32768);
+        CHECK(first > 0.05 && second > 0.5 * first, "interval %g is not heard: %.4f against %.4f", apart, second, first);
+        if (step == 0) CHECK(apart == -24.0, "the interval starts at %g", apart);
+        if (step == 32) CHECK(apart == 0.0, "the interval in the middle is %g", apart);
+    }
+    CHECK(before == 24.0, "the interval ends at %g", before);
+}
+
+static double turns_per_second(uint32_t from, uint32_t n)
+{
+    double first = -1, last = 0;
+    uint32_t count = 0;
+    for (uint32_t i = from + 1; i < from + n; i++) if (heard_left[i - 1] < 0.0f && heard_left[i] >= 0.0f) {
+        last = i - (double)heard_left[i] / (double)(heard_left[i] - heard_left[i - 1]);
+        if (first < 0) first = last; else count++;
+    }
+    return count ? count * 44100.0 / (last - first) : 0.0;
+}
+
+static void glide(void)
+{
+    for (int32_t value = 0; value <= SND_TOP; value += 1638) {
+        snd_patch_t patch = pure();
+        patch.restart = 0;
+        begin(&patch);
+        snd_part_set(&part, SND_GLIDE, value);
+        uint32_t gates = 0;
+        snd_part_on(&part, 69, 127);
+        play(0, 8192);
+        snd_part_on(&part, 81, 127);
+        for (uint32_t i = 0; i < 8; i++) gates += voices[i].gate;
+        CHECK(gates == (value > SND_MIDDLE ? 1u : 2u), "glide at %d holds %u voices", value, gates);
+        if (value <= SND_MIDDLE) continue;
+        double seconds = (double)part.patch.glide, there = 880.0 * pow(2.0, -0.5 / 12.0);
+        play(0, 49152);
+        uint32_t at = 0;
+        while (at < 48000 && turns_per_second(at, 256) < there) at += 32;
+        double took = (at + 128) / 44100.0;
+        printf("glide at %5d: %.3f s set, %.3f s heard\n", value, seconds, took);
+        CHECK(fabs(took - 0.92 * seconds) < 0.12 * seconds + 0.012, "a glide of %.3f s takes %.3f s", seconds, took);
+        CHECK(fabs(turns_per_second(44100, 4096) - 880.0) < 2.0, "the glide ends at %.1f Hz", turns_per_second(44100, 4096));
+        snd_part_off(&part, 81);
+        play(0, 49152);
+        CHECK(fabs(turns_per_second(44100, 4096) - 440.0) < 1.0, "letting go returns to %.1f Hz", turns_per_second(44100, 4096));
+        snd_part_off(&part, 69);
+        play(0, 8192);
+        CHECK(peak_of(heard_left + 6144, 2048) < 1e-3, "the last key of a glide does not end the note");
+    }
+}
+
+static void width(void)
+{
+    static float middle[88192], side[88192];
+    for (uint32_t kind = SND_LEAD; kind < SND_KINDS; kind++) {
+        double before = -1, low = 1e9, high = -1e9;
+        for (int32_t value = 0; value <= SND_TOP; value += 2340) {
+            snd_patch_t patch = snd_sound(kind, SND_TECHNO)->patch;
+            patch.sustain = 1.0f;
+            patch.detune = 20.0f;
+            patch.interval = 0.0f;
+            begin(&patch);
+            snd_part_set(&part, SND_WIDTH, value);
+            patch = part.patch;
+            begin(&patch);
+            snd_part_on(&part, 57, 110);
+            play(0, 88192);
+            for (uint32_t i = 0; i < 88192; i++) { middle[i] = 0.5f * (heard_left[i] + heard_right[i]); side[i] = 0.5f * (heard_left[i] - heard_right[i]); }
+            double apart = rms_of(side, 88192) / rms_of(middle, 88192), loud = momentary(heard_left, heard_right, 88192);
+            if (value == 0) CHECK(rms_of(side, 88192) == 0.0, "kind %u is not mono at zero width", kind);
+            CHECK(apart > before - 0.02, "kind %u: width %d narrows from %.3f to %.3f", kind, value, before, apart);
+            before = apart;
+            low = fmin(low, loud);
+            high = fmax(high, loud);
+        }
+        printf("width, kind %u: side %.2f of the middle at the top, loudness moves %.2f dB\n", kind, before, high - low);
+        CHECK(before > 0.35 && before < 1.0, "kind %u is %.2f wide at the top", kind, before);
+        CHECK(high - low < 4.0, "width moves kind %u by %.2f dB", kind, high - low);
+    }
+}
+
+static double height_at(double seconds) { return peak_of(heard_left + (uint32_t)(seconds * 44100.0), 64); }
+
+static void envelope(void)
+{
+    static const int32_t at[6] = {0, 3000, 7000, 9000, 10500, 14000};
+    for (uint32_t i = 0; i < 6; i++) {
+        snd_patch_t patch = pure();
+        begin(&patch);
+        snd_part_set(&part, SND_ATTACK, at[i]);
+        double seconds = (double)part.patch.attack;
+        snd_part_on(&part, 81, 127);
+        play(0, 176384);
+        uint32_t frame = 0;
+        while (frame < 176000 && peak_of(heard_left + frame, 64) < 0.475) frame += 16;
+        double took = (frame + 32) / 44100.0;
+        printf("attack at %5d: %.4f s set, %.4f s heard\n", at[i], seconds, took);
+        CHECK(fabs(took - 0.887 * seconds) < 0.05 * seconds + 0.002, "an attack of %.4f s takes %.4f s", seconds, took);
+
+        patch = pure();
+        begin(&patch);
+        snd_part_set(&part, SND_DECAY, at[i]);
+        snd_part_set(&part, SND_SUSTAIN, SND_TOP / 4);
+        seconds = (double)part.patch.decay;
+        snd_part_on(&part, 81, 127);
+        play(0, 352800 / SND_BLOCK * SND_BLOCK);
+        double half = height_at(0.001 + 0.1 * seconds) / 0.5, rest = height_at(0.01 + 1.2 * seconds) / 0.5;
+        if (seconds > 0.02) CHECK(fabs(half - 0.625) < 0.04, "a decay of %.4f s is at %.3f after a tenth", seconds, half);
+        CHECK(fabs(rest - 0.25) < 0.01, "a decay of %.4f s rests at %.3f", seconds, rest);
+
+        patch = pure();
+        begin(&patch);
+        snd_part_set(&part, SND_RELEASE, at[i]);
+        seconds = (double)part.patch.release;
+        snd_part_on(&part, 81, 127);
+        play(0, 8192);
+        snd_part_off(&part, 81);
+        play(0, 352800 / SND_BLOCK * SND_BLOCK);
+        double tenth = height_at(0.1 * seconds) / 0.5, end = height_at(seconds + 0.002) / 0.5;
+        if (seconds > 0.02) CHECK(fabs(tenth - 0.5) < 0.04, "a release of %.4f s is at %.3f after a tenth", seconds, tenth);
+        CHECK(end < 0.002, "a release of %.4f s ends at %.4f", seconds, end);
+    }
+    for (int32_t value = 0; value <= SND_TOP; value += 1638) {
+        snd_patch_t patch = pure();
+        begin(&patch);
+        snd_part_set(&part, SND_SUSTAIN, value);
+        snd_part_on(&part, 81, 127);
+        play(0, 44096);
+        double rest = height_at(0.9) / 0.5;
+        CHECK(fabs(rest - (double)value / SND_TOP) < 0.01, "sustain at %d rests at %.3f", value, rest);
+    }
+}
+
 static void cost(void)
 {
     char name[64];
@@ -188,6 +351,10 @@ int main(int count, char **given)
     same_every_time();
     resonance_holds();
     travel();
+    interval();
+    glide();
+    width();
+    envelope();
     extremes();
     return finish("voice");
 }

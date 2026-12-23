@@ -10,7 +10,7 @@ enum snd_drum_name {
 };
 enum snd_drum_control { SND_DRUM_TUNE, SND_DRUM_DECAY, SND_DRUM_RING, SND_DRUM_SHAPE, SND_DRUM_COLOUR, SND_DRUM_DRIVE, SND_DRUM_LEVEL,
                         SND_DRUM_REVERB, SND_DRUM_DELAY, SND_DRUM_CONTROLS };
-enum { SND_KITS = 5, SND_DRUM_RAMPS = 10 };
+enum { SND_KITS = 6, SND_DRUM_RAMPS = 10 };
 
 typedef struct {
     float note, drop, drop_time, snap, hold, decay, tone, push, click, ring, ratio;

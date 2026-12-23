@@ -3,7 +3,7 @@
 #pragma once
 #include "drums.h"
 
-static const char SND_KIT_NAME[SND_KITS][12] = {"TECHNO", "PSYTRANCE", "DUB", "BROKEN", "PERCUSSIVE"};
+static const char SND_KIT_NAME[SND_KITS][12] = {"TECHNO", "PSYTRANCE", "DUB", "BROKEN", "PERCUSSIVE", "PSYDUB"};
 static const snd_drum_t SND_KIT[SND_KITS][SND_DRUMS] = {
     {
         [SND_KICK] = {.note = 31.0f, .drop = 3.2f, .drop_time = 0.16f, .snap = 9.0f, .hold = 0.6f, .decay = 0.55f, .tone = 1.0f, .push = 1.4f, .click = 0.15f, .ratio = 1.0f, .air = 80.0f, .air_width = 1.0f, .air_decay = 0.01f, .level = 0.485f},
@@ -74,5 +74,19 @@ static const snd_drum_t SND_KIT[SND_KITS][SND_DRUMS] = {
         [SND_TOM] = {.note = 41.0f, .drop = 0.3f, .drop_time = 0.12f, .snap = 1.0f, .hold = 0.1f, .decay = 0.55f, .tone = 1.0f, .push = 1.2f, .ring = 0.1f, .ratio = 1.59f, .noise = 0.08f, .air = 80.0f, .air_width = 1.2f, .air_decay = 0.08f, .side = 0.2f, .level = 0.332f},
         [SND_OPEN_HAT] = {.note = 62.0f, .drop_time = 0.05f, .decay = 0.01f, .push = 1.0f, .ratio = 1.0f, .metal = 0.8f, .noise = 1.0f, .air = 121.0f, .air_width = 1.1f, .air_high = 0.9f, .air_decay = 0.42f, .side = 0.1f, .level = 0.311f},
         [SND_RIDE] = {.note = 67.0f, .drop_time = 0.05f, .decay = 0.01f, .push = 1.0f, .ratio = 1.0f, .metal = 0.95f, .noise = 1.0f, .air = 117.0f, .air_width = 0.8f, .air_high = 0.75f, .air_decay = 1.1f, .side = -0.15f, .level = 0.151f},
+    },
+    {
+        [SND_KICK] = {.note = 30.0f, .drop = 4.2f, .drop_time = 0.1f, .snap = 9.0f, .hold = 0.55f, .decay = 0.5f, .tone = 1.0f, .push = 1.5f, .click = 0.14f, .ratio = 1.0f, .air = 80.0f, .air_width = 1.0f, .air_decay = 0.01f, .level = 0.53f},
+        [SND_RIM] = {.note = 79.0f, .drop = 0.6f, .drop_time = 0.02f, .snap = 1.5f, .decay = 0.07f, .tone = 0.7f, .push = 1.4f, .click = 0.25f, .ring = 0.9f, .ratio = 1.41f, .noise = 0.2f, .air = 96.0f, .air_width = 0.8f, .air_decay = 0.03f, .side = 0.2f, .level = 0.6f},
+        [SND_SNARE] = {.note = 54.0f, .drop = 0.8f, .drop_time = 0.06f, .snap = 1.5f, .decay = 0.2f, .tone = 0.55f, .push = 1.4f, .click = 0.2f, .ring = 0.25f, .ratio = 1.5f, .noise = 0.8f, .air = 84.0f, .air_width = 1.2f, .air_high = 0.35f, .air_decay = 0.24f, .level = 0.8f},
+        [SND_CLAP] = {.note = 40.0f, .drop_time = 0.05f, .decay = 0.01f, .push = 1.2f, .ratio = 1.0f, .noise = 1.6f, .air = 79.0f, .air_width = 0.6f, .air_high = 0.1f, .air_decay = 0.32f, .bursts = 3.0f, .side = -0.05f, .level = 1.13f},
+        [SND_KICK_SHORT] = {.note = 34.0f, .drop = 5.0f, .drop_time = 0.06f, .snap = 10.0f, .hold = 0.25f, .decay = 0.2f, .tone = 1.0f, .push = 1.8f, .click = 0.2f, .ratio = 1.0f, .air = 80.0f, .air_width = 1.0f, .air_decay = 0.01f, .level = 0.65f},
+        [SND_LOW_PERC] = {.note = 45.0f, .drop = 1.6f, .drop_time = 0.14f, .snap = 1.5f, .decay = 0.34f, .tone = 1.0f, .push = 1.2f, .click = 0.08f, .ring = 0.5f, .ratio = 1.5f, .air = 80.0f, .air_width = 1.0f, .air_decay = 0.01f, .side = -0.3f, .level = 0.34f},
+        [SND_CLOSED_HAT] = {.note = 64.0f, .drop_time = 0.05f, .decay = 0.01f, .push = 1.0f, .ratio = 1.0f, .metal = 0.6f, .noise = 1.0f, .air = 121.0f, .air_width = 1.0f, .air_high = 0.8f, .air_decay = 0.05f, .side = 0.12f, .level = 0.63f},
+        [SND_HIGH_PERC] = {.note = 70.0f, .drop = 2.2f, .drop_time = 0.07f, .snap = 1.0f, .decay = 0.22f, .tone = 1.0f, .push = 1.1f, .click = 0.05f, .ring = 1.3f, .ratio = 2.0f, .air = 80.0f, .air_width = 1.0f, .air_decay = 0.01f, .side = 0.4f, .level = 0.26f},
+        [SND_SHAKER] = {.note = 40.0f, .drop_time = 0.05f, .decay = 0.01f, .push = 1.0f, .ratio = 1.0f, .noise = 1.0f, .air = 115.0f, .air_width = 0.8f, .air_high = 0.35f, .air_decay = 0.11f, .side = -0.35f, .level = 0.5f},
+        [SND_TOM] = {.note = 41.0f, .drop = 2.6f, .drop_time = 0.26f, .snap = 1.0f, .hold = 0.1f, .decay = 0.5f, .tone = 1.0f, .push = 1.3f, .ring = 0.4f, .ratio = 1.5f, .noise = 0.05f, .air = 80.0f, .air_width = 1.2f, .air_decay = 0.08f, .side = 0.25f, .level = 0.33f},
+        [SND_OPEN_HAT] = {.note = 64.0f, .drop_time = 0.05f, .decay = 0.01f, .push = 1.0f, .ratio = 1.0f, .metal = 0.6f, .noise = 1.0f, .air = 118.0f, .air_width = 1.0f, .air_high = 0.75f, .air_decay = 0.34f, .side = 0.12f, .level = 0.34f},
+        [SND_RIDE] = {.note = 69.0f, .drop_time = 0.05f, .decay = 0.01f, .push = 1.0f, .ratio = 1.0f, .metal = 0.9f, .noise = 1.0f, .air = 115.0f, .air_width = 0.8f, .air_high = 0.7f, .air_decay = 0.9f, .side = -0.2f, .level = 0.16f},
     },
 };

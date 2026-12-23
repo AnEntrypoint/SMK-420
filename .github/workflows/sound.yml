@@ -38,6 +38,20 @@ jobs:
           name: waves
           retention-days: 7
           path: ${{ runner.temp }}/waves
+  mix:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with: {sparse-checkout: instrument}
+      - run: pip install -q --break-system-packages numpy scipy
+      - run: |
+          gcc -std=gnu11 -O2 -Wno-unused-function -o "$RUNNER_TEMP/play" instrument/listen/rig/play.c -lm
+          python3 instrument/sound/pieces.py "$RUNNER_TEMP/play" "$RUNNER_TEMP/pieces"
+          python3 instrument/sound/measure.py "$RUNNER_TEMP/pieces"
+          gcc -std=gnu11 -O2 -Wno-unused-function -o "$RUNNER_TEMP/rig" instrument/sound/rig_test.c -lm
+          mkdir -p "$RUNNER_TEMP/demos" && { "$RUNNER_TEMP/rig" "$RUNNER_TEMP/demos" > /dev/null || true; }
+          python3 instrument/sound/measure.py "$RUNNER_TEMP/demos"
   target:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
