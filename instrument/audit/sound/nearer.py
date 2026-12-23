@@ -154,7 +154,7 @@ def short(work, before, after):
             bad += wrong
             print(f'{"FAIL" if wrong else "ok  "} {STYLES[s]} {KINDS[k]} note {note} shape {shape} resonance {resonance / 16383:.1f} cutoff {cut / 100}: {new[1]:.0f} Hz {new[0]:.1f} dB, before {old[1]:.0f} Hz {old[0]:.1f} dB', flush=True)
     print(f'{bad} of {len(WORST)} fold above -60 dB and 6 dB more than {before[:7]}')
-    return bad > 0
+    return int(bad > 0)
 
 
 if sys.argv[1] == 'short':
