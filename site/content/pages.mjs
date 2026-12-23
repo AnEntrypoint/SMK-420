@@ -13,7 +13,7 @@ export const pages = c => {
   const live = text => `<div class="live"><div class="bar">${power}<p id="caption" role="status">${text}</p></div>${panel('ready.png', c.brief)}</div><p class="text soft">${intro} It is not finished.</p>`;
   const dock = text => `<div id="dock"><button type="button" id="dock-name" aria-expanded="false" aria-controls="says"></button><div id="says" class="part" aria-live="polite"><p class="soft">${text}</p></div></div>`;
   const signed = analysis.signed;
-  const nothing = `<strong>There is nothing to install yet.</strong> The firmware has not run on a keyboard, and the independent check has not signed it. <a href="install.html">What is missing</a>`;
+  const nothing = `<strong>There is nothing to install yet.</strong> The firmware has not run on a keyboard, and our audit has not signed it. <a href="install.html">What is missing</a>`;
 
   return [
 { path: 'index.html', nav: '', title: 'SMK37 Instrument: a firmware for the M-VAVE SMK-37 Elite', description: 'Sixteen loops, five sounds, drums and dub effects on the SMK-37 Elite. Try the panel in the browser. Not ready to install.',
@@ -100,10 +100,10 @@ body: rescueApproved ? `<div class="text">${rescue(c)}</div>` : `<div class="tex
 
 { path: 'install.html', nav: 'Install', title: 'Install', description: 'Why there is nothing to install yet, and on which keyboards it will run.',
 body: signed ? (() => { throw new Error('The analysis is signed: write the install page with the auditor before publishing it.'); })() : `<div class="text"><h1>There is nothing to install yet</h1>
-<p>The firmware is built and tested in an emulator. It has not run on a keyboard. An independent check must sign one exact build first, by its SHA-256. No download is offered before that.</p>
+<p>The firmware is built and tested in an emulator. It has not run on a keyboard. Our own audit, made apart from those who write the firmware, must sign one exact build first, by its SHA-256. No download is offered before that.</p>
 <h2 id="missing">What is missing</h2>
 <ul><li>The way there and the way back, shown with a power cut at any moment, with the calibration unchanged.</li>
-<li>Every fault that was found, closed or shown to do no harm. Now: ${analysis.closed} of ${analysis.count} are closed, ${analysis.changed} are changed but not yet shown to work, ${analysis.open} are open. <a href="state.html#faults">The list</a></li>
+<li>Every fault that was found, closed or shown to do no harm. Now: ${analysis.closed} of ${analysis.count} are closed, ${analysis.changed} changed but not yet shown to work, ${analysis.open} open. <a href="state.html#faults">The list</a></li>
 <li>Room in the heaviest set: ${analysis.heavy} % of the time is used, the aim is ${analysis.aim} %.</li></ul>
 <h2 id="mine">Will it run on mine?</h2>
 <table><thead><tr><th>Keyboard</th><th>Answer</th></tr></thead><tbody>
@@ -138,7 +138,7 @@ body: `<h1>What works and what does not</h1>
 <p class="text">No block was missed in ${analysis.blocks}. The aim is at most ${analysis.aim} %. Time from key to sound: not measured yet.</p>
 <h2 id="not-yet">Not there yet</h2>
 <ul class="text"><li>Storing sets. All loops and settings are lost at switch-off.</li><li>GLOBE with the low keys F# to A#: resample, live input, input 1, load, input 2.</li><li>PATCH with low A# and B: your own drums and phrases.</li><li>SCATTER, K6 with KNOB BANK, on its own.</li><li>The pedal.</li><li>Playing together with an MC-420.</li><li>A keyboard that runs it.</li></ul>
-<h2 id="faults">Faults found by the independent check</h2>
+<h2 id="faults">Faults our audit found</h2>
 <p class="text">In plain words. The exact text is in <a href="${repo}/blob/${commit}/ANALYSIS.md">ANALYSIS.md</a>. "Changed, not yet shown to work" means: the source was corrected, but no test has proved it.</p>
 <table class="stack"><thead><tr><th>No.</th><th>Fault</th><th>State</th></tr></thead><tbody>
 ${analysis.faults.map(f => `<tr><th scope="row">${f.id}</th><td>${PLAIN[f.id]}</td><td>${stateOf(f.state)}</td></tr>`).join('')}</tbody></table>

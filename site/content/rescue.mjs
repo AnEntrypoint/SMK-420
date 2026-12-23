@@ -16,6 +16,7 @@ export const rescue = ({ repo }) => `
 <li>Check that V016 is on the keyboard.</li>
 <li>Read the whole memory with <a href="https://jvitkauskas.github.io/m-apps/flasher/guide/">M-Flasher</a>. It is not ours and we have not checked it. If its guide does not name the SMK-37 Elite, stop. Do not install a boot loader or anything else it offers. Reading is not meant to change anything. Do not press anything that writes or erases.</li>
 <li>Read it a second time. Do not start the keyboard between the two readings.</li>
+<li>M-Flasher saves two files for each reading, a .bin and a .json. Keep them together. The check below wants the two .bin files.</li>
 <li>Check both files below.</li>
 <li>Keep the files in two places, one of them not on this computer.</li>
 </ol>

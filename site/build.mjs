@@ -25,7 +25,7 @@ const analysis = {
 
 const valueOf = j => j.names.length && j.names.length <= 6 ? j.names.join(', ') : j.least === j.most ? '' : j.least + ' to ' + j.most;
 const KNOB = i => i < 8 ? 'K' + (i + 1) : 'FADER' + (i - 7), KEYS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-const fill = s => s.replace('{drums}', facts.drums.map(d => d.toLowerCase()).join(', ')).replace('{undo}', facts.undo).replace('{notes}', 'Notes at once: ' + ['BASS', 'LEAD', 'STAB', 'PAD'].map((n, i) => n + ' ' + facts.notesOf[i]).join(', ') + '.');
+const fill = s => s.replace('{drums}', facts.drums.map(d => d.toLowerCase()).join(', ')).replace('{undo}', facts.undo).replace('{kits}', facts.kits.join(', ')).replace('{notes}', 'Notes at once: ' + ['BASS', 'LEAD', 'STAB', 'PAD'].map((n, i) => n + ' ' + facts.notesOf[i]).join(', ') + '.');
 const say = id => { if (!JOB_SAYS[id]) throw new Error('no text for ' + id); return JOB_SAYS[id]; };
 const lowNames = { PATCH: LOW_PLAIN.PATCH, PARA: facts.inside, FX: facts.fx, SCALE: KEYS, CHORD: facts.chords, GLOBE: LOW_PLAIN.GLOBE, 'FADER BANK': facts.drums };
 const PAGE_NAME = { 2: 'FADER BANK', 3: 'PATCH', 4: 'PARA', 5: 'FX', 9: 'SCALE', 10: 'CHORD', 11: 'GLOBE' };
@@ -46,7 +46,7 @@ for (const c of CONTROLS) {
     const title = c.plain || c.name;
     html += `<h3>Hold ${title} and turn</h3><p>${c.holds}</p><dl>${knobRows(c.page)}</dl>`;
     const low = LOW_SAYS[title];
-    if (low) html += `<h3>Hold ${title} and press a low key</h3><p>${low.says}</p><dl class="low">${lowOf(c.page).map((n, i) => `<div class="row"><dt>${KEYS[i]}</dt><dd>${n}</dd></div>`).join('')}</dl>`;
+    if (low) html += `<h3>Hold ${title} and press a low key</h3><p>${fill(low.says)}</p><dl class="low">${lowOf(c.page).map((n, i) => `<div class="row"><dt>${KEYS[i]}</dt><dd>${n}</dd></div>`).join('')}</dl>`;
   }
   parts[c.id] = html;
 }

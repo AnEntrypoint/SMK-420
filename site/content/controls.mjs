@@ -86,7 +86,7 @@ export const JOB_SAYS = {
 export const JOB_LATER = { SCATTER: 'Turning it does nothing on its own yet.', SET: 'Sets cannot be stored yet.' };
 
 export const LOW_SAYS = {
-  PATCH: { says: 'Empty place: a press stores the sound, the effects and which loops play. Full place: a short press brings it back, held for a second it is emptied. A1 to A5 start with TECHNO, PSYTRANCE, DUB, BROKEN and PERCUSSIVE. All places are lost at switch-off.', later: [10, 11] },
+  PATCH: { says: 'Empty place: a press stores the sound, the effects and which loops play. Full place: a short press brings it back, held for a second it is emptied. From switch-on, the first places hold {kits}. All places are lost at switch-off.', later: [10, 11] },
   PARA: { says: 'White keys choose what the movement changes: FILTER, SHAPE, PITCH, LEVEL, PAN, BITE, WIDTH. Black keys choose its wave: SINE, SAW, SAW UP, SQUARE, RANDOM.' },
   FX: { says: 'Each lasts as long as the key is down. C throws the sound in hand to the reverb, D to the delay. E freezes the reverb. F cuts the bass, G sweeps the bass and the middle away, A cuts in sixteenths, B stops like a tape. The black keys repeat what was just played: a beat, a half, a quarter, an eighth, a sixteenth.' },
   SCALE: { says: 'The root note.' },

@@ -38,6 +38,7 @@ li.stop { font-weight: 650; }
 table { border-collapse: collapse; width: 100%; margin: .75rem 0 1.5rem; }
 th, td { text-align: left; vertical-align: top; padding: .5rem 1rem .5rem 0; border-top: 1px solid var(--line); }
 th { font-weight: 600; }
+th a { white-space: nowrap; }
 thead th { border-top: 0; color: var(--soft); font-weight: 500; }
 .go { font: inherit; font-weight: 600; min-height: 2.75rem; padding: .5rem 1rem; border: 1px solid var(--ink); border-radius: 4px; background: var(--ink); color: var(--paper); cursor: pointer; }
 .go.quiet { background: transparent; color: inherit; }
