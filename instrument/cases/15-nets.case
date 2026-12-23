@@ -163,6 +163,12 @@ wait 200
 tap UNDO
 wait 2500
 light PAD1 green
+light PAD2 green
+light REC faint
+listen both 4000
+both has note E2
+tap PAD2
+wait 2000
 listen back 2000
 back same as before
 
