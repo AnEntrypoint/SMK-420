@@ -35,6 +35,7 @@ static uint8_t ko[128], status, data[2], have;
 static const uint8_t *from_fuzzer, *fuzzer_end;
 
 static int set_aside;
+static uint8_t buttons[BUTTON_COUNT], keys[KEY_COUNT], pads[PAD_COUNT];
 static int looks_past(int letter) { const char *past = getenv("STORE_PAST"); return strchr(PAST, letter) || past && strchr(past, letter); }
 
 static uint32_t next(void) { return from_fuzzer < fuzzer_end ? *from_fuzzer++ : 0u; }
@@ -433,7 +434,6 @@ static void silence(void)
 }
 
 #if HANDS
-static uint8_t buttons[BUTTON_COUNT], keys[KEY_COUNT], pads[PAD_COUNT];
 static void button(uint32_t b, uint32_t down) { buttons[b] = (uint8_t)down; instrument_button(&in, b, (int)down); }
 static void hears(uint32_t type, uint32_t count)
 {
@@ -529,9 +529,9 @@ int LLVMFuzzerTestOneInput(const uint8_t *d, size_t size)
 #if PHRASES
     if (in.phrase.count || say_sung_too) {
         static const uint8_t PRESSED[] = {0, 3, 7, 14, 19, 22, 27, 33};
-        for (uint32_t k = 0; k < sizeof PRESSED; k++) if (!in.key[PRESSED[k]].count) { instrument_key(&in, PRESSED[k], 90); ticks(act * 3u); }
+        for (uint32_t k = 0; k < sizeof PRESSED; k++) if (!keys[PRESSED[k]]) { instrument_key(&in, PRESSED[k], 90); ticks(act * 3u); }
         ticks(BAR_TICKS);
-        for (uint32_t k = 0; k < sizeof PRESSED; k++) instrument_key(&in, PRESSED[k], 0);
+        for (uint32_t k = 0; k < sizeof PRESSED; k++) if (!keys[PRESSED[k]]) instrument_key(&in, PRESSED[k], 0);
     }
 #endif
     ticks(3u * BAR_TICKS);
@@ -540,7 +540,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *d, size_t size)
     if (pad < LOOP_COUNT) {
         pad = (pad + act) % LOOP_COUNT;
         in.picked = (uint8_t)pad;
-        if (act & 16u && !in.key[30].count && loops_overdub(&in.loops, pad)) { instrument_key(&in, 30, 90); ticks(200); instrument_key(&in, 30, 0); loops_overdub_end(&in.loops, instrument_tick(&in)); }
+        if (act & 16u && !keys[30] && loops_overdub(&in.loops, pad)) { instrument_key(&in, 30, 90); ticks(200); instrument_key(&in, 30, 0); loops_overdub_end(&in.loops, instrument_tick(&in)); }
         ticks(2u * BAR_TICKS);
         if (act & 32u) loop_set(&in, K2, J_ROOM, (int32_t)(act >> 6) * 5000);
         if (act & 64u) loop_set(&in, K1, J_COPY, (int32_t)(act & 15u) * 1000);
