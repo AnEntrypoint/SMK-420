@@ -142,6 +142,35 @@ int main(int count, char **words)
     hold(REC, 30); let_go(REC);
     key(16, 300); pass(1300);
     picture("a-take-runs");
+    hold(REC, 30); let_go(REC); pass(1600);
+    hold(ARP, 30); let_go(ARP); pass(60); hold(ARP, 30); let_go(ARP); pass(60);
+    reads("the arp latched", shown.line[4], "ARP");
+    reads("the arp latched", shown.line[2], "LATCHED");
+    hold(ARP, 30); let_go(ARP); pass(1600);
+    hold(SCALE, 30); let_go(SCALE); pass(60); hold(SCALE, 30); let_go(SCALE); pass(60);
+    picture("SCALE-tapped-twice");
+    pass(1600);
+    hold(PLAY, 30); let_go(PLAY); pass(1600);
+    in.places.place[1].holds = HOLDS_SET;
+    in.places.place[1].tells[0] = 5; in.places.place[1].tells[1] = 2; in.places.place[1].tells[2] = 1380 & 255; in.places.place[1].tells[3] = 1380 >> 8;
+    instrument_button(&in, OCTAVE_DOWN, 1); instrument_button(&in, OCTAVE_UP, 1); pass(600);
+    picture("STORE-opens");
+    pass(600);
+    let_go(OCTAVE_DOWN); let_go(OCTAVE_UP); pass(30);
+    reads("STORE", shown.line[4], "STORE");
+    picture("STORE,-an-empty-place");
+    turn(K8, -600);
+    picture("STORE,-replaces");
+    turn(K8, 600);
+    hold(OCTAVE_UP, 30); let_go(OCTAVE_UP);
+    checks++;
+    if (in.store.state != STORE_WRITES) { bad++; printf("STORE does not write\n"); }
+    in.store.told = 0;
+    in.store.state = STORE_DONE;
+    pass(100);
+    reads("stored", shown.line[4], "STORED");
+    picture("STORED");
+    pass(1600);
     printf("the real instrument on the screen: %u checks, %u wrong; view with live %zu bytes\n", checks, bad, sizeof live + sizeof view);
     return bad != 0;
 }
