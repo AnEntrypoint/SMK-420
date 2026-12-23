@@ -332,7 +332,11 @@ static void silence(void)
     for (uint32_t n = 0; n < 3u * 44100u / LARGE; n++) turn(LARGE);
     MUST("no loop note is left", !in.loops.soundings);
     for (uint32_t n = 0; n < 128u; n++) MUST("no note is left on the way out", !ko[n]);
-    for (uint32_t s = 0; s < SND_KINDS; s++) for (uint32_t v = 0; v < rig.part[s].count; v++) MUST("no voice is left held", !rig.part[s].voices[v].gate);
+    for (uint32_t s = 0; s < SND_KINDS; s++) for (uint32_t v = 0; v < rig.part[s].count; v++) {
+        const snd_voice_t *e = &rig.part[s].voices[v];
+        if (e->gate && getenv("AUDIT_TALKS")) fprintf(stderr, "part %u voice %u key %u source %u mono %u keys %u arp %u sustain %u again %u sound %u\n", s, v, e->key, e->source, rig.part[s].patch.mono, rig.part[s].held, in.arp[s].on, in.sustain, in.again_on, in.now.sound);
+        MUST("no voice is left held", !e->gate);
+    }
 }
 
 #if HANDS
@@ -356,6 +360,7 @@ static uint32_t knob_coming_in(uint32_t otherwise)
 static void a_hand(uint32_t *loads)
 {
     uint32_t what = next(), which = next();
+    if (getenv("AUDIT_TALKS")) fprintf(stderr, "%u ms bring %u what %u which %u\n", in.ms, in.bring.state, what % 16u, which);
     if (looks_past('a') && in.bring.state == BRING_LINES && in.bring.bars) return;
     switch (what % 16u) {
     case 0: case 1: case 2: instrument_turn(&in, in.bring.state == BRING_LINES ? knob_coming_in(which % CONTROL_KNOBS) : which % CONTROL_KNOBS, which & 128u ? 600 : -600); break;

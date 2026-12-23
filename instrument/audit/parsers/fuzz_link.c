@@ -38,9 +38,11 @@ static void hears_exactly(uint32_t port, uint32_t type, const uint8_t *body, uin
     uint8_t *exact = malloc(n);
     memcpy(exact, whole, n);
     if ((type & 127u) == FAR_BYE) memset(far_holds[port], 0, sizeof far_holds[port]);
+    uint32_t was = in.link.port;
     mc_hears(&in, port, exact, n);
     free(exact);
     if (in.link.port < LINK_PORTS && !(up >> in.link.port & 1u)) mc_ends(&in);
+    if (was != in.link.port) turn(1);
 }
 
 static uint32_t some_type(uint32_t b) { return b < 224u ? 0x0Fu + b % 0x14u : b < 232u ? (uint32_t)FAR_ANNOUNCE : b & 127u; }

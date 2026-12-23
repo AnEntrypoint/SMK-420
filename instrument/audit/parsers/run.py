@@ -86,8 +86,8 @@ def check(name, tree, first):
             best = tree / "small"
             shutil.copy(best if best.exists() else crash, tree / "found")
             text = text[-5000:] + "\nINPUT " + (tree / "found").read_bytes().hex()
-            if name.startswith("fuzz_link"):
-                text += "\nTALKS\n" + shell(f"LINK_TALKS=1 {binary} {tree}/found", tree, 60)[1][:1500]
+            if name.startswith(("fuzz_link", "fuzz_store")):
+                text += "\nTALKS\n" + shell(f"AUDIT_TALKS=1 {binary} {tree}/found", tree, 60)[1][-3500:]
     return code, text[-9000:] if code else "\n".join(text.splitlines()[-12:])
 
 

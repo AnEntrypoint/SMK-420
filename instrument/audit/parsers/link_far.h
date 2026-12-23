@@ -55,7 +55,7 @@ static void far_reads(uint32_t port, uint32_t packet)
     }
     MUST("nothing inside a frame", !framed);
     MUST("a whole message", kind == first >> 4 && first >= 0x80u && first < 0xF0u && one < 128u && two < 128u);
-    if (getenv("LINK_TALKS") && (kind == 9u || kind == 8u)) fprintf(stderr, "%u ms port %u channel %u note %u %s\n", ms, port, channel, one, kind == 9u && two ? "on" : "off");
+    if (getenv("AUDIT_TALKS") && (kind == 9u || kind == 8u)) fprintf(stderr, "%u ms port %u channel %u note %u %s\n", ms, port, channel, one, kind == 9u && two ? "on" : "off");
     if (PAST_LOST && in.link.port != port) return;
     if (kind == 9u || kind == 8u) far_holds[port][channel][one] = kind == 9u && two;
 }
@@ -101,7 +101,9 @@ static void screen_looks(void)
 static void turn(uint32_t blocks)
 {
     uint8_t before[LINK_PORTS];
-    uint32_t heard = 0, was = in.far.there && in.link.port < LINK_PORTS ? in.link.port : (uint32_t)LINK_NOWHERE;
+    static uint32_t last_port;
+    if (!turns) last_port = LINK_NOWHERE;
+    uint32_t heard = 0, was = last_port;
     if (far_talks && ms - announced_ms >= 1000u) { announced_ms = ms; if (in.link.port < LINK_PORTS && up >> in.link.port & 1u) announces(in.link.port, 1); }
     for (uint32_t p = 0; p < LINK_PORTS; p++) { before[p] = in.link_in[p].r; in.link.room[p] = stalled >> p & 1u ? 0u : 64u; if (!(up >> p & 1u)) memset(far_holds[p], 0, sizeof far_holds[p]); }
     in.link.up = up;
@@ -110,7 +112,7 @@ static void turn(uint32_t blocks)
     instrument_run(&in, ms, blocks * SND_BLOCK);
     for (uint32_t p = 0; p < LINK_PORTS; p++) heard += (uint8_t)(in.link_in[p].r - before[p]);
     if (heard > most_frames) most_frames = heard;
-    if (getenv("LINK_TALKS") && was != in.link.port) fprintf(stderr, "%u ms link was %u, is %u\n", ms, was, in.link.port);
+    if (getenv("AUDIT_TALKS") && was != in.link.port) fprintf(stderr, "%u ms link was %u, is %u\n", ms, was, in.link.port);
     MUST("a block reads no more than the queues hold", heard <= MOST_A_BLOCK);
     MUST("a link that is there has a port that is up", !in.far.there || (in.link.port < LINK_PORTS && up >> in.link.port & 1u));
     MUST("a link that says nothing for three seconds is gone", !in.far.there || in.ms - in.far.heard_ms < FAR_SILENCE_MS);
@@ -118,6 +120,7 @@ static void turn(uint32_t blocks)
     if (PAST_LOST && was < LINK_PORTS && in.link.port != was) for (uint32_t n = in.link.r; n != in.link.w; n++) { uint32_t *p = &in.link.packet[n % LINK_QUEUE]; if (in.link.to[n % LINK_QUEUE] == was && (*p & 15u) == 9u) *p = (*p & 0x00FF0F00u) | 0x8008u; }
     link_carries();
     if (PAST_LOST && was < LINK_PORTS && in.link.port != was) memset(far_holds[was], 0, sizeof far_holds[was]);
+    last_port = in.link.port;
     if (in.store.state == STORE_WRITES) store_writes(&in, 0, &writer);
     if (turns % 8u == 0u) screen_looks();
     if (turns++ % 64u == 0u) { snd_rig_block(&rig, left, right, SND_BLOCK); for (uint32_t k = 0; k < SND_BLOCK; k++) MUST("sound is a number", isfinite(left[k]) && isfinite(right[k])); }
