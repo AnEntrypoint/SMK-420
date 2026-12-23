@@ -31,7 +31,7 @@ def play(take):
     return done.returncode, json.loads(done.stdout) if done.stdout.strip() else {}
 
 
-with concurrent.futures.ThreadPoolExecutor(int(os.environ.get('PLAYERS', os.cpu_count()))) as pool:
+with concurrent.futures.ThreadPoolExecutor(int(os.environ.get('PLAYERS', os.cpu_count() if os.environ.get('GITHUB_ACTIONS') else 2))) as pool:
     results = list(pool.map(play, takes))
 reference = json.loads((here / 'reference.json').read_text())
 report, wrong = {}, 0
