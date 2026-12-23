@@ -5,7 +5,7 @@
 #include "map.h"
 
 enum { FAR_LOOPS = 20, FAR_NUMBERS = 50, FAR_DIALS = 12, FAR_GROUP = 32, FAR_PARTS = 4 * FAR_GROUP, FAR_TEXT = 12, FAR_HEAD = 6 };
-enum { FAR_SILENCE_MS = 3000, FAR_SETTLES_MS = 40, FAR_HOLD_MS = 80, FAR_OURS_MS = 500, FAR_REST = 9375, FAR_NO_PAGE = 255 };
+enum { FAR_SILENCE_MS = 3000, FAR_SETTLES_MS = 40, FAR_HOLD_MS = 80, FAR_OURS_MS = 500, FAR_REST = 9375, FAR_LATE_MOST = 128, FAR_NO_PAGE = 255 };
 enum {
     FAR_ANNOUNCE = 0x01, FAR_BYE = 0x0F, FAR_TIME = 0x10, FAR_LOOP = 0x11, FAR_NAME = 0x12, FAR_VALUES = 0x13, FAR_HOLD = 0x14, FAR_UNDO = 0x15, FAR_LIMITING = 0x16,
     FAR_PLACES = 0x18, FAR_SYNTH = 0x19, FAR_SYNTH_TEXT = 0x1A, FAR_NOT_THERE = 0x1B, FAR_STATES = 0x1C, FAR_OUTLINE = 0x1D, FAR_HOLDS = 0x1E, FAR_PENDING = 0x1F, FAR_MODES = 0x21, FAR_TYPES
@@ -19,10 +19,10 @@ static const uint8_t FAR_STATION[CONTROL_KNOBS] = {31, 32, 33, 12, 13, 15, 30, 2
 typedef struct {
     uint32_t revision, count, rest, at_ms, heard_ms, held_ms, due_ms, hold_ms, origin, start[FAR_LOOPS], pending_at, ours_ms[PAGE_COUNT][CONTROL_COUNT], synth_ms[CONTROL_KNOBS];
     int16_t value[PAGE_COUNT][CONTROL_COUNT], synth[CONTROL_KNOBS];
-    uint16_t session, tempo, held, needed, places, missing_big, missing_fx, length[FAR_LOOPS];
+    uint16_t beat, session, tempo, held, needed, places, missing_big, missing_fx, length[FAR_LOOPS];
     uint8_t state[FAR_LOOPS], volume[FAR_LOOPS], holds[FAR_LOOPS], groups[FAR_LOOPS], outline[FAR_LOOPS][FAR_GROUP * 2];
     uint8_t dial[FAR_DIALS], number[FAR_NUMBERS], not_there[(FAR_NUMBERS + 6) / 7];
-    uint8_t there, lost, frames, flags, save, hold, hold_loop, undo, undo_loop, limits, pending, pending_loop, gate, switches, text_of, page_told, page_held, fresh, picked, station;
+    uint8_t beats, there, lost, frames, flags, save, hold, hold_loop, undo, undo_loop, limits, pending, pending_loop, gate, switches, text_of, page_told, page_held, fresh, picked, station, inputs;
     char name[FAR_TEXT], sound[FAR_TEXT], family[FAR_TEXT], text[FAR_TEXT];
 } far_t;
 
@@ -84,6 +84,14 @@ static void far_news(far_t *f, uint32_t now_ms)
     f->fresh = 1;
 }
 
+static uint32_t far_left(uint32_t beats, uint32_t passed) { return beats > passed ? beats - passed : 0u; }
+static uint32_t far_passed(const far_t *f, const uint8_t *when, int told)
+{
+    if (!told || !f->beats) return 0;
+    uint32_t passed = (f->beat - far_two(when)) & 8191u;
+    return passed <= FAR_LATE_MOST ? passed : 0u;
+}
+
 static int far_message(far_t *f, const uint8_t *bytes, uint32_t length, uint32_t now_ms)
 {
     static const uint8_t HEAD[5] = {0xF0, 0x7D, 0x4D, 0x34, 0x01};
@@ -113,14 +121,14 @@ static int far_message(far_t *f, const uint8_t *bytes, uint32_t length, uint32_t
         far_runs_to(f, now_ms);
         f->flags = b[0];
         f->tempo = b[0] & 1u ? (uint16_t)far_two(b + 1) : 0u;
-        f->origin = f->count - far_two(b + 4);
+        f->origin = f->count - far_two(b + 4) - far_passed(f, b + 7, count >= 9u);
         f->save = b[6];
         break;
     case FAR_LOOP:
         if (b[0] >= FAR_LOOPS) break;
         f->volume[b[0]] = b[2];
         f->length[b[0]] = (uint16_t)far_two(b + 3);
-        f->start[b[0]] = far_count(f, now_ms) - far_two(b + 5);
+        f->start[b[0]] = far_count(f, now_ms) - far_two(b + 5) - far_passed(f, b + 7, count >= 9u);
         break;
     case FAR_NAME:
         if (b[0] == 34u) far_text(f->sound, b + 1, count - 1u);
@@ -131,7 +139,13 @@ static int far_message(far_t *f, const uint8_t *bytes, uint32_t length, uint32_t
         far_news(f, now_ms);
         break;
     case FAR_VALUES: for (uint32_t i = 1; i < count && b[0] + i - 1u < FAR_DIALS; i++) f->dial[b[0] + i - 1u] = b[i]; far_news(f, now_ms); break;
-    case FAR_SYNTH: for (uint32_t i = 1; i < count && b[0] + i - 1u < FAR_NUMBERS; i++) f->number[b[0] + i - 1u] = b[i]; far_news(f, now_ms); break;
+    case FAR_SYNTH: for (uint32_t i = 1; i < count && b[0] + i - 1u < FAR_NUMBERS; i++) {
+            uint32_t n = b[0] + i - 1u;
+            if (n == f->text_of && f->number[n] != b[i]) f->text_of = FAR_NO_PAGE;
+            f->number[n] = b[i];
+        }
+        far_news(f, now_ms);
+        break;
     case FAR_SYNTH_TEXT: f->text_of = b[0]; far_text(f->text, b + 1, count - 1u); break;
     case FAR_HOLD: f->hold = b[0]; f->hold_loop = b[1]; f->held = (uint16_t)far_two(b + 2); f->needed = (uint16_t)far_two(b + 4); f->hold_ms = now_ms; break;
     case FAR_UNDO: f->undo = b[0]; f->undo_loop = b[1]; break;
@@ -151,7 +165,7 @@ static int far_message(far_t *f, const uint8_t *bytes, uint32_t length, uint32_t
         }
         break;
     case FAR_HOLDS: far_pairs(f->holds, b); break;
-    case FAR_PENDING: f->pending = b[0]; f->pending_loop = b[1]; f->pending_at = far_count(f, now_ms) + far_two(b + 2); break;
+    case FAR_PENDING: f->pending = b[0]; f->pending_loop = b[1]; f->pending_at = far_count(f, now_ms) + far_left(far_two(b + 2), far_passed(f, b + 4, count >= 6u)); break;
     case FAR_MODES: f->gate = b[0]; f->switches = b[1]; break;
     case FAR_OUTLINE: {
         uint32_t group = b[1] & 3u, groups = (b[1] >> 2 & 3u) + 1u;
@@ -184,7 +198,7 @@ static void far_turn(far_t *f, uint32_t now_ms)
     if (!f->fresh || (int32_t)(now_ms - f->due_ms) < 0) return;
     uint32_t page = f->page_held;
     int whole = 1;
-    if (page < PAGE_COUNT && page == f->page_told) for (uint32_t c = 0; c < CONTROL_KNOBS; c++) whole &= far_take_over(f, page, c, f->dial[c], now_ms);
+    if (page < PAGE_COUNT && page == f->page_told) for (uint32_t c = 0; c < CONTROL_KNOBS; c++) whole &= far_take_over(f, c == K1 && f->inputs ? (uint32_t)PAGE_GLOBE : page, c, f->dial[c], now_ms);
     for (uint32_t c = 0; c < CONTROL_COUNT; c++) whole &= far_take_over(f, PAGE_PARA, c, f->number[c], now_ms);
     for (uint32_t k = 0; k < CONTROL_KNOBS; k++) whole &= far_takes(f, &f->synth[k], &f->synth_ms[k], f->number[FAR_STATION[k]], now_ms);
     whole &= far_take_over(f, PAGE_FIXED, F1, f->number[FAR_NUMBER_LEVEL], now_ms);
@@ -204,11 +218,20 @@ static void far_held(far_t *f, uint32_t hold, uint32_t now_ms)
     f->due_ms = now_ms + FAR_HOLD_MS;
 }
 
+static void far_input(far_t *f, uint32_t input, int on, uint32_t now_ms)
+{
+    f->inputs = (uint8_t)(on ? f->inputs | input : f->inputs & ~input);
+    f->fresh = 1;
+    f->due_ms = now_ms + FAR_HOLD_MS;
+    f->revision++;
+}
+
 static int far_missing(const far_t *f, uint32_t hold, uint32_t control)
 {
     uint32_t page = far_page_of(hold), knob = control & 7u, number = control & FAR_OF_STATION ? FAR_STATION[knob] : page == PAGE_PARA ? control : FAR_NUMBERS;
     if (number < FAR_NUMBERS) return f->not_there[number / 7u] >> number % 7u & 1u;
     if (control >= CONTROL_KNOBS) return 0;
+    if (page == PAGE_GLOBE && control == K1) return !f->inputs;
     return page == PAGE_BIG ? f->missing_big >> control & 1u : page == PAGE_FX ? f->missing_fx >> control & 1u : 0;
 }
 

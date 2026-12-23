@@ -28,7 +28,7 @@ typedef struct {
     const char *given[CONTROL_COUNT], *sound, *family, *flags, *state, *chosen, *notice, *notice_small, *notice_value;
     const char *store_what, *store_where, *store_now[3], *store_there[3], *modes[SCR_MODES];
     uint16_t tempo, choices, filled, moves, missing, take_length;
-    uint8_t filters, loud[3], strip_at, runs, link, side, keys_to, low_to, take, picked, next_free, page, held, touched, erases, progress, store, station, alarm, limits, bars_at, bars_of, picks;
+    uint8_t filters, loud[3], strip_at, runs, link, side, keys_to, low_to, take, picked, next_free, page, held, touched, erases, progress, store, station, alarm, limits, bars_at, bars_of, picks, inputs;
 } screen_view_t;
 
 enum {
@@ -137,6 +137,13 @@ static void scr_say_signed(char *to, uint32_t room, int32_t number)
 }
 
 
+static int32_t scr_input_level(int32_t value)
+{
+    int32_t level = 12;
+    for (uint32_t step = 16383u * 62u; level > -48 && (uint32_t)value * 64u < step; level--) step = step * 3867u / 4096u;
+    return level;
+}
+
 static void scr_say_value(char *to, uint32_t room, uint32_t shows, uint32_t places, int32_t value, const char *given)
 {
     static const char *const SPEEDS[5] = {"x1/4", "x1/2", "x1", "x2", "x4"};
@@ -173,6 +180,10 @@ static void scr_say_value(char *to, uint32_t room, uint32_t shows, uint32_t plac
         if (value < 164) scr_say(to, room, "OFF");
         else if (value >= 12288) scr_say_signed(to, room, (value - 12288) * 6 / 4095);
         else scr_say_number(to, room, -(12288 - value) * 60 / 12124);
+        break;
+    case SCR_INPUT:
+        if (value < 512) scr_say(to, room, "OFF");
+        else { scr_say_signed(to, room, scr_input_level(value)); scr_say(to, room, "dB"); }
         break;
     case SCR_TIMES:
         scr_say(to, room, "x");
@@ -390,6 +401,7 @@ static const char *scr_name_at(const screen_view_t *v, uint32_t control, int32_t
 {
     static const char LOOP[16][8] = {"LOOP 1", "LOOP 2", "LOOP 3", "LOOP 4", "LOOP 5", "LOOP 6", "LOOP 7", "LOOP 8", "LOOP 9", "LOOP 10", "LOOP 11", "LOOP 12", "LOOP 13", "LOOP 14", "LOOP 15", "LOOP 16"};
     uint32_t job = scr_job(v, control);
+    if (job == J_FAR_INPUT && v->inputs > 1u) return v->inputs == 2u ? "INPUT 2" : "INPUTS";
     return job >= J_LEVEL_1 && job <= J_LEVEL_4 ? LOOP[(v->picked < 16u ? v->picked / 4u * 4u : 0u) + job - J_LEVEL_1] : scr_name(job, value);
 }
 
@@ -427,7 +439,7 @@ static void scr_describe_focus(const screen_view_t *v, scr_cell_t *name, scr_cel
         value->kind = SCR_DRAWS_PROGRESS;
         value->ink = SCR_RED;
         value->at = v->progress;
-    } else if (v->notice) {
+    } else if (v->notice && !(v->alarm && (v->held || v->touched != SCR_NOBODY))) {
         value->ink = v->alarm ? SCR_RED : SCR_INK;
         if (!v->notice_value) { name->w = 4; value->x = 4; value->w = 236; scr_say(value->text, sizeof value->text, v->notice); return; }
         scr_say(name->text, sizeof name->text, v->notice);

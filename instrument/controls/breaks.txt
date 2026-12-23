@@ -88,3 +88,17 @@ lights.h|link_test.c| && lit[SEQ] != BRIGHT) lit[SEQ] = FAINT;|) lit[SEQ] = FAIN
 ../screen/far.h|link_test.c|    if (picked >= LOOP_COUNT) picked = LOOP_COUNT - 1u;|
 ../screen/far.h|link_test.c|        to->loud = s->levels.step[i];|        if (turns) to->loud = s->levels.step[i];
 linked.h|link_test.c|MC_LEVELS + i->far.picked / 4u * 4u|MC_LEVELS
+store.h|store_test.c|comes = e->bars && e->age == LINE_COMING;|comes = 1;
+instrument.h|store_test.c|if (what == SWAPPED_ALL) { moments_swap(i); phrases_swap(i); }|if (what == SWAPPED_ALL) moments_swap(i);
+loops.h|instrument_test.c| + l->moved);|);
+instrument.h|instrument_test.c|if (i->sung[d].waits && (int32_t)(i->sung[d].tick - to) < 0) sung_ends(i, d);|(void)to;
+instrument.h|instrument_test.c|if (i->phrases[y].on && i->phrases[y].key == key) phrase_lets_go(&i->phrase, &i->phrases[y], now, phrase_plays, i);|(void)now;
+phrase.h|instrument_test.c|y->sounding >> n & 1u && (int32_t)(ends - to) < 0|0
+linked.h|link_test.c|key == LOW_G && !mc_side(i)|0
+../screen/player.h|link_test.c|    if (scr_in_take(i)) {|    if (0) {
+far.h|link_test.c|return passed <= FAR_LATE_MOST ? passed : 0u;|return 0;
+far.h|link_test.c|return passed <= FAR_LATE_MOST ? passed : 0u;|return passed;
+linked.h|link_test.c|    beat_counts(&i->beat, place);|
+far.h|link_test.c|if (n == f->text_of && f->number[n] != b[i]) f->text_of = FAR_NO_PAGE;|
+far.h|link_test.c|if (page == PAGE_GLOBE && control == K1) return !f->inputs;|
+far.h|link_test.c|c == K1 && f->inputs ? (uint32_t)PAGE_GLOBE : page|page

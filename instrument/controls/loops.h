@@ -34,6 +34,7 @@ typedef struct {
     sounding_t sounding[SOUNDING_COUNT];
     uint32_t top, turn_at[LOOP_COUNT], by_hand_to[LOOP_COUNT];
     uint16_t free, notes_used, step, waits, changes, by_hand;
+    int8_t moved;
     uint8_t backs, soundings, take, stopped, any_beat;
     play_t play;
     void *self;
@@ -408,7 +409,7 @@ static int32_t loop_shift(const loops_t *l, const loop_t *p, const note_t *n)
 static void loop_sound(loops_t *l, uint32_t pad, const note_t *n, uint32_t tick)
 {
     const loop_t *p = &l->loop[pad];
-    int32_t note = n->note + (n->part == DRUM_PART ? 0 : p->transpose);
+    int32_t note = n->note + (n->part == DRUM_PART ? 0 : p->transpose + l->moved);
     if (note < 0 || note > 127) return;
     uint32_t held = (uint32_t)((uint64_t)(n->length == OPEN ? TICKS_A_STEP : n->length) * p->note_length / LENGTH_ONE);
     held = loop_ticks(p, held);

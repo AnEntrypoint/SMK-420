@@ -493,6 +493,87 @@ static void taken_back(void)
     wait(100);
 }
 
+static uint32_t bass_in_loops(uint32_t ms)
+{
+    uint32_t seen = NOTE_COUNT;
+    for (uint32_t until = ms_whole + ms; ms_whole < until;) { turn(); for (uint32_t n = 0; n < in.loops.soundings; n++) if (in.loops.sounding[n].part == SOUND_BASS) seen = in.loops.sounding[n].note; }
+    return seen;
+}
+static uint32_t struck_since(uint32_t from, uint32_t part, uint32_t notes[8], uint32_t at[8])
+{
+    uint32_t found = 0;
+    for (uint32_t n = (uint16_t)(in.recents - from); n; n--) { const recent_t *r = &in.recent[(uint16_t)(in.recents - n) % RECENT_COUNT]; if (r->part == part && found < 8u) { notes[found] = r->note; at[found++] = r->tick; } }
+    return found;
+}
+
+static void three_from_the_low_keys(void)
+{
+    uint32_t notes[8], at[8];
+    fresh();
+    tap_pad(0);
+    for (uint32_t n = 0; n < 4; n++) { key(LOW_KEYS, 200); wait(300); }
+    tap_pad(0);
+    uint32_t plain = bass_in_loops(1200);
+    EXPECT("the loop as it is", plain < 128u);
+    press(GLOBE);
+    wait(400);
+    instrument_key(&in, LOW_G, 100);
+    let(GLOBE);
+    uint32_t was = in.recents;
+    key(LOW_KEYS + 7, 60);
+    wait(600);
+    EXPECT("LIVE moves the loops and the key itself is silent", bass_in_loops(1200) == plain + 7u && in.recents == was);
+    instrument_key(&in, LOW_G, 0);
+    wait(600);
+    EXPECT("let go: as before", bass_in_loops(1200) == plain);
+
+    fresh();
+    in.now.sound = in.route.sound = SOUND_STAB;
+    press(PATCH);
+    wait(400);
+    instrument_key(&in, LOW_AS, 100);
+    key(LOW_KEYS + 5, 80);
+    instrument_key(&in, LOW_AS, 0);
+    let(PATCH);
+    key(LOW_F, 60);
+    EXPECT("a sound as a drum", in.now.sung[LOW_F] == SOUND_STAB + 1u && in.now.sung_note[LOW_F] == in.next_note && in.sung[LOW_F].waits && in.sung[LOW_F].part == SOUND_STAB);
+    wait(300);
+    EXPECT("it ends by itself", !in.sung[LOW_F].waits);
+    key(LOW_FS, 60);
+    EXPECT("only that one", !in.now.sung[LOW_FS]);
+    tap(BACK);
+    EXPECT("one step takes it off", !in.now.sung[LOW_F]);
+
+    fresh();
+    press(PATCH);
+    wait(400);
+    instrument_key(&in, LOW_B, 100);
+    for (uint32_t n = 0; n < 3; n++) { key(LOW_KEYS + 2 * n, 100); wait(100); }
+    instrument_key(&in, LOW_B, 0);
+    let(PATCH);
+    EXPECT("three notes kept", in.phrase.count == 3 && in.phrase.sound == SOUND_BASS);
+    wait(500);
+    uint32_t from = in.recents;
+    key(LOW_KEYS + 12, 900);
+    uint32_t found = struck_since(from, SOUND_BASS, notes, at);
+    EXPECT("one key plays them, higher", found == 3 && notes[0] == in.phrase.note[0].note + 12u && notes[1] == notes[0] + 2u && notes[2] == notes[0] + 4u);
+    for (uint32_t n = 1; n <= 3; n++) EXPECT("each as long as it was played", in.recent[(uint16_t)(in.recents - n) % RECENT_COUNT].length < 400u);
+    EXPECT("in time", found == 3 && at[1] - at[0] == (uint32_t)(in.phrase.note[1].at - in.phrase.note[0].at) && at[2] - at[1] == (uint32_t)(in.phrase.note[2].at - in.phrase.note[1].at));
+    from = in.recents;
+    key(LOW_KEYS, 120);
+    wait(900);
+    EXPECT("let go: it stops, and nothing hangs", struck_since(from, SOUND_BASS, notes, at) == 1 && !phrase_sounds(in.phrases) && in.recent[(uint16_t)(in.recents - 1u) % RECENT_COUNT].length);
+    press(PATCH);
+    wait(400);
+    key(LOW_B, 60);
+    let(PATCH);
+    from = in.recents;
+    key(LOW_KEYS, 700);
+    EXPECT("nothing played: the keys are keys again", !in.phrase.count && struck_since(from, SOUND_BASS, notes, at) == 1);
+    tap(BACK);
+    EXPECT("one step brings the phrase back", in.phrase.count == 3);
+}
+
 static void every_job_has_a_place(void)
 {
     for (uint32_t job = 1; job < J_COUNT; job++) {
@@ -580,6 +661,7 @@ int main(int count, char **words)
     pads_offered_and_stopped();
     pump_dial();
     taken_back();
+    three_from_the_low_keys();
     every_job_has_a_place();
     a_roll_ends();
     for (uint32_t seed = 1; seed <= 6 && bad < 20; seed++) { uint32_t was = bad; random_player(seed * 7919u, minutes); if (bad != was) printf("seed %u\n", seed); }

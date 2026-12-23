@@ -12,7 +12,7 @@ typedef struct {
     int16_t value[SOUND_COUNT][J_COUNT], drum[KIT_DRUMS][CONTROL_COUNT];
     uint16_t playing;
     uint8_t level[LEVELS], chord[SOUND_COUNT], moves[SOUND_COUNT], wave[SOUND_COUNT];
-    uint8_t arps, chords, repeats, scales, root, sound, gate_mode, used;
+    uint8_t arps, chords, repeats, scales, root, sound, gate_mode, used, sung[KIT_DRUMS], sung_note[KIT_DRUMS];
 } set_t;
 
 static const float SPEED_BEATS[SPEED_PLACES] = {32.0f, 16.0f, 8.0f, 4.0f, 2.0f, 1.3333333f, 1.0f, 0.6666667f, 0.5f, 0.3333333f, 0.25f, 0.1666667f, 0.125f};

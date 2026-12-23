@@ -116,14 +116,14 @@ enum { SHW_OUT = 0x00, SHW_IN = 0x04, SHW_DIR = 0x08, SHW_DIE = 0x0C, SHW_PU = 0
 /* SMK-37 (hal/smk_input.h, the keyboard's own HAL): four 595s (32 bits) on PA3 (clock) / PA4 (data), latched by PA1,
  * PA0 their output enable (low); the app shifts them with SPI2 (group C, IOMAP_CON1 bits 17..16), the stub by hand,
  * the same bits in the same order (the DMA's four bytes from memory, little-endian, each msb first). Word bits
- * 31..24: columns 0..7 (active low, one-hot); bits 15..0: the button LED lines (active low). OCTAVE- is button 4 at
- * column 6, OCTAVE+ button 5 at column 3, both on row 6 = PH8 (input, pull-up, low = closed: smk_input.h SMK_BTNC,
+ * 31..24: columns 0..7 (active low, one-hot); bits 15..0: the button LED lines (active low). OCTAVE- (code 0x66) closes
+ * under the word of column 5, OCTAVE+ (code 0x36) under that of column 2 (a code's column is the word before it), both on row 6 = PH8 (input, pull-up, low = closed: smk_input.h SMK_BTNC,
  * smk__rows). The only pins touched: PA0, PA1, PA3, PA4 (outputs, as the app's) and PH8 (an input, as the app's);
  * never PA2, PA5..PA9, PH6, PH9 (rows: inputs, left as they are) */
 #define SHW_IOMAP_CON1 R32(0x51020u)
 #define SHW_USBIO_CON R32(0x16A0Cu)                      /* the button LEDs' two commons (smk_input.h smk__common) */
 #define SHW_COLW(c) (~(0x01000000u << (c)))             /* smk_input.h SMK_COLW, columns 0..7 */
-enum { SHW_COL_OCTDN = 6, SHW_COL_OCTUP = 3, SHW_ROW_PH = 8, SHW_LED_OCTDN = 13 };   /* (LED group 0, bit 13) */
+enum { SHW_COL_OCTDN = 5, SHW_COL_OCTUP = 2, SHW_ROW_PH = 8, SHW_LED_OCTDN = 13 };   /* (LED group 0, bit 13) */
 
 static void shw_sr_word(uint32_t w)                  /* smk_input.h smk__shift (by hand) + smk__latch */
 {
@@ -165,7 +165,7 @@ static void shw_input_init(void)                     /* fm1_input_init's pins (s
     shw_sr_word(0xFFFFFFFFu);
 }
 
-/* one sample: bit0 OCTAVE- (column 6, row PH8), bit1 OCTAVE+ (column 3, row PH8), bit2 the same row with no column
+/* one sample: bit0 OCTAVE- (word 5, row PH8), bit1 OCTAVE+ (word 2, row PH8), bit2 the same row with no column
  * latched, 1 = the row low; 100 us to settle as on the FM-1. *pa: the PH inputs as read for bit0 */
 static uint32_t shw_keys(uint32_t *pa)
 {

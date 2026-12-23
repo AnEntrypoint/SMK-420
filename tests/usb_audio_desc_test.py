@@ -123,7 +123,7 @@ def smk_name(loader):
     product = bytes(ord(x) if isinstance(x, str) else x for x in values)
     assert product[0] == len(product) and product[1] == 3
     name = product[2:].decode("utf-16-le")
-    assert name == ("Melodee SMK-37 Update" if loader else "Melodee SMK-37"), name
+    assert name == ("Melodee SMK-37 Update" if loader else "SMK-420"), name
     print(f"USB name (SMK-37, loader={loader}): {name}: OK")
 
 

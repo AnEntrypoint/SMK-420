@@ -54,12 +54,16 @@ fn main() {
         let end = start(&package, folder, None, buttons, ms);
         r.expect(&format!("{name}: it starts and sounds"), end.download.is_none() && end.sounds);
     }
+    let rescue = start(&package, folder, None, &[OCTAVE_DOWN], 5000);
+    println!("  OCTAVE- held from power-on: download mode after {:?} ms", rescue.download);
+    r.expect("OCTAVE- alone: download mode by the stub", rescue.download.is_some());
+    let bank = start(&package, folder, None, &[FADER_BANK], 3000);
+    r.expect("FADER BANK alone: it starts and sounds", bank.download.is_none() && bank.sounds);
     let mut spoiled = Keyboard::on(&package, "door", &a[2], false, None).flash();
     let packed = (symbol(folder, "_rt_load").expect("_rt_load") - 0x0200_0000 + 0x4000) as usize;
     for byte in &mut spoiled[packed + 0x200..packed + 0x400] { *byte ^= 0x5A; }
     let broken = start(&package, folder, Some(&spoiled), &[], 0);
     r.expect("spoiled contents do not start", !broken.sounds);
-    let rescued = start(&package, folder, Some(&spoiled), &[KNOB_BANK, REC], 5000);
-    r.expect("spoiled contents, both held: download mode by the buttons", rescued.download.is_some_and(|ms| (450..900).contains(&ms)) && rescued.plain);
+    r.expect("spoiled contents, nothing held: download mode by itself", broken.download.is_some());
     std::process::exit((r.failed > 0) as i32);
 }

@@ -211,10 +211,13 @@ enum { PAIRINGS_A_START = 4, PAIRING_REST_MS = 10000, HANDS_OFF_MS = 5000, QUIET
 
 static pairing_t pairing_now(void)
 {
+    uint32_t ie = fm1_icfg();
+    fm1_irq_off();
     pairing_t p = {.valid = mb_saved.valid};
     memcpy(p.addr, mb_saved.addr, sizeof p.addr);
     memcpy(p.bond, mb_saved.bond, sizeof p.bond);
     memcpy(p.dev, mb_saved.dev, sizeof p.dev);
+    fm1_icfg_set(ie);
     return p;
 }
 

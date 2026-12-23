@@ -4,11 +4,11 @@
 #include "smk_input.h"
 #include "fm1_sys.h"
 
-enum { DOOR_MS = 500, DOOR_FIRST_COLUMN = 2, DOOR_SECOND_COLUMN = 4, DOOR_ROWS = 0x60, DOOR_ROW = 0x40, DOOR_MISSES = 2, DOOR_SETTLE_US = 40 };
+enum { DOOR_MS = 500, DOOR_FIRST_COLUMN = 2, DOOR_SECOND_COLUMN = 4, DOOR_ROWS = 0x60, DOOR_ROW = 0x40, DOOR_MISSES = 2, DOOR_SETTLE_US = 40, DOOR_WORDS = 16 };
 
 static uint32_t door_rows(uint32_t column)
 {
-    volatile uint32_t word = SMK_COLW(column) & 0xFFFFFFC7u;
+    volatile uint32_t word = SMK_COLW((column + DOOR_WORDS - 1u) % DOOR_WORDS) & 0xFFFFFFC7u;
     SMK_SPI2_CON |= 0x4000u;
     SMK_SPI2_ADR = (uint32_t)(uintptr_t)&word;
     SMK_SPI2_CNT = 4u;

@@ -188,6 +188,7 @@ static void scr_player_flags(screen_live_t *s, const instrument_t *i, screen_vie
     uint32_t sound = i->now.sound % SOUND_COUNT;
     s->flags[0] = 0;
     v->flags = s->flags;
+    if (i->live) scr_say(s->flags, sizeof s->flags, "LIVE ");
     if (i->route.out) { scr_say(s->flags, sizeof s->flags, i->route.drums_low ? "DRUMS > KO" : "KEYS > KO"); return; }
     if (i->now.arps >> sound & 1u) scr_say(s->flags, sizeof s->flags, "ARP ");
     if (i->now.chords >> sound & 1u) scr_say(s->flags, sizeof s->flags, "CHORD ");
@@ -198,24 +199,35 @@ static void scr_player_flags(screen_live_t *s, const instrument_t *i, screen_vie
     }
 }
 
+static int scr_in_take(const instrument_t *i)
+{
+    uint32_t takes = 0, sounds = 0;
+    for (uint32_t n = 0; n < FAR_LOOPS; n++) takes |= i->far.state[n] == FAR_RECORDS || i->far.state[n] == FAR_FINISHING;
+    for (uint32_t n = 0; n < LOOP_COUNT; n++) sounds |= (uint32_t)loop_sounds(&i->loops.loop[n]);
+    return mc_there(i) && takes && sounds && !i->loops.stopped;
+}
+
 static void scr_player_notice(screen_live_t *s, const instrument_t *i, screen_view_t *v)
 {
     static const struct { char text[12]; uint8_t with; } SAID[] = {
         [SAYS_NOTHING] = {"", 0}, [SAYS_FULL] = {"FULL", 0}, [SAYS_ALONE] = {"ALONE", 0}, [SAYS_CLEAN] = {"CLEAN", 0}, [SAYS_DROP] = {"DROP", 0}, [SAYS_STOP] = {"STOP", 0},
         [SAYS_PLAY] = {"PLAY", 0}, [SAYS_BACK] = {"BACK", 1}, [SAYS_THROWN] = {"THROWN", 1}, [SAYS_STORED] = {"KEPT", 2}, [SAYS_CALLED] = {"CALLED", 2},
-        [SAYS_EMPTIED] = {"EMPTIED", 2}, [SAYS_KEPT] = {"KEPT", 1}, [SAYS_NOT_THERE] = {"NOTHING", 0}, [SAYS_CLEARED] = {"ALL CLEAR", 0}, [SAYS_DROPPED] = {"DROPPED", 0}, [SAYS_LOADED] = {"LOADED", 3}, [SAYS_ARP_LATCHED] = {"ARP", 4}, [SAYS_REPEAT_LATCHED] = {"REPEAT", 4}, [SAYS_SCALE] = {"SCALE", 5}, [SAYS_PADS] = {"PADS", 6},
+        [SAYS_EMPTIED] = {"EMPTIED", 2}, [SAYS_KEPT] = {"KEPT", 1}, [SAYS_NOT_THERE] = {"NOTHING", 0}, [SAYS_CLEARED] = {"ALL CLEAR", 0}, [SAYS_DROPPED] = {"DROPPED", 0}, [SAYS_LOADED] = {"LOADED", 3}, [SAYS_ARP_LATCHED] = {"ARP", 4}, [SAYS_REPEAT_LATCHED] = {"REPEAT", 4}, [SAYS_SCALE] = {"SCALE", 5}, [SAYS_PADS] = {"PADS", 6}, [SAYS_DRUM] = {"DRUM <", 7}, [SAYS_PHRASE] = {"PHRASE", 7}, [SAYS_PHRASE_OFF] = {"NO PHRASE", 0},
     };
     uint32_t says = i->notice, with = i->notice_with;
     v->notice = v->notice_small = v->notice_value = 0;
+    v->alarm = 0;
     if (!s->starts) { s->starts = 1; s->began_ms = v->now_ms; s->began = i->revision; }
     if (s->starts == 1 && (v->now_ms - s->began_ms >= SCR_START_MS || s->began != i->revision || s->touched)) s->starts = 2;
     if (s->starts == 1) v->notice = "SMK-420";
+    if (scr_in_take(i)) { v->notice = "SMK IN TAKE"; v->alarm = 1; }
     if (!says || says >= sizeof SAID / sizeof SAID[0] || i->ms - i->notice_ms >= NOTICE_MS) return;
     if (s->touched && (int32_t)(s->touched_ms - i->notice_ms) > 0) return;
     v->notice = SAID[says].text;
+    v->alarm = 0;
     if (!SAID[says].with) return;
     s->what[0] = 0;
-    scr_say(s->what, sizeof s->what, SAID[says].with == 4 ? "LATCHED" : SAID[says].with == 3 || SAID[says].with == 5 ? "" : SAID[says].with == 6 ? (with ? "MC-420" : "SMK-420") : SAID[says].with == 2 ? "A" : with < LOOP_COUNT ? "LOOP " : "SOUNDS");
+    scr_say(s->what, sizeof s->what, SAID[says].with == 4 ? "LATCHED" : SAID[says].with == 3 || SAID[says].with == 5 ? "" : SAID[says].with == 6 ? (with ? "MC-420" : "SMK-420") : SAID[says].with == 7 ? SCR_SOUND_NAME[with % SOUND_COUNT] : SAID[says].with == 2 ? "A" : with < LOOP_COUNT ? "LOOP " : "SOUNDS");
     if (SAID[says].with == 5) { scr_say(s->what, sizeof s->what, SCR_PAGE[PAGE_SCALE].low[i->now.root % 12u]); scr_say(s->what, sizeof s->what, " "); scr_say(s->what, sizeof s->what, SCR_SCALE_NAME[job_place(J_SCALE_KIND, i->now.value[0][J_SCALE_KIND])]); }
     else if (SAID[says].with == 3) (void)scr_place_said(s->what, sizeof s->what, i, with);
     else if (SAID[says].with == 2 || (SAID[says].with == 1 && with < LOOP_COUNT)) scr_say_number(s->what, sizeof s->what, (int32_t)with + 1);

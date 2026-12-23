@@ -108,6 +108,7 @@ static void mc_beat(instrument_t *i, const uint8_t *b)
     int free = !plays(i) && i->loops.take == NO_PAD && !fingers(i) && !i->out.runs && !i->again_on, follows = i->beat.follows;
     if (bpm < BPM_LOWEST || bpm > BPM_HIGHEST) return;
     beat_heard(&i->beat, bpm, place, free);
+    beat_counts(&i->beat, place);
     if (free) {
         uint32_t since = beat_now(&i->beat) - i->beat.bar;
         i->loops.top = i->beat.bar + since / BAR_TICKS * BAR_TICKS;
@@ -138,6 +139,8 @@ static void mc_hears(instrument_t *i, uint32_t port, const uint8_t *frame, uint3
     uint32_t type = frame[5], there = mc_there(i);
     if (there && port != i->link.port) return;
     if (!there && type != FAR_ANNOUNCE) return;
+    f->beats = i->beat.follows;
+    f->beat = (uint16_t)(beat_far(&i->beat) / (BEAT_TICKS / 64u));
     if (!far_message(f, frame, count, i->ms)) return;
     if (!there) { if (f->there) mc_begins(i, port); return; }
     if (!f->there) { mc_ends(i); return; }
@@ -310,6 +313,7 @@ static uint32_t mc_note_of(const instrument_t *i, uint32_t hold, uint32_t key)
     static const uint8_t PATCHES[LOW_KEYS] = {0, 1, 8, 9, 16, 17, 24, 25, 32, 33, 66, 65};
     if (!mc_there(i)) return 0;
     if (hold == FX) return (key == LOW_C || key == LOW_D) && !mc_side(i) ? 0u : FXS[key] + 1u;
+    if (hold == GLOBE && key == LOW_G && !mc_side(i)) return 0;
     if (hold == GLOBE) return GLOBES[key] + (key == LOW_A ? job_place(J_SET, i->now.value[0][J_SET]) : 0u) + 1u;
     return hold == PATCH && mc_side(i) ? PATCHES[key] + 1u : 0u;
 }
@@ -319,6 +323,7 @@ static int mc_choice(instrument_t *i, uint32_t hold, uint32_t key, int on)
     uint32_t note = on ? mc_note_of(i, hold, key) : i->mc_choice[key], throws = key == LOW_C || key == LOW_D;
     i->mc_choice[key] = (uint8_t)(on ? note : 0u);
     if (note && mc_there(i)) link_note(&i->link, MC, note - 1u, on ? 127 : 0);
+    if (on ? hold == GLOBE && note && (key == LOW_GS || key == LOW_AS) : (key == LOW_GS || key == LOW_AS)) far_input(&i->far, key == LOW_GS ? 1u : 2u, on, i->ms);
     if (on) i->chosen = (uint8_t)key;
     if (on && hold == PARA && mc_there(i) && mc_side(i)) { says(i, SAYS_NOT_THERE, NOBODY); return 1; }
     return note && !(hold == FX && !throws) && !(hold == GLOBE && key == LOW_D);

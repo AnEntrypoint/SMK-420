@@ -95,7 +95,8 @@ enum { FROM_ZERO, FROM_MIDDLE, FROM_RIGHT, IN_PLACES };
     X(LIGHT, "LIGHT", OF_ALL, FROM_ZERO, 0, 16383, 0) \
     X(GROOVE, "GROOVE", OF_ALL, FROM_ZERO, 0, 0, 0) \
     X(SET, "SET", OF_ALL, IN_PLACES, 6, 0, 0) \
-    X(OUTPUT, "OUTPUT", OF_ALL, FROM_ZERO, 0, 12288, 0)
+    X(OUTPUT, "OUTPUT", OF_ALL, FROM_ZERO, 0, 12288, 0) \
+    X(FAR_INPUT, "INPUT 1", OF_LINK, FROM_MIDDLE, 0, 8192, 0)
 
 #define JOB_NAME(id, name, scope, draw, places, base, caught) J_##id,
 enum { JOBS(JOB_NAME) J_COUNT };
@@ -122,7 +123,7 @@ static const uint8_t MAP[PAGE_COUNT][2][CONTROL_COUNT] = {
     [PAGE_REPEAT] = SAME(J(REPEAT_LATCH), 0, J(REPEAT_RATE), J(REPEAT_GATE), J(REPEAT_ACCENT), J(REPEAT_SWING)),
     [PAGE_SCALE] = SAME(0, 0, 0, 0, 0, 0, J(SCALE_KIND)),
     [PAGE_CHORD] = SAME(0, 0, J(STRUM), 0, 0, 0, J(INVERSION), J(CHORD_SPREAD)),
-    [PAGE_GLOBE] = {{0, 0, J(TEMPO), J(LIGHT), 0, J(GROOVE), 0, J(SET), 0, 0, 0, J(OUTPUT)}, {0, 0, J(TEMPO), 0, 0, J(GROOVE), 0, J(SET)}},
+    [PAGE_GLOBE] = {{0, 0, J(TEMPO), J(LIGHT), 0, J(GROOVE), 0, J(SET), 0, 0, 0, J(OUTPUT)}, {J(FAR_INPUT), 0, J(TEMPO), 0, 0, J(GROOVE), 0, J(SET)}},
 };
 #undef J
 #undef SAME

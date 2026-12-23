@@ -36,7 +36,7 @@
  * drives it high again before a hand-over. Nothing in this file changed but the version. */
 #ifndef STUB_CORE_H
 #define STUB_CORE_H
-#define STUB_VERSION 3                   /* in the stub's header (crt0_stub.S: no C suffix) and the RAM mailbox */
+#define STUB_VERSION 4                   /* in the stub's header (crt0_stub.S: no C suffix) and the RAM mailbox */
 #ifndef __ASSEMBLER__
 #include <stdint.h>
 

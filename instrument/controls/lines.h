@@ -7,13 +7,13 @@
 enum { POINTS_A_BEAT = 16, POINTS_A_BAR = 64, LINE_BARS = 16, LINE_COUNT = 64, LINE_CHUNKS = 112, NO_CHUNK = 255, TOUCH_POINTS = POINTS_A_BEAT / 2, NEAR_START = 16384 / 20, GESTURE = 16384 * 8 / 100 };
 
 typedef struct { uint64_t recorded; uint8_t value[POINTS_A_BAR]; } chunk_t;
-enum { LINE_NEW, LINE_KEPT, LINE_ASLEEP };
+enum { LINE_NEW, LINE_KEPT, LINE_ASLEEP, LINE_COMING };
 typedef struct { uint8_t key, touched, bars, age, chunk[LINE_BARS]; uint16_t moved, still; int32_t live, last, first, reach; } line_t;
 typedef struct { line_t line[LINE_COUNT]; chunk_t chunk[LINE_CHUNKS]; uint8_t taken[LINE_CHUNKS]; uint8_t used; } lines_t;
 
 static void lines_start(lines_t *l) { memset(l, 0, sizeof *l); }
 
-static int line_on(const line_t *e) { return e->bars && e->age != LINE_ASLEEP; }
+static int line_on(const line_t *e) { return e->bars && e->age < LINE_ASLEEP; }
 
 static line_t *lines_find(lines_t *l, uint32_t key)
 {
@@ -32,17 +32,16 @@ static void line_rests(lines_t *l, line_t *e) { if (e->age == LINE_KEPT) e->age 
 
 static void lines_free(lines_t *l, uint32_t key)
 {
-    line_t *e = lines_find(l, key);
-    if (e) line_rests(l, e);
+    for (line_t *e = l->line; e < l->line + LINE_COUNT; e++) if (e->bars && e->key == key && e->age != LINE_ASLEEP) line_rests(l, e);
 }
 
-static void lines_rest(lines_t *l) { for (uint32_t i = 0; i < LINE_COUNT; i++) if (line_on(&l->line[i])) line_rests(l, &l->line[i]); }
+static void lines_rest(lines_t *l) { for (uint32_t i = 0; i < LINE_COUNT; i++) if (l->line[i].bars && l->line[i].age != LINE_ASLEEP) line_rests(l, &l->line[i]); }
 
 static void lines_keep(lines_t *l)
 {
     for (line_t *e = l->line; e < l->line + LINE_COUNT; e++) {
         if (e->bars && e->age == LINE_ASLEEP) line_drop(l, e);
-        else if (e->bars && !e->touched) e->age = LINE_KEPT;
+        else if (line_on(e) && !e->touched) e->age = LINE_KEPT;
     }
 }
 
@@ -50,7 +49,7 @@ static void lines_return(lines_t *l)
 {
     for (line_t *e = l->line; e < l->line + LINE_COUNT; e++) {
         if (e->bars && e->age == LINE_NEW) line_drop(l, e);
-        else if (e->bars) e->age = LINE_KEPT;
+        else if (e->bars && e->age == LINE_ASLEEP) e->age = LINE_KEPT;
     }
 }
 

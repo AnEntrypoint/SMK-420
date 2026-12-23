@@ -289,8 +289,18 @@ static void low_keys(void)
     fresh(1);
     press(GLOBE);
     wait(400);
+    clear();
+    key(LOW_G, 100);
+    wait(30);
+    EXPECT("LIVE is ours while the keys are", !on_channel(16));
+    let(GLOBE);
+    tap(BT);
+    wait(500);
+    press(GLOBE);
+    wait(400);
     for (uint32_t k = 0; k < LOW_KEYS; k++) { clear(); key(k, 100); wait(30); EXPECT("GLOBE's low keys are its own, lit or not", count_of(9, 16, GLOBES[k]) == 1u && count_of(8, 16, GLOBES[k]) == 1u && on_channel(16) == 2u); }
     let(GLOBE);
+    tap(BT);
     EXPECT("and never ours", !in.loops.any_beat && !in.now.gate_mode);
     press(FX);
     wait(400);
@@ -533,6 +543,123 @@ static void pads_rise_and_fall(void)
     }
 }
 
+static const char *knob_says(uint32_t knob)
+{
+    static char text[24];
+    looks();
+    scr_say_value(text, sizeof text, scr_shows(&view, scr_job(&view, knob)), scr_places(scr_job(&view, knob)), view.value[knob], view.given[knob]);
+    return view.missing >> knob & 1u ? "-" : text;
+}
+
+static void input_levels(void)
+{
+    fresh(1);
+    tap(BT);
+    wait(500);
+    press(GLOBE);
+    wait(400);
+    clear();
+    instrument_turn(&in, K1, 600);
+    wait(60);
+    EXPECT("no input held: nothing", !on_channel(16) && !strcmp(knob_says(K1), "-"));
+    instrument_key(&in, LOW_GS, 100);
+    wait(30);
+    told(FAR_NAME, "20 44 55 42");
+    tells(FAR_VALUES, (const uint8_t[]){0, 127}, 2);
+    wait(1200);
+    EXPECT("the right end is +12 dB", !strcmp(knob_says(K1), "+12dB"));
+    tells(FAR_VALUES, (const uint8_t[]){0, 64}, 2);
+    wait(1200);
+    EXPECT("the middle is 0 dB", !strcmp(knob_says(K1), "0dB") && !strcmp(scr_name_at(&view, K1, 0), "INPUT 1"));
+    clear();
+    instrument_turn(&in, K1, 1200);
+    wait(60);
+    EXPECT("K1 is its level", on_channel(16) && in.far.value[PAGE_GLOBE][K1] > 9000 && in.far.value[PAGE_FIXED][K1] == 0);
+    instrument_key(&in, LOW_AS, 100);
+    looks();
+    EXPECT("both", !strcmp(scr_name_at(&view, K1, 0), "INPUTS"));
+    instrument_key(&in, LOW_GS, 0);
+    looks();
+    EXPECT("the second alone", !strcmp(scr_name_at(&view, K1, 0), "INPUT 2"));
+    instrument_key(&in, LOW_AS, 0);
+    clear();
+    instrument_turn(&in, K1, 600);
+    wait(60);
+    EXPECT("let go: nothing again", !on_channel(16));
+    let(GLOBE);
+    static const int16_t LEVEL_AT[7][2] = {{16383, 12}, {11585, 6}, {8192, 0}, {5793, -6}, {4096, -12}, {2048, -24}, {1024, -36}};
+    for (uint32_t n = 0; n < 7; n++) EXPECT("the level in dB", scr_input_level(LEVEL_AT[n][0]) == LEVEL_AT[n][1]);
+}
+
+static void station_values(void)
+{
+    fresh(1);
+    tap(BT);
+    wait(500);
+    tap(PARA);
+    tells(FAR_SYNTH, (const uint8_t[]){12, 100}, 2);
+    wait(400);
+    looks();
+    EXPECT("K4 of the station is its number 12", view.station && view.value[K4] == far_wide(100));
+    tells(FAR_SYNTH_TEXT, (const uint8_t *)"\x0c" "1.4 kHz", 8);
+    wait(20);
+    EXPECT("and says what the MC-420 says", !strcmp(knob_says(K4), "1.4 kHz"));
+    tells(FAR_SYNTH, (const uint8_t[]){12, 50}, 2);
+    wait(400);
+    EXPECT("an old text goes with a new number", strcmp(knob_says(K4), "1.4 kHz"));
+}
+
+static void lies_at(uint32_t type, uint32_t loop, uint32_t place, uint32_t when)
+{
+    if (type == FAR_LOOP) tells(type, (const uint8_t[]){(uint8_t)loop, 3, 100, 0, 16, place & 127u, (uint8_t)(place >> 7), when & 127u, (uint8_t)(when >> 7)}, 9);
+    else tells(type, (const uint8_t[]){1, (uint8_t)loop, place & 127u, (uint8_t)(place >> 7), when & 127u, (uint8_t)(when >> 7)}, 6);
+}
+static void beats_at(uint32_t beat_1024) { tells(FROM_FAR, (const uint8_t[]){120000 & 127, 120000 >> 7 & 127, 120000 >> 14, beat_1024 & 127u, beat_1024 >> 7 & 127u, (uint8_t)(beat_1024 >> 14)}, 6); }
+static int32_t place_now(uint32_t loop) { return (int32_t)(far_count(&in.far, in.ms) - in.far.start[loop]); }
+
+static void late_places(void)
+{
+    fresh(1);
+    told(FAR_TIME, "09 30 09 10 00 00 00");
+    lies_at(FAR_LOOP, 2, 300, 5);
+    wait(5);
+    int32_t early = place_now(2);
+    EXPECT("without a shared beat it counts from arrival", early >= 300 && early <= 304);
+    uint32_t began = ms_whole, start = 127u * 1024u;
+    for (uint32_t n = 0; n < 12; n++) { beats_at((start + (ms_whole - began) * 2048u / 1000u) & 131071u); wait(500); }
+    uint32_t now = (127u * 64u + (ms_whole - began) * 128u / 1000u) & 8191u;
+    lies_at(FAR_LOOP, 3, 300, (now - 19u) & 8191u);
+    lies_at(FAR_LOOP, 4, 300, (now + 20u) & 8191u);
+    lies_at(FAR_LOOP, 5, 300, (now - 300u) & 8191u);
+    lies_at(FAR_PENDING, 6, 40, (now - 19u) & 8191u);
+    wait(5);
+    int32_t late = place_now(3), ahead = place_now(4), far_off = place_now(5), left = (int32_t)(in.far.pending_at - far_count(&in.far, in.ms));
+    EXPECT("what came late is where it is by now", late >= 317 && late <= 323);
+    EXPECT("a little ahead counts as now", ahead >= 300 && ahead <= 303);
+    EXPECT("more than two beats counts from arrival", far_off >= 300 && far_off <= 303);
+    EXPECT("what is left is less", left >= 17 && left <= 22);
+}
+
+static void own_loops_in_its_take(void)
+{
+    fresh(0);
+    tap_pad(0);
+    for (uint32_t n = 0; n < 4; n++) { key(0, 60); wait(440); }
+    tap_pad(0);
+    talks = 3;
+    wait(DEAD_MS + 1500);
+    looks();
+    EXPECT("nothing to say while it records nothing", !view.notice);
+    state(0, FAR_RECORDS);
+    wait(100);
+    looks();
+    EXPECT("own loops sound into its take", view.notice && !strcmp(view.notice, "SMK IN TAKE") && view.alarm);
+    tap(SEQ);
+    wait(2300);
+    looks();
+    EXPECT("taken out", !view.notice && !view.alarm);
+}
+
 static void sustains(void)
 {
     fresh(0);
@@ -602,6 +729,10 @@ int main(void)
     follows();
     lights();
     pads_rise_and_fall();
+    own_loops_in_its_take();
+    late_places();
+    input_levels();
+    station_values();
     sustains();
     crowded();
     for (uint32_t seed = 1; seed <= 12u && bad < 20u; seed++) hostile(seed * 7919u);

@@ -639,8 +639,80 @@ static void spoiled(void)
     EXPECT("nonsense leaves no notes behind", !in.loops.notes_used);
 }
 
+static void long_move(uint32_t key, uint32_t bend)
+{
+    int32_t v;
+    for (uint32_t p = 0; p < 16u * POINTS_A_BAR; p++) {
+        (void)lines_touch(&in.lines, key, (int32_t)(p * bend % 16000u), 16);
+        for (uint32_t n = 0; n < LINE_COUNT; n++) if (in.lines.line[n].bars && in.lines.line[n].touched) (void)lines_point(&in.lines, n, p, &v);
+    }
+    lines_let_go(&in.lines, key);
+}
+
+static void lines_are_sound(void)
+{
+    const lines_t *l = &in.lines;
+    uint32_t owners[LINE_CHUNKS] = {0}, used = 0;
+    for (uint32_t n = 0; n < LINE_COUNT; n++) {
+        const line_t *e = &l->line[n];
+        if (!e->bars) continue;
+        EXPECT("sixteen bars at most", e->bars <= LINE_BARS && e->age != LINE_COMING);
+        for (uint32_t b = 0; b < LINE_BARS; b++) if (e->chunk[b] != NO_CHUNK) { EXPECT("a real piece", e->chunk[b] < LINE_CHUNKS); owners[e->chunk[b] % LINE_CHUNKS]++; }
+    }
+    for (uint32_t c = 0; c < LINE_CHUNKS; c++) { EXPECT("each piece has one owner or none", owners[c] == l->taken[c]); used += l->taken[c]; }
+    EXPECT("the count of pieces", used == l->used);
+}
+
+static void hands_while_it_comes(void)
+{
+    enum { TURNED, PLAYED, BACK_KNOB, BACK_SEQ, MOMENT, STEP_BACK, ACTS };
+    memset(chip, 0xFF, sizeof chip);
+    power_on();
+    two_loops();
+    tap(PLAY);
+    wait(200);
+    uint32_t keys[3] = {line_key(&in, SOUND_BASS, J_REVERB), line_key(&in, SOUND_BASS, J_FILTER), line_key(&in, SOUND_BASS, J_DRIVE)};
+    for (uint32_t n = 0; n < 3; n++) long_move(keys[n], 7u + n);
+    in.moment[2] = in.now;
+    in.moment[2].used = 1;
+    in.now.sung[3] = SOUND_LEAD + 1u;
+    in.now.sung_note[3] = 61;
+    (void)phrase_add(&in.phrase, 0, 200, 40, 90);
+    (void)phrase_add(&in.phrase, 480, 100, 43, 70);
+    in.phrase.sound = SOUND_PAD;
+    phrase_t phrase = in.phrase;
+    uint32_t whole = lines_sum(&in.lines);
+    open_store();
+    tap(OCTAVE_UP);
+    EXPECT("stored", in.store.state == STORE_DONE);
+    for (uint32_t act = 0; act < ACTS; act++) for (uint32_t after = 0; after < 14; after++) {
+        power_on();
+        in.now.value[0][J_SET] = (int16_t)place_value(J_SET, 0);
+        bring_asks(&in, 1);
+        for (uint32_t n = 0; n < 4000 && in.bring.state != BRING_LINES; n++) turn();
+        EXPECT("moves are coming", in.bring.state == BRING_LINES);
+        if (act == PLAYED) play_pressed(&in);
+        for (uint32_t n = 0; n < after && in.bring.state == BRING_LINES; n++) turn();
+        if (act == TURNED) own_set(&in, NO_HOLD, K1, 5000);
+        if (act == PLAYED) own_set(&in, NO_HOLD, K1, 5000);
+        if (act == BACK_KNOB) own_set(&in, BACK, K1, 0);
+        if (act == BACK_SEQ) { swap_keep(&in); lines_stop_coming(&in); lines_rest(&in.lines); }
+        if (act == MOMENT) moment_call(&in, &in.moment[2]);
+        if (act == STEP_BACK) undo(&in);
+        for (uint32_t n = 0; n < 200; n++) turn();
+        EXPECT("the rest has come", in.bring.state == BRING_NONE);
+        lines_are_sound();
+        if (act == STEP_BACK) EXPECT("nothing of the set is left", !in.lines.used && !in.phrase.count);
+        if (act == TURNED && after > 12) EXPECT("the other moves are there", lines_find(&in.lines, keys[1]) && lines_find(&in.lines, keys[2]) && !lines_find(&in.lines, keys[0]));
+    }
+    power_on();
+    load(1);
+    EXPECT("moves, drum and phrase as they were", lines_sum(&in.lines) == whole && in.now.sung[3] == SOUND_LEAD + 1u && in.now.sung_note[3] == 61 && !memcmp(&phrase, &in.phrase, sizeof phrase));
+}
+
 int main(void)
 {
+    hands_while_it_comes();
     page();
     comes_back();
     hands_and_guests();

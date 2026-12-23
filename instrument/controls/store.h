@@ -2,7 +2,7 @@
  * Copyright (C) 2026 lanmower */
 #pragma once
 
-enum { PART_END, PART_NOW, PART_MOMENT, PART_LOOPS, PART_LINES, PART_SOUND, PART_KIT, PART_TEMPO };
+enum { PART_END, PART_NOW, PART_MOMENT, PART_LOOPS, PART_LINES, PART_SOUND, PART_KIT, PART_TEMPO, PART_PHRASE };
 enum { STORE_HOLD_MS = 1000, STORE_LEFT_MS = 10000, STORE_TOLD_MS = 1000, STORE_FAILED_MS = 2500, STORE_KNOB_STEP = 512, NOTES_A_BLOCK = 24, CHUNKS_A_BLOCK = 4, SET_WORDS = SOUND_COUNT * J_COUNT + KIT_DRUMS * CONTROL_COUNT, SET_UNTOUCHED = 128 };
 _Static_assert((int)STYLES <= (int)SET_UNTOUCHED, "a style leaves room for the mark of an untouched set");
 static const uint8_t STORES[] = {HOLDS_SET, HOLDS_LOOPS, HOLDS_SOUND, HOLDS_KIT, HOLDS_START};
@@ -18,6 +18,42 @@ static uint32_t take_number(reader_t *r)
 }
 static int32_t value_fit(int32_t v) { return v < 0 ? 0 : v > VALUE_TOP ? VALUE_TOP : v; }
 static int16_t *set_word(set_t *s, uint32_t n) { return n < SOUND_COUNT * J_COUNT ? &s->value[n / J_COUNT][n % J_COUNT] : &s->drum[(n - SOUND_COUNT * J_COUNT) / CONTROL_COUNT][(n - SOUND_COUNT * J_COUNT) % CONTROL_COUNT]; }
+
+static void put_sung(writer_t *w, const set_t *s)
+{
+    for (uint32_t d = 0; d < KIT_DRUMS; d++) if (s->sung[d]) { writer_byte(w, d + 1u); writer_byte(w, s->sung[d]); writer_byte(w, s->sung_note[d]); }
+    writer_byte(w, 0);
+}
+
+static void take_sung(reader_t *r, set_t *s)
+{
+    memset(s->sung, 0, sizeof s->sung);
+    memset(s->sung_note, 0, sizeof s->sung_note);
+    for (uint32_t d; !r->over && (d = reader_byte(r)) != 0u && d <= KIT_DRUMS;) {
+        uint32_t sound = reader_byte(r), note = reader_byte(r);
+        s->sung[d - 1u] = (uint8_t)(sound > SOUND_DRUMS ? 0u : sound);
+        s->sung_note[d - 1u] = (uint8_t)(note & 127u);
+    }
+}
+
+static void put_phrase(writer_t *w, const phrase_t *p)
+{
+    writer_byte(w, PART_PHRASE);
+    writer_byte(w, p->sound);
+    writer_byte(w, p->count);
+    for (uint32_t n = 0; n < p->count; n++) { put_two(w, p->note[n].at); put_two(w, p->note[n].length); writer_byte(w, p->note[n].note); writer_byte(w, p->note[n].velocity); }
+}
+
+static int take_phrase(reader_t *r, phrase_t *p)
+{
+    uint32_t count;
+    memset(p, 0, sizeof *p);
+    p->sound = (uint8_t)(reader_byte(r) % SOUND_DRUMS);
+    count = reader_byte(r);
+    if (count > PHRASE_NOTES) return 0;
+    for (uint32_t n = 0; n < count; n++) { uint32_t at = take_two(r), length = take_two(r), note = reader_byte(r) & 127u, velocity = reader_byte(r) & 127u; (void)phrase_add(p, at, length, note, velocity); }
+    return 1;
+}
 
 static void put_set(writer_t *w, set_t *s, set_t *plain)
 {
@@ -38,6 +74,7 @@ static void put_set(writer_t *w, set_t *s, set_t *plain)
     for (uint32_t n = 0; n < SOUND_COUNT; n++) { writer_byte(w, s->chord[n]); writer_byte(w, s->moves[n]); writer_byte(w, s->wave[n]); }
     const uint8_t rest[8] = {s->arps, s->chords, s->repeats, s->scales, s->root, s->sound, s->gate_mode, s->used};
     for (uint32_t n = 0; n < sizeof rest; n++) writer_byte(w, rest[n]);
+    put_sung(w, s);
 }
 
 static void take_set(reader_t *r, set_t *s)
@@ -62,6 +99,7 @@ static void take_set(reader_t *r, set_t *s)
     s->sound = (uint8_t)(reader_byte(r) % SOUND_DRUMS);
     s->gate_mode = (uint8_t)(reader_byte(r) % GATE_MODES);
     s->used = (uint8_t)reader_byte(r) & 1u;
+    take_sung(r, s);
 }
 
 static void put_loops(writer_t *w, const loops_t *l)
@@ -133,6 +171,7 @@ static void store_says(void *self, writer_t *w)
         writer_byte(w, PART_KIT);
         put_two(w, (uint32_t)i->now.value[0][J_KIT]);
         for (uint32_t d = 0; d < KIT_DRUMS; d++) for (uint32_t c = 0; c < CONTROL_COUNT; c++) put_two(w, (uint32_t)i->now.drum[d][c]);
+        put_sung(w, &i->now);
     }
     if (holds == HOLDS_SET || holds == HOLDS_START) {
         put_tempo(w, i);
@@ -140,6 +179,7 @@ static void store_says(void *self, writer_t *w)
         put_set(w, &i->now, &i->coming);
     }
     if (holds == HOLDS_SET) for (uint32_t m = 0; m < MOMENTS; m++) if (i->moment[m].used) { writer_byte(w, PART_MOMENT); writer_byte(w, m); put_set(w, &i->moment[m], &i->coming); }
+    if (holds == HOLDS_SET && i->phrase.count) put_phrase(w, &i->phrase);
     if (holds == HOLDS_SET || holds == HOLDS_LOOPS) {
         if (holds == HOLDS_LOOPS) put_tempo(w, i);
         writer_byte(w, PART_LOOPS);
@@ -162,7 +202,7 @@ static int something_sounds(const instrument_t *i)
     uint32_t held = 0;
     for (uint32_t k = 0; k < KEY_COUNT; k++) held |= i->key[k].count;
     for (uint32_t s = 0; s < SOUND_DRUMS; s++) held |= i->arp[s].on && i->arp[s].sounding;
-    return i->outside || i->sustain || (i->drum_ms && i->ms - i->drum_ms < DRUM_RINGS_MS) || plays(i) || i->loops.take != NO_PAD || i->out.runs || held || i->again_on;
+    return i->outside || i->sustain || phrase_sounds(i->phrases) || (i->drum_ms && i->ms - i->drum_ms < DRUM_RINGS_MS) || plays(i) || i->loops.take != NO_PAD || i->out.runs || held || i->again_on;
 }
 
 static int store_offers(const instrument_t *i) { return i->store.state == STORE_OPEN && !something_sounds(i) && i->bring.state == BRING_NONE && (i->store.place || STORES[i->store.what] == HOLDS_START); }
@@ -253,7 +293,7 @@ static void bring_asks(instrument_t *i, uint32_t place)
     if (i->bring.state != BRING_NONE || place > PLACE_LAST || !i->places.place[place].holds) { says(i, SAYS_NOT_THERE, NOBODY); return; }
     i->bring.place = (uint8_t)place;
     i->bring.holds = i->places.place[place].holds;
-    if (i->swapped == SWAPPED_ALL) i->swapped = 0;
+    if (i->swapped == SWAPPED_ALL || i->swapped == SWAPPED_PHRASE) i->swapped = 0;
     __asm__ volatile("" ::: "memory");
     i->bring.state = BRING_ASKED;
 }
@@ -265,7 +305,7 @@ static void bring_reads(instrument_t *i, const flash_t *f)
     i->bring.bpm = 0;
     for (uint32_t part; !r->over && (part = reader_byte(r)) != PART_END;) {
         if (part == PART_TEMPO) i->bring.bpm = take_number(r);
-        else if (part == PART_NOW) { take_set(r, &i->coming); memset(i->aside, 0, sizeof i->aside); }
+        else if (part == PART_NOW) { take_set(r, &i->coming); memset(i->aside, 0, sizeof i->aside); memset(&i->phrase_aside, 0, sizeof i->phrase_aside); }
         else if (part == PART_MOMENT) { uint32_t m = reader_byte(r); if (m >= MOMENTS) break; take_set(r, &i->aside[m]); }
         else if (part == PART_SOUND) {
             for (uint32_t j = 0; j < J_COUNT; j++) if (JOB[j].scope == PER_SOUND) i->coming.value[0][j] = (int16_t)value_fit((int16_t)take_two(r));
@@ -276,7 +316,9 @@ static void bring_reads(instrument_t *i, const flash_t *f)
         } else if (part == PART_KIT) {
             i->coming.value[0][J_KIT] = (int16_t)value_fit((int16_t)take_two(r));
             for (uint32_t d = 0; d < KIT_DRUMS; d++) for (uint32_t c = 0; c < CONTROL_COUNT; c++) i->coming.drum[d][c] = (int16_t)value_fit((int16_t)take_two(r));
-        } else break;
+            take_sung(r, &i->coming);
+        } else if (part == PART_PHRASE) { if (!take_phrase(r, &i->phrase_aside)) break; }
+        else break;
     }
     if (i->bring.bpm && (i->bring.bpm < BPM_LOWEST || i->bring.bpm > BPM_HIGHEST)) i->bring.bpm = 0;
     __asm__ volatile("" ::: "memory");
@@ -373,28 +415,37 @@ static void bring_lines(instrument_t *i)
             if (!bars || bars > LINE_BARS || (bars & (bars - 1u)) || !slot || r->over) { b->state = BRING_NONE; return; }
             uint32_t key = reader_byte(r);
             int32_t last = value_fit((int16_t)take_two(r));
-            if (key >= (uint32_t)i->caught * SOUND_COUNT || lines_find(l, key)) { b->state = BRING_NONE; return; }
-            *slot = (line_t){.key = (uint8_t)key, .bars = (uint8_t)bars, .moved = POINTS_A_BAR, .last = last, .live = last, .first = last};
+            if (key >= (uint32_t)i->caught * SOUND_COUNT) { b->state = BRING_NONE; return; }
+            *slot = (line_t){.key = (uint8_t)key, .bars = (uint8_t)bars, .age = LINE_COMING, .moved = POINTS_A_BAR, .last = last, .live = last, .first = last};
             memset(slot->chunk, NO_CHUNK, sizeof slot->chunk);
             b->line = (uint8_t)(slot - l->line);
             b->bars = (uint8_t)bars;
         }
         line_t *e = &l->line[b->line];
-        uint32_t bar = (uint32_t)e->bars - b->bars--;
-        if (!reader_byte(r)) continue;
-        uint32_t c = lines_chunk(l);
-        if (c == NO_CHUNK) { b->state = BRING_NONE; b->bars = 0; return; }
-        e->chunk[bar] = (uint8_t)c;
-        for (uint32_t n = 0; n < 8u; n++) l->chunk[c].recorded |= (uint64_t)reader_byte(r) << (8u * n);
-        for (uint32_t n = 0; n < POINTS_A_BAR; n++) if (l->chunk[c].recorded >> n & 1u) l->chunk[c].value[n] = (uint8_t)reader_byte(r);
+        uint32_t bar = (uint32_t)e->bars - b->bars--, comes = e->bars && e->age == LINE_COMING;
+        if (reader_byte(r)) {
+            uint32_t c = comes ? lines_chunk(l) : (uint32_t)NO_CHUNK;
+            uint64_t recorded = 0;
+            if (comes && c == NO_CHUNK) { lines_stop_coming(i); return; }
+            for (uint32_t n = 0; n < 8u; n++) recorded |= (uint64_t)reader_byte(r) << (8u * n);
+            if (comes) { e->chunk[bar] = (uint8_t)c; l->chunk[c].recorded = recorded; }
+            for (uint32_t n = 0; n < POINTS_A_BAR; n++) if (recorded >> n & 1u) { uint8_t value = (uint8_t)reader_byte(r); if (comes) l->chunk[c].value[n] = value; }
+        }
+        if (b->bars || !comes) continue;
+        if (lines_find(l, e->key)) line_drop(l, e);
+        else e->age = i->swapped == SWAPPED_ALL || i->swapped == SWAPPED_LOOPS ? LINE_NEW : LINE_KEPT;
     }
 }
 
 static void moments_swap(instrument_t *i)
 {
     uint8_t *a = (uint8_t *)i->moment, *b = (uint8_t *)i->aside, was[60];
-    _Static_assert(sizeof i->moment % sizeof was == 0u, "swapped in whole pieces");
-    for (uint32_t n = 0; n < sizeof i->moment; n += sizeof was) { memcpy(was, a + n, sizeof was); memcpy(a + n, b + n, sizeof was); memcpy(b + n, was, sizeof was); }
+    for (uint32_t n = 0, piece = sizeof was; n < sizeof i->moment; n += piece) {
+        if (piece > sizeof i->moment - n) piece = sizeof i->moment - n;
+        memcpy(was, a + n, piece);
+        memcpy(a + n, b + n, piece);
+        memcpy(b + n, was, piece);
+    }
 }
 
 static void bring_loops_in(instrument_t *i)
@@ -430,6 +481,8 @@ static void bring_run(instrument_t *i)
             if (b->holds == HOLDS_KIT) {
                 i->now.value[0][J_KIT] = i->coming.value[0][J_KIT];
                 memcpy(i->now.drum, i->coming.drum, sizeof i->now.drum);
+                memcpy(i->now.sung, i->coming.sung, sizeof i->now.sung);
+                memcpy(i->now.sung_note, i->coming.sung_note, sizeof i->now.sung_note);
             } else {
                 uint32_t s = i->now.sound;
                 for (uint32_t j = 0; j < J_COUNT; j++) if (JOB[j].scope == PER_SOUND) i->now.value[s][j] = i->coming.value[0][j];
@@ -463,6 +516,7 @@ static void bring_run(instrument_t *i)
         i->now.value[0][J_LIGHT] = light;
         i->now.value[0][J_OUTPUT] = output;
         moments_swap(i);
+        phrases_swap(i);
         i->route.sound = i->now.sound;
         instrument_everything(i);
     } else i->was = i->now;

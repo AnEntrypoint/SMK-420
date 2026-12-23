@@ -81,6 +81,7 @@ static void scr_far_controls(screen_far_t *s, const far_t *f, uint32_t hold, scr
 {
     v->moves = 0;
     v->station = f->station;
+    v->inputs = f->inputs;
     v->missing = 0;
     for (uint32_t c = 0; c < CONTROL_COUNT; c++) v->missing |= (uint16_t)(far_missing(f, v->held ? hold : NO_HOLD, f->station && !v->held && c < CONTROL_KNOBS ? c | FAR_OF_STATION : c) << c);
     if (v->page == PAGE_ARP || v->page == PAGE_REPEAT || v->page == PAGE_SCALE || v->page == PAGE_CHORD) return;
@@ -91,7 +92,7 @@ static void scr_far_controls(screen_far_t *s, const far_t *f, uint32_t hold, scr
         uint32_t number = scr_far_number(v, c), station = v->station && !v->held && c < CONTROL_KNOBS, job = station ? SCR_STATION[c] : job_at(v->page, SIDE_MC420, c);
         v->value[c] = far_value(f, hold, station ? c | FAR_OF_STATION : c);
         v->base[c] = job < J_COUNT ? job_base(job) : VALUE_TOP;
-        v->given[c] = v->touched == c && number == f->text_of && s->text[0] ? s->text : 0;
+        v->given[c] = number == f->text_of && s->text[0] ? s->text : 0;
     }
     for (uint32_t c = 0; c < 4u; c++) v->envelope[c] = far_value(f, PARA, F1 + c);
     v->cutoff = far_value(f, NO_HOLD, K6);
