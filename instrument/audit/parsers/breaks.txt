@@ -17,3 +17,11 @@ proof_pulse|instrument/controls/out.h|(PULSE_TICKS - past) % PULSE_TICKS|PULSE_T
 proof_apart|instrument/controls/beat.h|ticks < -BAR_TICKS / 2 ?|ticks < -BAR_TICKS ?
 proof_scale|instrument/controls/play.h|(note + 12u - root) % 12u & 1u) && note) note--;|(note + 11u - root) % 12u & 1u) && note) note--;
 proof_chord|instrument/controls/play.h|while (note > 127) note -= 12;|
+L-CLEAR|instrument/controls/loops.h|    loops_overdub_end(l, now);\n    loops_throw(l, now);\n    l->step++;|    loops_throw(l, now);\n    l->step++;
+L-DAYS1|instrument/controls/loops.h|    loops_nearer(l, from);\n|
+L-DAYS2|instrument/controls/loops.h|    loops_nearer(l, from);\n|
+L-DAYS4|instrument/controls/loops.h|    loops_nearer(l, from);\n|
+T-CLOCK|instrument/controls/out.h|    if (!o->starts && (int32_t)(from - o->top) >= 1 << 20) o->top += (from - o->top) / PULSE_TICKS * PULSE_TICKS;\n|
+T-BAR|instrument/controls/beat.h|    if ((int32_t)(beat_now(b) - b->bar) >= 1 << 20) b->bar += (beat_now(b) - b->bar) / BAR_TICKS * BAR_TICKS;\n|
+T-SWING|instrument/controls/play.h|every <= PLAY_STEP ? a->swing * every / PLAY_STEP : 0|every <= PLAY_STEP ? a->swing : 0
+T-JACK|firmware/src/smk_midi_out.h|(smo.r == smo.w || smo.ring[smo.r % SMO_RING] & 0x80u)|smo.r == smo.w

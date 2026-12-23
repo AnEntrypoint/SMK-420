@@ -2,7 +2,7 @@ import collections, concurrent.futures, json, os, pathlib, re, shutil, subproces
 
 root = pathlib.Path(__file__).resolve().parents[3]
 here = "instrument/audit/parsers/"
-package, other = (str(pathlib.Path(p).resolve()) for p in sys.argv[1:3])
+package, other = (p if p == "-" else str(pathlib.Path(p).resolve()) for p in sys.argv[1:3])
 breaks = json.loads((root / here / "upstream_breaks.json").read_text())
 sys.path.insert(0, str(root / "tests"))
 import ble_tests
@@ -65,6 +65,10 @@ def broken(entry):
 
 
 tests = [*shells, *dict.fromkeys(radio), "radio_replay"]
+if package == "-":
+    print("NOT RUN update, loader: no package here")
+    tests = [t for t in tests if t not in ("update", "loader")]
+    breaks = [b for b in breaks if b["test"] not in ("update", "loader")]
 failed = False
 for test in tests:
     if test not in {b["test"] for b in breaks}:

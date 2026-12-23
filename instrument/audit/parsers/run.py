@@ -18,6 +18,7 @@ FUZZERS = {
 }
 PLAIN = {"two_cores": CC + " -std=gnu11 -g -O1 -w -fsanitize=thread " + INCLUDE, "ring_overflow": ASAN + INCLUDE}
 PROOFS = {"proof_shift": 4, "proof_length": 12, "proof_ring": 5, "proof_pulse": 4, "proof_apart": 3, "proof_scale": 14, "proof_chord": 8}
+FAULTS = re.findall(r'^    apart\("([^"]+)"', (root / here / "faults.c").read_text(), re.M)
 KEPT = pathlib.Path(os.environ.get("AUDIT_CORPUS", "/tmp/audit-corpus"))
 AT_ONCE = int(os.environ.get("AUDIT_JOBS", "4"))
 
@@ -41,6 +42,9 @@ def check(name, tree, first):
         code, text = shell(f"cbmc --function {name} --unwind {PROOFS[name]} --unwinding-assertions --bounds-check --pointer-check --div-by-zero-check --signed-overflow-check --undefined-shift-check --slice-formula {here}proofs.c", tree, 900)
         return code, "\n".join(l for l in text.splitlines() if "FAILURE" in l or "VERIFICATION" in l or "error" in l.lower())[-3000:]
     binary = f"{tree}/{name}.run"
+    if name in FAULTS:
+        code, text = shell(f"{ASAN}{INCLUDE}-o {binary} {here}faults.c -lm -lpthread", tree, 300)
+        return (2, "DOES NOT BUILD\n" + text[-3000:]) if code else shell(f"{binary} {name}", tree, 300)
     if name in PLAIN:
         code, text = shell(f"{PLAIN[name]} -o {binary} {here}{name}.c -lm -lpthread", tree, 300)
         return (2, "DOES NOT BUILD\n" + text[-3000:]) if code else shell(binary, tree, 600)
@@ -99,7 +103,7 @@ def broken(line):
             (tree / source).write_text(original)
             if not whole_is_green(name, tree):
                 return "RED WITHOUT THE BREAK", name, old[:60].replace("\n", " ") + text[-600:]
-        reason = re.search(r"\b(MODEL|SHIFT|USB|OTA|BLE): .*|runtime error: .*|ERROR: AddressSanitizer: \S+|WARNING: ThreadSanitizer: .*|.*FAILURE", text)
+        reason = re.search(r"OPEN +\S+: .*|\b(MODEL|SHIFT|USB|OTA|BLE): .*|runtime error: .*|ERROR: AddressSanitizer: \S+|WARNING: ThreadSanitizer: .*|.*FAILURE", text)
         return ("caught" if code else "NOT CAUGHT"), name, old[:60].replace("\n", " ") + "  ->  " + (reason.group(0)[:110] if reason else f"exit {code}")
 
 
@@ -111,7 +115,7 @@ def split_change(line):
     return [rest[:middle[0]], rest[middle[0] + 1:]]
 
 
-names = [n for n in [*FUZZERS, *PLAIN, *PROOFS] if not only or n in only]
+names = [n for n in [*FUZZERS, *PLAIN, *PROOFS, *FAULTS] if not only or n in only]
 if not shutil.which("cbmc"):
     for name in [n for n in names if n in PROOFS]:
         print("NOT RUN, no cbmc here:", name, flush=True)
@@ -137,6 +141,10 @@ if sys.argv[1] == "checks":
                 failed |= code != 0
 else:
     lines = [l for l in (root / here / "breaks.txt").read_text().splitlines() if l.split("|")[0] in names]
+    for name in names:
+        if name not in {l.split("|")[0] for l in lines}:
+            print("NO BREAK FOR", name, flush=True)
+            failed |= name not in FAULTS
     with concurrent.futures.ThreadPoolExecutor(AT_ONCE) as pool:
         for verdict, name, what in pool.map(broken, lines):
             print(verdict, name, what, flush=True)

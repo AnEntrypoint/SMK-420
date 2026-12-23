@@ -24,14 +24,6 @@ jobs:
           key: corpus-${{ matrix.what }}-${{ github.run_id }}
           restore-keys: corpus-checks-
       - run: python3 instrument/audit/parsers/run.py ${{ matrix.what }} "$SECONDS_EACH" ${{ inputs.only }}
-  faults:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-      - run: |
-          clang -std=gnu11 -g -O2 -w -fsanitize=address,undefined -fno-sanitize-recover=all -Ifirmware/hal -Ifirmware/src -o "$RUNNER_TEMP/faults" instrument/audit/parsers/faults.c -lm -lpthread
-          "$RUNNER_TEMP/faults"
   upstream:
     strategy:
       fail-fast: false

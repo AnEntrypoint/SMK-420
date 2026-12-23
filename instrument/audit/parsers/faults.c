@@ -41,6 +41,7 @@ static void clear_while_overdubbing(void)
     say("L-CLEAR", "CLEAR ALL during an overdub, then one undo, brings both loops back", !first || !second, text);
 }
 
+enum { STRIDE = 1 << 28 };
 static void days(int speed)
 {
     {
@@ -49,6 +50,8 @@ static void days(int speed)
         l.loop[0].speed = (int8_t)speed;
         uint32_t turn = speed ? 1u << (32 - speed) : 0u, from = turn - 40000u;
         l.cursor[0].ready = 0;
+        for (uint32_t t = 3840; t < from - STRIDE; t += STRIDE) loops_run(&l, t, t + 2);
+        loops_run(&l, from - 2u, from);
         uint32_t before = 0, after = 0;
         starts = 0;
         for (uint32_t t = from; t != from + 38400u; t += 2) loops_run(&l, t, t + 2);
@@ -59,7 +62,7 @@ static void days(int speed)
         char text[120], no[16];
         snprintf(no, sizeof no, "L-DAYS%d", 1 << speed);
         snprintf(text, sizeof text, "%u notes in ten bars before, %u in the ten and a half after; %.1f days at 120", before, after, 4294967296.0 / (1 << speed) / 1920 / 86400);
-        say(no, "a loop goes on playing when its own clock has run over", after + 2u * (1u << speed) < before, text);
+        say(no, "a loop goes on playing when its own clock has run over", before < 9u << speed || after < 10u << speed, text);
     }
 }
 
@@ -75,15 +78,24 @@ static void clock_for_days(void)
     char text[96];
     snprintf(text, sizeof text, "%u of %u pulses beside their place, from %.1f days at 120 on", wrong_place, pulses, 2147483648.0 / 1920 / 86400);
     say("T-CLOCK", "the clock keeps its place against the beat", wrong_place != 0, text);
+}
+
+static void bar_for_days(void)
+{
+    char text[96];
     beat_t b;
     beat_start(&b);
-    b.at = 0xFFFFFFFFull << 32;
-    b.bar = 0xFFFFFF00u;
-    uint32_t was = (beat_now(&b) - b.bar) % BAR_TICKS;
-    while (beat_now(&b) == 0xFFFFFFFFu) beat_run(&b, 1);
-    uint32_t is = (beat_now(&b) - b.bar) % BAR_TICKS;
-    snprintf(text, sizeof text, "place in the bar jumps from %u to %u after %.1f days at 120", was, is, 4294967296.0 / 1920 / 86400);
-    say("T-BAR", "the bar goes on when the 32 bit tick runs over", is != (was + 1u) % BAR_TICKS, text);
+    unsigned __int128 truth = b.at;
+    uint32_t wrong = 0, seen = 0, first = 0, blocks = 0x04000001u;
+    while (truth >> 32 < 3ull << 32) {
+        beat_run(&b, blocks);
+        truth += (unsigned __int128)b.step * blocks;
+        uint32_t want = (uint32_t)((truth >> 32) % BAR_TICKS), is = (uint32_t)((int32_t)(beat_now(&b) - b.bar) % BAR_TICKS);
+        seen++;
+        if (is != want && !wrong++) first = seen;
+    }
+    snprintf(text, sizeof text, "%u of %u places in the bar wrong, first at %u, over 77 days at 120", wrong, seen, first);
+    say("T-BAR", "the bar goes on when the 32 bit tick runs over", wrong != 0 || seen < 1000u, text);
 }
 
 static uint32_t strikes;
@@ -107,20 +119,19 @@ static void swing(void)
 
 static void twice(void)
 {
+    enum { TOP = 960, LATE = 3825, END = TOP + 3840 };
     loops_start(&l, hear, 0);
-    loops_record(&l, 0, 1000, 0);
-    loops_note(&l, 4, 36, 100, 1000);
-    loops_note(&l, 4, 36, 0, 1050);
-    loops_note(&l, 4, 38, 100, 1000 + 3825);
-    loops_note(&l, 4, 38, 0, 1000 + 3828);
-    loops_finish(&l, 1000 + 3830, 0);
+    loops_record(&l, 0, TOP, 0);
+    loops_note(&l, 4, 36, 100, TOP);
+    loops_note(&l, 4, 36, 0, TOP + 50);
+    loops_note(&l, 4, 38, 100, TOP + LATE);
+    loops_note(&l, 4, 38, 0, TOP + LATE + 3);
+    loops_finish(&l, TOP + LATE + 5, 0);
     starts = 0;
-    for (uint32_t t = 4830; t < 4840; t++) loops_run(&l, t, t + 1);
-    uint32_t early = starts;
-    for (uint32_t t = 4840; t < 4841; t++) loops_run(&l, t, t + 1);
-    char text[96];
-    snprintf(text, sizeof text, "%u strikes %u ticks after the hand's, 8 ms at 120", starts - early, 15u);
-    say("L-TWICE", "a drum struck just before the end of the take does not sound again at once", starts - early > 1u, text);
+    for (uint32_t t = TOP + LATE + 5; t < END + 100; t++) loops_run(&l, t, t + 1);
+    char text[120];
+    snprintf(text, sizeof text, "%u strikes at the seam where one is due, %u ticks after the hand's, %.0f ms at 120", starts, END - TOP - LATE, (END - TOP - LATE) / 1.92);
+    say("L-TWICE", "a drum struck just before the end of the take does not sound again at once", starts != 1u, text);
 }
 
 static void jack_clock(void)
@@ -139,42 +150,49 @@ static void lost_link(void)
     char text[96];
     instrument_start();
     stub_play(400);
-    stub_send(0x92, 60, 100);
+    for (uint32_t part = 0; part < 4; part++) stub_send(0x90 | part, 48 + 7 * part, 100);
+    stub_play(60 * 1378);
     float held = stub_play(1378);
     midi_usb_lost = midi_ble_lost = 1;
     stub_play(60 * 1378);
     float after = stub_play(1378);
-    snprintf(text, sizeof text, "level %.4f held, %.4f a minute after the loss", held, after);
-    say("N-LOST", "a held note ends when USB or Bluetooth is lost", held > 0.01f && after > 0.001f, text);
+    snprintf(text, sizeof text, "level %.4f after a minute held, %.4f a minute after the loss", held, after);
+    say("N-LOST", "a held note ends when USB or Bluetooth is lost", held < 0.001f || after > 0.0005f, text);
 }
 
 static void days_plain(void) { days(0); }
 static void days_double(void) { days(1); }
 static void days_fourfold(void) { days(2); }
 
-enum { SECONDS = 60, ENDED = 100 };
+enum { SECONDS = 180, ENDED = 100 };
+static const char *wanted;
+static uint32_t looked;
 static void apart(const char *no, void (*look)(void))
 {
+    if (wanted && strcmp(wanted, no)) return;
+    looked++;
     fflush(stdout);
     pid_t child = fork();
-    if (!child) { signal(SIGALRM, SIG_DFL); alarm(SECONDS); look(); fflush(stdout); _exit(ENDED + (int)open_faults); }
+    if (!child) { signal(SIGALRM, SIG_DFL); alarm(SECONDS); open_faults = 0; look(); fflush(stdout); _exit(ENDED + (int)open_faults); }
     int how = 0;
     waitpid(child, &how, 0);
     if (WIFEXITED(how) && WEXITSTATUS(how) >= ENDED) { open_faults += WEXITSTATUS(how) - ENDED; return; }
-    say(no, "comes to an end", 1, WIFSIGNALED(how) && WTERMSIG(how) == SIGALRM ? "still running after 60 seconds" : "stopped by a sanitizer or a signal");
+    say(no, "comes to an end", 1, WIFSIGNALED(how) && WTERMSIG(how) == SIGALRM ? "still running after 180 seconds" : "stopped by a sanitizer or a signal");
 }
 
-int main(void)
+int main(int count, char **given)
 {
+    if (count > 1) wanted = given[1];
     apart("L-CLEAR", clear_while_overdubbing);
     apart("L-DAYS1", days_plain);
     apart("L-DAYS2", days_double);
     apart("L-DAYS4", days_fourfold);
     apart("T-CLOCK", clock_for_days);
+    apart("T-BAR", bar_for_days);
     apart("T-SWING", swing);
     apart("L-TWICE", twice);
     apart("T-JACK", jack_clock);
     apart("N-LOST", lost_link);
-    printf("%u open\n", open_faults);
-    return open_faults != 0;
+    printf("%u open of %u\n", open_faults, looked);
+    return open_faults != 0 || !looked;
 }

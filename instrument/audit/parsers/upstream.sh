@@ -37,9 +37,11 @@ one power power_test
 one boot_stub boot_stub_test -O2 -DBOARD_SMK37=1
 one usb_audio usb_audio_test
 one usb_driver usb_audio_driver_test
+if [ "$package" = - ]; then echo "NOT RUN  update, loader: no package here"; else
 one update ota_test -DBOARD_SMK37=1 -DT_MODEL=1 -- "$package"
 { cat "$other"; head -c 1048576 /dev/zero | tr '\0' '\377'; } > "$out/other.fwsc"
 one loader ldr_test -DBOARD_SMK37=1 -- "$out/other.fwsc" "$package"
+fi
 wanted ble || exit $failed
 CC=gcc BLE_TREES=classic python3 tests/ble_tests.py > "$out/ble" 2>&1 || failed=1
 grep -E 'passed|FAILED|rror|iterative replay|^OK|^Ran ' "$out/ble" | head -80
