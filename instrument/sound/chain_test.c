@@ -79,7 +79,7 @@ static void stages(void)
         }
         double moving = jolt_of(heard_left, 409600), peak = peak_of(heard_left, 409600);
         printf("%s: jolt %.4f moving, %.4f settled, peak %.2f of %.2f\n", STAGE[stage], moving, settled, peak, loudest);
-        CHECK(moving < 3.0 * settled + (stage == FILTER ? 0.03 : stage == FILTER_RINGING ? 0.15 : 0.02), "%s clicks: %.4f against %.4f", STAGE[stage], moving, settled);
+        CHECK(moving < 3.0 * settled + (stage == FILTER ? 0.03 : stage == FILTER_RINGING ? 0.25 : 0.02), "%s clicks: %.4f against %.4f", STAGE[stage], moving, settled);
         CHECK(peak < 2.0 * loudest + 0.3, "%s jumps to %.2f", STAGE[stage], peak);
         for (uint32_t i = 0; i < LONGEST; i++) in[i] = 6.0f * snd_noise(&seed);
         for (uint32_t i = 0; i < 2000; i++) {

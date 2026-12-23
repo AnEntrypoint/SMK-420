@@ -38,3 +38,28 @@ jobs:
           name: waves
           retention-days: 7
           path: ${{ runner.temp }}/waves
+  target:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with: {sparse-checkout: instrument}
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            ~/.jieli
+            ~/ac79-sdk
+          key: jieli-${{ hashFiles('instrument/ci/maker.sh') }}
+          fail-on-cache-miss: true
+      - run: |
+          tools=~/.jieli/toolchain
+          for level in -Os -O2; do
+              "$tools/pi32v2/bin/clang" -target pi32v2 -mcpu=r3 -mfprev1 -ffp-contract=off -Werror=double-promotion $level -ffunction-sections -fdata-sections -fno-builtin -Wall -Wno-unused-function -c instrument/sound/target.c -o "$RUNNER_TEMP/target.o"
+              "$tools/common/bin/objdump" -h "$RUNNER_TEMP/target.o" | awk -v level=$level '$2 ~ /^\.text/ {code += strtonum("0x" $3)} $2 ~ /^\.rodata/ {tables += strtonum("0x" $3)} $2 ~ /^\.(data|bss)/ {changing += strtonum("0x" $3)} END {print "size target " level ": code " code ", tables " tables ", changing " changing + 0 " bytes"}'
+              "$tools/common/bin/objdump" -h "$RUNNER_TEMP/target.o" | awk '$2 ~ /^\.text\./ {print "size " strtonum("0x" $3) " " $2}' | sort -k2 -rn | head -24
+          done
+          "$tools/common/bin/objdump" -t "$RUNNER_TEMP/target.o" | awk '/\*UND\*/ {print "size needs " $NF}'
+          "$tools/common/bin/objdump" -d -mcpu=r3 -mattr=+fprev1 "$RUNNER_TEMP/target.o" > "$RUNNER_TEMP/target.txt"
+          wc -l "$RUNNER_TEMP/target.txt"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: {name: target, retention-days: 7, path: "${{ runner.temp }}/target.txt"}
