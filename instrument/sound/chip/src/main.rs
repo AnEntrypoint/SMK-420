@@ -82,7 +82,9 @@ fn play(c: &mut Chip, style: u32, busy: u32, drums: u32, settled: bool, counted:
         c.counting = false;
         if changes && block % 120 == 0 { c.call("bench_kit", &[(style + block / 120 + 1) % 6]); }
         if changes && block % 120 == 60 { c.call("bench_sounds", &[(style + block / 120 + 1) % 6]); }
-        if block % 120 == 0 { c.call("bench_notes", &[drums]); }
+        let later = block / 120 * 4;
+        if block % 120 == 0 { c.call("bench_notes", &[if later == 0 { drums } else { 0 }]); }
+        if later > 0 && block % 120 == later { c.call("bench_drums", &[drums]); }
         c.counting = counted;
         let mut took = [0.0; 7];
         for part in 0..7 {

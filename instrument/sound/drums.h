@@ -32,7 +32,7 @@ typedef struct {
     float target[SND_DRUM_CONTROLS], heard[SND_DRUM_CONTROLS];
     snd_hiss_t hiss;
     float loud, drop, snap, air, velocity, band[2], colour[2], choke, gain, last, body, ramp[SND_DRUM_RAMPS];
-    uint32_t phase, ring, metal[6], burst_left, burst_wait, from;
+    uint32_t phase, ring, metal[6], burst_left, burst_wait, from, shot;
     uint8_t sounds, fresh, planned, looped, turned, moving, rises;
 } snd_drum_voice_t;
 
@@ -412,14 +412,17 @@ static void snd_drum_make(snd_drums_t *d, uint32_t drum, uint32_t n)
     if (tuned) for (uint32_t m = 0; m < 6; m++) step[m] = shots ? p->metal_step[m] : (p->metal_step[m] + (1u << 31) / length) & ~(0xFFFFFFFFu / length);
     if (!made) {
         h->band[0] = h->band[1] = h->peak = 0.0f;
-        seed = tuned ? 0u : 1u;
+        seed = tuned && !shots ? 0u : 1u;
         for (uint32_t m = 0; tuned && m < 6; m++) h->metal[m] = 0x2AAAAAAAu * m - step[m] * SND_HISS_TRIED;
     }
     float b0 = h->band[0], b1 = h->band[1], over = h->peak > 0.0f ? 127.0f / h->peak : 0.0f;
     uint32_t taps = length == 2048u ? 0x500u : length == 4096u ? 0x829u : 0x100Du, top = length == 2048u ? 10u : length == 4096u ? 11u : 12u;
+    if (shots) { taps = 0x829u; top = 11u; }
     for (uint32_t i = 0; i < n && made < end; i++, made++) {
         float x;
-        if (tuned) x = snd_noise(&seed) * p->white;
+        int second = shots && made >= SND_HISS_TRIED + length / 2u;
+        if (tuned && !shots) x = snd_noise(&seed) * p->white;
+        else if (shots && made >= SND_HISS_TRIED && !second) x = 0.0f;
         else {
             uint32_t odd = seed & taps;
             odd ^= odd >> 8;
@@ -431,7 +434,7 @@ static void snd_drum_make(snd_drums_t *d, uint32_t drum, uint32_t n)
             b0 = b1 = 0.0f;
             for (uint32_t m = 0; m < 6; m++) h->metal[m] = 0x2AAAAAAAu * m;
         }
-        for (uint32_t m = 0; tuned && m < 6; m++) { h->metal[m] += step[m]; x += h->metal[m] >> 31 ? -p->metal : p->metal; }
+        for (uint32_t m = 0; tuned && !second && m < 6; m++) { h->metal[m] += step[m]; x += h->metal[m] >> 31 ? -p->metal : p->metal; }
         float v3 = x - b1, v1 = p->a[0] * b0 + p->a[1] * v3, v2 = b1 + p->a[2] * v1;
         b0 = v1 + v1 - b0;
         b1 = v2 + v2 - b1;
@@ -538,7 +541,7 @@ static void snd_drum_ready(snd_drums_t *d, uint32_t drum, uint32_t n)
     if (v->fresh) {
         v->looped = (uint8_t)(made || stale);
         v->rises = drum == SND_CLAP;
-        if (v->looped) { snd_noise(&d->seed); v->from = drum == SND_CLOSED_HAT ? d->seed >> 31 << 12 : (d->seed >> 16) & (SND_HISS_LENGTH[drum] - 1u); }
+        if (v->looped) { snd_noise(&d->seed); v->shot = 0; v->from = (d->seed >> 16) & (SND_HISS_LENGTH[drum] / (drum == SND_CLOSED_HAT ? 2u : 1u) - 1u); }
     } else if (!made && !stale) v->looped = 0;
     if (k->noise > 0.0f && !v->looped) d->live++;
     v->fresh = 0;
@@ -566,7 +569,17 @@ static void snd_drum_block(snd_drums_t *d, uint32_t drum, float *to, uint32_t n)
             snd_drum_hiss(v, &d->seed, flips, out, n, 1, 1);
         } else snd_drum_hiss(v, &d->seed, flips, out, n, 0, 1);
     } else {
-        if (v->looped) last += snd_drum_loop(v, d->loops + SND_HISS_AT[drum], SND_HISS_LENGTH[drum] - (k->metal > 0.0f ? 0u : 1u), out, n, own, own_up);
+        if (v->looped && drum == SND_CLOSED_HAT) {
+            const int8_t *metal = d->loops + SND_HISS_AT[drum];
+            uint32_t half = SND_HISS_LENGTH[drum] / 2u, from = v->from;
+            float air = v->air;
+            v->from = v->shot;
+            last += snd_drum_loop(v, metal, half, out, n, own, own_up);
+            v->shot = v->from;
+            v->from = from;
+            v->air = air;
+            last += snd_drum_loop(v, metal + half, half - 1u, out, n, own, own_up);
+        } else if (v->looped) last += snd_drum_loop(v, d->loops + SND_HISS_AT[drum], SND_HISS_LENGTH[drum] - (k->metal > 0.0f ? 0u : 1u), out, n, own, own_up);
         if (ticks) snd_drum_tick(d, v, out, n, own, own_up);
     }
     v->drop = snd_quiet(v->drop * snd_drum_fall(p, SND_FALL_DROP, n));

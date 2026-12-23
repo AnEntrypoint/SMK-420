@@ -50,7 +50,7 @@ float add or multiply 2, float to whole and back 2, divide 10 for whole numbers 
   The limit is `SND_DARK_BELOW` a kind; a sound that loses or gains more than the null test allows has its own in `.full` (MELODICA, KALIMBA, ECHO REED).
   Only blocks of 32 frames are taken by the rig.
 - A noisy drum plays a loop of 8-bit noise that is worked out ahead (`snd_drums_ahead`, 43 KB in the rig). The noise is a maximum-length sequence, whose spectrum is exactly
-  flat, so a short loop is not coloured by chance. Metals of the open hat and ride fit the loop; the closed hat is two exact shots of 4,096 frames that start like a hit.
+  flat, so a short loop is not coloured by chance. Metals of the open hat and ride fit the loop; the closed hat has its metal as an exact shot of 4,096 frames that starts like a hit, and its noise as a loop beside it that starts anywhere, so no two hits are the same.
   Until a new loop is ready, at most two drums make their noise live (none while more than six sound); the others play the loop that is there, with the new envelope,
   level and body. More than six sounding drums let the work on loops go on only in every fourth block.
 - The curve of a resting drive is drawn into a table of 513 places, 32 a block, and read with interpolation.

@@ -39,16 +39,18 @@ void bench_setup(uint32_t style, uint32_t busy)
         snd_rig_set(&rig, t, SND_TRACK_REVERB, 11520);
         snd_rig_set(&rig, t, SND_TRACK_DELAY, 11520);
         snd_rig_set(&rig, t, SND_TRACK_DRIVE, 11520);
-        if (busy > 1) { snd_rig_set(&rig, t, SND_FILTER, 11000); snd_rig_set(&rig, t, SND_TRACK_COLOUR, 5000); }
+        if (busy > 1) { snd_rig_set(&rig, t, SND_FILTER, SND_TOP); snd_rig_set(&rig, t, SND_TRACK_COLOUR, 5000); }
     }
     snd_rig_shared(&rig, SND_SHARED_RUMBLE, 9000);
     snd_rig_shared(&rig, SND_SHARED_DUCK, 9000);
 }
 
+void bench_drums(uint32_t drums) { for (uint32_t d = 0; d < drums; d++) snd_rig_hit(&rig, d, 110); }
+
 void bench_notes(uint32_t drums)
 {
     for (uint32_t k = 0; k < SND_KINDS; k++) for (uint32_t i = 0; i < 5; i++) if (CHORD[k][i]) { snd_part_off(&rig.part[k], CHORD[k][i]); snd_part_on(&rig.part[k], CHORD[k][i], 110); }
-    for (uint32_t d = 0; d < drums; d++) snd_rig_hit(&rig, d, 110);
+    bench_drums(drums);
 }
 
 void bench_kit(uint32_t style) { snd_rig_kit(&rig, style); }
