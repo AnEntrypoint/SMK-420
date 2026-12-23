@@ -93,6 +93,22 @@ static void strips(void)
     scr_outline_loop(part, &loops, 0);
     if (!part[0] || !part[8] || part[1] || scr_level(part, 0, 256, 127) < 3 || scr_level(part, 0, 256, 0) || scr_level(part, 0, 256, 30) != 3 || scr_level(part, 0, 256, 4) != 1 || scr_quieter(127) || scr_quieter(64) < 5) { printf("the outline of loop 1 is wrong\n"); failures++; }
     uint16_t before = bass.revision;
+    {
+        static const scr_window_t WITHOUT_DRUMS = {0, 1920, 40, 50, 0}, WITH_A_KICK = {0, 1920, 40, 50, 1};
+        note_t late = {.part = DRUM_PART, .note = 0, .length = 40};
+        scr_strip_t few = {0};
+        scr_strip_note(&few, &late, 100, &WITHOUT_DRUMS);
+        late.note = 5;
+        scr_strip_note(&few, &late, 100, &WITH_A_KICK);
+        late = (note_t){.part = 0, .note = 90, .length = 40};
+        scr_strip_note(&few, &late, 100, &WITH_A_KICK);
+        late.note = 20;
+        scr_strip_note(&few, &late, 100, &WITH_A_KICK);
+        if (few.count) { printf("a note that came between the two walks leaves %d marks\n", few.count); failures++; }
+        late.note = 45;
+        scr_strip_note(&few, &late, 100, &WITH_A_KICK);
+        if (few.count != 1) { printf("a note inside the window leaves no mark\n"); failures++; }
+    }
     scr_strip_loop(&bass, &loops, 1, 6000);
     if (bass.revision != before) { printf("a strip changes without a reason\n"); failures++; }
     scr_strip_loop(&taking, &loops, 5, 28 * 240 + 480);

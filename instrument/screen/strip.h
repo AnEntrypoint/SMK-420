@@ -32,16 +32,18 @@ static uint32_t scr_lanes(uint32_t drums) { uint32_t n = 0; for (; drums; drums 
 static void scr_strip_note(scr_strip_t *s, const note_t *n, uint32_t at, const scr_window_t *in)
 {
     if (at < in->page || at >= in->page + in->whole || s->count == SCR_MARKS) return;
+    uint32_t note = n->note, length = n->length;
     int drum = n->part == DRUM_PART, both = in->drums && in->low <= in->high;
-    uint32_t x = scr_share(at - in->page, in->whole), w = scr_share(drum ? TICKS_A_STEP * 2u / 3u : n->length == OPEN ? TICKS_A_STEP : n->length, in->whole), y, h;
+    if (drum ? !(in->drums >> note % 12u & 1u) : note < in->low || note > in->high) return;
+    uint32_t x = scr_share(at - in->page, in->whole), w = scr_share(drum ? TICKS_A_STEP * 2u / 3u : length == OPEN ? TICKS_A_STEP : length, in->whole), y, h;
     if (drum) {
-        uint32_t lanes = scr_lanes(in->drums), under = scr_lanes(in->drums & ((1u << n->note % 12u) - 1u)), room = both ? 18u : 40u, lane = room / lanes;
+        uint32_t lanes = scr_lanes(in->drums), under = scr_lanes(in->drums & ((1u << note % 12u) - 1u)), room = both ? 18u : 40u, lane = room / lanes;
         h = lane > 10u ? 9u : lane > 2u ? lane - 1u : lane ? lane : 1u;
         y = 40u - (under + 1u) * room / lanes;
     } else {
         uint32_t span = in->high - in->low < 12u ? 12u : in->high - in->low, tall = both ? 16u : 34u;
         h = both ? 4u : 5u;
-        y = tall + 1u - (n->note - in->low) * tall / span;
+        y = tall + 1u - (note - in->low) * tall / span;
     }
     if (w < 3u) w = 3u;
     if (w > 240u - x) w = 240u - x;
