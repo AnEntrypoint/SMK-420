@@ -4,7 +4,7 @@
 #include <string.h>
 #include "map.h"
 
-enum { FAR_LOOPS = 20, FAR_NUMBERS = 50, FAR_DIALS = 11, FAR_GROUP = 32, FAR_PARTS = 4 * FAR_GROUP, FAR_TEXT = 12, FAR_HEAD = 6 };
+enum { FAR_LOOPS = 20, FAR_NUMBERS = 50, FAR_DIALS = 12, FAR_GROUP = 32, FAR_PARTS = 4 * FAR_GROUP, FAR_TEXT = 12, FAR_HEAD = 6 };
 enum { FAR_SILENCE_MS = 3000, FAR_SETTLES_MS = 40, FAR_HOLD_MS = 80, FAR_OURS_MS = 500, FAR_REST = 9375, FAR_NO_PAGE = 255 };
 enum {
     FAR_ANNOUNCE = 0x01, FAR_BYE = 0x0F, FAR_TIME = 0x10, FAR_LOOP = 0x11, FAR_NAME = 0x12, FAR_VALUES = 0x13, FAR_HOLD = 0x14, FAR_UNDO = 0x15, FAR_LIMITING = 0x16,
@@ -13,7 +13,7 @@ enum {
 enum { FAR_IS_EMPTY, FAR_RECORDS, FAR_FINISHING, FAR_PLAYS, FAR_MUTED };
 enum { FAR_HOLDS_DRUMS = 1, FAR_HOLDS_KEYS = 2, FAR_HOLDS_INPUT = 4 };
 enum { FAR_ANY_BEAT = 1, FAR_IN1 = 2, FAR_IN2 = 4 };
-enum { FAR_NUMBER_LEVEL = 16, FAR_NUMBER_LENGTH = 45, FAR_ALL_LOOPS = 9 };
+enum { FAR_NUMBER_LEVEL = 16, FAR_NUMBER_LENGTH = 45, FAR_ALL_LOOPS = 9, FAR_DRUMS = 11 };
 
 typedef struct {
     uint32_t revision, count, rest, at_ms, heard_ms, held_ms, due_ms, hold_ms, origin, start[FAR_LOOPS], pending_at, ours_ms[PAGE_COUNT][CONTROL_COUNT];
@@ -179,6 +179,8 @@ static void far_turn(far_t *f, uint32_t now_ms)
     for (uint32_t c = 0; c < CONTROL_COUNT; c++) whole &= far_take_over(f, PAGE_PARA, c, f->number[c], now_ms);
     whole &= far_take_over(f, PAGE_FIXED, F1, f->number[FAR_NUMBER_LEVEL], now_ms);
     whole &= far_take_over(f, PAGE_FIXED, F2, f->dial[FAR_ALL_LOOPS], now_ms);
+    whole &= far_take_over(f, PAGE_FIXED, F3, f->dial[FAR_DRUMS], now_ms);
+    whole &= far_take_over(f, PAGE_FIXED, F4, f->number[FAR_NUMBER_LENGTH], now_ms);
     f->fresh = !whole;
     f->due_ms = now_ms + FAR_SETTLES_MS;
 }

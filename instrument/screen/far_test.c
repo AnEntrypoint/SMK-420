@@ -131,12 +131,15 @@ static void a_loop_moves(void)
 static void pages_keep_their_values(void)
 {
     ARRIVES(FAR_ANNOUNCE, 0, 11, 1, 0, 0);
-    ARRIVES(FAR_VALUES, 0, 10, 20, 30, 40, 50, 60, 64, 64, 0, 127, 0);
+    ARRIVES(FAR_VALUES, 0, 10, 20, 30, 40, 50, 60, 64, 64, 0, 127, 0, 70);
+    ARRIVES(FAR_SYNTH, 45, 64);
     ARRIVES(FAR_NAME, 32, 'D', 'U', 'B');
     waits(100);
     same(0, "REVERB", far_value(&far, NO_HOLD, K1), 1280);
     same(0, "PITCH in the middle", far_value(&far, NO_HOLD, K7), VALUE_MIDDLE);
     same(0, "all loops", far_value(&far, NO_HOLD, F2), VALUE_TOP);
+    same(0, "the drums", far_value(&far, NO_HOLD, F3), far_wide(70));
+    same(0, "the synth's length", far_value(&far, NO_HOLD, F4), VALUE_MIDDLE);
     hold = FX;
     far_held(&far, FX, now_ms);
     waits(20);
@@ -224,7 +227,8 @@ static void scenes(void)
     ARRIVES(FAR_PLACES, 5, 0);
     ARRIVES(FAR_MODES, 3, 2);
     ARRIVES(FAR_NOT_THERE, 0, 0, 0, 1, 0);
-    ARRIVES(FAR_VALUES, 0, 40, 25, 60, 0, 30, 127, 64, 64, 0, 100, 0);
+    ARRIVES(FAR_VALUES, 0, 40, 25, 60, 0, 30, 127, 64, 64, 0, 100, 0, 95);
+    ARRIVES(FAR_SYNTH, 45, 64);
     ARRIVES(FAR_SYNTH, 0, 40, 70, 30, 80, 20, 50, 64, 64, 10, 60, 90, 50, 100, 30, 9, 0, 100);
     ARRIVES(FAR_NAME, 32, 'D', 'U', 'B');
     ARRIVES(FAR_NAME, 34, 'G', 'L', 'A', 'S', 'S');
