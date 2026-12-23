@@ -9,7 +9,7 @@ enum snd_drum_name {
     SND_SHAKER, SND_TOM, SND_OPEN_HAT, SND_RIDE, SND_DRUMS
 };
 enum snd_drum_control { SND_DRUM_TUNE, SND_DRUM_DECAY, SND_DRUM_RING, SND_DRUM_SHAPE, SND_DRUM_COLOUR, SND_DRUM_DRIVE, SND_DRUM_LEVEL, SND_DRUM_CONTROLS };
-enum { SND_KITS = 5 };
+enum { SND_KITS = 5, SND_DRUM_RAMPS = 10 };
 
 typedef struct {
     float note, drop, drop_time, snap, hold, decay, tone, push, click, ring, ratio;
@@ -18,9 +18,9 @@ typedef struct {
 
 typedef struct {
     float target[SND_DRUM_CONTROLS], heard[SND_DRUM_CONTROLS];
-    float loud, drop, snap, air, velocity, band[2], colour[2], choke, gain, last, rest;
+    float loud, drop, snap, air, velocity, band[2], colour[2], choke, gain, last, rest, ramp[SND_DRUM_RAMPS];
     uint32_t phase, ring, metal[6], burst_left, burst_wait;
-    uint8_t sounds;
+    uint8_t sounds, fresh;
 } snd_drum_voice_t;
 
 typedef struct {
@@ -74,7 +74,7 @@ static void snd_drum_hit(snd_drums_t *d, uint32_t drum, uint32_t velocity)
     v->burst_wait = 440;
     v->velocity = 0.2f + 0.8f * (float)velocity * (float)velocity * (1.0f / 16129.0f);
     v->gain = v->velocity * v->heard[SND_DRUM_LEVEL];
-    v->sounds = 1;
+    v->sounds = v->fresh = 1;
     if (drum == SND_CLOSED_HAT) d->voice[SND_OPEN_HAT].choke = 0.0f;
 }
 
@@ -99,23 +99,33 @@ static void snd_drum_block(snd_drums_t *d, uint32_t drum, float *out, uint32_t n
     float place = snd_note_turns(snd_clamp(k->air + 0.7f * tune + 12.0f * hard - 14.0f * soft, 20.0f, 134.0f));
     float g = snd_tan(place), damp = k->air_width * (1.0f - 0.75f * ring), a1 = 1.0f / (1.0f + g * (g + damp)), a2 = g * a1, a3 = g * a2;
     float drive = v->heard[SND_DRUM_DRIVE], wet = snd_clamp(drive * 12.0f, 0.0f, 1.0f), hot = snd_pow2(4.0f * drive), fold = snd_clamp((drive - 0.6f) * 2.5f, 0.0f, 1.0f);
-    float held = 1.0f / (snd_sat(0.6f * hot) * 1.4f), fold_turn = 0.25f * hot * 4294967296.0f * 0.4f;
+    float held = 1.0f / (snd_sat(0.6f * hot) * 1.4f);
     float colour = v->heard[SND_DRUM_COLOUR], low_share = 1.0f, high_share = 0.0f;
     if (colour < 0.0f) low_share = 1.0f - snd_pow2(-9.0647f * snd_clamp(0.45f * snd_pow2(9.0f * colour), 0.0f, 0.45f));
     if (colour > 0.0f) high_share = 1.0f - snd_pow2(-9.0647f * snd_clamp(0.0002f * snd_pow2(9.0f * colour), 0.0f, 0.2f));
     float target = v->velocity * v->heard[SND_DRUM_LEVEL] * k->level, gain = v->gain * k->level, climb = (target - gain) / (float)n;
+    enum { BASE, PUSH, PUSH_HELD, INDEX, LOW, HIGH, WET, HOT, HOT_HELD, FOLD };
+    float now[SND_DRUM_RAMPS] = {base, push, level_held, index, low_share, high_share, wet, hot, held, fold}, r[SND_DRUM_RAMPS], up[SND_DRUM_RAMPS];
+    for (uint32_t c = 0; c < SND_DRUM_RAMPS; c++) {
+        r[c] = v->fresh ? now[c] : v->ramp[c];
+        up[c] = (now[c] - r[c]) / (float)n;
+        v->ramp[c] = now[c];
+    }
+    v->fresh = 0;
+    int driven = r[WET] > 0.0f || wet > 0.0f, folded = r[FOLD] > 0.0f || fold > 0.0f, ringing = r[INDEX] > 0.0f || index > 0.0f;
     uint32_t metal_step[6] = {0};
     if (k->metal > 0.0f) for (uint32_t m = 0; m < 6; m++) metal_step[m] = snd_step(snd_note_turns(k->note + tune + metal_note[m]));
     for (uint32_t i = 0; i < n; i++) {
+        for (uint32_t c = 0; c < SND_DRUM_RAMPS; c++) r[c] += up[c];
         v->drop *= drop_fall;
         v->snap *= snap_fall;
         v->loud *= fall;
-        float turns = base * (1.0f + drop * v->drop + snap * v->snap);
+        float turns = r[BASE] * (1.0f + drop * v->drop + snap * v->snap);
         uint32_t step = (uint32_t)((turns < 0.4f ? turns : 0.4f) * 4294967296.0f);
         float loud = v->loud < 1.0f ? v->loud : 1.0f, body = 0.0f, hiss = 0.0f;
         if (k->tone > 0.0f) {
-            float other = index > 0.0f ? snd_sine(v->ring) * loud * index : 0.0f;
-            body = snd_sat(push * snd_sine(v->phase + (uint32_t)(int32_t)snd_clamp(other, -2.1e9f, 2.1e9f))) * level_held * loud * k->tone;
+            float other = ringing ? snd_sine(v->ring) * loud * r[INDEX] : 0.0f;
+            body = snd_sat(r[PUSH] * snd_sine(v->phase + (uint32_t)(int32_t)snd_clamp(other, -2.1e9f, 2.1e9f))) * r[PUSH_HELD] * loud * k->tone;
             v->phase += step;
             v->ring += (uint32_t)((float)step * ratio);
         }
@@ -137,14 +147,14 @@ static void snd_drum_block(snd_drums_t *d, uint32_t drum, float *out, uint32_t n
             } else v->air *= air_fall;
         }
         float x = body + hiss;
-        if (wet > 0.0f) {
-            float torn = snd_sat(x * hot) * held;
-            if (fold > 0.0f) torn = snd_mix(torn, 0.7f * snd_sine((uint32_t)(int32_t)snd_clamp(x * fold_turn, -2.1e9f, 2.1e9f)), fold);
-            x = snd_mix(x, torn, wet);
+        if (driven) {
+            float torn = snd_sat(x * r[HOT]) * r[HOT_HELD];
+            if (folded) torn = snd_mix(torn, 0.7f * snd_sine((uint32_t)(int32_t)snd_clamp(x * r[HOT] * 429496729.6f, -2.1e9f, 2.1e9f)), r[FOLD]);
+            x = snd_mix(x, torn, r[WET]);
         }
-        v->colour[0] += low_share * (x - v->colour[0]);
+        v->colour[0] += r[LOW] * (x - v->colour[0]);
         x = v->colour[0];
-        v->colour[1] += high_share * (x - v->colour[1]);
+        v->colour[1] += r[HIGH] * (x - v->colour[1]);
         x -= v->colour[1];
         gain += climb;
         v->last = x * gain;

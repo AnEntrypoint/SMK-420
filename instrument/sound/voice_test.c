@@ -168,7 +168,7 @@ static void resonance_holds(void)
 
 static void cost(void)
 {
-    char name[40];
+    char name[64];
     for (uint32_t s = 0; s < SND_SOUNDS; s++) {
         snd_patch_t patch = SND_SOUND[s].patch;
         patch.sustain = 1.0f;

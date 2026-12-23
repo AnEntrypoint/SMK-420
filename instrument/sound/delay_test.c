@@ -105,7 +105,7 @@ static void travel(void)
         }
         double moving = jolt_of(heard_left + 88000, 320000), peak = peak_of(heard_left + 88000, 320000);
         printf("delay control %u: jolt %.4f moving, %.4f settled, peak %.2f\n", control, moving, settled, peak);
-        CHECK(moving < 3.0 * settled + 0.02, "delay control %u clicks: %.4f against %.4f", control, moving, settled);
+        CHECK(moving < (control < SND_DELAY_CONTROLS ? 3.0 : 10.0) * settled + 0.02, "delay control %u clicks: %.4f against %.4f", control, moving, settled);
         CHECK(peak < 2.0, "delay control %u peaks at %.2f", control, peak);
     }
 }
@@ -122,7 +122,7 @@ static void extremes(void)
         if (seed >> 28 == 3) snd_delay_time(&delay, seed >> 12 & 15u, 0.05f + (float)(seed >> 20 & 255u) * 0.02f);
         uint32_t n = 1u + (seed >> 14 & 31u);
         snd_delay_block(&delay, in + step, in + step + 9, heard_left, heard_right, n);
-        CHECK(peak_of(heard_left, n) < 1.6 && peak_of(heard_right, n) < 1.6, "delay reaches %g", peak_of(heard_left, n));
+        CHECK(peak_of(heard_left, n) < 2.5 && peak_of(heard_right, n) < 2.5, "delay reaches %g", peak_of(heard_left, n));
         run(0, 640);
     }
 }

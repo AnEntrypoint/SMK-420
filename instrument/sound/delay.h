@@ -11,7 +11,7 @@ enum snd_delay_control { SND_DELAY_FEEDBACK, SND_DELAY_TONE, SND_DELAY_WARBLE, S
 typedef struct {
     uint8_t *tape;
     uint32_t size, at, thin, count;
-    float seconds, distance, sum, near_in[2];
+    float seconds, distance, speed, sway, sum, near_in[2];
     float target[SND_DELAY_CONTROLS], heard[SND_DELAY_CONTROLS];
     float low, dark[2], from[2], to[2];
     uint32_t wow, flutter, pan;
@@ -93,10 +93,12 @@ static void snd_delay_block(snd_delay_t *d, const float *send_left, const float 
         d->near_in[0] += smooth * (d->sum * averaged - d->near_in[0]);
         d->near_in[1] += smooth * (d->near_in[0] - d->near_in[1]);
         d->sum = 0.0f;
-        d->distance += snd_clamp((goal - d->distance) * follow, -2.0f, 0.8f);
+        d->speed += 0.02f * (snd_clamp((goal - d->distance) * follow, -2.0f, 0.8f) - d->speed);
+        d->distance += d->speed;
+        d->sway += 0.002f * (warble - d->sway);
         d->wow += wow;
         d->flutter += flutter;
-        float away = d->distance + warble * (0.0022f + 0.0018f * snd_sine(d->wow) + 0.00025f * snd_sine(d->flutter));
+        float away = d->distance + d->sway * (0.0022f + 0.0018f * snd_sine(d->wow) + 0.00025f * snd_sine(d->flutter));
         away = snd_clamp(away, 2.0f, (float)(d->size - 3u));
         uint32_t whole = (uint32_t)away, first = d->at >= whole ? d->at - whole : d->at + d->size - whole;
         uint32_t second = first ? first - 1u : d->size - 1u;
