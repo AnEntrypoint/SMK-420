@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths: ['firmware/**', 'tools/**', 'assets/**', 'build.sh', 'instrument/ci/**', 'instrument/emu/**', '.github/workflows/firmware.yml']
   workflow_dispatch:
+    inputs:
+      half: {description: frames a block, type: choice, options: ['32', '64', '128'], default: '32'}
 permissions: {contents: read}
 jobs:
   build:
@@ -12,6 +14,7 @@ jobs:
     env:
       JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
       AC79_SDK: /home/runner/ac79-sdk
+      HALF_FRAMES: ${{ inputs.half || '32' }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
       - id: maker

@@ -7,7 +7,7 @@ loops.h|loops_test.c|        l->notes_used--;\n        i = next;|        i = nex
 lines.h|map_test.c|if (++e->still >= TOUCH_POINTS)|if (++e->still >= 4 * TOUCH_POINTS)
 lines.h|map_test.c|fine << 6|fine << 5
 reading.h|test.c|TURN_SKIP_US ? 2 * e->heading : 0|TURN_SKIP_US ? 0 : 0
-controls.h|test.c|c->used |= c->held;\n    c->side|c->side
+controls.h|test.c|= c->held;\n    c->side|= 0;\n    c->side
 beat.h|beat_test.c|(60000ull * BEAT_FRAMES_A_SECOND);\n    b->step|(60001ull * BEAT_FRAMES_A_SECOND);\n    b->step
 beat.h|beat_test.c|(b->slewed >> 32));\n    int64_t steer = -|(b->slewed >> 32));\n    int64_t steer = 
 out.h|beat_test.c|    if (o->runs) return;\n|

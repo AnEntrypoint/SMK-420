@@ -290,6 +290,8 @@ def build_app(stub):
         v = os.environ.get(flag)    # unset: the default in firmware/src/melodee.c
         if v in ("0", "1"):
             flags.append(f"-D{flag}={v}")
+    if os.environ.get("HALF_FRAMES") in ("32", "64", "128"):
+        flags.append("-DHALF_FRAMES=" + os.environ["HALF_FRAMES"] + "u")
     fam = os.environ.get("FELUCCA_DATA_FAMILY")   # SMK store owner (storage.c; default MELODEE)
     if fam and BOARD == "smk37":
         if not re.fullmatch(r"[A-Z0-9]{1,7}", fam):
