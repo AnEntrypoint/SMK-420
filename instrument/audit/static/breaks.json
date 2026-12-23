@@ -122,7 +122,8 @@
     "unsigned broken_c(unsigned x);\nunsigned broken_c(unsigned x) { unsigned n = 0; for (; x; x &= x - 1u) n++; return 40u / n; }\nvoid sound_start("
    ]
   ],
-  "says": "target.c.*ivision by zero"
+  "says": "target.c.*ivision by zero",
+  "by": "clang-tidy"
  },
  {
   "what": "a write past the end of an array",
@@ -135,5 +136,43 @@
    ]
   ],
   "says": "fast.h"
+ },
+ {
+  "what": "a wide number cut to 32 bits",
+  "tool": "lint",
+  "by": "clang",
+  "edits": [
+   [
+    "instrument/sound/target.c",
+    "void sound_start(",
+    "uint32_t broken_e(uint64_t x);\nuint32_t broken_e(uint64_t x) { return x; }\nvoid sound_start("
+   ]
+  ],
+  "says": "target.c.*Wshorten-64-to-32"
+ },
+ {
+  "what": "a read past the end of an array",
+  "tool": "lint",
+  "by": "cppcheck",
+  "edits": [
+   [
+    "instrument/sound/target.c",
+    "void sound_start(",
+    "int broken_f(void);\nint broken_f(void) { int a[4] = {0}; return a[4]; }\nvoid sound_start("
+   ]
+  ],
+  "says": "target.c.*arrayIndexOutOfBounds"
+ },
+ {
+  "what": "interrupts closed for 300 us while playing",
+  "tool": "measure",
+  "edits": [
+   [
+    "firmware/src/smk.c",
+    "static void screen_turn(void)\n{\n",
+    "static void screen_turn(void)\n{\n    fm1_irq_off();\n    fm1_delay_us(300);\n    fm1_irq_on();\n"
+   ]
+  ],
+  "says": "FAIL no stretch of closed interrupts over 100 us"
  }
 ]

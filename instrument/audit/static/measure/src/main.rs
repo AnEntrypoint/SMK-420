@@ -9,12 +9,12 @@ const CHORDS: [&[u8]; 5] = [&[36, 43], &[60, 67], &[60, 63, 67, 70], &[48, 55, 6
 #[derive(Default)]
 struct Longest { closed: BTreeMap<String, (u64, u32)>, levels: BTreeMap<u8, (u64, u64, u32)>, main_low: u32, interrupt_low: u32, main_at: u32, interrupt_at: u32 }
 
-struct Watch { names: Vec<(u32, String)>, closed_at: Option<(u64, u32)>, open: Vec<(u8, u64)>, stacks: [(u32, u32); 2], ours: bool, start: (u32, u32), now: Longest }
+struct Watch { names: Vec<(u32, String)>, closed_at: Option<(u64, u32)>, open: Vec<(u8, u64)>, stacks: [(u32, u32); 2], ours: bool, start: (u32, u32), never_open: bool, last: u64, first: BTreeMap<String, u64>, now: Longest }
 
 impl Watch {
     fn name(&self, pc: u32) -> String {
         let i = self.names.partition_point(|(at, _)| *at <= pc);
-        if i == 0 { format!("{pc:x}") } else { self.names[i - 1].1.clone() }
+        if i == 0 || pc - self.names[i - 1].0 > 0x8000 { format!("{pc:x}") } else { self.names[i - 1].1.clone() }
     }
 
     fn run(&mut self, k: &mut Keyboard, ms: u64) {
@@ -23,7 +23,14 @@ impl Watch {
         while k.m.soc.periph.cycles < until {
             k.m.run(1).unwrap_or_else(|why| panic!("halted: {why}"));
             let (at, cpu) = (k.m.soc.periph.cycles, &k.m.cpu);
-            match (cpu.ie, self.closed_at) {
+            let open = cpu.ie && cpu.sreg_store[0] & 0x100 != 0;
+            if self.never_open {
+                let name = self.name(cpu.pc);
+                *self.first.entry(name).or_default() += at - self.last;
+                self.never_open = !open;
+            }
+            self.last = at;
+            match (open, self.closed_at) {
                 (false, None) => self.closed_at = Some((at, cpu.pc)),
                 (true, Some((since, pc))) => {
                     let name = self.name(pc);
@@ -56,6 +63,9 @@ impl Watch {
         println!("== {phase}");
         for (name, (most, count)) in &was.closed { println!("  closed in {name}: at most {:.1} us, {count} times", us(*most)); }
         for (level, (most, sum, count)) in &was.levels { println!("  interrupts of priority {level}: at most {:.1} us, {:.1} us on average, {count} times", us(*most), us(*sum) / *count as f64); }
+        let mut first: Vec<_> = std::mem::take(&mut self.first).into_iter().collect();
+        first.sort_by_key(|(_, spent)| std::cmp::Reverse(*spent));
+        for (name, spent) in first.iter().take(10) { println!("  before the first opening, in {name}: {:.1} ms", us(*spent) / 1000.0); }
         println!("  stack: main loop {} B in {}, interrupts {} B in {}", was.main_low, self.name(was.main_at), was.interrupt_low, self.name(was.interrupt_at));
         was
     }
@@ -72,7 +82,7 @@ fn main() {
     let package = std::fs::read(&a[1]).expect("package");
     let place = |name: &str| symbol(&a[2], name).unwrap_or_else(|| panic!("{name}"));
     let mut names: Vec<(u32, String)> = std::fs::read_to_string(format!("{}/symbols.txt", a[2])).unwrap().lines()
-        .filter(|l| l.contains("text") && !l.contains("*ABS*"))
+        .filter(|l| l.contains("text") && !l.contains("*ABS*") && !l.split_whitespace().last().unwrap_or(".").starts_with('.'))
         .filter_map(|l| { let w: Vec<&str> = l.split_whitespace().collect(); Some((u32::from_str_radix(w.first()?, 16).ok()?, w.last()?.to_string())) }).collect();
     names.sort();
     let begin = place("fm1_cstart");
@@ -80,7 +90,7 @@ fn main() {
     let stacks = [(place("_ustack_lo"), place("_ustack_top")), (place("_sstack_lo"), place("_sstack_top"))];
     let far = (place("_cpu1_stacks_lo"), place("_cpu1_ustack_top"));
     let budget: BTreeMap<String, u32> = std::fs::read_to_string(&a[3]).unwrap().lines().filter_map(|l| l.split_once(' ').map(|(n, v)| (n.to_string(), v.parse().unwrap()))).collect();
-    let mut w = Watch { names, closed_at: None, open: vec![], stacks, ours: false, start, now: Longest::default() };
+    let mut w = Watch { names, closed_at: None, open: vec![], stacks, ours: false, start, never_open: true, last: 0, first: BTreeMap::new(), now: Longest::default() };
     let mut k = Keyboard::on(&package, "measure", ".", true, None);
     let mut r = Report::default();
     w.run(&mut k, 2500);

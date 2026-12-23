@@ -1,12 +1,13 @@
 import json
+import os
 import pathlib
 import re
 import shutil
 import subprocess
 import sys
 
-here = pathlib.Path(__file__).parent
-root = here.resolve().parents[2]
+here = pathlib.Path(__file__).resolve().parent
+root = here.parents[2]
 tool, work = sys.argv[1], pathlib.Path(sys.argv[2]).resolve()
 if len(sys.argv) > 3:
     tree = work / "tree"
@@ -18,8 +19,30 @@ if len(sys.argv) > 3:
     here = root / "instrument/audit/static"
 work.mkdir(parents=True, exist_ok=True)
 missed = 0
+
+
+def under(name, said):
+    part, kept = "", []
+    for line in said.splitlines():
+        if line.startswith("== "):
+            part = line[3:].split(":")[0]
+        elif part == name:
+            kept.append(line)
+    return "\n".join(kept)
+
+
+def measured():
+    crate = here / "measure"
+    made = subprocess.run(["cargo", "build", "--release", "-q", "--manifest-path", str(crate / "Cargo.toml")], capture_output=True, text=True)
+    if made.returncode:
+        return made.stderr
+    target = pathlib.Path(os.environ.get("CARGO_TARGET_DIR", crate / "target"))
+    ran = subprocess.run([str(target / "release/measure"), str(work / "broken/package.fwsc"), str(work / "broken"), str(root / "build/stacks.txt")], cwd=work, capture_output=True, text=True)
+    return ran.stdout + ran.stderr
+
+
 for case in json.loads((here / "breaks.json").read_text()):
-    if case["tool"] != tool:
+    if case["tool"] != tool and (case["tool"], tool) != ("measure", "image"):
         continue
     kept, placed = {}, True
     for name, old, new in case["edits"]:
@@ -38,12 +61,15 @@ for case in json.loads((here / "breaks.json").read_text()):
                 (root / "build/symbols.txt").write_text((work / "broken/symbols.txt").read_text())
                 said = subprocess.run([sys.executable, str(here / "image.py"), "build"], cwd=root, capture_output=True, text=True).stdout
                 said = "\n".join(l for l in said.splitlines() if l.startswith("FAULT"))
+                if case["tool"] == "measure":
+                    said = measured()
         else:
             said = subprocess.run(["bash", str(here / "lint.sh"), str(root), str(work / "lint")], cwd=root, capture_output=True, text=True).stdout
+            said = under(case["by"], said) if "by" in case else said
             said = "\n".join(l for l in said.splitlines() if re.search(r"instrument/sound/(fast.h|target.c)", l))
     for path, text in kept.items():
         path.write_text(text)
     red = placed and re.search(case["says"], said)
     missed += not red
-    print("caught" if red else "NOT CAUGHT" if placed else "NO PLACE", "|", case["what"], "|", (next((l for l in said.splitlines() if re.search(case["says"], l)), "") if red else " / ".join([l for l in said.splitlines() if re.search(r"rror|FAULT stack|refused", l)][-4:] or said.splitlines()[-2:]) if placed else "")[:700], flush=True)
+    print("caught" if red else "NOT CAUGHT" if placed else "NO PLACE", "|", case["what"], "|", (next((l for l in said.splitlines() if re.search(case["says"], l)), "") if red else " / ".join([l for l in said.splitlines() if re.search(r"rror|FAULT stack|refused|FAIL", l)][-4:] or said.splitlines()[-2:]) if placed else "")[:700], flush=True)
 sys.exit(missed > 0)
