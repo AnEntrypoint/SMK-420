@@ -12,6 +12,8 @@ typedef struct {
     scr_strip_t strip;
     uint32_t touched_ms;
     uint8_t touched, page, side;
+    int32_t fader[CONTROL_FADERS];
+    char gate[8], set[8], flags[16], what[16];
 } screen_live_t;
 
 static char scr_sign_of(const loops_t *l, const loop_t *p)

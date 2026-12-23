@@ -2,7 +2,7 @@ name: screen
 on:
   push:
     branches: [main]
-    paths: ['instrument/screen/**', 'instrument/controls/map.h', 'instrument/controls/controls.h', 'instrument/controls/loops.h', '.github/workflows/screen.yml']
+    paths: ['instrument/screen/**', 'instrument/controls/*.h', 'instrument/sound/*.h', '.github/workflows/screen.yml']
   workflow_dispatch:
 concurrency: {group: screen, cancel-in-progress: true}
 permissions: {contents: read}
@@ -16,6 +16,7 @@ jobs:
           sparse-checkout: |
             instrument/screen
             instrument/controls
+            instrument/sound
             assets/fonts
       - run: |
           mkdir -p "$RUNNER_TEMP/pictures"
@@ -27,11 +28,16 @@ jobs:
           failed=0
           "$RUNNER_TEMP/test0" "$RUNNER_TEMP/pictures" | tee "$RUNNER_TEMP/pictures/report.txt" || failed=1
           "$RUNNER_TEMP/test1" "$RUNNER_TEMP/bars" | sed 's/^/with level bars: /' | tee -a "$RUNNER_TEMP/pictures/report.txt" || failed=1
+          mkdir -p "$RUNNER_TEMP/player"
+          gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Wno-unused-function -fsanitize=address,undefined -fno-sanitize-recover=all -o "$RUNNER_TEMP/player_test" instrument/screen/player_test.c -lm
+          "$RUNNER_TEMP/player_test" "$RUNNER_TEMP/player" | tee -a "$RUNNER_TEMP/pictures/report.txt" || failed=1
           exit $failed
       - if: always()
         run: |
           python3 -m venv "$RUNNER_TEMP/venv" && "$RUNNER_TEMP/venv/bin/pip" -q install Pillow==12.3.0
           "$RUNNER_TEMP/venv/bin/python" instrument/screen/sheet.py "$RUNNER_TEMP/pictures" 'assets/fonts/InterTight[wght].ttf'
+          "$RUNNER_TEMP/venv/bin/python" instrument/screen/sheet.py "$RUNNER_TEMP/player" 'assets/fonts/InterTight[wght].ttf'
+          mv "$RUNNER_TEMP/player/sheet.png" "$RUNNER_TEMP/pictures/player.png"
           rm -f "$RUNNER_TEMP"/pictures/*.ppm
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

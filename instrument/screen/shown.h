@@ -47,7 +47,7 @@ static void screen_shown(const screen_view_t *v, screen_shown_t *shown)
         uint32_t job = scr_job(v, i), gone = v->missing >> i & 1u;
         scr_dial_t *d = &shown->dial[i];
         d->name[0] = 0;
-        scr_say(d->name, sizeof d->name, gone ? "" : scr_name(job, VALUE_MIDDLE));
+        scr_say(d->name, sizeof d->name, gone ? "" : scr_name_at(v, i, VALUE_MIDDLE));
         scr_say_value(d->text, sizeof d->text, SCR_JOB[job].shows, scr_places(job), v->value[i], gone ? "-" : v->given[i]);
         d->tenths = (int16_t)scr_tenths(SCR_JOB[job].shows, scr_places(job), v->value[i]);
     }

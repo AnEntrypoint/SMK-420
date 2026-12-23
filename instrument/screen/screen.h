@@ -9,6 +9,7 @@
 #endif
 
 enum { SCR_EMPTY, SCR_RECORDS, SCR_PLAYS, SCR_MUTED };
+enum { SCR_PICKS_LOOP, SCR_PICKS_NOTHING, SCR_PICKS_DRUM };
 enum { SCR_LINK_NONE, SCR_LINK_THERE, SCR_LINK_LOST };
 enum { SCR_TO_SMK, SCR_TO_MC420, SCR_TO_KO };
 enum { SCR_NOBODY = 255, SCR_LOW_KEY = CONTROL_COUNT, SCR_BEAT = 64, SCR_BAR = 4 * SCR_BEAT, SCR_MARKS = 96 };
@@ -27,7 +28,7 @@ typedef struct {
     const char *given[CONTROL_COUNT], *sound, *family, *flags, *state, *chosen, *notice, *notice_small, *notice_value;
     const char *store_what, *store_where, *store_now[3], *store_there[3], *modes[SCR_MODES];
     uint16_t tempo, choices, filled, moves, missing, take_length;
-    uint8_t loud[3], strip_at, runs, link, side, keys_to, low_to, take, picked, next_free, page, held, touched, erases, progress, store, station, alarm, limits, bars_at, bars_of;
+    uint8_t loud[3], strip_at, runs, link, side, keys_to, low_to, take, picked, next_free, page, held, touched, erases, progress, store, station, alarm, limits, bars_at, bars_of, picks;
 } screen_view_t;
 
 enum {
@@ -208,7 +209,9 @@ static int32_t scr_wide_of(uint32_t style, const char *text)
 
 static uint32_t scr_job(const screen_view_t *v, uint32_t control)
 {
-    if (v->station && !v->held && v->side && control < CONTROL_KNOBS) return SCR_STATION[control];
+    static const uint8_t OF_DRUM[CONTROL_COUNT] = {J_REVERB, J_DELAY, J_TIME, J_TONE, J_RESONANCE, J_DRIVE, J_PITCH, J_SHAPE, J_KEYS, J_LOOPS, J_DRUMS, J_LENGTH};
+    if (v->station && !v->held && control < CONTROL_KNOBS) return v->side ? SCR_STATION[control] : job_at(PAGE_PARA, SIDE_SMK, control);
+    if (v->held && v->page == PAGE_LOOPS && v->picks) return v->picks == SCR_PICKS_DRUM ? OF_DRUM[control] : MAP[PAGE_FIXED][v->side][control];
     if (v->held && v->page == PAGE_PATCH && v->side && control == K4) return SCR_FILTER_TYPE;
     return job_at(v->page, v->side, control);
 }
@@ -232,10 +235,6 @@ static const char *scr_name(uint32_t job, int32_t value)
     case J_SUB_NOISE: return middle < 0 ? "SUB" : middle > 0 ? "NOISE" : JOB[job].name;
     case J_GLIDE: return middle > 0 ? "GLIDE" : middle < 0 ? "POLY" : "MONO";
     case J_FILTER: case J_ALL_FILTER: return middle < 0 ? "LOWPASS" : middle > 0 ? "HIGHPASS" : "FILTER";
-    case J_LEVEL_1: return "LOOP 1-4";
-    case J_LEVEL_2: return "LOOP 5-8";
-    case J_LEVEL_3: return "LOOP 9-12";
-    case J_LEVEL_4: return "LOOP 13-16";
     default: return JOB[job].name;
     }
 }
@@ -384,10 +383,17 @@ static void scr_describe_tempo(const screen_view_t *v, scr_cell_t *c)
     scr_say_number(c->small, sizeof c->small, v->bars_of);
 }
 
+static const char *scr_name_at(const screen_view_t *v, uint32_t control, int32_t value)
+{
+    static const char LOOP[16][8] = {"LOOP 1", "LOOP 2", "LOOP 3", "LOOP 4", "LOOP 5", "LOOP 6", "LOOP 7", "LOOP 8", "LOOP 9", "LOOP 10", "LOOP 11", "LOOP 12", "LOOP 13", "LOOP 14", "LOOP 15", "LOOP 16"};
+    uint32_t job = scr_job(v, control);
+    return job >= J_LEVEL_1 && job <= J_LEVEL_4 ? LOOP[(v->picked < 16u ? v->picked / 4u * 4u : 0u) + job - J_LEVEL_1] : scr_name(job, value);
+}
+
 static void scr_describe_touched(const screen_view_t *v, scr_cell_t *name, scr_cell_t *value)
 {
     uint32_t control = v->touched, job = scr_job(v, control), shows = SCR_JOB[job].shows, places = scr_places(job);
-    scr_say(name->text, sizeof name->text, scr_name(job, v->value[control]));
+    scr_say(name->text, sizeof name->text, scr_name_at(v, control, v->value[control]));
     if (v->missing >> control & 1u) { scr_say(value->text, sizeof value->text, "-"); return; }
     scr_say_value(value->text, sizeof value->text, shows, places, v->value[control], v->given[control]);
     int32_t away = v->value[control] - v->base[control];

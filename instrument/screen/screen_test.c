@@ -271,7 +271,8 @@ static double until_shown(panel_t *p, const screen_view_t *v, uint32_t y, uint32
 {
     double from = p->wire_us, last = 0;
     screen_rect_t r;
-    while (screen_next(&p->screen, v, &r, scratch)) {
+    for (int drew; (drew = screen_next(&p->screen, v, &r, scratch)) || screen_busy(&p->screen);) {
+        if (!drew) continue;
         p->wire_us += wire_time(&r);
         if (r.y + r.h > y && r.y < y + h) last = p->wire_us - from;
     }
