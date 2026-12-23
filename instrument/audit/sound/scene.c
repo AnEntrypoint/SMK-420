@@ -33,10 +33,12 @@ void scene_block(void)
 {
     if (!(block % 60u)) {
         uint32_t kind = dice() % SND_KINDS;
-        snd_part_all_off(&rig.part[dice() % SND_KINDS]);
-        snd_part_on(&rig.part[kind], (kind == SND_BASS ? 28u : 48u) + dice() % 36u, 40u + dice() % 88u);
-        snd_rig_hit(&rig, dice() % SND_DRUMS, 40u + dice() % 88u);
-        snd_rig_set(&rig, dice() % SND_TRACKS, dice() % SND_TRACK_CONTROLS, (int32_t)(dice() & 16383u));
+        uint32_t ends = dice() % SND_KINDS, note = dice() % 36u, velocity = 40u + dice() % 88u, drum = dice() % SND_DRUMS, hard = 40u + dice() % 88u;
+        uint32_t track = dice() % SND_TRACKS, control = dice() % SND_TRACK_CONTROLS, value = dice() & 16383u;
+        snd_part_all_off(&rig.part[ends]);
+        snd_part_on(&rig.part[kind], (kind == SND_BASS ? 28u : 48u) + note, velocity);
+        snd_rig_hit(&rig, drum, hard);
+        snd_rig_set(&rig, track, control, (int32_t)value);
     }
     block++;
     for (uint32_t t = 0; t < SND_TRACKS; t++) {
