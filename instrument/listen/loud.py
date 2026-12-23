@@ -43,8 +43,17 @@ def gain_for(found, single=False):
     return min(-20 - found['momentary'] if single else -18 - found['integrated'], -1.5 - found['peak'])
 
 
+def save_mp3(path, sound, rate, gain=0.0):
+    sf.write(path, resampled(sound, rate, 48000) * 10 ** (gain / 20), 48000, format='MP3', bitrate_mode='CONSTANT', compression_level=0.55)
+
+
+def resampled(sound, rate, to):
+    divisor = np.gcd(to, rate)
+    return signal.resample_poly(sound, to // divisor, rate // divisor, axis=0)
+
+
 def save(path, sound, rate, gain=0.0):
-    sound = signal.resample_poly(sound * 10 ** (gain / 20), 48000 // np.gcd(48000, rate), rate // np.gcd(48000, rate), axis=0)
+    sound = resampled(sound, rate, 48000) * 10 ** (gain / 20)
     with sf.SoundFile(path, 'w', 48000, sound.shape[1], format='OGG', subtype='OPUS') as target:
         for start in range(0, len(sound), 48000):
             target.write(sound[start:start + 48000])

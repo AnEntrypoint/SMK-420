@@ -9,8 +9,10 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
-      score: {description: 'own: the pieces and tests, parts: every part of every piece alone', type: choice, options: [own, parts], default: own}
-concurrency: {group: listen, cancel-in-progress: false}
+      score: {description: 'own: the pieces and tests, parts: every part of every piece alone, demos: six short patterns', type: choice, options: [own, parts, demos], default: own}
+concurrency:
+  group: ${{ github.event_name == 'workflow_dispatch' && github.run_id || 'listen' }}
+  cancel-in-progress: false
 permissions: {contents: read, actions: read}
 jobs:
   listen:
@@ -41,7 +43,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: ${{ inputs.score == 'parts' && 'parts' || 'listen' }}
+          name: ${{ inputs.score || 'listen' }}
           retention-days: 14
           path: |
             ${{ runner.temp }}/out/files

@@ -35,7 +35,7 @@ ON_NOTE = {36: 'KICK', 37: 'RIM', 38: 'SNARE', 39: 'CLAP', 42: 'CLOSED_HAT', 46:
 
 class Score:
     def __init__(self, name, bpm, style, kit=None):
-        self.name, self.bpm, self.events, self.starts = name, bpm, [], []
+        self.name, self.bpm, self.style, self.events, self.starts = name, bpm, STYLES['SND_' + style], [], []
         self.put(0, 'tempo', round(60e6 / bpm))
         for kind in range(4):
             self.sound(kind, style)
