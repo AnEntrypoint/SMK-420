@@ -8,7 +8,7 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
-concurrency: {group: 'site-${{ github.ref }}', cancel-in-progress: true}
+concurrency: {group: 'site-${{ github.event_name }}-${{ github.ref }}', cancel-in-progress: true}
 permissions: {contents: read, pages: write, id-token: write}
 jobs:
   site:
@@ -28,6 +28,7 @@ jobs:
           "$RUNNER_TEMP/venv/bin/pyftsubset" "$RUNNER_TEMP/font.ttf" --unicodes='U+20-7E,U+A0-FF,U+2013,U+2014,U+2018-201D,U+2026,U+2212,U+B5,U+B7,U+2192' --layout-features='kern,liga,tnum,calt,ccmp,locl,mark' --flavor=woff2 --output-file="$RUNNER_TEMP/inter-tight.woff2"
       - run: FONT="$RUNNER_TEMP/inter-tight.woff2" node site/build.mjs "$RUNNER_TEMP/live" "$RUNNER_TEMP/site"
       - run: node site/check.mjs "$RUNNER_TEMP/site" "$RUNNER_TEMP/live"
+      - run: node --experimental-websocket site/visit.mjs "$RUNNER_TEMP/site" "$RUNNER_TEMP/live"
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b
         with: {path: '${{ runner.temp }}/site'}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

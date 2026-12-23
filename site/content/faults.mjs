@@ -23,6 +23,12 @@ export const PLAIN = {
   A22: 'One mark on the loop drawing could be in the wrong place for a moment.',
   A23: 'A note held over USB or Bluetooth goes on sounding when that connection is lost.',
   A24: 'A drum struck just before a take ends sounds twice in the first round, 8 ms apart.',
+  A25: 'In an hour of random playing, 125 blocks of sound came late in an older build.',
+  A26: 'If the second processor stalls, one block of sound can be mixed from unfinished parts: a click.',
+  A27: 'If the sound has stopped, storing a set could hang the keyboard for good.',
+  A28: 'Storing a set can cut off held notes from outside and the tail of the echo.',
+  A29: 'A stored start state that leads to a fault would stop every later start.',
+  A30: 'While overdubbing, a drum struck a little early can sound twice.',
 };
 export function stateOf(text) {
   if (/^closed|^clock closed/.test(text)) return 'closed';
