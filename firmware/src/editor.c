@@ -662,7 +662,7 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
                     snapshot[46] += resource[r].size;
         }
         if (count >= 55u)
-            for (uint32_t p = 0; p < NPART; p++) {
+            for (uint32_t p = 0; p < 4u; p++) {
                 snapshot[47u+p] = shed_part[p];
                 snapshot[51u+p] = voice_kills_part[p];
             }

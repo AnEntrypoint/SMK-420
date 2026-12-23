@@ -408,7 +408,7 @@ static void layer_scl(void)                             /* KNOB 2's scales as a 
 static void layer_glo_keys(int32_t h)
 {
     static const char *const WL[8] = {"Solo", "Solo", "Solo", "Solo", "Mute", "", "", "Tap"};
-    static const uint8_t BX[NPART] = {0, 1, 2, 4};      /* black key t: between white BX and BX + 1 (F# G# A# C#) */
+    static const uint8_t BX[NPART] = {0, 1, 2, 4, 5};      /* black key t: between white BX and BX + 1 (F# G# A# C#) */
     const int32_t kw = 28, x0 = 1, wy = 50, by = 6, bh = 40;
     uint32_t i, g = trk_group();
     for (i = 0; i < 8u; i++) {                          /* the white keys: the solos' numerals, All (unmute), Tap */

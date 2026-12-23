@@ -59,7 +59,7 @@
 
 /* ---- frozen numbers (the firmware's own must be these: eng_module.c) */
 #define MOD3_NVOICE 16u                          /* a part's voices */
-#define MOD3_NPART 4u                            /* the parts that sound: tracks 0..3 (4..7 MIDI only, never rendered) */
+#define MOD3_NPART 5u                            /* the parts that sound: tracks 0..3 (4..7 MIDI only, never rendered) */
 #define MOD3_RATE 44100u
 #define MOD3_CTL 32u                             /* samples of one render call, at most */
 #define MOD3_VOICE_FS 24000                      /* one voice at amplitude 1.0 (dsp.c voice_amp) */

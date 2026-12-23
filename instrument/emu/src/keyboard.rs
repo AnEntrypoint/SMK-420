@@ -293,3 +293,66 @@ impl Keyboard {
 
     pub fn starved(&self) -> u64 { self.m.soc.refill.starved }
 }
+
+const EDITOR: [u8; 4] = [0xF0, 0x7D, 0x46, 0x4C];
+const MODULES: u8 = 84;
+const STATISTICS: u8 = 72;
+
+fn seven(n: usize, parts: usize) -> Vec<u8> { (0..parts).map(|i| (n >> (7 * i) & 127) as u8).collect() }
+
+fn packed(from: &[u8]) -> Vec<u8> {
+    from.chunks(7).flat_map(|group| {
+        let tops = group.iter().enumerate().fold(0, |tops, (i, b)| tops | (b >> 7) << i);
+        std::iter::once(tops).chain(group.iter().map(|b| b & 127))
+    }).collect()
+}
+
+pub fn module_files(bundle: &[u8]) -> Vec<(String, &[u8])> {
+    let (mut at, mut out) = (0, vec![]);
+    while at < bundle.len() {
+        assert_eq!(&bundle[at..at + 4], b"MMD1", "not a module file at {at}");
+        let length = u32::from_le_bytes(bundle[at + 8..at + 12].try_into().unwrap()) as usize;
+        let file = &bundle[at..at + length];
+        out.push((String::from_utf8_lossy(file[32..48].split(|b| *b == 0).next().unwrap()).into_owned(), file));
+        at += length;
+    }
+    out
+}
+
+impl Keyboard {
+    pub fn ask(&mut self, command: u8, args: &[u8], ms: u64) -> Option<Vec<u8>> {
+        self.forget();
+        let head = [&EDITOR[..], &[command]].concat();
+        self.send(&[&head[..], args, &[0xF7]].concat());
+        for _ in 0..ms / 5 {
+            self.wait(5);
+            if let Some(reply) = self.heard.iter().find(|h| h.bytes.starts_with(&head)) {
+                return Some(reply.bytes[5..reply.bytes.len() - 1].to_vec());
+            }
+        }
+        None
+    }
+
+    pub fn statistics(&mut self, reset: bool) -> Vec<u32> {
+        let answer = self.ask(STATISTICS, &[32 | reset as u8], 200).unwrap_or_default();
+        answer.get(1..).unwrap_or(&[]).chunks(5).map(|c| c.iter().enumerate().fold(0u32, |v, (i, &b)| v | (b as u32) << (7 * i))).collect()
+    }
+}
+
+pub fn with_modules(package: &[u8], bundle: &[u8], pictures: &str) -> Vec<u8> {
+    let mut k = Keyboard::on(package, "modules", pictures, false, None);
+    k.wait(5000);
+    for (slot, (name, file)) in module_files(bundle).into_iter().enumerate() {
+        let slot = slot as u8;
+        let begun = k.ask(MODULES, &[&[1, slot][..], &seven(file.len(), 5)].concat(), 10_000).expect("no answer");
+        assert_eq!(begun[0], 0, "{name}: refused at the start");
+        for (i, part) in file.chunks(256).enumerate() {
+            let sent = k.ask(MODULES, &[&[2, slot][..], &seven(i * 256, 3), &packed(part)].concat(), 10_000).expect("no answer");
+            assert_eq!(sent[0], 0, "{name}: refused at {}", i * 256);
+        }
+        let done = k.ask(MODULES, &[3, slot], 30_000).expect("no answer");
+        println!("  module {name}: {} bytes, answer {done:?}", file.len());
+    }
+    k.wait(3000);
+    k.flash()
+}

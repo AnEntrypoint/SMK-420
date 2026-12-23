@@ -9,4 +9,5 @@ grep -aE '^  ok|^stub|^app|^loader|^package|module' "$out/build.log" || true
 find build -maxdepth 2 -name '*.fwsc' -exec cp {} "$out/package.fwsc" \;
 find build -maxdepth 2 -name '*mods.bin' -exec cp {} "$out/modules.bin" \;
 find build -maxdepth 1 -name '*.elf' -exec "$JIELI_TOOLCHAIN/common/bin/objdump" -t {} \; | sort > "$out/symbols.txt" || true
+awk '$1 ~ /^01[cf]/ && $(NF-1) ~ /^[0-9a-f]+$/ {print $(NF-1), $(NF-2), $NF}' "$out/symbols.txt" | sort -r | head -45 | while read -r size where name; do echo "$((16#$size)) $where $name"; done | paste -sd';' || true
 sha256sum "$out"/*.fwsc "$out"/*.bin

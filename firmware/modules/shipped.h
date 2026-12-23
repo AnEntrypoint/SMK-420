@@ -58,7 +58,7 @@
 #define SHIP_ID_MIDI 0x21EB3550E8D4BF9EULL       /* the MIDI Track's ID (release key, "midi"): built in, handle ENGI_MIDI */
 /* the parts at power-on and in a new song (engine, factory preset): poly, bass, lead, drums. IT'S A PROPHET 5, FM6
  * SOLID BASS, CZ-1 SYNTH.LEAD 1, 808 KIT (until 2026-10-16: PROPHET FUNK BASS II, FM6 PAD, SID INIT SID, 808 KIT) */
-#define SHIP_PARTS {{ENGI_PROPHET, 1u}, {ENGI_FM6, 10u}, {ENGI_CZ, 52u}, {ENGI_808, 0u}}
+#define SHIP_PARTS {{ENGI_FM6, 10u}, {ENGI_CZ, 52u}, {ENGI_PROPHET, 1u}, {ENGI_PROPHET, 1u}, {ENGI_808, 0u}}
 /* the licences of the code inside the shipped modules (SETTINGS > ABOUT's credits: ui_menu.c), X(text, kind) */
 #define SHIP_CREDITS(X)                                                                                                \
     X("uPD933 / NATIVE CZ", MC_TITLE) X("Devin Acker / BSD-3-Clause", MC_TEXT)                                       \

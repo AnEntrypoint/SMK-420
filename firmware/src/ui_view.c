@@ -271,7 +271,7 @@ static void view_keys(const uint32_t *on, const uint8_t *of, int faded)
 /* track k's pulse: a ring in its colour, a disc in it as large as its level now */
 static void view_pulse(uint32_t k)
 {
-    static const uint8_t PX[NPART] = {6, 202, 6, 202}, PY[NPART] = {36, 36, 170, 170};
+    static const uint8_t PX[NPART] = {6, 202, 6, 202, 104}, PY[NPART] = {36, 36, 170, 170, 170};
     track_t *t = &trk[k];
     int32_t pk = trk_peak_take(k, 0), m = t->p[P_MUTE] ? 0 : meter_px(pk);
     uint32_t sig;
