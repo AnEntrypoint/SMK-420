@@ -1,0 +1,41 @@
+import concurrent.futures
+import pathlib
+import shutil
+import subprocess
+import sys
+import tempfile
+
+root = pathlib.Path(__file__).resolve().parents[3]
+FLAGS = ['-std=gnu11', '-O2', '-w', '-ffp-contract=off']
+
+
+def fails(test, source=None, old=None, new=None):
+    with tempfile.TemporaryDirectory() as folder:
+        top = pathlib.Path(folder)
+        for part in ('instrument/sound', 'instrument/controls', 'instrument/audit/sound'):
+            shutil.copytree(root / part, top / part, ignore=shutil.ignore_patterns('target'))
+        (top / 'firmware/src').mkdir(parents=True)
+        shutil.copy(root / 'firmware/src/instrument.c', top / 'firmware/src')
+        if source:
+            path = top / 'instrument' / source
+            text = path.read_text()
+            if text.count(old) != 1:
+                return None
+            path.write_text(text.replace(old, new))
+        binary = top / 'run'
+        subprocess.run(['gcc', *FLAGS, '-I', top / 'firmware/src', '-I', top / 'instrument/controls', '-o', binary, top / 'instrument/audit/sound/quality.c', '-lm'], check=True)
+        out = subprocess.run([binary, test], capture_output=True, text=True, timeout=900).stdout.splitlines()
+        return {i for i, line in enumerate(l for l in out if l.startswith(('  ok', '  FAIL'))) if line.startswith('  FAIL')}
+
+
+rows = [[x.replace('\\n', '\n') for x in line.split('|', 3)] for line in (root / 'instrument/audit/sound/breaks.txt').read_text().splitlines()]
+with concurrent.futures.ThreadPoolExecutor(4) as pool:
+    tests = sorted({row[0] for row in rows})
+    before = dict(zip(tests, pool.map(fails, tests)))
+    after = list(pool.map(lambda row: fails(*row), rows))
+bad = False
+for row, found in zip(rows, after):
+    verdict = 'NOT ONE PLACE' if found is None else 'caught' if found - before[row[0]] else 'NOT CAUGHT'
+    bad |= verdict != 'caught'
+    print(f'{verdict:13} {row[0]:8} {row[1]} {row[2][:70]!r}')
+sys.exit(bad)

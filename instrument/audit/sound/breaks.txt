@@ -1,0 +1,11 @@
+numbers|sound/drive.h|if (d->power_out > 1e-7f && d->power_in > 1e-8f) d->held|d->held
+numbers|sound/drive.h|0.6f + 0.28f * snd_sat|0.6f + 0.48f * snd_sat
+tiny|sound/fast.h|return x < 1e-15f && x > -1e-15f ? 0.0f : x;|return x;
+offset|sound/voice.h|            *to++ += y4;|            *to++ += y4 + 0.02f;
+folded|sound/voice.h|        mid[i - 1u] -= gain * before;|
+folded|sound/voice.h|drop * snd_corner(here, step, over) : snd_corner|0.0f : snd_corner
+tuned|sound/fast.h|return 440.0f * snd_pow2|return 440.5f * snd_pow2
+clicks|sound/voice.h|        v->rest[0] += v->last[0];|
+whole|sound/drive.h|0.6f + 0.28f * snd_sat|0.6f + 0.48f * snd_sat
+whole|sound/reverb.h|    r->tail = 3.0f;|    r->tail = 3.0f; memory[600] = 9000;
+paces|controls/beat.h|return beat_now(b);\n}|if (!(beat_now(b) & 4095u)) b->at += 64ull << 32; return beat_now(b);\n}

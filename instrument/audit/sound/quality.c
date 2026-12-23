@@ -1,0 +1,367 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 lanmower */
+#include <fenv.h>
+#include <math.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <xmmintrin.h>
+
+#define CTL 32u
+#define FS 44100u
+#define MQ 64u
+#define RING_PUBLISH() ((void)0)
+static uint32_t midi_in_q[MQ], mi_r, mi_w, midi_in_overflow, ticks_now;
+static struct { int32_t master_q12; } song = {2048};
+static struct { uint64_t keys; uint8_t key_vel[37]; } fm1_in;
+static uint32_t fm1_ticks(void) { return ticks_now; }
+static uint32_t fm1_icfg(void) { return 0; }
+static void fm1_irq_off(void) {}
+static void fm1_icfg_set(uint32_t was) { (void)was; }
+static int audio_worker_submit(void (*run)(void *), void *with) { run(with); return 1; }
+static int audio_worker_join(void) { return 1; }
+#include "../../instrument/sound/voice.h"
+#include "instrument.c"
+#include "beat.h"
+
+enum { MOST = 44100 * 24, FRAMES = 32768 };
+static const double REAL_RATE = 24000000.0 / 544.0;
+static float left[MOST], right[MOST];
+static uint32_t failures, at_frame;
+
+#define SAY(good, ...) do { int good_ = (good); failures += !good_; printf(good_ ? "  ok   " : "  FAIL "); printf(__VA_ARGS__); printf("\n"); } while (0)
+
+static double decibels(double x) { return 20.0 * log10(x + 1e-12); }
+static double peak(const float *x, uint32_t n) { double most = 0; for (uint32_t i = 0; i < n; i++) if (!(fabs((double)x[i]) <= most)) most = fabs((double)x[i]); return most; }
+static double mean(const float *x, uint32_t n) { double sum = 0; for (uint32_t i = 0; i < n; i++) sum += (double)x[i]; return sum / n; }
+static double jolt(const float *x, uint32_t from, uint32_t to)
+{
+    double most = 0;
+    for (uint32_t i = from + 4; i < to; i++) most = fmax(most, fabs((double)x[i] - 4.0 * (double)x[i - 1] + 6.0 * (double)x[i - 2] - 4.0 * (double)x[i - 3] + (double)x[i - 4]));
+    return most;
+}
+static void begin(void) { memset(rig_room, 0, sizeof rig_room); snd_rig_start(&rig, rig_tape, TAPE_BYTES, rig_room); at_frame = 0; }
+static void run(uint32_t blocks) { while (blocks-- && at_frame + SND_BLOCK <= MOST) { snd_rig_block(&rig, left + at_frame, right + at_frame, SND_BLOCK); at_frame += SND_BLOCK; } }
+static uint32_t dice(uint32_t *seed) { *seed ^= *seed << 13; *seed ^= *seed >> 17; *seed ^= *seed << 5; return *seed; }
+
+static void anything(uint32_t *seed)
+{
+    uint32_t what = dice(seed) % 10u, track = dice(seed) % SND_TRACKS, value = dice(seed) % 3u ? dice(seed) & 16383u : dice(seed) & 1u ? 16383u : 0u;
+    if (what < 3u) snd_rig_set(&rig, track, dice(seed) % SND_TRACK_CONTROLS, (int32_t)value);
+    else if (what == 3u) snd_rig_shared(&rig, dice(seed) % SND_SHARED_CONTROLS, (int32_t)value);
+    else if (what < 6u) snd_part_on_from(&rig.part[track % SND_KINDS], dice(seed) & 127u, 1u + dice(seed) % 127u, dice(seed) & 1u);
+    else if (what == 6u) { if (dice(seed) & 1u) snd_part_all_off(&rig.part[track % SND_KINDS]); else snd_part_off(&rig.part[track % SND_KINDS], dice(seed) & 127u); }
+    else if (what == 7u) snd_rig_hit(&rig, dice(seed) % SND_DRUMS, 1u + dice(seed) % 127u);
+    else if (what == 8u) { snd_part_moves(&rig.part[track % SND_KINDS], dice(seed) % SND_MOVED); snd_part_wave(&rig.part[track % SND_KINDS], dice(seed)); }
+    else switch (dice(seed) % 5u) {
+    case 0: snd_rig_sound(&rig, track, dice(seed) % SND_STYLES); break;
+    case 1: snd_rig_kit(&rig, dice(seed)); break;
+    case 2: snd_rig_tempo(&rig, 0.25f + (float)(dice(seed) % 1000u) * 0.00125f); break;
+    case 3: snd_rig_throw(&rig, dice(seed) % SND_THROWS, track, dice(seed) & 1u); break;
+    default: snd_drum_set(&rig.drums, dice(seed) % SND_DRUMS, dice(seed) % SND_DRUM_CONTROLS, (int32_t)value); break;
+    }
+}
+
+static void numbers(void)
+{
+    uint32_t bad = 0;
+    double most = 0;
+    for (uint32_t round = 1; round <= 24; round++) {
+        uint32_t seed = round * 7919u;
+        begin();
+        for (uint32_t block = 0; block < 24000; block++) {
+            float l[SND_BLOCK], r[SND_BLOCK];
+            for (uint32_t k = dice(&seed) % 4u; k; k--) anything(&seed);
+            feclearexcept(FE_ALL_EXCEPT);
+            snd_rig_block(&rig, l, r, SND_BLOCK);
+            int raised = fetestexcept(FE_INVALID | FE_DIVBYZERO | FE_OVERFLOW);
+            most = fmax(most, fmax(peak(l, SND_BLOCK), peak(r, SND_BLOCK)));
+            if (raised && bad++ < 3) printf("    round %u block %u raises%s%s%s\n", round, block, raised & FE_INVALID ? " invalid" : "", raised & FE_DIVBYZERO ? " division by zero" : "", raised & FE_OVERFLOW ? " overflow" : "");
+        }
+    }
+    SAY(!bad && most <= 0.881, "576000 blocks of anything: %u with a bad number, peak %.3f", bad, most);
+}
+
+typedef struct { const char *name; uint32_t from, to; } place_t;
+static void healing(void)
+{
+    static const uint32_t bits[2] = {0x7FC00000u, 0x7F000000u};
+    static snd_rig_t before;
+    place_t places[] = {
+        {"parts", offsetof(snd_rig_t, part), offsetof(snd_rig_t, part) + sizeof rig.part}, {"voices", offsetof(snd_rig_t, voices), offsetof(snd_rig_t, voices) + sizeof rig.voices},
+        {"drums", offsetof(snd_rig_t, drums), offsetof(snd_rig_t, drums) + sizeof rig.drums}, {"drive", offsetof(snd_rig_t, drive), offsetof(snd_rig_t, drive) + sizeof rig.drive},
+        {"filters", offsetof(snd_rig_t, filter), offsetof(snd_rig_t, filter) + sizeof rig.filter}, {"sends", offsetof(snd_rig_t, to_reverb), offsetof(snd_rig_t, to_reverb) + sizeof rig.to_reverb},
+        {"colour", offsetof(snd_rig_t, colour), offsetof(snd_rig_t, colour) + sizeof rig.colour}, {"delay", offsetof(snd_rig_t, delay), offsetof(snd_rig_t, delay) + sizeof rig.delay},
+        {"reverb", offsetof(snd_rig_t, reverb), offsetof(snd_rig_t, reverb) + sizeof rig.reverb}, {"limiter", offsetof(snd_rig_t, limiter), offsetof(snd_rig_t, limiter) + sizeof rig.limiter}};
+    uint32_t dead = 0, tried = 0;
+    begin();
+    for (uint32_t t = 0; t < SND_TRACKS; t++) { snd_rig_set(&rig, t, SND_TRACK_REVERB, 9000); snd_rig_set(&rig, t, SND_TRACK_DELAY, 9000); snd_rig_set(&rig, t, SND_TRACK_DRIVE, 5000); snd_rig_set(&rig, t, SND_FILTER, 11000); snd_rig_set(&rig, t, SND_TRACK_COLOUR, 4000); }
+    snd_part_on(&rig.part[SND_PAD], 60, 100);
+    snd_rig_hit(&rig, SND_KICK, 100);
+    run(200);
+    before = rig;
+    uint32_t seed = 5;
+    for (uint32_t p = 0; p < sizeof places / sizeof *places; p++) {
+        uint32_t lost = 0, count = 0;
+        for (uint32_t i = 0; i < 60; i++) {
+            uint32_t word = places[p].from / 4u + dice(&seed) % ((places[p].to - places[p].from) / 4u);
+            uint32_t was;
+            memcpy(&was, (uint8_t *)&before + 4u * word, 4);
+            float value;
+            memcpy(&value, &was, 4);
+            if (!(fabsf(value) > 1e-20f && fabsf(value) < 1e6f)) continue;
+            rig = before;
+            memcpy((uint8_t *)&rig + 4u * word, &bits[i & 1u], 4);
+            at_frame = 0;
+            for (uint32_t k = 0; k < SND_KINDS; k++) snd_part_all_off(&rig.part[k]);
+            run(4000);
+            for (uint32_t k = 0; k < SND_KINDS; k++) snd_part_on(&rig.part[k], 60, 100);
+            snd_rig_hit(&rig, SND_KICK, 100);
+            at_frame = 0;
+            run(300);
+            double heard = peak(left, at_frame);
+            count++;
+            if (!isfinite(heard) || heard < 0.01) lost++;
+        }
+        printf("    %-8s one bad word silences it for good in %u of %u\n", places[p].name, lost, count);
+        dead += lost;
+        tried += count;
+    }
+    SAY(!dead, "after one bad number the sound comes back within 3 s: not in %u of %u", dead, tried);
+}
+
+static void tiny(void)
+{
+    uint32_t slow = 0, late = 0;
+    begin();
+    for (uint32_t t = 0; t < SND_TRACKS; t++) { snd_rig_set(&rig, t, SND_TRACK_REVERB, 9000); snd_rig_set(&rig, t, SND_TRACK_DELAY, 9000); snd_rig_set(&rig, t, SND_TRACK_DRIVE, 8000); snd_rig_set(&rig, t, SND_FILTER, 11000); snd_rig_set(&rig, t, SND_TRACK_COLOUR, 4000); }
+    snd_rig_shared(&rig, SND_SHARED_SHIMMER, 9000);
+    for (uint32_t k = 0; k < SND_KINDS; k++) snd_part_on(&rig.part[k], 60, 100);
+    for (uint32_t d = 0; d < SND_DRUMS; d++) snd_rig_hit(&rig, d, 100);
+    run(300);
+    for (uint32_t k = 0; k < SND_KINDS; k++) snd_part_all_off(&rig.part[k]);
+    for (uint32_t block = 0; block < 120000; block++) {
+        float l[SND_BLOCK], r[SND_BLOCK];
+        _mm_setcsr(_mm_getcsr() & ~0x3Fu);
+        snd_rig_block(&rig, l, r, SND_BLOCK);
+        if (_mm_getcsr() & 0x12u) { slow++; if (block >= 60000) late++; }
+    }
+    SAY(!late, "87 s after the last note: blocks that work on denormal numbers %u, of them in the last half %u", slow, late);
+}
+
+static void offset(void)
+{
+    double worst = 0, driven = 0;
+    char where[64] = "", hot[64] = "";
+    for (uint32_t pass = 0; pass < 2; pass++) for (uint32_t s = 0; s < SND_STYLES; s++) for (uint32_t k = 0; k <= SND_KINDS; k++) {
+        begin();
+        for (uint32_t t = 0; t < SND_TRACKS; t++) { snd_rig_set(&rig, t, SND_TRACK_DRIVE, pass ? SND_TOP : 0); if (t < SND_KINDS) snd_rig_sound(&rig, t, s); }
+        snd_rig_kit(&rig, s);
+        if (k < SND_KINDS) snd_part_on(&rig.part[k], k == SND_BASS ? 33 : 57, 127);
+        for (uint32_t beat = 0; beat < 8; beat++) { if (k == SND_KINDS) snd_rig_hit(&rig, SND_KICK, 127); run(690); }
+        double away = fmax(fabs(mean(left + 44100, 132300)), fabs(mean(right + 44100, 132300)));
+        double *most = pass ? &driven : &worst;
+        if (away > *most) { *most = away; snprintf(pass ? hot : where, 64, "%s, style %u", k < SND_KINDS ? snd_sound(k, s)->name : "kick", s); }
+    }
+    SAY(worst < 0.01, "steady offset without drive %.5f (%.1f dB), %s", worst, decibels(worst), where);
+    SAY(driven < 0.01, "steady offset at full drive %.5f (%.1f dB), %s", driven, decibels(driven), hot);
+}
+
+static double part_re[FRAMES], part_im[FRAMES];
+static void transform(void)
+{
+    for (uint32_t i = 1, j = 0; i < FRAMES; i++) {
+        uint32_t bit = FRAMES >> 1;
+        for (; j & bit; bit >>= 1) j ^= bit;
+        j ^= bit;
+        if (i < j) { double a = part_re[i]; part_re[i] = part_re[j]; part_re[j] = a; a = part_im[i]; part_im[i] = part_im[j]; part_im[j] = a; }
+    }
+    for (uint32_t size = 2; size <= FRAMES; size *= 2) for (uint32_t k = 0; k < size / 2; k++) {
+        double c = cos(2 * M_PI * k / size), s = -sin(2 * M_PI * k / size);
+        for (uint32_t i = k; i < FRAMES; i += size) {
+            uint32_t j = i + size / 2;
+            double a = part_re[j] * c - part_im[j] * s, b = part_re[j] * s + part_im[j] * c;
+            part_re[j] = part_re[i] - a; part_im[j] = part_im[i] - b; part_re[i] += a; part_im[i] += b;
+        }
+    }
+}
+
+static void folded(void)
+{
+    static const char *const names[3] = {"saw", "pulse", "hard sync"};
+    static const uint32_t turns[5] = {195, 389, 777, 1555, 3109};
+    static const double most[3] = {-36.0, -34.0, -26.0};
+    for (uint32_t wave = 0; wave < 3; wave++) for (uint32_t t = 0; t < 5; t++) {
+        uint32_t step = turns[t] * 131072u, phase = 12345u;
+        for (uint32_t at = 0; at < FRAMES; at += SND_BLOCK, phase += step * SND_BLOCK) {
+            snd_stack_t k;
+            float to[SND_BLOCK];
+            snd_stack_start(&k, SND_BLOCK, 2);
+            if (wave == 2) snd_saw_synced(&k, SND_BLOCK, phase, step, 1.5f, 1.0f, 0.0f);
+            else snd_saw(&k, SND_BLOCK, phase, step, 1.0f, 0.0f);
+            if (wave == 1) snd_saw(&k, SND_BLOCK, phase + 0x60000000u, step, -1.0f, 0.0f);
+            snd_stack_heard(&k, 0, to, SND_BLOCK);
+            for (uint32_t i = 0; i < SND_BLOCK; i++) { part_re[at + i] = (double)to[i]; part_im[at + i] = 0; }
+        }
+        transform();
+        double own = 0, other = 0, loudest = 0;
+        for (uint32_t b = 1; b < FRAMES * 10000 / 44100; b++) {
+            double p = part_re[b] * part_re[b] + part_im[b] * part_im[b];
+            if (b % turns[t]) { other += p; loudest = fmax(loudest, p); } else own += p;
+        }
+        double heard = 10 * log10(other / own);
+        SAY(heard < most[wave], "%-9s at %5.0f Hz: tones that do not belong, under 10 kHz, %.1f dB, the loudest %.1f dB", names[wave], turns[t] * 44100.0 / FRAMES, heard, 10 * log10(loudest / own));
+    }
+}
+
+static void tuned(void)
+{
+    double most = 0;
+    uint32_t at = 0;
+    for (uint32_t note = 0; note <= 127; note++) {
+        double cents = 1200.0 * log2((double)snd_step(snd_note_turns((float)note)) / 4294967296.0 * 44100.0 / (440.0 * pow(2.0, (note - 69.0) / 12.0)));
+        if (fabs(cents) > fabs(most)) { most = cents; at = note; }
+    }
+    SAY(fabs(most) < 0.5, "notes 0 to 127 against 44,100 Hz: at most %.3f cent, note %u", most, at);
+    double real = 1200.0 * log2(REAL_RATE / 44100.0);
+    SAY(fabs(real + most) < 2.0, "at the chip's %.2f Hz everything is %.2f cent high", REAL_RATE, real);
+}
+
+static snd_patch_t plain(void)
+{
+    snd_patch_t p = snd_sound(SND_PAD, SND_TECHNO)->patch;
+    p.tone = (snd_tone_t){.sine = 1.0f, .duty = 0.5f};
+    p.cutoff = 130.0f;
+    p.resonance = p.contour = p.track = p.motion = 0.0f;
+    p.attack = 0.002f; p.decay = 1.0f; p.sustain = 0.8f; p.release = 0.02f;
+    p.width = 1; p.detune = p.spread = 0.0f;
+    return p;
+}
+
+static void clicks(void)
+{
+    static const char *const names[] = {"nothing", "a sixth note takes a voice", "the same note again", "a note of one block", "quietest to loudest", "another sound", "another tempo with echo", "freeze and let go", "all off", "a second source takes the note", "another kit under a tom", "crush on a held note let go"};
+    double still = 0;
+    for (uint32_t event = 0; event < sizeof names / sizeof *names; event++) {
+        double most = 0;
+        for (uint32_t shift = 0; shift < 24; shift++) {
+            snd_patch_t p = plain();
+            snd_part_t *part = &rig.part[SND_PAD];
+            p.restart = shift & 1u;
+            begin();
+            snd_part_sound(part, &p);
+            for (uint32_t c = 0; c < SND_CONTROLS; c++) part->heard[c] = part->target[c];
+            if (event == 6) snd_rig_set(&rig, SND_PAD, SND_TRACK_DELAY, 12000);
+            if (event == 7) snd_rig_set(&rig, SND_PAD, SND_TRACK_REVERB, 12000);
+            if (event == 10) snd_rig_hit(&rig, SND_TOM, 120);
+            else for (uint32_t i = 0; i < (event == 1 ? 5u : 1u); i++) snd_part_on(part, 48 + 5 * i, event == 4 ? 1 : 100);
+            run((event == 10 ? 100 : 1500) + shift);
+            uint32_t from = at_frame;
+            if (event == 1) snd_part_on(part, 79, 110);
+            if (event == 2) snd_part_on(part, 48, 110);
+            if (event == 3) { snd_part_on(part, 60, 110); run(1); snd_part_off(part, 60); }
+            if (event == 4) snd_part_on(part, 48, 127);
+            if (event == 5) { p.level *= 0.5f; p.cutoff = 100.0f; snd_part_sound(part, &p); }
+            if (event == 6) snd_rig_tempo(&rig, 0.42f);
+            if (event == 7) { snd_reverb_freeze(&rig.reverb, 1); run(300); snd_reverb_freeze(&rig.reverb, 0); }
+            if (event == 8) snd_part_all_off(part);
+            if (event == 9) snd_part_on_from(part, 48, 40, SND_LOOPS);
+            if (event == 10) snd_rig_kit(&rig, SND_TECHNO + 1u + shift % (SND_KITS - 1u));
+            if (event == 11) snd_part_off(part, 48);
+            run(200);
+            most = fmax(most, jolt(left, from - 4, at_frame));
+        }
+        if (!event) still = most;
+        SAY(most < still + 0.03, "%s: jolt %.4f, a step of %.4f", names[event], most, most / 6.0);
+    }
+}
+
+static void whole(void)
+{
+    int32_t out[2 * SND_BLOCK];
+    int64_t most = 0, first = 0;
+    fm1_in.keys = 0;
+    rig_ready = 0;
+    rig_master = 0;
+    instrument_start();
+    for (uint32_t block = 0; block < 2756; block++) { instrument_block(out, SND_BLOCK); for (uint32_t i = 0; i < 2 * SND_BLOCK; i++) first = first > llabs(out[i]) ? first : llabs(out[i]); }
+    SAY(first == 0, "the first two seconds after power-on without a key: at most %lld of 8388607", (long long)first);
+    song.master_q12 = 4096;
+    uint32_t seed = 3;
+    for (uint32_t block = 0; block < 40000; block++) {
+        if (!(block % 40)) {
+            for (uint32_t c = 0; c < 5; c++) { uint32_t note = c == 4 ? 36 + dice(&seed) % 12u : 36 + dice(&seed) % 48u; midi_in_q[mi_w++ % MQ] = 9u | (0x90u | c) << 8 | note << 16 | 127u << 24; }
+            midi_in_q[mi_w++ % MQ] = 0xBu | (0xB0u | dice(&seed) % 5u) << 8 | (dice(&seed) & 1u ? 71u : 75u) << 16 | 127u << 24;
+        }
+        instrument_block(out, SND_BLOCK);
+        for (uint32_t i = 0; i < 2 * SND_BLOCK; i++) most = most > llabs(out[i]) ? most : llabs(out[i]);
+    }
+    SAY(most <= 7390000 && most > 1000000, "everything at once at full master: %.2f dB under full scale before the output's halving", decibels((double)most / 8388607.0));
+    song.master_q12 = 2048;
+}
+
+static void paces(void)
+{
+    int32_t out[2 * SND_BLOCK];
+    rig_ready = 0;
+    instrument_start();
+    rig_beats = 0.0f;
+    double want = 0, step = 32.0 * (124.0 / 60.0) / 44100.0, off = 0, from = 0, was = 0;
+    uint32_t blocks = (uint32_t)(1020.0 / step);
+    for (uint32_t block = 0; block < blocks; block++) {
+        instrument_block(out, SND_BLOCK);
+        want += step;
+        if (want < 512.0) { from = want; was = (double)rig_beats; }
+        off = fmax(off, fabs((double)rig_beats - want));
+    }
+    double pace = ((double)rig_beats - was) / (want - from);
+    SAY(off < 0.02, "gate, pump and sweep against the tempo over 1020 beats at 124: %.3f beats away, between beat 512 and 1020 they run at %.3f of the pace", off, pace);
+    begin();
+    snd_rig_tempo(&rig, 0.5f);
+    double own = 0, lone = 0;
+    for (uint32_t block = 0; block < 4000u * 689u; block++) {
+        float add = 32.0f / (SND_RATE * rig.beat);
+        rig.position += add;
+        own += 32.0 / 22050.0;
+        if (own >= 4090.0) break;
+        lone = fmax(lone, fabs((double)rig.position - own));
+    }
+    SAY(lone < 0.02, "the rig's own count without a clock over 4090 beats at 120: %.3f beats away", lone);
+    beat_t b;
+    beat_start(&b);
+    beat_tempo(&b, 124000);
+    uint64_t start = b.at;
+    uint32_t hour = (uint32_t)(3600.0 * REAL_RATE / 32.0);
+    double late = 0;
+    uint32_t sixteenth = beat_now(&b) / 240u;
+    double first = -1;
+    uint32_t count = 0;
+    for (uint32_t block = 0; block < hour; block++) {
+        uint32_t now = beat_run(&b, 32) / 240u;
+        if (now != sixteenth) {
+            sixteenth = now;
+            double at = (block + 1) * 32.0 / 44100.0, due = (double)count++ * 60.0 / 124.0 / 4.0;
+            if (first < 0) first = at - due;
+            late = fmax(late, fabs(at - due - first));
+        }
+    }
+    double beats = (double)(b.at - start) / 4294967296.0 / BEAT_TICKS;
+    double away = (beats / (124.0 * 60.0) - 1.0) * 3600.0;
+    SAY(late < 0.00075, "sixteenths fall on blocks: at most %.3f ms from their place", 1000 * late);
+    SAY(fabs(away) < 0.1, "after an hour at the chip's real rate the beat is %.2f s ahead, 124 plays as %.3f", away, beats / 60.0);
+}
+
+static const struct { const char *name; void (*test)(void); } TESTS[] = {{"numbers", numbers}, {"healing", healing}, {"tiny", tiny}, {"offset", offset}, {"folded", folded}, {"tuned", tuned}, {"clicks", clicks}, {"whole", whole}, {"paces", paces}};
+
+int main(int count, char **given)
+{
+    for (uint32_t i = 0; i < sizeof TESTS / sizeof *TESTS; i++) {
+        if (count > 1 && strcmp(given[1], TESTS[i].name)) continue;
+        printf("%s\n", TESTS[i].name);
+        TESTS[i].test();
+        fflush(stdout);
+    }
+    return failures != 0;
+}

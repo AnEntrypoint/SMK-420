@@ -1,0 +1,61 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 lanmower */
+#include "voice.h"
+#include "rig.h"
+
+enum { TAPE = 66400, HEARD = 2 * (SND_TRACKS + 1) };
+static snd_rig_t rig;
+static uint8_t tape[TAPE];
+static int16_t room[SND_REVERB_WORDS];
+float heard[HEARD][SND_BLOCK];
+static uint32_t block, chance;
+
+#ifndef HOST
+void *memset(void *to, int value, unsigned long bytes) { uint8_t *at = to; while (bytes--) *at++ = (uint8_t)value; return to; }
+void *memcpy(void *to, const void *from, unsigned long bytes) { uint8_t *at = to; const uint8_t *take = from; while (bytes--) *at++ = *take++; return to; }
+#endif
+
+static uint32_t dice(void) { chance ^= chance << 13; chance ^= chance >> 17; chance ^= chance << 5; return chance; }
+
+void scene_start(uint32_t style)
+{
+    snd_rig_start(&rig, tape, TAPE, room);
+    for (uint32_t k = 0; k < SND_KINDS; k++) snd_rig_sound(&rig, k, style);
+    snd_rig_kit(&rig, style);
+    for (uint32_t t = 0; t < SND_TRACKS; t++) { snd_rig_set(&rig, t, SND_TRACK_REVERB, 8000); snd_rig_set(&rig, t, SND_TRACK_DELAY, 8000); }
+    snd_rig_shared(&rig, SND_SHARED_RUMBLE, 6000);
+    snd_rig_shared(&rig, SND_SHARED_DUCK, 9000);
+    block = 0;
+    chance = 99u + style;
+}
+
+void scene_block(void)
+{
+    if (!(block % 60u)) {
+        uint32_t kind = dice() % SND_KINDS;
+        snd_part_all_off(&rig.part[dice() % SND_KINDS]);
+        snd_part_on(&rig.part[kind], (kind == SND_BASS ? 28u : 48u) + dice() % 36u, 40u + dice() % 88u);
+        snd_rig_hit(&rig, dice() % SND_DRUMS, 40u + dice() % 88u);
+        snd_rig_set(&rig, dice() % SND_TRACKS, dice() % SND_TRACK_CONTROLS, (int32_t)(dice() & 16383u));
+    }
+    block++;
+    for (uint32_t t = 0; t < SND_TRACKS; t++) {
+        snd_rig_track(&rig, t, SND_BLOCK);
+        for (uint32_t i = 0; i < SND_BLOCK; i++) { heard[2 * t][i] = rig.bus[t].left[i]; heard[2 * t + 1][i] = rig.bus[t].right[i]; }
+    }
+    snd_rig_mix(&rig, heard[2 * SND_TRACKS], heard[2 * SND_TRACKS + 1], SND_BLOCK);
+}
+
+#ifdef HOST
+#include <stdio.h>
+#include <stdlib.h>
+int main(int count, char **given)
+{
+    if (count < 4) return 2;
+    FILE *out = fopen(given[3], "wb");
+    if (!out) return 2;
+    scene_start((uint32_t)atoi(given[1]));
+    for (int i = 0; i < atoi(given[2]); i++) { scene_block(); fwrite(heard, sizeof heard, 1, out); }
+    return fclose(out) != 0;
+}
+#endif

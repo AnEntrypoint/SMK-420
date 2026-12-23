@@ -1,0 +1,79 @@
+name: audit-sound
+on:
+  push:
+    branches: [main]
+    paths: ['instrument/audit/sound/**', 'instrument/sound/*.h', 'instrument/controls/beat.h', 'firmware/src/instrument.c', 'firmware/src/lcd.c', '.github/workflows/audit-sound.yml']
+  workflow_dispatch:
+concurrency: {group: audit-sound, cancel-in-progress: true}
+permissions: {contents: read}
+jobs:
+  computer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with: {sparse-checkout: "instrument\nfirmware/src"}
+      - run: |
+          gcc -std=gnu11 -O2 -Wall -Wno-unused-function -ffp-contract=off -I firmware/src -I instrument/controls -o "$RUNNER_TEMP/quality" instrument/audit/sound/quality.c -lm
+          running=()
+          names="numbers healing tiny offset folded tuned clicks whole paces"
+          for name in $names; do "$RUNNER_TEMP/quality" $name > "$RUNNER_TEMP/$name.txt" 2>&1 & running+=($!); done
+          status=0
+          for job in "${running[@]}"; do wait "$job" || status=1; done
+          for name in $names; do cat "$RUNNER_TEMP/$name.txt"; done
+          exit $status
+      - if: always()
+        run: |
+          sed -n '/^#define PADLED_N/,/^#endif/p' firmware/src/lcd.c | sed '$d' > "$RUNNER_TEMP/pads_of_lcd.h"
+          gcc -std=gnu11 -O1 -w -fsanitize=address,undefined -I "$RUNNER_TEMP" -o "$RUNNER_TEMP/pads" instrument/audit/sound/pads.c
+          "$RUNNER_TEMP/pads" && status=0 || status=1
+          sed -i 's/uint32_t c = (uint32_t)g << 16/r = r > 48u ? 48u : r; g = g > 48u ? 48u : g; b = b > 48u ? 48u : b; uint32_t c = (uint32_t)g << 16/' "$RUNNER_TEMP/pads_of_lcd.h"
+          gcc -std=gnu11 -O1 -w -I "$RUNNER_TEMP" -o "$RUNNER_TEMP/pads-held" instrument/audit/sound/pads.c
+          echo "the same with the limit in padled_set:" && "$RUNNER_TEMP/pads-held"
+          exit $status
+      - if: always()
+        run: python3 instrument/audit/sound/breaks.py
+  chip:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with: {sparse-checkout: "instrument/sound\ninstrument/audit/sound\ntools"}
+      - id: maker
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.jieli
+          key: toolchain-${{ hashFiles('tools/get_toolchain.sh') }}
+      - if: steps.maker.outputs.cache-hit != 'true'
+        run: sh tools/get_toolchain.sh "$HOME/.jieli"
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            ~/.cargo/git
+            ~/.cargo/registry
+            instrument/audit/sound/chip/target
+          key: audit-chip-${{ hashFiles('instrument/audit/sound/chip/Cargo.toml', 'instrument/audit/sound/chip/src/main.rs') }}
+      - run: pip install -q --break-system-packages numpy && cargo build --release -q --manifest-path instrument/audit/sound/chip/Cargo.toml
+      - run: |
+          tools=~/.jieli/toolchain
+          here=instrument/audit/sound
+          cd "$RUNNER_TEMP" && cp -r "$GITHUB_WORKSPACE/instrument/sound" altered && sed -i 's/0.0457764f/0.0500000f/' altered/voice.h && cd "$GITHUB_WORKSPACE"
+          gcc -std=gnu11 -O2 -w -ffp-contract=off -DHOST -I instrument/sound -o "$RUNNER_TEMP/scene" $here/scene.c
+          build() {
+              "$tools/pi32v2/bin/clang" -target pi32v2 -mcpu=r3 -mfprev1 -ffp-contract=off $2 -fno-builtin -w -I "$3" -c $here/scene.c -o "$RUNNER_TEMP/$1.o"
+              "$tools/pi32v2/bin/ld" -T $here/link.ld "$RUNNER_TEMP/$1.o" -o "$RUNNER_TEMP/$1.elf"
+              "$tools/common/bin/objcopy" -O binary -j .text "$RUNNER_TEMP/$1.elf" "$RUNNER_TEMP/$1.bin"
+              "$tools/common/bin/objdump" -t "$RUNNER_TEMP/$1.elf" > "$RUNNER_TEMP/$1.sym"
+          }
+          build O2 -O2 instrument/sound; build Os -Os instrument/sound; build altered -O2 "$RUNNER_TEMP/altered"
+          compare() {
+              "$RUNNER_TEMP/scene" $2 3000 "$RUNNER_TEMP/$1-$2.host" && $here/chip/target/release/chip "$RUNNER_TEMP/$1.bin" "$RUNNER_TEMP/$1.sym" $2 3000 "$RUNNER_TEMP/$1-$2.chip" && echo "$1, style $2" && python3 $here/same.py "$RUNNER_TEMP/$1-$2.host" "$RUNNER_TEMP/$1-$2.chip"
+          }
+          status=0
+          running=()
+          for style in 0 1 2 3 4 5; do compare O2 $style > "$RUNNER_TEMP/O2-$style.txt" 2>&1 & running+=($!); done
+          compare Os 0 > "$RUNNER_TEMP/Os-0.txt" 2>&1 & running+=($!)
+          for job in "${running[@]}"; do wait "$job" || status=1; done
+          cat "$RUNNER_TEMP"/O?-?.txt
+          if compare altered 0; then echo "NOT CAUGHT: another ladder on the chip"; status=1; else echo "caught: another ladder on the chip"; fi
+          exit $status
