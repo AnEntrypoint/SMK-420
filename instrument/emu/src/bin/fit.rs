@@ -1,56 +1,52 @@
 use smk37::keyboard::*;
 use smk37::Report;
 
-const VOICES: [&[u8]; 5] = [&[36, 43, 48, 52], &[48, 55, 60, 64], &[50, 57, 62, 65], &[52, 59, 64, 67], &[36, 38, 42, 46]];
+const NAMES: [&str; 8] = ["lead", "stab", "pad", "bass", "drums", "waiting", "mix", "whole"];
+const CHORDS: [&[u8]; 5] = [&[36, 43], &[60, 67], &[60, 63, 67, 70], &[48, 55, 60, 63, 67], &[36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47]];
 
-struct Run { numbers: Vec<u32>, starved: u64, misses: [u32; 2], seconds: f64, loudest: u32 }
+struct Run { blocks: u32, most: Vec<f64>, mean: Vec<f64>, starved: u64, late: u32, loudest: u32 }
 
-fn play(package: &[u8], flash: &[u8], pictures: &str, parts: usize, shift: u64, seconds: u32) -> Run {
-    let started = std::time::Instant::now();
-    let mut k = Keyboard::on(package, "fit", pictures, true, Some(flash));
-    k.wait(4000 + shift);
-    for channel in 0..4u8 {
-        k.send(&[0xB0 | channel, 91, 100]);
-    }
+fn play(package: &[u8], folder: &str, pictures: &str, drums: usize, shift: u64) -> Run {
+    let cost = symbol(folder, "instrument_cost").expect("instrument_cost");
+    let mut k = Keyboard::on(package, "fit", pictures, true, None);
+    k.wait(2500 + shift);
+    for channel in 0..5u8 { for control in [91, 93, 71, 75] { k.send(&[0xB0 | channel, control, 90]); } }
+    k.wait(200);
+    for i in 0..17 { for b in 0..4 { k.m.soc.write8(cost + i * 4 + b, 0); } }
     let starved = k.starved();
     k.statistics(true);
     k.forget();
-    let mut loudest = 0;
-    for beat in 0..seconds * 4 {
-        for part in 0..parts {
-            for &note in VOICES[part] {
-                let channel = if part == parts - 1 { 4 } else { part as u8 };
-                k.send(&[0x80 | channel, note, 0]);
-                k.send(&[0x90 | channel, note, 100]);
+    for beat in 0..16 {
+        for (part, notes) in CHORDS.iter().enumerate() {
+            let notes = if part == 4 { &notes[..drums] } else { notes };
+            for &note in notes.iter() {
+                if part < 4 { k.send(&[0x80 | part as u8, note, 0]); }
+                k.send(&[0x90 | part as u8, note, 110 - (beat % 4) as u8]);
             }
         }
         k.wait(180);
-        k.knob((beat % 8) as u8, 1);
-        loudest = loudest.max(k.loudest());
     }
-    let numbers = k.statistics(false);
     let starved = k.starved() - starved;
-    let n = |i: usize| numbers.get(i).copied().unwrap_or(u32::MAX);
-    Run { starved, misses: [n(16), n(57)], seconds: started.elapsed().as_secs_f64(), loudest, numbers }
+    let blocks = k.word(cost);
+    let most = (0..8).map(|i| k.word(cost + 4 + 4 * i) as f64 / 24.0).collect();
+    let mean = (0..8).map(|i| k.word(cost + 36 + 4 * i) as f64 / 24.0 / blocks.max(1) as f64).collect();
+    let numbers = k.statistics(false);
+    Run { blocks, most, mean, starved, late: numbers.get(16).copied().unwrap_or(u32::MAX), loudest: k.loudest() }
 }
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let package = std::fs::read(&a[1]).expect("package");
-    let bundle = std::fs::read(format!("{}/modules.bin", a[3])).expect("modules");
-    let flash = with_modules(&package, &bundle, &a[2]);
     let mut r = Report::default();
-    for parts in [2usize, 5] {
-        let runs: Vec<Run> = std::thread::scope(|s| {
-            let all: Vec<_> = [0u64, 3].iter().map(|&shift| { let (p, f, d) = (&package, &flash, &a[2]); s.spawn(move || play(p, f, d, parts, shift, 5)) }).collect();
-            all.into_iter().map(|t| t.join().unwrap()).collect()
-        });
-        for run in &runs {
-            let n = |i: usize| run.numbers.get(i).copied().unwrap_or(u32::MAX);
-            println!("  {parts} parts: render max {} us, whole interrupt max {} us, load {}%, voices {}, late {}, over {}, starved {}, dropped {}, stolen {}, core 1 online {} longest {} us timeouts {}, arena used {} peak {} refused {}, peak {}, {:.0} s wall",
-                n(18), n(55), n(19) * 100 / 256, n(20), run.misses[0], run.misses[1], run.starved, n(25), n(60), n(26), n(28), n(30), n(42), n(43), n(44), run.loudest, run.seconds);
-        }
-        r.expect(&format!("{parts} parts: no block missed"), runs.iter().all(|x| x.numbers.len() >= 64 && x.starved == 0 && x.misses[1] == 0));
+    let runs: Vec<(usize, u64, Run)> = std::thread::scope(|s| {
+        let all: Vec<_> = [(4usize, 0u64), (12, 0), (12, 3)].iter().map(|&(drums, shift)| { let (p, a) = (&package, &a); s.spawn(move || (drums, shift, play(p, &a[3], &a[2], drums, shift))) }).collect();
+        all.into_iter().map(|t| t.join().unwrap()).collect()
+    });
+    for (drums, shift, run) in &runs {
+        println!("  13 notes and {drums} drums at once, begun {shift} ms later: {} blocks of 725 us, starved {}, late {}, peak {}", run.blocks, run.starved, run.late, run.loudest);
+        for i in 0..8 { println!("    {:8} mean {:6.1} us, most {:6.1} us", NAMES[i], run.mean[i], run.most[i]); }
+        r.expect(&format!("{drums} drums: no block missed"), run.blocks > 3000 && run.starved == 0);
+        r.expect(&format!("{drums} drums: the longest block under 60 %"), run.most[7] < 0.6 * 725.6);
     }
     std::process::exit((r.failed > 0) as i32);
 }

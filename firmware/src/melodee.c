@@ -151,6 +151,7 @@ static void midi_thru(uint32_t pkt, uint32_t source);   /* midi_thru.c, after th
 #endif
 #include "song_chain.c"
 #include "seq.c"
+#include "instrument.c"
 #include "audio.c"
 
 /* -------------------------------------------------------------- UI --- */

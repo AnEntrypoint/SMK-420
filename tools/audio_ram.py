@@ -16,7 +16,7 @@ from pathlib import Path
 FUNCTION = re.compile(r'^define ([^\n]+?)@([\w.]+)\(([^\n]*)\)([^\n]*)\{\n(.*?)^}', re.M | re.S)
 REFERENCE = re.compile(r'@([\w.]+)')
 CALL = re.compile(r'\bcall\b[^\n@]*@([\w.]+)\(')
-ROOTS = {'fm1_alnk0_irq', 'audio_block', 'mix_block', 'ua_audio', 'click_render',
+ROOTS = {'fm1_alnk0_irq', 'audio_block', 'instrument_block', 'instrument_far', 'ua_audio', 'click_render',
          'p5_worker_kernel', 'fm6_worker_kernel', 'audio_batch_worker', 'audio_batch_parallel', 'p5_batch_kernel', 'fm6_batch_kernel', 'engine_batch_kernel', 'fm1_timer5_irq',
          'mod_part_mem', 'voice_scale_pitch', 'trk_nvoice', 'audio_batch_push', 'audio_batch_push_cost',
          'audio_worker_submit', 'audio_worker_join', 'audio_profile_add', 'mod_h_pitch_inc', 'mod_h_octave',

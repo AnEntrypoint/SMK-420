@@ -382,6 +382,7 @@ static void fm1_main(void)
      * (c1_pc_limit_err_r) while CPU0 waited for the ready handshake. */
     fm1_guard_enable(FM1_GUARD_PC);
 #endif
+    instrument_start();
     audio_init();
     usb_start();
 #if MELODEE_UART

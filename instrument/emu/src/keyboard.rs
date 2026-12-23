@@ -356,3 +356,12 @@ pub fn with_modules(package: &[u8], bundle: &[u8], pictures: &str) -> Vec<u8> {
     k.wait(3000);
     k.flash()
 }
+
+pub fn symbol(folder: &str, name: &str) -> Option<u32> {
+    let text = std::fs::read_to_string(format!("{folder}/symbols.txt")).ok()?;
+    text.lines().map(|l| l.split_whitespace().collect::<Vec<_>>()).find(|w| w.last() == Some(&name)).and_then(|w| u32::from_str_radix(w[0], 16).ok())
+}
+
+impl Keyboard {
+    pub fn word(&mut self, at: u32) -> u32 { (0..4).fold(0, |v, i| v | (self.m.soc.read8(at + i) as u32) << (8 * i)) }
+}

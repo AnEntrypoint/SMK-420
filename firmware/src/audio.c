@@ -67,7 +67,7 @@ static uint32_t scope_w;
 static void audio_block(int32_t *out, uint32_t n)       /* mix (mix.c, the bus), then 24 bit */
 {
     uint32_t i;
-    mix_block(out, n);
+    instrument_block(out, n);
     AP_START(output_start);
 #if MELODEE_USB_AUDIO
     /* USB capture copies the finished master or optional stems; computer playback follows capture.
