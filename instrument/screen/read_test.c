@@ -98,7 +98,7 @@ static void every_rule(void)
     pass(3000);
     pad(9, 100); pass(30); pad(9, 0); key(20, 90); pass(60); key(20, 0); pass(3900); pad(9, 100); pass(30); pad(9, 0); pass(1900);
     tap(REC); pass(6000); tap(REC); pass(1900);
-    button(SEQ, 1); pass(300); key(20, 90); pass(60); button(SEQ, 0); pass(5200); key(20, 0); pass(1900);
+    for (uint32_t n = 0; n < 4u; n++) { button(SEQ, 1); pass(20); key(20, 90); pass(170); key(20, 0); button(SEQ, 0); pass(2100 + n * 330u); }
     pad(8, 100); pass(1500); pad(8, 0); pass(1500);
     pad(3, 100); pass(2400); pad(3, 0); pass(1800);
     tap(PLAY); pass(2500); tap(PLAY); pass(1500);

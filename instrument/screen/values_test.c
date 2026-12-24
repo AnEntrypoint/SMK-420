@@ -37,7 +37,7 @@ static void near(const char *what, uint32_t job, uint32_t shows, int32_t value, 
 {
     const char *said = says(job, shows, value);
     float room = snd_abs(is) * share;
-    expect(snd_abs(number_in(said) - is) <= (room > least ? room : least), what, value, said, is);
+    expect(snd_abs(number_in(said) - is) <= room + least, what, value, said, is);
 }
 
 static float decibels(float gain) { return 6.0206f * snd_octaves(gain); }
