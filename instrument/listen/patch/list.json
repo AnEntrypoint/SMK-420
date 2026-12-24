@@ -45,15 +45,15 @@
   {"number":88,"family":"DEEP","place":15,"kind":"pad","place_in_kind":3,"name":"SLOW BUILD","job":"comes up under everything over many bars","look":{"bright":0.45,"long":1,"moving":0.6},"state":"planned"}
  ],
  "kits":[
-  {"number":7,"family":"PSY","place":0,"name":"DRY","job":"kick level for 120 ms and then cut, one hat off the grid of the beat, no room","state":"planned"},
-  {"number":8,"family":"PSY","place":1,"name":"TAIL","job":"the tail of the kick is the bass, small things between","state":"planned"},
-  {"number":9,"family":"PSY","place":2,"name":"LONG KICK","job":"long tuned kick that stops at once, soft hat between the beats, a dry click whose accent moves sideways","state":"planned"},
-  {"number":15,"family":"ROOTS","place":0,"name":"ONE DROP","job":"damped kick on three, cross-stick","state":"planned"},
-  {"number":16,"family":"ROOTS","place":1,"name":"STEPPERS","job":"four to the floor","state":"planned"},
-  {"number":17,"family":"ROOTS","place":2,"name":"ROCKERS","job":"busy, timbales and toms","state":"planned"},
-  {"number":19,"family":"DEEP","place":0,"name":"WARM CLUB","job":"deep round kick without click, soft highs between the beats, nothing on two and four","state":"planned"},
-  {"number":20,"family":"DEEP","place":1,"name":"SKIN","job":"a pitched low hand drum answers the kick, highs far behind","state":"planned"},
-  {"number":21,"family":"DEEP","place":2,"name":"WOOD BLOCK","job":"middle skin and wood push into each beat","state":"planned"},
-  {"number":22,"family":"DEEP","place":3,"name":"SPARSE","job":"short kick, two or three high strokes a bar, room","state":"planned"}
+  {"number":7,"family":"PSY","place":0,"name":"DRY","job":"kick level for 120 ms and then cut, one hat off the grid of the beat, no room","look":{"bright":0.4,"long":0.15,"moving":0.2},"state":"planned"},
+  {"number":8,"family":"PSY","place":1,"name":"TAIL","job":"the tail of the kick is the bass, small things between","look":{"bright":0.4,"long":0.6,"moving":0.5},"state":"planned"},
+  {"number":9,"family":"PSY","place":2,"name":"LONG KICK","job":"long tuned kick that stops at once, soft hat between the beats, a dry click whose accent moves sideways","look":{"bright":0.5,"long":0.45,"moving":0.3},"state":"planned"},
+  {"number":15,"family":"ROOTS","place":0,"name":"ONE DROP","job":"damped kick on three, cross-stick","look":{"bright":0.3,"long":0.3,"moving":0.3},"state":"planned"},
+  {"number":16,"family":"ROOTS","place":1,"name":"STEPPERS","job":"four to the floor","look":{"bright":0.35,"long":0.35,"moving":0.2},"state":"planned"},
+  {"number":17,"family":"ROOTS","place":2,"name":"ROCKERS","job":"busy, timbales and toms","look":{"bright":0.5,"long":0.35,"moving":0.6},"state":"planned"},
+  {"number":19,"family":"DEEP","place":0,"name":"WARM CLUB","job":"deep round kick without click, soft highs between the beats, nothing on two and four","look":{"bright":0.3,"long":0.4,"moving":0.2},"state":"planned"},
+  {"number":20,"family":"DEEP","place":1,"name":"SKIN","job":"a pitched low hand drum answers the kick, highs far behind","look":{"bright":0.35,"long":0.5,"moving":0.6},"state":"planned"},
+  {"number":21,"family":"DEEP","place":2,"name":"WOOD BLOCK","job":"middle skin and wood push into each beat","look":{"bright":0.5,"long":0.2,"moving":0.5},"state":"planned"},
+  {"number":22,"family":"DEEP","place":3,"name":"SPARSE","job":"short kick, two or three high strokes a bar, room","look":{"bright":0.2,"long":0.3,"moving":0.15},"state":"planned"}
  ]
 }

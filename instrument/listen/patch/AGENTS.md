@@ -9,7 +9,8 @@ site or this repository. Each family has 4 basses, 4 leads, 4 stabs, 4 pads and 
 A sound that would sit as well in a neighbouring family belongs there. A sound that does not pass the bar leaves its place empty.
 
 `list.json` is the list. `place` runs from 0 to 15: basses, leads, stabs, pads, best first in each four. `number` belongs to a sound for good once it has passed; 1 to 24 and kits 1 to 6 are the old table's. `look` (bright, long,
-moving, each 0 to 1) draws the small picture; `state` is planned or passed, and only a passed sound may be shown. A place missing from the file is empty. What stands there as planned is a draft until the studies of the
+moving, each 0 to 1) draws the small picture; `state` is planned or passed, and only a passed sound may be shown. A place missing from the file is empty. Names have at most 12 letters. A kit has a `look` too, and once it has passed its
+`drums`: for each place it uses the drum's own name, `kind` (LOW, SKIN, WOOD, METAL or NOISE) and `lasts` (0 to 1). What stands there as planned is a draft until the studies of the
 references are in: each entry then gets its reason, or goes.
 
 ROOTS is not dub techno: its chords and pads have left the family. The bass line is the tune and the desk is the instrument; bass and drums alone carry a minute before anything else comes in. Plain waves and small drum
