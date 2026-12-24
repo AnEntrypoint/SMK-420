@@ -239,6 +239,21 @@ static void jobs_come_from_the_kit(void)
     }
 }
 
+static void noise_anywhere(void)
+{
+    static snd_drum_t kit[SND_DRUMS];
+    for (uint32_t late = 0; late < 2; late++) for (uint32_t drum = 0; drum < SND_DRUMS; drum++) {
+        memcpy(kit, SND_KIT[0], sizeof kit);
+        snd_drums_start(&drums, kit, 5);
+        kit[drum].noise = 0.4f;
+        kit[drum].air_decay = 0.2f;
+        for (uint32_t i = 0; i < SND_DRUMS; i++) drums.voice[i].planned = 0;
+        if (!late) snd_drums_kit(&drums, kit);
+        for (uint32_t i = 0; i < 6; i++) { snd_drum_hit(&drums, drum, 127); run(0, 16384); }
+        CHECK(peak_of(heard_left, 16384) < 4.0 && (late || drums.hiss_length[drum]), "noise on drum %u has no room", drum);
+    }
+}
+
 static void hat_never_repeats(void)
 {
     snd_drums_start(&drums, SND_KIT[0], 1);
@@ -298,6 +313,7 @@ int main(int count, char **given)
     noise_swells();
     bursts_have_their_spacing();
     jobs_come_from_the_kit();
+    noise_anywhere();
     hat_never_repeats();
     choke_and_rumble();
     extremes();

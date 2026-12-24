@@ -199,6 +199,40 @@ static void chord_is_played(void)
     CHECK(!waits, "a note by itself waits");
 }
 
+static double tone_at(uint32_t from, uint32_t frames, double at)
+{
+    double c = 0, s = 0;
+    for (uint32_t i = 0; i < frames; i++) { double w = 0.5 - 0.5 * cos(6.283185307 * i / frames), a = 6.283185307 * at * i / 44100.0; c += w * (double)heard_left[from + i] * cos(a); s += w * (double)heard_left[from + i] * sin(a); }
+    return sqrt(c * c + s * s) / frames;
+}
+
+static double loudest(uint32_t from, uint32_t frames, double low, double high)
+{
+    double best = 0, where = 0;
+    for (double at = 65.4064; at < high; at += 65.4064) if (at > low) { double x = tone_at(from, frames, at); if (x > best) { best = x; where = at; } }
+    return where;
+}
+
+static void a_vowel_turns(void)
+{
+    snd_patch_t p = PLAIN;
+    p.tone = (snd_tone_t){.saw = 1.0f};
+    p.contour = 0.0f;
+    p.cutoff = 120.0f;
+    p.vowel = 1.0f;
+    p.mouth[0] = 76.5f;
+    p.mouth[1] = 90.2f;
+    p.mouth_to[0] = 72.9f;
+    p.mouth_to[1] = 86.1f;
+    p.mouth_time = 1.4f;
+    start(&p);
+    snd_part_on(&part, 36, 100);
+    run(0, FRAMES);
+    double early[2] = {loudest(200, 2700, 300, 950), loudest(200, 2700, 1000, 2000)}, late[2] = {loudest(36000, 5400, 300, 950), loudest(36000, 5400, 1000, 2000)};
+    printf("vowel: %.0f and %.0f Hz turn to %.0f and %.0f\n", early[0], early[1], late[0], late[1]);
+    CHECK(fabs(early[0] - 678) < 70 && fabs(early[1] - 1493) < 100 && fabs(late[0] - 551) < 40 && fabs(late[1] - 1179) < 40, "the vowel does not turn from 678 and 1493 to 551 and 1179 Hz");
+}
+
 static void any_mixture_stays_in_bounds(void)
 {
     uint32_t seed = 9;
@@ -208,6 +242,7 @@ static void any_mixture_stays_in_bounds(void)
         float *const field[] = {&p.press, &p.strike, &p.puff, &p.bend, &p.bend_time, &p.band, &p.squelch, &p.squelch_time, &p.vary, &p.wander, &p.wander_speed, &p.grow, &p.strum, &p.uneven, &p.resonance, &p.tone.saw, &p.tone.noise, &p.tone.bite};
         static const float widest[] = {1, 1, 1, 24, 1, 1, 1, 2, 1, 24, 12, 2, 0.02f, 1, 1, 1, 1, 1};
         for (uint32_t f = 0; f < sizeof widest / sizeof *widest; f++) { float x = snd_noise(&seed); *field[f] = widest[f] * (f == 3 ? x : snd_abs(x)); }
+        if (round & 2u) { p.vowel = 1.0f; p.motion = 1.0f; p.speed = 8.0f; p.motion_mouth = 1.0f; for (uint32_t m = 0; m < 2; m++) { p.mouth[m] = 76.0f + 56.0f * snd_noise(&seed); p.mouth_to[m] = 76.0f + 56.0f * snd_noise(&seed); } }
         p.mono = (uint8_t)(round & 1u);
         start(&p);
         for (uint32_t nth = 0; nth < 5; nth++) { snd_noise(&seed); snd_part_on_later(&part, 24 + (seed >> 20) % 72u, 1 + (seed >> 8) % 127u, SND_LIVE, nth); run(nth * 1600, 1600); }
@@ -232,6 +267,7 @@ int main(void)
     wanders_without_a_loop();
     motion_grows();
     chord_is_played();
+    a_vowel_turns();
     any_mixture_stays_in_bounds();
     return finish("patch");
 }

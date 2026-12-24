@@ -58,6 +58,7 @@ void bench_fields(uint32_t which)
         if (which & 2u) p->band = 0.6f;
         if (which & 4u) { p->squelch = 0.5f; p->squelch_time = 0.2f; }
         if (which & 8u) { p->vary = 0.5f; p->wander = 5.0f; p->wander_speed = 2.0f; p->grow = 0.5f; }
+        if (which & 16u) { p->vowel = 1.0f; p->mouth[0] = 76.5f; p->mouth[1] = 90.2f; p->mouth_to[0] = 72.9f; p->mouth_to[1] = 86.1f; p->mouth_time = 0.3f; }
     }
 }
 

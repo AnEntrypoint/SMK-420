@@ -120,6 +120,8 @@ All of these rest at 0. Prices are from the chip model on 2026-12-24, for one vo
 | `wander`, `wander_speed` | cutoff and FM drift inside the note without repeating, up to so many semitones down; turns a second | none |
 | `grow` | seconds until the motion has its full depth | none |
 | `band` | the filter as a band-pass | 1 to 2 us |
+| `vowel`, `mouth`, `mouth_to`, `mouth_time`, `motion_mouth` | two resonant peaks before the filter, given as notes, turn from one pair to the other; the motion can move them too | see the run of `sound.yml` |
+| `beats` | one turn of the motion lasts this many beats and follows the tempo | none |
 | `strum`, `uneven` | seconds between the notes of a chord and how uneven their levels are, through `snd_part_on_later(.., nth)`; the first note never waits | none |
 
 `vary` and `wander` go down only because a brighter voice would lose the half rate: with drift in both directions the pad cost 235 us instead of 159. Neither touches pitch or phase, so a bass stays exact.

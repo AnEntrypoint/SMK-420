@@ -3,9 +3,10 @@
 #pragma once
 #include "drums.h"
 
-static const char SND_KIT_NAME[SND_KITS][12] = {"TECHNO", "PSYTRANCE", "DUB", "BROKEN", "PERCUSSIVE", "PSYDUB"};
+static const char SND_KIT_NAME[SND_KITS][13] = {"TECHNO", "PSYTRANCE", "DUB", "BROKEN", "PERCUSSIVE", "PSYDUB"};
 static const uint16_t SND_KIT_NUMBER[SND_KITS] = {1, 2, 3, 4, 5, 6};
 static const uint8_t SND_KIT_HOME[SND_KITS] = {0};
+static const uint8_t SND_KIT_LOOK[SND_KITS][3] = {{0}};
 static const uint16_t SND_KIT_START[SND_KITS][2] = {{0}};
 static const snd_drum_t SND_KIT[SND_KITS][SND_DRUMS] = {
     {

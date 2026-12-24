@@ -143,9 +143,15 @@ static void snd_rig_tempo(snd_rig_t *r, float beat_seconds)
     r->beat = snd_clamp(beat_seconds, 0.1f, 4.0f);
     snd_delay_time(&r->delay, r->place, r->beat);
     snd_duck_length(&r->duck, r->beat * r->duck_beats);
+    for (uint32_t k = 0; k < SND_KINDS; k++) snd_part_tempo(&r->part[k], r->beat);
 }
 
-static void snd_rig_sound(snd_rig_t *r, uint32_t kind, uint32_t style) { snd_part_sound(&r->part[kind % SND_KINDS], &snd_sound(kind, style)->patch); }
+static void snd_rig_sound(snd_rig_t *r, uint32_t kind, uint32_t style) 
+{
+    snd_part_t *p = &r->part[kind % SND_KINDS];
+    snd_part_sound(p, &snd_sound(kind, style)->patch);
+    snd_part_tempo(p, r->beat);
+}
 static void snd_rig_kit(snd_rig_t *r, uint32_t kit) { snd_drums_kit(&r->drums, SND_KIT[kit % SND_KITS]); }
 
 static void snd_rig_start(snd_rig_t *r, uint8_t *tape, uint32_t tape_bytes, int16_t *room)
