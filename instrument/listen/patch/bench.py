@@ -6,7 +6,6 @@ import pathlib
 import random
 import subprocess
 import sys
-import time
 
 import numpy as np
 from scipy import signal
@@ -83,22 +82,14 @@ def player():
 
 
 @contextlib.contextmanager
-def turn(places=2):
-    WORK.mkdir(parents=True, exist_ok=True)
-    files = [open(WORK / f'turn-{i}', 'w') for i in range(places)]
-    try:
-        while True:
-            for f in files:
-                try:
-                    fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                    yield
-                    return
-                except BlockingIOError:
-                    continue
-            time.sleep(0.02)
-    finally:
-        for f in files:
-            f.close()
+def turn():
+    if os.environ.get('ONE_HELD'):
+        yield
+        return
+    shared = pathlib.Path('/data/workspace/tmp/hyperagent')
+    with open((shared if shared.is_dir() else WORK) / 'one.lock', 'w') as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        yield
 
 
 def render(groove, beats, only=None, tail=3):
