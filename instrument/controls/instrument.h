@@ -535,7 +535,6 @@ static void own_set(void *self, uint32_t hold, uint32_t control, int32_t value)
     }
     if (w.kind == WHAT_PADS) {
         uint32_t own = own_of(w.job), step = i->loops.step, pads = held_pads(i);
-        if (!(OWN_WORKS >> own & 1u)) return;
         int again = same_hand(i, key), flat = controls_pair(&i->controls) || !key_repeats(key);
         for (pads = pads ? pads : 1u << w.drum; pads; pads &= pads - 1u) {
             uint32_t pad = (uint32_t)__builtin_ctz(pads);
@@ -1201,7 +1200,7 @@ SND_RARE static void patch_pad(instrument_t *i, uint32_t pad)
     if (page == PATCHES_MINE) { if (patch_mine(i) >> pad & 1u) bring_asks(i, pad + 1u); return; }
     if (kit < SND_KITS && i->now.value[0][J_KIT] != (int16_t)SND_KIT_NUMBER[kit]) {
         choice_keeps(i);
-        i->now.value[0][J_KIT] = (int16_t)SND_KIT_NUMBER[kit];
+        set_kit_to(&i->now, SND_KIT_NUMBER[kit]);
         kit_is_new(i);
     }
     if (!at) return;

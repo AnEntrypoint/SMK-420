@@ -1,3 +1,6 @@
+#include "../sound/rig.h"
+static uint16_t kit_echo[SND_KITS][3];
+#define KIT_ECHO kit_echo
 #include "lights.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -378,6 +381,22 @@ static void families_by_knob(void)
     let(PATCH);
     tap(BACK);
     EXPECT("the kit comes back, the page stays", set_kit(&in.now) == patch_kit_at(0, 0) && in.now.drum[0][K2] == 5000 && patch_page(&in) == PATCHES_KITS);
+}
+
+static void echo_of_a_kit(void)
+{
+    kit_echo[1][0] = 3; kit_echo[1][1] = 355; kit_echo[1][2] = 9000;
+    fresh();
+    float beat = rig.delay.seconds;
+    press(PATCH); turn_to_family(PATCHES_KITS); tap_pad(1); let(PATCH); wait(50);
+    EXPECT("a kit brings its echo", job_place(J_TIME, in.now.value[0][J_TIME]) == 2 && rig.delay.seconds > 0.354f && rig.delay.seconds < 0.356f && in.now.value[0][J_TIME] == set_base(&in.now, 0, J_TIME));
+    press(PATCH); tap_pad(0); let(PATCH); wait(50);
+    EXPECT("the next one its own", rig.delay.seconds == beat && in.now.value[0][J_TIME] == job_base(J_TIME));
+    in.now.value[0][J_TIME] = (int16_t)place_value(J_TIME, 1);
+    instrument_apply(&in, 0, J_TIME);
+    press(PATCH); tap_pad(1); let(PATCH); wait(50);
+    EXPECT("a time set by hand stays", job_place(J_TIME, in.now.value[0][J_TIME]) == 1 && rig.delay.fixed == 0.0f);
+    memset(kit_echo, 0, sizeof kit_echo);
 }
 
 static void both_at_once(void)
@@ -1002,6 +1021,7 @@ int main(int count, char **words)
     families_by_knob();
     keys_of_a_hold();
     both_at_once();
+    echo_of_a_kit();
     a_hit_before_the_pad();
     a_short_hit_before_the_pad();
     button_and_key_at_once();

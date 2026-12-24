@@ -11,7 +11,7 @@ enum {
     TOP_STEP = 64 * TICKS_A_BEAT, TOP_FAR = 1 << 30, POSITION_FAR = 1 << 28
 };
 enum { LOOP_EMPTY, LOOP_WAITING, LOOP_RECORDING, LOOP_PLAYING, LOOP_MUTED };
-enum { OWN_LEVEL, OWN_FILTER, OWN_DELAY, OWN_REVERB, OWN_PITCH, OWN_DECAY, OWN_PAN, OWN_START, OWN_SHAPES, OWN_SPEED = OWN_SHAPES + 8, OWN_NOTE_LENGTH, OWN_QUANTISE, OWN_SWING, OWN_COUNT };
+enum { OWN_LEVEL, OWN_FILTER, OWN_DELAY, OWN_REVERB, OWN_PITCH, OWN_DECAY, OWN_DRIVE, OWN_START, OWN_SHAPES, OWN_SPEED = OWN_SHAPES + 8, OWN_NOTE_LENGTH, OWN_QUANTISE, OWN_SWING, OWN_COUNT };
 enum { OWN_MIDDLE = 8192, OWN_NO_GAIN = 12288, SHIFTED_TICKS = 2 * TICKS_A_STEP, JUST_COUNT = 4 };
 
 typedef struct { uint16_t at, length, next; uint8_t note, velocity, part, by_hand; } note_t;
@@ -25,7 +25,7 @@ typedef struct {
     uint16_t start, born;
     int16_t own[OWN_COUNT];
 } loop_t;
-#define LOOP_PLAIN {.chain = NO_CHAIN, .quantise = NATURAL, .note_length = LENGTH_ONE, .own = {[OWN_LEVEL] = OWN_NO_GAIN, [OWN_FILTER] = OWN_MIDDLE, [OWN_PITCH] = OWN_MIDDLE, [OWN_DECAY] = OWN_MIDDLE, [OWN_PAN] = OWN_MIDDLE, [OWN_SPEED] = OWN_MIDDLE, [OWN_NOTE_LENGTH] = OWN_MIDDLE, [OWN_QUANTISE] = OWN_MIDDLE}}
+#define LOOP_PLAIN {.chain = NO_CHAIN, .quantise = NATURAL, .note_length = LENGTH_ONE, .own = {[OWN_LEVEL] = OWN_NO_GAIN, [OWN_FILTER] = OWN_MIDDLE, [OWN_PITCH] = OWN_MIDDLE, [OWN_DECAY] = OWN_MIDDLE, [OWN_SPEED] = OWN_MIDDLE, [OWN_NOTE_LENGTH] = OWN_MIDDLE, [OWN_QUANTISE] = OWN_MIDDLE}}
 #define LOOP_NEW ((loop_t)LOOP_PLAIN)
 typedef struct { loop_t loop; uint16_t step; uint8_t pad, thrown; } back_t;
 typedef struct { uint32_t off; uint8_t part, note, pad; } sounding_t;

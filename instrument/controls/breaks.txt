@@ -201,3 +201,7 @@ instrument.h|instrument_test.c|        uint32_t at = first ? r->tick : now;|    
 instrument.h|instrument_test.c|        if (r->length) (void)loops_note(|        if (0) (void)loops_note(
 instrument.h|instrument_test.c|    if (down) key_with_button(i, button);\n|
 instrument.h|instrument_test.c| \p\p i->struck_ms - i->struck_was < DRUMMING_MS) return;|) return;
+values.h|instrument_test.c|    if (rests) s->value[0][J_TIME] = |    if (0) s->value[0][J_TIME] = 
+values.h|instrument_test.c|value == set_echo(s) ? KIT_ECHO|1 ? KIT_ECHO
+moves.h|moves_test.c|    if (own < OWN_START && RIG_OWN[own]) snd_rig_own(|    if (0) snd_rig_own(
+moves.h|moves_test.c|[OWN_DELAY] = SND_OWN_DELAY + 1|[OWN_DELAY] = SND_OWN_REVERB + 1

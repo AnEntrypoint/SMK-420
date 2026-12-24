@@ -411,7 +411,10 @@ static void a_held_pad_has_the_knobs(void)
     wait(2500);
     EXPECT("and no erasing under a turn", loop_full(&in.loops.loop[0]));
     instrument_turn(&in, K4, 900);
-    EXPECT("a knob without a job yet does nothing", SND_OWNS || (own(0, OWN_REVERB) == 0 && is(in.now.sound, J_FILTER) == filter));
+    turn();
+    EXPECT("its own REVERB, not the sound's", own(0, OWN_REVERB) == 900 && rig.own[0].of[SND_OWN_REVERB] > 0.0f && rig.own[1].of[SND_OWN_REVERB] == 0.0f && is(in.now.sound, J_FILTER) == filter);
+    static const uint8_t KNOB[] = {K2, K3, K6, K7}, WHICH[] = {SND_OWN_FILTER, SND_OWN_DELAY, SND_OWN_DECAY, SND_OWN_DRIVE};
+    for (uint32_t n = 0; n < 4; n++) { EXPECT("at rest", rig.own[0].of[WHICH[n]] == 0.0f); instrument_turn(&in, KNOB[n], 700); turn(); EXPECT("each knob its own", rig.own[0].of[WHICH[n]] > 0.0f); }
     for (uint32_t n = 0; n < 12; n++) { instrument_turn(&in, K5, 32); wait(10); }
     EXPECT("higher by steps", in.loops.loop[0].transpose > 0 && in.loops.loop[1].transpose == 0);
     for (uint32_t n = 0; n < 12; n++) { instrument_turn(&in, K8, 32); wait(10); }

@@ -128,7 +128,7 @@ GIVES(sound_choose) void sound_choose(uint32_t sound, uint32_t style)
     in.now.sound = in.route.sound = (uint8_t)(sound % SOUND_DRUMS);
     value_put(&in, in.now.sound, J_SOUND, (int32_t)snd_sound(sound % SOUND_DRUMS, style % SND_STYLES)->number);
 }
-GIVES(kit_choose) void kit_choose(uint32_t kit) { value_put(&in, 0, J_KIT, (int32_t)SND_KIT_NUMBER[kit % SND_KITS]); }
+GIVES(kit_choose) void kit_choose(uint32_t kit) { set_kit_to(&in.now, SND_KIT_NUMBER[kit % SND_KITS]); kit_is_new(&in); }
 
 GIVES(at_dots) uint16_t *at_dots(void) { return dots; }
 GIVES(at_sound) float *at_sound(void) { return out[0]; }

@@ -639,7 +639,7 @@ static void bring_run(instrument_t *i)
         if (b->holds == HOLDS_SOUND || b->holds == HOLDS_KIT) {
             choice_keeps(i);
             if (b->holds == HOLDS_KIT) {
-                i->now.value[0][J_KIT] = i->coming.value[0][J_KIT];
+                set_kit_to(&i->now, (uint32_t)i->coming.value[0][J_KIT]);
                 i->now.value[0][J_GATE_PUMP] = (int16_t)set_base(&i->now, 0, J_GATE_PUMP);
                 memcpy(i->now.drum, i->coming.drum, sizeof i->now.drum);
                 memcpy(i->now.sung, i->coming.sung, sizeof i->now.sung);

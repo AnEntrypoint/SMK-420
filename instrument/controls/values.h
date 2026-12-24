@@ -117,7 +117,12 @@ static kit_start_t set_start(const set_t *s)
     if (home) { start.rumble = (int16_t)SND_KIT_START[kit][0]; start.duck = (int16_t)SND_KIT_START[kit][1]; }
     return start;
 }
-static int32_t set_base(const set_t *s, uint32_t sound, uint32_t job) { return job == J_GATE_PUMP ? VALUE_MIDDLE + set_start(s).duck / 2 : sound < SOUND_DRUMS ? sound_base(&set_sound(s, sound)->patch, job) : job_base(job); }
+#ifndef KIT_ECHO
+#define KIT_ECHO SND_KIT_ECHO
+#endif
+enum { ECHO_PLACE, ECHO_MS, ECHO_THIN };
+static int32_t set_echo(const set_t *s) { uint32_t place = KIT_ECHO[set_kit(s)][ECHO_PLACE]; return place ? place_value(J_TIME, place - 1u) : job_base(J_TIME); }
+static int32_t set_base(const set_t *s, uint32_t sound, uint32_t job) { return job == J_TIME ? set_echo(s) : job == J_GATE_PUMP ? VALUE_MIDDLE + set_start(s).duck / 2 : sound < SOUND_DRUMS ? sound_base(&set_sound(s, sound)->patch, job) : job_base(job); }
 
 static void set_inside(set_t *s, uint32_t sound)
 {
@@ -171,6 +176,13 @@ static uint32_t kit_or_first(uint32_t number, uint32_t *lost)
     return kit_first(0);
 }
 
+static void set_kit_to(set_t *s, uint32_t number)
+{
+    int rests = s->value[0][J_TIME] == set_echo(s);
+    s->value[0][J_KIT] = (int16_t)number;
+    if (rests) s->value[0][J_TIME] = (int16_t)set_echo(s);
+}
+
 static void set_drums(set_t *s)
 {
     s->value[0][J_GATE_PUMP] = (int16_t)set_base(s, 0, J_GATE_PUMP);
@@ -187,7 +199,7 @@ static void set_chosen(set_t *s, const choice_t37 *c)
     }
     s->value[SOUND_BASS][J_ARP_RATE] = 0;
     s->value[SOUND_BASS][J_ARP_OCTAVES] = 0;
-    s->value[0][J_KIT] = (int16_t)c->kit;
+    set_kit_to(s, c->kit);
     set_drums(s);
     memset(s->level, 96, sizeof s->level);
     s->playing = 0xFFFF;
@@ -235,13 +247,21 @@ static void rig_apply(snd_rig_t *r, const set_t *s, uint32_t sound, uint32_t job
     for (uint32_t i = 0; i < sizeof RIG_OF / sizeof RIG_OF[0]; i++) if (RIG_OF[i].job == job) { snd_rig_set(r, sound, RIG_OF[i].control, value); return; }
     for (uint32_t i = 0; i < sizeof SHARED_OF / sizeof SHARED_OF[0]; i++) if (SHARED_OF[i].job == job) { snd_rig_shared(r, SHARED_OF[i].control, value); return; }
     switch (job) {
-    case J_TIME: snd_rig_shared(r, SND_SHARED_TIME, (int32_t)job_place(job, value)); return;
+    case J_TIME:
+        snd_rig_shared(r, SND_SHARED_ECHO_FIXED, value == set_echo(s) ? KIT_ECHO[set_kit(s)][ECHO_MS] : 0);
+        snd_rig_shared(r, SND_SHARED_TIME, (int32_t)job_place(job, value));
+        return;
     case J_MOD_RATE: snd_rig_shared(r, SND_SHARED_MOD_RATE, (int32_t)job_place(job, value)); return;
     case J_RATE: case J_GATE_PUMP: rig_pulse(r, s); rig_duck(r, s); return;
     case J_KEYS: for (uint32_t k = 0; k < SND_KINDS; k++) snd_part_level(&r->part[k], SND_LIVE, gain_of(value)); return;
     case J_LOOPS: for (uint32_t k = 0; k < SND_KINDS; k++) snd_part_level(&r->part[k], SND_LOOPS, gain_of(value)); return;
     case J_DRUMS: snd_rig_set(r, SND_TRACK_DRUMS, SND_TRACK_LEVEL, value); return;
-    case J_KIT: snd_rig_kit(r, set_kit(s)); rig_duck(r, s); return;
+    case J_KIT:
+        snd_rig_kit(r, set_kit(s));
+        rig_duck(r, s);
+        snd_rig_shared(r, SND_SHARED_ECHO_THIN, KIT_ECHO[set_kit(s)][ECHO_THIN]);
+        rig_apply(r, s, 0, J_TIME, beat_seconds);
+        return;
     case J_SPEED: if (sound < SOUND_DRUMS) snd_part_speed(&r->part[sound], 1.0f / (SPEED_BEATS[job_place(job, value)] * beat_seconds)); return;
     case J_PITCH:
         if (sound < SOUND_DRUMS) snd_part_pitch(&r->part[sound], (float)pitch_steps(s, job_place(job, value)));

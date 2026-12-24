@@ -2,13 +2,11 @@
  * Copyright (C) 2026 lanmower */
 #pragma once
 
-static const uint8_t OWN_JOB[OWN_COUNT] = {J_LOOP_LEVEL, J_LOOP_FILTER, J_LOOP_DELAY, J_LOOP_REVERB, J_TRANSPOSE, J_LOOP_DECAY, J_LOOP_PAN, J_START, J_PUMP, J_GATE, J_OFFBEAT, J_GALLOP, J_TREMOLO, J_SHORTEN, J_SWELL, J_DROPS, J_LOOP_SPEED, J_NOTE_LENGTH, J_QUANTISE, J_SWING};
+static const uint8_t OWN_JOB[OWN_COUNT] = {J_LOOP_LEVEL, J_LOOP_FILTER, J_LOOP_DELAY, J_LOOP_REVERB, J_TRANSPOSE, J_LOOP_DECAY, J_LOOP_DRIVE, J_START, J_PUMP, J_GATE, J_OFFBEAT, J_GALLOP, J_TREMOLO, J_SHORTEN, J_SWELL, J_DROPS, J_LOOP_SPEED, J_NOTE_LENGTH, J_QUANTISE, J_SWING};
 _Static_assert((int)J_COUNT <= (int)JOB_ROOM && (int)OWN_COUNT <= (int)OWN_ROOM && (int)J_DROPS - (int)J_PUMP == 7 && (int)SND_SHAPES == 8, "each value has a key of its own");
 
-#ifndef SND_OWNS
-#define SND_OWNS 0
-#endif
-enum { OWN_WORKS = SND_OWNS ? (1 << OWN_COUNT) - 1 : ((1 << OWN_COUNT) - 1) & ~(1 << OWN_FILTER | 1 << OWN_DELAY | 1 << OWN_REVERB | 1 << OWN_DECAY | 1 << OWN_PAN) };
+
+static const uint8_t RIG_OWN[OWN_START] = {[OWN_FILTER] = SND_OWN_FILTER + 1, [OWN_DELAY] = SND_OWN_DELAY + 1, [OWN_REVERB] = SND_OWN_REVERB + 1, [OWN_DECAY] = SND_OWN_DECAY + 1, [OWN_DRIVE] = SND_OWN_DRIVE + 1};
 
 static uint32_t own_key(uint32_t pad, uint32_t own) { return KEY_LOOPS + pad * OWN_ROOM + own; }
 static uint32_t sound_key(uint32_t sound, uint32_t job) { return slot_of(job, sound) * JOB_ROOM + job; }
@@ -50,6 +48,7 @@ static void own_put(instrument_t *i, uint32_t pad, uint32_t own, int32_t value)
     loop_derives(p, own);
     if (l->changes >> pad & 1u && own != OWN_SPEED) { l->coming[pad].own[own] = (int16_t)value; loop_derives(&l->coming[pad], own); }
     if (own == OWN_SPEED) loop_paces(l, pad, value);
+    if (own < OWN_START && RIG_OWN[own]) snd_rig_own(i->rig, pad, RIG_OWN[own] - 1u, value);
     if (own >= OWN_SHAPES && own < OWN_SHAPES + SND_SHAPES) snd_rig_shape(i->rig, pad, own - OWN_SHAPES, value);
     if (was.start != p->start || was.quantise != p->quantise || was.swing != p->swing) loop_shifts(l, pad, instrument_tick(i));
 }
@@ -205,6 +204,7 @@ static void loops_settle(instrument_t *i, uint32_t step, uint32_t since, int str
         }
         if (full && i->took == pad + 1u) take_shapes(i, pad);
         for (uint32_t k = 0; k < SND_SHAPES; k++) snd_rig_shape(i->rig, pad, k, full ? p->own[OWN_SHAPES + k] : 0);
+        for (uint32_t own = 0; own < OWN_START; own++) if (RIG_OWN[own]) snd_rig_own(i->rig, pad, RIG_OWN[own] - 1u, full ? p->own[own] : value_rests(i, own_key(pad, own)));
         if (i->took == pad + 1u) i->took = 0;
     }
 }
