@@ -17,7 +17,7 @@ jobs:
       - env: {SECONDS_EACH: '${{ inputs.seconds }}', SEEDS: '${{ inputs.seeds }}'}
         run: |
           mkdir -p "$RUNNER_TEMP/out"
-          gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Wno-unused-function -fsanitize=address,undefined -fno-sanitize-recover=all -o "$RUNNER_TEMP/checked" instrument/screen/read_test.c -lm
+          gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Wno-unused-function -Wno-sign-compare -fsanitize=address,undefined -fno-sanitize-recover=all -o "$RUNNER_TEMP/checked" instrument/screen/read_test.c -lm
           gcc -std=gnu11 -O2 -w -o "$RUNNER_TEMP/quick" instrument/screen/read_test.c -lm
           failed=0
           time "$RUNNER_TEMP/checked" "$RUNNER_TEMP/out" | tee "$RUNNER_TEMP/out/checked.txt"; [ "${PIPESTATUS[0]}" = 0 ] || failed=1

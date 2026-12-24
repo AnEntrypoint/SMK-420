@@ -101,7 +101,7 @@ static void every_rule(void)
     tap(PLAY); pass(2500); tap(PLAY); pass(1500);
 }
 
-static void plays(uint32_t for_ms)
+static void musician(uint32_t for_ms)
 {
     uint32_t downs = 0, pads = 0;
     static uint8_t down[4], beaten[4];
@@ -163,7 +163,7 @@ int main(int count, char **words)
     bad += agree_tells(&all);
     for (uint32_t r = 0; r < AGREE_RULES; r++) { checks += all.looked[r]; if (!all.looked[r]) { bad++; printf("WRONG: never looked at: %s\n", AGREE_RULE[r]); } }
     starts(seed);
-    plays(seconds * 1000u);
+    musician(seconds * 1000u);
     printf("seed %u, %u seconds of play\n", seed, seconds);
     bad += agree_tells(&all);
     for (uint32_t r = 0; r < AGREE_RULES; r++) checks += all.looked[r];

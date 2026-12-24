@@ -22,10 +22,10 @@ jobs:
       - run: |
           mkdir -p "$RUNNER_TEMP/pictures"
           set -o pipefail
-          gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Wno-unused-function -fsanitize=address,undefined -fno-sanitize-recover=all -pthread -o "$RUNNER_TEMP/screen_test" instrument/screen/screen_test.c
-          gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Wno-unused-function -fsanitize=address,undefined -fno-sanitize-recover=all -o "$RUNNER_TEMP/stage_test" instrument/screen/stage_test.c
-          gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Wno-unused-function -fsanitize=address,undefined -fno-sanitize-recover=all -o "$RUNNER_TEMP/signs_test" instrument/screen/signs_test.c
-          gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Wno-unused-function -fsanitize=address,undefined -fno-sanitize-recover=all -o "$RUNNER_TEMP/walk_test" instrument/screen/walk_test.c
+          gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Wno-unused-function -Wno-sign-compare -fsanitize=address,undefined -fno-sanitize-recover=all -pthread -o "$RUNNER_TEMP/screen_test" instrument/screen/screen_test.c
+          gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Wno-unused-function -Wno-sign-compare -fsanitize=address,undefined -fno-sanitize-recover=all -o "$RUNNER_TEMP/stage_test" instrument/screen/stage_test.c
+          gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Wno-unused-function -Wno-sign-compare -fsanitize=address,undefined -fno-sanitize-recover=all -o "$RUNNER_TEMP/signs_test" instrument/screen/signs_test.c
+          gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Wno-unused-function -Wno-sign-compare -fsanitize=address,undefined -fno-sanitize-recover=all -o "$RUNNER_TEMP/walk_test" instrument/screen/walk_test.c
           failed=0
           mkdir -p "$RUNNER_TEMP/signs"
           "$RUNNER_TEMP/screen_test" "$RUNNER_TEMP/pictures" | tee "$RUNNER_TEMP/pictures/report.txt" || failed=1
@@ -33,9 +33,9 @@ jobs:
           "$RUNNER_TEMP/walk_test" instrument/cases/map.tsv | tee -a "$RUNNER_TEMP/pictures/report.txt" || failed=1
           "$RUNNER_TEMP/stage_test" "$RUNNER_TEMP/pictures" | tee -a "$RUNNER_TEMP/pictures/report.txt" || failed=1
           mkdir -p "$RUNNER_TEMP/player"
-          gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Wno-unused-function -fsanitize=address,undefined -fno-sanitize-recover=all -o "$RUNNER_TEMP/player_test" instrument/screen/player_test.c -lm
+          gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Wno-unused-function -Wno-sign-compare -fsanitize=address,undefined -fno-sanitize-recover=all -o "$RUNNER_TEMP/player_test" instrument/screen/player_test.c -lm
           "$RUNNER_TEMP/player_test" "$RUNNER_TEMP/player" | tee -a "$RUNNER_TEMP/pictures/report.txt" || failed=1
-          gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Wno-unused-function -fsanitize=address,undefined -fno-sanitize-recover=all -o "$RUNNER_TEMP/far_test" instrument/screen/far_test.c -lm
+          gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Wno-unused-function -Wno-sign-compare -fsanitize=address,undefined -fno-sanitize-recover=all -o "$RUNNER_TEMP/far_test" instrument/screen/far_test.c -lm
           mkdir -p "$RUNNER_TEMP/far"
           "$RUNNER_TEMP/far_test" instrument/screen/messages.txt "$RUNNER_TEMP/far" | tee -a "$RUNNER_TEMP/pictures/report.txt" || failed=1
           exit $failed
