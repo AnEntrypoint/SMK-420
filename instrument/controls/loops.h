@@ -12,7 +12,7 @@ enum {
 };
 enum { LOOP_EMPTY, LOOP_WAITING, LOOP_RECORDING, LOOP_PLAYING, LOOP_MUTED };
 enum { OWN_LEVEL, OWN_FILTER, OWN_DELAY, OWN_REVERB, OWN_PITCH, OWN_DECAY, OWN_DRIVE, OWN_START, OWN_SHAPES, OWN_SPEED = OWN_SHAPES + 8, OWN_NOTE_LENGTH, OWN_QUANTISE, OWN_SWING, OWN_COUNT };
-enum { OWN_MIDDLE = 8192, OWN_NO_GAIN = 12288, SHIFTED_TICKS = 2 * TICKS_A_STEP, JUST_COUNT = 4 };
+enum { OWN_MIDDLE = 8192, OWN_NO_GAIN = 12288, GATED = 128, BY_HAND = 1, BY_GATE = 2, SHIFTED_TICKS = 2 * TICKS_A_STEP, JUST_COUNT = 4 };
 
 typedef struct { uint16_t at, length, next; uint8_t note, velocity, part, by_hand; } note_t;
 typedef struct { uint16_t head, count; uint8_t owners, parts; } chain_t;
@@ -297,7 +297,7 @@ SND_RARE static uint32_t loops_finish(loops_t *l, uint32_t now, uint32_t sets_te
     l->cursor[pad].ready = 0;
     l->by_hand_to[pad] = now;
     l->by_hand |= (uint16_t)(1u << pad);
-    for (uint32_t i = l->chain[chain].head; i != NO_NOTE; i = l->note[i].next) l->note[i].by_hand = (int64_t)l->note[i].at + loop_shift(l, slot, &l->note[i]) >= (int64_t)loop_position(slot, now);
+    for (uint32_t i = l->chain[chain].head; i != NO_NOTE; i = l->note[i].next) l->note[i].by_hand = (uint8_t)((l->note[i].by_hand & BY_GATE) | ((int64_t)l->note[i].at + loop_shift(l, slot, &l->note[i]) >= (int64_t)loop_position(slot, now)));
     return length;
 }
 
@@ -354,6 +354,12 @@ static int loops_note(loops_t *l, uint32_t part, uint32_t note, uint32_t velocit
         n->length = (uint16_t)(held ? held : 1u);
     }
     return 1;
+}
+
+static void loops_gated(loops_t *l, uint32_t drum)
+{
+    if (l->take == NO_PAD) return;
+    for (uint32_t i = l->chain[l->loop[l->take].chain].head; i != NO_NOTE; i = l->note[i].next) if (l->note[i].length == OPEN && l->note[i].part == DRUM_PART && l->note[i].note == drum) l->note[i].by_hand |= BY_GATE;
 }
 
 static void loops_erase(loops_t *l, uint32_t pad, uint32_t now)
@@ -481,13 +487,13 @@ static void loop_sound(loops_t *l, uint32_t pad, const note_t *n, uint32_t tick,
     held = ticks_at(speed, held);
     uint32_t at = l->soundings, first = 0;
     for (uint32_t i = 0; i < l->soundings; i++) {
-        if (l->sounding[i].part == n->part && l->sounding[i].note == note) at = i;
+        if ((l->sounding[i].part & ~GATED) == n->part && l->sounding[i].note == note) at = i;
         if ((int32_t)(l->sounding[i].off - l->sounding[first].off) < 0) first = i;
     }
     if (at == SOUNDING_COUNT) at = first;
     if (at < l->soundings) l->play(l->self, tick, l->sounding[at].part, l->sounding[at].note, 0, l->sounding[at].pad);
     else l->soundings++;
-    l->sounding[at] = (sounding_t){tick + (held ? held : 1u), n->part, (uint8_t)note, (uint8_t)pad};
+    l->sounding[at] = (sounding_t){tick + (held ? held : 1u), (uint8_t)(n->part | (n->by_hand & BY_GATE ? GATED : 0)), (uint8_t)note, (uint8_t)pad};
     l->play(l->self, tick, n->part, (uint32_t)note, n->velocity, pad);
 }
 
@@ -510,7 +516,7 @@ static cursor_t cursor_next(const loops_t *l, const loop_t *p, cursor_t c)
 
 static int played_by_hand(const loops_t *l, uint32_t pad, const note_t *n, uint32_t from, int64_t since)
 {
-    return n->by_hand && l->by_hand >> pad & 1u && since < 0 && (int32_t)(from - loop_ticks(&l->loop[pad], (uint32_t)-since) - l->by_hand_to[pad]) < 0;
+    return n->by_hand & BY_HAND && l->by_hand >> pad & 1u && since < 0 && (int32_t)(from - loop_ticks(&l->loop[pad], (uint32_t)-since) - l->by_hand_to[pad]) < 0;
 }
 
 static rest_t loop_rests(const loops_t *l, const loop_t *p)
@@ -545,7 +551,7 @@ static void loop_run(loops_t *l, uint32_t pad, uint32_t from, uint32_t read_from
         if (heard >= end && there && heard < due) due = heard;
         if (heard >= begin && heard < end && there) {
             int again = !(l->take == pad && n->length == OPEN) && !played_by_hand(l, pad, n, from, at - begin);
-            l->note[w.note].by_hand = 0;
+            l->note[w.note].by_hand &= BY_GATE;
             uint32_t tick = from + ticks_at(speed, (uint32_t)(heard - begin));
             if (again && !loop_just_sounded(l, pad, w.note, tick)) loop_sound(l, pad, n, tick, speed);
         }

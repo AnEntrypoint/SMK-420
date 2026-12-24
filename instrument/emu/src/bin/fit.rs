@@ -66,10 +66,11 @@ fn play(package: &[u8], folder: &str, pictures: &str, notes_of: [&[u8]; 5], drum
     let whole = NAMES.iter().position(|n| *n == "hands").unwrap() as u32;
     let mut acts = vec![];
     if moves > 0 {
-        let steps: [(&'static str, &[(u8, bool)]); 5] = [("PLAY stops", &[(PLAY, true), (PLAY, false)]), ("PLAY begins", &[(PLAY, true), (PLAY, false)]), ("<", &[(BACK, true), (BACK, false)]), ("< again", &[(BACK, true), (BACK, false)]), ("AUTOMATION", &[(FADER_BANK, true), (FADER_BANK, false)])];
+        const LOW: u8 = 100;
+        let steps: [(&'static str, &[(u8, bool)]); 9] = [("PATCH and a free key, which keeps", &[(PATCH, true), (LOW + 5, true), (LOW + 5, false), (PATCH, false)]), ("PATCH and a key, 96 moves to sleep", &[(PATCH, true), (LOW, true), (LOW, false), (PATCH, false)]), ("PATCH and a key, 96 moves woken", &[(PATCH, true), (LOW + 5, true), (LOW + 5, false), (PATCH, false)]), ("< of that", &[(BACK, true), (BACK, false)]), ("PLAY stops", &[(PLAY, true), (PLAY, false)]), ("PLAY begins", &[(PLAY, true), (PLAY, false)]), ("<", &[(BACK, true), (BACK, false)]), ("< again", &[(BACK, true), (BACK, false)]), ("AUTOMATION", &[(FADER_BANK, true), (FADER_BANK, false)])];
         for (name, buttons) in steps {
             for b in 0..4 { k.m.soc.write8(cost + 4 + whole * 4 + b, 0); }
-            for &(button, down) in buttons { k.button(button, down); k.wait(20); }
+            for &(button, down) in buttons { if button >= LOW { k.key(button - LOW, down); } else { k.button(button, down); } k.wait(if button == PATCH && down { 400 } else { 20 }); }
             k.wait(400);
             acts.push((name, k.word(cost + 4 + whole * 4) as f64 / 24.0));
         }

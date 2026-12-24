@@ -1081,6 +1081,34 @@ static void the_gate_of_repeat(void)
     EXPECT("GATE shortens what REPEAT strikes, and fully open lets it ring", rings[0] * 2u < rings[2] && rings[0] < rings[1]);
 }
 
+static void a_gate_cuts_its_own_strike(void)
+{
+    fresh();
+    in.now.repeats = 1;
+    in.now.value[0][J_REPEAT_RATE] = (int16_t)place_value(J_REPEAT_RATE, 1);
+    in.now.value[0][J_REPEAT_GATE] = VALUE_TOP / 2;
+    repeat_set(&in);
+    tap_pad(0);
+    instrument_key(&in, LOW_AS, 110);
+    wait(100);
+    while (!in.repeat_offs) turn();
+    uint32_t drum = (uint32_t)__builtin_ctz(in.repeat_offs), off = in.repeat_off[drum];
+    loop_plays(&in, instrument_tick(&in), DRUM_PART, drum, 100, 5);
+    while ((int32_t)(instrument_tick(&in) - off) < 0 && !in.repeat_offs) turn();
+    EXPECT("a loop's hit on the same drum rings through the gate", rig.drums.voice[drum].choke > 0.5f);
+    wait(1900);
+    instrument_key(&in, LOW_AS, 0);
+    tap_pad(0);
+    uint32_t gated = 0, all = 0;
+    for (uint32_t n = in.loops.chain[in.loops.loop[0].chain].head; n != NO_NOTE; n = in.loops.note[n].next) { all++; gated += in.loops.note[n].by_hand & BY_GATE && in.loops.note[n].length < 480u; }
+    EXPECT("the take knows what the gate cut", all > 3u && gated == all);
+    in.now.repeats = 0;
+    repeat_set(&in);
+    uint32_t cuts = 0, was = 0;
+    for (uint32_t n = 0; n < 4000u; n++) { turn(); uint32_t open = rig.drums.voice[drum].choke > 0.5f; cuts += was && !open; was = open; }
+    EXPECT("and the loop cuts there too", cuts > 3u);
+}
+
 static void small_rules_of_sound(void)
 {
     fresh();
@@ -1120,6 +1148,7 @@ int main(int count, char **words)
     holds_are_no_taps();
     groove_moves_all_loops();
     the_gate_of_repeat();
+    a_gate_cuts_its_own_strike();
     keys_of_a_hold();
     both_at_once();
     echo_of_a_kit();

@@ -184,7 +184,7 @@ static void put_loops(writer_t *w, const instrument_t *i)
             const note_t *e = &l->note[n];
             put_number(w, e->at - at);
             put_number(w, e->length);
-            writer_byte(w, e->note);
+            writer_byte(w, e->note | (e->by_hand & BY_GATE ? GATED : 0u));
             writer_byte(w, e->velocity);
             writer_byte(w, e->part);
             at = e->at;
@@ -522,7 +522,7 @@ static int bring_builds(instrument_t *i)
         if (b->at >= p->content || length >= OPEN || part > KO_PART) continue;
         uint32_t n = note_new(l);
         if (n == NO_NOTE) return -1;
-        l->note[n] = (note_t){(uint16_t)b->at, (uint16_t)(length ? length : 1u), NO_NOTE, (uint8_t)(note & 127u), (uint8_t)(velocity & 127u ? velocity & 127u : 1u), (uint8_t)part, 0};
+        l->note[n] = (note_t){(uint16_t)b->at, (uint16_t)(length ? length : 1u), NO_NOTE, (uint8_t)(note & 127u), (uint8_t)(velocity & 127u ? velocity & 127u : 1u), (uint8_t)part, (uint8_t)(note & GATED ? BY_GATE : 0)};
         if (b->tail == NO_NOTE) l->chain[p->chain].head = (uint16_t)n;
         else l->note[b->tail].next = (uint16_t)n;
         l->chain[p->chain].count++;

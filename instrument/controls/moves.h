@@ -367,8 +367,12 @@ static void moves_begin(instrument_t *i, uint32_t ticks)
     i->moves_turn++;
     if (l->take != NO_PAD && l->loop[l->take].state == LOOP_RECORDING) i->took = (uint8_t)(l->take + 1u);
     uint32_t scene = l->top ^ (uint32_t)l->step << 1 ^ l->stopped;
-    if (l->fresh || scene != i->moves_scene) i->moves_wake = MOVES_WAKE;
-    else if (i->moves_wake) i->moves_wake--;
+    uint32_t faster = i->beat.bpm > i->moves_bpm ? i->beat.bpm - i->moves_bpm : i->moves_bpm - i->beat.bpm;
+    for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) scene = scene * 5u + (uint32_t)(int32_t)l->loop[pad].speed;
+    if (l->fresh || scene != i->moves_scene || faster > i->moves_bpm / 16u) {
+        i->moves_bpm = i->beat.bpm;
+        for (uint32_t n = 0; n < LINE_COUNT; n++) i->lines.line[n].due = (uint8_t)i->moves_turn;
+    }
     i->moves_scene = scene;
     if (l->fresh) loops_settle(i, l->step, 0, 0);
     if (i->shaped != (i->automation ? i->now.sound + 1u : 0u)) live_shapes(i);
@@ -395,12 +399,12 @@ static uint32_t moves_read(instrument_t *i, uint32_t from, uint32_t to, uint32_t
         const loop_t *p = &l->loop[e->pad];
         int goes = !l->stopped && (e->taking || loop_full(p)) && (int32_t)(p->origin - to) <= 0;
         if (own == OWN_SPEED && goes) paced |= 1u << e->pad;
-        if (!turns || room < MOVE_COSTS || (!i->moves_wake && !e->touched && (int8_t)((uint8_t)i->moves_turn - e->due) < 0)) continue;
+        if (!turns || room < MOVE_COSTS || (!e->touched && (int8_t)((uint8_t)i->moves_turn - e->due) < 0)) continue;
         turns--;
         i->moves_at = (uint8_t)(n + 1u);
         if (e->touched) e->touched = i->ms - e->touched_ms >= TOUCH_MS ? HAND_OFF : i->ms - e->touched_ms >= HAND_MS ? HAND_RESTS : HAND_WRITES;
         if (l->stopped && line_of_notes(own) && loop_full(p) && !e->taking && e->touched != HAND_WRITES) { room -= MOVE_COSTS; line_reads(i, e, loop_position_from_top(l, p)); continue; }
-        if (!goes) continue;
+        if (!goes) { e->due = (uint8_t)(i->moves_turn + 1u); continue; }
         if (!e->taking && !(known >> e->pad & 1u)) { known |= 1u << e->pad; place[e->pad] = line_place(i, e, to); }
         uint32_t ticks = e->taking ? line_place(i, e, to) : place[e->pad];
         if (line_rests(i, e, ticks)) { room -= REST_COSTS; line_sleeps_on(i, e, line_runs(e) ? e->rests - line_since(e, ticks, e->read_at) : LONGEST, p->speed, to - from); continue; }

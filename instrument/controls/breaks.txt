@@ -58,7 +58,7 @@ ways.h|ways_test.c|w->played; way_forgets(w);|w->played;
 heard.h|heard_test.c|h->gone[from] = 1;|(void)0;
 heard.h|heard_test.c|if (f != from) others|if (0) others
 loops.h|loops_test.c| && !played_by_hand(l, pad, n, from, at - begin)|
-loops.h|loops_test.c|return n->by_hand && l->by_hand|return l->by_hand
+loops.h|loops_test.c|return n->by_hand & BY_HAND && l->by_hand|return l->by_hand
 loops.h|loops_test.c|l->by_hand_to[l->take] = now + 1u;|
 instrument.h|instrument_test.c|pressed - i->tapped_once.at_ms <= TWICE_MS|0
 instrument.h|instrument_test.c|if (r.part != DRUM_PART && q == LATER_COUNT) continue;|
@@ -221,11 +221,11 @@ loops.h|loops_test.c|    loop_quiet(l, NO_PAD, now);\n    l->headed = 0;|    loo
 store.h|store_test.c|loop_t kept = loop_unheld(loop_wanted(l, pad));|loop_t kept = loop_unheld(l->loop[pad]);
 store.h|store_test.c|if (JOB[j].scope == PER_SOUND) i->coming.value[0][j] = i->coming.value[kind][j];|if (0) i->coming.value[0][j] = i->coming.value[kind][j];
 moves.h|moves_test.c|if (l->stopped && line_of_notes(own)|if (0 && line_of_notes(own)
-moves.h|moves_test.c|if (!turns \p\p room < MOVE_COSTS) continue;|if (!turns) continue;
+moves.h|moves_test.c|if (!turns \p\p room < MOVE_COSTS \p\p |if (!turns \p\p 
 moves.h|moves_test.c|        i->moves_at = (uint8_t)(n + 1u);|
 moves.h|moves_test.c|if (went < e->slide) {|if (0) {
 moves.h|moves_test.c| < e->rests && value_at(i, e->key) == e->out;| < e->rests;
-moves.h|moves_test.c|if (line_rests(i, e, ticks)) { room--; continue; }|
+moves.h|moves_test.c|if (line_rests(i, e, ticks)) {|if (0) {
 moves.h|moves_test.c|LINE_FINE * wide|4000u * wide
 lines.h|moves_test.c|    if (passed > most \p\p e->leaps) {|    if (passed > most) {
 instrument.h|moves_test.c|i->hits * HIT_COSTS|0u * HIT_COSTS
@@ -240,3 +240,8 @@ instrument.h|instrument_test.c|case GLOBE: tap_tempo(i, i->controls.since[GLOBE]
 instrument.h|instrument_test.c|loops_groove(&i->loops,|if (0) loops_groove(&i->loops,
 instrument.h|instrument_test.c|        i->rig->drums.voice[drum].choke = 0.0f;|
 instrument.h|link_test.c|(began == BACK \p\p brief_at(i, began, knob))|brief_at(i, began, knob)
+moves.h|moves_test.c|\p\p faster > i->moves_bpm / 16u|
+moves.h|moves_test.c|if (!goes) { e->due = (uint8_t)(i->moves_turn + 1u); continue; }|if (!goes) { e->due = (uint8_t)(i->moves_turn + 90u); continue; }
+instrument.h|instrument_test.c|i->repeat_offs &= (uint16_t)~(1u << drum); i->drum_by[drum]|i->drum_by[drum]
+instrument.h|instrument_test.c|loops_gated(&i->loops, drum); }|}
+instrument.h|instrument_test.c|if (note < DRUM_KEYS && i->drum_by[note] == SND_LOOPS + pad) drum_gated(i, note); return; }|return; }

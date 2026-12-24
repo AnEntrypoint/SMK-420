@@ -217,6 +217,40 @@ static void a_latched_beat_leaves_the_throws(void)
     EXPECT("FX and a low key throw, the latched beat stays", in.repeat.latched == 1u);
 }
 
+static uint32_t furthest_off(line_t *e, uint32_t blocks)
+{
+    uint32_t most = 0;
+    for (uint32_t n = 0; n < blocks; n++) {
+        turn();
+        uint32_t at = loop_position(&in.loops.loop[e->pad], instrument_tick(&in)) % e->span, away = (uint32_t)abs(value_at(&in, e->key) - line_value(&in.lines, e, at));
+        if (at > 80u && away > most) most = away;
+    }
+    return most;
+}
+
+static void sleeping_moves_wake_in_time(void)
+{
+    fresh();
+    loop_of(0, 20, 4);
+    tempo_set(&in, 60000);
+    line_t *e = lines_begin(&in.lines, own_key(0, OWN_SHAPES + 2), 0, 1000, 0, in.loops.step);
+    e->loop_born = in.loops.loop[0].born;
+    EXPECT("a slow move", line_moves(&in.lines, e, 3840, 0, 1000) && line_adds(&in.lines, e, 1900, 1600));
+    wait(1500);
+    for (uint32_t n = 0; n < 12u; n++) {
+        tempo_set(&in, n & 1u ? 60000 : 240000);
+        uint32_t most = furthest_off(e, 200);
+        EXPECT("a sleeping move follows a new tempo", most <= 14u);
+        if (most > 14u) printf("%u away after tempo %u\n", most, n);
+    }
+    in.loops.loop[0].origin = in.loops.loop[0].before = instrument_tick(&in) + 2u * 3840u;
+    in.loops.cursor[0].ready = 0;
+    uint32_t seen = 0;
+    for (uint32_t n = 0; n < 60000u && (int32_t)(in.loops.loop[0].origin - instrument_tick(&in)) > 0; n++) turn();
+    for (uint32_t n = 0; n < 8u; n++) { turn(); seen |= e->seen == (uint8_t)in.moves_turn; }
+    EXPECT("a move begins with its loop, however long that waited", seen);
+}
+
 static void moves_leave_room_for_notes(void)
 {
     fresh();
@@ -255,8 +289,9 @@ static void moves_leave_room_for_notes(void)
     uint32_t reads = 0;
     for (uint32_t block = 0; block < 1000u; block++) { turn(); for (uint32_t n = 0; n < LINE_COUNT; n++) { reads += in.lines.line[n].seen != seen[n]; seen[n] = in.lines.line[n].seen; } }
     EXPECT("moves that rest are not read", reads <= 96u * 3u);
+    if (reads > 96u * 3u) for (uint32_t n = 0; n < LINE_COUNT; n += 40u) { const line_t *e = &in.lines.line[n]; printf("%u reads; line %u state %u slide %u span %u rests %u read at %u touched %u out %d now %d due %u turn %u\n", reads, n, e->state, e->slide, e->span, e->rests, e->read_at, e->touched, e->out, value_at(&in, e->key), e->due, (uint8_t)in.moves_turn); }
     in.loops.loop[3].own[OWN_SHAPES + 2] = 1;
-    for (uint32_t block = 0; block < 8u; block++) turn();
+    for (uint32_t block = 0; block < 72u; block++) turn();
     EXPECT("a value that another hand moved is read again", own(3, OWN_SHAPES + 2) == 7000);
     EXPECT("the volumes are open", !missed);
 }
@@ -848,6 +883,7 @@ int main(void)
     small_rules_of_moves();
     a_hand_goes_on_past_the_end_of_a_take();
     moves_leave_room_for_notes();
+    sleeping_moves_wake_in_time();
     a_knob_passes_over_when_its_button_is_let_go();
     a_flat_hold_leaves_the_other_moves();
     a_latched_beat_leaves_the_throws();
