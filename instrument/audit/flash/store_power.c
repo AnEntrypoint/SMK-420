@@ -279,6 +279,7 @@ static void brings(uint32_t place)
     if (instrument.bring.state == BRING_ASKED) bring_reads(&instrument, &STORE_FLASH);
     for (uint32_t n = 0; n < 20000u && instrument.bring.state != BRING_NONE; n++) bring_run(&instrument);
 }
+static int loop_kind(uint32_t holds) { return holds == HOLDS_SET || holds == HOLDS_LOOPS; }
 static uint32_t loads(uint32_t holds, uint32_t place)
 {
     memcpy(&aside, &instrument, sizeof aside);
@@ -288,7 +289,13 @@ static uint32_t loads(uint32_t holds, uint32_t place)
         brings(place);
     }
     const char *what = instrument.bring.state != BRING_NONE ? "it never ends" : instrument.notice != SAYS_LOADED ? "it is refused" : differs(&aside, &instrument, holds);
-    if (what && told < 12u) printf("  not the same after loading: %s (notice %u, kind %u)\n", what, instrument.notice, holds);
+    if (what && told < 12u) {
+        printf("  not the same after loading: %s (notice %u, kind %u)\n", what, instrument.notice, holds);
+        if (loop_kind(holds)) {
+            for (uint32_t n = 0; n < LINE_COUNT; n++) { const line_t *e = &aside.lines.line[n]; if (e->state == LINE_ON) printf("    stored move: key %u, pad %u, loop state %u, taking %u, points %u, found again %u\n", e->key, e->pad + 1u, aside.loops.loop[e->pad].state, e->taking, e->nodes, lines_find(&instrument.lines, e->key) != 0); }
+            for (uint32_t p = 0; p < LOOP_COUNT; p++) { const loop_t *x = &aside.loops.loop[p], *y = &instrument.loops.loop[p]; if (x->state != LOOP_EMPTY || y->state != LOOP_EMPTY) printf("    pad %u: state %u then %u, content %u then %u, copied %u then %u, speed %d then %d, waiting %u then %u, speed value %d then %d\n", p + 1u, x->state, y->state, x->content, y->content, x->copied, y->copied, x->speed, y->speed, aside.loops.waits >> p & 1u, instrument.loops.waits >> p & 1u, x->own[OWN_SPEED], y->own[OWN_SPEED]); }
+        }
+    }
     memcpy(&instrument, &aside, sizeof aside);
     return !what;
 }
@@ -1153,6 +1160,40 @@ static void in_range(void)
     expect(nodes == i->lines.used, "S27", "room for moves is lost for good");
     expect(i->beat.bpm >= BPM_LOWEST && i->beat.bpm <= BPM_HIGHEST, "S27", "the tempo is out of range");
 }
+static void early_hits(void)
+{
+    static const uint32_t EARLY[] = {0, 15, 40, 55, 90};
+    static char said[80];
+    uint32_t wrong = bad;
+    puts("begins S36");
+    load_check = "S36";
+    for (uint32_t others = 0; others < 2u; others++) for (uint32_t held = 0; held < 2u; held++) for (uint32_t e = 0; e < sizeof EARLY / sizeof *EARLY; e++) {
+        starts_run();
+        if (others) { four_loops(); runs(900); }
+        instrument_key(&instrument, 20, 101);
+        if (EARLY[e] > 10u && !held) { runs(10); instrument_key(&instrument, 20, 0); runs(EARLY[e] - 10u); } else runs(EARLY[e]);
+        instrument_pad(&instrument, 6, 100);
+        runs(30);
+        instrument_pad(&instrument, 6, 0);
+        runs(40);
+        instrument_key(&instrument, 20, 0);
+        runs(80);
+        for (uint32_t n = 0; n < 12u; n++) { instrument_key(&instrument, 21u + n % 9u, 100); runs(70); instrument_key(&instrument, 21u + n % 9u, 0); runs(80); }
+        instrument_pad(&instrument, 6, 100);
+        runs(30);
+        instrument_pad(&instrument, 6, 0);
+        runs(600);
+        const loop_t *p = &instrument.loops.loop[6];
+        uint32_t notes = loop_full(p) && p->chain != NO_CHAIN ? instrument.loops.chain[p->chain].count : 0u;
+        snprintf(said, sizeof said, "a hit %u ms before the pad, %s, %s", EARLY[e], held ? "held over it" : "let go before", others ? "beside four loops" : "the first take");
+        printf("  S36 %s: %u notes in a loop of %u\n", said, notes, p->content);
+        expect(notes == (EARLY[e] <= 60u ? 13u : 12u), "S36", "the early hit is lost, doubled, or taken although it was too early");
+        stops_and_compares(said, 100);
+    }
+    load_check = "S19";
+    result("S36", "a take begun by a hit just before the pad sounds the same after storing, a power cut and loading", wrong);
+}
+
 static void out_of_range(void)
 {
     puts("begins S27");
@@ -1220,7 +1261,7 @@ static void emptying(void)
 
 static void sized(uint32_t parts)
 {
-    if (parts < 2u) set_of(0, 0, 1); else large(16, parts * 32u - 24u, 0, 0, 0, 0, 0);
+    if (parts < 2u) set_of(0, 0, 1); else large(16, parts * 32u - 24u, parts > 3u ? 8u : 0u, 100, 0, 0, 0);
 }
 static screen_live_t live;
 static screen_view_t view;
@@ -1281,7 +1322,7 @@ static void every_fill(void)
         power_on();
         if (paired) pairs(4);
         if (started) stores(HOLDS_START, 0);
-        for (uint32_t p = 0; p < others; p++) stores(HOLDS_SOUND, 2u + p);
+        for (uint32_t p = 0; p < others; p++) if (p || want == 1u) stores(HOLDS_SOUND, 2u + p); else { power_on(); sized(2); stores(HOLDS_SET, 2); }
         if (old) { power_on(); sized(old); stores(old > 1u ? HOLDS_SET : HOLDS_SOUND, 1); if (instrument.store.state != STORE_DONE) continue; }
         power_on();
         sized(want);
@@ -1403,7 +1444,7 @@ static void happens(uint32_t kind, uint32_t with)
     case 7: speed_all(&instrument, (int32_t)(with % 3u) - 1); break;
     case 8: { loops_t *l = &instrument.loops; loops_erase(l, pad, instrument_tick(&instrument)); loop_t p = loop_of(pad, 4u * TICKS_A_BEAT, with); for (uint32_t n = 0; n < 40u; n++) (void)chain_add(l, p.chain, (note_t){(uint16_t)(n * 90u), 60, NO_NOTE, (uint8_t)(40u + n), 90, 1, 0}); loop_put(l, pad, p, instrument_tick(&instrument)); chain_drop(l, p.chain); break; }
     case 9: for (uint32_t n = with % LINE_COUNT; n < LINE_COUNT; n += 3u) line_drop(&instrument.lines, &instrument.lines.line[n]); break;
-    default: line_of(own_key(pad, OWN_FILTER), pad, 30, with % 50u, 90); break;
+    default: if (loop_full(&instrument.loops.loop[pad]) && !lines_find(&instrument.lines, own_key(pad, OWN_FILTER))) line_of(own_key(pad, OWN_FILTER), pad, 30, with % 50u, 90); break;
     }
     for (uint32_t n = 0; n < 1u + with % 3u; n++) { instrument_run(&instrument, (uint32_t)((uint64_t)frames * 17u / 750u), SND_BLOCK); frames += SND_BLOCK; }
 }
@@ -1455,7 +1496,7 @@ static void weighing(void)
         for (uint32_t n = 0; n < 12u; n++) (void)chain_add(&instrument.loops, p.chain, (note_t){(uint16_t)(n * 300u), 200, NO_NOTE, (uint8_t)(50u + n), 100, (uint8_t)(n % 5u), 0});
         loop_put(&instrument.loops, pad, p, instrument_tick(&instrument));
         chain_drop(&instrument.loops, p.chain);
-        line_of(own_key(pad, OWN_PAN), pad, 20, pad, 90);
+        line_of(own_key(pad, OWN_DECAY), pad, 20, pad, 90);
     }
     instrument.loops.stopped = 1;
     for (uint32_t m = 1; m < MOMENTS; m++) instrument.moment[m].used = 0;
@@ -1527,6 +1568,7 @@ int main(int count, char **given)
     store_may_at_power_on = store_may;
     for (uint32_t n = 0; n < sizeof first_chip; n++) first_chip[n] = (uint8_t)(n * 37u >> 3 ^ n >> 12);
     memset(first_chip + PLACES_FROM, 0xFF, PLACE_SECTORS * SECTOR_BYTES);
+    if (count > 1 && !strcmp(given[1], "S31")) { every_fill(); weighing(); return bad != 0; }
     wild();
     if (whole) {
         wear();
@@ -1553,6 +1595,7 @@ int main(int count, char **given)
     kinds();
     old_layouts();
     unknown_numbers();
+    early_hits();
     what_plays();
     out_of_range();
     printf("STORE on the chip model: %u checks, %u wrong\n", checks, bad);

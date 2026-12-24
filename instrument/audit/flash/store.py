@@ -62,7 +62,7 @@ BREAKS = [
 ]
 
 
-SHORT = ["short"] if "short" in sys.argv[1:] else []
+SHORT = [a for a in sys.argv[1:] if a in ("short", "S31")][:1]
 LONG_CHECKS = ("S0", "S1", "S2", "S4", "S5", "S6", "S9", "S13", "S14", "S15", "S16", "S30", "other net")
 
 
