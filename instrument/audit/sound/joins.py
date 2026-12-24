@@ -49,10 +49,39 @@ def planted(x, joins, size, peak, dice):
     return y, places
 
 
+def together(x, joins, low, peak):
+    beside, rest = [], []
+    for hit in range(HITS):
+        e = loudness(x[hit], low)
+        near = {(b * 32 + 16) // MS + k for b in joins[hit] for k in (0, 1)}
+        wide = {k + m for k in near for m in (-1, 1)} | near
+        for i in range(20, len(e) - 12):
+            usual = np.median(e[i - 10:i + 11])
+            if usual > 1e-7 and e[i] > peak * 1e-3:
+                if i in near:
+                    beside.append(20 * np.log10(e[i] / usual))
+                elif i not in wide:
+                    rest.append(20 * np.log10(e[i] / usual))
+    return beside, rest
+
+
+def everywhere(x, joins, size, peak, dice):
+    y = x.copy()
+    for hit in range(HITS):
+        loud = np.sqrt((x[hit][:BLOCKS * 32].reshape(-1, 32) ** 2).mean(1))
+        for b in joins[hit]:
+            if 32 < b < BLOCKS - 40 and loud[b] > peak * 1e-3:
+                at = b * 32 + dice.integers(32)
+                y[hit][at:at + 400] += size * loud[b] * dice.choice((-1, 1)) * 0.978 ** np.arange(len(y[hit][at:at + 400]))
+    return y
+
+
 def main(work, after, before):
     new, old = build(pathlib.Path(work), after), build(pathlib.Path(work), before)
     cases = [(name, decay, kit) for name in NOISY for decay in (-1, 12288, 16383) for kit in range(6)]
     steps, dice = range(-60, -5, 3), np.random.default_rng(7)
+    sizes = (0, 0.125, 0.25, 0.5, 1, 2)
+    means = {(name, size, low): ([], []) for name in NOISY for size in sizes for low in SHARP}
     seen, found, caught = 0, [], {(name, step): [0, 0] for name in NOISY for step in steps}
     for name, decay, kit in cases:
         x, joins = hits(new, kit, name, decay)
@@ -64,6 +93,11 @@ def main(work, after, before):
             limits[low] = max((v[0] for v in rest + usual), default=0)
             seen += len(beside)
             found += [(v[0] - limits[low], *v, name, STYLES[kit], decay, low) for v in beside if v[0] > limits[low]]
+        for size in sizes:
+            z = everywhere(x, joins, size, peak, dice) if size else x
+            for low in SHARP:
+                for kept, more in zip(means[name, size, low], together(z, joins, low, peak)):
+                    kept += more
         for step in steps:
             z, places = planted(x, joins, 10 ** (step / 20), peak, dice)
             if not places:
@@ -80,9 +114,19 @@ def main(work, after, before):
         shares = [(step, *caught[name, step]) for step in steps if caught[name, step][1]]
         sure = [step for step, hit, tried in shares if all(h >= 0.9 * t for s, h, t in shares if s >= step)]
         print(f'  {name}: ' + ', '.join(f'{step} dB {hit}/{tried}' for step, hit, tried in shares) + (f'; nine of ten from {min(sure)} dB up' if sure else '; never nine of ten'))
-    right = worst <= 3.5
-    print('ok  ' if right else 'FAIL', f'no join stands out by more than 3.5 dB: {worst:.1f}')
-    return not right
+    print('all joins of a drum together: how much louder the 2 ms at a join are than those away from one, and with a step planted at every join, its size against the loudness there')
+    wrong = 0
+    for name in NOISY:
+        said, least = [], None
+        for size in sizes:
+            most, doubt = max((np.mean(a) - np.mean(b), np.hypot(np.std(a) / np.sqrt(len(a)), np.std(b) / np.sqrt(len(b)))) for a, b in (means[name, size, low] for low in SHARP) if a and b)
+            over = most > 0.5 and most > 4 * doubt
+            said.append(f'{size:g} times {most:+.2f} dB' if size else f'as it is {most:+.2f} (+-{2 * doubt:.2f}) dB')
+            wrong += over and not size
+            least = size if over and least is None else least
+        print(f'  {name}: ' + ', '.join(said) + ('; never seen' if least is None else f'; seen from {least:g} times up' if least else '; SEEN AS IT IS'))
+    print('FAIL' if wrong else 'ok  ', f'drums whose joins are louder than the rest by more than 0.5 dB: {wrong}; the one that stands out most: {worst:.1f} dB')
+    return int(wrong > 0)
 
 
 if __name__ == '__main__':

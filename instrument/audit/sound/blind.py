@@ -12,7 +12,7 @@ FAULTS = [
     ('a stolen voice stops at once', 'voice.h', '        v->rest[0] += v->last[0];', '', 'clicks'),
     ('hiss without its strays', 'drums.h', '            if (strays) {', '            if (0) {', 'hiss'),
     ('parts 3 dB louder', 'voice.h', '        io[i] = kept;', '        io[i] = 1.41f * kept;', None),
-    ('the ladder tuned otherwise', 'voice.h', '0.0457764f', '0.0600000f', None),
+    ('envelopes held at half', 'voice.h', 'rate[SND_RATE_DECAY], patch->sustain,', 'rate[SND_RATE_DECAY], 0.5f * patch->sustain,', None),
 ]
 PLAYS = [(f'{STYLES[s]} {KINDS[k]}', ('sound', k, s, 36 if k == 0 else 67, HITS), 1024) for k in range(4) for s in range(6)] + [(name, ('drum', 0, d, HITS, 100), 2048) for d, name in enumerate(DRUMS)]
 
@@ -50,7 +50,7 @@ def main(work, commit):
             one, both, own = over(pool, full, here) - usual, over(pool, there, here) - usual, judged(work, commit, fault)
             word = 'nobody' if own is None else f'quality.c {fault[4]}' if own else f'NOT EVEN quality.c {fault[4]}'
             wrong += own is False
-            print(f'{fault[0]}: in one rendering {len(one)} more plays differ, in both {len(both)}; seen by {word}', flush=True)
+            print(f'{fault[0]}: in one rendering {len(one)} more plays differ, in both {len(both)}{"" if one else ", so this comparison never sees it"}; seen by {word}', flush=True)
     print(UNSEEN)
     return int(wrong > 0)
 

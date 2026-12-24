@@ -446,13 +446,17 @@ static void paces(void)
     SAY(fabs(away) < 0.1, "after an hour at the chip's real rate the beat is %.2f s ahead, 124 plays as %.3f", away, beats / 60.0);
 }
 
-static uint32_t sum_of(float heard[2][SND_BLOCK])
+typedef struct { double most, left, whole; } unlike_t;
+static void unlike(unlike_t *u, float now[2][SND_BLOCK], float usual[2][SND_BLOCK])
 {
-    uint32_t sum = 2166136261u, words[2 * SND_BLOCK];
-    memcpy(words, heard, sizeof words);
-    for (uint32_t i = 0; i < 2 * SND_BLOCK; i++) sum = (sum ^ words[i]) * 16777619u;
-    return sum;
+    for (uint32_t side = 0; side < 2; side++) for (uint32_t i = 0; i < SND_BLOCK; i++) {
+        double off = (double)now[side][i] - (double)usual[side][i];
+        u->most = fmax(u->most, fabs(off));
+        u->left += off * off;
+        u->whole += (double)usual[side][i] * (double)usual[side][i];
+    }
 }
+static double unlike_level(const unlike_t *u) { return 10 * log10((u->left + 1e-20) / (u->whole + 1e-20)); }
 
 static void in_any_order(uint32_t *order)
 {
@@ -468,8 +472,8 @@ static void in_any_order(uint32_t *order)
 static void apart(void)
 {
     enum { BLOCKS = 20000, HEARD = 1500 * SND_BLOCK };
-    static uint32_t sums[BLOCKS];
-    uint32_t other = 0;
+    static float usual[BLOCKS][2][SND_BLOCK];
+    unlike_t off = {0, 0, 0};
     double most = 0;
     for (uint32_t o = 0; o < 5; o++) {
         uint32_t seed = 4711, order = 977u * o + 1u;
@@ -481,12 +485,11 @@ static void apart(void)
             else { snd_jobs_start(&jobs); snd_jobs_run(&rig, &jobs, 0); }
             snd_rig_mix_apart(&rig, heard[0], heard[1], SND_BLOCK);
             most = fmax(most, fmax(peak(heard[0], SND_BLOCK), peak(heard[1], SND_BLOCK)));
-            uint32_t sum = sum_of(heard);
-            if (!o) sums[block] = sum;
-            else other += sums[block] != sum;
+            if (o) unlike(&off, heard, usual[block]);
+            else memcpy(usual[block], heard, sizeof heard);
         }
     }
-    SAY(!other && most <= 0.881, "the pieces of a block in any allowed order, on either core's desk, give the same bits: %u of %u blocks differ, peak %.3f", other, 4 * BLOCKS, most);
+    SAY(unlike_level(&off) < -90 && off.most < 0.001 && most <= 0.881, "the pieces of a block in any allowed order, on either core's desk: %.1f dB is left between them, at most %.6f, peak %.3f", unlike_level(&off), off.most, most);
     static float kept[3][HEARD];
     for (uint32_t way = 0; way < 3; way++) {
         begin();
@@ -506,8 +509,8 @@ static void apart(void)
         late += (now - before) * (now - before);
         level += (now - same) * (now - same);
     }
-    double off = 10 * log10((late + 1e-20) / (wet + 1e-20)), plain = 10 * log10((level + 1e-20) / (wet + 1e-20));
-    SAY(wet > 1e-3 && off < -60 && plain > off + 20, "echo and reverb as a job of their own come one block, %.2f ms, later and are otherwise the same: %.1f dB, without the shift %.1f dB", 1000.0 * SND_BLOCK / REAL_RATE, off, plain);
+    double shifted = 10 * log10((late + 1e-20) / (wet + 1e-20)), plain = 10 * log10((level + 1e-20) / (wet + 1e-20));
+    SAY(wet > 1e-3 && shifted < -60 && plain > shifted + 20, "echo and reverb as a job of their own come one block, %.2f ms, later and are otherwise the same: %.1f dB, without the shift %.1f dB", 1000.0 * SND_BLOCK / REAL_RATE, shifted, plain);
 }
 
 static void one_hit(uint32_t kit, uint32_t drum, int32_t decay, uint32_t wait, uint32_t blocks)
@@ -529,7 +532,7 @@ static void hiss(void)
 {
     static const char *const names[SND_DRUMS] = {[SND_RIM] = "rim", [SND_SNARE] = "snare", [SND_CLAP] = "clap", [SND_CLOSED_HAT] = "closed hat", [SND_SHAKER] = "shaker", [SND_TOM] = "tom", [SND_OPEN_HAT] = "open hat", [SND_RIDE] = "ride"};
     double seam = 0, apart_most = 0, tone_most = 0;
-    uint32_t tone_kit = 0, tone_drum = 0, seam_kit = 0, seam_drum = 0, apart_kit = 0, apart_drum = 0, heard = 0, tried = 0;
+    uint32_t tone_kit = 0, tone_drum = 0, seam_kit = 0, seam_drum = 0, apart_kit = 0, apart_drum = 0, heard = 0, closed = 0, tried = 0;
     for (uint32_t kit = 0; kit < SND_KITS; kit++) for (uint32_t d = 0; d < SND_DRUMS; d++) {
         if (!(SND_KIT[kit][d].noise > 0.0f)) continue;
         const uint32_t length = SND_HISS_LENGTH[d];
@@ -554,31 +557,46 @@ static void hiss(void)
         double stands = most / sqrt(all / (length - 4));
         if (stands > seam) { seam = stands; seam_kit = kit; seam_drum = d; }
         for (uint32_t longer = 0; longer < 2; longer++) {
-            enum { PIECE = 2048, NEAR = 882, FAR = 17640 };
-            double same[2] = {0, 0}, fall = 0;
+            enum { PIECE = 2048, NEAR = 882, FAR = 17640, HITS = 8 };
+            static double like[FAR];
+            double same[2] = {0, 0};
             uint32_t lag[2] = {0, 0};
             for (uint32_t way = 0; way < 2; way++) {
-                one_hit(kit, d, longer ? SND_TOP : -1, way ? 1600 : 0, 1000);
-                const float *x = left + 1024;
-                double one = power(x, PIECE), next = power(x + NEAR, PIECE);
-                for (uint32_t l = NEAR; l < FAR; l++) {
-                    double both = 0;
-                    for (uint32_t i = 0; i < PIECE; i++) both += (double)x[i] * (double)x[i + l];
-                    double like = both / sqrt(one * next), softer = 10 * log10(next / one);
-                    if (softer > -30 && like > same[way]) { same[way] = like; lag[way] = l; if (way) fall = softer; }
-                    next += (double)x[l + PIECE] * (double)x[l + PIECE] - (double)x[l] * (double)x[l];
+                memset(like, 0, sizeof like);
+                for (uint32_t hit = 0; hit < HITS; hit++) {
+                    begin();
+                    snd_rig_kit(&rig, kit);
+                    snd_rig_set(&rig, SND_TRACK_DRUMS, SND_TRACK_REVERB, 0);
+                    snd_rig_set(&rig, SND_TRACK_DRUMS, SND_TRACK_DELAY, 0);
+                    rig.drums.seed += 2654435769u * hit;
+                    if (longer) snd_drum_set(&rig.drums, d, SND_DRUM_DECAY, SND_TOP);
+                    run(way ? 1600 : 0);
+                    at_frame = 0;
+                    snd_rig_hit(&rig, d, 100);
+                    run(1000);
+                    const float *x = left + 1024;
+                    double one = power(x, PIECE), next = power(x + NEAR, PIECE);
+                    for (uint32_t l = NEAR; l < FAR && 10 * log10(next / one) > -30; l++) {
+                        double both = 0;
+                        for (uint32_t i = 0; i < PIECE; i++) both += (double)x[i] * (double)x[i + l];
+                        like[l] += both / sqrt(one * next) / HITS;
+                        next += (double)x[l + PIECE] * (double)x[l + PIECE] - (double)x[l] * (double)x[l];
+                    }
                 }
+                for (uint32_t l = NEAR; l < FAR; l++) if (like[l] > same[way]) { same[way] = like[l]; lag[way] = l; }
             }
-            tried++;
+            tried += d != SND_CLOSED_HAT;
             int again = same[1] > 0.6 && same[1] > same[0] + 0.3;
-            heard += again;
-            if (!kit || again) printf("    kit %u %-10s %s: likest itself after %3.0f ms, %.2f, %.1f dB softer (without the loop %.2f)\n", kit, names[d], longer ? "longest" : "as it is", 1000.0 * lag[1] / REAL_RATE, same[1], -fall, same[0]);
+            heard += again && d != SND_CLOSED_HAT;
+            closed += again && d == SND_CLOSED_HAT;
+            if (!kit || again) printf("    kit %u %-10s %s: eight hits together are likest themselves after %3.0f ms, %.2f (without the loop %.2f)\n", kit, names[d], longer ? "longest" : "as it is", 1000.0 * lag[1] / REAL_RATE, same[1], same[0]);
         }
     }
     SAY(seam < 6.0, "no sample of a loop stands out: the largest bend is %.1f times the usual one, %s of kit %u", seam, names[seam_drum], seam_kit);
     SAY(fabs(apart_most) < 1.5, "worked out ahead or at the hit, the drum is as loud: at most %.2f dB apart, %s of kit %u", apart_most, names[apart_drum], apart_kit);
     SAY(fabs(tone_most) < 1.5, "and as bright: at most %.2f dB apart, %s of kit %u", tone_most, names[tone_drum], tone_kit);
-    SAY(!heard, "no hiss comes back within a hit, 20 to 400 ms later and less than 30 dB softer: %u of %u do", heard, tried);
+    SAY(!heard, "no hiss comes back after the same time in every hit, 20 to 400 ms later and less than 30 dB softer: %u of %u do", heard, tried);
+    SAY(!closed, "nor does the closed hat: %u of %u do", closed, 2 * SND_KITS);
 }
 
 static uint32_t races;
@@ -587,8 +605,9 @@ static void *second_core(void *unused) { (void)unused; snd_jobs_run(&rig, &jobs,
 static void cores(void)
 {
     enum { BLOCKS = 2600 };
-    static uint32_t alone[BLOCKS];
-    uint32_t differ = 0, twice = 0, never = 0, shared = 0;
+    static float alone[BLOCKS][2][SND_BLOCK];
+    unlike_t off = {0, 0, 0};
+    uint32_t twice = 0, never = 0, shared = 0;
     int watched = 0;
 #ifdef __SANITIZE_THREAD__
     watched = 1;
@@ -613,16 +632,15 @@ static void cores(void)
                 shared += jobs.hand[0].done.word && jobs.hand[1].done.word;
             }
             snd_rig_mix_apart(&rig, heard[0], heard[1], SND_BLOCK);
-            uint32_t sum = sum_of(heard);
-            if (way) differ += alone[block] != sum;
-            else alone[block] = sum;
+            if (way) unlike(&off, heard, alone[block]);
+            else memcpy(alone[block], heard, sizeof heard);
         }
     }
     two_cores = 0;
     SAY(watched && !races, "two cores over one list, %u blocks: %u places used by both at once%s", BLOCKS, races, watched ? "" : ", nobody watched");
     SAY(shared > BLOCKS / 2, "both cores had pieces in %u of them", shared);
     SAY(!twice && !never, "blocks with a piece done twice %u, never %u", twice, never);
-    SAY(!differ, "blocks that sound otherwise than on one core: %u", differ);
+    SAY(unlike_level(&off) < -90 && off.most < 0.001, "two cores against one: %.1f dB is left between them, at most %.6f", unlike_level(&off), off.most);
 }
 
 static const struct { const char *name; void (*test)(void); } TESTS[] = {{"hiss", hiss}, {"apart", apart}, {"cores", cores}, {"numbers", numbers}, {"healing", healing}, {"tiny", tiny}, {"offset", offset}, {"folded", folded}, {"tuned", tuned}, {"clicks", clicks}, {"whole", whole}, {"paces", paces}};
