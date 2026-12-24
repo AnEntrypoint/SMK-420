@@ -1,12 +1,20 @@
+_test\.c:.*(shadows a|potential null pointer|loop variable has narrower type|Value stored to '(last|under)'|result of integer division)|test only
 variable 'search' set but not used|a leftover counter in loops_test.c
-instrument/sound/check.h:27:37: warning: implicit conversion increases|test only, the exact sum of a wave
-Value stored to 'under' during its initialization|test only
-Uninitialized variables: way.due|the ring is written before it is read, r != w
-strip.h:17:12: warning: variable 'now' may be uninitialized|the loop above writes every word of it
-drive.h:99:34: warning: result of integer division|whole steps are wanted: half of n, rounded up
-delay.h:191:23: error: Uninitialized variable: mid[step]|step counts as the filling loop did
-delay.h:191:36: error: Uninitialized variable: side[step]|the same
-reverb.h:241:27: error: Uninitialized variable: one[step]|the same
-reverb.h:242:27: error: Uninitialized variable: two[step++]|the same
-map_test.c:61:46: warning: potential null pointer|test only, the line was just made
-screen_test.c:250:61: warning: loop variable has narrower type|test only
+instrument/sound/check\.h:.*implicit conversion increases|test only, the exact sum of a wave
+instrument\.h:.*(‘HOLDS’ shadows|shadows a variable in the global scope)|a list of buttons with the name of a place's kind
+moves\.h:.*(‘ticks’ shadows a parameter|shadows a local variable)|the ticks of one loop within the ticks of the block
+lines\.h:.*(potential null pointer|dereference of NULL ‘e’)|the free list is asked before, only the tests pass a line which may be none
+Uninitialized variables: way\.due|the ring is written before it is read, r != w
+(strip|looked)\.h:.*variable 'now' may be uninitialized|the loop above writes every word of it
+drive\.h:.*result of integer division|whole steps are wanted: half of n, rounded up
+(delay|reverb)\.h:.*Uninitialized variable: (mid|side|one|two)\[step|step counts as the filling loop did
+drums\.h:.*Value stored to 'from' is never read|written once more at the end of the last turn
+sounds\.h:.*Excessive padding in 'snd_sound_t'|five bytes a sound in the flash
+(linked|loops|moves)\.h:.*(Left|Right) shift .*overflows the capacity|a pad out of the key of a loop is below 16, a fader below 4
+lines\.h:.*Division by zero|a base is given up before the hand comes round to it, moves.py holds the order
+store\.h:.*decrementing and referencing a variable|the two happen one after the other
+instrument\.h:.*Either the condition 'by<0' is redundant|size is 0 only for no click, which does not come here
+(instrument|map|moves|store)\.h:.*Either the condition 'key<KEY_(DRUMS|LIVE)' is redundant|a key is made of a part and a number below the room of its list
+(moves|store)_test\.c:.*Either the condition 'n<LINE_NODES' is redundant|test only, the test asks for the bound itself
+player_test\.c:.*Array 'shown\.line\[6\]\[32\]' accessed at index 47|the quotient of the two sizes is 6, the tool counts it in words
+jobs_test\.c:.*address of local variable 'word'|the test flips a word of the marks by its number

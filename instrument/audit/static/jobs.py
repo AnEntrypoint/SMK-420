@@ -1,4 +1,4 @@
-import pathlib, shutil, subprocess, sys, time
+import pathlib, re, shutil, subprocess, sys, time
 
 HERE = pathlib.Path(__file__).resolve().parent
 TREE, WORK = pathlib.Path(sys.argv[1]).resolve(), pathlib.Path(sys.argv[2]).resolve()
@@ -9,6 +9,7 @@ WORK.mkdir(parents=True)
 shutil.copytree(TREE / 'instrument', WORK / 'instrument')
 SOUND = WORK / 'instrument/sound'
 src = (SOUND / 'jobs.h').read_text()
+CROWDS = ['-DCROWDS'] if 'static void snd_rig_crowd(' in (SOUND / 'rig.h').read_text() else []
 
 
 def part(first, last):
@@ -90,7 +91,7 @@ def pairs(name, red, file=None, old=None, new=None, only=None, flags=()):
         (SOUND / file).write_text(text.replace(old, new))
     test = (SOUND / 'jobs_test.c').read_text()
     (SOUND / 'pairs.c').write_text((HERE / 'pairs.c').read_text().replace('TESTHEAD', test[:test.index('static void work(')]))
-    compiled(name, *flags, '-fsanitize=thread', '--param', 'tsan-instrument-func-entry-exit=0', '-c', '-o', WORK / 'pairs.o', SOUND / 'pairs.c')
+    compiled(name, *flags, *CROWDS, '-fsanitize=thread', '--param', 'tsan-instrument-func-entry-exit=0', '-c', '-o', WORK / 'pairs.o', SOUND / 'pairs.c')
     subprocess.run(['gcc', '-o', WORK / 'pairs', WORK / 'pairs.o', '-lm'], check=True)
     d = subprocess.run([WORK / 'pairs'], text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=1500)
     print(f'pairs, {name}: code {d.returncode}', d.stdout if len(d.stdout) < 2500 else d.stdout[:1200] + '...\n' + d.stdout[-900:], sep='\n', flush=True)
@@ -102,33 +103,50 @@ def pairs(name, red, file=None, old=None, new=None, only=None, flags=()):
         (SOUND / file).write_text(text)
 
 
-def repairs(name, bit, file=None, old=None, new=None):
+def planted(text, function, old, new):
+    found = list(re.finditer(rf'^[^\n;]*\b{function}\([^\n;]*\)\n\{{\n.*?^\}}\n', text, re.M | re.S))
+    if len(found) != 1:
+        sys.exit(f'{function}: {len(found)} functions of this name instead of one')
+    body = found[0][0]
+    if body.count(old) != 1:
+        sys.exit(f'{function}: {body.count(old)} places instead of one: {old}')
+    return text[:found[0].start()] + body.replace(old, new) + text[found[0].end():]
+
+
+def repairs(name, bit, file=None, function=None, old=None, new=None, words=('short',), only=None):
     text = file and (SOUND / file).read_text()
     if file:
-        assert text.count(old) == 1, old
-        (SOUND / file).write_text(text.replace(old, new))
+        (SOUND / file).write_text(planted(text, function, old, new))
     test = (SOUND / 'jobs_test.c').read_text()
     (SOUND / 'pairs.c').write_text((HERE / 'pairs.c').read_text().replace('TESTHEAD', test[:test.index('static void work(')]))
     shutil.copy(HERE / 'repairs.c', SOUND / 'repairs.c')
-    compiled(name, '-D_GNU_SOURCE', '-fsanitize=thread', '--param', 'tsan-instrument-func-entry-exit=0', '-c', '-o', WORK / 'repairs.o', SOUND / 'repairs.c')
+    compiled(name, '-D_GNU_SOURCE', *CROWDS, '-fsanitize=thread', '--param', 'tsan-instrument-func-entry-exit=0', '-c', '-o', WORK / 'repairs.o', SOUND / 'repairs.c')
     subprocess.run(['gcc', '-o', WORK / 'repairs', WORK / 'repairs.o', '-lm'], check=True)
     t = time.time()
-    d = subprocess.run([WORK / 'repairs', *(['short'] if file else [])], text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=5000)
+    d = subprocess.run([WORK / 'repairs', *(words if file or bit is None else [])], text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=5000)
     most = 1500 if file else 10000000
     print(f'repairs, {name}: code {d.returncode} ({time.time() - t:.0f} s)', d.stdout if len(d.stdout) < 2 * most else d.stdout[:most] + '...\n' + d.stdout[-1700:], sep='\n', flush=True)
     if (d.returncode & bit != bit) if file else d.returncode:
         wrong.append(f'repairs, {name}')
+    if only and (only in plain or only not in d.stdout):
+        wrong.append(f'repairs, {name}: {only} is not the difference')
+    print(f'{name}: {only}', only in d.stdout, 'as written', only in plain, flush=True) if only else None
     if file:
         (SOUND / file).write_text(text)
     return d.stdout
 
 
+if sys.argv[3:] == ['flips']:
+    repairs('single bits', None, words=('flips', '4000'))
+    print('unexpected:', wrong or 'nothing')
+    sys.exit(bool(wrong))
 if sys.argv[3:] == ['repairs']:
-    repairs('as written', 0)
-    repairs('a repair clears a voice of the next track', 3, 'voice.h', '__builtin_memset(p->voices, 0, p->count * sizeof *p->voices);', '__builtin_memset(p->voices, 0, (p->count + (p->count < 5u)) * sizeof *p->voices);')
-    repairs('a repair clears the bus of the next track', 3, 'rig.h', '        page->bus[t].left[i] = page->bus[t].right[i] = 0.0f;', '        page->bus[t].left[i] = page->bus[t].right[i] = page->bus[(t + 1u) % SND_TRACKS].left[i] = 0.0f;')
-    repairs('a repair clears the benches of both cores', 3, 'rig.h', '    if (t == SND_TRACK_DRUMS) snd_drums_heal(&r->drums);', '    __builtin_memset(r->bench, 0, sizeof r->bench);\n    if (t == SND_TRACK_DRUMS) snd_drums_heal(&r->drums);')
-    repairs('the drums are never repaired', 4, 'rig.h', '{ snd_rig_heal_track(r, t, n); return; }', '{ if (t != SND_TRACK_DRUMS) snd_rig_heal_track(r, t, n); return; }')
+    plain = repairs('as written', 0)
+    repairs('a repair clears a voice of the next track', 3, 'voice.h', 'snd_part_heal', '__builtin_memset(p->voices, 0, p->count * sizeof *p->voices);', '__builtin_memset(p->voices, 0, (p->count + (p->count < 5u)) * sizeof *p->voices);')
+    repairs('a repair clears the bus of the next track', 3, 'rig.h', 'snd_rig_heal_track', 'page->bus[t].left[i] = page->bus[t].right[i] = 0.0f;', 'page->bus[t].left[i] = page->bus[t].right[i] = page->bus[(t + 1u) % SND_TRACKS].left[i] = 0.0f;')
+    repairs('a repair clears the benches of both cores', 3, 'rig.h', 'snd_rig_heal_track', '    if (t == SND_TRACK_DRUMS) snd_drums_heal(&r->drums);', '    __builtin_memset(r->bench, 0, sizeof r->bench);\n    if (t == SND_TRACK_DRUMS) snd_drums_heal(&r->drums);')
+    repairs('the drums are never repaired', 4, 'rig.h', 'snd_rig_heal_track', '    snd_page_t *page = snd_rig_front(r);\n', '    snd_page_t *page = snd_rig_front(r);\n    if (t == SND_TRACK_DRUMS) return;\n')
+    repairs('the drive does not begin afresh', 16, 'drive.h', 'snd_drive_steps', 'd->lean[0] = d->lean[1] = d->tone[0] = d->tone[1] = d->low[0][0] = d->low[0][1] = d->low[1][0] = d->low[1][1] = 0.0f;', '', only='NOT HARMLESS: lead drive.low[0][0], not a number')
     print('unexpected:', wrong or 'nothing')
     sys.exit(bool(wrong))
 pairs('as written', False)

@@ -82,12 +82,18 @@ def runs(name, kind, words, red=False, plants=()):
 
 
 drop = r'line_(empties|flat)\(l, e\); e->state = LINE_FREE;'
+if sys.argv[3:] == ['order']:
+    runs('a take ends while the hand is on it', 'safe', ['order'])
+    print('unexpected:', wrong or 'nothing')
+    sys.exit(bool(wrong))
 if sys.argv[3:4] == ['hands']:
     runs('hands on everything', 'safe', sys.argv[4:])
     print('unexpected:', wrong or 'nothing')
     sys.exit(bool(wrong))
 if sys.argv[3:] != ['costs']:
     runs('hands on everything', 'safe', ['24'])
+    if nodes:
+        runs('a take ends while the hand is on it', 'safe', ['order'])
     runs('RED a dropped line keeps its points', 'safe', ['4'], True, [('lines.h', drop, 'e->state = LINE_FREE;')])
     if nodes:
         runs('RED a hand does not clear what it overtakes', 'safe', ['4'], True, [('lines.h', r'if \(alone \? before != since && since > passed : !since \|\| since > passed \+ 1u\) return 1;', 'return 1;')])

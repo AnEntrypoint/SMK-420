@@ -2,13 +2,13 @@ name: audit-static
 on:
   workflow_dispatch:
     inputs:
-      what: {description: the whole audit or only the chip, type: choice, options: [all, chip], default: all}
+      what: {description: the whole audit or only the chip, type: choice, options: [all, chip, play], default: all}
       commit: {description: the whole commit number of the package that is given out, type: string, default: ''}
 concurrency: {group: 'audit-static-${{ github.ref }}', cancel-in-progress: true}
 permissions: {contents: read}
 jobs:
   source:
-    if: inputs.what != 'chip'
+    if: (inputs.what == 'all' || inputs.what == '')
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -24,6 +24,7 @@ jobs:
       JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
       AC79_SDK: /home/runner/ac79-sdk
       HALF_FRAMES: 32
+      WHAT: '${{ inputs.what }}'
     steps: &made
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
       - if: inputs.commit != ''
@@ -55,11 +56,12 @@ jobs:
           cargo build --release -q --manifest-path instrument/audit/static/measure/Cargo.toml
           instrument/audit/static/measure/target/release/measure "$RUNNER_TEMP/out/package.fwsc" "$RUNNER_TEMP/out" build/stacks.txt || code=1
           sh instrument/audit/static/offsets.sh "$PWD" > "$RUNNER_TEMP/out/offsets.txt"
-          timeout 2700 instrument/audit/static/measure/target/release/dear "$RUNNER_TEMP/out/package.fwsc" "$RUNNER_TEMP/out" || code=1
+          [ "$WHAT" = play ] || timeout 2700 instrument/audit/static/measure/target/release/dear "$RUNNER_TEMP/out/package.fwsc" "$RUNNER_TEMP/out" || code=1
+          [ "$WHAT" != play ] || timeout 2700 instrument/audit/static/measure/target/release/plays "$RUNNER_TEMP/out/package.fwsc" "$RUNNER_TEMP/out" || code=1
           exit $code
   breaks:
     needs: [source, machine]
-    if: ${{ !cancelled() && inputs.what != 'chip' }}
+    if: ${{ !cancelled() && (inputs.what == 'all' || inputs.what == '') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env: *chip

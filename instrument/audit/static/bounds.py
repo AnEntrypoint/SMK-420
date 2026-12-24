@@ -46,8 +46,13 @@ else:
 pays = re.search(r'^static void link_pays\(void\)\n.*?^}\n', (TREE / 'firmware/src/instrument.c').read_text(), re.M | re.S)[0]
 stall = replaced((HERE / 'stall.c').read_text(), 'PAYS\n', pays)
 cases = {'stall': pays, 'stall-red-rest-of-a-message': replaced(pays, 'if (kind >= 4u && kind <= 7u && leaves_out) continue;', '')}
+link = (CONTROLS / 'link.h').read_text()
+owes = 'static void link_flush(link_t *l, uint32_t now_ms)\n{\n    link_pays_owed(l);\n'
+if owes in link:
+    cases['stall-red-releases-are-not-paid'] = pays
 for name, body in cases.items():
     (CONTROLS / f'{name}.c').write_text(stall.replace(pays, body))
+    (CONTROLS / 'link.h').write_text(replaced(link, owes, owes.replace('    link_pays_owed(l);\n', '')) if name.endswith('not-paid') else link)
     code = runs(name, CONTROLS / f'{name}.c', [])
     red |= code if name == 'stall' else 0
     if name != 'stall' and not code:

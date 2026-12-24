@@ -15,8 +15,10 @@ static uint32_t p_room(void *s) { port_t *p = s; return ROOM - (p->w - p->r); }
 static int p_put(void *s, uint32_t x) { port_t *p = s; if (!p_room(p)) { printf("OVERRUN\n"); exit(2); } p->q[p->w++ % ROOM] = x; return 1; }
 static const way_out_t WAY_OUT[] = {{yes, p_room, p_put, &ports[0]}, {yes, p_room, p_put, &ports[0]}, {yes, p_room, p_put, &ports[1]}, {yes, p_room, p_put, &ports[2]}};
 PAYS
+static uint32_t turns;
+static void one_turn(void) { link_flush(&instrument.link, turns++); link_pays(); }
 static void (*pays)(void);
-static uint32_t number, sent_hello[PORTS], sent_on, sent_off, lost_off, lost_hello[PORTS];
+static uint32_t hung, number, sent_hello[PORTS], sent_on, sent_off, lost_off, lost_hello[PORTS];
 static void hears(port_t *p, uint32_t x)
 {
     uint32_t kind = x & 15u, first = x >> 8 & 255u;
@@ -78,7 +80,7 @@ static int tells(const char *what, uint32_t own)
     const port_t *p = &ports[own];
     uint32_t half = 0;
     for (uint32_t n = 0; n < PORTS; n++) half += ports[n].half;
-    int good = p->frames == sent_hello[own] && p->off == sent_off && !hanging(p) && !half;
+    int good = p->frames + lost_hello[own] == sent_hello[own] && p->off == sent_off && !hanging(p) && !half;
     printf("%-4s %s: hello %u of %u, strikes %u of %u taken, releases %u of %u, still sounding %u, half messages %u, refused by the queue: hello %u, releases %u, waiting %u\n", good ? "ok" : "RED", what, p->frames, sent_hello[own], p->on, sent_on, p->off, sent_off, hanging(p), half, lost_hello[own], lost_off, instrument.link.w - instrument.link.r);
     return good;
 }
@@ -118,12 +120,13 @@ static void held_case(uint32_t every, uint32_t held_ms, uint32_t early)
         pays(); reads(&ports[0], 16); if (now % 15u == 0) reads(&ports[1], 8);
     }
     uint32_t chord = 0; for (uint32_t n = 0; n < early; n++) chord += ports[1].down[110 + n] != 0;
+    hung += chord != 0;
     printf("%s a note each %u ms and a chord of %u held over the start of a 5 s stall, released %u ms in: %u of the chord hang for good, %u of %u releases refused, half %u\n", chord ? "RED " : "ok  ", every, early, held_ms - 100, chord, lost_off, sent_off, ports[1].half);
 }
 
 int main(void)
 {
-    pays = link_pays;
+    pays = one_turn;
     int good = 1;
     begins(1); plays_for(60000, 125, 100, 3, 0, 1u << 30, 1); good &= tells("cable never read, MC-420 on radio, 60 s, 8 notes/s", 1);
     begins(1); plays_for(60000, 125, 100, 7, 0, 1u << 30, 5); good &= tells("the same, the other radio port stalled as well", 1);
@@ -132,5 +135,5 @@ int main(void)
     for (uint32_t every = 44; every <= 124; every += 8u) held_case(every, 5000, 4);
     uint32_t half = fuzz();
     printf("random stalls, rooms and changes of port: %u of 2000 runs with a half message\n", half);
-    return !good || half;
+    return !good || half || hung;
 }

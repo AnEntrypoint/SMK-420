@@ -13,10 +13,10 @@ units=$(ls instrument/sound/target.c instrument/screen/target.c instrument/*/*_t
 chip="-m32 -DBOARD_SMK37=1 -DHALF_FRAMES=32u -DMELODEE_CORE1_FALLBACK=1 -Ifirmware/hal -Ifirmware/src -ffreestanding"
 faults=0
 known=$out/known
-cut -d'|' -f1 "$here/known.txt" > "$known"
+sed 's/|[^|)(]*$//' "$here/known.txt" > "$known"
 judge() {
     local name=$1 file=$2
-    grep -aE '^[^ ]+:[0-9]+:[0-9]+: (fatal error|error|warning)|^[^ ]+:[0-9]+:[0-9]*:? ?(error|warning|portability)' "$file" | grep -aE "$ours|fatal error" | sort -u | grep -vFf "$known" > "$file.ours" || true
+    grep -aE '^[^ ]+:[0-9]+:[0-9]+: (fatal error|error|warning)|^[^ ]+:[0-9]+:[0-9]*:? ?(error|warning|portability)' "$file" | grep -aE "$ours|fatal error" | sort -u | grep -vEf "$known" > "$file.ours" || true
     local n; n=$(wc -l < "$file.ours")
     echo "== $name: $n in our files, $(grep -acE ': (warning|error)' "$file") in all"
     head -${LINES_EACH:-60} "$file.ours"

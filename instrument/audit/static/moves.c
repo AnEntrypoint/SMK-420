@@ -149,8 +149,58 @@ static void lane(void)
 }
 #ifdef M_SAFE
 static void draws(void) { screen_rect_t r; for (uint32_t turns = 0; turns < 2000 && (screen_next(&glass, &view, &r, piece) || screen_busy(&glass)); turns++) {} }
+#ifdef M_NODES
+static int order(void)
+{
+    lines_start(&in.lines);
+    line_t *e = lines_begin(&in.lines, 140, 3, 2270, 0, 1);
+    (void)line_moves(&in.lines, e, LONGEST, 41, 2270);
+    e->taking = 1;
+    for (uint32_t t = 42; t <= 321; t++) (void)line_goes_on(&in.lines, e, t);
+    line_fits(&in.lines, e, 240, 240, 0);
+    printf("take cut to 240 at tick 321, the hand still on it: ");
+    line_told(&in.lines, e);
+    e->live = 1397;
+    (void)line_goes_on(&in.lines, e, 323);
+    printf("two ticks later, the hand at 1397: ");
+    line_told(&in.lines, e);
+    whole();
+    printf("lines alone: %s\n", broken ? broken_what : "in order");
+    uint32_t bad = broken, told = 0, tried = 0;
+    for (uint32_t knob = 0; knob < 8; knob++) for (uint32_t first = 100; first <= 500; first += 200) for (uint32_t ends = 600; ends <= 4000; ends += 50) {
+        memset(chip, 0xFF, sizeof chip); memset(&in, 0, sizeof in); memset(&rig, 0, sizeof rig);
+        snd_rig_start(&rig, tape, sizeof tape, room);
+        instrument_begin(&in, &rig, sent, 0);
+        ms_whole = frames = 0; broken = 0; wrong_line = LINE_COUNT;
+        places_find(&in.places, &FLASH);
+        passes(500);
+        uint32_t since = ms_whole, down = 0, played = 0, up = 0, closed = 0, runs = 0;
+        for (uint32_t n = 0; ms_whole - since < ends + 1500u && !broken; n++) {
+            uint32_t now = ms_whole - since;
+            if (!down) { instrument_pad(&in, 3, 100); down = 1; }
+            if (!up && now >= 40) { instrument_pad(&in, 3, 0); up = 1; }
+            if (!played && now >= 60) { instrument_key(&in, 0, 100); played = 1; }
+            if (played == 1 && now >= 120) { instrument_key(&in, 0, 0); played = 2; }
+            if (!closed && now >= ends) { instrument_pad(&in, 3, 100); closed = 1; }
+            if (closed == 1 && now >= ends + 40u) { instrument_pad(&in, 3, 0); closed = 2; }
+            if (now >= first && n % 14u == 0) instrument_turn(&in, knob, now / 400u & 1u ? -300 : 300);
+            passes(1);
+            whole();
+            runs += moved_lines();
+        }
+        tried += runs != 0;
+        if (broken && told++ < 12) { const line_t *w = &in.lines.line[wrong_line % LINE_COUNT]; printf("empty pad struck, drum L1 at 60 ms, knob %u turned from %u ms on without a pause, pad struck again at %u ms: %s %u ms after the first strike, the loop has %u ticks\n  ", knob + 1u, first, ends, broken_what, ms_whole - since, loop_period(&in.loops.loop[3])); line_told(&in.lines, w); }
+        bad += broken;
+    }
+    printf("%u takes with a move, %u of them out of order\n", tried, told);
+    return bad != 0;
+}
+#else
+static int order(void) { return 0; }
+#endif
 int main(int count, char **words)
 {
+    if (count > 1 && !strcmp(words[1], "order")) return order();
     uint32_t rounds = count > 1 ? (uint32_t)atoi(words[1]) : 40, most_lines = 0, most_moved = 0, steps = 0, loads = 0;
     screen_start(&glass);
     for (uint32_t r = count > 2 ? (uint32_t)atoi(words[2]) : 0u; r < rounds; r++) {

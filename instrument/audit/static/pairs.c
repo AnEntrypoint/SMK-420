@@ -14,6 +14,19 @@ TESTHEAD
 #undef __builtin_memset
 #undef __builtin_memcpy
 #undef __builtin_memmove
+static uint32_t crowds, crowds_seen;
+#ifdef CROWDS
+static __attribute__((no_sanitize("thread"))) void crowd(snd_rig_t *r, uint32_t block)
+{
+    snd_rig_crowd(r);
+    if (block >> 5 & 1u) for (uint32_t t = 0; t < SND_KINDS; t++) r->part[t].crowded = 0;
+    crowds++;
+    crowds_seen += r->part[SND_PAD].crowded || r->part[SND_STAB].crowded || r->part[SND_LEAD].crowded;
+}
+#define CROWD(r, block) crowd(r, block)
+#else
+#define CROWD(r, block) ((void)(r))
+#endif
 enum { ROOM = sizeof(snd_rig_t) + TAPE + sizeof room[0] + 65536 };
 uint8_t *wrote[SND_JOBS], *read_[SND_JOBS];
 volatile int now = -1; unsigned long beyond, heard; const void *beyond_at;
@@ -113,6 +126,7 @@ QUIET int main(void)
     for (uint32_t block = 0; block < 1500; block++) {
         events(&rig[0], block);
         shape(&rig[0], block);
+        CROWD(&rig[0], block);
         uint32_t core[SND_JOBS], claimed = 0, done = 0, side = rig[0].front & 1u;
         for (uint32_t j = 0; j < SND_JOBS; j++) { memset(wrote[j], 0, ROOM); memset(read_[j], 0, ROOM); }
         while (claimed != SND_JOB_ALL) {
@@ -142,6 +156,8 @@ QUIET int main(void)
     for (uint32_t s = 0; s < 2; s++) printf("position %u: %lu pairs that may run side by side, %lu byte clashes\n", s, pairs[s], clash[s]);
     if (!pairs[0] || !pairs[1]) { printf("a buffer position was never checked\n"); return 4; }
     printf("%u times healed\n", rig[0].healed);
+    printf("snd_rig_crowd ran %u times, crowded in %u of them\n", crowds, crowds_seen);
+    if (crowds && (!crowds_seen || crowds_seen == crowds)) { printf("only one of the two ways was run\n"); return 5; }
     if (unshaped()) return 3;
     if (!heard) { printf("nothing was heard\n"); return 2; }
     return clash[0] || clash[1] || beyond;
