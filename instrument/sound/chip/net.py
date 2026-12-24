@@ -4,7 +4,7 @@ import sys
 
 import numpy as np
 
-LONGEST, LOW = 616 - 116 + 100, 160
+LONGEST, LOW = 725 - 116, 100
 rows = []
 for path in sys.argv[1:]:
     for line in pathlib.Path(path).read_text().splitlines():

@@ -364,12 +364,12 @@ static uint32_t snd_rig_chain_costs(const snd_rig_t *r, uint32_t t, int wide)
 static uint32_t snd_rig_part_costs(snd_rig_t *r, uint32_t k, uint32_t *half)
 {
     snd_part_t *p = &r->part[k];
-    const snd_tone_t *tone = &p->now;
+    const snd_tone_t *tone = p->anew || p->blocks <= 1u ? &p->patch.tone : &p->now;
     uint32_t voices = 0, sources = 5u;
     for (uint32_t i = 0; i < p->count; i++) voices += p->voices[i].part_of_loud != 0;
-    *half = 0;
-    if (!voices) return 0;
-    uint32_t stack = p->stacked ? p->stacked : 1u, bent = tone->bite > 0.0f && !p->patch.sync && tone->sine > 0.0f, wide = stack > 1u || snd_rig_front(r)->wide[k];
+    float stacks = p->heard[SND_WIDTH] > p->target[SND_WIDTH] ? p->heard[SND_WIDTH] : p->target[SND_WIDTH];
+    uint32_t stack = p->slim || p->stacked > (uint32_t)(stacks + 0.999f) ? p->stacked : (uint32_t)(stacks + 0.999f), bent = tone->bite > 0.0f && !p->patch.sync && tone->sine > 0.0f, wide = stack > 1u || snd_rig_front(r)->wide[k];
+    if (!voices) { *half = p->halved ? 5u + snd_rig_chain_costs(r, k, (int)wide) / 2u : 5u + snd_rig_chain_costs(r, k, (int)wide); return *half; }
     if (tone->sine > 0.0f) sources += 9u;
     if (tone->pulse > 0.0f) sources += 5u;
     if (tone->saw > 0.0f) sources += 6u;
@@ -385,14 +385,16 @@ static uint32_t snd_rig_part_costs(snd_rig_t *r, uint32_t k, uint32_t *half)
 
 static uint32_t snd_rig_drums_cost(snd_rig_t *r)
 {
-    uint32_t cost = 0;
+    uint32_t cost = 5u, sounding = 0, next = r->drums.making % SND_DRUMS;
     for (uint32_t d = 0; d < SND_DRUMS; d++) {
         const snd_drum_voice_t *v = &r->drums.voice[d];
         if (!v->sounds) continue;
         const snd_drum_t *k = snd_drum_of(&r->drums, d);
+        sounding++;
         cost += 9u + (v->looped ? 0u : k->metal > 0.0f ? 12u : 5u) + (k->tone > 0.0f ? 4u : 0u) + (v->moving || v->turned ? 6u : 0u);
     }
-    return cost ? cost + snd_rig_chain_costs(r, SND_TRACK_DRUMS, 1) : 0u;
+    if (r->drums.kit[next].noise > 0.0f && r->drums.voice[next].hiss.made < r->drums.hiss_length[next] + (uint32_t)SND_HISS_TRIED) cost += r->drums.hurried ? 4u : sounding > 3u ? 16u : 46u;
+    return cost + snd_rig_chain_costs(r, SND_TRACK_DRUMS, 1);
 }
 
 static float snd_rig_voice_level(const snd_rig_t *r, uint32_t k, const snd_voice_t *v) { return snd_abs(v->loud_heard) * r->level_heard[k]; }
@@ -474,7 +476,7 @@ static void snd_rig_crowd(snd_rig_t *r)
     for (uint32_t i = 0; i < SND_KINDS; i++) {
         snd_part_t *p = &r->part[FIRST[i]];
         uint32_t k = FIRST[i];
-        if (work > most && whole[k]) {
+        if (work > most && whole[k] != half[k]) {
             if (!p->halved && !p->forced) work -= whole[k] - half[k];
             p->forced = 1;
             r->forced[k] = SND_CROWD_STAYS;
