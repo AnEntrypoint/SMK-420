@@ -25,11 +25,9 @@
 
 enum { SND_PAD_PIECES = 3, SND_STAB_PIECES = 4 };
 enum {
-    SND_JOB_DRUMS_OPEN, SND_JOB_PARTS_OPEN, SND_JOB_EFFECTS, SND_JOB_PAD_PIECE,
-    SND_JOB_DRUMS_PIECE = SND_JOB_PAD_PIECE + SND_PAD_PIECES,
-    SND_JOB_STAB_PIECE = SND_JOB_DRUMS_PIECE + SND_DRUM_PIECES,
-    SND_JOB_LEAD = SND_JOB_STAB_PIECE + SND_STAB_PIECES, SND_JOB_BASS,
-    SND_JOB_DRUMS_CLOSE, SND_JOB_STAB_CLOSE, SND_JOB_PAD_CLOSE, SND_JOBS
+    SND_JOB_DRUMS_OPEN, SND_JOB_PARTS_OPEN, SND_JOB_DRUMS_CLOSE, SND_JOB_STAB_CLOSE, SND_JOB_PAD_CLOSE, SND_JOB_DRUMS_PIECE,
+    SND_JOB_STAB_PIECE = SND_JOB_DRUMS_PIECE + SND_DRUM_PIECES, SND_JOB_EFFECTS = SND_JOB_STAB_PIECE + SND_STAB_PIECES,
+    SND_JOB_LEAD, SND_JOB_PAD_PIECE, SND_JOB_BASS = SND_JOB_PAD_PIECE + SND_PAD_PIECES, SND_JOBS
 };
 _Static_assert(SND_JOBS < 32, "a job is one bit");
 #define SND_JOB_BIT(job) (1u << (job))
@@ -78,15 +76,15 @@ static void snd_job_run(snd_rig_t *r, uint32_t job, uint32_t core)
 {
     if (job == SND_JOB_DRUMS_OPEN) snd_drums_open(&r->drums, SND_BLOCK);
     else if (job == SND_JOB_PARTS_OPEN) { snd_rig_open(r, SND_STAB); snd_rig_open(r, SND_PAD); }
-    else if (job == SND_JOB_EFFECTS) snd_rig_effects(r, SND_BLOCK);
-    else if (job >= SND_JOB_PAD_PIECE && job < SND_JOB_DRUMS_PIECE) snd_rig_voices(r, SND_PAD, job - SND_JOB_PAD_PIECE, SND_PAD_PIECES, core);
-    else if (job >= SND_JOB_DRUMS_PIECE && job < SND_JOB_STAB_PIECE) snd_drums_piece(&r->drums, job - SND_JOB_DRUMS_PIECE, core, SND_BLOCK);
-    else if (job >= SND_JOB_STAB_PIECE && job < SND_JOB_LEAD) snd_rig_voices(r, SND_STAB, job - SND_JOB_STAB_PIECE, SND_STAB_PIECES, core);
-    else if (job == SND_JOB_LEAD) snd_rig_track_on(r, SND_LEAD, core, SND_BLOCK);
-    else if (job == SND_JOB_BASS) snd_rig_track_on(r, SND_BASS, core, SND_BLOCK);
     else if (job == SND_JOB_DRUMS_CLOSE) snd_rig_drums_close(r, SND_BLOCK);
     else if (job == SND_JOB_STAB_CLOSE) snd_rig_close(r, SND_STAB);
-    else snd_rig_close(r, SND_PAD);
+    else if (job == SND_JOB_PAD_CLOSE) snd_rig_close(r, SND_PAD);
+    else if (job < SND_JOB_STAB_PIECE) snd_drums_piece(&r->drums, job - SND_JOB_DRUMS_PIECE, core, SND_BLOCK);
+    else if (job < SND_JOB_EFFECTS) snd_rig_voices(r, SND_STAB, job - SND_JOB_STAB_PIECE, SND_STAB_PIECES, core);
+    else if (job == SND_JOB_EFFECTS) snd_rig_effects(r, SND_BLOCK);
+    else if (job == SND_JOB_LEAD) snd_rig_track_on(r, SND_LEAD, core, SND_BLOCK);
+    else if (job < SND_JOB_BASS) snd_rig_voices(r, SND_PAD, job - SND_JOB_PAD_PIECE, SND_PAD_PIECES, core);
+    else snd_rig_track_on(r, SND_BASS, core, SND_BLOCK);
 }
 
 static uint32_t snd_job_tracks(uint32_t job)
@@ -95,8 +93,8 @@ static uint32_t snd_job_tracks(uint32_t job)
     if (job == SND_JOB_BASS) return 1u << SND_BASS;
     if (job == SND_JOB_LEAD) return 1u << SND_LEAD;
     if (job == SND_JOB_PARTS_OPEN) return 1u << SND_STAB | 1u << SND_PAD;
-    if (job == SND_JOB_PAD_CLOSE || (job >= SND_JOB_PAD_PIECE && job < SND_JOB_DRUMS_PIECE)) return 1u << SND_PAD;
-    if (job == SND_JOB_STAB_CLOSE || (job >= SND_JOB_STAB_PIECE && job < SND_JOB_LEAD)) return 1u << SND_STAB;
+    if (job == SND_JOB_PAD_CLOSE || job >= SND_JOB_PAD_PIECE) return 1u << SND_PAD;
+    if (job == SND_JOB_STAB_CLOSE || (job >= SND_JOB_STAB_PIECE && job < SND_JOB_EFFECTS)) return 1u << SND_STAB;
     return 1u << SND_TRACK_DRUMS;
 }
 
