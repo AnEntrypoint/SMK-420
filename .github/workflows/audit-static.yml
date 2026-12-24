@@ -49,7 +49,8 @@ jobs:
           timeout 1500 instrument/audit/static/measure/target/release/dear "$RUNNER_TEMP/out/package.fwsc" "$RUNNER_TEMP/out" || code=1
           exit $code
   breaks:
-    if: inputs.what != 'chip'
+    needs: [source, machine]
+    if: ${{ !cancelled() && inputs.what != 'chip' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env: *chip

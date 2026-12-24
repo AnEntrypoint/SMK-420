@@ -12,6 +12,7 @@ jobs:
   checks:
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix: {what: [checks, breaks]}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -27,6 +28,7 @@ jobs:
   upstream:
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix: {how: [bash instrument/audit/parsers/upstream.sh, python3 instrument/audit/parsers/upstream_breaks.py]}
     runs-on: ubuntu-24.04
     timeout-minutes: 60

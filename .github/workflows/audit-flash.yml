@@ -21,6 +21,8 @@ jobs:
       - run: python3 instrument/audit/flash/prove.py
         env: {AUDIT_JOBS: '4'}
   store:
+    needs: prove
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -35,7 +37,7 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: 1
       matrix:
         kind: [now, before, broken, edges, chips, tool]
     env:
