@@ -12,7 +12,7 @@ JUDGES = {
     str(EMULATOR / 'crates/smk37-live/src/hear.rs'): (['rustc', '--edition', '2021', '-O', '-A', 'warnings', '--test', '-o', '{place}/hear', '{place}/tests/hear_limits.rs'], ['prlimit', '--as=4000000000', '{place}/hear', '--test-threads=1']),
     'listen/check.py': (None, ['python3', '{folder}/check_test.py']),
 }
-GIVEN = {'far_test.c': [str(ROOT / 'screen/messages.txt')]}
+GIVEN = {'far_test.c': [str(ROOT / 'screen/messages.txt')], 'walk_test.c': [str(ROOT / 'cases/map.tsv')]}
 LEFT_OUT = {'check.h', 'faces.h', 'test_homes.h'}
 ALONE = ['-fkeep-static-functions', '-fkeep-inline-functions', '-fno-inline', '-fno-partial-inlining', '-fno-ipa-cp', '-fno-ipa-bit-cp', '-fno-ipa-vrp', '-fno-ipa-sra', '-fno-ipa-pure-const', '-fno-ipa-reference', '-fno-ipa-modref', '-fno-ipa-icf', '-fno-ipa-ra']
 EQUAL = pathlib.Path(__file__).with_name('equal.txt')
