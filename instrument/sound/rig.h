@@ -50,7 +50,7 @@ typedef struct {
     snd_shapes_t shapes;
     snd_dials_t own[SND_SHAPED_LOOPS];
     uint8_t dialled;
-    uint16_t seen, beside, forced[SND_KINDS];
+    uint16_t strikes, seen, beside, forced[SND_KINDS];
     uint32_t shed, now;
     snd_colour_t colour[SND_TRACKS];
     snd_bench_t bench[2];
@@ -176,7 +176,13 @@ static void snd_rig_sound(snd_rig_t *r, uint32_t kind, uint32_t style)
     snd_part_sound(p, &snd_sound(kind, style)->patch);
     snd_part_tempo(p, r->beat);
 }
-static void snd_rig_kit(snd_rig_t *r, uint32_t kit) { snd_drums_kit(&r->drums, SND_KIT[kit % SND_KITS]); }
+static void snd_rig_spring(snd_rig_t *r, uint32_t on, uint32_t strikes) { snd_reverb_tank(&r->reverb, on); r->strikes = (uint16_t)strikes; }
+static void snd_rig_kit(snd_rig_t *r, uint32_t kit)
+{
+    kit %= SND_KITS;
+    snd_drums_kit(&r->drums, SND_KIT[kit]);
+    snd_rig_spring(r, SND_KIT_SPRING[kit][0], SND_KIT_SPRING[kit][1]);
+}
 
 static void snd_rig_start(snd_rig_t *r, uint8_t *tape, uint32_t tape_bytes, int16_t *room)
 {
@@ -233,6 +239,7 @@ static void snd_rig_hit_from(snd_rig_t *r, uint32_t drum, uint32_t velocity, uin
 {
     snd_drum_hit_from(&r->drums, drum, velocity, from < SND_LOOPS ? SND_SHAPED_LOOPS + SND_TRACK_DRUMS : (from - SND_LOOPS) % SND_SHAPED_LOOPS);
     if (r->kick_ducks && r->drums.kicks >> drum % SND_DRUMS & 1u) snd_duck_hit(&r->duck);
+    if (r->strikes && r->drums.throws >> drum % SND_DRUMS & 1u) snd_reverb_strike(&r->reverb, (int32_t)((uint32_t)r->strikes * velocity / 127u));
 }
 
 static void snd_rig_hit(snd_rig_t *r, uint32_t drum, uint32_t velocity) { snd_rig_hit_from(r, drum, velocity, SND_LIVE); }

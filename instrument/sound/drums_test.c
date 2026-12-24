@@ -239,6 +239,30 @@ static void jobs_come_from_the_kit(void)
     }
 }
 
+static void plan_is_whole(void)
+{
+    static snd_drums_t other;
+    uint32_t seed = 11, kit = 0;
+    snd_drums_start(&drums, SND_KIT[0], 1);
+    for (uint32_t step = 0; step < 6000; step++) {
+        snd_noise(&seed);
+        uint32_t drum = (seed >> 8) % SND_DRUMS;
+        snd_drum_voice_t *v = &drums.voice[drum];
+        if (seed >> 29 == 0) kit = (seed >> 20) % SND_KITS;
+        else if (seed >> 29 == 1) v->choke = seed >> 20 & 1u ? 1.0f : 0.0f;
+        else if (seed >> 29 == 2) drums.fall = seed >> 20 & 1u ? 0.0f : -12.0f * snd_part_of((int32_t)(seed >> 12 & 16383u));
+        else snd_drum_set(&drums, drum, (seed >> 24) % SND_DRUM_CONTROLS, (int32_t)(seed >> 10 & 16383u));
+        drums.kit = SND_KIT[kit];
+        snd_drum_settle(&drums, drum);
+        snd_drum_plan(v, &SND_KIT[kit][drum], drums.fall);
+        other.voice[drum] = *v;
+        other.voice[drum].planned = 0;
+        snd_drum_plan(&other.voice[drum], &SND_KIT[kit][drum], drums.fall);
+        const snd_drum_plan_t *a = &v->plan, *b = &other.voice[drum].plan;
+        CHECK(a->kit == b->kit && a->choke == v->choke && a->tune == drums.fall && !memcmp(a, b, sizeof *a), "step %u: the plan of drum %u is not the one made whole", step, drum);
+    }
+}
+
 static void noise_anywhere(void)
 {
     static snd_drum_t kit[SND_DRUMS];
@@ -351,6 +375,7 @@ int main(int count, char **given)
     noise_swells();
     bursts_have_their_spacing();
     jobs_come_from_the_kit();
+    plan_is_whole();
     noise_anywhere();
     hat_never_repeats();
     choke_and_rumble();

@@ -4,7 +4,7 @@ import sys
 
 import numpy as np
 
-BLOCK, LOW = 725, 100
+BLOCK, AIM, LOW = 725, 650, 75
 rows = []
 for path in sys.argv[1:]:
     for line in pathlib.Path(path).read_text().splitlines():
@@ -18,7 +18,7 @@ print(f'net {len(rows)} blocks: us at 50, 90, 99, 99.9, 100 percent', np.percent
 print('net count too low by', np.percentile(low, [50, 99, 99.9, 100]).round(), f'us; tracks pushed to half in {(head[:, 3] > 0).mean():.1%} of the blocks, {int(head[last, 2].sum())} tails let go')
 for hands in np.unique(beside):
     its = beside == hands
-    print(f'net with {hands:.0f} us of controls: {its.sum()} blocks, sound on average {time[its].mean():.0f}, longest {time[its].max():.0f}, whole block at most {whole[its].max():.0f} us of {BLOCK}, {int((whole[its] > BLOCK).sum())} late')
+    print(f'net with {hands:.0f} us of controls: {its.sum()} blocks, sound on average {time[its].mean():.0f}, longest {time[its].max():.0f}, whole block at most {whole[its].max():.0f} us of {BLOCK}, {int((whole[its] > AIM).sum())} over the aim of {AIM}, {int((whole[its] > BLOCK).sum())} late')
 for name, order in (('longest', np.argsort(-whole)[:4]), ('count too low', np.argsort(-low)[:4])):
     for i in order:
         print('net', name, head[i].tolist(), rows[i][1], rows[i][2])
