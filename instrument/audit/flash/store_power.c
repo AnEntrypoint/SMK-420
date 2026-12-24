@@ -163,6 +163,7 @@ static void line_of(uint32_t key, uint32_t pad, uint32_t points, uint32_t salt, 
         e->live = (int16_t)value;
         (void)line_goes_on(l, e, begins + p * 15u);
     }
+    if (!line_runs(e)) value_to(&instrument, key, e->live);
     e->touched = 0;
 }
 static void set_of(uint32_t notes, uint32_t moments, uint32_t salt)
@@ -613,6 +614,9 @@ static void sizes(void)
         empty_keyboard();
         large(SETS[s].loops, SETS[s].notes, SETS[s].moments, SETS[s].words, SETS[s].lines, SETS[s].bars, SETS[s].shaky);
         expect(lines_on(&instrument) == SETS[s].lines, "S20", "the set has not the moves meant");
+        uint32_t flat = 0;
+        for (uint32_t n = 0; n < LINE_COUNT; n++) flat += instrument.lines.line[n].state == LINE_ON && !line_runs(&instrument.lines.line[n]);
+        printf("  S20 %u moves of which %u became flat for want of room, %u of %u points used\n", lines_on(&instrument), flat, instrument.lines.used, (uint32_t)LINE_NODES);
         stores(HOLDS_SET, 1);
         uint32_t parts = instrument.places.place[1].parts, took = 0, fits = 0;
         if (instrument.store.state == STORE_DONE) for (uint32_t n = 0; n < parts; n++) took += instrument.places.place[1].length[n];
@@ -988,6 +992,7 @@ static void small_rich(void)
     line_of(own_key(0, OWN_FILTER), 0, 256, 2, 0);
     line_of(own_key(1, OWN_START), 1, 130, 4, 0);
     line_flat(&instrument.lines, lines_begin(&instrument.lines, sound_key(SOUND_LEAD, J_FILTER), 0, 7000, 8000, 100));
+    value_to(&instrument, sound_key(SOUND_LEAD, J_FILTER), 7000);
     for (uint32_t n = 0; n < 3u; n++) (void)phrase_add(&instrument.phrase, n * 480u, 200u, 48u + n, 90u);
     for (uint32_t n = 0; n < LINE_COUNT; n++) instrument.lines.line[n].touched = 0;
 }
@@ -1156,8 +1161,8 @@ int main(void)
     kinds();
     old_layouts();
     unknown_numbers();
-    out_of_range();
     what_plays();
+    out_of_range();
     printf("STORE on the chip model: %u checks, %u wrong\n", checks, bad);
     return bad != 0;
 }

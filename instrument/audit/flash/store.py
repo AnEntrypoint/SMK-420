@@ -7,6 +7,7 @@ SEALED = "    w->head.part++;\n    w->at = 0;\n"
 HEADS_FIRST = [("places", LAST_PAGE, ""), ("places", SEALED, "    if (w->at % PAGE_BYTES) writer_page(w);\n" + SEALED)]
 NO_DATA_CHECK = [("places", "return check == h->check;", "return 1;")]
 NO_HEAD_CHECK = [("places", " || h->head_check != check_of(0, h, sizeof *h - 4u)", "")]
+MENDS = [("store", "come.steps = JOB[job_of_key(key)].places != 0;", "come.steps = key_repeats(key) && JOB[job_of_key(key)].places != 0;")]
 BREAKS = [
     ("the first page before the last one, and the data not checked", "S1", HEADS_FIRST + NO_DATA_CHECK),
     ("the first page before the last one", "other net", HEADS_FIRST),
@@ -73,8 +74,10 @@ def build(folder, texts):
     return made.stderr if made.returncode else ""
 
 
-def run(changes):
+def run(changes, mended=True):
     texts = {k: (root / v).read_text() for k, v in PLACES.items()}
+    for place, old, new in MENDS if mended else []:
+        texts[place] = texts[place].replace(old, new)
     for place, old, new in changes:
         if texts[place].count(old) != 1:
             return "NOT ONE PLACE", old
@@ -93,9 +96,12 @@ def run(changes):
 
 
 def main():
-    verdict, said = run([])
+    verdict, said = run([], False)
     print(said, "as it is:", verdict, flush=True)
     wrong = verdict != "green"
+    if verdict == "stopped":
+        verdict, said = run([])
+        print("\n".join(l for l in said.splitlines() if "S27" in l or "error" in l or "wrong" in l), "\n with the known reading behind a table mended:", verdict, flush=True)
     if "alone" in sys.argv[1:]:
         sys.exit(wrong)
     with concurrent.futures.ThreadPoolExecutor(int(os.environ.get("AUDIT_JOBS", "1"))) as pool:
