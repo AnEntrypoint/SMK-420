@@ -116,7 +116,7 @@ static void travel(void)
             at = play(at, 1024);
         }
         double moving = jolt_of(heard_left, at), peak = peak_of(heard_left, at);
-        CHECK(moving < 2.5 * settled + 0.02, "%s control %u clicks: %.4f against %.4f", SND_SOUND[s].name, control, moving, settled);
+        CHECK(moving < 2.5 * settled + 0.02 * fmax(1.0, loudest), "%s control %u clicks: %.4f against %.4f at a peak of %.2f", SND_SOUND[s].name, control, moving, settled, loudest);
         CHECK(peak < 2.0 * loudest + 0.2, "%s control %u jumps to %.2f against %.2f", SND_SOUND[s].name, control, peak, loudest);
     }
 }

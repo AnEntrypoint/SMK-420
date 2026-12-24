@@ -224,6 +224,17 @@ fn play(c: &mut Chip, style: u32, busy: u32, drums: u32, way: u32, counted: bool
     t
 }
 
+fn told(c: &Chip, names: &HashMap<String, u32>) {
+    let mut at: Vec<(u32, &String)> = names.iter().filter(|(n, a)| **a >= BASE && !n.starts_with('.')).map(|(n, a)| (*a, n)).collect();
+    at.sort();
+    let mut sums: Vec<(u64, &String)> = at.iter().enumerate().map(|(i, (from, name))| {
+        let end = at.get(i + 1).map_or(BASE + SIZE as u32, |x| x.0);
+        (c.spent[((from - BASE) / 2) as usize..((end - BASE) / 2) as usize].iter().sum(), *name)
+    }).collect();
+    sums.sort_by(|a, b| b.0.cmp(&a.0));
+    for (ticks, name) in sums.iter().take(24) { println!("moving costs {:.1} us a block in {name}", *ticks as f64 / TICKS_A_MICROSECOND / 360.0); }
+}
+
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let image = std::fs::read(&a[1]).unwrap();
@@ -288,10 +299,13 @@ fn main() {
         for at in 0..360 {
             if at % 60 == 0 { c.call("bench_loops_play", &[12]); }
             c.call("bench_move", &[at, which]);
+            c.counting = which == 5;
             for part in 0..5 { took[part as usize] += c.call("bench_track", &[part]) / 360.0; }
+            c.counting = false;
             c.call("bench_effects", &[]);
             c.call("bench_mix", &[]);
         }
+        if which == 5 { told(&c, &names); }
         println!("moving on 16 loops, {name}: bass {:.1} lead {:.1} stab {:.1} pad {:.1} drums {:.1} us", took[0], took[1], took[2], took[3], took[4]);
     }
     for (name, on) in [("room", 0u32), ("spring", 1)] {

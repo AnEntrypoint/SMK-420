@@ -13,7 +13,7 @@ enum snd_drum_name {
 };
 enum snd_drum_control { SND_DRUM_TUNE, SND_DRUM_DECAY, SND_DRUM_RING, SND_DRUM_SHAPE, SND_DRUM_COLOUR, SND_DRUM_DRIVE, SND_DRUM_LEVEL,
                         SND_DRUM_REVERB, SND_DRUM_DELAY, SND_DRUM_CONTROLS };
-enum { SND_KITS = 6 + SND_PASSED_KITS, SND_DRUM_RAMPS = 10, SND_HISS_WORDS = 34816, SND_HISS_TRIED = 1024, SND_DRUMS_LIVE = 2, SND_DRUM_GROUPS = 6, SND_DRUM_SENDS = 3 };
+enum { SND_KITS = 6 + SND_PASSED_KITS, SND_DRUM_RAMPS = 10, SND_HISS_WORDS = 34816, SND_HISS_TRIED = 1024, SND_DRUMS_LIVE = 2, SND_DRUM_GROUPS = 4, SND_DRUM_LINES = 5 };
 enum snd_drum_role { SND_ROLE_KICK = 1, SND_ROLE_CLOSES = 2, SND_ROLE_CLOSED = 4, SND_ROLE_THROWN = 8, SND_ROLE_PLAIN = 128 };
 enum snd_drum_stuff { SND_STUFF_LOW, SND_STUFF_SKIN, SND_STUFF_WOOD, SND_STUFF_METAL, SND_STUFF_NOISE };
 static const uint8_t SND_ROLE_OF[SND_DRUMS] = {[SND_KICK] = SND_ROLE_KICK, [SND_KICK_SHORT] = SND_ROLE_KICK, [SND_CLOSED_HAT] = SND_ROLE_CLOSES, [SND_OPEN_HAT] = SND_ROLE_CLOSED, [SND_RIM] = SND_ROLE_THROWN, [SND_SNARE] = SND_ROLE_THROWN, [SND_CLAP] = SND_ROLE_THROWN};
@@ -65,12 +65,12 @@ typedef struct {
     snd_drum_voice_t voice[SND_DRUMS];
     snd_rumble_t rumble;
     float fall, rest[4];
-    uint32_t seed, making, live, crowded, waits, now;
+    uint32_t seed, making, live, crowded, now, turn;
     uint16_t thrown[2], thrown_was[2], kicks, closes, closed, throws, hiss_at[SND_DRUMS], hiss_length[SND_DRUMS];
     uint8_t shots, hurried;
-    float group[2][SND_DRUM_GROUPS][SND_BLOCK], sent[SND_DRUM_SENDS][SND_BLOCK];
+    float group[2][SND_DRUM_GROUPS][SND_BLOCK], line[2][SND_DRUM_LINES][SND_BLOCK];
     snd_drum_group_t of[SND_DRUM_GROUPS];
-    uint32_t used[2], groups, sounding, alone;
+    uint32_t used[2], groups, sounding;
     int8_t loops[SND_HISS_WORDS];
 } snd_drums_t;
 
@@ -652,18 +652,32 @@ static void snd_drum_make(snd_drums_t *d, uint32_t drum, uint32_t n)
     h->seed = seed;
 }
 
+static int snd_drum_lacks(const snd_drums_t *d, uint32_t drum)
+{
+    const snd_drum_voice_t *v = &d->voice[drum];
+    const snd_drum_t *k = &d->kit[drum];
+    return snd_drum_of(d, drum) == k && k->noise > 0.0f && d->hiss_length[drum] && v->planned == SND_PLANNED && v->plan.kit == k && v->hiss.made < d->hiss_length[drum] + (uint32_t)SND_HISS_TRIED;
+}
+
+static uint32_t snd_drums_next(const snd_drums_t *d)
+{
+    for (uint32_t i = 0; i < SND_DRUMS; i++) if (d->voice[i].sounds && snd_drum_lacks(d, i)) return i;
+    return d->making % SND_DRUMS;
+}
+
+static uint32_t snd_drums_made_at_once(const snd_drums_t *d, uint32_t sounding) { return d->hurried ? 16u : sounding > 3u ? 32u : 96u; }
+
 static void snd_drums_ahead(snd_drums_t *d, uint32_t sounding)
 {
-    uint32_t drum = d->making % SND_DRUMS;
+    uint32_t drum = snd_drums_next(d);
     snd_drum_voice_t *v = &d->voice[drum];
     const snd_drum_t *k = snd_drum_of(d, drum);
     if (!v->sounds) {
         snd_drum_settle(d, drum);
         if (v->planned != SND_PLANNED || v->plan.kit != k || v->plan.tune != d->fall || v->plan.choke != 1.0f) { v->choke = 1.0f; snd_drum_plan(v, k, d->fall); return; }
     }
-    if (k == &d->kit[drum] && k->noise > 0.0f && d->hiss_length[drum] && v->planned == SND_PLANNED && v->plan.kit == k && v->hiss.made < d->hiss_length[drum] + (uint32_t)SND_HISS_TRIED) {
-        if (sounding < 7u || !(d->waits++ & 3u)) snd_drum_make(d, drum, d->hurried ? 8u : sounding > 3u ? 32u : 96u);
-    } else d->making = (drum + 1u) % SND_DRUMS;
+    if (snd_drum_lacks(d, drum)) snd_drum_make(d, drum, snd_drums_made_at_once(d, sounding));
+    else d->making = (drum + 1u) % SND_DRUMS;
 }
 
 static inline __attribute__((always_inline)) void snd_drum_drive(snd_drum_voice_t *v, float *out, uint32_t n, int moving, int folding)
@@ -716,12 +730,13 @@ static void snd_drum_ready(snd_drums_t *d, uint32_t drum, uint32_t n)
 {
     snd_drum_voice_t *v = &d->voice[drum];
     const snd_drum_t *k = snd_drum_of(d, drum);
-    if (v->turned) {
+    if (v->turned && !(d->crowded && (drum ^ d->turn) & 1u)) {
+        float share = 0.0045f * (float)(d->crowded ? n + n : n);
         v->turned = 0;
         for (uint32_t c = 0; c < SND_DRUM_CONTROLS; c++) {
             float was = v->heard[c], goal = snd_drum_goal(d, drum, c);
             if (was == goal) continue;
-            v->heard[c] = snd_near(was, goal, 0.0045f * (float)n);
+            v->heard[c] = snd_near(was, goal, share);
             v->turned = 1;
             if (c < SND_DRUM_LEVEL) v->planned &= (uint8_t)~(1u << c);
         }
@@ -877,12 +892,14 @@ static void snd_drums_send(const float *from, float *left, float *to_reverb, flo
     }
 }
 
-enum { SND_DRUM_PIECES = 3, SND_DRUM_ALONE = 255 };
+enum { SND_DRUM_PIECES = 3, SND_DRUM_SILENT = 255 };
+enum { SND_LINE_MID, SND_LINE_SIDE, SND_LINE_KICK, SND_LINE_ROOM, SND_LINE_TAPE };
 
 static void snd_drums_open(snd_drums_t *d, uint32_t n)
 {
     uint32_t joined = 0;
-    d->groups = d->sounding = d->alone = d->used[0] = d->used[1] = 0;
+    d->turn++;
+    d->groups = d->sounding = d->used[0] = d->used[1] = 0;
     d->live = d->crowded = 0;
     for (uint32_t drum = 0; drum < SND_DRUMS; drum++) d->crowded += d->voice[drum].sounds;
     d->crowded = d->crowded > 6u;
@@ -893,7 +910,7 @@ static void snd_drums_open(snd_drums_t *d, uint32_t n)
     }
     for (uint32_t drum = 0; drum < SND_DRUMS; drum++) {
         snd_drum_voice_t *v = &d->voice[drum];
-        v->place = SND_DRUM_ALONE;
+        v->place = SND_DRUM_SILENT;
         if (!v->sounds) continue;
         d->sounding++;
         float wet = v->wet_was = v->heard[SND_DRUM_REVERB], echo = v->echo_was = v->heard[SND_DRUM_DELAY], apart = snd_drum_of(d, drum)->side;
@@ -901,10 +918,42 @@ static void snd_drums_open(snd_drums_t *d, uint32_t n)
         int kicks = rumbles && d->kicks >> drum & 1u, rests = v->heard[SND_DRUM_REVERB] == wet && v->heard[SND_DRUM_DELAY] == echo;
         uint32_t g = 0;
         while (g < d->groups && !(wet == d->of[g].wet && echo == d->of[g].echo && apart == d->of[g].apart && kicks == d->of[g].kicks)) g++;
-        if (!rests || g == SND_DRUM_GROUPS) { d->alone |= 1u << drum; continue; }
-        if (g == d->groups) d->of[d->groups++] = (snd_drum_group_t){wet, echo, apart, kicks};
+        if (!rests) g = SND_DRUM_GROUPS;
+        if (g == d->groups && g < SND_DRUM_GROUPS) d->of[d->groups++] = (snd_drum_group_t){wet, echo, apart, kicks};
         v->group = (uint8_t)g;
         v->place = (uint8_t)(joined++ % SND_DRUM_PIECES);
+    }
+}
+
+static uint32_t snd_drums_first_use(snd_drums_t *d, uint32_t core, uint32_t bit)
+{
+    if (d->used[core] >> bit & 1u) return 0;
+    d->used[core] |= 1u << bit;
+    return 1;
+}
+
+static void snd_drum_alone(snd_drums_t *d, uint32_t drum, uint32_t core, uint32_t n)
+{
+    snd_drum_voice_t *v = &d->voice[drum];
+    float (*line)[SND_BLOCK] = d->line[core], *mid = line[SND_LINE_MID], *side = line[SND_LINE_SIDE], *kick = line[SND_LINE_KICK], *room = line[SND_LINE_ROOM], *tape = line[SND_LINE_TAPE];
+    if (snd_drums_first_use(d, core, SND_DRUM_GROUPS)) {
+        SND_TWO
+        for (uint32_t i = 0; i < n; i++) mid[i] = side[i] = kick[i] = room[i] = tape[i] = 0.0f;
+    }
+    float one[SND_BLOCK], over = 1.0f / (float)n, wet = v->wet_was, echo = v->echo_was, apart = snd_drum_of(d, drum)->side;
+    float wet_up = (v->heard[SND_DRUM_REVERB] - wet) * over, echo_up = (v->heard[SND_DRUM_DELAY] - echo) * over;
+    for (uint32_t i = 0; i < n; i++) one[i] = 0.0f;
+    snd_drum_block(d, drum, one, n);
+    if (d->kicks >> drum & 1u) for (uint32_t i = 0; i < n; i++) kick[i] += one[i];
+    SND_TWO
+    for (uint32_t i = 0; i < n; i++) {
+        float x = one[i];
+        mid[i] += x;
+        side[i] += x * apart;
+        room[i] += x * wet;
+        tape[i] += x * echo;
+        wet += wet_up;
+        echo += echo_up;
     }
 }
 
@@ -913,9 +962,9 @@ static void snd_drums_piece(snd_drums_t *d, uint32_t piece, uint32_t core, uint3
     for (uint32_t drum = 0; drum < SND_DRUMS; drum++) {
         if (d->voice[drum].place != piece) continue;
         uint32_t g = d->voice[drum].group;
+        if (g >= SND_DRUM_GROUPS) { snd_drum_alone(d, drum, core, n); continue; }
         float *to = d->group[core][g];
-        if (!(d->used[core] >> g & 1u)) {
-            d->used[core] |= 1u << g;
+        if (snd_drums_first_use(d, core, g)) {
             SND_FOUR
             for (uint32_t i = 0; i < n; i++) to[i] = 0.0f;
         }
@@ -925,31 +974,20 @@ static void snd_drums_piece(snd_drums_t *d, uint32_t piece, uint32_t core, uint3
 
 static void snd_drums_close(snd_drums_t *d, float *left, float *right, float *kick, float *to_reverb, float *to_delay, uint32_t n)
 {
-    float side[SND_BLOCK], over = 1.0f / (float)n;
+    float side[SND_BLOCK];
     const snd_drum_group_t *group = d->of;
     SND_TWO
     for (uint32_t i = 0; i < n; i++) left[i] = side[i] = kick[i] = to_reverb[i] = to_delay[i] = 0.0f;
-    for (uint32_t drum = 0; d->alone >> drum; drum++) {
-        if (!(d->alone >> drum & 1u)) continue;
-        snd_drum_voice_t *v = &d->voice[drum];
-        float one[SND_BLOCK], wet = v->wet_was, echo = v->echo_was, apart = snd_drum_of(d, drum)->side;
-        float wet_up = (v->heard[SND_DRUM_REVERB] - wet) * over, echo_up = (v->heard[SND_DRUM_DELAY] - echo) * over;
-        int kicks = d->kicks >> drum & 1u;
-        for (uint32_t i = 0; i < n; i++) one[i] = 0.0f;
-        snd_drum_block(d, drum, one, n);
-        for (uint32_t i = 0; i < n; i++) {
-            float x = one[i];
-            left[i] += x;
-            side[i] += x * apart;
-            if (kicks) kick[i] += x;
-            to_reverb[i] += x * wet;
-            to_delay[i] += x * echo;
-            wet += wet_up;
-            echo += echo_up;
+    for (uint32_t core = 0; core < 2; core++) {
+        if (!(d->used[core] >> SND_DRUM_GROUPS & 1u)) continue;
+        float *const into[SND_DRUM_LINES] = {left, side, kick, to_reverb, to_delay};
+        for (uint32_t l = 0; l < SND_DRUM_LINES; l++) {
+            const float *from = d->line[core][l];
+            float *to = into[l];
+            SND_FOUR
+            for (uint32_t i = 0; i < n; i++) to[i] += from[i];
         }
     }
-    uint32_t sends = 0;
-    snd_drum_group_t send[SND_DRUM_SENDS];
     for (uint32_t g = 0; g < d->groups; g++) {
         float *from = d->group[d->used[0] >> g & 1u ? 0 : 1][g];
         if (d->used[0] & d->used[1] & 1u << g) {
@@ -966,20 +1004,8 @@ static void snd_drums_close(snd_drums_t *d, float *left, float *right, float *ki
             SND_FOUR
             for (uint32_t i = 0; i < n; i++) side[i] += from[i] * apart;
         }
-        uint32_t s = 0;
-        while (s < sends && !(send[s].wet == group[g].wet && send[s].echo == group[g].echo)) s++;
-        if (s < sends) {
-            float *to = d->sent[s];
-            SND_FOUR
-            for (uint32_t i = 0; i < n; i++) to[i] += from[i];
-        } else if (s < SND_DRUM_SENDS) {
-            float *to = d->sent[s];
-            send[sends++] = group[g];
-            SND_FOUR
-            for (uint32_t i = 0; i < n; i++) to[i] = from[i];
-        } else snd_drums_send(from, left, to_reverb, to_delay, group[g].wet, group[g].echo, n);
+        snd_drums_send(from, left, to_reverb, to_delay, group[g].wet, group[g].echo, n);
     }
-    for (uint32_t s = 0; s < sends; s++) snd_drums_send(d->sent[s], left, to_reverb, to_delay, send[s].wet, send[s].echo, n);
     if (d->rest[0] != 0.0f || d->rest[2] != 0.0f || d->rest[3] != 0.0f) {
         float mid = d->rest[0], wide = d->rest[1], wet = d->rest[2], echo = d->rest[3];
         for (uint32_t i = 0; i < n; i++) {

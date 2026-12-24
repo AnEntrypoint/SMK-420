@@ -347,9 +347,15 @@ static void a_drum_rings_out(void)
         if (!(round % 6u)) { snd_drums_start(&drums, SND_KIT[0], round + 1); run(0, 80000); }
         for (uint32_t i = 0; i < SND_DRUMS; i++) snd_drum_hit(&drums, i, 120);
         run(0, 800);
+        static snd_drums_t same;
+        same = drums;
         snd_drums_kit(&drums, SND_KIT[(round * 5u + 1u) % SND_KITS]);
         run(800, 16000);
-        CHECK(peak_of(heard_left, 16800) < 4.0, "all drums through a change of kit reach %g", peak_of(heard_left, 16800));
+        double changed = peak_of(heard_left, 16800);
+        drums = same;
+        run(800, 16000);
+        CHECK(changed < 1.1 * peak_of(heard_left, 16800) + 0.2, "all drums through a change of kit reach %g, %g without one", changed, peak_of(heard_left, 16800));
+        snd_drums_kit(&drums, SND_KIT[(round * 5u + 1u) % SND_KITS]);
     }
 }
 
