@@ -335,13 +335,16 @@ static void instrument_moves(instrument_t *i, uint32_t to, uint32_t ticks)
     briefs_run(i, ticks);
     loops_t *l = &i->loops;
     uint32_t paced = 0, known = 0, place[LOOP_COUNT];
+    int resumes = i->moves_stood && !l->stopped;
+    i->moves_stood = l->stopped;
     i->moves_turn++;
     if (l->take != NO_PAD && l->loop[l->take].state == LOOP_RECORDING) i->took = (uint8_t)(l->take + 1u);
     if (l->fresh) loops_settle(i, l->step, 0, 0);
     for (uint32_t n = 0; n < LINE_COUNT; n++) {
         line_t *e = &i->lines.line[n];
         if (e->state != LINE_ON) continue;
-        int turn = ((n + i->moves_turn) & 3u) == 0u, speeds = of_loop(e->key) && (e->key - KEY_LOOPS) % OWN_ROOM == OWN_SPEED;
+        uint32_t own = of_loop(e->key) ? (e->key - KEY_LOOPS) % OWN_ROOM : (uint32_t)OWN_COUNT;
+        int turn = ((n + i->moves_turn) & 3u) == 0u || (resumes && (own == OWN_PITCH || own == OWN_START || (own >= OWN_SPEED && own < OWN_COUNT))), speeds = own == OWN_SPEED;
         if (!turn && !speeds && !e->slide) continue;
         const loop_t *p = &l->loop[e->pad];
         if (e->touched) e->touched = i->ms - e->touched_ms >= TOUCH_MS ? HAND_OFF : i->ms - e->touched_ms >= HAND_MS ? HAND_RESTS : HAND_WRITES;

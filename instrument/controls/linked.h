@@ -68,7 +68,7 @@ static void mc_pedals(instrument_t *i, int down)
     link_put(&i->link, i->link.port, link_voice(0xB0u, MC_KEYS_CHANNEL, 64, down ? 127 : 0));
 }
 
-static void mc_goes_to(instrument_t *i, uint32_t side)
+SND_RARE static void mc_goes_to(instrument_t *i, uint32_t side)
 {
     if (side == i->controls.side) return;
     if (!side && mc_there(i)) { mc_bends(i, VALUE_MIDDLE); mc_wheels(i, 0); }
@@ -81,7 +81,7 @@ static void mc_goes_to(instrument_t *i, uint32_t side)
     mc_shows(i);
 }
 
-static void mc_begins(instrument_t *i, uint32_t port)
+SND_RARE static void mc_begins(instrument_t *i, uint32_t port)
 {
     i->link.port = (uint8_t)port;
     i->out.far_port = port ? PORT_RADIO : PORT_USB;
@@ -101,7 +101,7 @@ static void mc_begins(instrument_t *i, uint32_t port)
     i->revision++;
 }
 
-static void mc_ends(instrument_t *i)
+SND_RARE static void mc_ends(instrument_t *i)
 {
     i->far_open = 0;
     for (uint32_t n = 0; n < LOOP_COUNT; n++) if (i->far.state[n] == FAR_RECORDS) i->far_open |= (uint16_t)(1u << n);

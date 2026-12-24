@@ -154,6 +154,28 @@ static void a_moved_speed_holds_all_along(void)
     EXPECT("a loop whose speed moves is read by its pace in every block", !left);
 }
 
+static void moved_notes_begin_right_at_play(void)
+{
+    fresh();
+    loop_of(0, 20, 4);
+    in.picked = 0;
+    goes_to(0, 0);
+    press(SEQ);
+    draw(K7, SEQ);
+    let(SEQ);
+    wait(700);
+    const line_t *e = lines_find(&in.lines, own_key(0, OWN_PITCH));
+    EXPECT("a moved pitch", e && line_runs(e));
+    for (uint32_t n = 0; e && n < 12u; n++) {
+        goes_to(0, 700u + n * 130u);
+        instrument_button(&in, PLAY, 1); instrument_button(&in, PLAY, 0);
+        for (uint32_t k = 0; k < 20u + n; k++) turn();
+        instrument_button(&in, PLAY, 1); instrument_button(&in, PLAY, 0);
+        turn();
+        EXPECT("the first note after PLAY has the pitch of the beginning", !in.loops.stopped && own(0, OWN_PITCH) == line_value(&in.lines, e, at_of(0)));
+    }
+}
+
 static void whole_loop_flat(void)
 {
     fresh();
@@ -638,6 +660,7 @@ int main(void)
     the_seam_has_no_step();
     only_its_own_dial();
     a_moved_speed_holds_all_along();
+    moved_notes_begin_right_at_play();
     whole_loop_flat();
     automation();
     clear_is_one_press();

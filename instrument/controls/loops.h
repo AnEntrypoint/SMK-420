@@ -411,9 +411,10 @@ static void loop_change(loops_t *l, uint32_t pad, loop_t to)
 
 static loop_t loop_wanted(const loops_t *l, uint32_t pad) { return l->changes >> pad & 1u ? l->coming[pad] : l->loop[pad]; }
 
-static void loops_top(loops_t *l, uint32_t now)
+SND_RARE static void loops_top(loops_t *l, uint32_t now)
 {
     loop_quiet(l, NO_PAD, now);
+    l->headed = 0;
     for (uint32_t i = 0; i < LOOP_COUNT; i++) {
         loop_t *p = &l->loop[i];
         if (!loop_full(p)) continue;

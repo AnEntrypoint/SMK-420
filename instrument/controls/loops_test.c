@@ -258,6 +258,20 @@ static uint32_t lap_heard(uint32_t ticks)
     return sum;
 }
 
+static void a_paced_loop_begins_at_play(void)
+{
+    fresh();
+    take(0, 3840, 4);
+    l.paced = 1;
+    l.pace[0] = 1;
+    run(1500);
+    loops_stop(&l, now);
+    run(100);
+    loops_resume(&l, now);
+    run(8);
+    EXPECT("after PLAY a loop whose speed moves begins at its beginning", l.head[0] == 64u);
+}
+
 static void months(void)
 {
     static const int8_t SPEEDS[] = {0, 2, -2};
@@ -364,6 +378,7 @@ int main(void)
     an_early_hit_over_a_loop_is_heard_once();
     the_last_hit_is_heard_once();
     months();
+    a_paced_loop_begins_at_play();
     clear_while_overdubbing();
     the_first_take_makes_the_tempo();
     later_takes_take_the_nearest_length();

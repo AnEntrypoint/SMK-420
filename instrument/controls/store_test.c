@@ -831,7 +831,12 @@ static void mine_by_pads(void)
     in.now.sound = in.route.sound = SOUND_LEAD;
     in.now.value[SOUND_LEAD][J_SOUND] = (int16_t)snd_sound(SOUND_LEAD, 2)->number;
     set_fresh(&in.now, SOUND_LEAD);
+    int16_t lead_was[J_COUNT];
+    uint32_t apart = 0;
+    for (uint32_t j = 1; j < J_COUNT; j++) if (JOB[j].scope == PER_SOUND && j != J_SOUND && set_base(&in.moment[0], SOUND_BASS, j) != set_base(&in.now, SOUND_LEAD, j)) { in.now.value[SOUND_LEAD][j] = (int16_t)set_base(&in.moment[0], SOUND_BASS, j); apart++; }
+    EXPECT("a lead rests elsewhere than a bass", apart);
     in.now.value[SOUND_LEAD][J_FILTER] = 3000;
+    memcpy(lead_was, in.now.value[SOUND_LEAD], sizeof lead_was);
     stored_what = 2; stored_place = 3;
     EXPECT("a lead stored", stores_set() && in.places.place[3].tells[0] == SOUND_LEAD && in.places.place[3].tells[1] == snd_sound(SOUND_LEAD, 2)->number);
     in.now.value[0][J_KIT] = (int16_t)SND_KIT_NUMBER[1];
@@ -855,12 +860,31 @@ static void mine_by_pads(void)
     EXPECT("the set does nothing here", !in.swapped && loops_sum(&in.loops) == sum);
     tap_pad(2); wait(200);
     EXPECT("the lead goes to the leads and into the hand", in.now.sound == SOUND_LEAD && in.now.value[SOUND_LEAD][J_SOUND] == (int16_t)snd_sound(SOUND_LEAD, 2)->number && in.now.value[SOUND_LEAD][J_FILTER] == 3000);
+    for (uint32_t j = 1; j < J_COUNT; j++) if (JOB[j].scope == PER_SOUND) EXPECT("every value of the lead comes back", in.now.value[SOUND_LEAD][j] == lead_was[j]);
     EXPECT("the bass stays", !memcmp(bass, in.now.value[SOUND_BASS], sizeof bass));
     tap_pad(4); wait(200);
     EXPECT("the kit too, the loops play on", set_kit(&in.now) == 1u && in.now.drum[2][K3] == 4321 && in.now.sound == SOUND_LEAD && loops_sum(&in.loops) == sum);
     let(PATCH);
     tap(BACK);
     EXPECT("one step brings back what was before the hold", in.now.sound == SOUND_BASS && (uint32_t)in.now.value[SOUND_LEAD][J_SOUND] == lead && set_kit(&in.now) == kit && loops_sum(&in.loops) == sum);
+}
+
+static void a_change_that_waits_is_stored(void)
+{
+    memset(chip, 0xFF, sizeof chip);
+    power_on();
+    two_loops();
+    loop_t to = loop_wanted(&in.loops, 0);
+    to.speed = 1;
+    to.own[OWN_SPEED] = (int16_t)speed_value(1);
+    loop_change(&in.loops, 0, to);
+    EXPECT("it waits for the end of the lap", in.loops.loop[0].speed == 0 && in.loops.changes & 1u);
+    stored_what = 0; stored_place = 1;
+    EXPECT("stored while it waits", stores_set());
+    power_on();
+    bring_asks(&in, 1);
+    wait(6000);
+    EXPECT("and is there after loading", loop_full(&in.loops.loop[0]) && loop_wanted(&in.loops, 0).speed == 1);
 }
 
 static void a_hold_ended_by_hand(void)
@@ -1012,6 +1036,7 @@ static void a_place_is_emptied(void)
 int main(void)
 {
     mine_by_pads();
+    a_change_that_waits_is_stored();
     a_sound_that_is_gone();
     a_hold_ended_by_hand();
     hands_while_it_comes();

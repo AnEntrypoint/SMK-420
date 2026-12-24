@@ -200,7 +200,7 @@ static int line_bends(lines_t *l, line_t *e, uint32_t now)
     return 1;
 }
 
-static int line_leaps(lines_t *l, line_t *e, uint32_t now)
+SND_RARE static int line_leaps(lines_t *l, line_t *e, uint32_t now)
 {
     line_starts(l, e);
     uint32_t head = e->head, tail = e->tail, from = e->from;
@@ -238,7 +238,7 @@ static int line_goes_on(lines_t *l, line_t *e, uint32_t ticks)
     return 1;
 }
 
-static void line_fits(lines_t *l, line_t *e, uint32_t length, uint32_t since, int stretches)
+SND_RARE static void line_fits(lines_t *l, line_t *e, uint32_t length, uint32_t since, int stretches)
 {
     e->taking = 0;
     if (!line_runs(e)) return;

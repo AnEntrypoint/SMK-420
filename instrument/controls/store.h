@@ -153,7 +153,11 @@ static void put_loops(writer_t *w, const instrument_t *i)
     const loops_t *l = &i->loops;
     writer_byte(w, l->any_beat);
     for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) {
-        const loop_t kept = loop_unheld(l->loop[pad]), *p = &kept;
+        const loop_t now = loop_unheld(l->loop[pad]);
+        loop_t kept = loop_unheld(loop_wanted(l, pad));
+        const loop_t *p = &kept;
+        kept.origin = now.origin;
+        kept.state = now.state;
         if (!loop_full(p) || p->chain == NO_CHAIN || !p->copied) continue;
         uint32_t period = loop_ticks(p, loop_period(p)), ahead = (p->origin - l->top) % period, at = 0;
         if ((int32_t)(p->origin - l->top) < 0) ahead = (period - (l->top - p->origin) % period) % period;
@@ -420,6 +424,7 @@ static void bring_reads(instrument_t *i, const flash_t *f)
             uint32_t kind = reader_byte(r) % SOUND_DRUMS, lost = 0;
             i->bring.kind = (uint8_t)kind;
             set_make(&i->coming, 0);
+            for (uint32_t j = 1; j < J_COUNT; j++) if (JOB[j].scope == PER_SOUND) i->coming.value[0][j] = i->coming.value[kind][j];
             i->coming.value[0][J_SOUND] = (int16_t)sound_or_first(kind, take_two(r), &lost);
             i->bring.lost |= (uint8_t)lost;
             set_inside(&i->coming, 0);
@@ -532,10 +537,11 @@ static int bring_line(instrument_t *i)
     come.before = (int16_t)value_fit((int16_t)take_two(r));
     come.live = come.out = (int16_t)value_fit((int16_t)take_two(r));
     come.kept = (uint16_t)((kept & ((1u << MOMENTS) - 1u)) | (kept && first & STORED_ASLEEP ? KEPT_ASLEEP : 0u));
+    if (!key_repeats(key)) return 0;
     come.steps = JOB[job_of_key(key)].places != 0;
     uint32_t nodes = take_number(r);
     if (nodes) { span = take_number(r); come.span = (uint16_t)span; come.from = (uint16_t)take_two(r); come.at = (uint16_t)take_two(r); come.full = reader_byte(r) & 1u; }
-    if (r->over || pad > LOOP_COUNT || !key_repeats(key) || (of_loop(key) && (key - KEY_LOOPS) / OWN_ROOM != pad - 1u)) return 0;
+    if (r->over || pad > LOOP_COUNT || (of_loop(key) && (key - KEY_LOOPS) / OWN_ROOM != pad - 1u)) return 0;
     if (nodes > LINE_NODES || (nodes && (span > LONGEST || span < SHORTEST || nodes > come.span || come.at >= come.span || come.from >= come.span))) return 0;
     line_t *slot = lines_slot(&i->lines);
     if (!slot) return 0;

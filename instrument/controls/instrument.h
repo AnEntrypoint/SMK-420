@@ -84,7 +84,7 @@ typedef struct {
     uint8_t tries, hand_was;
     uint32_t touched_ms, drum_ms, dead_ms, far_open_ms, sustained[SOUND_DRUMS][4];
     uint16_t far_pads, far_means, far_touch, far_open, repeats_far;
-    uint8_t families, struck_key, struck_hard, live, takes_note, next_sung, next_note, takes_phrase, outside, arps_far, dead, mc_seen, mc_played, picked_far, mc_choice[CHOICES];
+    uint8_t families, moves_stood, struck_key, struck_hard, live, takes_note, next_sung, next_note, takes_phrase, outside, arps_far, dead, mc_seen, mc_played, picked_far, mc_choice[CHOICES];
 } instrument_t;
 
 static const uint32_t OWN_HOLDS = 1u << SEQ | 1u << BACK | 1u << ARP | 1u << NOTE_REPEAT | 1u << SCALE | 1u << CHORD | 1u << FADER_BANK | 1u << OCTAVE_DOWN | 1u << OCTAVE_UP;
@@ -1171,7 +1171,7 @@ static uint32_t patch_mine(const instrument_t *i)
     for (uint32_t p = 1; p <= PLACE_LAST; p++) mine |= (uint32_t)(i->places.place[p].holds == HOLDS_SOUND || i->places.place[p].holds == HOLDS_KIT) << (p - 1u);
     return mine;
 }
-static uint32_t families_filled(void)
+SND_RARE static uint32_t families_filled(void)
 {
     uint32_t filled = 0;
     for (uint32_t n = 0; n < FAMILIES * SND_KINDS * SND_FAMILY_PLACES; n++) {
