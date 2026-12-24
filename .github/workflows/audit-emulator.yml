@@ -70,7 +70,9 @@ jobs:
           bash instrument/audit/emulator/run.sh "$RUNNER_TEMP/out" ours stored_loops
           STEPS=instrument/audit/emulator/cases/loops.steps FROM=3000 FLASH="$RUNNER_TEMP/out/loops.flash" bash instrument/audit/emulator/run.sh "$RUNNER_TEMP/out" ours scene
       - if: matrix.faults == 'ears'
-        run: cargo run --release --manifest-path instrument/audit/emulator/ears/Cargo.toml -- "$RUNNER_TEMP/out"
+        run: |
+          bash instrument/audit/emulator/ears/places.sh tree "$RUNNER_TEMP/out"
+          cargo run --release --manifest-path instrument/audit/emulator/ears/Cargo.toml -- "$RUNNER_TEMP/out"
       - if: matrix.faults == 'ears'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with: {name: missed-kick, path: '${{ runner.temp }}/out/piece', if-no-files-found: ignore, retention-days: 7}
