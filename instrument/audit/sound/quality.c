@@ -201,15 +201,18 @@ static void healing(void)
                 run(300);
                 double heard = peak(left, at_frame);
                 int bad = !isfinite(heard) || heard < 0.01;
-                each_drum(now);
-                for (uint32_t d = 0; d < SND_DRUMS; d++) if (!(now[d] > 0.25 * usual[d] && now[d] < 4.0 * usual[d])) printf("    byte %u after %s, %g made %s: drum %u at %.4f in the first round of hits, usually %.4f\n", 4u * word - places[p].from, places[p].name, (double)value, i & 1u ? "2e38" : "not a number", d, now[d], usual[d]);
-                run(4000);
-                each_drum(now);
                 if (bad) printf("    byte %u after %s, %g made %s: notes and kick at %.4f\n", 4u * word - places[p].from, places[p].name, (double)value, i & 1u ? "2e38" : "not a number", heard);
-                for (uint32_t d = 0; d < SND_DRUMS; d++) if (!(now[d] > 0.25 * usual[d] && now[d] < 4.0 * usual[d])) {
-                    printf("    byte %u after %s, %g made %s: drum %u at %.4f, usually %.4f\n", 4u * word - places[p].from, places[p].name, (double)value, i & 1u ? "2e38" : "not a number", d, now[d], usual[d]);
-                    bad = 1;
+                int good = 0;
+                for (uint32_t round = 1; round <= 8; round++) {
+                    each_drum(now);
+                    good++;
+                    for (uint32_t d = 0; d < SND_DRUMS; d++) if (!(now[d] > 0.25 * usual[d] && now[d] < 4.0 * usual[d])) {
+                        printf("    byte %u after %s, %g made %s: drum %u at %.4f in round %u of the hits, usually %.4f\n", 4u * word - places[p].from, places[p].name, (double)value, i & 1u ? "2e38" : "not a number", d, now[d], round, usual[d]);
+                        good = 0;
+                    }
+                    run(2000);
                 }
+                bad |= good < 4;
                 fflush(stdout);
                 _exit(bad ? LOST : 0);
             }
@@ -224,7 +227,7 @@ static void healing(void)
         tried += count;
     }
     SAY(tried >= 240, "%u words damaged of %u drawn, left out: %u addresses, %u that hold nothing or no number", tried, tried + addresses + idle, addresses, idle);
-    SAY(!dead, "after one bad number the sound comes back within 3 s: not in %u of %u", dead, tried);
+    SAY(!dead, "after one bad number notes and kick come back within 3 s and every drum within four rounds of hits: not in %u of %u", dead, tried);
     SAY(!fell, "one bad number never leads outside the memory: %u of %u do", fell, tried);
 }
 
