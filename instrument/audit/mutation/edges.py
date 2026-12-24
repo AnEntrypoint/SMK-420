@@ -38,7 +38,7 @@ CASES = {
     'player: a recording with presses counts as running': [(AROUND, 'Around::new(before, heard, &after, true, calm_before)')],
     'player: onsets are not asked of the strikes': [(ASKS, 'word(1) == "repeats"')],
     'player: a strike out of place is not told': [('if strays.is_empty() { Ok(()) }', 'if strays.len() < 1000 { Ok(()) }')],
-    'player: what may be the drum surely is': [('(self.judge_strikes(w, true), self.judge_strikes(w, false))', '(self.judge_strikes(w, false), self.judge_strikes(w, false))')],
+    'player: what may be the drum surely is': [('[true, false].map(|certain| judge.judge_strikes(w, certain))', '[false, false].map(|certain| judge.judge_strikes(w, certain))')],
     'player: a place may lie anywhere': [('a.in_places(&found, &zeros, &places, a.length(), 14.0)', 'a.in_places(&found, &zeros, &places, a.length(), 1400.0)')],
 }
 PROBES = '''
