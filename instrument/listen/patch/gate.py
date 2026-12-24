@@ -59,6 +59,26 @@ def differ(a, b):
     return max(apart(print_of(even(a)), print_of(even(b))), apart(print_of(sides[0]), print_of(sides[1])) if wide else 0, abs((level(sides[0]) - level(a)) - (level(sides[1]) - level(b))) / 3 if wide else 0)
 
 
+def turning(sound):
+    f, _, z = signal.stft(sound.mean(1), RATE, nperseg=2048, noverlap=2048 - 480)
+    edges = 80 * 2 ** (np.arange(21) / 3)
+    power = np.array([(np.abs(z[(f >= a) & (f < b)]) ** 2).sum(0) for a, b in zip(edges, edges[1:])]) + 1e-12
+    lines = np.maximum(10 * np.log10(power), 10 * np.log10(power.sum(0).max()) - 40)
+    lines = signal.detrend(lines, axis=1) * np.hanning(lines.shape[1])
+    return np.abs(np.fft.rfft(lines, 400, axis=1))[:, 2:80] / lines.shape[1] * 4
+
+
+def held_reach(name, sound, dial):
+    track, middle, g = PART[sound['kind']], sound.get('note', sum(sound['range']) // 2), groove(name, sound)
+    for i, place in enumerate((0.1, 0.1, 0.9, 0.9)):
+        g.set(track, READY + i * 8 - 0.5, **{dial: TOP * place})
+        g.notes(track, [(READY + i * 8, 6, middle, 100)])
+    heard = render(g, READY + 32, sound['kind'], tail=1)[READY * RATE // 2:]
+    a, b, c, d = (turning(cut(heard, i * 8 + 1, 5)) for i in range(4))
+    size = lambda x: float(np.sqrt((x ** 2).sum(1)).max())
+    return round(size((c + d - a - b) / 2), 2), round(max(size(a - b), size(c - d)), 2)
+
+
 def eighths(sound):
     f, power = signal.welch(sound.mean(1), RATE, nperseg=16384)
     edges = 40 * 2 ** (np.arange(0, 70) / 8)
@@ -137,6 +157,10 @@ def judged(name, sound):
         jump, cover = (12, 30) if dial == 'filter' else (6, 14)
         if most > jump or max(steps) - min(steps) > cover:
             wrong.append(f'{dial} jumps {most:.1f} dB, covers {max(steps) - min(steps):.1f} dB of level')
+        if reach < 1.5 and dial in ('motion', 'rate_of_motion'):
+            far, chance = held_reach(name, sound, dial)
+            found['held ' + dial] = [far, chance]
+            reach = 1.5 if far > max(1.0, 1.3 * chance) else reach
         if reach < 1.5:
             wrong.append(f'{dial} does nothing')
     return wrong, found
