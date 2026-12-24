@@ -18,7 +18,7 @@ enum {
 };
 enum {
     KNOB_RESTS_MS = 400, JOB_ROOM = 128, OWN_ROOM = 32, KEY_DRUMS = SOUND_COUNT * JOB_ROOM, KEY_LOOPS = KEY_DRUMS + KIT_DRUMS * CONTROL_COUNT, KEY_LIVE = KEY_LOOPS + LOOP_COUNT * OWN_ROOM, KEY_AUTOMATION = KEY_LIVE + SND_SHAPES,
-    NO_KEY = 0xFFFF, CHANGE_COUNT = 64, SLIDE_BLOCKS = 7
+    NO_KEY = 0xFFFF, CHANGE_COUNT = 64, BRIEF_COUNT = 24, SLIDE_BLOCKS = 7
 };
 enum { LOW_C, LOW_CS, LOW_D, LOW_DS, LOW_E, LOW_F, LOW_FS, LOW_G, LOW_GS, LOW_A, LOW_AS, LOW_B, RESET, CHOICES, FIRST_RATE_KEY = 24, RESET_KEY = 36 };
 enum { SAYS_NOTHING, SAYS_FULL, SAYS_ALONE, SAYS_CLEAN, SAYS_DROP, SAYS_STOP, SAYS_PLAY, SAYS_BACK, SAYS_THROWN, SAYS_STORED, SAYS_CALLED, SAYS_EMPTIED, SAYS_KEPT, SAYS_NOT_THERE, SAYS_CLEARED, SAYS_DROPPED, SAYS_LOADED, SAYS_ARP_LATCHED, SAYS_REPEAT_LATCHED, SAYS_SCALE, SAYS_PADS, SAYS_DRUM, SAYS_PHRASE, SAYS_PHRASE_OFF, SAYS_FLAT, SAYS_AUTOMATION, SAYS_SOUND_GONE };
@@ -31,6 +31,7 @@ typedef struct { uint32_t tick; uint8_t part, note, velocity, waits, source; } l
 typedef struct { uint16_t key, step; int16_t before; uint8_t pad; } change_t;
 typedef struct { uint8_t count, sound, goes, note[CHORD_NOTES]; } key_t37;
 typedef struct { uint8_t kind, sound, job, drum; } what_t;
+typedef struct { uint16_t key, left; int16_t was, from; uint8_t hold; } brief_t;
 enum { WHAT_VALUE, WHAT_DRUM, WHAT_LOOP, WHAT_LEVEL, WHAT_PADS, WHAT_LIVE };
 typedef struct { volatile uint8_t state; uint8_t what, place, full, told, wants, frees; uint32_t both_ms, touched_ms, empties_ms, weighed; int32_t turned[2]; } store_t;
 typedef struct { volatile uint8_t state; uint8_t place, holds, pad, any_beat, line, lost; uint16_t pads, notes, tail, nodes; int16_t value; uint32_t bpm, at; loop_t loop[LOOP_COUNT]; reader_t reader; } bring_t;
@@ -71,6 +72,8 @@ typedef struct {
     struct { uint32_t at_ms; uint8_t button; } tapped_once;
     struct { uint32_t at_ms; int16_t edges; int8_t heading; uint8_t knob, job; } clicks;
     change_t change[CHANGE_COUNT];
+    brief_t brief[BRIEF_COUNT];
+    uint8_t briefs;
     int16_t shape[SND_SHAPES];
     uint32_t hand_ms, moves_turn, drum_held_ms;
     uint16_t hand_key, hand_step;
@@ -278,7 +281,8 @@ static void instrument_refresh(instrument_t *i)
 
 static void levels_out(const instrument_t *i, set_t *to) { for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) to->level[pad] = (uint8_t)(i->loops.loop[pad].own[OWN_LEVEL] >> 7); }
 static void levels_in(instrument_t *i) { for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) if (loop_full(&i->loops.loop[pad])) i->loops.loop[pad].own[OWN_LEVEL] = (int16_t)(i->now.level[pad] << 7); }
-static void swap_keep(instrument_t *i) { levels_out(i, &i->now); i->was = i->now; i->swapped = SWAPPED_SET; i->swapped_step = ++i->loops.step; }
+static void briefs_settle(instrument_t *i);
+static void swap_keep(instrument_t *i) { briefs_settle(i); levels_out(i, &i->now); i->was = i->now; i->swapped = SWAPPED_SET; i->swapped_step = ++i->loops.step; }
 
 static uint32_t drum_in_hand(const instrument_t *i) { return i->drum_held < KIT_DRUMS && !i->now.repeats && i->ms - i->drum_held_ms >= HOLD_MS ? i->drum_held : (uint32_t)NOBODY; }
 static uint32_t held_pads(const instrument_t *i) { uint32_t pads = 0; for (uint32_t pad = 0; pad < PAD_COUNT; pad++) pads |= (uint32_t)((i->pads >> pad & 1u) && loop_full(&i->loops.loop[pad])) << pad; return pads; }
@@ -290,6 +294,12 @@ static uint32_t strip_pad(const instrument_t *i, uint32_t hold, uint32_t control
     if (control >= CONTROL_KNOBS) return NOBODY;
     if (hold == FADER_BANK) return held_pads(i) || i->picked_loop >= LOOP_COUNT || !loop_full(&i->loops.loop[i->picked_loop]) ? (uint32_t)NOBODY : i->picked_loop;
     return hold == NO_HOLD && !(knob_turns(i, control) && i->knobs_keep >> control & 1u) ? pad_in_hand(i) : (uint32_t)NOBODY;
+}
+
+static int brief_at(const instrument_t *i, uint32_t hold, uint32_t control)
+{
+    enum { HOLDS = 1 << ARP | 1 << NOTE_REPEAT | 1 << SCALE | 1 << CHORD | 1 << PATCH | 1 << FX | 1 << SEQ | 1 << KNOB_BANK | 1 << GLOBE };
+    return hold < BUTTON_COUNT && !i->controls.side && (uint32_t)HOLDS >> hold & 1u && !MAP[PAGE_OF[hold]][SIDE_SMK][control];
 }
 
 static what_t what_at(const instrument_t *i, uint32_t hold, uint32_t control)
@@ -307,6 +317,7 @@ static what_t what_at(const instrument_t *i, uint32_t hold, uint32_t control)
         return (what_t){WHAT_VALUE, (uint8_t)sound, (uint8_t)job_at(PAGE_FIXED, SIDE_SMK, control), 0};
     }
     uint32_t job = job_at(page, SIDE_SMK, control);
+    if (hold == NOTE_REPEAT && control < CONTROL_KNOBS && brief_at(i, hold, control)) sound = SOUND_DRUMS;
     if (page == PAGE_SEQ && control < CONTROL_KNOBS) return (what_t){WHAT_LOOP, 0, (uint8_t)job, 0};
     return (what_t){WHAT_VALUE, (uint8_t)sound, (uint8_t)job, 0};
 }
@@ -315,6 +326,8 @@ static uint32_t loop_place_of(const loop_t *p, uint32_t job) { return job == J_R
 static int32_t loop_value_of(const loop_t *p, uint32_t job) { uint32_t place = loop_place_of(p, job); return place_value(job, place < JOB[job].places ? place : JOB[job].places - 1u); }
 static int32_t loop_own(const instrument_t *i, uint32_t pad, uint32_t own);
 static uint32_t own_of(uint32_t job);
+static brief_t *brief_of(instrument_t *i, uint32_t key);
+static void brief_settles(instrument_t *i, brief_t *b);
 
 static int32_t own_get(void *self, uint32_t hold, uint32_t control)
 {
@@ -476,6 +489,8 @@ static void own_set(void *self, uint32_t hold, uint32_t control, int32_t value)
     uint32_t key = key_of(i, &w, control);
     i->chosen = NOBODY;
     if (hold == BACK) { own_back(i, &w, control); return; }
+    if (w.kind == WHAT_VALUE && brief_at(i, hold, control)) { brief_sets(i, hold, control, &w, value); return; }
+    brief_settles(i, brief_of(i, key));
     if (w.kind == WHAT_LOOP && key == NO_KEY) { loop_set(i, control, w.job, value); return; }
     if (w.kind == WHAT_LIVE) {
         value_to(i, key, value);
@@ -663,6 +678,7 @@ SND_RARE static void undo(instrument_t *i)
     if (l->take != NO_PAD && !loop_full(&l->loop[l->take])) { uint32_t pad = l->take; loops_throw(l, now); loops_settle(i, l->step, 0, 0); i->picked = (uint8_t)pad; says(i, SAYS_THROWN, pad); return; }
     for (uint32_t n = l->backs; n-- && back;) if (!l->back[n].thrown) { newest = l->back[n].step; break; } else if (!n) back = 0;
     if (i->swapped && (!back || nearer(i->swapped_step, newest)) && (!turned || nearer(i->swapped_step, step))) {
+        briefs_settle(i);
         set_t here = i->now;
         uint32_t what = i->swapped;
         if (what == SWAPPED_LOOPS) i->now.value[0][J_TEMPO] = i->was.value[0][J_TEMPO];
@@ -878,6 +894,7 @@ SND_RARE static void choice(instrument_t *i, uint32_t hold, uint32_t key, int on
         if (key == LOW_AS) { i->takes_note = on != 0; return; }
         if (key == LOW_B) { if (on) phrase_opens(i); else phrase_closes(i); return; }
         if (on && !i->moment[key].used) {
+            briefs_settle(i);
             levels_out(i, &i->now);
             i->moment[key] = i->now;
             i->moment[key].used = 1;
@@ -1121,6 +1138,7 @@ SND_RARE static void own_hold(void *self, uint32_t button, int on)
         }
         return;
     }
+    if (!on) briefs_go(i, button);
     if (button == GLOBE && on) tap_tempo(i);
     if (button == FX) feedback_held(i);
     if (button == FADER_BANK && on) { i->picked_drum = i->picked_loop = NOBODY; i->picked_far = 0; }
@@ -1374,7 +1392,7 @@ static void instrument_run(instrument_t *i, uint32_t now_ms, uint32_t frames)
         i->revision++;
     }
     if (i->drops && (int32_t)(i->drop_at - to) < 0) { i->drops = 0; drop(i); }
-    instrument_moves(i, to);
+    instrument_moves(i, to, to - from);
     instrument_shapes(i, from, to);
     uint32_t waits = i->loops.waits, take = i->loops.take;
     loops_run(&i->loops, from, to);
@@ -1413,6 +1431,7 @@ static void instrument_begin(instrument_t *i, snd_rig_t *rig, out_byte_t send, v
     i->controls.pair = 1u << KNOB_BANK | 1u << FADER_BANK;
     i->drum_held = NOBODY;
     i->hand_key = NO_KEY;
+    for (uint32_t n = 0; n < BRIEF_COUNT; n++) i->brief[n].key = NO_KEY;
     for (uint32_t s = 0; s < STYLES; s++) set_make(&i->moment[s], s);
     i->now = i->moment[0];
     i->tapped_once.button = NOBODY;

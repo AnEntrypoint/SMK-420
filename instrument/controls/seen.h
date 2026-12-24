@@ -41,4 +41,11 @@ static uint32_t strip_works(void) { return OWN_WORKS & 255u; }
 static int32_t strip_value(const instrument_t *i, uint32_t pad, uint32_t knob) { return i->loops.loop[pad % LOOP_COUNT].own[knob & 7u]; }
 static uint32_t volume_effect(const instrument_t *i, uint32_t of, uint32_t shape) { return (uint32_t)(of < LOOP_COUNT ? i->loops.loop[of].own[OWN_SHAPES + shape % SND_SHAPES] : i->shape[shape % SND_SHAPES]) >> 4; }
 static uint32_t automation_now(const instrument_t *i) { return controls_hold(&i->controls) == FADER_BANK && held_pads(i) ? 1u : i->automation ? 2u : 0u; }
-static int returns_now(const instrument_t *i, uint32_t hold, uint32_t control, int32_t *rests) { (void)i; (void)hold; (void)control; *rests = 0; return 0; }
+static int returns_now(const instrument_t *i, uint32_t hold, uint32_t control, int32_t *rests)
+{
+    what_t w = what_at(i, hold, control);
+    uint32_t key = key_of(i, &w, control);
+    *rests = 0;
+    for (uint32_t n = 0; w.kind == WHAT_VALUE && n < BRIEF_COUNT; n++) if (i->brief[n].key == key) { *rests = i->brief[n].was; return 1; }
+    return 0;
+}

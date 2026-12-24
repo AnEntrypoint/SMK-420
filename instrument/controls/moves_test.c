@@ -465,8 +465,92 @@ static void a_held_pad_has_the_knobs(void)
     EXPECT("held without a turn it erases", !loop_full(&in.loops.loop[0]));
 }
 
+static uint32_t briefs_on(void) { uint32_t on = 0; for (uint32_t n = 0; n < BRIEF_COUNT; n++) on += in.brief[n].key != NO_KEY; return on; }
+
+static void moments_come_back(void)
+{
+    static const uint8_t HELD[] = {ARP, NOTE_REPEAT, SCALE, CHORD, PATCH, FX, SEQ, KNOB_BANK, GLOBE};
+    for (uint32_t h = 0; h < sizeof HELD; h++) for (uint32_t c = 0; c < CONTROL_COUNT; c++) {
+        uint32_t hold = HELD[h];
+        if (!brief_at(&in, hold, c)) continue;
+        fresh();
+        loop_of(0, 20, 4);
+        wait(900);
+        instrument_fader(&in, 0, 800); instrument_fader(&in, 1, 800); instrument_fader(&in, 2, 800); instrument_fader(&in, 3, 800);
+        wait(20);
+        uint32_t step = in.loops.step;
+        set_t before = in.now;
+        press(hold);
+        wait(300);
+        EXPECT("holding changes nothing", !memcmp(&before, &in.now, sizeof before));
+        if (c < CONTROL_KNOBS) for (uint32_t n = 0; n < 12; n++) { instrument_turn(&in, c, before.value[slot_of(what_at(&in, hold, c).job, what_at(&in, hold, c).sound)][what_at(&in, hold, c).job] > VALUE_MIDDLE ? -64 : 64); wait(10); }
+        else { instrument_fader(&in, c - CONTROL_KNOBS, 300); wait(20); }
+        int32_t rests;
+        what_t w = what_at(&in, hold, c);
+        EXPECT("it acts", memcmp(&before, &in.now, sizeof before));
+        EXPECT("and shows where it rests", returns_now(&in, hold, c, &rests) && rests == before.value[slot_of(w.job, w.sound)][w.job]);
+        EXPECT("on every sound under GLOBE", hold != GLOBE || c >= CONTROL_KNOBS || (in.now.value[SOUND_LEAD][w.job] != before.value[SOUND_LEAD][w.job] && in.now.value[SOUND_DRUMS][w.job] == before.value[SOUND_DRUMS][w.job]));
+        EXPECT("on the drums under NOTE REPEAT", hold != NOTE_REPEAT || c >= CONTROL_KNOBS || w.sound == SOUND_DRUMS);
+        wait(1000);
+        EXPECT("as long as it is held", memcmp(&before, &in.now, sizeof before));
+        let(hold);
+        wait(60);
+        EXPECT("a place comes back in one step, the rest glides", !JOB[w.job].places == (in.now.value[slot_of(w.job, w.sound)][w.job] != before.value[slot_of(w.job, w.sound)][w.job]));
+        wait(100);
+        before.sound = in.now.sound;
+        EXPECT("back within a sixteenth", !memcmp(&before, &in.now, sizeof before) && !briefs_on() && !in.briefs);
+        EXPECT("no move, no step, no tap", in.loops.step == (uint16_t)step && !lines_on() && !in.now.arps && !in.now.repeats && !in.now.scales && !in.now.chords);
+    }
+}
+
+static void a_move_rests_under_a_moment(void)
+{
+    fresh();
+    loop_of(0, 20, 4);
+    wait(900);
+    goes_to(0, 700);
+    for (uint32_t n = 0; n < 30; n++) { own_set(&in, NO_HOLD, K4, 3000 + (int32_t)n * 200); wait(20); }
+    wait(2500);
+    static int32_t heard[4000];
+    memset(heard, 0xFF, sizeof heard);
+    for (uint32_t n = 0; n < 3000u; n++) { turn(); heard[at_of(0)] = is(SOUND_BASS, J_FILTER); }
+    press(SCALE);
+    instrument_turn(&in, K4, 5000);
+    int32_t held = is(SOUND_BASS, J_FILTER);
+    wait(1500);
+    EXPECT("the move rests", is(SOUND_BASS, J_FILTER) == held);
+    let(SCALE);
+    wait(200);
+    uint32_t wrong = 0;
+    for (uint32_t n = 0; n < 6000u; n++) { turn(); uint32_t at = at_of(0); int32_t least = VALUE_TOP, most = -1; for (uint32_t near = at > 30 ? at - 30 : 0; near < at + 30 && near < 4000u; near++) if (heard[near] >= 0) { least = heard[near] < least ? heard[near] : least; most = heard[near] > most ? heard[near] : most; } wrong += most >= 0 && (is(SOUND_BASS, J_FILTER) < least - 60 || is(SOUND_BASS, J_FILTER) > most + 60); }
+    EXPECT("and goes on in its place", !wrong);
+    press(SCALE);
+    instrument_turn(&in, K1, 5000);
+    tap(PLAY);
+    press(GLOBE); instrument_key(&in, RESET_KEY, 100); turn(); instrument_key(&in, RESET_KEY, 0); let(GLOBE);
+    let(SCALE);
+    wait(200);
+    EXPECT("clearing all in a moment leaves nothing", !briefs_on() && is(SOUND_BASS, J_REVERB) == set_base(&in.now, SOUND_BASS, J_REVERB));
+    press(PATCH);
+    instrument_turn(&in, K4, 3000);
+    wait(400);
+    key(LOW_GS, 60);
+    let(PATCH);
+    wait(200);
+    EXPECT("a stored moment has nothing of it", in.moment[LOW_GS].used && in.moment[LOW_GS].value[SOUND_BASS][J_FILTER] == set_base(&in.now, SOUND_BASS, J_FILTER));
+    press(SCALE);
+    instrument_turn(&in, K4, 3000);
+    let(SCALE);
+    wait(20);
+    own_set(&in, NO_HOLD, K4, 9999);
+    wait(300);
+    EXPECT("a hand in the way back wins", is(SOUND_BASS, J_FILTER) == 9999);
+}
+
 int main(void)
 {
+    moments_come_back();
+    a_move_rests_under_a_moment();
     a_held_pad_has_the_knobs();
     every_move_repeats();
     a_jump_stays_a_jump();

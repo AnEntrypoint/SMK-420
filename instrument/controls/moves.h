@@ -68,8 +68,16 @@ static int32_t value_at(const instrument_t *i, uint32_t key)
     return key == KEY_AUTOMATION ? i->automation : i->shape[key - KEY_LIVE];
 }
 
+static brief_t *brief_of(instrument_t *i, uint32_t key)
+{
+    for (uint32_t n = 0; i->briefs && key != NO_KEY && n < BRIEF_COUNT; n++) if (i->brief[n].key == key) return &i->brief[n];
+    return 0;
+}
+
 static void value_to(instrument_t *i, uint32_t key, int32_t value)
 {
+    brief_t *brief = brief_of(i, key);
+    if (brief) { brief->was = (int16_t)value; return; }
     if (key < KEY_DRUMS) value_put(i, key / JOB_ROOM, key % JOB_ROOM, value);
     else if (key < KEY_LOOPS) {
         uint32_t drum = (key - KEY_DRUMS) / CONTROL_COUNT, control = (key - KEY_DRUMS) % CONTROL_COUNT;
@@ -81,6 +89,57 @@ static void value_to(instrument_t *i, uint32_t key, int32_t value)
     } else {
         if (key == KEY_AUTOMATION) i->automation = (uint8_t)value; else i->shape[key - KEY_LIVE] = (int16_t)value;
         live_shapes(i);
+    }
+}
+
+static void brief_settles(instrument_t *i, brief_t *b)
+{
+    if (!b) return;
+    uint32_t key = b->key;
+    b->key = NO_KEY;
+    i->briefs--;
+    value_to(i, key, b->was);
+}
+
+static void briefs_settle(instrument_t *i) { for (uint32_t n = 0; i->briefs && n < BRIEF_COUNT; n++) if (i->brief[n].key != NO_KEY) brief_settles(i, &i->brief[n]); }
+
+static void brief_puts(instrument_t *i, uint32_t hold, uint32_t sound, uint32_t job, int32_t value)
+{
+    uint32_t key = sound_key(sound, job);
+    brief_t *b = brief_of(i, key);
+    for (uint32_t n = 0; !b && n < BRIEF_COUNT; n++) if (i->brief[n].key == NO_KEY) { b = &i->brief[n]; *b = (brief_t){.key = (uint16_t)key, .was = (int16_t)value_at(i, key)}; i->briefs++; }
+    if (!b) return;
+    b->hold = (uint8_t)hold;
+    b->left = 0;
+    value_put(i, sound, job, value < 0 ? 0 : value > VALUE_TOP ? VALUE_TOP : value);
+}
+
+static void brief_sets(instrument_t *i, uint32_t hold, uint32_t control, const what_t *w, int32_t value)
+{
+    int32_t by = value - i->now.value[slot_of(w->job, w->sound)][w->job];
+    int all = hold == GLOBE && control < CONTROL_KNOBS;
+    for (uint32_t s = all ? 0u : w->sound; s < (all ? (uint32_t)SOUND_DRUMS : w->sound + 1u); s++) brief_puts(i, hold, s, w->job, i->now.value[slot_of(w->job, s)][w->job] + by);
+}
+
+static void briefs_go(instrument_t *i, uint32_t hold)
+{
+    for (uint32_t n = 0; i->briefs && n < BRIEF_COUNT; n++) {
+        brief_t *b = &i->brief[n];
+        if (b->key == NO_KEY || b->hold != hold || b->left) continue;
+        if (JOB[job_of_key(b->key)].places) { brief_settles(i, b); continue; }
+        b->from = (int16_t)value_at(i, b->key);
+        b->left = TICKS_A_STEP;
+    }
+}
+
+static void briefs_run(instrument_t *i, uint32_t ticks)
+{
+    for (uint32_t n = 0; i->briefs && n < BRIEF_COUNT; n++) {
+        brief_t *b = &i->brief[n];
+        if (b->key == NO_KEY || !b->left) continue;
+        if (b->left <= ticks) { brief_settles(i, b); continue; }
+        b->left = (uint16_t)(b->left - ticks);
+        if (((n + i->moves_turn) & 3u) == 0u) value_put(i, b->key / JOB_ROOM, b->key % JOB_ROOM, b->was + (b->from - b->was) * (int32_t)b->left / TICKS_A_STEP);
     }
 }
 
@@ -262,8 +321,9 @@ static void line_reads(instrument_t *i, line_t *e, uint32_t ticks)
     value_to(i, e->key, value);
 }
 
-static void instrument_moves(instrument_t *i, uint32_t to)
+static void instrument_moves(instrument_t *i, uint32_t to, uint32_t ticks)
 {
+    briefs_run(i, ticks);
     loops_t *l = &i->loops;
     uint32_t paced = 0;
     i->moves_turn++;
