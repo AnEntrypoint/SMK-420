@@ -252,6 +252,13 @@ int main(int count, char **words)
         turn(K1, -400); pass(60);
         checks++;
         if (!live.extra.pad_held || live.extra.loop != mine || live.extra.own_works != (uint8_t)strip_works() || live.extra.own[0] != (int16_t)(strip_value(&in, mine, 0) >> 4)) { bad++; printf("a held pad: held %u, loop %u, works %02x, own %d\n", live.extra.pad_held, live.extra.loop, live.extra.own_works, live.extra.own[0]); }
+        for (uint32_t c = 0; c < CONTROL_COUNT; c++) {
+            uint32_t job = job_at(PAGE_STRIP, SIDE_SMK, c), there = c >= CONTROL_KNOBS || (strip_works() >> c & 1u);
+            checks++;
+            if (scr_job(&view, c) != job || strcmp(shown.dial[c].name, there ? scr_name_at(&view, c, VALUE_MIDDLE) : "")) { bad++; printf("a held pad names control %u %s\n", c, shown.dial[c].name); }
+        }
+        checks++;
+        if (strcmp(shown.dial[K1].name, "LEVEL")) { bad++; printf("K1 of a held pad is %s\n", shown.dial[K1].name); }
         picture("a-held-pad-turned");
         instrument_pad(&in, mine, 0); pass(1600);
         checks++;

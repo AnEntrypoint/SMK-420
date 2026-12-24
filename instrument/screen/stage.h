@@ -419,18 +419,18 @@ static void stage_patches(screen_t *s, const screen_view_t *v)
 static void stage_warned(screen_t *s, const screen_view_t *v)
 {
     const scr_warning_t *w = &SCR_WARNING[v->warns % SCR_WARNINGS];
-    stage_put(s, ITEM_SIGN, 0, 1, w->cure == SCR_CURE_COMPUTER ? 56 : 38, 38, SCR_INK)->sign = w->cure == SCR_CURE_COMPUTER ? SIGN_COMPUTER : SIGN_POWER;
-    stage_word(s, 62, 0, 178, 19, w->what, SCR_FACE_LABEL, 0, SCR_RED);
-    stage_word(s, 62, 19, 178, 22, w->step, SCR_FACE_LABEL, 0, SCR_INK);
+    stage_word(s, 0, 0, 240, 18, w->what, SCR_FACE_LABEL, 0, SCR_RED);
+    stage_word(s, 0, 18, 240, 24, w->step, SCR_FACE_TEXT, 0, SCR_INK);
 }
 
 static void stage_warns(screen_t *s, const screen_view_t *v)
 {
     const scr_warning_t *w = &SCR_WARNING[v->warns % SCR_WARNINGS];
-    int32_t wide = w->cure == SCR_CURE_COMPUTER ? 210 : 120;
+    int32_t wide = w->cure == SCR_CURE_COMPUTER ? 200 : 100;
     stage_name(s, 0, 48, w->what, SCR_RED);
-    stage_put(s, ITEM_SIGN, 120 - wide / 2, 60, wide, 120, STAGE_ORANGE)->sign = w->cure == SCR_CURE_COMPUTER ? SIGN_COMPUTER : SIGN_POWER;
-    stage_name(s, 192, 48, w->step, SCR_INK);
+    stage_put(s, ITEM_SIGN, 120 - wide / 2, 54, wide, 100, STAGE_ORANGE)->sign = w->cure == SCR_CURE_COMPUTER ? SIGN_COMPUTER : SIGN_POWER;
+    stage_name(s, 158, 44, w->step, SCR_INK);
+    stage_word(s, 0, 208, 240, 30, "YOU CAN PLAY ON", SCR_FACE_TEXT, 1, SCR_GREEN);
 }
 
 static __attribute__((noinline)) void stage_hold(screen_t *s, const screen_view_t *v)

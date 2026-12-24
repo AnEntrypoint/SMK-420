@@ -206,6 +206,7 @@ static int32_t scr_wide_of(uint32_t style, const char *text)
     return (wide * SCR_STYLE[style].times + 8) >> 4;
 }
 
+static int scr_strip(const screen_view_t *v) { return v->extra && v->extra->pad_held && v->extra->loop < 16u && v->extra->automation != AUTOMATION_HELD && !v->held; }
 static uint32_t scr_job(const screen_view_t *v, uint32_t control)
 {
     static const uint8_t OF_DRUM[CONTROL_COUNT] = {J_REVERB, J_DELAY, J_TIME, J_TONE, J_RESONANCE, J_DRIVE, J_PITCH, J_SHAPE, J_KEYS, J_LOOPS, J_DRUMS, J_LENGTH};
@@ -214,6 +215,7 @@ static uint32_t scr_job(const screen_view_t *v, uint32_t control)
     if (v->extra && control < CONTROL_KNOBS && ((v->extra->automation == AUTOMATION_HELD && v->extra->loop < 16u) || (v->extra->automation == AUTOMATION_LIVE && !v->held && !v->extra->drum_held))) return J_PUMP + control;
     if (((v->held && v->page == PAGE_LOOPS) || (v->extra && v->extra->drum_held && !v->held)) && v->picks) return v->picks == SCR_PICKS_KICK && control == K3 ? SCR_RUMBLE : v->picks >= SCR_PICKS_DRUM ? OF_DRUM[control] : MAP[PAGE_FIXED][v->side][control];
     if (v->held && v->page == PAGE_PATCH && v->side && control == K4) return SCR_FILTER_TYPE;
+    if (scr_strip(v)) return job_at(PAGE_STRIP, SIDE_SMK, control);
     return job_at(v->page, v->side, control);
 }
 
@@ -307,9 +309,9 @@ enum { SCR_CURE_NONE, SCR_CURE_POWER, SCR_CURE_COMPUTER };
 typedef struct { char what[16], step[16]; uint8_t cure; } scr_warning_t;
 static const scr_warning_t SCR_WARNING[SCR_WARNINGS] = {
     [SCR_WARNS_FLASH] = {"NO MEMORY", "OFF THEN ON", SCR_CURE_POWER},
-    [SCR_WARNS_PADS] = {"PADS UNTUNED", "RESTORE ON PC", SCR_CURE_COMPUTER},
+    [SCR_WARNS_PADS] = {"PADS UNEVEN", "RESTORE ON PC", SCR_CURE_COMPUTER},
     [SCR_WARNS_WATCHDOG] = {"NO WATCHDOG", "OFF THEN ON", SCR_CURE_POWER},
-    [SCR_WARNS_START] = {"SETUP SKIPPED", "OFF THEN ON", SCR_CURE_POWER},
+    [SCR_WARNS_START] = {"SET NOT LOADED", "OFF THEN ON", SCR_CURE_POWER},
 };
 static uint8_t scr_warns(int memory, int tuned, int watched, int skipped) { return !memory ? SCR_WARNS_FLASH : !tuned ? SCR_WARNS_PADS : !watched ? SCR_WARNS_WATCHDOG : skipped ? SCR_WARNS_START : SCR_WELL; }
 

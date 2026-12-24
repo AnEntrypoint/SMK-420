@@ -99,7 +99,7 @@ static void screen_shown(const screen_view_t *v, screen_shown_t *shown)
     scr_say(shown->line[4], 32, name.text);
     scr_say(shown->line[5], 32, name.small);
     for (uint32_t i = 0; i < CONTROL_COUNT; i++) {
-        uint32_t job = scr_job(v, i), gone = v->missing >> i & 1u;
+        uint32_t job = scr_job(v, i), gone = v->missing >> i & 1u || (scr_strip(v) && i < CONTROL_KNOBS && !(v->extra->own_works >> i & 1u));
         scr_dial_t *d = &shown->dial[i];
         d->name[0] = 0;
         scr_say(d->name, sizeof d->name, gone ? "" : scr_name_at(v, i, VALUE_MIDDLE));

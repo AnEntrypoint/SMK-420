@@ -478,16 +478,16 @@ static void sign_depth(sign_t *s, int32_t v)
 
 static void sign_sub(sign_t *s, int32_t v)
 {
-    int32_t deep = sign_kept(SIGN_MIDDLE - v, 0, SIGN_MIDDLE) * 2, rough = sign_kept(v - SIGN_MIDDLE, 0, SIGN_MIDDLE) * 2;
-    for (int32_t layer = 0; layer < 2; layer++) for (int32_t i = 0; i < 14; i++) {
-        int32_t size = layer ? deep : SIGN_ONE, a = sign_wave(i * 1024 / 14) * size / SIGN_ONE * 480 / SIGN_ONE, b = sign_wave((i + 1) * 1024 / 14) * size / SIGN_ONE * 480 / SIGN_ONE;
-        if (size) sign_slope(s, layer ? SIGN_HELD : SIGN_SHADE, i * 34, i * 34 + 34, 512 + (a < 0 ? a : 0), 512 + (a < 0 ? 0 : a), 512 + (b < 0 ? b : 0), 512 + (b < 0 ? 0 : b));
+    static const int16_t GRAIN[12][2] = {{0, 20}, {120, 220}, {260, 60}, {370, 300}, {40, 380}, {190, 480}, {330, 520}, {60, 620}, {250, 700}, {390, 640}, {130, 780}, {330, 850}};
+    int32_t deep = sign_kept(SIGN_MIDDLE - v, 0, SIGN_MIDDLE) * 2, rough = sign_kept(v - SIGN_MIDDLE, 0, SIGN_MIDDLE) * 2, at = v * 900 / SIGN_ONE;
+    for (int32_t layer = 0; layer < 2; layer++) for (int32_t i = 0; i < 12; i++) {
+        int32_t size = layer ? deep : SIGN_ONE, a = sign_wave(i * 512 / 12) * size / SIGN_ONE * 640 / SIGN_ONE, b = sign_wave((i + 1) * 512 / 12) * size / SIGN_ONE * 640 / SIGN_ONE;
+        if (i == 11) b = 0;
+        if (size) sign_slope(s, layer ? SIGN_HELD : SIGN_SHADE, i * 38, i * 38 + 38, 300, 300 + a, 300, 300 + b);
     }
-    for (int32_t i = 0; i < 14; i++) {
-        int32_t left = 548 + i * 34, above = 120 + sign_dice(i + 40) * 360 / SIGN_ONE, below = 120 + sign_dice(i + 90) * 360 / SIGN_ONE;
-        sign_box(s, SIGN_SHADE, left, left + 20, 512 - below, 512 + above);
-        if (rough) sign_box(s, SIGN_HELD, left, left + 20, 512 - below * rough / SIGN_ONE, 512 + above * rough / SIGN_ONE);
-    }
+    for (int32_t i = 0; i < 12; i++) sign_box(s, i * SIGN_ONE < rough * 12 ? SIGN_HELD : SIGN_SHADE, 540 + GRAIN[i][0], 604 + GRAIN[i][0], 300 + GRAIN[i][1] * 3 / 4, 364 + GRAIN[i][1] * 3 / 4);
+    sign_box(s, SIGN_SHADE, 0, SIGN_ONE, 80, 120);
+    sign_box(s, SIGN_PLAIN, at, at + 124, 0, 200);
 }
 
 static void sign_bars(sign_t *s, int32_t v)
@@ -571,25 +571,41 @@ static void sign_people(sign_t *s, uint32_t kind)
 
 static void sign_struck(sign_t *s, int32_t v)
 {
-    int32_t by = (v - SIGN_MIDDLE) * 2;
-    sign_box(s, SIGN_PLAIN, 0, 80, 60, 964);
-    for (int32_t layer = 0; layer < 3; layer++) for (int32_t i = 0; i < 12; i++) {
-        int32_t size = layer == 0 ? SIGN_ONE : layer == 1 ? -SIGN_ONE : by, a = i ? (12 - i) * (12 - i) * 452 / 121 * size / SIGN_ONE : 0, b = (11 - i) * (11 - i) * 452 / 121 * size / SIGN_ONE;
-        if (a > 452) a = 452;
-        if (a < -452) a = -452;
-        sign_slope(s, layer < 2 ? SIGN_SHADE : SIGN_HELD, 110 + i * 76, 186 + i * 76, 512 + (a < 0 ? a : 0), 512 + (a < 0 ? 0 : a), 512 + (b < 0 ? b : 0), 512 + (b < 0 ? 0 : b));
+    int32_t by = (v - SIGN_MIDDLE) * 340 / SIGN_MIDDLE, to = 490 + by, tip = by < 0 ? -1 : 1;
+    sign_box(s, SIGN_SHADE, 0, 420, 0, 620);
+    sign_slope(s, SIGN_SHADE, 420, 560, 0, 620, 0, 0);
+    if (by > 8) {
+        sign_slope(s, SIGN_HELD, 420, 560, 620, 620, 0, 620);
+        sign_box(s, SIGN_HELD, 560, to - 70 > 560 ? to - 70 : 560, 0, 620);
+        sign_slope(s, SIGN_HELD, to - 70 > 560 ? to - 70 : 560, to + 70, 0, 620, 0, 0);
     }
-    sign_box(s, SIGN_PLAIN, 80, SIGN_ONE, 494, 530);
+    if (by < -8) {
+        sign_slope(s, SIGN_HELD, to - 70, to + 70, 620, 620, 0, 620);
+        if (to + 70 < 420) sign_box(s, SIGN_HELD, to + 70, 420, 0, 620);
+        sign_slope(s, SIGN_HELD, to + 70 > 420 ? to + 70 : 420, 560, 0, to + 70 > 420 ? 620 - (to + 70 - 420) * 620 / 140 : 620, 0, 0);
+    }
+    if (by > -40 && by < 40) {
+        sign_slope(s, SIGN_PLAIN, 300, 420, 820, 860, 730, 950);
+        sign_box(s, SIGN_PLAIN, 420, 560, 815, 865);
+        sign_slope(s, SIGN_PLAIN, 560, 680, 730, 950, 820, 860);
+        return;
+    }
+    sign_box(s, SIGN_PLAIN, 470, 510, 700, 980);
+    sign_box(s, SIGN_PLAIN, tip > 0 ? 510 : to, tip > 0 ? to : 470, 800, 880);
+    if (tip > 0) sign_slope(s, SIGN_PLAIN, to, to + 150, 700, 980, 830, 850);
+    else sign_slope(s, SIGN_PLAIN, to - 150, to, 830, 850, 700, 980);
 }
 
 static void sign_places(sign_t *s, int32_t v)
 {
     int32_t many = 6, on = sign_chosen(v, &many);
-    for (int32_t i = 0; i < many; i++) {
-        int32_t left = i % 3 * 352, low = 540 - i / 3 * 540;
-        sign_box(s, i == on ? SIGN_HELD : SIGN_SHADE, left, left + 320, low, low + 484);
-        if (i == on) for (int32_t bar = 0; bar < 3; bar++) sign_box(s, SIGN_PLAIN, left + 60 + bar * 76, left + 108 + bar * 76, low + 90, low + 230 + bar * 80);
-    }
+    sign_box(s, SIGN_HELD, 30, 400, 690, 790);
+    sign_box(s, SIGN_HELD, 30, 994, 260, 700);
+    sign_box(s, SIGN_SHADE, 80, 944, 310, 610);
+    sign_box(s, SIGN_PLAIN, 440, 584, 400, 820);
+    sign_slope(s, SIGN_PLAIN, 280, 512, 800, 820, 800, SIGN_ONE);
+    sign_slope(s, SIGN_PLAIN, 512, 744, 800, SIGN_ONE, 800, 820);
+    for (int32_t i = 0; i < many; i++) sign_box(s, i == on ? SIGN_PLAIN : SIGN_SHADE, i * 172 + 12, i * 172 + 152, i == on ? 0 : 60, i == on ? 180 : 120);
 }
 
 static void sign_power(sign_t *s)
