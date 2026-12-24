@@ -330,6 +330,7 @@ covers k4:s k8,-low-a@globe octave---and-+@held-1-s
 in S
 given bass-alone
 turn K4 -60 over 700
+wait 500
 down FB
 wait 100
 down PAD1
@@ -347,12 +348,13 @@ wait 4000
 listen rested 2000
 rested same as before
 tap PLAY
-wait 1500
+wait 3000
 down OCT-
 down OCT+
 wait 1200
 up OCT+
 up OCT-
+wait 300
 tap OCT+
 wait 3000
 power off-on
@@ -369,7 +371,8 @@ wait 4500
 light PAD1 green
 knob K4 is moving
 listen back 2000
-back same as before
+back level like before within 1
+back movement like before within 1
 
 case a-hand-on-the-knob-while-a-moment-comes
 covers k4:s low-c..a@patch

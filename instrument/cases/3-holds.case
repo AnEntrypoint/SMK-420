@@ -381,7 +381,7 @@ during phrase tap U13 900
 phrase onsets 3 every 200
 
 case para-inside-the-sound
-covers para@tap:s k1@para:s k2@para:s k3@para:s k4@para:s k5@para:s k6@para:s k7@para:s k8@para:s f1-f4@para low-octave@para
+covers para@tap:s k1@para:s k2@para:s k3@para:s k4@para:s k5@para:s k6@para:s k7@para:s k8@para:s f1-f4@para low-octave@para:s
 in S
 tap PATCH
 wait 40
@@ -411,7 +411,7 @@ tap PARA
 knob K4 named FILTER
 
 case motion-target
-covers low-octave@para k2@para:s
+covers low-octave@para:s k2@para:s
 in S
 tap PATCH
 wait 40

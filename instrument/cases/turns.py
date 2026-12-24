@@ -63,7 +63,7 @@ def listened(name, play):
 def turned(control, way, far, over=0):
     if control[0] == 'F': return [f'fader {control} {600 if way == "low" else 500}', f'fader {control} {0 if way == "low" else 1023}', 'wait 200']
     if over: return [f'turn {control} {-over // 10 if way == "low" else over // 10} over {over}', 'wait 250']
-    return [f'turn {control} {-12 if way == "low" else 24} over 400', 'wait 200'] if far else [f'turn {control} {-200 if way == "low" else 260} over {RUN if way == "low" else 2080}', 'wait 250']
+    return [f'turn {control} {-12 if way == "low" else 24} over 400', 'wait 200'] if far else [f'turn {control} {-100 if way == "low" else 130} over {RUN if way == "low" else 2080}', 'wait 250']
 
 def called(row, control, at): return re.sub('-+', '-', re.sub('[^a-z0-9]+', '-', f"each-{control.lower()}-{'at-' + row.split('@')[1] if '@' in row else 'bare'}-{'mc' if at.startswith('M') else 's'}")).strip('-')
 

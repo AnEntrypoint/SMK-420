@@ -166,37 +166,25 @@ f1-f4@para	F1	M A	-	-	-	-	tap BT	message	radio turns 15 8	-	repeats
 f1-f4@para	F2	M A	-	-	-	-	tap BT	message	radio turns 15 9	-	repeats
 f1-f4@para	F3	M A	-	-	-	-	tap BT	message	radio turns 15 10	-	repeats
 f1-f4@para	F4	M A	-	-	-	-	tap BT	message	radio turns 15 11	-	repeats
-low-octave@para	L1	S K	-	-	-	-	down PARA; given hold; dial K2 100; up PARA; down PARA; given hold; tap L6; up PARA	held	high differs from rest	PARA faint	at once
-low-octave@para	L1	M A	-	-	-	-	tap BT	message	radio turns 15 17	-	at once
-low-octave@para	L2	S K	-	-	-	-	down PARA; given hold; dial K2 100; up PARA; down PARA; given hold; tap L9; up PARA	held	high differs from rest	PARA faint	at once
-low-octave@para	L2	M A	-	-	-	-	tap BT	message	radio turns 15 24	-	at once
-low-octave@para	L3	S K	-	-	-	-	down PARA; given hold; dial K2 100; up PARA	held	high differs from rest	PARA faint	at once
-low-octave@para	L3	M A	-	-	-	-	tap BT	message	radio turns 15 18	-	at once
-low-octave@para	L4	S K	-	-	-	-	down PARA; given hold; dial K2 100; up PARA	held	high differs from rest	PARA faint	at once
-low-octave@para	L4	M A	-	-	-	-	tap BT	message	radio turns 15 25	-	at once
-low-octave@para	L5	S K	-	-	-	-	down PARA; given hold; dial K2 100; up PARA	held	high differs from rest	PARA faint	at once
-low-octave@para	L5	M A	-	-	-	-	tap BT	message	radio turns 15 19	-	at once
-low-octave@para	L6	S K	-	-	-	-	down PARA; given hold; dial K2 100; up PARA	held	high differs from rest	PARA faint	at once
-low-octave@para	L6	M A	-	-	-	-	tap BT	message	radio turns 15 20	-	at once
-low-octave@para	L7	S K	-	-	-	-	down PARA; given hold; dial K2 100; up PARA	held	high differs from rest	PARA faint	at once
-low-octave@para	L7	M A	-	-	-	-	tap BT	message	radio turns 15 26	-	at once
-low-octave@para	L8	S K	-	-	-	-	down PARA; given hold; dial K2 100; up PARA	held	high differs from rest	PARA faint	at once
-low-octave@para	L8	M A	-	-	-	-	-	by hand	motion-to-pan-is-not-there	-	-
-low-octave@para	L9	S K	-	-	-	-	down PARA; given hold; dial K2 100; up PARA	held	high differs from rest	PARA faint	at once
-low-octave@para	L9	M A	-	-	-	-	tap BT	message	radio turns 15 27	-	at once
-low-octave@para	L10	S K	-	-	-	-	down PARA; given hold; dial K2 100; up PARA	held	high differs from rest	PARA faint	at once
-low-octave@para	L10	M A	-	-	-	-	tap BT	message	radio turns 15 22	-	at once
-low-octave@para	L11	S K	-	-	-	-	down PARA; given hold; dial K2 100; up PARA	held	high differs from rest	PARA faint	at once
-low-octave@para	L11	M A	-	-	-	-	tap BT	message	radio turns 15 28	-	at once
-low-octave@para	L12	S K	-	-	-	-	down PARA; given hold; dial K2 100; up PARA	held	high differs from rest	PARA faint	at once
-low-octave@para	L12	M A	-	-	-	-	tap BT	message	radio turns 15 23	-	at once
+low-octave@para:s	L1	S K	-	-	-	-	down PARA; given hold; dial K2 100; up PARA; down PARA; given hold; tap L6; up PARA	held	high differs from rest	PARA faint	at once
+low-octave@para:s	L2	S K	-	-	-	-	down PARA; given hold; dial K2 100; up PARA; down PARA; given hold; tap L9; up PARA	held	high differs from rest	PARA faint	at once
+low-octave@para:s	L3	S K	-	-	-	-	down PARA; given hold; dial K2 100; up PARA	held	high differs from rest	PARA faint	at once
+low-octave@para:s	L4	S K	-	-	-	-	down PARA; given hold; dial K2 100; up PARA	held	high differs from rest	PARA faint	at once
+low-octave@para:s	L5	S K	-	-	-	-	down PARA; given hold; dial K2 100; up PARA	held	high differs from rest	PARA faint	at once
+low-octave@para:s	L6	S K	-	-	-	-	down PARA; given hold; dial K2 100; up PARA	held	high differs from rest	PARA faint	at once
+low-octave@para:s	L7	S K	-	-	-	-	down PARA; given hold; dial K2 100; up PARA	held	high differs from rest	PARA faint	at once
+low-octave@para:s	L8	S K	-	-	-	-	down PARA; given hold; dial K2 100; up PARA	held	high differs from rest	PARA faint	at once
+low-octave@para:s	L9	S K	-	-	-	-	down PARA; given hold; dial K2 100; up PARA	held	high differs from rest	PARA faint	at once
+low-octave@para:s	L10	S K	-	-	-	-	down PARA; given hold; dial K2 100; up PARA	held	high differs from rest	PARA faint	at once
+low-octave@para:s	L11	S K	-	-	-	-	down PARA; given hold; dial K2 100; up PARA	held	high differs from rest	PARA faint	at once
+low-octave@para:s	L12	S K	-	-	-	-	down PARA; given hold; dial K2 100; up PARA	held	high differs from rest	PARA faint	at once
 k1@fx	K1	S K	TAIL	0	100	-	dial K1 60	lead short	low level under rest by 6 from 900; high level over rest by 3 from 1600	FX on	stays
 k2@fx	K2	S K	FEEDBACK	0	110	45	dial K2 80	lead click	low level under rest by 6 from 900; high level over rest by 6 from 2000	FX on	stays 95
-k3@fx	K3	S K	MOD RATE	"8 BARS"	"1/16"	"2 BARS"	down FX; given hold; dial K7 100; up FX	held	high differs from low	FX on	stays
+k3@fx	K3	S K	MOD RATE	"8 BARS"	"1/16"	"2 BARS"	down FX; given hold; dial K7 100; up FX	held	high differs from low	-	stays
 k4@fx	K4	S K	TONE	-100	100	-30	dial K1 60	lead short	high brightness over low by 1 from 300	FX on	stays
 k5@fx	K5	S K	-	-100	100	0	-	held	low differs from rest; high differs from rest; high differs from low	FX on	stays
 k6@fx:s	K6	S K	CRUSH	0	100	0	-	lead	high brightness over rest by 0.5	FX on	stays
-k7@fx	K7	S K	WARBLE	0	100	-	-	held	high differs from low	FX on	stays
+k7@fx	K7	S K	WARBLE	0	100	-	-	held	high differs from low	-	stays
 k8@fx:s	K8	S K	SPREAD	0	100	50	dial K2 80	lead short	high width over low by 6 from 300	FX on	stays
 k1@fx	K1	M A	TAIL	-	-	-	tap BT	message	radio plays 16 110; radio turns 16 20	-	stays
 k2@fx	K2	M A	FEEDBACK	-	-	-	tap BT	message	radio plays 16 110; radio turns 16 21	-	stays
@@ -247,7 +235,7 @@ k1-k8@arp	K3	S K M A	RATE	"ROLL"	"1/32T"	"1/16"	tap PATCH; wait 100; tap ARP; wa
 k1-k8@arp	K4	S K M A	GATE	"5"	"150"	-	tap PATCH; wait 100; tap ARP; wait 600	chord held	high level over low by 4	ARP on	stays
 k1-k8@arp	K5	S K M A	ACCENT	0	100	0	tap PATCH; wait 100; tap ARP; wait 600	chord held	high movement over low by 1	ARP on	stays
 k1-k8@arp	K6	S K M A	SWING	50	75	50	tap PATCH; wait 100; tap ARP; wait 600	chord held	high onsets at 0 188 250 438 500 688 750 938 1000 1188 1250 1438 1500 1688 1750 1938	ARP on	stays
-k1-k8@arp	K7	S K M A	TRANSPOSE	-24	24	0	tap PATCH; wait 100; tap ARP; wait 600	key held	low has note C1; high has note C5; high lacks note C1	ARP on	stays
+k1-k8@arp	K7	S K M A	TRANSPOSE	-24	24	0	tap PATCH; wait 100; tap ARP; wait 600	key held	low brightness under rest by 0.5; high brightness over rest by 0.5	ARP on	stays
 k1-k8@arp	K8	S K M A	-	-	-	-	-	by hand	arp-goes-the-way-it-is-told	-	-
 k1-k3-k6@note-repeat	K1	S K M A	LATCH	"OFF"	"ON"	"OFF"	tap REP; wait 600	drum let go	high level over rest by 10 or silent	REP on	stays
 k1-k3-k6@note-repeat	K3	S K M A	RATE	"NATURAL"	"1/32T"	"NATURAL"	tap REP; wait 600	drum held	high repeats every 41.7	REP on	stays

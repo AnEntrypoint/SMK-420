@@ -274,10 +274,10 @@ clear
 tap PAD1
 wait 100
 radio plays 10 64
-radio releases 10 64
 fader F1 500
 fader F1 300
 up FB
+radio releases 10 64
 radio turns 16 36
 
 case mc-own-loops-under-seq

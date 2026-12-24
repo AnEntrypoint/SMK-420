@@ -1,5 +1,5 @@
 case tapping-a-button-while-drumming-chooses-nothing
-covers low-octave@globe low-white-keys@fx low-octave@para
+covers low-octave@globe low-white-keys@fx low-octave@para:s
 in S
 given beat
 each FX PATCH PARA GLOBE SCALE CHORD
@@ -320,7 +320,7 @@ wait 2500
 light PAD1 green
 
 case drumming-through-a-tap-chooses-nothing
-covers low-octave@globe low-c..a@patch low-octave@para globe@tap
+covers low-octave@globe low-c..a@patch low-octave@para:s globe@tap
 in S
 given beat
 wait 1000

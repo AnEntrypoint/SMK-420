@@ -74,7 +74,7 @@ k7@para:s
 k8@para:s
 k1-k8@para:m
 f1-f4@para
-low-octave@para
+low-octave@para:s
 fx@tap
 k1@fx
 k2@fx

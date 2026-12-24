@@ -75,8 +75,8 @@ K7	PARA	S	INTERVAL of oscillator 2	-24..+24 semitones, 0 detuned	step	sound		ste
 K8	PARA	S	back poly, forward mono with GLIDE	0-500 ms	bi	sound		keys	repeats	hold PARA, then K8
 K1-K8	PARA	M	inside the synth, the same eight as on S: WIDTH, MOTION, SPEED, ENVELOPE, BITE, SUB or NOISE, INTERVAL, poly or GLIDE	as on S	as on S	its sound		as on S; dark where the synth has nothing	stays	hold PARA, then K1-K8
 F1-F4	PARA	both	ATTACK 1 ms-4 s, DECAY 5 ms-10 s, SUSTAIN 0-100 %, RELEASE 5 ms-10 s		exp, by movement	sound		envelope	repeats	hold PARA, then F1-F4
-low octave	PARA	both	MOTION goes to / wave: C moves FILTER; C# sine; D moves SHAPE; D# saw down; E moves PITCH; F moves LEVEL; F# saw up; G moves PAN; G# square; A moves BITE; A# random; B moves WIDTH			FILTER, sine		sway into its target	at once	hold PARA, then low octave
-FX	tap	both	sends and effects clean; < brings back				bright: a send or effect is not clean	its eight falling back to rest	at once	tap FX
+low octave	PARA	S	MOTION goes to / wave: C moves FILTER; C# sine; D moves SHAPE; D# saw down; E moves PITCH; F moves LEVEL; F# saw up; G moves PAN; G# square; A moves BITE; A# random; B moves WIDTH			FILTER, sine		sway into its target	at once	hold PARA, then low octave
+FX	tap	both	REVERB, DELAY, PHASER, CRUSH and the drums' own sends clean; < brings back				bright: REVERB, DELAY, PHASER, CRUSH or a drum's own send is not clean; WARBLE and MOD RATE shape the echo and leave it dark	its eight falling back to rest	at once	tap FX
 K1	FX	both	TAIL	0.3-30 s	exp	3 s		tail	stays	hold FX, then K1
 K2	FX	both	FEEDBACK, limiter in the loop; above 100 only while FX is down, then 95	0-110 %	lin	45		echoes	stays	hold FX, then K2
 K3	FX	both	MOD RATE of phaser, flanger, warble	8 bars-1/16	step	2 bars		sway	stays	hold FX, then K3

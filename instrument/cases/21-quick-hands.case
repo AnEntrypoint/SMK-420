@@ -641,7 +641,7 @@ up KB
 turn K4 -3 over 150
 wait 700
 knob K4 is 0
-turn K4 -200 over 1600
+turn K4 -100 over 1600
 wait 300
 knob K4 is -100
 listen bare 600
@@ -658,7 +658,7 @@ up FX
 turn K4 -3 over 150
 wait 700
 knob K4 is 0
-turn K4 -200 over 1600
+turn K4 -100 over 1600
 wait 300
 knob K4 is -100
 listen bare 600
@@ -675,7 +675,7 @@ up PARA
 turn K4 -3 over 150
 wait 700
 knob K4 is 0
-turn K4 -200 over 1600
+turn K4 -100 over 1600
 wait 300
 knob K4 is -100
 listen bare 600
@@ -692,7 +692,7 @@ up ARP
 turn K4 -3 over 150
 wait 700
 knob K4 is 0
-turn K4 -200 over 1600
+turn K4 -100 over 1600
 wait 300
 knob K4 is -100
 listen bare 600
@@ -709,7 +709,7 @@ up REP
 turn K4 -3 over 150
 wait 700
 knob K4 is 0
-turn K4 -200 over 1600
+turn K4 -100 over 1600
 wait 300
 knob K4 is -100
 listen bare 600
@@ -726,7 +726,7 @@ up PATCH
 turn K4 -3 over 150
 wait 700
 knob K4 is 0
-turn K4 -200 over 1600
+turn K4 -100 over 1600
 wait 300
 knob K4 is -100
 listen bare 600
@@ -743,7 +743,7 @@ up SCALE
 turn K4 -3 over 150
 wait 700
 knob K4 is 0
-turn K4 -200 over 1600
+turn K4 -100 over 1600
 wait 300
 knob K4 is -100
 listen bare 600
@@ -760,7 +760,7 @@ up CHORD
 turn K4 -3 over 150
 wait 700
 knob K4 is 0
-turn K4 -200 over 1600
+turn K4 -100 over 1600
 wait 300
 knob K4 is -100
 listen bare 600
@@ -772,14 +772,14 @@ covers k2@fx
 in S K
 down FX
 given hold
-turn K2 -200 over 1600
+turn K2 -100 over 1600
 wait 600
 knob K2 shows "0"
 up FX
 wait 500
 down FX
 given hold
-turn K2 260 over 2080
+turn K2 130 over 2080
 wait 600
 knob K2 shows "110"
 up FX
@@ -789,14 +789,14 @@ covers k4@knob-bank
 in S K
 down KB
 given hold
-turn K4 -200 over 1600
+turn K4 -100 over 1600
 wait 600
 knob K4 shows "150"
 up KB
 wait 500
 down KB
 given hold
-turn K4 260 over 2080
+turn K4 130 over 2080
 wait 600
 knob K4 shows "2.5k"
 up KB
@@ -806,14 +806,14 @@ covers k3@globe
 in S K
 down GLOBE
 given hold
-turn K3 -200 over 1600
+turn K3 -100 over 1600
 wait 600
 knob K3 shows "40.0"
 up GLOBE
 wait 500
 down GLOBE
 given hold
-turn K3 260 over 2080
+turn K3 130 over 2080
 wait 600
 knob K3 shows "240.0"
 up GLOBE
@@ -823,7 +823,7 @@ covers k2@fx
 in S K
 down FX
 given hold
-turn K2 100 over 1000
+turn K2 60 over 1000
 wait 100
 knob K2 is 110
 up FX

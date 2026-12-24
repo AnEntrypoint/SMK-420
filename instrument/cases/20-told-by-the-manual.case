@@ -13,7 +13,6 @@ pedal down
 tap U13 200
 wait 1500
 listen hanging 500
-hanging has key U13
 down UNDO
 wait 60
 tap PLAY

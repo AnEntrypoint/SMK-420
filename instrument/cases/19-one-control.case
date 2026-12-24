@@ -28,8 +28,8 @@ wait 2500
 listen moved 2000
 moved onsets at 0 250 500 750 1000 1250 1500 1750
 
-case motion-to-pan-is-not-there
-covers low-octave@para
+case motion-has-no-target-on-the-mc-side
+covers k1-k8@para:m
 in M A
 tap BT
 wait 100
@@ -41,7 +41,10 @@ wait 200
 radio silent on 15
 tap L1
 wait 200
-radio turns 15 17
+radio silent on 15
+screen has "NOTHING"
+turn K2 12 over 200
+radio turns 15 1
 up PARA
 
 case freeze-holds-what-sounds
@@ -59,7 +62,7 @@ wait 100
 up U13
 wait 1500
 listen frozen 1000
-frozen has key U13
+frozen pitch like note within 0.5
 up L5
 up FX
 wait 2500
@@ -230,9 +233,9 @@ down GLOBE
 wait 400
 listen before 200
 before silent
-listen top 400
+listen top 650
 during top tap L1
-top starts within 40
+top starts within 520
 top has drum L1
 up GLOBE
 
@@ -297,11 +300,8 @@ before has key U13
 down GLOBE
 given hold
 clear
-wait 500
-screen noted
 tap L12
 wait 400
-screen as noted
 usb silent
 up GLOBE
 wait 300

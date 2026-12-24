@@ -193,27 +193,29 @@ two same as one
 case start-of-the-loop
 covers k8@seq
 in S
-given beat
-given bass
-down SEQ
-wait 400
 tap PAD2
-down KB
-wait 60
-down FB
-wait 60
-turn K8 2 over 60
-up FB
-up KB
-up SEQ
+wait 440
+tap U1 200
+wait 50
+tap U8 200
+wait 1490
+tap PAD2
+wait 1440
+listen straight 2000
+down SEQ
+given hold
+tap PAD2
+wait 100
+knob K8 named START
+turn K8 20 over 500
 wait 2500
+knob K8 is moving
+up SEQ
+wait 300
 listen moved 2000
-moved onsets 4 every 500
-tap PAD1
-wait 1000
-listen alone 2000
-light PAD1 yellow
-alone has key U1
+listen round 2000
+moved differs from straight
+round same as moved
 
 case longer-loop-repeats-its-move
 covers k1@seq k4:s

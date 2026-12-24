@@ -157,7 +157,7 @@ wait 1000
 listen before 800
 during before tap U13 400
 wait 700
-turn K1 60 over 600
+turn K1 4 over 200
 wait 200
 listen looked 800
 during looked tap U13 400

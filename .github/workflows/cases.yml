@@ -37,7 +37,12 @@ jobs:
           set -o pipefail
           planted=()
           if smk37 --help 2>&1 | grep -c -e '--plant' > /dev/null; then python3 -I instrument/cases/check.py instrument/cases --write; planted=(--plant still --keep-prints "$RUNNER_TEMP/seen/prints"); fi
-          smk37 "$package" run "${wanted[@]}" "${planted[@]}" --share "$SHARE" --cases instrument/cases --out "$RUNNER_TEMP/seen" | tee "$RUNNER_TEMP/seen/played.txt"
+          if [ -f instrument/cases/times.tsv ]; then planted+=(--by-times instrument/cases/times.tsv); fi
+          if [ "$CASES" = all ] && [ ${#planted[@]} -gt 0 ]; then planted+=(--skip evening); fi
+          status=0
+          smk37 "$package" run "${wanted[@]}" "${planted[@]}" --keep-times "$RUNNER_TEMP/seen/times.tsv" --share "$SHARE" --cases instrument/cases --out "$RUNNER_TEMP/seen" | tee "$RUNNER_TEMP/seen/played.txt" || status=$?
+          if [ "$CASES" = all ] && [ "${SHARE%/*}" = 0 ]; then smk37 "$package" run evening --cases instrument/cases --out "$RUNNER_TEMP/seen/evening" | tee "$RUNNER_TEMP/seen/evening.txt" || status=$?; fi
+          exit "$status"
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with: {name: 'seen-${{ matrix.share }}', path: '${{ runner.temp }}/seen', retention-days: 7}

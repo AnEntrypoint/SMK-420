@@ -70,9 +70,6 @@ up U13
 case rumble-sits-on-the-kick
 covers k3@fader-bank-+-kick:s
 in S
-listen with 800
-during with tap L1
-with sound
 down FB
 given hold
 tap L4
@@ -84,6 +81,14 @@ up FB
 wait 500
 listen without 800
 during without tap L1
+down FB
+given hold
+tap L1
+dial K3 100
+up FB
+wait 500
+listen with 800
+during with tap L1
 with louder than without by 3 from 250
 wait 500
 tap FX
