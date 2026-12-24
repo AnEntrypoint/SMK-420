@@ -615,7 +615,8 @@ static void drums_do_not_flutter(void)
 
 static void no_more_tails_than_needed(void)
 {
-    for (uint32_t press = 0; press < 2; press++) {
+    for (uint32_t way = 0; way < 3; way++) {
+        int press = way == 1;
         uint32_t most_going = 0, first = 0;
         begin();
         for (uint32_t k = SND_LEAD; k < SND_KINDS; k++) { snd_rig_sound(&rig, k, SND_TECHNO); rig.part[k].patch.release = 4.0f; rig.part[k].patch.sustain = 1.0f; }
@@ -623,6 +624,15 @@ static void no_more_tails_than_needed(void)
         for (uint32_t b = 0; b < 400; b++) {
             snd_rig_beside(&rig, 60);
             snd_rig_block(&rig, heard_left, heard_right, SND_BLOCK);
+        }
+        if (way == 2) {
+            uint32_t sent = 0;
+            for (uint32_t i = 1; i < 5; i++) for (uint32_t k = SND_STAB; k < SND_KINDS; k++) if (sent < 5 && i < rig.part[k].count && rig.part[k].voices[i].part_of_loud) { rig.part[k].voices[i].leaves = 1; sent++; }
+            for (uint32_t b = 0; b < 20; b++) {
+                snd_rig_beside(&rig, 60);
+                snd_rig_block(&rig, heard_left, heard_right, SND_BLOCK);
+            }
+            CHECK(sent == 5 && !snd_rig_going(&rig), "of %u tails let go %u still count as leaving 20 blocks later", sent, snd_rig_going(&rig));
         }
         uint32_t work = 2u * (rig.seen - 22u), room = 2u * (SND_CROWD_LONGEST - 22u) - work, needed = 30u;
         uint32_t beside = (room - 2u * SND_CROWD_EARLY + needed) / 2u;
@@ -635,7 +645,7 @@ static void no_more_tails_than_needed(void)
             uint32_t going = snd_rig_going(&rig);
             if (going > most_going) most_going = going;
         }
-        printf("tails let go for 30 units too many, %s: %u at first, %u in all\n", press ? "one long block" : "for good", first, rig.shed - before);
+        printf("tails let go for 30 units too many, %s: %u at first, %u in all\n", press ? "one long block" : way ? "for good, after five others" : "for good", first, rig.shed - before);
         if (press) CHECK(rig.shed == before, "one long block of the controls lets %u tails go, which cannot help it", rig.shed - before);
         else CHECK(first > 0 && first < 4 && most_going <= first + 1u, "30 units too many let %u tails go at first and %u at once", first, most_going);
     }

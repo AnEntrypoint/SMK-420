@@ -438,7 +438,7 @@ static float snd_rig_drum_level(const snd_rig_t *r, uint32_t d)
 static uint32_t snd_rig_going(const snd_rig_t *r)
 {
     uint32_t going = 0;
-    for (uint32_t k = SND_LEAD; k < SND_KINDS; k++) for (uint32_t i = 0; i < r->part[k].count; i++) going += r->part[k].voices[i].leaves != 0;
+    for (uint32_t k = SND_LEAD; k < SND_KINDS; k++) for (uint32_t i = 0; i < r->part[k].count; i++) going += r->part[k].voices[i].part_of_loud && r->part[k].voices[i].leaves;
     for (uint32_t d = 0; d < SND_DRUMS; d++) going += r->drums.voice[d].leaves != 0;
     return going;
 }
