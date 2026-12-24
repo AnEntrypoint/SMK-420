@@ -27,8 +27,7 @@ static void sign_draw_piece(const scr_canvas_t *to, const sign_place_t *at, cons
         int32_t y = top >> 4, end = foot >> 4, over = top & 15, under = foot & 15;
         if (y == end) { scr_dot(to, at->x + x, at->y + y, ink, (uint32_t)(foot - top) * 2u); continue; }
         if (over) scr_dot(to, at->x + x, at->y + y++, ink, (uint32_t)(16 - over) * 2u);
-        uint16_t *pixel = to->pixels + (at->y + y - to->top) * to->w + (at->x + x - to->left);
-        for (; y < end; y++, pixel += to->w) *pixel = wire;
+        for (int32_t pixel = (at->y + y - to->top) * to->w + (at->x + x - to->left); y < end; y++, pixel += to->w) to->pixels[pixel] = wire;
         if (under) scr_dot(to, at->x + x, at->y + end, ink, (uint32_t)under * 2u);
     }
 }

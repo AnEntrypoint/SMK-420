@@ -370,6 +370,9 @@ static void scenes(void)
     picture("MOTION-turned-there");
     presses(PARA, 0);
     waits(1600);
+    ARRIVES(FAR_SYNTH, 1, 10);
+    draws();
+    same(0, "a control without a number takes no text", view.given[K1] != 0, 0);
     presses(GLOBE, 1);
     waits(400);
     ARRIVES(FAR_TIME, 1, 1240 & 127, 1240 >> 7, 16, 0, 0, 0);

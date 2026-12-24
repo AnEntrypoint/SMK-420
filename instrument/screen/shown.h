@@ -18,7 +18,7 @@ static int32_t scr_tenths(uint32_t shows, uint32_t places, int32_t value)
     case SCR_TWO_WAY: case SCR_FILTER: case SCR_FILTER_BASS: case SCR_FILTER_PAD: case SCR_FILTER_DRUMS: case SCR_FILTER_ALL: case SCR_GATE_PUMP: case SCR_PHASER: case SCR_SUB_NOISE: return middle * 10;
     case SCR_GLIDE: return middle > 0 ? middle * middle / 2 : 0;
     case SCR_SEMITONES: return places ? (place - (int32_t)(places - 1u) / 2) * 10 : value * 240 / VALUE_TOP - 120;
-    case SCR_TIMES: return (int32_t)(scr_doubled(12500u, (uint32_t)value * 3u / 2u) / 10000u);
+    case SCR_TIMES: return (int32_t)((scr_doubled(12500u, (uint32_t)value * 3u / 2u) + 5000u) / 10000u);
     case SCR_TEMPO: return 400 + (value * 2000 + VALUE_TOP / 2) / VALUE_TOP;
     case SCR_SWING: return 500 + value * 250 / VALUE_TOP;
     case SCR_BARS: return (place + 1) * 10;

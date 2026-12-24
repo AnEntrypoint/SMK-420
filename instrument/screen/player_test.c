@@ -301,6 +301,15 @@ int main(int count, char **words)
     if (scr_warns(1, 1, 1, 0) != SCR_WELL || scr_warns(0, 0, 1, 0) != SCR_WARNS_FLASH || scr_warns(1, 0, 1, 1) != SCR_WARNS_PADS || scr_warns(1, 1, 0, 1) != SCR_WARNS_WATCHDOG || scr_warns(1, 1, 1, 2) != SCR_WARNS_START) { bad++; printf("a warning names the wrong thing\n"); }
     for (uint32_t w = SCR_WARNS_FLASH; w < SCR_WARNINGS; w++) if (!SCR_WARNING[w].what[0] || !SCR_WARNING[w].step[0] || !SCR_WARNING[w].cure || scr_wide_of(SCR_FACE_TEXT, SCR_WARNING[w].what) > 240 || scr_wide_of(SCR_FACE_TEXT, SCR_WARNING[w].step) > 240) { bad++; printf("warning %u says no cure, or more than the glass holds\n", w); }
     view.warns = 0;
+    memset(&fresh, 0, sizeof fresh);
+    in.notice = SAYS_PHRASE;
+    in.notice_with = SOUND_BASS;
+    in.notice_ms = in.ms;
+    screen_player(&fresh, &in, in.ms, &view);
+    reads("a phrase names its sound", view.notice_value ? view.notice_value : "", "BASS");
+    checks++;
+    if (scr_tenths(SCR_TIMES, 0, VALUE_MIDDLE / 2) != 4) { bad++; printf("the length at a quarter is read as %d tenths\n", scr_tenths(SCR_TIMES, 0, VALUE_MIDDLE / 2)); }
+    in.notice = SAYS_NOTHING;
     uint32_t button = SCALE, free = 0;
     while (free < CONTROL_KNOBS && !brief_at(&in, button, free)) free++;
     checks++;
