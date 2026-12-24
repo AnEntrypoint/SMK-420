@@ -68,6 +68,8 @@ static void mc_goes_on(void)
 {
     static uint32_t ran_ms;
     uint32_t now = in.ms;
+    in.link.port = 0;
+    in.link.up |= 1u;
     if (now < ran_ms) ran_ms = now;
     mc.rest += (now - ran_ms) * 1240u;
     ran_ms = now;

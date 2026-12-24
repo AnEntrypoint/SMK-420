@@ -194,6 +194,7 @@ static void rubbish(void)
         far_turned(&far, hold, (uint32_t)rand() % CONTROL_COUNT, rand() % 20000 - 1000, now_ms);
         screen_rect_t r;
         view.side = SIDE_MC420;
+        if (i % 3u) view.take = SCR_NOBODY;
         view.page = (uint8_t)far_page_of(hold);
         view.held = hold != NO_HOLD;
         view.picked = (uint8_t)rand();

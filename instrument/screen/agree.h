@@ -89,7 +89,7 @@ static void agree_loops(agree_t *a, const screen_t *s, const uint16_t *glass, co
 {
     const loops_t *l = &i->loops;
     uint32_t hold = controls_hold(&i->controls), seen = 0, now = instrument_tick(i), nth = 0;
-    int far = mc_there(i) && hold != SEQ && (i->controls.side || l->take >= LOOP_COUNT), plain = hold == NO_HOLD && !i->pads && l->take >= LOOP_COUNT && !l->waits && !i->dead;
+    int far = mc_there(i) && hold != SEQ && l->take >= LOOP_COUNT, plain = hold == NO_HOLD && !i->pads && l->take >= LOOP_COUNT && !l->waits && !i->dead;
     for (uint32_t n = 0; n < s->items; n++) {
         const stage_item_t *at = &s->item[n];
         if (at->kind != ITEM_PAD) continue;
@@ -167,7 +167,7 @@ static void agree_heard(agree_t *a, const instrument_t *i, uint32_t ms)
     }
 }
 
-static int agree_far(const instrument_t *i) { return mc_there(i) && controls_hold(&i->controls) != SEQ && (i->controls.side || i->loops.take >= LOOP_COUNT); }
+static int agree_far(const instrument_t *i) { return mc_there(i) && controls_hold(&i->controls) != SEQ && i->loops.take >= LOOP_COUNT; }
 
 static void agree_beat(agree_t *a, const screen_t *s, const uint16_t *glass, const instrument_t *i, uint32_t ms)
 {
@@ -238,9 +238,10 @@ static void agree(agree_t *a, const screen_t *s, const uint16_t *glass, const in
     agree_on(a, AGREE_GLASS, !unlike, ms, "%u dots differ, the first at %d, %d, scene %s", unlike, x, y, READ_SCENE[s->scene]);
     agree_words(a, s, glass, ms);
     a->slot = 0;
-    agree_loops(a, s, glass, i, light, ms);
+    int between = mc_there(i) && ms - a->hold_ms < AGREE_SETTLES_MS;
+    if (!between) agree_loops(a, s, glass, i, light, ms);
     agree_heard(a, i, ms);
-    agree_beat(a, s, glass, i, ms);
+    if (!between) agree_beat(a, s, glass, i, ms);
     int stores = i->store.state != STORE_CLOSED || i->store.both_ms, calm = !stores && !(i->controls.side && !mc_there(i)) && !erases && !said && !taps && !controls_pair(&i->controls) && ms - a->hold_ms >= AGREE_SETTLES_MS && ms > 2000u;
     if (!calm) return;
     if (hold != NO_HOLD && PAGE_OF[hold] == PAGE_FIXED) return;

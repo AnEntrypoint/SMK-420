@@ -86,7 +86,7 @@ static void insides(int32_t value)
     else expect(!strcmp(says(J_GLIDE, SCR_GLIDE, value), "ON"), "no glide", value, says(J_GLIDE, SCR_GLIDE, value), 0.0f);
     snd_rig_shared(&rig, SND_SHARED_TAIL, value);
     snd_rig_shared(&rig, SND_SHARED_FEEDBACK, value);
-    near("TAIL in ms", J_TAIL, SCR_JOB[J_TAIL].shows, value, 1000.0f * rig.reverb.tail, 0.04f, 1.0f);
+    near("TAIL in ms", J_TAIL, SCR_JOB[J_TAIL].shows, value, 1000.0f * rig.reverb.asked.tail, 0.04f, 1.0f);
     near("FEEDBACK in percent", J_FEEDBACK, SCR_JOB[J_FEEDBACK].shows, value, 100.0f * rig.delay.target[SND_DELAY_FEEDBACK], 0.0f, 1.2f);
 }
 

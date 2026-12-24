@@ -99,14 +99,17 @@ static void scr_far_controls(screen_far_t *s, const far_t *f, uint32_t hold, scr
 static void screen_far(screen_far_t *s, const far_t *f, uint32_t hold, uint32_t now_ms, screen_view_t *v)
 {
     if ((v->held && v->page == PAGE_SEQ) || (v->side != SIDE_MC420 && (!f->there || v->take != SCR_NOBODY))) return;
+    int own_take = v->take != SCR_NOBODY;
     uint32_t count = 0, picked = f->picked < LOOP_COUNT ? f->picked : LOOP_COUNT;
     for (uint32_t tries = 0; tries < 3u; tries++) {
         uint32_t revision = *(const volatile uint32_t *)&f->revision;
         __asm__ volatile("" ::: "memory");
         count = far_count(f, now_ms);
-        v->beat = count - f->origin;
-        scr_far_loops(s, f, count, now_ms, picked, v);
-        v->picked = v->take != SCR_NOBODY ? v->take : (uint8_t)picked;
+        if (!own_take) {
+            v->beat = count - f->origin;
+            scr_far_loops(s, f, count, now_ms, picked, v);
+            v->picked = v->take != SCR_NOBODY ? v->take : (uint8_t)picked;
+        }
         if (v->side == SIDE_MC420) scr_far_controls(s, f, hold, v);
         else scr_far_seen(f, hold, v);
         __asm__ volatile("" ::: "memory");
@@ -115,7 +118,7 @@ static void screen_far(screen_far_t *s, const far_t *f, uint32_t hold, uint32_t 
     v->runs = f->tempo != 0;
     v->tempo = f->tempo;
     v->link = f->there ? SCR_LINK_THERE : SCR_LINK_LOST;
-    if (!f->there) v->take = SCR_NOBODY;
+    if (!f->there && !own_take) v->take = SCR_NOBODY;
     s->extra = v->extra ? *v->extra : (screen_extra_t){.loop = SCR_NOBODY};
     if (v->side == SIDE_MC420) { s->extra.lanes = LANE_NONE; s->extra.automation = AUTOMATION_OFF; s->extra.pad_held = 0; }
     if (v->side == SIDE_MC420 && hold == FADER_BANK && s->extra.meant) {

@@ -43,9 +43,9 @@ int main(int count, char **words)
         for (uint32_t n = 0; n < READ_DOTS; n++) wire[n] = (uint16_t)(pixels[2u * n] << 8 | pixels[2u * n + 1u]);
         colour_t light[PAD_COUNT];
         for (uint32_t n = 0; n < PAD_COUNT; n++) light[n] = (colour_t){lights[4u * n + 2u], lights[4u * n + 1u], lights[4u * n]};
-        int far = !screen.notes && screen.extra;
-        screen.extra = far ? &far_shown.extra : &live.extra;
-        screen.notes = far ? 0 : (const uint8_t (*)[SCREEN_PARTS])live.outline;
+        uintptr_t apart = (uintptr_t)screen.extra - (uintptr_t)screen.notes, together = __builtin_offsetof(screen_live_t, extra) - __builtin_offsetof(screen_live_t, outline);
+        screen.extra = screen.extra && apart != together ? &far_shown.extra : &live.extra;
+        if (screen.notes) screen.notes = (const uint8_t (*)[SCREEN_PARTS])live.outline;
         if (instrument.turns != turns) { turns = instrument.turns; touched = instrument.touched_ms; agree_turned(&all, instrument.turned, instrument.ms); }
         else if (instrument.touched_ms != touched) { touched = instrument.touched_ms; agree_touch(&all, instrument.ms); }
         if (screen.scene >= (uint32_t)STAGE_SCENES || screen_busy(&screen)) { printf("{\"wrong\":[],\"drawing\":true}\n"); fflush(stdout); continue; }
