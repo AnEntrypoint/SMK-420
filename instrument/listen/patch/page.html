@@ -6,7 +6,7 @@
 *{box-sizing:border-box}body{margin:0;background:var(--back);color:var(--ink);font:16px/1.45 system-ui,sans-serif;padding:0 1rem 7rem}
 main,header{max-width:76rem;margin:0 auto}h1{font-size:1.6rem;margin:1.2rem 0 .2rem}h2{margin:2.4rem 0 0;font-size:1.4rem}h3{margin:1.2rem 0 .5rem;font-size:1rem;color:var(--soft)}h4{margin:0;font-size:1.05rem}
 p{margin:.2rem 0 .7rem;color:var(--soft)}nav a{color:var(--ink);margin-right:1rem;display:inline-block;padding:.6rem 0}
-.wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(17rem,1fr));gap:.8rem}.wide{grid-template-columns:repeat(auto-fill,minmax(22rem,100%))}
+.wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(17rem,1fr));gap:.8rem}.wide{grid-template-columns:repeat(auto-fill,minmax(min(22rem,100%),1fr))}
 article{background:var(--card);border:1px solid var(--line);border-radius:.6rem;padding:.9rem;display:flex;flex-direction:column}
 .plays{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:auto}button{font:inherit;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:.4rem;min-height:44px;padding:.4rem .8rem;cursor:pointer}
 .plays button{flex:1 1 auto}button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid var(--on);outline-offset:2px}.playing,[aria-pressed=true]{background:var(--on);color:var(--onink);border-color:var(--on)}
