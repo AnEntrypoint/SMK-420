@@ -4,3 +4,56 @@ screen/level.h	i < NOTE_COUNT && left; i = scr_next_note	i <= NOTE_COUNT && left
 screen/level.h	copy < copies;	copy <= copies;	the copy past the last starts at or after copied and leaves the loop at once
 screen/level.h	under > 6u ?	under >= 6u ?	at 6 both branches give the lowest height 1
 screen/level.h	under >= 35u ?	under > 35u ?	at 35 the other branch rounds 17/35 down to the same nothing
+sound/punch.h	g = p->pump_heard; if (g >= 1.0f && open >= 1.0f) return;	g = p->pump_heard; if (g > 1.0f && open >= 1.0f) return;	at rest the gain is 1 and the loop multiplies by exactly 1
+sound/punch.h	g = p->pump_heard; if (g >= 1.0f && open >= 1.0f) return;	g = p->pump_heard; if (g >= 1.0f && open > 1.0f) return;	at rest the gain is 1 and the loop multiplies by exactly 1
+sound/punch.h	if (p->gate > 0.0f && 	if (p->gate >= 0.0f && 	a gate of 0 sets open to 1 - 0, its value already
+sound/punch.h	p->gate = both < 0.0f ?	p->gate = both <= 0.0f ?	at 0 the gate becomes -0.0, which behaves as 0
+sound/fast.h	return x > low ? x : low;	return x >= low ? x : low;	at equality both sides are the same value
+sound/fast.h	value >= SND_MIDDLE ?	value > SND_MIDDLE ?	at the middle both branches give 0
+sound/colour.h	(l < 0.0f ?	(l <= 0.0f ?	at 0 both roundings truncate to 0
+sound/colour.h	(r < 0.0f ?	(r <= 0.0f ?	at 0 both roundings truncate to 0
+sound/sine.h	for (uint32_t i = 0; i <= 1u << SND_SINE_BITS; i++)	for (uint32_t i = 1; i <= 1u << SND_SINE_BITS; i++)	entry 0 is sin 0 and the table starts zeroed
+screen/draw.h	of32 < 32u	of32 <= 32u	a mix at 32 of 32 is the ink itself
+screen/draw.h	of32 < 32u	of32 < 33u	a mix at 32 of 32 is the ink itself
+screen/draw.h	if (x < 0) x = 0;	if (x <= 0) x = 0;	x 0 is set to 0 either way
+screen/draw.h	if (x < 0) x = 0;	if (x < 1) x = 0;	x 0 is set to 0 either way
+screen/draw.h	if (y < 0) y = 0;	if (y <= 0) y = 0;	y 0 is set to 0 either way
+screen/draw.h	if (y < 0) y = 0;	if (y < 1) y = 0;	y 0 is set to 0 either way
+screen/draw.h	if (right > to->w)	if (right >= to->w)	at the edge the value set is the value held
+screen/draw.h	if (down > to->h)	if (down >= to->h)	at the edge the value set is the value held
+screen/draw.h	cover < 0 ? 0u	cover <= 0 ? 0u	cover 0 gives 0 either way
+screen/draw.h	cover < 0 ? 0u	cover < 1 ? 0u	cover 0 gives 0 either way
+screen/draw.h	cover > 32 ? 32u	cover >= 32 ? 32u	cover 32 gives 32 either way
+screen/draw.h	soft = times > 1,	soft = times >= 1,	the dots of the soft margin always have cover 0 and are not drawn
+screen/draw.h	soft = times > 1,	soft = times > 2,	the dots of the soft margin always have cover 0 and are not drawn
+screen/draw.h	to->left - left > -soft	to->left - left >= -soft	the same greater of two values
+screen/draw.h	to->top - top > -soft	to->top - top >= -soft	the same greater of two values
+screen/draw.h	to->left + to->w - left < g->w * times + soft	to->left + to->w - left <= g->w * times + soft	the same lesser of two values
+screen/draw.h	to->top + to->h - top < g->h * times + soft	to->top + to->h - top <= g->h * times + soft	the same lesser of two values
+screen/draw.h	y < y_to; y++	y <= y_to; y++	the row added is past the margin or past the canvas and draws nothing
+screen/draw.h	x < x_to; x++	x <= x_to; x++	the column added is past the margin or past the canvas and draws nothing
+screen/sign_draw.h	if (left < first)	if (left <= first)	at the edge the value set is the value held
+screen/sign_draw.h	if (right > last)	if (right >= last)	at the edge the value set is the value held
+screen/sign_draw.h	foot - top < 16)	foot - top <= 16)	a foot already 16 below the top is set to the same
+screen/sign_draw.h	foot - top < 16)	foot - top < 17)	a foot already 16 below the top is set to the same
+screen/sign_draw.h	if (top < above)	if (top <= above)	at the edge the value set is the value held
+screen/sign_draw.h	if (foot > below)	if (foot >= below)	at the edge the value set is the value held
+screen/sign_draw.h	if (foot <= top) continue;	if (foot < top) continue;	a foot at the top gives a dot of no strength, which draws nothing
+controls/beat.h	steer > STEER_MOST ?	steer >= STEER_MOST ?	at equality both arms give STEER_MOST
+controls/controls.h	c->exact_side[f] = 2;	c->exact_side[f] = 3;	any value that is no side forces the first read, 2 and 3 alike
+controls/controls.h	c->exact_side[f] = 2;	;	exact and exact_side start at 0, so a skipped first read only happens for value 0, where the read gives the same 0
+controls/controls.h	value < 0 ? 0 :	value <= 0 ? 0 :	at 0 both arms give 0
+controls/controls.h	value > VALUE_TOP ? VALUE_TOP	value >= VALUE_TOP ? VALUE_TOP	at VALUE_TOP both arms give VALUE_TOP
+controls/out.h	(from - o->top) >= 1 << 20	(from - o->top) > 1 << 20	top moves only by whole pulses and only its phase is used, so the threshold changes nothing sent
+controls/out.h	(from - o->top) >= 1 << 20	(from - o->top) >= 2 << 20	top moves only by whole pulses and only its phase is used, so the threshold changes nothing sent
+controls/out.h	(o->start_at - from) < 0)	(o->start_at - from) < 1)	while a start waits top equals start_at, so at equality the assignment writes what is there
+controls/out.h	(from - o->top) < 0)	(from - o->top) <= 0)	at from equal to top both formulas give past 0
+screen/screen.h	number < 0 ? 0u	number <= 0 ? 0u	nought negated is nought
+screen/screen.h	by < 0 ? -4096	by <= 0 ? -4096	at nought both roundings divide to nought
+screen/screen.h	away > dead ? away - dead	away >= dead ? away - dead	at the edge of the middle what lies past it is nought either way
+screen/screen.h	away < -dead ? away + dead	away <= -dead ? away + dead	at the edge of the middle what lies past it is nought either way
+screen/screen.h	(past < 0 ? -1 : 1)) / 2	(past <= 0 ? -1 : 1)) / 2	nothing past the middle is answered with nought whatever the percent
+screen/screen.h	past < 0 ? -1 : 1 : 0	past <= 0 ? -1 : 1 : 0	the branch is taken only when past is not nought
+screen/screen.h	tenths >= 95u	tenths > 95u	the longest length a value reaches is 80 tenths
+screen/screen.h	tenths >= 95u	tenths >= 96u	the longest length a value reaches is 80 tenths
+screen/screen.h	place > 4 ? 4 : place	place >= 4 ? 4 : place	at four both arms give four
