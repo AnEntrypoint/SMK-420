@@ -184,6 +184,15 @@ fn main() {
         let took: Vec<f64> = (0..2194).map(|at| c.call("bench_shapes", &[21, at])).collect();
         println!("shapes, {name}: {:.1} us a block, most {:.1}", took.iter().sum::<f64>() / took.len() as f64, took.iter().copied().fold(0.0, f64::max));
     }
+    for (name, which) in [("none", 0u32), ("press, strike, puff, bend", 1), ("band", 2), ("squelch", 4), ("vary, wander, grow", 8), ("all", 15)] {
+        let mut c = chip(&image, &names);
+        c.call("bench_setup", &[4, 0]);
+        c.call("bench_fields", &[which]);
+        c.call("bench_notes", &[0]);
+        let mut took = [0.0f64; 4];
+        for _ in 0..300 { for part in 0..4 { took[part as usize] += c.call("bench_track", &[part]) / 300.0; } }
+        println!("fields, {name}: bass {:.1} lead {:.1} stab {:.1} pad {:.1} us, one, one, four and five voices", took[0], took[1], took[2], took[3]);
+    }
     let done: Vec<_> = std::thread::scope(|s| {
         let all: Vec<_> = jobs.iter().enumerate().map(|(i, &(style, busy, drums, settled, changes))| { let (image, names, look) = (&image, &names, &look); s.spawn(move || { let mut c = chip(image, names); let r = play(&mut c, style, busy, drums, settled, i == 0, look, changes); (r, c.spent, c.times) }) }).collect();
         all.into_iter().map(|t| t.join().unwrap()).collect()

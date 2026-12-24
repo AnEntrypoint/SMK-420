@@ -237,6 +237,33 @@ static void sources(void)
     CHECK(level_of(200000, 20000) < 1e-3, "the loops' level does not silence the loops: %.4f", level_of(200000, 20000));
 }
 
+static void nothing_hangs(void)
+{
+    static const uint32_t KEY[3] = {40, 47, 52}, FROM[2] = {SND_LIVE, SND_LOOPS + 3u};
+    begin();
+    snd_part_t *p = &rig.part[SND_STAB];
+    uint32_t tried = 0, left = 0;
+    for (uint32_t length = 2, all = 49; length <= 6; length++, all *= 7) for (uint32_t code = 0; code < all; code++) for (uint32_t first = 0; first < 2; first++) {
+        memset(p->voices, 0, sizeof *p->voices * p->count);
+        p->held = 0;
+        p->patch.mono = (uint8_t)first;
+        uint32_t down = 0;
+        for (uint32_t i = 0, c = code; i < length; i++, c /= 7) {
+            uint32_t act = c % 7;
+            if (act == 6) { p->patch.mono ^= 1u; continue; }
+            if (down >> act & 1u) snd_part_off_from(p, KEY[act % 3], FROM[act / 3]);
+            else snd_part_on_from(p, KEY[act % 3], 100, FROM[act / 3]);
+            down ^= 1u << act;
+        }
+        if (down) continue;
+        tried++;
+        uint32_t open = 0;
+        for (uint32_t i = 0; i < p->count; i++) open |= p->voices[i].gate;
+        left += open;
+    }
+    CHECK(tried > 1000 && !left, "%u of %u orders of keys, loops and the switch to one voice leave a voice open", left, tried);
+}
+
 static void shaped(uint32_t from, uint32_t slot, uint32_t frames)
 {
     const float ticks = 1.3932f;
@@ -355,6 +382,7 @@ int main(int count, char **given)
     shimmer();
     numbers();
     sources();
+    nothing_hangs();
     shapes();
     motions();
     extremes();

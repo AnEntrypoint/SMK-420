@@ -105,6 +105,25 @@ A sound takes 172 bytes, a kit 974 with its name and number. On 2026-12-24 the i
 - Every sound and kit has a fixed number that is never given again, also when the sound is gone. What a set stores must be this number, not the place in the table; `snd_sound_numbered` and `snd_kit_numbered` find it.
 - A new field of `snd_patch_t` or `snd_drum_t` must mean "as before" at 0. Sounds are written with named fields, so older ones stay valid and no version number is needed.
 
+## What a patch can do inside a note
+
+All of these rest at 0. Prices are from the chip model on 2026-12-24, for one voice and block of 725.6 us.
+
+| field | what it does | price |
+|---|---|---|
+| `press` | strength of the strike on filter, FM and bend; 1 = all of it | below 0.1 us |
+| `strike` | FM follows the opening envelope and reaches zero | none |
+| `puff` | noise follows the opening envelope | none |
+| `bend`, `bend_time` | the note starts this many semitones away; seconds until the rest is a thousandth | none |
+| `squelch`, `squelch_time` | resonance starts this much higher and falls back | 0.2 us |
+| `vary` | every strike differs a little in cutoff, FM and level, only downward from the patch | none |
+| `wander`, `wander_speed` | cutoff and FM drift inside the note without repeating, up to so many semitones down; turns a second | none |
+| `grow` | seconds until the motion has its full depth | none |
+| `band` | the filter as a band-pass | 1 to 2 us |
+| `strum`, `uneven` | seconds between the notes of a chord and how uneven their levels are, through `snd_part_on_later(.., nth)`; the first note never waits | none |
+
+`vary` and `wander` go down only because a brighter voice would lose the half rate: with drift in both directions the pad cost 235 us instead of 159. Neither touches pitch or phase, so a bass stays exact.
+
 ## Origin and licence
 
 All files are GPL-3.0-only and written here. Two contain a model taken from another project's source, both GPL-3.0-only:

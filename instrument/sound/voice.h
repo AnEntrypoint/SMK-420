@@ -17,7 +17,7 @@ enum snd_control {
     SND_CONTROLS
 };
 
-enum { SND_RATE_ATTACK, SND_RATE_DECAY, SND_RATE_RELEASE, SND_RATE_OPEN, SND_RATE_CLOSE, SND_RATE_GLIDE, SND_RATE_INTERVAL, SND_RATES };
+enum { SND_RATE_ATTACK, SND_RATE_DECAY, SND_RATE_RELEASE, SND_RATE_OPEN, SND_RATE_CLOSE, SND_RATE_GLIDE, SND_RATE_BEND, SND_RATE_SQUELCH, SND_RATE_INTERVAL, SND_RATES };
 
 typedef struct { float sine, saw, pulse, duty, sub, noise, bite, open; } snd_tone_t;
 
@@ -30,6 +30,8 @@ typedef struct {
     float motion, speed, motion_open, motion_duty, motion_pitch;
     float motion_shape, motion_level, motion_pan, motion_bite, motion_width;
     float ratio, glide, push, level, full;
+    float press, strike, puff, bend, bend_time, band;
+    float squelch, squelch_time, vary, wander, wander_speed, grow, strum, uneven;
     uint8_t kind, width, mono, sync, restart, sub_down, wave;
 } snd_patch_t;
 
@@ -38,12 +40,12 @@ enum { SND_LATE = 7 };
 typedef struct {
     uint32_t phase[SND_OSCILLATORS], sub, wobble, age;
     float stage[4], lag, moving[5], side[2];
-    float loud, open, loud_heard, note, target, velocity, drift, moved, chance, pan, wide;
+    float loud, open, loud_heard, note, target, velocity, drift, moved, chance, pan, wide, sunk, squelched, held_for, roam, roam_was, roam_goal, own_open, own_bite, own_level;
     float pole, lag_pole, input, loop, trim;
     snd_tone_t tone;
     float last[2], rest[2], mixed[3], stack, bent;
-    uint32_t seed;
-    uint8_t key, gate, part_of_loud, part_of_open, fresh, source, shaped;
+    uint32_t seed, roam_seed;
+    uint8_t key, gate, part_of_loud, part_of_open, fresh, source, shaped, wait;
 } snd_voice_t;
 
 typedef struct {
@@ -188,6 +190,21 @@ static void snd_voice_on(snd_part_t *p, snd_voice_t *v, uint32_t note, uint32_t 
     v->target = (float)note;
     if (!sounded || p->patch.glide <= 0.0f || !p->patch.mono) v->note = v->target;
     v->velocity = (float)velocity * (1.0f / 127.0f);
+    v->sunk = v->squelched = 1.0f;
+    v->held_for = 0.0f;
+    v->own_open = v->own_bite = 0.0f;
+    v->own_level = 1.0f;
+    v->wait = 0;
+    if (p->patch.vary > 0.0f) {
+        v->own_open = 4.0f * p->patch.vary * (snd_noise(&p->seed) - 1.0f);
+        v->own_bite = 0.25f * p->patch.vary * (snd_noise(&p->seed) - 1.0f);
+        v->own_level = 1.0f - 0.2f * p->patch.vary * (0.5f + 0.5f * snd_noise(&p->seed));
+    }
+    if (p->patch.wander > 0.0f && !sounded) {
+        v->roam_seed = p->seed ^ note * 2654435761u;
+        v->roam = 1.0f;
+        v->roam_was = v->roam_goal = 0.0f;
+    }
     v->key = (uint8_t)note;
     v->gate = 1;
     v->part_of_loud = v->part_of_open = 1;
@@ -209,7 +226,7 @@ static void snd_part_forget(snd_part_t *p, uint32_t note, uint32_t source)
     p->held = (uint8_t)kept;
 }
 
-static void snd_part_on_from(snd_part_t *p, uint32_t note, uint32_t velocity, uint32_t from)
+static void snd_part_on_later(snd_part_t *p, uint32_t note, uint32_t velocity, uint32_t from, uint32_t nth)
 {
     uint32_t source = snd_source_of(from);
     snd_part_forget(p, note, source);
@@ -229,7 +246,13 @@ static void snd_part_on_from(snd_part_t *p, uint32_t note, uint32_t velocity, ui
     }
     snd_voice_on(p, best, note, velocity);
     snd_voice_held_by(p, best, from);
+    if (!nth || p->patch.mono) return;
+    static const float softer[4] = {0.3f, 0.6f, 0.15f, 0.45f};
+    best->velocity *= 1.0f - snd_clamp(p->patch.uneven, 0.0f, 1.0f) * softer[(nth - 1u) & 3u];
+    if (best->fresh && p->patch.strum > 0.0f) best->wait = (uint8_t)snd_clamp(p->patch.strum * (SND_RATE / SND_BLOCK) * ((float)nth + 0.4f * snd_noise(&p->seed)), 0.0f, 60.0f);
 }
+
+static void snd_part_on_from(snd_part_t *p, uint32_t note, uint32_t velocity, uint32_t from) { snd_part_on_later(p, note, velocity, from, 0); }
 
 static void snd_part_on(snd_part_t *p, uint32_t note, uint32_t velocity) { snd_part_on_from(p, note, velocity, SND_LIVE); }
 
@@ -238,6 +261,7 @@ static void snd_part_off_from(snd_part_t *p, uint32_t note, uint32_t from)
     uint32_t source = snd_source_of(from);
     snd_part_forget(p, note, source);
     if (p->patch.mono && p->held) {
+        for (uint32_t i = 1; i < p->count; i++) if (p->voices[i].key == note && p->voices[i].source == source) p->voices[i].gate = 0;
         snd_voice_t *v = &p->voices[0];
         v->key = p->keys[p->held - 1u];
         v->target = (float)v->key;
@@ -505,6 +529,18 @@ static inline float snd_common(float voices)
     return snd_mix(share[whole - 1u], share[whole], voices - (float)whole);
 }
 
+static float snd_voice_roams(const snd_patch_t *patch, snd_voice_t *v, uint32_t n)
+{
+    v->roam += patch->wander_speed * (1.0f / SND_RATE) * (float)n;
+    if (v->roam >= 1.0f) {
+        v->roam = 0.0f;
+        v->roam_was = v->roam_goal;
+        v->roam_goal = snd_noise(&v->roam_seed);
+    }
+    float x = v->roam;
+    return v->roam_was + (v->roam_goal - v->roam_was) * x * x * (3.0f - 2.0f * x);
+}
+
 typedef struct { float saw, pulse, sine; const float *share; } snd_gains_t;
 typedef struct { uint32_t phase[SND_OSCILLATORS + 1], step[SND_OSCILLATORS + 1], offset, bend, count, fine; float ratio[SND_OSCILLATORS], other, index, index_was, (*jump)[SND_BLOCK + 4]; } snd_pitches_t;
 
@@ -559,7 +595,7 @@ static inline float snd_sat_in(float x)
     return x - x * z * (1.0653350f - z * 0.5107221f);
 }
 
-static float snd_ladder(snd_voice_t *v, const float *in, float *to, uint32_t n, const float *goal, float amp, float amp_up)
+static inline __attribute__((always_inline)) float snd_ladder_steps(snd_voice_t *v, const float *in, float *to, uint32_t n, const float *goal, float amp, float amp_up, float band, int banded)
 {
     enum { POLE, LAG, INPUT, LOOP, SPAN = 8 };
     const float bias = 0.0457764f * SND_LADDER_UNIT, bias_out = 0.0457582f * SND_LADDER_UNIT;
@@ -595,7 +631,8 @@ static float snd_ladder(snd_voice_t *v, const float *in, float *to, uint32_t n, 
             v5 = twice * (y4 - lag);
             lag += v5;
             amp += amp_up;
-            y4 = (y4 - bias_out) * amp;
+            if (banded) y4 = (y4 - bias_out + band * (3.0f * (y2 - y3 - y3 + y4) - y4 + bias_out)) * amp;
+            else y4 = (y4 - bias_out) * amp;
             to[i] += y4;
         }
         in += left;
@@ -619,7 +656,33 @@ static float snd_ladder(snd_voice_t *v, const float *in, float *to, uint32_t n, 
     return y4;
 }
 
+static float snd_ladder_band(snd_voice_t *v, const float *in, float *to, uint32_t n, const float *goal, float amp, float amp_up, float band) { return snd_ladder_steps(v, in, to, n, goal, amp, amp_up, band, 1); }
+static float snd_ladder(snd_voice_t *v, const float *in, float *to, uint32_t n, const float *goal, float amp, float amp_up) { return snd_ladder_steps(v, in, to, n, goal, amp, amp_up, 0.0f, 0); }
+
 typedef struct { float jump[2][SND_BLOCK + 4]; uint32_t sided; } snd_desk_t;
+
+static void snd_resonant(float pushed, float r, float *loop, float *push, float *trim)
+{
+    float x = r < 0.9f ? r * (1.0f / 0.9f) : 1.0f, turns = 2.86f * x * (1.6f - 0.6f * x) + (r > 0.9f ? (r - 0.9f) * 6.0f : 0.0f);
+    *loop = turns;
+    *push = 0.25f * pushed * (1.0f + 0.55f * turns);
+    *trim = 4.0f / (pushed * (1.0f + 0.18f * turns));
+}
+
+static void snd_voice_rests(const snd_part_t *p, snd_voice_t *v, snd_desk_t *k, float *mid, float *side, uint32_t n)
+{
+    if (snd_abs(v->rest[0]) + snd_abs(v->rest[1]) <= 1e-6f) { v->rest[0] = v->rest[1] = 0.0f; return; }
+    float rest = v->rest[0], rest_side = v->rest[1], fade = p->halved ? 0.956484f : 0.978f;
+    k->sided = 1;
+    for (uint32_t i = 0; i < n; i++) {
+        rest *= fade;
+        rest_side *= fade;
+        mid[i] += rest;
+        side[i] += rest_side;
+    }
+    v->rest[0] = rest;
+    v->rest[1] = rest_side;
+}
 
 static void snd_voice_block(const snd_part_t *p, snd_voice_t *v, snd_desk_t *k, const snd_tone_t *tone, float *mid, float *side, uint32_t frames, uint32_t n)
 {
@@ -631,17 +694,26 @@ static void snd_voice_block(const snd_part_t *p, snd_voice_t *v, snd_desk_t *k, 
     float loud_was = v->loud_heard, over = 1.0f / (float)n;
     v->loud = snd_contour(v->loud, &v->part_of_loud, v->gate, rate[SND_RATE_ATTACK], rate[SND_RATE_DECAY], patch->sustain, rate[SND_RATE_RELEASE]);
     v->open = snd_contour(v->open, &v->part_of_open, v->gate, rate[SND_RATE_OPEN], rate[SND_RATE_CLOSE], patch->open_sustain, rate[SND_RATE_CLOSE]);
-    float depth = snd_clamp(heard[SND_MOTION] + heard[SND_WHEEL], 0.0f, 1.0f), wave = snd_voice_wave(p, v, frames) * depth;
+    float depth = snd_clamp(heard[SND_MOTION] + heard[SND_WHEEL], 0.0f, 1.0f);
+    if (patch->grow > 0.0f) {
+        v->held_for += (float)frames * (1.0f / SND_RATE);
+        depth *= snd_clamp(v->held_for / patch->grow, 0.0f, 1.0f);
+    }
+    float wave = snd_voice_wave(p, v, frames) * depth, roams = patch->wander > 0.0f ? 0.5f * patch->wander * (snd_voice_roams(patch, v, frames) - 1.0f) : 0.0f;
     snd_tone_t own_tone;
     if (patch->motion_shape != 0.0f || patch->motion_bite != 0.0f) { own_tone = snd_tone_now(patch, heard, wave); tone = &own_tone; }
-    float loud = v->loud * (0.35f + 0.65f * v->velocity) * patch->level * p->level_heard[v->source] * p->shapes[v->shaped] * (1.0f - 0.5f * patch->motion_level * (depth - wave));
+    if (patch->puff > 0.0f) { own_tone = *tone; own_tone.noise *= snd_mix(1.0f, v->open * v->open, patch->puff); tone = &own_tone; }
+    float force = snd_mix(1.0f, 1.45f * v->velocity * v->velocity, patch->press);
+    if (patch->bend != 0.0f) v->sunk *= rate[SND_RATE_BEND];
+    if (patch->squelch != 0.0f) v->squelched *= rate[SND_RATE_SQUELCH];
+    float loud = v->loud * v->own_level * (0.35f + 0.65f * v->velocity) * patch->level * p->level_heard[v->source] * p->shapes[v->shaped] * (1.0f - 0.5f * patch->motion_level * (depth - wave));
     v->loud_heard = loud;
     if (patch->glide > 0.0f) v->note += (v->target - v->note) * (1.0f - rate[SND_RATE_GLIDE]);
     else v->note = v->target;
 
     int fresh = v->fresh;
     v->fresh = 0;
-    float note = snd_clamp(v->note + v->drift + heard[SND_PITCH] + 2.0f * heard[SND_BEND] + wave * patch->motion_pitch + p->fall, 0.0f, 132.0f);
+    float note = snd_clamp(v->note + v->drift + heard[SND_PITCH] + 2.0f * heard[SND_BEND] + wave * patch->motion_pitch + v->sunk * patch->bend * force + p->fall, 0.0f, 132.0f);
     float duty = snd_clamp(tone->duty + 0.3f * wave * patch->motion_duty, 0.04f, 0.96f), turns = snd_turns_at(note) * pace;
     snd_tone_t was = fresh ? *tone : v->tone;
     if (fresh) was.duty = duty;
@@ -657,7 +729,7 @@ static void snd_voice_block(const snd_part_t *p, snd_voice_t *v, snd_desk_t *k, 
     w.offset = offset_was;
     w.count = p->stacked;
     w.other = patch->ratio;
-    w.index = patch->sync ? 0.0f : tone->bite * (0.4f + 0.6f * v->open) * 5.0f;
+    w.index = patch->sync ? 0.0f : tone->bite * snd_mix(0.4f + 0.6f * v->open, v->open, patch->strike) * force * snd_clamp(1.0f + v->own_bite + 0.03f * roams, 0.0f, 2.0f) * 5.0f;
     w.index_was = fresh ? w.index : v->bent;
     v->bent = w.index;
     float synced = patch->sync ? p->apart * snd_pow2(2.0f * tone->bite) - 1.0f : 0.0f;
@@ -678,7 +750,7 @@ static void snd_voice_block(const snd_part_t *p, snd_voice_t *v, snd_desk_t *k, 
         v->tone.duty = was.duty + (float)bend * (float)(int32_t)n * (1.0f / 4294967040.0f);
     }
     w.bend = (uint32_t)bend;
-    float fm = patch->sync ? 0.0f : 0.6f;
+    float fm = patch->sync ? 0.0f : 0.6f * (1.0f - patch->strike);
     float goal_of[3] = {tone->saw + tone->pulse, tone->pulse, tone->sine + fm * tone->bite};
     if (fresh) { for (uint32_t s = 0; s < 3; s++) v->mixed[s] = goal_of[s]; v->stack = voices; }
     const float level[3] = {v->mixed[0], v->mixed[1], v->mixed[2]}, stack_was = v->stack;
@@ -732,13 +804,15 @@ static void snd_voice_block(const snd_part_t *p, snd_voice_t *v, snd_desk_t *k, 
     float filter = heard[SND_FILTER] < 0.0f ? -heard[SND_FILTER] : 0.0f;
     float at = patch->cutoff + tone->open + (v->note + heard[SND_PITCH] - 48.0f) * patch->track;
     at = snd_mix(at, SND_FILTER_FLOOR[patch->kind], filter);
-    at += v->open * (heard[SND_ENVELOPE] * (1.0f - 0.7f * filter)) * (0.6f + 0.4f * v->velocity) + wave * patch->motion_open;
+    at += v->open * (heard[SND_ENVELOPE] * (1.0f - 0.7f * filter)) * snd_mix(0.6f + 0.4f * v->velocity, 1.2f * v->velocity, patch->press) + wave * patch->motion_open + v->own_open + roams;
     at = snd_clamp(p->halved ? at + 12.0f : at, 16.0f, 134.0f);
     uint32_t semitone = (uint32_t)at;
     const float *near = snd_pole[semitone - SND_POLE_FIRST];
     float part = at - (float)semitone, pole = near[0] + (near[2] - near[0]) * part, lag_pole = near[1] + (near[3] - near[1]) * part;
-    float p2 = pole * pole, solved = 1.0f / (1.0f + p->loop * lag_pole * p2 * p2), trim = p->trim;
-    float goal[4] = {pole, lag_pole, solved * p->push, p->loop * solved};
+    float loop = p->loop, push = p->push, trim = p->trim;
+    if (patch->squelch != 0.0f) snd_resonant(patch->push, snd_clamp(heard[SND_RESONANCE] + patch->squelch * v->squelched * force, 0.0f, 1.0f), &loop, &push, &trim);
+    float p2 = pole * pole, solved = 1.0f / (1.0f + loop * lag_pole * p2 * p2);
+    float goal[4] = {pole, lag_pole, solved * push, loop * solved};
     float pan_goal = wave * patch->motion_pan * 0.9f, wide_goal = snd_clamp(patch->spread * 0.7f * (1.0f + wave * patch->motion_width), 0.0f, 1.2f);
     if (p->turned && !fresh) {
         float further = p->halved ? -1.0f : 0.5f;
@@ -752,7 +826,7 @@ static void snd_voice_block(const snd_part_t *p, snd_voice_t *v, snd_desk_t *k, 
     int panned = pan != 0.0f || pan_goal != 0.0f;
     float own[SND_BLOCK], *to = panned ? own : mid;
     if (panned) for (uint32_t i = 0; i < n; i++) own[i] = 0.0f;
-    float last = snd_ladder(v, mix, to, n, goal, amp, (loud * trim - amp) * over), last_side = 0.0f;
+    float last = patch->band > 0.0f ? snd_ladder_band(v, mix, to, n, goal, amp, (loud * trim - amp) * over, patch->band) : snd_ladder(v, mix, to, n, goal, amp, (loud * trim - amp) * over), last_side = 0.0f;
     v->trim = trim;
     v->pan = pan_goal;
     v->wide = wide_goal;
@@ -798,25 +872,14 @@ static void snd_voice_block(const snd_part_t *p, snd_voice_t *v, snd_desk_t *k, 
     }
     v->last[0] = last;
     v->last[1] = last_side;
-    if (snd_abs(v->rest[0]) + snd_abs(v->rest[1]) > 1e-6f) {
-        float rest = v->rest[0], rest_side = v->rest[1], fade = p->halved ? 0.956484f : 0.978f;
-        k->sided = 1;
-        for (uint32_t i = 0; i < n; i++) {
-            rest *= fade;
-            rest_side *= fade;
-            mid[i] += rest;
-            side[i] += rest_side;
-        }
-        v->rest[0] = rest;
-        v->rest[1] = rest_side;
-    } else v->rest[0] = v->rest[1] = 0.0f;
+    snd_voice_rests(p, v, k, mid, side, n);
 }
 
 static void snd_part_rates(snd_part_t *p, uint32_t n)
 {
     const snd_patch_t *patch = &p->patch;
     float length = p->heard[SND_LENGTH];
-    float key[SND_RATES] = {patch->attack, patch->decay * length, patch->release * length, patch->open_attack, patch->open_decay * length, 2.0f * patch->glide, p->heard[SND_INTERVAL]};
+    float key[SND_RATES] = {patch->attack, patch->decay * length, patch->release * length, patch->open_attack, patch->open_decay * length, 2.0f * patch->glide, patch->bend_time, patch->squelch_time, p->heard[SND_INTERVAL]};
     for (uint32_t i = 0; i < SND_RATES; i++) {
         if (p->paced == n && p->key[i] == key[i]) continue;
         p->key[i] = key[i];
@@ -825,10 +888,7 @@ static void snd_part_rates(snd_part_t *p, uint32_t n)
         else p->rate[i] = snd_fall(key[i], n);
     }
     p->paced = n;
-    float r = p->heard[SND_RESONANCE], x = r < 0.9f ? r * (1.0f / 0.9f) : 1.0f;
-    p->loop = 2.86f * x * (1.6f - 0.6f * x) + (r > 0.9f ? (r - 0.9f) * 6.0f : 0.0f);
-    p->push = 0.25f * patch->push * (1.0f + 0.55f * p->loop);
-    p->trim = 4.0f / (patch->push * (1.0f + 0.18f * p->loop));
+    snd_resonant(patch->push, p->heard[SND_RESONANCE], &p->loop, &p->push, &p->trim);
 }
 
 static const float SND_DARK_BELOW[SND_KINDS] = {112.0f, 112.0f, 115.0f, 111.0f};
@@ -839,9 +899,9 @@ static int snd_part_dark(const snd_part_t *p, const snd_tone_t *tone)
 {
     const snd_patch_t *patch = &p->patch;
     const float *heard = p->heard;
-    float limit = (patch->full > 0.0f ? patch->full : SND_DARK_BELOW[patch->kind]) + (p->halved ? 3.0f : 0.0f) - 10.0f * heard[SND_RESONANCE], depth = snd_clamp(heard[SND_MOTION] + heard[SND_WHEEL], 0.0f, 1.0f);
+    float limit = (patch->full > 0.0f ? patch->full : SND_DARK_BELOW[patch->kind]) + (p->halved ? 3.0f : 0.0f) - 10.0f * snd_clamp(heard[SND_RESONANCE] + (patch->squelch > 0.0f ? 1.45f * patch->squelch : 0.0f), 0.0f, 1.0f), depth = snd_clamp(heard[SND_MOTION] + heard[SND_WHEEL], 0.0f, 1.0f);
     float filter = heard[SND_FILTER] < 0.0f ? -heard[SND_FILTER] : 0.0f, contour = heard[SND_ENVELOPE] * (1.0f - 0.7f * filter);
-    float bite = snd_clamp(tone->bite + depth * patch->motion_bite, 0.0f, 1.0f), moves = heard[SND_PITCH] + 2.0f * snd_abs(heard[SND_BEND]) + depth * patch->motion_pitch;
+    float bite = snd_clamp(tone->bite + depth * patch->motion_bite, 0.0f, 1.0f) * (1.0f + 0.45f * patch->press), moves = heard[SND_PITCH] + 2.0f * snd_abs(heard[SND_BEND]) + depth * patch->motion_pitch;
     float above = heard[SND_INTERVAL] > 0.0f ? heard[SND_INTERVAL] : 0.0f, sides = patch->sync ? 0.0f : patch->ratio * (1.0f + 5.0f * bite) * (bite > 1e-4f ? 1.0f : 0.0f);
     float base = patch->cutoff + tone->open + snd_abs(patch->motion_open) * depth + (patch->motion_shape != 0.0f ? 18.0f * depth : 0.0f);
     if (contour < 0.0f) contour = 0.0f;
@@ -849,8 +909,8 @@ static int snd_part_dark(const snd_part_t *p, const snd_tone_t *tone)
     for (uint32_t i = 0; i < p->count; i++) {
         const snd_voice_t *v = &p->voices[i];
         if (!snd_voice_sounds(v)) continue;
-        float note = v->note > v->target ? v->note : v->target, open = v->part_of_open == 1u ? v->open + (1.25f - v->open) * p->rate[SND_RATE_OPEN] : v->open;
-        float at = snd_mix(base + (note + heard[SND_PITCH] - 48.0f) * patch->track, SND_FILTER_FLOOR[patch->kind], filter) + (open < 1.0f ? open : 1.0f) * contour * (0.6f + 0.4f * v->velocity);
+        float note = (v->note > v->target ? v->note : v->target) + (patch->bend > 0.0f ? 1.45f * patch->bend * v->sunk : 0.0f), open = v->part_of_open == 1u ? v->open + (1.25f - v->open) * p->rate[SND_RATE_OPEN] : v->open;
+        float at = snd_mix(base + (note + heard[SND_PITCH] - 48.0f) * patch->track, SND_FILTER_FLOOR[patch->kind], filter) + (open < 1.0f ? open : 1.0f) * contour * snd_mix(0.6f + 0.4f * v->velocity, 1.2f * v->velocity, patch->press);
         float highest = note + moves + above;
         if (!(at <= limit - (highest > SND_FOLDS_ABOVE ? SND_FOLDS_BY * (highest - SND_FOLDS_ABOVE) : 0.0f) && highest <= 90.0f)) return 0;
         if (sides > 0.0f && snd_turns_at(snd_clamp(highest, 0.0f, 132.0f)) * (1.0f + sides) > SND_SIDES_BELOW * (p->halved ? 1.4f : 1.0f)) return 0;
@@ -951,7 +1011,12 @@ static uint32_t snd_part_open(snd_part_t *p, uint32_t n)
 
 static void snd_part_voice(snd_part_t *p, uint32_t i, snd_desk_t *k, float *mid, float *side, uint32_t n, uint32_t steps)
 {
-    if (snd_voice_sounds(&p->voices[i])) snd_voice_block(p, &p->voices[i], k, &p->now, mid, side, n, steps);
+    snd_voice_t *v = &p->voices[i];
+    if (!snd_voice_sounds(v)) return;
+    if (v->wait) {
+        v->wait--;
+        snd_voice_rests(p, v, k, mid, side, steps);
+    } else snd_voice_block(p, v, k, &p->now, mid, side, n, steps);
 }
 
 static int snd_part_close(snd_part_t *p, float *left, float *right, float *side, uint32_t sided, uint32_t steps)

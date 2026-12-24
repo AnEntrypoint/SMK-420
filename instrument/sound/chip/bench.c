@@ -50,6 +50,17 @@ void bench_setup(uint32_t style, uint32_t busy)
     snd_rig_shared(&rig, SND_SHARED_DUCK, 9000);
 }
 
+void bench_fields(uint32_t which)
+{
+    for (uint32_t k = 0; k < SND_KINDS; k++) {
+        snd_patch_t *p = &rig.part[k].patch;
+        if (which & 1u) { p->press = 0.6f; p->strike = 1.0f; p->puff = 0.8f; p->bend = -3.0f; p->bend_time = 0.05f; }
+        if (which & 2u) p->band = 0.6f;
+        if (which & 4u) { p->squelch = 0.5f; p->squelch_time = 0.2f; }
+        if (which & 8u) { p->vary = 0.5f; p->wander = 5.0f; p->wander_speed = 2.0f; p->grow = 0.5f; }
+    }
+}
+
 void bench_drums(uint32_t drums) { for (uint32_t d = 0; d < drums; d++) snd_rig_hit(&rig, d, 110); }
 
 void bench_notes(uint32_t drums)
