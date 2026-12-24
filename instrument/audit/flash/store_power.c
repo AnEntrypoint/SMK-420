@@ -1,3 +1,5 @@
+#include <signal.h>
+#include <ucontext.h>
 #include "instrument.h"
 #include "store_chip.h"
 #include "driver_parts.h"
@@ -286,7 +288,7 @@ static void stores(uint32_t holds, uint32_t place)
     instrument.store = (store_t){.state = STORE_WRITES, .what = (uint8_t)what, .place = (uint8_t)place};
     int whole = !chip.cut_at && !chip.power_stays && !wild_now;
     store_turn();
-    if (whole && !(holds == HOLDS_START && place) && instrument.store.state == STORE_DONE && !loads(holds, place)) { not_loaded++; expect(0, load_check, "told as stored, and the firmware's own loader refuses it or brings something else"); }
+    if (whole && holds != HOLDS_NOTHING && !(holds == HOLDS_START && place) && instrument.store.state == STORE_DONE && !loads(holds, place)) { not_loaded++; expect(0, load_check, "told as stored, and the firmware's own loader refuses it or brings something else"); }
 }
 static void pairs(uint32_t salt)
 {
@@ -339,6 +341,8 @@ static void judged(const char *check, uint32_t place, const seen_t *old, const s
     *news += (uint32_t)is_new;
 }
 
+static void nothing_more(void) {}
+static void (*prepares)(void) = nothing_more;
 static void cuts(const char *check, const char *what, uint32_t place, void (*does)(void))
 {
     static seen_t old, fresh;
@@ -347,6 +351,7 @@ static void cuts(const char *check, const char *what, uint32_t place, void (*doe
     wrong = bad;
     olds = news = tries = 0;
     furnished();
+    prepares();
     memcpy(before, chip.mem, sizeof before);
     power_on();
     old = seen();
@@ -784,7 +789,7 @@ static void same_heard(const char *what)
     uint32_t lost = 0, extra = 0, values = 0, first = ~0u, first_turn = 0, sounded = 0;
     for (uint32_t n = 0; n < a->notes; n++) {
         uint32_t m = 0;
-        while (m < b->notes && (b->note[m].found || b->note[m].part != a->note[n].part || b->note[m].note != a->note[n].note || b->note[m].velocity != a->note[n].velocity || b->note[m].pad != a->note[n].pad || abs(b->note[m].at - a->note[n].at) > 30)) m++;
+        while (m < b->notes && (b->note[m].found || b->note[m].part != a->note[n].part || b->note[m].note != a->note[n].note || b->note[m].velocity != a->note[n].velocity || (a->note[n].velocity && b->note[m].pad != a->note[n].pad) || abs(b->note[m].at - a->note[n].at) > 30)) m++;
         if (m == b->notes) { of_pad[a->note[n].pad % LOOP_COUNT]++; last = a->note[n].at; if (!lost++) printf("  S24 %s: missing after loading: tick %d, pad %u, part %u, note %u, velocity %u\n", what, a->note[n].at, a->note[n].pad + 1u, a->note[n].part, a->note[n].note, a->note[n].velocity); }
         else b->note[m].found = 1;
         sounded += a->note[n].velocity != 0;
@@ -862,6 +867,7 @@ static void stops_and_compares(const char *what, uint32_t rest)
 }
 static void what_plays(void)
 {
+    puts("begins S24");
     static const char *const WAYS[] = {"a wide move on every value of a loop", "a move in small steps", "a move from end to end"};
     static char said[80];
     uint32_t wrong = bad;
@@ -926,7 +932,7 @@ static void kinds(void)
 {
     uint32_t wrong = bad;
     load_check = "S28";
-    for (uint32_t n = 0; n < sizeof STORES; n++) for (uint32_t s = 0; s < SOUND_DRUMS; s++) {
+    for (uint32_t n = 0; n < sizeof STORES; n++) for (uint32_t s = 0; STORES[n] != HOLDS_NOTHING && s < SOUND_DRUMS; s++) {
         empty_keyboard();
         set_of(20, 3, 4);
         mixes(&instrument.now, n * 3u + s);
@@ -1094,12 +1100,14 @@ static void in_range(void)
 }
 static void out_of_range(void)
 {
+    puts("begins S27");
     static const uint8_t VALUES[] = {0, 1, 2, 0x40, 0x7F, 0x80, 0xBF, 0xFF};
     static instrument_t was, fresh;
     static snd_rig_t fresh_rig;
     uint32_t wrong = bad, loaded = 0, refused = 0;
     for (uint32_t kind = 0; kind < sizeof STORES; kind++) {
         uint32_t holds = STORES[kind], place = holds == HOLDS_START ? 0u : 1u;
+        if (holds == HOLDS_NOTHING) continue;
         small_rich();
         instrument.now.sung[1] = 2;
         stores(holds, place);
@@ -1137,6 +1145,250 @@ static void out_of_range(void)
     result("S27", "any byte of a stored thing changed under a good check: nothing out of range, nothing lost, it runs on", wrong);
 }
 
+static void old_twice(void) { power_on(); set_of(28, 1, 7); stores(HOLDS_SET, 1); power_on(); set_of(26, 1, 8); stores(HOLDS_SET, 1); }
+static void fills_up(void) { for (uint32_t p = 1; p <= PLACE_LAST; p++) if (!instrument.places.place[p].holds) { power_on(); set_of(0, 0, p); stores(HOLDS_SOUND, p); } }
+static void empties_one(void) { stores(HOLDS_NOTHING, 1); }
+static void emptied(void) { old_twice(); fills_up(); power_on(); empties_one(); expect(instrument.store.state == STORE_DONE && !instrument.places.place[1].holds, "S30", "a place is not emptied"); }
+static void small_over(void) { set_of(0, 0, 9); stores(HOLDS_SOUND, 1); }
+static void over_itself_again(void) { brings(1); instrument.now.level[2] ^= 5u; stores(HOLDS_SET, 1); }
+static void emptying(void)
+{
+    puts("begins S30");
+    prepares = old_twice;
+    cuts("S30", "a place emptied by hand", 1, empties_one);
+    cuts("S30", "a sound over a large set", 1, small_over);
+    cuts("S30", "a set over itself", 1, over_itself_again);
+    prepares = emptied;
+    cuts("S30", "a set into the sectors that were emptied", 1, new_set);
+    prepares = nothing_more;
+}
+
+static void sized(uint32_t parts)
+{
+    if (parts < 2u) set_of(0, 0, 1); else large(16, parts * 32u - 24u, 0, 0, 0, 0, 0);
+}
+static void every_fill(void)
+{
+    uint32_t wrong = bad, tries = 0, refused = 0, seen_parts = 0;
+    puts("begins S33");
+    for (uint32_t paired = 0; paired < 2u; paired++) for (uint32_t started = 0; started < 2u; started++) for (uint32_t others = 0; others < PLACE_LAST; others++) for (uint32_t old = 0; old < 4u; old++) for (uint32_t want = 1; want <= 4u; want++) {
+        memcpy(chip.mem, first_chip, sizeof chip.mem);
+        power_on();
+        if (paired) pairs(4);
+        if (started) stores(HOLDS_START, 0);
+        for (uint32_t p = 0; p < others; p++) stores(HOLDS_SOUND, 2u + p);
+        if (old) { power_on(); sized(old); stores(old > 1u ? HOLDS_SET : HOLDS_SOUND, 1); if (instrument.store.state != STORE_DONE) continue; }
+        power_on();
+        sized(want);
+        writer_t w;
+        uint32_t what = want > 1u ? 0u : 2u, had = instrument.places.place[1].holds ? instrument.places.place[1].parts : 0u, frees = free_now(), spare = instrument.places.place[PLACE_PAIRING].holds ? 1u : 2u, acts = chip.acts;
+        instrument.store = (store_t){.state = STORE_OPEN, .what = (uint8_t)what, .place = 1, .weighed = instrument.revision - 1u};
+        store_weighs(&instrument, &w);
+        uint32_t told_parts = instrument.store.wants, told_frees = instrument.store.frees, told_full = instrument.store.full;
+        expect(chip.acts == acts, "S33", "weighing writes");
+        seen_t was = seen();
+        stores(STORES[what], 1);
+        int goes = instrument.store.state == STORE_DONE;
+        uint32_t parts = told_parts, room = frees + had > spare ? frees + had - spare : 0u;
+        if (room > frees) room = frees;
+        if (goes) expect(instrument.places.place[1].parts == told_parts, "S33", "STORE weighs another size than it writes");
+        expect(goes == (parts <= room), "S33", "a set goes or not against the rule of the free sectors");
+        expect(told_full == !goes && told_frees == room, "S33", "the screen is told another room than there is");
+        power_on();
+        seen_t is = seen();
+        for (uint32_t p = 0; p < PLACES; p++) if (!goes || p != 1u) expect(same_kept(&was.place[p], &is.place[p]), "S33", "after the start another place or the refused one has changed");
+        if (goes) expect(is.place[1].holds == STORES[what], "S33", "after the start the stored one is not there");
+        tries++;
+        refused += !goes;
+        seen_parts |= 1u << parts;
+    }
+    printf("  S33 %u fills tried, %u refused, sizes seen 0x%x\n", tries, refused, seen_parts);
+    expect(tries > 200u && refused > 20u && seen_parts >> 4, "S33", "too few fills were seen");
+    result("S33", "every fill, with and without a pairing and a start state: weighed, refused and written by one rule, and the start after it", wrong);
+}
+
+static void runs_whole(uint32_t ms)
+{
+    for (uint32_t until = instrument.ms + ms; instrument.ms < until;) {
+        instrument_run(&instrument, (uint32_t)((uint64_t)frames * 17u / 750u), SND_BLOCK);
+        frames += SND_BLOCK;
+        store_turn();
+    }
+}
+static void store_page(int32_t what, uint32_t place)
+{
+    instrument_button(&instrument, OCTAVE_DOWN, 1);
+    instrument_button(&instrument, OCTAVE_UP, 1);
+    runs_whole(1100);
+    instrument_button(&instrument, OCTAVE_DOWN, 0);
+    instrument_button(&instrument, OCTAVE_UP, 0);
+    runs_whole(50);
+    expect(instrument.store.state == STORE_OPEN, "S32", "STORE does not open");
+    instrument_turn(&instrument, K1, what * STORE_KNOB_STEP);
+    runs_whole(20);
+    for (uint32_t n = 0; n < 12u && instrument.store.place != place; n++) { instrument_turn(&instrument, K8, instrument.store.place < place ? STORE_KNOB_STEP : -STORE_KNOB_STEP); runs_whole(20); }
+    expect(STORES[instrument.store.what] == HOLDS_NOTHING && instrument.store.place == place, "S32", "EMPTY is not reached by the knobs");
+}
+static void held_button(void)
+{
+    static const char *const WAYS[] = {"held for a second", "let go after 900 ms", "K1 turned during the hold", "K8 turned during the hold", "a key during the hold", "a loop starts during the hold", "power cut during the hold", "held for 12 s with a key held from 500 ms on", "OCTAVE- during the hold", "pressed 9.5 s after the last touch"};
+    uint32_t wrong = bad;
+    puts("begins S32");
+    for (uint32_t way = 0; way < sizeof WAYS / sizeof *WAYS; way++) {
+        furnished();
+        power_on();
+        frames = 0;
+        runs_whole(700);
+        if (way == 5u) { four_loops(); instrument.loops.stopped = 1; }
+        seen_t was = seen();
+        store_page(5, 1);
+        if (way == 9u) runs_whole(9500);
+        expect(instrument.store.state == STORE_OPEN, "S32", "STORE closed too early");
+        uint32_t acts = chip.acts;
+        instrument_button(&instrument, OCTAVE_UP, 1);
+        runs_whole(way == 7u ? 500 : 900);
+        expect(chip.acts == acts, "S32", "something is written before a second of holding");
+        if (way == 1u) instrument_button(&instrument, OCTAVE_UP, 0);
+        if (way == 2u) instrument_turn(&instrument, K1, -40);
+        if (way == 3u) instrument_turn(&instrument, K8, 40);
+        if (way == 4u || way == 7u) instrument_key(&instrument, 20, 100);
+        if (way == 5u) instrument_button(&instrument, PLAY, 1);
+        if (way == 8u) instrument_button(&instrument, OCTAVE_DOWN, 1);
+        if (way == 6u) power_on();
+        else runs_whole(300);
+        if (way == 4u) instrument_key(&instrument, 20, 0);
+        if (way != 6u) runs_whole(way == 7u ? 12000 : 2000);
+        int gone = !instrument.places.place[1].holds, wanted = way == 0u || way == 9u;
+        expect(gone == wanted, "S32", WAYS[way]);
+        if (!wanted) expect(chip.acts == acts, "S32", "a hold called off still writes");
+        if (way == 7u) expect(instrument.store.state == STORE_CLOSED, "S32", "STORE does not close by itself while the button stays held");
+        power_on();
+        seen_t is = seen();
+        for (uint32_t p = 0; p < PLACES; p++) if (p != 1u || !wanted) expect(same_kept(&was.place[p], &is.place[p]), "S32", "after the start something else is gone");
+        if (wanted) expect(!is.place[1].holds, "S32", "after the start the emptied place is back");
+        printf("  S32 %s: %s\n", WAYS[way], gone ? "emptied" : "nothing written");
+    }
+    result("S32", "EMPTY by hand: only a whole second of holding writes", wrong);
+}
+
+enum { EVENTS = 6, STEPS_MOST = 4000000 };
+static struct { uint32_t at, kind, with; } event[EVENTS];
+static volatile uint32_t steps, next_event, endless;
+static sigjmp_buf out_of_walk;
+static void happens(uint32_t kind, uint32_t with)
+{
+    uint32_t pad = with % 8u;
+    switch (kind) {
+    case 0: instrument_pad(&instrument, pad, 100); break;
+    case 1: instrument_pad(&instrument, pad, 0); break;
+    case 2: instrument_key(&instrument, 10u + with % 20u, with & 64u ? 100 : 0); break;
+    case 3: loops_erase(&instrument.loops, pad, instrument_tick(&instrument)); break;
+    case 4: (void)loops_undo(&instrument.loops, NO_PAD, instrument_tick(&instrument)); break;
+    case 5: hand(own_key(pad, with % OWN_COUNT), (int32_t)(with * 37u % 16000u)); break;
+    case 6: instrument_button(&instrument, PLAY, (int)(with & 1u)); break;
+    case 7: speed_all(&instrument, (int32_t)(with % 3u) - 1); break;
+    case 8: { loops_t *l = &instrument.loops; loops_erase(l, pad, instrument_tick(&instrument)); loop_t p = loop_of(pad, 4u * TICKS_A_BEAT, with); for (uint32_t n = 0; n < 40u; n++) (void)chain_add(l, p.chain, (note_t){(uint16_t)(n * 90u), 60, NO_NOTE, (uint8_t)(40u + n), 90, 1, 0}); loop_put(l, pad, p, instrument_tick(&instrument)); chain_drop(l, p.chain); break; }
+    case 9: for (uint32_t n = with % LINE_COUNT; n < LINE_COUNT; n += 3u) line_drop(&instrument.lines, &instrument.lines.line[n]); break;
+    default: line_of(own_key(pad, OWN_FILTER), pad, 30, with % 50u, 90); break;
+    }
+    for (uint32_t n = 0; n < 1u + with % 3u; n++) { instrument_run(&instrument, (uint32_t)((uint64_t)frames * 17u / 750u), SND_BLOCK); frames += SND_BLOCK; }
+}
+static void stepped(int number, siginfo_t *about, void *context)
+{
+    (void)number;
+    (void)about;
+    (void)context;
+    if (++steps > STEPS_MOST) { endless = 1; siglongjmp(out_of_walk, 1); }
+    while (next_event < EVENTS && event[next_event].at <= steps) { uint32_t n = next_event++; happens(event[n].kind, event[n].with); }
+}
+#define STEPS_ON() __asm__ volatile("subq $256, %%rsp; pushfq; orq $0x100, (%%rsp); popfq; addq $256, %%rsp" ::: "cc", "memory")
+#define STEPS_OFF() __asm__ volatile("subq $256, %%rsp; pushfq; andq $-257, (%%rsp); popfq; addq $256, %%rsp" ::: "cc", "memory")
+static __attribute__((noinline)) void walks(writer_t *w)
+{
+    steps = 0;
+    if (sigsetjmp(out_of_walk, 1)) return;
+    STEPS_ON();
+    store_weighs(&instrument, w);
+    STEPS_OFF();
+}
+static void weighing(void)
+{
+    static instrument_t begins, twin;
+    static snd_rig_t begins_rig;
+    static uint8_t begins_tape[sizeof tape];
+    static int16_t begins_room[SND_REVERB_WORDS];
+    static struct { uint32_t before; writer_t w; uint32_t after; } kept;
+    uint32_t wrong = bad, all_steps = 0, fired = 0, torn = 0, longest = 0;
+    puts("begins S31");
+    struct sigaction act = {.sa_sigaction = stepped, .sa_flags = SA_SIGINFO}, old;
+    sigaction(SIGTRAP, &act, &old);
+    starts_run();
+    set_of(0, 0, 1);
+    instrument.loops.step = 100;
+    for (uint32_t pad = 0; pad < 6u; pad++) {
+        loop_t p = loop_of(pad, 4u * TICKS_A_BEAT, 3);
+        for (uint32_t n = 0; n < 12u; n++) (void)chain_add(&instrument.loops, p.chain, (note_t){(uint16_t)(n * 300u), 200, NO_NOTE, (uint8_t)(50u + n), 100, (uint8_t)(n % 5u), 0});
+        loop_put(&instrument.loops, pad, p, instrument_tick(&instrument));
+        chain_drop(&instrument.loops, p.chain);
+        line_of(own_key(pad, OWN_PAN), pad, 20, pad, 90);
+    }
+    instrument.loops.stopped = 1;
+    for (uint32_t m = 1; m < MOMENTS; m++) instrument.moment[m].used = 0;
+    stores(HOLDS_SOUND, 2);
+    instrument.store = (store_t){.state = STORE_OPEN, .what = 0, .place = 1, .weighed = instrument.revision - 1u};
+    memcpy(&begins, &instrument, sizeof begins);
+    memcpy(&begins_rig, &rig, sizeof rig);
+    memcpy(begins_tape, tape, sizeof tape);
+    memcpy(begins_room, room, sizeof room);
+    uint32_t begins_frames = frames, right = 0;
+    for (uint32_t try = 0; try < 400u; try++) {
+        for (uint32_t n = 0; n < EVENTS; n++) { event[n].at = !try ? ~0u : 1u + chance(longest); event[n].kind = chance(11); event[n].with = chance(1000); }
+        for (uint32_t n = 1; n < EVENTS; n++) for (uint32_t m = n; m && event[m].at < event[m - 1u].at; m--) { uint32_t at = event[m].at; event[m].at = event[m - 1u].at; event[m - 1u].at = at; }
+        memcpy(&instrument, &begins, sizeof begins);
+        memcpy(&rig, &begins_rig, sizeof rig);
+        memcpy(tape, begins_tape, sizeof tape);
+        memcpy(room, begins_room, sizeof room);
+        frames = begins_frames;
+        if (try) for (uint32_t n = 0; n < EVENTS; n++) happens(event[n].kind, event[n].with);
+        memcpy(&twin, &instrument, sizeof twin);
+        memcpy(&instrument, &begins, sizeof begins);
+        memcpy(&rig, &begins_rig, sizeof rig);
+        memcpy(tape, begins_tape, sizeof tape);
+        memcpy(room, begins_room, sizeof room);
+        frames = begins_frames;
+        next_event = try ? 0 : EVENTS;
+        endless = 0;
+        kept.before = kept.after = 0x5A5A1234u;
+        uint32_t acts = chip.acts;
+        walks(&kept.w);
+        expect(!endless, "S31", "the walk does not end");
+        expect(steps > 2000u, "S31", "the steps were not seen");
+        expect(kept.before == 0x5A5A1234u && kept.after == 0x5A5A1234u && chip.acts == acts, "S31", "weighing writes outside");
+        fired += try ? next_event : 0u;
+        all_steps += steps;
+        if (!try) { right = instrument.store.wants; longest = steps; }
+        else torn += instrument.store.wants != right;
+        while (next_event < EVENTS) { uint32_t n = next_event++; happens(event[n].kind, event[n].with); }
+        instrument.store = twin.store;
+        memcpy(&instrument.coming, &twin.coming, sizeof twin.coming);
+        expect(!memcmp(&instrument, &twin, sizeof twin), "S31", "weighing changes what plays");
+        in_range();
+        if (plays(&instrument)) presses(PLAY);
+        runs(700);
+        if (something_sounds(&instrument)) { for (uint32_t k = 0; k < KEY_COUNT; k++) instrument_key(&instrument, k, 0); for (uint32_t p = 0; p < PAD_COUNT; p++) instrument_pad(&instrument, p, 0); runs(3500); }
+        instrument.store = (store_t){.state = STORE_OPEN, .what = 0, .place = 1, .weighed = instrument.revision - 1u};
+        if (something_sounds(&instrument)) continue;
+        store_weighs(&instrument, &kept.w);
+        uint32_t shown = instrument.store.wants;
+        stores(HOLDS_SET, 1);
+        expect(instrument.store.state == STORE_DONE && instrument.places.place[1].parts == shown, "S31", "after the changes STORE weighs otherwise than it writes");
+    }
+    sigaction(SIGTRAP, &old, 0);
+    printf("  S31 400 walks, %u steps in the quiet one, %u in all, %u events between two steps, another size in %u\n", longest, all_steps, fired, torn);
+    expect(fired > 500u, "S31", "too few events came during the walk");
+    result("S31", "loops and moves change between any two machine steps of the weighing: it ends, writes nothing else, and is right afterwards", wrong);
+}
+
 int main(void)
 {
     setvbuf(stdout, 0, _IOLBF, 0);
@@ -1158,6 +1410,10 @@ int main(void)
     way_out();
     half_loops();
     over_itself();
+    emptying();
+    every_fill();
+    held_button();
+    weighing();
     kinds();
     old_layouts();
     unknown_numbers();

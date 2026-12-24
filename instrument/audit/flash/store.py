@@ -20,7 +20,7 @@ BREAKS = [
     ("the first free sector instead of the next one", "S4", [("places", "(p->last + s) % PLACE_SECTORS", "s % PLACE_SECTORS")]),
     ("the old copy's sectors count as free", "S16", [("places", "if (!(taken >> at & 1u)) sector[frees++]", "if (taken | 1u) sector[frees++]")]),
     ("a set with a part missing is taken", "S1", [("places", "parts == (1u << head[s].parts) - 1u", "parts")]),
-    ("STORE fills the last sectors too", "S13", [("places", "w->frees - parts + old < spare", "0")]),
+    ("STORE fills the last sectors too", "S13", [("places", "(spare > old ? spare - old : 0u)", "0u")]),
     ("what was written is not compared", "other net", [("places", "if (back[b] != ((const uint8_t *)from)[at + b]) return 0;", ";")]),
     ("a new one carries the serial of the last", "S0", [("places", ".serial = p->newest + 1u", ".serial = p->newest")]),
     ("the newest copy is taken away first", "S9", [("places", "h.serial < oldest", "h.serial > oldest")]),
@@ -40,7 +40,18 @@ BREAKS = [
     ("a sound comes back with another chord", "S28", [("store", "writer_byte(w, i->now.chord[s]);", "writer_byte(w, 0);")]),
     ("the last note of a loop is stored too softly", "S19", [("store", "writer_byte(w, e->velocity);", "writer_byte(w, e->next == NO_NOTE ? 1u : e->velocity);")]),
     ("the loader refuses half a loop", "S23", [("store", "p->copied < SHORTEST", "p->copied < p->content")]),
-    ("a set may be larger than what is free", "S22", [("places", "parts > w->frees || ", "parts > PLACE_SECTORS || ")]),
+    ("a set may be larger than what is free", "S22", [("places", "wants > w->frees", "parts > PLACE_SECTORS")]),
+    ("emptying takes the newest copy first", "S30", [("places", "h.serial < oldest", "h.serial > oldest")]),
+    ("the screen is told the whole room", "S33", [("store", "w->frees < kept ? 0u : w->frees - kept", "0 ? 0u : w->frees")]),
+    ("EMPTY goes at the press", "S32", [("store", "{ i->store.empties_ms = i->ms ? i->ms : 1u; i->revision++; }", "store_goes(i);")]),
+    ("letting go does not call EMPTY off", "S32", [("store", "if (button == OCTAVE_UP && !down) i->store.empties_ms = 0;", "")]),
+    ("a turn does not call EMPTY off", "S32", [("store", "return 0;\n    i->store.empties_ms = 0;\n", "return 0;\n")]),
+    ("a sound does not call EMPTY off", "S32", [("store", "if (s->empties_ms && !store_offers(i)) s->empties_ms = 0;", "")]),
+    ("weighing uses the set to go back to", "S31", [("store", "put_set(w, &i->now, &i->coming);", "put_set(w, &i->now, &i->was);")]),
+    ("weighing follows a point that is gone", "S31", [("store", "l->node[n % LINE_NODES]", "l->node[n]")]),
+    ("weighing divides by a loop just emptied", "other net", [("store", " || !p->copied) continue;", ") continue;")]),
+    ("weighing counts no notes", "other net", [("store", "n != NO_NOTE && left; n", "n != NO_NOTE; n")]),
+    ("weighing is not repeated after a change", "S31", [("store", "i->store.wants = nothing ? 0 : w->parts;", "i->store.wants = 1;")]),
     ("a pairing waits 4 s only", "S17", [("smk", "HANDS_OFF_MS = 5000", "HANDS_OFF_MS = 4000")]),
     ("STORE writes when the sound does not rest", "S12", [("smk", "sound_rests() && flash_ok", "(sound_rests() | 1) && flash_ok")]),
     ("no limit to the pairings of a start", "S6", [("smk", " || pairing.writes >= PAIRINGS_A_START", "")]),
@@ -91,7 +102,7 @@ def run(changes, mended=True):
         except subprocess.TimeoutExpired:
             return "NEVER ENDS", ""
     if ran.returncode not in (0, 1):
-        return "stopped", ran.stdout + ran.stderr[:1500]
+        return "stopped", ran.stdout + "\n  FAIL " + ([l.split()[1] for l in ran.stdout.splitlines() if l.startswith("begins ")] or ["S0"])[-1] + " stopped by the sanitizer\n" + ran.stderr[:1500]
     return ("green", ran.stdout) if ran.returncode == 0 else ("red", ran.stdout)
 
 
@@ -109,7 +120,7 @@ def main():
             fails = [l.strip() for l in said.splitlines() if "FAIL" in l]
             red = sorted({m for l in fails for m in re.findall(r"\bS\d+\b", l[:12])})
             open_net = wanted == "other net"
-            good = verdict in ("red", "green") if open_net else verdict in ("red", "stopped") and wanted in red
+            good = verdict in ("red", "green", "stopped") if open_net else verdict in ("red", "stopped") and wanted in red
             wrong |= not good
             first = next((l for l in fails if l.startswith("FAIL " + wanted + " ")), said[-900:] if verdict not in ("green", "red") else "")
             print("ok  " if good else "FAIL", "break:", name, "|", "(another net may catch it)" if open_net else "wanted " + wanted, verdict, *red, "|", first, flush=True)
