@@ -368,6 +368,10 @@ static void families_by_knob(void)
     }
     for (uint32_t n = 0; n < 60; n++) { instrument_turn(&in, K1, 32); wait(8); }
     EXPECT("it stops at the end", patch_page(&in) == PATCHES_KITS && number_of(SOUND_BASS) == bass && !in.swapped);
+    for (uint32_t n = 0; n < 13u; n++) { instrument_turn(&in, K1, -32); wait(8); }
+    wait(CLICK_REST_MS + 50);
+    EXPECT("and back over the empty ones", patch_page(&in) == SND_FAMILY_PSYDUB);
+    for (uint32_t n = 0; n < 13u; n++) { instrument_turn(&in, K1, 32); wait(8); }
     wait(300);
     colours(pad, lit);
     EXPECT("kits are white, the empty ones dark", same_colour(pad[0], SOUND_COLOUR[SOUND_DRUMS]) && !is_dark(pad[1]) && (patch_kit_at(3, 3) < SND_KITS || is_dark(pad[15])));

@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include "loops.h"
 
-enum { LINE_COUNT = 96, LINE_NODES = 3072, NO_NODE = 0xFFFF, HAND_MS = 120, TOUCH_MS = 500, JUMP = 1024, SMALL_STEP = 256, REST_TICKS = 48, LONG_REST_TICKS = 240, LINE_AWAY = 24, CONE = 4096, SEAM_TICKS = 15 };
+enum { LINE_COUNT = 96, LINE_NODES = 3072, NO_NODE = 0xFFFF, HAND_MS = 120, TOUCH_MS = 500, JUMP = 1024, SMALL_STEP = 256, REST_TICKS = 48, LONG_REST_TICKS = 240, LINE_AWAY = 24, CONE = 4096, SEAM_TICKS = 15, LINE_KEYS = 1344 };
 enum { KEPT_ASIDE = 1u << 15, KEPT_ASLEEP = 1u << 14 };
 enum { LINE_FREE, LINE_ON, LINE_ASLEEP, LINE_COMING };
 enum { HAND_OFF, HAND_RESTS, HAND_WRITES };
@@ -15,7 +15,7 @@ typedef struct {
     int32_t low, high;
     uint16_t key, born, gone, woke, slept, kept, loop_born, span, head, tail, base, reads, from, at, nodes, passed;
     int16_t live, before, out;
-    uint8_t state, touched, pad, slide, taking : 1, steps : 1, full : 1;
+    uint8_t state, touched, pad, slide, taking : 1, steps : 1, full : 1, leaps : 1;
 } line_t;
 typedef struct { line_t line[LINE_COUNT]; node_t node[LINE_NODES]; uint16_t free, used; } lines_t;
 
@@ -40,6 +40,7 @@ static void line_flat(lines_t *l, line_t *e)
     e->nodes = 0;
     e->taking = 0;
     e->full = 0;
+    e->leaps = 0;
 }
 
 static void line_drop(lines_t *l, line_t *e) { if (e->state == LINE_FREE) return; line_flat(l, e); e->state = LINE_FREE; }
@@ -221,6 +222,7 @@ static int line_leaps(lines_t *l, line_t *e, uint32_t now)
     }
     e->base = NO_NODE;
     e->at = (uint16_t)now;
+    e->leaps = 0;
     return 1;
 }
 
@@ -230,7 +232,7 @@ static int line_goes_on(lines_t *l, line_t *e, uint32_t ticks)
     if (!line_runs(e)) return 1;
     uint32_t now = ticks % e->span, passed = line_since(e, now, e->at), most = e->span / 2u < GAP ? e->span / 2u : (uint32_t)GAP;
     e->reads = NO_NODE;
-    if (passed > most) { if (!line_leaps(l, e, now)) { line_flat(l, e); return 0; } passed = 0; }
+    if (passed > most || e->leaps) { if (!line_leaps(l, e, now)) { line_flat(l, e); return 0; } passed = 0; }
     if (!line_overtakes(l, e, now, passed) || !line_bends(l, e, now)) { line_flat(l, e); return 0; }
     e->at = (uint16_t)now;
     return 1;
@@ -243,8 +245,9 @@ static void line_fits(lines_t *l, line_t *e, uint32_t length, uint32_t since, in
     line_starts(l, e);
     if (stretches && since) {
         for (uint32_t n = e->head; n != NO_NODE; n = l->node[n].next) l->node[n].at = (uint16_t)((uint64_t)l->node[n].at * length / since > LONGEST ? LONGEST : (uint64_t)l->node[n].at * length / since);
-        e->at = (uint16_t)((uint64_t)e->at * length / since % length);
+        e->at = (uint16_t)((uint64_t)e->at * length / since > LONGEST ? LONGEST : (uint64_t)e->at * length / since);
     }
+    e->leaps = e->at >= length;
     if (l->node[e->head].at >= length) { line_flat(l, e); return; }
     uint32_t n = e->head, kept = 1;
     while (l->node[n].next != NO_NODE && l->node[l->node[n].next].at < length) { n = l->node[n].next; kept++; }
@@ -269,9 +272,12 @@ static void lines_step_back(lines_t *l, uint32_t step, uint32_t pads)
 {
     for (line_t *e = l->line; e < l->line + LINE_COUNT; e++) if (e->state == LINE_ON && e->born == (uint16_t)step && pads >> e->pad % 32u & 1u) { if (line_kept(e)) line_sleeps(e, step); else line_drop(l, e); }
     for (line_t *e = l->line; e < l->line + LINE_COUNT; e++) if (e->state == LINE_ON && e->woke == (uint16_t)step && e->woke != e->slept && pads >> e->pad % 32u & 1u) { line_sleeps(e, e->slept); e->woke = e->slept; }
+    uint32_t on[LINE_KEYS / 32] = {0};
+    for (const line_t *e = l->line; e < l->line + LINE_COUNT; e++) if (e->state == LINE_ON) on[e->key / 32u % (LINE_KEYS / 32)] |= 1u << (e->key & 31u);
     for (line_t *e = l->line; e < l->line + LINE_COUNT; e++) {
         if (e->state != LINE_ASLEEP || e->gone != (uint16_t)step || e->born == (uint16_t)step || !(pads >> e->pad % 32u & 1u)) continue;
-        if (lines_find(l, e->key)) line_drop(l, e);
-        else e->state = LINE_ON;
+        uint32_t *there = &on[e->key / 32u % (LINE_KEYS / 32)], bit = 1u << (e->key & 31u);
+        if (*there & bit) line_drop(l, e);
+        else { e->state = LINE_ON; *there |= bit; }
     }
 }

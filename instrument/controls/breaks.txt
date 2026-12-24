@@ -217,3 +217,5 @@ moves.h|moves_test.c|        if (!turn && !speeds && !e->slide) continue;|      
 moves.h|moves_test.c|        if (!turn && !speeds && !e->slide) continue;|        if (!turn && !speeds) continue;
 instrument.h|homes_test.c|if (page > PATCHES_KITS && !(there >> page & 1u)) return PATCHES_KITS;\n    while (!(there >> page & 1u)) page++;|if (page > PATCHES_KITS && !(there >> page & 1u)) return PATCHES_KITS;
 instrument.h|instrument_test.c|if (there >> next & 1u) { at = next; clicks--; }|{ at = next; clicks--; }
+lines.h|moves_test.c|if (passed > most \p\p e->leaps)|if (passed > most)
+lines.h|moves_test.c|else { e->state = LINE_ON; *there \p= bit; }|else e->state = LINE_ON;

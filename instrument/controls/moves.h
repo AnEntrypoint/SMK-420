@@ -6,6 +6,7 @@ static const uint8_t OWN_JOB[OWN_COUNT] = {J_LOOP_LEVEL, J_LOOP_FILTER, J_LOOP_D
 _Static_assert((int)J_COUNT <= (int)JOB_ROOM && (int)OWN_COUNT <= (int)OWN_ROOM && (int)J_DROPS - (int)J_PUMP == 7 && (int)SND_SHAPES == 8, "each value has a key of its own");
 
 
+_Static_assert((int)KEY_AUTOMATION < (int)LINE_KEYS, "each key has its bit");
 static const uint8_t RIG_OWN[OWN_START] = {[OWN_FILTER] = SND_OWN_FILTER + 1, [OWN_DELAY] = SND_OWN_DELAY + 1, [OWN_REVERB] = SND_OWN_REVERB + 1, [OWN_DECAY] = SND_OWN_DECAY + 1, [OWN_DRIVE] = SND_OWN_DRIVE + 1};
 
 static uint32_t own_key(uint32_t pad, uint32_t own) { return KEY_LOOPS + pad * OWN_ROOM + own; }
@@ -193,16 +194,17 @@ static void take_shapes(instrument_t *i, uint32_t pad)
 static void loops_settle(instrument_t *i, uint32_t step, uint32_t since, int stretches)
 {
     loops_t *l = &i->loops;
+    for (line_t *e = i->lines.line; l->fresh && e < i->lines.line + LINE_COUNT; e++) {
+        if (e->state != LINE_ON || !(l->fresh >> e->pad & 1u)) continue;
+        const loop_t *p = &l->loop[e->pad];
+        if (p->state == LOOP_EMPTY) line_leaves(i, e, step);
+        else if (loop_full(p) && e->taking) { line_fits(&i->lines, e, loop_period(p), since ? since : loop_period(p), stretches); e->loop_born = p->born; }
+    }
     for (uint32_t pad = 0; l->fresh; pad++) {
         if (!(l->fresh >> pad & 1u)) continue;
         l->fresh &= (uint16_t)~(1u << pad);
         const loop_t *p = &l->loop[pad];
         int full = loop_full(p);
-        for (line_t *e = i->lines.line; e < i->lines.line + LINE_COUNT; e++) {
-            if (e->state != LINE_ON || e->pad != pad) continue;
-            if (!full && p->state == LOOP_EMPTY) line_leaves(i, e, step);
-            else if (full && e->taking) { line_fits(&i->lines, e, loop_period(p), since ? since : loop_period(p), stretches); e->loop_born = p->born; }
-        }
         if (full && i->took == pad + 1u) take_shapes(i, pad);
         for (uint32_t k = 0; k < SND_SHAPES; k++) snd_rig_shape(i->rig, pad, k, full ? p->own[OWN_SHAPES + k] : 0);
         for (uint32_t own = 0; own < OWN_START; own++) if (RIG_OWN[own]) snd_rig_own(i->rig, pad, RIG_OWN[own] - 1u, full ? p->own[own] : value_rests(i, own_key(pad, own)));

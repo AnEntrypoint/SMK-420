@@ -384,6 +384,9 @@ static void undo_and_random_hands(void)
                 EXPECT("a move belongs to a loop that is there", in.loops.loop[x->pad].state != LOOP_EMPTY || in.loops.fresh);
                 EXPECT("one move a control", lines_find(&in.lines, x->key) == x);
                 EXPECT("within the loop", !line_runs(x) || x->at < x->span);
+                uint32_t first = line_runs(x) ? in.lines.node[x->head].at : 0, last = 0, wrong = 0;
+                if (line_runs(x)) for (uint32_t k = in.lines.node[x->head].next; k != NO_NODE; k = in.lines.node[k].next) { uint32_t here = line_since(x, in.lines.node[k].at, first); wrong += here <= last; last = here; }
+                EXPECT("its points stand in order", !wrong);
             }
             used += lines_owned(x, owners);
         }
