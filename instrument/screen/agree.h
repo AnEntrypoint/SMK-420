@@ -11,9 +11,9 @@ static const char *const AGREE_RULE[AGREE_RULES] = {
     "the glass is what was drawn", "a word on the glass is the word meant", "a column is the state of its loop", "a column has the letter of what sounds in it", "a column has the bars of its loop", "the line is where the loop is",
     "a pad's light is what its column says", "a held button shows its page", "a button let go is gone from the glass", "a turned control shows its value", "a turned control shows its name", "the tempo", "the sound", "how long the take is",
     "the lit key is the one chosen", "a loop shown as muted does not sound", "a loop shown as running sounds", "the beat"};
-enum { AGREE_KEPT = 1024, AGREE_SETTLES_MS = 350, AGREE_TOUCH_MS = 1700 };
+enum { AGREE_SETTLES_MS = 350, AGREE_TOUCH_MS = 1700 };
 typedef struct {
-    uint32_t looked[AGREE_RULES], wrong[AGREE_RULES], told, hold, hold_ms, knob, knob_ms, touched_ms, still_ms[READ_PADS], runs_ms[READ_PADS], heard_ms[READ_PADS], latest[READ_PADS], kept[AGREE_KEPT], period[READ_PADS];
+    uint32_t looked[AGREE_RULES], wrong[AGREE_RULES], told, hold, hold_ms, knob, knob_ms, touched_ms, still_ms[READ_PADS], runs_ms[READ_PADS], heard_ms[READ_PADS], latest[READ_PADS], period[READ_PADS];
     uint8_t still[READ_PADS], runs[READ_PADS], began;
     uint32_t patient_ms, slot, failing[AGREE_RULES][READ_PADS];
     char list[4096];
@@ -62,13 +62,8 @@ static void agree_words(agree_t *a, const screen_t *s, const uint16_t *glass, ui
         if (i->kind != ITEM_TEXT) continue;
         read_wanted(i->text, want);
         if (!want[0]) continue;
-        uint32_t sum = i->ink + 1u;
-        for (uint32_t c = 0; want[c]; c++) sum = sum * 1000003u + (uint8_t)want[c];
-        for (int32_t y = i->y; y < i->y + i->h && y < READ_SIDE; y++) for (int32_t x = i->x; x < i->x + i->w && x < READ_SIDE; x++) sum = sum * 1000003u + glass[y * READ_SIDE + x];
-        if (a->kept[sum % AGREE_KEPT] == sum) continue;
         a->slot = n;
         int right = read_word(glass, i, has) && !strcmp(want, has);
-        if (right) a->kept[sum % AGREE_KEPT] = sum;
         agree_on(a, AGREE_WORDS, right, ms, "\"%s\" reads \"%s\" at %u, %u, scene %s", want, has, i->x, i->y, READ_SCENE[s->scene]);
     }
 }

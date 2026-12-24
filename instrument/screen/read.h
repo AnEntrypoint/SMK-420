@@ -122,7 +122,7 @@ static int32_t read_line(const read_area_t *a, uint32_t style, int32_t foot, cha
     return many ? unlike : 1 << 20;
 }
 
-static int read_word(const uint16_t *glass, const stage_item_t *i, char said[READ_ROOM])
+static int read_word_new(const uint16_t *glass, const stage_item_t *i, char said[READ_ROOM])
 {
     static read_area_t a;
     int32_t top = -1, foot = 0, best = 1 << 20;
@@ -139,6 +139,20 @@ static int read_word(const uint16_t *glass, const stage_item_t *i, char said[REA
         }
     }
     return best < 1 << 20;
+}
+
+static int read_word(const uint16_t *glass, const stage_item_t *i, char said[READ_ROOM])
+{
+    static struct { uint64_t sum; int found; char said[READ_ROOM]; } known[4096];
+    uint64_t sum = (uint64_t)i->ink * 65536u + i->w * 256u + i->h + 1u;
+    for (int32_t y = i->y; y < i->y + i->h && y < READ_SIDE; y++) for (int32_t x = i->x; x < i->x + i->w && x < READ_SIDE; x++) sum = (sum ^ glass[y * READ_SIDE + x]) * 1099511628211u;
+    uint32_t at = (uint32_t)(sum >> 40) % 4096u;
+    if (known[at].sum != sum) {
+        known[at].sum = sum;
+        known[at].found = read_word_new(glass, i, known[at].said);
+    }
+    memcpy(said, known[at].said, READ_ROOM);
+    return known[at].found;
 }
 
 static void read_wanted(const char *text, char wanted[READ_ROOM])
@@ -173,7 +187,7 @@ static read_pad_t read_pad(const uint16_t *glass, const stage_item_t *i)
     }
     p.state = paper == SCR_RED ? READ_TAKES : green ? READ_RUNS : faint ? READ_STILL : inked ? READ_ERASES : READ_NO_LOOP;
     if (p.state == READ_NO_LOOP) return p;
-    char said[READ_ROOM];
+    char said[READ_ROOM] = "";
     stage_item_t letter = *i;
     letter.h = i->align;
     letter.ink = p.state == READ_STILL ? SCR_FAINT : SCR_INK;
