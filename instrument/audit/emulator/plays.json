@@ -43,6 +43,10 @@
   "misread_newest": [
     {"firmware":"newest","faults":"misread"}
   ],
+  "starts": [
+    {"firmware":"newest","faults":"flicker wakes"},
+    {"firmware":"counts","faults":"flicker"}
+  ],
   "ears": [
     {"firmware":"ours","faults":"ears"}
   ],
@@ -66,6 +70,7 @@
     {"firmware":"ours","faults":"battery plugs"},
     {"firmware":"ours","faults":"store given_up wakes"},
     {"firmware":"ours","faults":"same memory flicker"},
+    {"firmware":"counts","faults":"flicker"},
     {"firmware":"ours","faults":"long"},
     {"firmware":"ours","faults":"pieces speeds"}
   ],

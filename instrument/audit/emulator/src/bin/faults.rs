@@ -66,19 +66,83 @@ fn memory(s: &Stage, r: &mut Report) {
 
 fn in_download_mode(k: &mut Keyboard) -> bool { (0..15).all(|i| k.m.soc.read8(0x01C7_FD80 + i) == b"usb_update_mode"[i as usize]) }
 
+#[derive(Clone, Copy, PartialEq)]
+enum Restart { ProgramAsked, Watchdog, Untold, OffAndOn }
+
+impl Restart {
+    fn told(self) -> &'static str {
+        match self { Restart::ProgramAsked => "restarted by the program", Restart::Watchdog => "restarted by the watchdog", Restart::Untold => "restarted without a told cause", Restart::OffAndOn => "switched off and on" }
+    }
+
+    fn happens(self, k: &mut Keyboard) {
+        let resets = k.m.soc.resets;
+        let con = k.m.soc.read32(0x10000);
+        k.m.soc.write32(0x10000, con | 0x10);
+        for _ in 0..1000 { if k.m.soc.resets == resets { k.m.run(1).expect("the firmware goes on"); } }
+        assert_eq!(k.m.soc.resets, resets + 1, "the emulator restarts");
+        let causes = match self { Restart::ProgramAsked => return, Restart::Watchdog => 4, Restart::Untold => 0, Restart::OffAndOn => 1 };
+        k.m.soc.p33.chip_reset(causes);
+        k.m.soc.write32(0x100C0, 0);
+        assert_eq!(k.m.soc.read32(0x100C0), 0, "the core's own cause can be cleared");
+    }
+}
+
+const FAILURE_LINES: [usize; 4] = [60, 90, 140, 170];
+const LINE_ROWS: usize = 24;
+const FAILURE_SHOWN_MS: u64 = 2900;
+
+fn names_the_failure(k: &Keyboard) -> bool {
+    let row = |y: usize| &k.m.soc.lcd.fb[240 * y..240 * (y + 1)];
+    let written = |from: usize| (from..from + LINE_ROWS).any(|y| row(y).iter().any(|&p| p != row(from)[0]));
+    let between = |y: usize| !FAILURE_LINES.iter().any(|&from| (from..from + LINE_ROWS).contains(&y));
+    FAILURE_LINES.iter().all(|&from| written(from)) && (0..240).filter(|&y| between(y)).all(|y| row(y).iter().all(|&p| p == 0))
+}
+
+fn watched_start(k: &mut Keyboard, ms: u64) -> (Option<u64>, Option<u64>) {
+    let from = k.microseconds();
+    let (mut named, mut gone) = (None, None);
+    for _ in 0..ms {
+        k.wait(1);
+        let now = (k.microseconds() - from) / 1000;
+        if named.is_none() && names_the_failure(k) { named = Some(now); }
+        if in_download_mode(k) { gone = Some(now); break; }
+    }
+    (named, gone)
+}
+
+fn drawn_apart(s: &Stage, name: &str) -> Vec<u16> {
+    let bytes = std::fs::read(format!("{}/{name}", s.folder)).unwrap_or_else(|why| panic!("{name}: {why}"));
+    bytes.chunks_exact(2).map(|b| u16::from_be_bytes([b[0], b[1]])).collect()
+}
+
 fn flicker(s: &Stage, r: &mut Report) {
-    for gap in [2000u64, 10_000, 35_000] {
-        let mut k = s.on("flicker", None);
-        let mut lost = false;
+    let (right, one_letter_wrong) = (drawn_apart(s, "failure.glass"), drawn_apart(s, "failure-wrong.glass"));
+    for (cause, gap) in [(Restart::ProgramAsked, 2000u64), (Restart::Watchdog, 2000), (Restart::Watchdog, 10_000), (Restart::Untold, 2000)] {
+        let mut k = s.on("failed starts", None);
+        let what = format!("{} {gap} ms after each start", cause.told());
+        let cold = watched_start(&mut k, gap);
+        cause.happens(&mut k);
+        let once = watched_start(&mut k, gap);
+        r.expect(&format!("{what}: one failed start leaves an instrument, nothing named, {cold:?} {once:?}"), cold == (None, None) && once == (None, None));
+        cause.happens(&mut k);
+        let twice = watched_start(&mut k, 8000);
+        k.picture(&format!("two failed starts, {gap}"));
+        let unlike = |words: &[u16]| words.len().abs_diff(k.m.soc.lcd.fb.len()) + words.iter().zip(&k.m.soc.lcd.fb).filter(|(a, b)| a != b).count();
+        let (from_right, from_wrong) = (unlike(&right), unlike(&one_letter_wrong));
+        r.expect(&format!("{what}: the screen says TWO STARTS FAILED, USB DOWNLOAD MODE, RESTORE OR UPDATE, FROM THE COMPUTER, {from_right} dots differ; with one letter wrong it would be {from_wrong}"), from_right == 0 && from_wrong > 0);
+        r.expect(&format!("{what}: two failed starts are named on the screen for three seconds and end in download mode, {twice:?}"), matches!(twice, (Some(named), Some(gone)) if gone - named >= FAILURE_SHOWN_MS));
+    }
+    for (cause, gap) in [(Restart::Watchdog, 35_000u64), (Restart::OffAndOn, 2000), (Restart::OffAndOn, 10_000)] {
+        let mut k = s.on("starts", None);
+        let what = format!("{} four times, {gap} ms after each start", cause.told());
+        let mut seen = vec![];
         for _ in 0..4 {
-            let until = k.microseconds() + gap * 1000;
-            while k.microseconds() < until { k.wait(1); lost |= in_download_mode(&mut k); }
-            let con = k.m.soc.read32(0x10000);
-            k.m.soc.write32(0x10000, con | 0x10);
+            seen.push(watched_start(&mut k, gap));
+            cause.happens(&mut k);
         }
-        for _ in 0..3000 { k.wait(1); lost |= in_download_mode(&mut k); }
-        println!("  {} resets, memory kept", k.m.soc.resets);
-        r.expect(&format!("restarted four times, {gap} ms apart: it stays an instrument and never goes to download mode by itself"), k.m.soc.resets >= 4 && !lost);
+        seen.push(watched_start(&mut k, 3000));
+        let peak = sounds(&mut k, 0, 60);
+        r.expect(&format!("{what}: it stays an instrument, nothing named, never in download mode, loudest {peak}, {seen:?}"), peak >= 30 && seen.iter().all(|&start| start == (None, None)));
     }
 }
 
@@ -169,7 +233,9 @@ fn second_core(s: &Stage, r: &mut Report) {
     k.forget();
     k.wait(1000);
     let giving_up = k.starved() - late;
-    r.expect(&format!("the second core stops: {giving_up} blocks late until the worker gives up, at most {BLOCKS_UNTIL_THE_WORKER_GIVES_UP}"), giving_up <= BLOCKS_UNTIL_THE_WORKER_GIVES_UP);
+    let given_up = k.word(s.symbol("audio_worker") + 20);
+    let allowed = if given_up > 0 { BLOCKS_UNTIL_THE_LIST_GIVES_UP } else { BLOCKS_UNTIL_THE_WORKER_GIVES_UP };
+    r.expect(&format!("the second core stops: {giving_up} blocks late until the worker gives up, given up {given_up} times, at most {allowed}"), giving_up <= allowed);
     let after = [(0, 60), (2, 60), (3, 36)].map(|(c, n)| sounds(&mut k, c, n));
     let alone = load(s, &mut k, "one core, full chords and drums");
     r.expect(&format!("one core plays full chords and drums alone: {alone} blocks late"), alone == 0);
@@ -227,7 +293,7 @@ fn wakes(s: &Stage, r: &mut Report) {
         println!("  stopped {into} us into a job, {wakes_after} us long: {woken}, given up {gave_up} times, {late} late, steepest step {step} against {before} before, then peaks {peaks:?}");
         if n == 0 { r.expect("every part sounds when nothing stops", peaks.iter().all(|&p| p >= 30)); whole = peaks; continue; }
         r.expect(&format!("the second core stops for {wakes_after} us in a job: every part at least half as loud afterwards, no restart"), caught && k.m.soc.resets == 0 && whole.iter().zip(&peaks).all(|(&a, &b)| 2 * b >= a));
-        r.expect(&format!("the second core stops for {wakes_after} us in a job: {late} blocks late"), late <= if wakes_after <= SHORT_STOP_US { BLOCKS_LATE_FOR_A_SHORT_STOP } else { BLOCKS_UNTIL_THE_WORKER_GIVES_UP });
+        r.expect(&format!("the second core stops for {wakes_after} us in a job: {late} blocks late"), late <= if gave_up > 0 { BLOCKS_UNTIL_THE_LIST_GIVES_UP } else if wakes_after <= SHORT_STOP_US { BLOCKS_LATE_FOR_A_SHORT_STOP } else { BLOCKS_UNTIL_THE_WORKER_GIVES_UP });
     }
 }
 

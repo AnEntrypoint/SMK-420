@@ -12,6 +12,11 @@ def into(name, anchor, before, inside):
     path.write_text(text.replace(anchor, before + anchor + inside))
 
 
+if sys.argv[2:] == ["counts"]:
+    into("smk.c", "static int power_was_away(uint32_t p3, uint32_t src) { ", "", "(void)p3; (void)src; return 0; ")
+    print("planted: switching off and on counts as a failed start")
+    sys.exit()
+
 if sys.argv[2:] == ["feeds"]:
     into("smk.c", "    fm1_timer5_ack();\n", "", "    fm1_wdt_feed();\n")
     print("planted: the timer feeds the watchdog")

@@ -23,11 +23,12 @@ if [ "$planted" = planted ]; then
     [ "$(cat "$out/audit/watched.status")" = 0 ] || exit 1
     exit 0
 fi
-if [ "$planted" != ours ]; then
+if [ "$planted" != ours ] && [ "$planted" != newest ]; then
     for name in "$@"; do
         case $name in
             store) seen='FAIL the sound interrupt stops during STORE: STORE was over before the sound came back';;
             given_up) seen='FAIL the block of a lost core';;
+            flicker) seen='FAIL switched off and on'; ! grep -q 'FAIL .*the screen says' "$out/audit/$name.txt" || { echo "the words on the screen are wrong"; exit 1; };;
             hangs) seen='FAIL .*the watchdog restarts the keyboard';;
             unpaid) seen='FAIL cable out';;
             *) seen=FAIL;;
