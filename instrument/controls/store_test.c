@@ -921,6 +921,38 @@ static void a_take_thrown_and_back_is_stored(void)
     }
 }
 
+static uint32_t moves_on_loops(void)
+{
+    uint32_t count = 0;
+    for (uint32_t n = 0; n < LINE_COUNT; n++) count += in.lines.line[n].state == LINE_ON && line_runs(&in.lines.line[n]);
+    return count;
+}
+
+static void a_move_past_its_loop_is_stored(void)
+{
+    static const uint32_t LONG[] = {250, 300, 500, 1000}, TURN[] = {60, 170, 500, 1100}, REST[] = {0, 130, 300, 480};
+    uint32_t tried = 0;
+    for (uint32_t n = 0; n < 64u; n++) {
+        memset(chip, 0xFF, sizeof chip);
+        power_on();
+        tap_pad(0); key(20, 60); wait(LONG[n / 16u]); tap_pad(0); wait(700);
+        for (uint32_t part = 0; part < 2u; part++) { for (uint32_t at = 0; at < TURN[n / 4u % 4u]; at += 20u) { instrument_turn(&in, K4, at / 200u & 1u ? -300 : 300); wait(20); } if (!part) wait(REST[n % 4u]); }
+        wait(700);
+        for (uint32_t at = 0; at < 200u; at += 20u) { instrument_turn(&in, K6, 300); wait(20); }
+        wait(700);
+        uint32_t there = moves_on_loops();
+        stored_what = 0; stored_place = 1;
+        EXPECT("stored", stores_set());
+        power_on();
+        load(1);
+        wait(300);
+        EXPECT("every move comes back", moves_on_loops() == there);
+        if (moves_on_loops() != there) printf("loop %u, turn %u, rest %u: %u of %u\n", LONG[n / 16u], TURN[n / 4u % 4u], REST[n % 4u], moves_on_loops(), there);
+        tried += there > 1u;
+    }
+    EXPECT("with moves there to lose", tried > 30u);
+}
+
 static void one_bad_note_costs_one_note(void)
 {
     memset(chip, 0xFF, sizeof chip);
@@ -1130,6 +1162,7 @@ int main(void)
     every_kind_of_sound_comes_back();
     a_change_that_waits_is_stored();
     a_take_thrown_and_back_is_stored();
+    a_move_past_its_loop_is_stored();
     one_bad_note_costs_one_note();
     what_a_loop_keeps_flat_comes_back();
     a_sound_that_is_gone();

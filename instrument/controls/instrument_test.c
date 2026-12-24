@@ -1183,6 +1183,23 @@ static void a_number_that_is_gone_is_a_passed_one(void)
     for (uint32_t kind = 0; kind < SOUND_DRUMS; kind++) { in.now.value[kind][J_SOUND] = 9999; EXPECT("a sound", set_sound(&in.now, kind)->number == sound_first(kind, 0)); }
 }
 
+static void a_note_right_after_a_setup_has_its_sound(void)
+{
+    for (uint32_t kind = 0; kind < SOUND_DRUMS; kind++) {
+        fresh();
+        in.moment[1] = in.now;
+        in.moment[1].used = 1;
+        in.moment[1].value[kind][J_SOUND] = (int16_t)sound_first(kind, 1);
+        const snd_patch_t *want = &snd_sound_numbered(sound_first(kind, 1))->patch;
+        EXPECT("another sound", want != &set_sound(&in.now, kind)->patch);
+        moment_call(&in, 1);
+        strike(&in, instrument_tick(&in), kind, 60, 100, SND_LIVE);
+        EXPECT("the note has the new sound at once", rig.part[kind].patch.decay == want->decay && rig.part[kind].patch.cutoff == want->cutoff);
+        wait(30);
+        for (uint32_t other = 0; other < SOUND_DRUMS; other++) EXPECT("all have it soon", rig.part[other].patch.decay == set_sound(&in.now, other)->patch.decay);
+    }
+}
+
 static void small_rules_of_sound(void)
 {
     fresh();
@@ -1225,6 +1242,7 @@ int main(int count, char **words)
     a_gate_cuts_its_own_strike();
     a_loops_level_is_a_level();
     second_press_latches_held_or_not();
+    a_note_right_after_a_setup_has_its_sound();
     a_patch_gets_its_own_number_back();
     a_number_that_is_gone_is_a_passed_one();
     keys_of_a_hold();

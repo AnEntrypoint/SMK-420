@@ -547,15 +547,15 @@ static int bring_line(instrument_t *i)
     come.before = (int16_t)value_fit((int16_t)take_two(r));
     come.live = come.out = (int16_t)value_fit((int16_t)take_two(r));
     come.kept = (uint16_t)((kept & ((1u << MOMENTS) - 1u)) | (kept && first & STORED_ASLEEP ? KEPT_ASLEEP : 0u));
-    if (!key_known(key)) return 0;
-    come.steps = JOB[job_of_key(key)].places != 0;
-    uint32_t nodes = take_number(r);
-    if (nodes && !key_repeats(key)) return 0;
+    uint32_t nodes = take_number(r), right = key_known(key) && pad <= LOOP_COUNT && !(of_loop(key) && (key - KEY_LOOPS) / OWN_ROOM != pad - 1u) && (!nodes || key_repeats(key));
     if (nodes) { span = take_number(r); come.span = (uint16_t)span; come.from = (uint16_t)take_two(r); come.at = (uint16_t)take_two(r); come.full = reader_byte(r) & 1u; }
-    if (r->over || pad > LOOP_COUNT || (of_loop(key) && (key - KEY_LOOPS) / OWN_ROOM != pad - 1u)) return 0;
-    if (nodes > LINE_NODES || (nodes && (span > LONGEST || span < SHORTEST || nodes > come.span || come.at >= come.span || come.from >= come.span))) return 0;
-    line_t *slot = lines_slot(&i->lines);
-    if (!slot) return 0;
+    if (r->over || nodes > LINE_NODES) return 0;
+    if (nodes && (span > LONGEST || span < SHORTEST || nodes > come.span || come.at >= come.span || come.from >= come.span)) right = 0;
+    i->bring.line = 0;
+    i->bring.nodes = (uint16_t)nodes;
+    line_t *slot = right ? lines_slot(&i->lines) : 0;
+    if (!slot) return 1;
+    come.steps = JOB[job_of_key(key)].places != 0;
     *slot = come;
     slot->head = slot->tail = slot->base = slot->reads = NO_NODE;
     i->bring.line = (uint8_t)(slot - i->lines.line);
@@ -587,16 +587,16 @@ static void bring_lines(instrument_t *i)
     for (uint32_t left = NODES_A_BLOCK; left; left--) {
         if (b->line == NOBODY) {
             if (!bring_line(i)) { lines_stop_coming(i); return; }
-            if (!b->nodes) { line_arrives(i, &l->line[b->line]); b->line = NOBODY; }
+            if (!b->nodes) { if (l->line[b->line].state == LINE_COMING) line_arrives(i, &l->line[b->line]); b->line = NOBODY; }
             continue;
         }
         line_t *e = &l->line[b->line];
         uint32_t by_place = take_number(r), by = take_number(r);
         int32_t value = value_fit(by > 2u * VALUE_TOP + 1u ? 0 : b->value + (by & 1u ? -(int32_t)(by >> 1) : (int32_t)(by >> 1)));
         int there = e->state == LINE_COMING, first = there && !line_runs(e);
-        if (r->over || by_place >= LONGEST || (there && (by_place >= e->span || (!first && !by_place)))) { lines_stop_coming(i); return; }
+        if (r->over || by_place >= LONGEST) { lines_stop_coming(i); return; }
         b->at = first ? 0u : b->at + by_place;
-        if (there && (b->at >= e->span || !line_adds(l, e, first ? by_place : (l->node[e->tail].at + by_place) % e->span, value))) { lines_stop_coming(i); return; }
+        if (there && by_place < e->span && b->at < e->span && !line_adds(l, e, first ? by_place : (l->node[e->tail].at + by_place) % e->span, value)) { line_drop(l, e); there = 0; }
         b->value = (int16_t)value;
         if (--b->nodes) continue;
         if (there) { e->base = NO_NODE; line_arrives(i, e); }

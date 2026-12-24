@@ -19,7 +19,7 @@ enum {
 enum {
     KNOB_RESTS_MS = 400, JOB_ROOM = 128, OWN_ROOM = 32, KEY_DRUMS = SOUND_COUNT * JOB_ROOM, KEY_LOOPS = KEY_DRUMS + KIT_DRUMS * CONTROL_COUNT, KEY_LIVE = KEY_LOOPS + LOOP_COUNT * OWN_ROOM, KEY_AUTOMATION = KEY_LIVE + SND_SHAPES,
     NO_KEY = 0xFFFF, CHANGE_COUNT = 64, BRIEF_COUNT = 24, SLIDE_BLOCKS = 7,
-    HANDS_ROOM = 210, HIT_COSTS = 12, MOVE_COSTS = 13, SHAPE_COSTS = 5, CURVE_COSTS = 2, ACT_HITS = 25, REFRESH_COSTS = 68, REST_COSTS = 5, MOVES_REST = 64, KNOB_SLIPS_MS = 150, TAP_SLIPS_MS = 60, RELEASE_SEEN_MS = 20, SHAPES_AT_ONCE = 6
+    HANDS_ROOM = 210, HIT_COSTS = 12, MOVE_COSTS = 13, SHAPE_COSTS = 5, CURVE_COSTS = 2, ACT_HITS = 25, REFRESH_COSTS = 68, REST_COSTS = 5, WALK_COSTS = 28, LINES_A_BLOCK = 48, MOVES_REST = 64, KNOB_SLIPS_MS = 150, TAP_SLIPS_MS = 60, RELEASE_SEEN_MS = 20, SHAPES_AT_ONCE = 6
 };
 enum { LOW_C, LOW_CS, LOW_D, LOW_DS, LOW_E, LOW_F, LOW_FS, LOW_G, LOW_GS, LOW_A, LOW_AS, LOW_B, RESET, CHOICES, FIRST_RATE_KEY = 24, RESET_KEY = 36 };
 enum { SAYS_NOTHING, SAYS_FULL, SAYS_ALONE, SAYS_CLEAN, SAYS_DROP, SAYS_STOP, SAYS_PLAY, SAYS_BACK, SAYS_THROWN, SAYS_STORED, SAYS_CALLED, SAYS_EMPTIED, SAYS_KEPT, SAYS_NOT_THERE, SAYS_CLEARED, SAYS_DROPPED, SAYS_LOADED, SAYS_ARP_LATCHED, SAYS_REPEAT_LATCHED, SAYS_SCALE, SAYS_PADS, SAYS_DRUM, SAYS_PHRASE, SAYS_PHRASE_OFF, SAYS_FLAT, SAYS_AUTOMATION, SAYS_SOUND_GONE };
@@ -78,7 +78,7 @@ typedef struct {
     uint8_t briefs;
     int16_t shape[SND_SHAPES];
     uint32_t hand_ms, moves_turn, drum_held_ms, hits, shapes_late, moves_scene, moves_bpm, knob_from[CONTROL_KNOBS], repeat_off[DRUM_KEYS];
-    uint16_t repeat_offs;
+    uint16_t repeat_offs, speeds, speeds_seen;
     uint16_t hand_key, hand_step;
     uint8_t changes, automation, shaped, took, drum_held;
     uint8_t picked, picked_drum, picked_loop, last_struck_part;
@@ -87,7 +87,7 @@ typedef struct {
     uint8_t tries, hand_was;
     uint32_t touched_ms, drum_ms, dead_ms, far_open_ms, sustained[SOUND_DRUMS][4];
     uint16_t far_pads, far_means, far_touch, far_open, repeats_far;
-    uint8_t slips, drum_by[DRUM_KEYS], families, moves_at, moves_on, struck_key, struck_hard, live, takes_note, next_sung, next_note, takes_phrase, outside, arps_far, dead, mc_seen, mc_played, picked_far, mc_choice[CHOICES];
+    uint8_t slips, drum_by[DRUM_KEYS], families, moves_at, anew, struck_key, struck_hard, live, takes_note, next_sung, next_note, takes_phrase, outside, arps_far, dead, mc_seen, mc_played, picked_far, mc_choice[CHOICES];
 } instrument_t;
 
 static const uint32_t OWN_HOLDS = 1u << SEQ | 1u << BACK | 1u << ARP | 1u << NOTE_REPEAT | 1u << SCALE | 1u << CHORD | 1u << FADER_BANK | 1u << OCTAVE_DOWN | 1u << OCTAVE_UP;
@@ -119,6 +119,13 @@ static void again_keep(instrument_t *i, uint32_t tick, uint32_t part, uint32_t n
     i->again[i->agains++ % AGAIN_COUNT] = (recent_t){tick, 0, (uint8_t)part, (uint8_t)note, (uint8_t)velocity, (uint8_t)source};
 }
 
+static void sound_anew(instrument_t *i, uint32_t sound)
+{
+    if (!(i->anew >> sound & 1u)) return;
+    i->anew &= (uint8_t)~(1u << sound);
+    rig_sound(i->rig, &i->now, sound);
+}
+
 static void sung_ends(instrument_t *i, uint32_t drum)
 {
     later_t *l = &i->sung[drum];
@@ -133,6 +140,7 @@ static void drum_struck(instrument_t *i, uint32_t tick, uint32_t drum, uint32_t 
     if (!sung) { snd_rig_hit_from(i->rig, drum, velocity, source); return; }
     sung_ends(i, drum);
     i->sung[drum] = (later_t){tick + TICKS_A_STEP, (uint8_t)(sung - 1u), i->now.sung_note[drum], 0, 1, (uint8_t)source};
+    sound_anew(i, sung - 1u);
     snd_part_on_from(&i->rig->part[sung - 1u], i->now.sung_note[drum], velocity, source);
 }
 
@@ -145,6 +153,7 @@ static void strike(instrument_t *i, uint32_t tick, uint32_t part, uint32_t note,
     i->hits += velocity ? 2u : 1u;
     if (part == DRUM_PART) { if (velocity) drum_struck(i, tick, note, velocity, source); return; }
     if (part >= SND_KINDS) return;
+    if (velocity) sound_anew(i, part);
     if (velocity) snd_part_on_later(&i->rig->part[part], note, velocity, source, i->nth);
     else snd_part_off_from(&i->rig->part[part], note, source);
 }
@@ -303,7 +312,8 @@ static void tempo_set(instrument_t *i, uint32_t bpm)
 
 static void instrument_everything(instrument_t *i)
 {
-    for (uint32_t s = 0; s < SOUND_DRUMS; s++) { rig_sound(i->rig, &i->now, s); arps_set(i, s); }
+    for (uint32_t s = 0; s < SOUND_DRUMS; s++) arps_set(i, s);
+    i->anew = (1u << SOUND_DRUMS) - 1u;
     repeat_set(i);
     i->refreshing = 1;
     i->refresh_sound = i->refresh_job = 0;
@@ -425,7 +435,8 @@ static void sound_is_new(instrument_t *i, uint32_t sound)
 {
     set_fresh(&i->now, sound);
     lines_rest_anew(i, sound * JOB_ROOM, (sound + 1u) * JOB_ROOM, 1);
-    rig_sound(i->rig, &i->now, sound);
+    i->anew |= (uint8_t)(1u << sound);
+    sound_anew(i, sound);
     rig_anew(i);
 }
 
@@ -1669,7 +1680,7 @@ static void instrument_run(instrument_t *i, uint32_t now_ms, uint32_t frames)
     HANDS_TOOK(HANDS_SHAPES);
     (void)moves_read(i, from, to, room);
     HANDS_TOOK(HANDS_MOVES);
-    if (hits < HANDS_ROOM - REFRESH_COSTS) { if (i->refreshing) instrument_refresh(i); }
+    if (hits < HANDS_ROOM - REFRESH_COSTS) { if (i->anew) sound_anew(i, (uint32_t)__builtin_ctz(i->anew)); else if (i->refreshing) instrument_refresh(i); }
     HANDS_TOOK(HANDS_REFRESH);
 }
 

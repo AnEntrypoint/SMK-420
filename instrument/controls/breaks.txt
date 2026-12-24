@@ -60,7 +60,7 @@ heard.h|heard_test.c|if (f != from) others|if (0) others
 loops.h|loops_test.c| && !played_by_hand(l, pad, n, from, at - begin)|
 loops.h|loops_test.c|return n->by_hand & BY_HAND && l->by_hand|return l->by_hand
 loops.h|loops_test.c|l->by_hand_to[l->take] = now + 1u;|
-instrument.h|instrument_test.c|pressed - i->tapped_once.at_ms <= TWICE_MS|0
+instrument.h|instrument_test.c|i->ms - i->tapped_once.at_ms > TWICE_MS|1
 instrument.h|instrument_test.c|if (r.part != DRUM_PART && q == LATER_COUNT) continue;|
 instrument.h|instrument_test.c|    i->agains = 0;\n|
 store.h|store_test.c|return i->outside|return 0
@@ -221,8 +221,8 @@ loops.h|loops_test.c|    loop_quiet(l, NO_PAD, now);\n    l->headed = 0;|    loo
 store.h|store_test.c|loop_t kept = loop_unheld(loop_wanted(l, pad));|loop_t kept = loop_unheld(l->loop[pad]);
 store.h|store_test.c|if (JOB[j].scope == PER_SOUND) i->coming.value[0][j] = i->coming.value[kind][j];|if (0) i->coming.value[0][j] = i->coming.value[kind][j];
 moves.h|moves_test.c|if (l->stopped && line_of_notes(own)|if (0 && line_of_notes(own)
-moves.h|moves_test.c|if (!turns \p\p room < MOVE_COSTS \p\p |if (!turns \p\p 
-moves.h|moves_test.c|        i->moves_at = (uint8_t)(n + 1u);|
+moves.h|moves_test.c|left && turns && room >= MOVE_COSTS;|left && turns;
+moves.h|moves_test.c|    i->moves_at = (uint8_t)n;|
 moves.h|moves_test.c|if (went < e->slide) {|if (0) {
 moves.h|moves_test.c| < e->rests && value_at(i, e->key) == e->out;| < e->rests;
 moves.h|moves_test.c|if (line_rests(i, e, ticks)) {|if (0) {
@@ -251,3 +251,5 @@ moves.h|instrument_test.c|    if (own == OWN_LEVEL) snd_rig_level(i->rig, pad, v
 instrument.h|instrument_test.c|    if (on && under == NO_HOLD && tapped_twice(i, button)) i->controls.used \p= 1u << button;|
 instrument.h|instrument_test.c|(job == J_INTERVAL \p\p job == J_SPEED) &&|0 &&
 values.h|instrument_test.c|return kit < SND_KITS ? kit : snd_kit_numbered(kit_first(0));|return kit < SND_KITS ? kit : 0u;
+store.h|store_test.c|b->at < e->span && !line_adds|b->at < e->span && by_place && !line_adds
+instrument.h|instrument_test.c|    if (velocity) sound_anew(i, part);|

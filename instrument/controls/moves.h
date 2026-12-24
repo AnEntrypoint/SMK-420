@@ -260,7 +260,7 @@ SND_RARE static void speed_flat(instrument_t *i, uint32_t pad, int32_t value)
 {
     loops_t *l = &i->loops;
     line_t *e = lines_find(&i->lines, own_key(pad, OWN_SPEED));
-    if (e) { value_to(i, e->key, e->before); l->paced &= (uint16_t)~(1u << pad); }
+    if (e) { value_to(i, e->key, e->before); l->paced &= (uint16_t)~(1u << pad); i->speeds &= (uint16_t)~(1u << pad); }
     loop_t to = loop_wanted(l, pad);
     if (e && l->changes >> pad & 1u) { l->step++; back_keep(l, pad, 0); }
     to.own[OWN_SPEED] = (int16_t)value;
@@ -394,21 +394,18 @@ static void line_sleeps_on(const instrument_t *i, line_t *e, uint32_t inside, in
 static uint32_t moves_read(instrument_t *i, uint32_t from, uint32_t to, uint32_t room)
 {
     loops_t *l = &i->loops;
-    uint32_t paced = 0, known = 0, on = 0, place[LOOP_COUNT], turns = (i->moves_on + 3u) / 4u, n = i->moves_at;
-    for (uint32_t left = LINE_COUNT; left; left--, n++) {
-        if (n >= LINE_COUNT) n = 0;
+    uint32_t paced = 0, known = 0, place[LOOP_COUNT], turns = LINE_COUNT / 4u, n = i->moves_at;
+    room = room > WALK_COSTS ? room - WALK_COSTS : 0u;
+    for (uint32_t left = LINES_A_BLOCK; left && turns && room >= MOVE_COSTS; left--, n++) {
+        if (n >= LINE_COUNT) { n = 0; i->speeds = i->speeds_seen; i->speeds_seen = 0; }
         line_t *e = &i->lines.line[n];
         if (e->state != LINE_ON) continue;
-        on++;
         uint32_t own = of_loop(e->key) ? ((uint32_t)e->key - KEY_LOOPS) % OWN_ROOM : (uint32_t)OWN_COUNT;
         const loop_t *p = &l->loop[e->pad];
-        int waits = !turns || room < MOVE_COSTS || (!e->touched && (int8_t)((uint8_t)i->moves_turn - e->due) < 0);
-        if (waits && own != OWN_SPEED) continue;
-        int goes = !l->stopped && (e->taking || loop_full(p)) && (int32_t)(p->origin - to) <= 0;
-        if (own == OWN_SPEED && goes) paced |= 1u << e->pad;
-        if (waits) continue;
+        if (own == OWN_SPEED) { i->speeds_seen |= (uint16_t)(1u << e->pad); i->speeds |= (uint16_t)(1u << e->pad); }
+        if (!e->touched && (int8_t)((uint8_t)i->moves_turn - e->due) < 0) continue;
         turns--;
-        i->moves_at = (uint8_t)(n + 1u);
+        int goes = !l->stopped && (e->taking || loop_full(p)) && (int32_t)(p->origin - to) <= 0;
         if (e->touched) e->touched = i->ms - e->touched_ms >= TOUCH_MS ? HAND_OFF : i->ms - e->touched_ms >= HAND_MS ? HAND_RESTS : HAND_WRITES;
         if (l->stopped && line_of_notes(own) && loop_full(p) && !e->taking && e->touched != HAND_WRITES) { room -= MOVE_COSTS; line_reads(i, e, loop_position_from_top(l, p)); continue; }
         if (!goes) { e->due = (uint8_t)(i->moves_turn + 1u); continue; }
@@ -425,7 +422,12 @@ static uint32_t moves_read(instrument_t *i, uint32_t from, uint32_t to, uint32_t
             line_sleeps_on(i, e, e->slide ? 0u : line_runs(e) ? e->rests : (uint32_t)LONGEST, p->speed, to - from);
         }
     }
-    i->moves_on = (uint8_t)on;
+    i->moves_at = (uint8_t)n;
+    for (uint32_t pads = l->stopped ? 0u : i->speeds; pads; pads &= pads - 1u) {
+        uint32_t pad = (uint32_t)__builtin_ctz(pads);
+        const loop_t *p = &l->loop[pad];
+        if ((loop_full(p) || l->take == pad) && (int32_t)(p->origin - to) <= 0) paced |= 1u << pad;
+    }
     l->paced = (uint16_t)paced;
     return room;
 }
