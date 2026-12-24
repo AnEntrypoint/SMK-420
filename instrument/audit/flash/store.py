@@ -1,7 +1,7 @@
 import concurrent.futures, os, pathlib, re, shutil, subprocess, sys, tempfile
 from prove import body, number, root, here
 
-PLACES = {"places": "instrument/controls/places.h", "store": "instrument/controls/store.h", "smk": "firmware/src/smk.c", "sound": "firmware/src/instrument.c", "driver": "firmware/hal/fm1_flash.h", "map": "firmware/hal/fm1_flash_map.h"}
+PLACES = {"places": "instrument/controls/places.h", "store": "instrument/controls/store.h", "player": "instrument/screen/player.h", "smk": "firmware/src/smk.c", "sound": "firmware/src/instrument.c", "driver": "firmware/hal/fm1_flash.h", "map": "firmware/hal/fm1_flash_map.h"}
 LAST_PAGE = "    if (w->at % PAGE_BYTES) writer_page(w);\n    if (w->failed) return;\n"
 SEALED = "    w->head.part++;\n    w->at = 0;\n"
 HEADS_FIRST = [("places", LAST_PAGE, ""), ("places", SEALED, "    if (w->at % PAGE_BYTES) writer_page(w);\n" + SEALED)]
@@ -29,7 +29,7 @@ BREAKS = [
     ("a quarter of the speed is stored as half", "S21", [("store", "speed < -2 ? 0", "speed < -1 ? 1")]),
     ("another layout is taken", "S25", [("places", " || h->layout != PLACE_LAYOUT", "")]),
     ("an unknown number ends the loading", "S26", [("store", "else if (part == PART_NOW) { i->bring.lost |= (uint8_t)take_set(r, &i->coming);", "else if (part == PART_NOW) { if (take_set(r, &i->coming)) break;")]),
-    ("an unknown number is not told", "S26", [("store", "uint32_t lost = !kit_where(take_two(r), &c->kit);", "uint32_t lost = kit_where(take_two(r), &c->kit) & 0;"), ("store", "lost |= !sound_where(", "lost |= 0 & sound_where(")]),
+    ("an unknown number is not told", "S26", [("store", "i->bring.lost |= (uint8_t)take_set(r, &i->coming);", "(void)take_set(r, &i->coming);")]),
     ("a value out of range is taken", "S27", [("store", "return v < 0 ? 0 : v > VALUE_TOP ? VALUE_TOP : v;", "return v;")]),
     ("a note may lie behind the end of its loop", "S27", [("store", "b->at >= p->content || ", "")]),
     ("a refused set leaves its notes behind", "S27", [("store", "if (built < 0) { bring_drops(i);", "if (built < 0) {")]),
@@ -43,6 +43,10 @@ BREAKS = [
     ("a set may be larger than what is free", "S22", [("places", "wants > w->frees", "parts > PLACE_SECTORS")]),
     ("emptying takes the newest copy first", "S30", [("places", "h.serial < oldest", "h.serial > oldest")]),
     ("the screen is told the whole room", "S33", [("store", "w->frees < kept ? 0u : w->frees - kept", "0 ? 0u : w->frees")]),
+    ("a failed emptying is told as done", "S34", [("places", "return failed || p->place[place].holds ? PUT_FAILED : PUT_DONE;", "return PUT_DONE;")]),
+    ("after a failed emptying the memory is not read again", "S34", [("places", "    places_find(p, f);\n    return failed ||", "    return failed ||")]),
+    ("GONE is said when it still stands", "S34", [("player", "i->places.place[place].holds ? SCR_STORE_EMPTY_FAILED : SCR_STORE_GONE", "SCR_STORE_GONE")]),
+    ("TOO BIG is rounded down", "S33", [("player", "* 100u + p->wants - 1u)", "* 100u)")]),
     ("EMPTY goes at the press", "S32", [("store", "{ i->store.empties_ms = i->ms ? i->ms : 1u; i->revision++; }", "store_goes(i);")]),
     ("letting go does not call EMPTY off", "S32", [("store", "if (button == OCTAVE_UP && !down) i->store.empties_ms = 0;", "")]),
     ("a turn does not call EMPTY off", "S32", [("store", "return 0;\n    i->store.empties_ms = 0;\n", "return 0;\n")]),
@@ -58,6 +62,10 @@ BREAKS = [
 ]
 
 
+SHORT = ["short"] if "short" in sys.argv[1:] else []
+LONG_CHECKS = ("S0", "S1", "S2", "S4", "S5", "S6", "S9", "S13", "S14", "S15", "S16", "S30", "other net")
+
+
 def part(text, start, end):
     at = text.index(start)
     return text[at:text.index(end, at) + len(end)]
@@ -69,9 +77,10 @@ def build(folder, texts):
         shutil.copytree(root / "instrument" / name, folder / name, ignore=lambda at, names: [n for n in names if (pathlib.Path(at) / n).is_file() and not n.endswith(".h")])
     (folder / "controls/places.h").write_text(texts["places"])
     (folder / "controls/store.h").write_text(texts["store"])
+    (folder / "screen/player.h").write_text(texts["player"])
     (folder / "fm1_flash_map.h").write_text(texts["map"])
     shutil.copy(root / "firmware/hal/fm1_cc.h", folder)
-    for name in ("store_chip.h", "store_power.c"):
+    for name in ("store_chip.h", "store_power.c", "store_cover.c"):
         shutil.copy(here / name, folder)
     (folder / "driver_parts.h").write_text("\n".join(body(texts["driver"], n) for n in ("fl_wait_ready", "fl_erase4k_ram", "fl_prog_ram", "fl_erase4k", "fl_write")))
     ble = (root / "firmware/src/midi_ble.h").read_text()
@@ -81,7 +90,10 @@ def build(folder, texts):
     pairing = part(texts["smk"], "typedef struct { uint8_t valid, flags, addr[6]", "\nstatic void store_turn(void)\n").removesuffix("static void store_turn(void)\n")
     defines = "".join(f"#define {n} {number(sizes, n)}\n" for n in ("BLE_DEV_STORE_SIZE", "BLE_DEV_BONDED")) + "#define BLE_RF_COPY_SIZE 32u\n#define FM1_TICKS_PER_US 24u\n" + "".join(re.findall(r"^enum \{ REST_BLOCKS = \d+ \};\n", texts["sound"], re.M))
     (folder / "smk_parts.h").write_text(defines + saved + "\nstatic mel_ble_saved_t mb_saved;\n" + glue + "\n" + pairing + body(texts["smk"], "store_turn") + "\n")
-    made = subprocess.run(["gcc", "-std=gnu11", "-O2", "-w", "-DBOARD_SMK37=1", "-fsanitize=address,undefined", "-fno-sanitize-recover=all", f"-I{folder}", f"-I{folder}/controls", "-o", folder / "run", folder / "store_power.c"], capture_output=True, text=True)
+    covered = subprocess.run(["gcc", "-O2", "-c", "-o", folder / "cover.o", folder / "store_cover.c"], capture_output=True, text=True)
+    if covered.returncode:
+        return covered.stderr
+    made = subprocess.run(["gcc", "-fsanitize-coverage=trace-pc", "-std=gnu11", "-O2", "-w", "-DBOARD_SMK37=1", "-fsanitize=address,undefined", "-fno-sanitize-recover=all", f"-I{folder}", f"-I{folder}/controls", "-o", folder / "run", folder / "store_power.c", folder / "cover.o"], capture_output=True, text=True)
     return made.stderr if made.returncode else ""
 
 
@@ -98,7 +110,7 @@ def run(changes, mended=True):
         if wrong:
             return "DOES NOT COMPILE", wrong[:1500]
         try:
-            ran = subprocess.run([folder + "/run"], capture_output=True, text=True, timeout=1500, env={**os.environ, "ASAN_OPTIONS": "exitcode=99", "UBSAN_OPTIONS": "exitcode=99"})
+            ran = subprocess.run([folder + "/run"] + SHORT, capture_output=True, text=True, timeout=900, env={**os.environ, "ASAN_OPTIONS": "exitcode=99", "UBSAN_OPTIONS": "exitcode=99"})
         except subprocess.TimeoutExpired:
             return "NEVER ENDS", ""
     if ran.returncode not in (0, 1):
@@ -115,8 +127,9 @@ def main():
         print("\n".join(l for l in said.splitlines() if "S27" in l or "error" in l or "wrong" in l), "\n with the known reading behind a table mended:", verdict, flush=True)
     if "alone" in sys.argv[1:]:
         sys.exit(wrong)
+    chosen = [b for b in BREAKS if not SHORT or b[1] not in LONG_CHECKS]
     with concurrent.futures.ThreadPoolExecutor(int(os.environ.get("AUDIT_JOBS", "1"))) as pool:
-        for (name, wanted, _), (verdict, said) in zip(BREAKS, pool.map(lambda b: run(b[2]), BREAKS)):
+        for (name, wanted, _), (verdict, said) in zip(chosen, pool.map(lambda b: run(b[2]), chosen)):
             fails = [l.strip() for l in said.splitlines() if "FAIL" in l]
             red = sorted({m for l in fails for m in re.findall(r"\bS\d+\b", l[:12])})
             open_net = wanted == "other net"

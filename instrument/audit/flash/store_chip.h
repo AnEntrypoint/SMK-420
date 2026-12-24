@@ -11,7 +11,7 @@
 
 enum { CHIP_BYTES = 1 << 20, CHIP_SECTORS = CHIP_BYTES / 4096, HEAD_BYTES = 32, CUT_NOTHING = 0, CUT_DONE, CUT_FRONT, CUT_BACK, CUT_BITS, CUT_NEARLY, CUT_WAYS, ONE_TOO_MANY = CUT_WAYS, BAD_WAYS };
 typedef struct { uint32_t sfc_con, spi_con; } fl_saved_t;
-static struct { uint8_t mem[CHIP_BYTES], page[256], command; uint32_t cs, count, address, wel, busy, clock, acts, cut_at, cut_way, power_stays, last_bytes, last_from, erases[CHIP_SECTORS]; } chip;
+static struct { uint8_t mem[CHIP_BYTES], page[256], command; uint32_t cs, count, address, wel, busy, clock, acts, cut_at, cut_way, power_stays, last_bytes, last_from, deaf_from, slow, wants_write, erases[CHIP_SECTORS]; } chip;
 static jmp_buf power_lost;
 static uint32_t seed = 11;
 static uint32_t chance(uint32_t most) { seed = seed * 1664525u + 1013904223u; return (seed >> 8) % most; }
@@ -41,7 +41,7 @@ static void chip_acts(uint32_t from, uint32_t n, int erases)
         *there = cut ? part_done(*there, wanted, i, n, edge, left_bit) : wanted;
     }
     chip.wel = 0;
-    chip.busy = 2;
+    chip.busy = chip.slow && erases ? 600000u : 2u;
     if (cut && !chip.power_stays) longjmp(power_lost, 1);
 }
 static int fl_enter(fl_saved_t *s) { (void)s; return 0; }
@@ -58,7 +58,7 @@ static void fl_cs(int high)
 }
 static void fl_tx(uint8_t b)
 {
-    if (!chip.count) { chip.command = b; chip.address = 0; if (b == 0x06u) chip.wel = 1; }
+    if (!chip.count) { chip.command = b; chip.address = 0; if (b == 0x06u && !(chip.deaf_from && ++chip.wants_write >= chip.deaf_from)) chip.wel = 1; }
     else if (chip.count < 4u) chip.address = chip.address << 8 | b;
     else if (chip.command == 0x02u) chip.page[(chip.count - 4u) % 256u] = b;
     chip.count++;

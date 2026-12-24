@@ -9,7 +9,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 owner=$(kaggle config view 2> /dev/null | sed -n 's/^- username: //p')
 mkdir -p "$folder"
 {
-    printf 'CANDIDATE = "%s"\nJUDGE = "%s"\n' "$candidate" "$judge"
+    printf 'CANDIDATE = "%s"\nJUDGE = "%s"\nHOW = "%s".split()\n' "$candidate" "$judge" "${5:-}"
     cat "$here/away.py"
 } > "$folder/run.py"
 python3 -I - "$owner" "$name" > "$folder/kernel-metadata.json" <<'END'
