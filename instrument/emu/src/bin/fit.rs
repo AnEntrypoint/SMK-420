@@ -10,15 +10,34 @@ const CHORDS: [&[u8]; 5] = [&[36, 43], &[60, 67], &[60, 63, 67, 70], &[48, 55, 6
 
 const NORMAL: [&[u8]; 5] = [&[36], &[], &[60, 63, 67], &[], &[36, 42, 46]];
 
-struct Run { blocks: u32, most: Vec<f64>, mean: Vec<f64>, starved: u64, late: u32, loudest: u32, shown: f64 }
+struct Run { blocks: u32, most: Vec<f64>, mean: Vec<f64>, starved: u64, late: u32, loudest: u32, shown: f64, moves: u32 }
 
-fn play(package: &[u8], folder: &str, pictures: &str, notes_of: [&[u8]; 5], drums: usize, shift: u64) -> Run {
+fn move_everything(k: &mut Keyboard) {
+    for pad in 0..16u8 {
+        k.pad(pad, 3000);
+        k.pad(pad, 0);
+        for key in [0u8, 6, 24, 0] { k.key(key, true); k.key(key, false); }
+    }
+    k.pad(15, 3000);
+    k.pad(15, 0);
+    k.wait(300);
+    k.button(FADER_BANK, true);
+    k.wait(300);
+    for pad in 0..12u8 { k.pad(pad, 3000); }
+    for turn in 0..4 { for knob in 0..8u8 { k.knob(knob, if turn % 2 == 0 { 24 } else { -6 }); } }
+    for pad in 0..12u8 { k.pad(pad, 0); }
+    k.button(FADER_BANK, false);
+    k.wait(1500);
+}
+
+fn play(package: &[u8], folder: &str, pictures: &str, notes_of: [&[u8]; 5], drums: usize, shift: u64, moves: bool) -> Run {
     let cost = symbol(folder, "instrument_cost").expect("instrument_cost");
     let sound = symbol(folder, "smk_sound").expect("smk_sound");
     let mut k = Keyboard::on(package, "fit", pictures, true, None);
     k.wait(2500 + shift);
     for channel in 0..5u8 { for control in [91, 93, 71, 75] { k.send(&[0xB0 | channel, control, 90]); } }
     k.wait(200);
+    if moves { move_everything(&mut k); }
     for i in 0..1 + 2 * NAMES.len() as u32 { for b in 0..4 { k.m.soc.write8(cost + i * 4 + b, 0); } }
     let starved = k.starved();
     let late = k.word(sound + 4);
@@ -38,7 +57,8 @@ fn play(package: &[u8], folder: &str, pictures: &str, notes_of: [&[u8]; 5], drum
     let most = (0..NAMES.len() as u32).map(|i| k.word(cost + 4 + 4 * i) as f64 / 24.0).collect();
     let mean = (0..NAMES.len() as u32).map(|i| k.word(cost + 4 + 4 * (NAMES.len() as u32 + i)) as f64 / 24.0 / blocks.max(1) as f64).collect();
     let shown = symbol(folder, "shown_cost").map_or(0.0, |at| k.word(at + 4) as f64 / 24.0);
-    Run { blocks, most, mean, shown, starved, late: k.word(sound + 4) - late, loudest: k.loudest() }
+    let moves = symbol(folder, "moves_running").map_or(0, |at| k.word(at));
+    Run { blocks, most, mean, shown, moves, starved, late: k.word(sound + 4) - late, loudest: k.loudest() }
 }
 
 fn main() {
@@ -48,11 +68,12 @@ fn main() {
     let half = std::env::var("HALF_FRAMES").ok().and_then(|v| v.parse::<u32>().ok()).unwrap_or(32);
     println!("  halves of {half} frames");
     let runs: Vec<(usize, u64, Run)> = std::thread::scope(|s| {
-        let all: Vec<_> = [(0usize, 0u64), (4, 0), (12, 0), (12, 3)].iter().map(|&(drums, shift)| { let (p, a) = (&package, &a); s.spawn(move || (drums, shift, play(p, &a[3], &a[2], if drums == 0 { NORMAL } else { CHORDS }, if drums == 0 { 3 } else { drums }, shift))) }).collect();
+        let all: Vec<_> = [(0usize, 0u64, false), (4, 0, false), (12, 0, false), (12, 3, false), (12, 0, true)].iter().map(|&(drums, shift, moves)| { let (p, a) = (&package, &a); s.spawn(move || (drums, shift, play(p, &a[3], &a[2], if drums == 0 { NORMAL } else { CHORDS }, if drums == 0 { 3 } else { drums }, shift, moves))) }).collect();
         all.into_iter().map(|t| t.join().unwrap()).collect()
     });
     for (drums, shift, run) in &runs {
         let set = if *drums == 0 { "a normal set: bass, one stab, kick and two hats, delay and reverb".to_string() } else { format!("13 notes and {drums} drums at once") };
+        let set = if run.moves > 0 { format!("{set}, and {} moves on twelve loops with all volume effects", run.moves) } else { set };
         println!("  {set}, begun {shift} ms later: {} blocks of 725 us, starved {}, late {}, peak {}", run.blocks, run.starved, run.late, run.loudest);
         println!("    the shown text, most {:.1} us with interrupts in it", run.shown);
         for i in 0..NAMES.len() { println!("    {:8} mean {:6.1} us, most {:6.1} us", NAMES[i], run.mean[i], run.most[i]); }
@@ -62,5 +83,6 @@ fn main() {
             r.expect(&format!("{set}: the {core} core within {LIMIT_US:.0} us"), run.most[at] > 0.0 && run.most[at] < LIMIT_US);
         }
     }
+    r.expect("96 moves ran in the heaviest set", runs.last().is_some_and(|(_, _, run)| run.moves == 96));
     std::process::exit((r.failed > 0) as i32);
 }

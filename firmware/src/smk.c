@@ -415,11 +415,15 @@ static int view_turn(void)
 
 volatile struct { uint32_t took, most; } shown_cost __attribute__((used));
 
+volatile uint32_t moves_running __attribute__((used));
 static void shown_turn(void)
 {
     static uint32_t shown_ms;
     if (fm1_ms - shown_ms < 50u) return;
     shown_ms = fm1_ms;
+    uint32_t running = 0;
+    for (uint32_t n = 0; n < LINE_COUNT; n++) running += line_runs(&instrument.lines.line[n]) != 0;
+    moves_running = running;
     uint32_t begun = fm1_ticks();
     screen_shown(&view, &shown);
     shown_cost.took = fm1_ticks() - begun;
