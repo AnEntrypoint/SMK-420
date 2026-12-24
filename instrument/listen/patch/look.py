@@ -56,9 +56,10 @@ def drum_look(name, kit, drum):
 
 def kit_look(name, kit):
     found = {drum: drum_look(name, kit, drum) for drum in kit['drums']}
-    turns = np.mean([v['equal hits apart'] for v in judged(name, kit)[1].values()])
+    heard = {drum: value for drum, value in found.items() if kit.get('names', {}).get(drum) != 'Empty'}
+    turns = np.mean([v['equal hits apart'] for v in judged(name, kit)[1].values() if 'equal hits apart' in v])
     drums = {drum: {'name': kit['names'][drum], 'kind': kit['stuff'][drum], 'lasts': scale(lasts, 0.02, 3)} for drum, (_, lasts) in found.items()}
-    mean = lambda i: float(np.exp(np.mean([np.log(v[i]) for v in found.values()])))
+    mean = lambda i: float(np.exp(np.mean([np.log(v[i]) for v in heard.values()])))
     return {'bright': scale(mean(0), 80, 8000), 'long': scale(mean(1), 0.02, 1.5), 'moving': scale(turns, 0.5, 8)}, drums
 
 
