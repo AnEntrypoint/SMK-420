@@ -1,0 +1,12 @@
+check	fault	step	red when
+audit-flash/prove	the driver, the update and the loader reach outside their sectors (breaks.txt)	flash/prove\.py	success
+audit-static/source	code the checks of the source must refuse (breaks.json)	static/breaks\.py lint	success
+audit-static/breaks	code the checks of the finished program must refuse (breaks.json)	static/breaks\.py image	success
+audit-parsers/checks	broken readers and stores (breaks.txt)	parsers/run\.py breaks	success
+audit-parsers/upstream	broken upstream sources (upstream_breaks.json)	parsers/upstream_breaks\.py	success
+audit-sound/computer	broken sound sources (breaks.txt)	audit/sound/run\.sh	success
+audit-emulator/play	a firmware with planted or old faults	emulator/run\.sh \S+ (planted|stalls|waits|unread|before)	success
+audit-mutation/gates	broken cases, waves and references	mutation/gates\.py	success
+audit-mutation/dead	a keyboard that is deaf, mute, frozen or stale	mutation/dead\.sh	success
+audit-mutation/mute	a kick and a bass that are never heard	mutation/mute\.sh	success
+audit-mutation/change	no test is run, so every change must be left	no test is run	success

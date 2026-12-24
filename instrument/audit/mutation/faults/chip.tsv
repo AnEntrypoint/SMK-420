@@ -1,0 +1,30 @@
+fault	checks	file	old	new
+STORE writes one sector too low	store-writes-once-and-comes-back-after-power-off power-lost-while-storing	firmware/src/smk.c	? fl_write(to, from, n) : -8; }\nstatic int places_rest	? fl_write(to - 0x1000u, from, n) : -8; }\nstatic int places_rest
+STORE erases the sector beside the one it writes	store-writes-once-and-comes-back-after-power-off power-lost-while-storing	firmware/src/smk.c	? fl_erase4k(sector, &took) : -8;	? fl_erase4k(sector ^ 0x1000u, &took) : -8;
+STORE may write although the sound still runs	store-writes-once-and-comes-back-after-power-off power-lost-while-storing store-refuses-while-it-sounds	firmware/src/smk.c	store_may = (uint8_t)(sound_rests() && flash_ok);	store_may = flash_ok;
+the update may write outside its own area	emu/install emu/chip	firmware/src/smk.c	{ return FL_IN(from, n, OTA_AREA, OTA_AREA + OTA_AREA_LEN); }	{ (void)from; (void)n; return 1; }
+interrupts stay on while a flash sector is erased	store-writes-once-and-comes-back-after-power-off power-lost-while-storing emu/chip	firmware/hal/fm1_flash.h	uint32_t f = irq_save();\n    int rc = FL_FAR(fl_erase4k_ram)(off, took_us);\n    irq_restore(f);	int rc = FL_FAR(fl_erase4k_ram)(off, took_us);
+a page is written across its end	store-writes-once-and-comes-back-after-power-off power-lost-while-storing	firmware/hal/fm1_flash.h	uint32_t chunk = 256u - (off & 0xFFu);	uint32_t chunk = 256u;
+the flash is written without being asked for writing	store-writes-once-and-comes-back-after-power-off power-lost-while-storing emu/install	firmware/hal/fm1_flash.h	    fl_wren();\n    if (!(fl_rdsr(0x05) & 2u)) rc = -3;\n    else {\n        fl_cs(0); fl_tx(0x02);	    if (!(fl_rdsr(0x05) & 2u)) rc = -3;\n    else {\n        fl_cs(0); fl_tx(0x02);
+a long read of the flash repeats its first 256 bytes	emu/install	firmware/src/smk.c	from += k; d += k; n -= k;	d += k; n -= k;
+an unknown flash chip is written to	emu/chip	firmware/src/smk.c	flash_ok = FL_JEDEC_OK(FL_FAR(fl_jedec_ram)());	flash_ok = 1;
+the calibration is read one sector too high	emu/fit	firmware/src/smk.c	smk_trim_load(fm1_xip_ptr(SMK_TRIM_FLASH))	smk_trim_load(fm1_xip_ptr(SMK_TRIM_FLASH + 0x1000u))
+the main loop does not feed the watchdog	an-evening-writes-nothing emu/base	firmware/src/smk.c	for (;;) {\n        fm1_wdt_feed();\n        usb_retry	for (;;) {\n        usb_retry
+the watchdog is never armed	emu/fit	firmware/src/smk.c	smk_start.watchdog = (uint32_t)(fm1_wdt_arm(0x0D) || fm1_wdt_arm(0x0D));	fm1_wdt_stop();\n    smk_start.watchdog = 1u;
+the timer feeds the watchdog, so a hanging main loop is never ended	emu/base	firmware/src/smk.c	    fm1_timer5_ack();\n    fm1_input_tick();	    fm1_timer5_ack();\n    fm1_wdt_feed();\n    fm1_input_tick();
+the update does not feed the watchdog	emu/install	firmware/src/smk.c	static void ota_idle(void) { fm1_wdt_feed(); }	static void ota_idle(void) { }
+the sound is written into the half that plays	start-is-ready-and-silent first-key-sounds-in-two-seconds emu/fit	firmware/src/smk.c	uint32_t half = fm1_audio_free_half();	uint32_t half = fm1_audio_free_half() ^ 1u;
+the sound interrupt is not answered	start-is-ready-and-silent first-key-sounds-in-two-seconds emu/fit	firmware/src/smk.c	        fm1_audio_ack_half();\n        smk_sound.late	        smk_sound.late
+the output stays closed after the start	start-is-ready-and-silent first-key-sounds-in-two-seconds	firmware/src/smk.c	    fm1_audio_unmute();\n    sound_heard = 1;	    fm1_audio_unmute();
+every note to the cable is sent twice	passes-the-mc-time-on two-loops-in-five-presses	firmware/src/instrument.c	midi_out_q[mo_w % MQ] = packet; RING_PUBLISH(); mo_w++; return 1; }	midi_out_q[mo_w % MQ] = packet; RING_PUBLISH(); mo_w++; midi_out_q[mo_w % MQ] = packet; RING_PUBLISH(); mo_w++; return 1; }
+the clock does not reach the jack	ko-gets-only-the-clock ko-stop-and-start	firmware/src/instrument.c	    if (ports & PORT_JACK) smo_put(packet);	
+every second message that comes in is lost	synth-station-survives-a-lost-link link-comes-while-playing passes-the-mc-time-on	firmware/src/instrument.c	        mi_r++;\n        if (heard_stale	        mi_r += mi_w - mi_r > 1u ? 2u : 1u;\n        if (heard_stale
+notes of a cable that was pulled go on	synth-station-survives-a-lost-link	firmware/src/instrument.c	    if (cable_was && !cable) midi_usb_lost = 1;	
+the second core never starts	emu/fit	firmware/src/smk.c	if (fm1_core1_boot_allowed(fm1_power_ready, bootguard.failed)) fm1_multicore_start();	
+the first core does not wait for the second	start-is-ready-and-silent first-key-sounds-in-two-seconds emu/fit	firmware/src/instrument.c	int whole_rig = !far || audio_worker_join();	int whole_rig = 1;\n    (void)far;
+the second core takes an order it misread	emu/fit	firmware/src/audio_worker.h	if (audio_worker.check == AW_CHECK(fn, context, request)) {	if (fn) {
+the tracks of a lost second core are not healed	start-is-ready-and-silent first-key-sounds-in-two-seconds	firmware/src/instrument.c	if (lost >> t & 1u) snd_rig_heal_track(&rig, t, n);	(void)n;
+failed starts are not counted	emu/base	firmware/src/smk.c	        bootguard.failed++;	        bootguard.failed = 0;
+the two buttons of the door are not looked at	emu/door	firmware/src/smk.c	    if (door_held()) {	    if (0) {
+a good start is never written down	an-evening-writes-nothing	firmware/src/smk.c	if (fm1_ms > 30000u && bootguard.pending) bootguard.pending = bootguard.failed = 0;	
+the pool is not cleared at the start	start-is-ready-and-silent first-key-sounds-in-two-seconds	firmware/src/smk.c	    for (d = _pool_start; d < _pool_end; d++)\n        *d = 0;	

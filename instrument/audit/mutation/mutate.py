@@ -330,16 +330,21 @@ def judge(m, blind, base, untouched):
 def main():
     group, share, out = sys.argv[1], sys.argv[2], pathlib.Path(sys.argv[3])
     words = dict(w.split('=', 1) if '=' in w else (w, '1') for w in sys.argv[4:])
-    assert not set(words) - {'blind', 'all', 'files', 'since', 'quick'}, words
+    assert not set(words) - {'blind', 'all', 'fixed', 'part', 'files', 'since', 'quick'}, words
     blind = 'blind' in words
     if group == 'judges':
         return judges(blind, out, 10000 if 'all' in words else 160)
     number, of = map(int, share.split('/'))
     only = set(words['files'].split(',')) if 'files' in words else None
     everything = plan(group, int(os.environ.get('MOST', 90)), only, 'all' in words, words.get('since'))
+    if 'fixed' in words:
+        everything = [m for m in everything if 'fixed' in m['sets']]
+    if 'part' in words:
+        night, nights = map(int, words['part'].split('/'))
+        everything = [m for m in everything if m['sets'] or int(m['key'][:8], 16) % nights == night]
     missing = (only or set()) - {m['file'] for m in everything}
     assert not missing or 'since' in words, missing
-    mine = sorted((m for m in everything if int(m['key'], 16) % of == number), key=lambda m: (not m['sets'], m['key']))
+    mine = sorted((m for m in everything if int(m['key'][8:], 16) % of == number), key=lambda m: ('fixed' not in m['sets'], not m['sets'], m['key']))
     print(f'{group}: {len(everything)} changes in all, {len(mine)} here, commit {commit_of()}', flush=True)
     results = []
     if mine:

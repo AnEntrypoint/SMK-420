@@ -1,40 +1,87 @@
 name: audit-mutation
 on:
+  schedule:
+    - cron: '30 20 * * *'
   workflow_dispatch:
     inputs:
+      files: {description: 'only these headers, with commas, all their changes', default: ''}
+      faulty: {description: '1: only the firmware with planted faults is built and played', default: ''}
       blind: {description: '1: the checks are not run, so every change must survive and the job must go red', default: ''}
       margin: {description: 'commit of the emulator whose judging of strikes is measured; then only this is done', default: ''}
       mute: {description: 'commit of the firmware whose kick, then whose bass, is mute in every case that counts strikes', default: ''}
       breaks: {description: 'commit whose list of breaks is run beside it', default: ''}
       package: {description: 'firmware run whose package the dead keyboards use', default: ''}
-concurrency: {group: 'audit-mutation-${{ github.ref }}-${{ inputs.blind }}-${{ inputs.package }}-${{ inputs.margin }}-${{ inputs.mute }}', cancel-in-progress: true}
+concurrency: {group: 'audit-mutation-${{ github.event_name }}-${{ github.ref }}-${{ inputs.files }}-${{ inputs.faulty }}-${{ inputs.blind }}-${{ inputs.package }}-${{ inputs.margin }}-${{ inputs.mute }}', cancel-in-progress: true}
 permissions: {contents: read, actions: read}
 jobs:
   change:
-    if: ${{ !inputs.margin && !inputs.mute }}
+    if: ${{ !inputs.margin && !inputs.mute && !inputs.faulty }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 70
+    timeout-minutes: 340
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: ${{ github.event_name == 'schedule' && 8 || 2 }}
       matrix:
-        include: ${{ fromJSON(inputs.blind && '[{"group":"controls","share":"0/3"},{"group":"sound","share":"0/8"},{"group":"screen","share":"0/2"},{"group":"judges","share":"0/1"}]' || '[{"group":"controls","share":"0/3"},{"group":"controls","share":"1/3"},{"group":"controls","share":"2/3"},{"group":"sound","share":"0/8"},{"group":"sound","share":"1/8"},{"group":"sound","share":"2/8"},{"group":"sound","share":"3/8"},{"group":"sound","share":"4/8"},{"group":"sound","share":"5/8"},{"group":"sound","share":"6/8"},{"group":"sound","share":"7/8"},{"group":"screen","share":"0/2"},{"group":"screen","share":"1/2"},{"group":"judges","share":"0/1"}]') }}
+        share: ${{ fromJSON(inputs.blind && '[0]' || '[0,1,2,3,4,5,6,7]') }}
+    env:
+      EMULATOR: ${{ github.workspace }}/emulator
+      NIGHT: ${{ github.event_name == 'schedule' }}
+      BLIND: ${{ inputs.blind }}
+      FILES: ${{ inputs.files }}
+      SHARE: ${{ matrix.share }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with: {sparse-checkout: instrument}
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with: {repository: AnEntrypoint/smk37-emulator, path: emulator, sparse-checkout: crates/smk37-live}
-      - if: matrix.group == 'judges'
-        run: pip install -q --break-system-packages numpy soundfile
-      - env: {EMULATOR: '${{ github.workspace }}/emulator'}
-        run: python3 instrument/audit/mutation/mutate.py ${{ matrix.group }} ${{ matrix.share }} "$RUNNER_TEMP/out" ${{ inputs.blind && 'blind' || '' }}
-      - id: name
-        run: echo "name=$(echo '${{ matrix.group }}-${{ matrix.share }}' | tr / -)" >> "$GITHUB_OUTPUT"
+      - run: pip install -q --break-system-packages numpy soundfile
+      - run: |
+          out=$RUNNER_TEMP/out share=$SHARE/8 how=() most=(20 20 20)
+          if [ "$NIGHT" = true ]; then how=(all "part=$(($(date +%s) / 86400 % 3))/3") most=(100 80 120); fi
+          if [ -n "$FILES" ]; then how=(all) most=(100 80 120); fi
+          if [ -n "$BLIND" ]; then share=0/80 how=(blind) most=(10 10 10); fi
+          for n in 0 1 2; do
+              group=$(echo controls screen sound | cut -d ' ' -f $((n + 1)))
+              files=()
+              if [ -n "$FILES" ]; then
+                  files=("files=$(for file in ${FILES//,/ }; do [ ! -e "instrument/$group/$file" ] || echo "$file"; done | paste -sd,)")
+                  [ "${files[0]}" != files= ] || continue
+              fi
+              MINUTES=${most[n]} python3 instrument/audit/mutation/mutate.py $group "$share" "$out" "${how[@]}" "${files[@]}"
+          done
+          if [ "$SHARE" = 0 ] && [ -z "$FILES" ]; then python3 instrument/audit/mutation/mutate.py judges 0/1 "$out" ${BLIND:+blind}; fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with: {name: 'changes-${{ steps.name.outputs.name }}', path: '${{ runner.temp }}/out', retention-days: 14}
+        if: ${{ !cancelled() }}
+        with: {name: 'changes-${{ matrix.share }}', path: '${{ runner.temp }}/out', retention-days: 14}
+  faulty:
+    needs: change
+    if: ${{ !cancelled() && (inputs.faulty || github.event_name == 'schedule') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 110
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ github.event_name == 'schedule' && 8 || 2 }}
+      matrix: {share: [0, 1, 2, 3, 4, 5, 6, 7]}
+    env: {JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain, AC79_SDK: /home/runner/ac79-sdk}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - uses: AnEntrypoint/smk37-emulator/tool@main
+      - id: maker
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            ~/.jieli
+            ~/ac79-sdk
+          key: jieli-${{ hashFiles('instrument/ci/maker.sh') }}
+      - if: steps.maker.outputs.cache-hit != 'true'
+        run: bash instrument/ci/maker.sh
+      - run: sudo apt-get install -y -q libraqm0 libfribidi0 && pip3 install --break-system-packages -q -r tools/requirements-build.txt numpy
+      - run: python3 instrument/audit/mutation/plant.py build "${{ matrix.share }}/8" "$RUNNER_TEMP/planted"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: {name: 'planted-${{ matrix.share }}', path: '${{ runner.temp }}/planted', retention-days: 30}
   tell:
     needs: change
-    if: ${{ always() && !inputs.margin && !inputs.mute }}
+    if: ${{ always() && !inputs.margin && !inputs.mute && !inputs.faulty }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env: {GH_TOKEN: '${{ github.token }}'}
@@ -42,10 +89,18 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with: {sparse-checkout: instrument/audit}
       - run: gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -p 'changes-*' -D "$RUNNER_TEMP/all"
-      - run: python3 instrument/audit/mutation/tell.py "$RUNNER_TEMP/all"
+      - if: ${{ !inputs.blind }}
+        env:
+          PART: ${{ inputs.files && '--part' || '' }}
+        run: python3 instrument/audit/mutation/tell.py "$RUNNER_TEMP/all" $PART
+      - name: no test is run, so nothing may be called caught and the telling must be red
+        if: inputs.blind
+        run: |
+          if grep -rl '"verdict": "caught"' "$RUNNER_TEMP/all"; then exit 1; fi
+          if python3 instrument/audit/mutation/tell.py "$RUNNER_TEMP/all"; then exit 1; fi
   gates:
     needs: change
-    if: ${{ !cancelled() && !inputs.margin && !inputs.mute }}
+    if: ${{ !cancelled() && !inputs.margin && !inputs.mute && !inputs.faulty }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -53,7 +108,7 @@ jobs:
       - run: pip install -q --break-system-packages numpy && python3 instrument/audit/mutation/gates.py
   dead:
     needs: [tell, gates, mute]
-    if: ${{ !cancelled() && !inputs.blind && !inputs.margin }}
+    if: ${{ !cancelled() && !inputs.blind && !inputs.margin && !inputs.faulty && !inputs.files && github.event_name != 'schedule' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 170
     strategy:
