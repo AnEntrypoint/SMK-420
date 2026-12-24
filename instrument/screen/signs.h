@@ -564,29 +564,17 @@ static void sign_people(sign_t *s, uint32_t kind)
 
 static void sign_struck(sign_t *s, int32_t v)
 {
-    int32_t by = (v - SIGN_MIDDLE) * 340 / SIGN_MIDDLE, to = 490 + by, tip = by < 0 ? -1 : 1;
-    sign_box(s, SIGN_SHADE, 0, 420, 0, 620);
-    sign_slope(s, SIGN_SHADE, 420, 560, 0, 620, 0, 0);
-    if (by > 8) {
-        sign_slope(s, SIGN_HELD, 420, 560, 620, 620, 0, 620);
-        sign_box(s, SIGN_HELD, 560, to - 70 > 560 ? to - 70 : 560, 0, 620);
-        sign_slope(s, SIGN_HELD, to - 70 > 560 ? to - 70 : 560, to + 70, 0, 620, 0, 0);
+    int32_t rest = 520, by = (v - SIGN_MIDDLE) * 380 / SIGN_MIDDLE;
+    for (int32_t note = 0; note < 3; note++) {
+        int32_t left = 20 + note * 342;
+        for (int32_t i = 0; i < 10 && (by > 8 || by < -8); i++) {
+            int32_t from = rest + by * (10 - i) * (10 - i) / 100, to = rest + by * (9 - i) * (9 - i) / 100;
+            if (by > 0) sign_slope(s, SIGN_HELD, left + i * 30, left + i * 30 + 30, rest, from, rest, to);
+            else sign_slope(s, SIGN_HELD, left + i * 30, left + i * 30 + 30, from, rest, to, rest);
+        }
+        sign_box(s, SIGN_PLAIN, left, left + 70, 0, 120);
     }
-    if (by < -8) {
-        sign_slope(s, SIGN_HELD, to - 70, to + 70, 620, 620, 0, 620);
-        if (to + 70 < 420) sign_box(s, SIGN_HELD, to + 70, 420, 0, 620);
-        sign_slope(s, SIGN_HELD, to + 70 > 420 ? to + 70 : 420, 560, 0, to + 70 > 420 ? 620 - (to + 70 - 420) * 620 / 140 : 620, 0, 0);
-    }
-    if (by > -40 && by < 40) {
-        sign_slope(s, SIGN_PLAIN, 300, 420, 820, 860, 730, 950);
-        sign_box(s, SIGN_PLAIN, 420, 560, 815, 865);
-        sign_slope(s, SIGN_PLAIN, 560, 680, 730, 950, 820, 860);
-        return;
-    }
-    sign_box(s, SIGN_PLAIN, 470, 510, 700, 980);
-    sign_box(s, SIGN_PLAIN, tip > 0 ? 510 : to, tip > 0 ? to : 470, 800, 880);
-    if (tip > 0) sign_slope(s, SIGN_PLAIN, to, to + 150, 700, 980, 830, 850);
-    else sign_slope(s, SIGN_PLAIN, to - 150, to, 830, 850, 700, 980);
+    sign_box(s, SIGN_SOON, 0, SIGN_ONE, rest - 12, rest + 12);
 }
 
 static void sign_places(sign_t *s, int32_t v)
