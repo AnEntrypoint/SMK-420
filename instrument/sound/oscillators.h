@@ -162,19 +162,6 @@ static void snd_sine_one(float *to, uint32_t n, uint32_t phase, uint32_t step, f
     }
 }
 
-static void snd_sine_two(float *mid, float *side, uint32_t n, const uint32_t *phase, const uint32_t *step, const float *gain)
-{
-    snd_spin_t a = snd_spin(phase[0], step[0], gain[0]), b = snd_spin(phase[1], step[1], gain[1]);
-    SND_EACH(i, n, SND_TWO) {
-        mid[i] += a.now + b.now;
-        side[i] += a.now - b.now;
-        a.move -= a.turn * a.now;
-        b.move -= b.turn * b.now;
-        a.now += a.move;
-        b.now += b.move;
-    }
-}
-
 static void snd_sine_bent(float *mid, float *side, uint32_t n, uint32_t phase, uint32_t step, float ratio, float index_was, float index, float gain, float turned)
 {
     uint32_t other = (uint32_t)(ratio * 256.0f);
@@ -195,6 +182,19 @@ static void snd_sine_bent(float *mid, float *side, uint32_t n, uint32_t phase, u
             turn += up;
             phase += step;
         }
+    }
+}
+
+static void snd_sine_two(float *mid, float *side, uint32_t n, const uint32_t *phase, const uint32_t *step, const float *gain)
+{
+    snd_spin_t a = snd_spin(phase[0], step[0], gain[0]), b = snd_spin(phase[1], step[1], gain[1]);
+    SND_EACH(i, n, SND_FOUR) {
+        mid[i] += a.now + b.now;
+        side[i] += a.now - b.now;
+        a.move -= a.turn * a.now;
+        b.move -= b.turn * b.now;
+        a.now += a.move;
+        b.now += b.move;
     }
 }
 
@@ -220,18 +220,23 @@ static void snd_voice_waves(const snd_pitches_t *w, const snd_gains_t *g, float 
             if (g->share[o] == 0.0f) continue;
             float sign = SIGN[o], saw = g->saw * g->share[o], pulse = -g->pulse * g->share[o];
             uint32_t phase = w->phase[o], step = w->step[o];
-            float gain = saw;
             int synced = w->ratio[o] > 1.0001f;
             if (synced && saw > 1e-4f) snd_saw_synced(&k, n, phase, step, w->ratio[o], saw, saw * sign);
-            for (uint32_t second = 0; SND_SEEN(second) < 2; second++, phase += w->offset, step += w->bend, gain = pulse)
-                if (!(second ? pulse < -1e-4f : saw > 1e-4f && !synced)) continue;
-                else if (w->fine) snd_saw_fine(&k, n, phase, step, gain, gain * sign);
-                else snd_saw(&k, n, phase, step, gain, gain * sign);
+            if (saw > 1e-4f && !synced) {
+                if (w->fine) snd_saw_fine(&k, n, phase, step, saw, saw * sign);
+                else snd_saw(&k, n, phase, step, saw, saw * sign);
+            }
+            if (pulse < -1e-4f) {
+                uint32_t bent = phase + w->offset, climbed = step + w->bend;
+                if (w->fine) snd_saw_fine(&k, n, bent, climbed, pulse, pulse * sign);
+                else snd_saw(&k, n, bent, climbed, pulse, pulse * sign);
+            }
         }
-        for (uint32_t s = 0; s < sides; s++) snd_stack_heard(&k, s, s ? side : mid, n);
+        snd_stack_heard(&k, 0, mid, n);
+        if (sides > 1u) snd_stack_heard(&k, 1, side, n);
     } else {
-        SND_EACH(i, n, ) mid[i] = 0.0f;
-        if (sides > 1u) SND_EACH(i, n, ) side[i] = 0.0f;
+        SND_EACH(i, n, SND_FOUR) mid[i] = 0.0f;
+        if (sides > 1u) SND_EACH(i, n, SND_FOUR) side[i] = 0.0f;
     }
     if (g->sine <= 1e-4f) return;
     if (w->index >= 1e-4f || w->index_was >= 1e-4f) {

@@ -83,7 +83,7 @@ static inline __attribute__((always_inline)) void snd_drive_drawn(const float *c
     float scale = h->hot * ((float)(SND_CURVE / 2) / 2.112f), dark = h->dark, amount = h->amount, amount_up = h->amount_up, lean = h->lean;
     float low0 = low[0], low1 = low[1], last = *tone, before = h->before, after = h->after, sum = 0.0f, scaled = scale * scale;
     before *= scaled;
-    SND_EACH(i, n, SND_TWO) {
+    SND_EACH(i, n, SND_FOUR) {
         float dry = io[i], high = dry;
         if (split) {
             low0 += share * (dry - low0);
@@ -117,9 +117,11 @@ static inline __attribute__((always_inline)) void snd_drive_side(float share, sn
 {
     snd_glow_t g = {h->wet, h->hot, h->hard, h->dark, h->amount, low[0], low[1], *tone, h->before, h->after, 0.0f};
     SND_ONCE
-    SND_PARTS(i, n, 2u) {
+    SND_PARTS(i, n, 4u) {
         io[i] = snd_drive_step(&g, h, io[i], share, folds, 1);
         io[i + 1u] = snd_drive_step(&g, h, io[i + 1u], share, folds, 0);
+        io[i + 2u] = snd_drive_step(&g, h, io[i + 2u], share, folds, 1);
+        io[i + 3u] = snd_drive_step(&g, h, io[i + 3u], share, folds, 0);
     }
     low[0] = snd_quiet(g.low0);
     low[1] = snd_quiet(g.low1);
@@ -159,7 +161,12 @@ static void snd_drive_steps(snd_drive_t *d, float *left, float *right, uint32_t 
     if (moving) d->made = 0;
     else snd_drive_ahead(d, x, goal[HARD]);
     int drawn = d->made > SND_CURVE && r[WET] == 1.0f;
-    for (uint32_t channel = 0; channel < (right ? 2u : 1u); channel++) {
+    uint32_t total = right ? 2u : 1u, channels = total;
+    for (;;) {
+        channels = SND_SEEN(channels);
+        if (channels > 2u) channels = 2u;
+        if (!channels) break;
+        uint32_t channel = total > channels ? total - channels : 0u;
         float *io = channel ? right : left, *low = d->low[channel], *tone = &d->tone[channel];
         h.lean = d->lean[channel];
         if (drawn && d->split > 0.0f) snd_drive_drawn(d->curve, share, &h, io, low, tone, n, 1);
@@ -167,6 +174,7 @@ static void snd_drive_steps(snd_drive_t *d, float *left, float *right, uint32_t 
         else if (d->folds) snd_drive_side(share, &h, io, low, tone, n, 1);
         else snd_drive_side(share, &h, io, low, tone, n, 0);
         d->lean[channel] = snd_quiet(h.lean + 0.0002f * time * (h.sum * heard - h.lean));
+        channels--;
     }
     if (!right) {
         d->low[1][0] = d->low[0][0];
@@ -200,7 +208,7 @@ static inline float snd_ceiling(float x)
 static void snd_limiter_block(snd_limiter_t *l, float *left, float *right, uint32_t n)
 {
     float peak = 0.0f;
-    for (uint32_t i = 0; i < n; i++) {
+    SND_EACH(i, n, SND_FOUR) {
         float a = snd_abs(left[i]), b = snd_abs(right[i]);
         if (a > peak) peak = a;
         if (b > peak) peak = b;
@@ -210,7 +218,7 @@ static void snd_limiter_block(snd_limiter_t *l, float *left, float *right, uint3
     float goal = l->level > 0.7f ? 0.7f / l->level : 1.0f, gain = snd_clamp(l->reduction, 0.0f, 1.0f), up = (goal - gain) / (float)n;
     if (gain >= 1.0f && goal >= 1.0f && peak <= 0.6f) return;
     l->reduction = goal;
-    for (uint32_t i = 0; i < n; i++) {
+    SND_EACH(i, n, SND_FOUR) {
         gain += up;
         left[i] = snd_ceiling(left[i] * gain);
         right[i] = snd_ceiling(right[i] * gain);

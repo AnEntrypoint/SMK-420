@@ -47,7 +47,11 @@ typedef struct { float c[5], up[5], wet, wet_up, dry, dry_up; } snd_sweep_t;
 static inline __attribute__((always_inline)) void snd_filter_side(const snd_sweep_t *w, float *io, float *s, uint32_t n, int low, int still)
 {
     float g = w->c[0], r0 = w->c[1], d0 = w->c[2], r1 = w->c[3], d1 = w->c[4], wet = w->wet, wet_up = w->wet_up, dry = w->dry, dry_up = w->dry_up, s0 = s[0], s1 = s[1], s2 = s[2], s3 = s[3];
-    SND_PARTS(done, n, SND_FILTER_SPAN) {
+    uint32_t spans = (n == SND_BLOCK ? SND_BLOCK : SND_BLOCK / 2) / SND_FILTER_SPAN;
+    for (;;) {
+        spans = SND_SEEN(spans);
+        if (spans > SND_BLOCK / SND_FILTER_SPAN) spans = SND_BLOCK / SND_FILTER_SPAN;
+        if (!spans) break;
         SND_TWO
         for (uint32_t i = 0; i < SND_FILTER_SPAN; i++) {
             float x = io[i], high = (x - r0 * s0 - s1) * d0, step = g * high, band = step + s0;
@@ -71,6 +75,7 @@ static inline __attribute__((always_inline)) void snd_filter_side(const snd_swee
         }
         io += SND_FILTER_SPAN;
         if (!still) { g += w->up[0]; r0 += w->up[1]; d0 += w->up[2]; r1 += w->up[3]; d1 += w->up[4]; }
+        spans--;
     }
     s[0] = snd_quiet(s0);
     s[1] = snd_quiet(s1);
@@ -163,12 +168,12 @@ static void snd_send_steps(snd_send_t *room, snd_send_t *tape, float more, float
     if (!roomy) room->low[0][0] = room->low[0][1] = room->low[1][0] = room->low[1][1] = 0.0f;
     if (!taped) tape->low[0][0] = tape->low[0][1] = 0.0f;
     if (room->cut > 0.0f) {
-        if (roomy) for (uint32_t i = 0; i < n; i++) {
+        if (roomy) SND_EACH(i, n, SND_FOUR) {
             to_room += room_up;
             sum[i] += to_room * snd_send_cut(room->low[0], room_cut, left[i] + right[i]);
             difference[i] += to_room * snd_send_cut(room->low[1], room_cut, left[i] - right[i]);
         }
-        if (taped) for (uint32_t i = 0; i < n; i++) {
+        if (taped) SND_EACH(i, n, SND_FOUR) {
             to_tape += tape_up;
             echo[i] += to_tape * snd_send_cut(tape->low[0], tape_cut, left[i] + right[i]);
         }
@@ -184,27 +189,26 @@ static void snd_send_steps(snd_send_t *room, snd_send_t *tape, float more, float
         room_up += room_up;
         to_tape += to_tape;
         tape_up += tape_up;
-        SND_TWO
-        for (uint32_t i = 0; i < n; i++) {
+        SND_EACH(i, n, SND_FOUR) {
             float x = left[i];
             to_room += room_up;
             to_tape += tape_up;
             sum[i] += to_room * x;
             echo[i] += to_tape * x;
         }
-    } else if (roomy && taped) for (uint32_t i = 0; i < n; i++) {
+    } else if (roomy && taped) SND_EACH(i, n, SND_FOUR) {
         float l = left[i], r = right[i], both = l + r;
         to_room += room_up;
         to_tape += tape_up;
         sum[i] += to_room * both;
         difference[i] += to_room * (l - r);
         echo[i] += to_tape * both;
-    } else if (roomy) for (uint32_t i = 0; i < n; i++) {
+    } else if (roomy) SND_EACH(i, n, SND_FOUR) {
         float l = left[i], r = right[i];
         to_room += room_up;
         sum[i] += to_room * (l + r);
         difference[i] += to_room * (l - r);
-    } else if (taped) for (uint32_t i = 0; i < n; i++) {
+    } else if (taped) SND_EACH(i, n, SND_FOUR) {
         to_tape += tape_up;
         echo[i] += to_tape * (left[i] + right[i]);
     }

@@ -357,14 +357,14 @@ static void snd_rig_chain(snd_rig_t *r, uint32_t t, int wide, uint32_t thin, uin
     if (t < SND_KINDS) for (uint32_t i = 0; i < 2; i++) page->sent[t][i] = r->part[t].sent[i];
     if (!snd_sound_number(left[steps - 1u]) || (wide && !snd_sound_number(right[steps - 1u]))) { snd_rig_heal_track(r, t, n); return; }
     if (colour->crush != 0.0f || colour->crush_heard != 0.0f) {
-        if (!wide) SND_EACH(i, steps, ) right[i] = left[i];
+        if (!wide) SND_EACH(i, steps, SND_FOUR) right[i] = left[i];
         wide = 1;
         snd_crush_block(colour, left, right, steps);
     } else colour->count = 1.0f;
     snd_drive_steps(&r->drive[t], left, wide ? right : 0, steps, thin);
     snd_filter_steps(&r->filter[t], left, wide ? right : 0, steps, thin);
     if (!snd_colour_rests(colour)) {
-        if (!wide) SND_EACH(i, steps, ) right[i] = left[i];
+        if (!wide) SND_EACH(i, steps, SND_FOUR) right[i] = left[i];
         wide = 1;
     }
     if (wide) snd_colour_steps(colour, left, right, 1.0f / (SND_MOD_BEATS[r->mod] * r->beat), steps, thin);
@@ -674,7 +674,12 @@ static void snd_rig_send(snd_rig_t *r, const snd_page_t *page)
     float cloud = r->cloud_heard, thick = snd_near(cloud, r->cloud_goal, 0.0045f * (float)SND_BLOCK), thicker = (thick - cloud) / (float)SND_LOW;
     r->cloud_heard = thick;
     r->reverb.longer = thick > 0.0f ? 2.0f + 18.0f * thick : 0.0f;
-    for (uint32_t t = 0; t < SND_KINDS; t++) {
+    uint32_t tracks = SND_KINDS;
+    for (;;) {
+        tracks = SND_SEEN(tracks);
+        if (tracks > SND_KINDS) tracks = SND_KINDS;
+        if (!tracks) break;
+        uint32_t t = SND_KINDS - tracks;
         const float *left = page->bus[t].left, *right = page->wide[t] ? page->bus[t].right : left;
         float even[2][SND_LOW];
         if (page->thin[t] != 2u) {
@@ -690,6 +695,7 @@ static void snd_rig_send(snd_rig_t *r, const snd_page_t *page)
         r->to_reverb[t].own = page->sent[t][0];
         r->to_delay[t].own = page->sent[t][1];
         snd_send_steps(&r->to_reverb[t], &r->to_delay[t], t == SND_BASS ? 0.0f : cloud, t == SND_BASS ? 0.0f : thicker, left, right, wet, wet_side, echo, SND_LOW, 2);
+        tracks--;
     }
 }
 
@@ -764,12 +770,10 @@ static void snd_rig_dry(snd_rig_t *r, snd_pair_t *low, snd_pair_t *full, int *br
         float *l = thin == 2u ? low->left : full->left, *q = thin == 2u ? low->right : full->right;
         if (thin == 1u && !*bright) {
             *bright = 1;
-            SND_TWO
-            for (uint32_t i = 0; i < steps; i++) { gain += up; l[i] = left[i] * gain; q[i] = right[i] * gain; }
+            SND_EACH(i, steps, SND_FOUR) { gain += up; l[i] = left[i] * gain; q[i] = right[i] * gain; }
             continue;
         }
-        SND_TWO
-        for (uint32_t i = 0; i < steps; i++) { gain += up; l[i] += left[i] * gain; q[i] += right[i] * gain; }
+        SND_EACH(i, steps, SND_FOUR) { gain += up; l[i] += left[i] * gain; q[i] += right[i] * gain; }
     }
     r->duck_up = (r->duck.gain - r->ducked) * (1.0f / (float)SND_BLOCK);
 }
@@ -803,8 +807,7 @@ static void snd_rig_finish(snd_rig_t *r, float *left, float *right, uint32_t n)
         right[i] += 0.16f * hiss * snd_noise(&r->seed);
     }
     snd_pulse_pump(&r->pulse, r->position, left, right, n);
-    SND_TWO
-    for (uint32_t i = 0; i < n; i++) {
+    SND_EACH(i, n, SND_FOUR) {
         left[i] += page->bus[SND_TRACK_DRUMS].left[i];
         right[i] += page->bus[SND_TRACK_DRUMS].right[i];
     }

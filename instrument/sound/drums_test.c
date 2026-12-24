@@ -34,8 +34,10 @@ static void loudness(uint32_t kit, const char *folder)
         for (uint32_t c = 0; c < 4; c++) { snd_drum_hit(&drums, drum, 127); run(c * 22048, 22048); }
         double loud = momentary(heard_left, heard_right, 88192), peak = peak_of(heard_left, 88192);
         float level = SND_KIT[kit][drum].level;
+        int empty = !(SND_KIT[kit][drum].tone > 0.0f || SND_KIT[kit][drum].noise > 0.0f || SND_KIT[kit][drum].click > 0.0f || level > 0.0f);
         printf("kit %s %s %.2f peak %.2f even %.3f\n", SND_KIT_NAME[kit], NAME[drum], loud, peak, (double)level * pow(10.0, (WANT[drum] - loud) / 20.0));
-        CHECK(kit >= SND_KITS - SND_PASSED_KITS || fabs(loud - WANT[drum]) < (SND_KIT[kit][drum].noise >= 1.0f ? 1.1 : 0.5), "%s %s is at %.2f LUFS", SND_KIT_NAME[kit], NAME[drum], loud);
+        CHECK(empty || kit >= SND_KITS - SND_PASSED_KITS || fabs(loud - WANT[drum]) < (SND_KIT[kit][drum].noise >= 1.0f ? 1.1 : 0.5), "%s %s is at %.2f LUFS", SND_KIT_NAME[kit], NAME[drum], loud);
+        CHECK(!empty || peak == 0.0, "%s %s is empty but sounds at %.2f", SND_KIT_NAME[kit], NAME[drum], peak);
         CHECK(peak < 1.5, "%s %s peaks at %.2f", SND_KIT_NAME[kit], NAME[drum], peak);
     }
     if (!folder) return;

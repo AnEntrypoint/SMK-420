@@ -45,7 +45,11 @@ static inline __attribute__((always_inline)) float snd_ladder_steps(snd_ladder_t
         now[c] += up[c];
         up[c] += up[c];
     }
-    SND_PARTS(done, n, SPAN) {
+    uint32_t spans = (n == SND_BLOCK ? SND_BLOCK : SND_BLOCK / 2) / SPAN;
+    for (;;) {
+        spans = SND_SEEN(spans);
+        if (spans > SND_BLOCK / SPAN) spans = SND_BLOCK / SPAN;
+        if (!spans) break;
         float a = now[POLE], b = now[LAG], gain = now[INPUT] * SND_LADDER_UNIT, loop = now[LOOP], a2 = a * a, twice = b + b;
         float back = loop * b * (1.0f - a), kept = loop * (1.0f - b), still = bias + bias_out * (kept + loop * b * (1.0f - a2 * a2));
         SND_TWO
@@ -73,6 +77,7 @@ static inline __attribute__((always_inline)) float snd_ladder_steps(snd_ladder_t
         in += SPAN;
         to += SPAN;
         for (uint32_t c = 0; c < 4; c++) now[c] += up[c];
+        spans--;
     }
     v->stage[0] = snd_quiet(s0 - bias_out);
     v->stage[1] = snd_quiet(s1 - bias_out);
