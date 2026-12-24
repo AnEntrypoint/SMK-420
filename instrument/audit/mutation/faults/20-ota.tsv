@@ -1,0 +1,15 @@
+fault	checks	file	old	new
+the maker's own firmware is let in	emu/install	firmware/src/ota.c	    if (official) return OTA_E_MAKERS;\n	
+the update erases one sector too many	emu/install emu/chip	firmware/src/ota.c	    for (i = 0; i < OTA_AREA_LEN; i += 0x1000u)\n        if (ota_erase(OTA_AREA + i))	    for (i = 0; i <= OTA_AREA_LEN; i += 0x1000u)\n        if (ota_erase(OTA_AREA + i))
+the loader that arrived is not compared with its sum	emu/install emu/chip	firmware/src/ota.c	        if (crc != c)\n            return -11;\n        if (boot) ota_sha256_init	        if (boot) ota_sha256_init
+the loader is not compared after it was written	emu/install emu/chip	firmware/src/ota.c	        if (crc != c)\n            return -11;\n        if (boot) {	        if (boot) {
+the calibration is not compared after staging	emu/install emu/chip	firmware/src/ota.c	        if (now != kept) rc = now ? OTA_E_KEPT : OTA_E_UNREAD;\n	        (void)now;\n
+a refused update leaves what it staged	emu/install emu/chip	firmware/src/ota.c	        if (ota_staging)\n            ota_unstage();\n	
+the update goes on without the computer's yes	emu/install emu/chip	firmware/src/ota.c	            return 0;\n    return -13;	            return 0;\n    return 0;
+the record names a loader one sector too high	emu/install emu/chip	firmware/src/ota.c	    ota_wr32(parm + 72, OTA_AREA);	    ota_wr32(parm + 72, OTA_AREA + 0x1000u);
+a whole loader is thrown away at the start	emu/install emu/chip	firmware/src/ota.c	    if (end) {\n        if (end > OTA_AREA_LEN	    if (end && 0) {\n        if (end > OTA_AREA_LEN
+a package for another keyboard is let in by its length	emu/install	firmware/src/ota.c	    if (fl_len != OTA_SMK_FL_LEN)\n        return OTA_E_FL_LEN;\n	
+a package with another table of regions is let in	emu/install	firmware/src/ota.c	    if (!ota_memeq(pk, dv, OTA_RT_LEN))\n        return -16;\n	
+an answer for another address is taken	emu/install emu/chip scene/flood	firmware/src/ota.c	ota_rd32(ota_dec + 7) == addr && 	
+a message with a wrong sum is taken	emu/install emu/chip scene/flood	firmware/src/ota.c	    if ((uint8_t)~s != ota_dec[d - 1u])\n        return 0;\n	
+an update that hangs is never given up	emu/install emu/chip	firmware/src/ota.c	ota_deadline = ota_now_ms() + 120000u;	ota_deadline = 0;

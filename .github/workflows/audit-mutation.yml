@@ -65,6 +65,7 @@ jobs:
     env: {JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain, AC79_SDK: /home/runner/ac79-sdk}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - uses: AnEntrypoint/smk37-emulator@main
       - uses: AnEntrypoint/smk37-emulator/tool@main
       - id: maker
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830

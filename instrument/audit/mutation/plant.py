@@ -1,15 +1,22 @@
-import collections, concurrent.futures, json, os, pathlib, re, shutil, subprocess, sys, tempfile
+import atexit, collections, concurrent.futures, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time
 
 here = pathlib.Path(__file__).resolve().parent
 instrument = here.parents[1]
 root = instrument.parent
 CASES = instrument / 'cases'
+MADE = pathlib.Path(tempfile.mkdtemp()) / 'cases'
+atexit.register(shutil.rmtree, MADE.parent, True)
+shutil.copytree(CASES, MADE)
+subprocess.run([sys.executable, '-I', str(MADE / 'check.py'), str(MADE), '--write'], capture_output=True)
 PLANTED = here / 'planted.tsv'
 COLUMNS = ['check', 'fault', 'commit', 'run', 'result']
 REPOSITORY = 'AnEntrypoint/SMK-420'
 LOOKS = {'presses', 'audio', 'light', 'screen', 'knob', 'knobs', 'watch', 'writes', 'usb', 'jack', 'radio'}
 DOES = {'wait', 'beats', 'tap', 'down', 'up', 'pedal', 'at', 'turn', 'dial', 'preset', 'fader', 'wheel', 'repeat', 'each', 'end', 'given', 'fill', 'power', 'clear', 'count', 'listen', 'during', 'mc', 'case', 'covers', 'in'}
 NOT_CHECKS = {'choose', 'tell'}
+CONTROLS = {'first-key-sounds-in-two-seconds', 'the-name-goes-at-the-first-touch'}
+SCENES = instrument / 'audit/emulator'
+NOT_SCENES = {'scene', 'long'}
 
 
 def table(path):
@@ -32,10 +39,23 @@ def faults():
     found = {}
     for path in sorted((here / 'faults').glob('*.tsv')):
         for row in table(path):
-            one = found.setdefault(row['fault'], dict(checks=set(), edits=[]))
+            one = found.setdefault(row['fault'], dict(checks=set(), edits=[], start=path.stem.endswith('start')))
             one['checks'] |= set(row['checks'].split())
             one['edits'].append((row['file'], plain(row['old']), plain(row['new'])))
     return found
+
+
+def builds():
+    known, shared, units = faults(), collections.OrderedDict(), []
+    for row in table(here / 'together.tsv'):
+        shared.setdefault(row['build'], []).append((row['part'], row['fault']))
+    inside = {fault for rows in shared.values() for _, fault in rows}
+    for name, one in known.items():
+        if name not in inside:
+            units.append({name: one})
+    for rows in shared.values():
+        units.append({fault: known[fault] for _, fault in rows if fault in known})
+    return units, shared
 
 
 def planted_in(top, edits):
@@ -63,14 +83,18 @@ def verb(line):
 
 
 def case_lines():
-    for path in sorted(CASES.glob('*.case')):
+    for path in sorted(MADE.glob('*.case')):
         for line in path.read_text().splitlines():
             yield line.strip()
+
+
+CASE_NAMES = {line[5:] for line in case_lines() if line.startswith('case ')}
 
 
 def checks():
     found = [f'{group}/{path.name}' for group, pattern in (('controls', '*test.c'), ('screen', '*_test.c'), ('sound', '*_test.c')) for path in sorted((instrument / group).glob(pattern))]
     found += [f'emu/{path.stem}' for path in sorted((instrument / 'emu/src/bin').glob('*.rs'))]
+    found += [f'scene/{name}' for name in re.findall(r'"(\w+)" => \1\b', (SCENES / 'src/bin/faults.rs').read_text()) if name not in NOT_SCENES]
     found += [line[5:] for line in case_lines() if line.startswith('case ')]
     found += sorted({v for v in map(verb, case_lines()) if v})
     for path in sorted((root / '.github/workflows').glob('audit-*.yml')):
@@ -82,6 +106,7 @@ def checks():
 def fits():
     wrong = []
     known = set(checks())
+    units, shared = builds()
     for fault, one in faults().items():
         with tempfile.TemporaryDirectory() as place:
             for file in {e[0] for e in one['edits']}:
@@ -91,7 +116,12 @@ def fits():
             said = planted_in(pathlib.Path(place), one['edits'])
         wrong += [f'{fault}: {said}'] if said else []
         wrong += [f'{fault}: no such check: {c}' for c in sorted(one['checks'] - known)]
-    print('\n'.join(wrong) or f'{len(faults())} faults fit')
+    for name, rows in shared.items():
+        parts = [part for some, _ in rows for part in some.split()]
+        cases = [c for _, fault in rows for c in faults().get(fault, dict(checks=()))['checks']]
+        wrong += [f'build {name}: {x} stands there twice' for x in sorted(set(parts + cases)) if (parts + cases).count(x) > 1]
+        wrong += [f'build {name}: no such fault: {fault}' for _, fault in rows if fault not in faults()]
+    print('\n'.join(wrong) or f'{len(faults())} faults fit, {len(units)} builds')
     sys.exit(bool(wrong))
 
 
@@ -106,18 +136,22 @@ def seen(top, out, names):
     found = {}
 
     def bench(name):
-        tool = root / 'instrument/emu/target/release' / name[4:]
+        tool = [str(root / 'instrument/emu/target/release' / name[4:]), str(package), str(out / 'pictures'), str(out)]
+        if name.startswith('scene/'):
+            tool = [str(SCENES / 'target/release/faults'), str(package), str(out), name[6:]]
         try:
-            done = subprocess.run([str(tool), str(package), str(out / 'pictures'), str(out)], capture_output=True, text=True, timeout=1500)
+            done = subprocess.run(tool, capture_output=True, text=True, timeout=1500)
             return name, 'green' if done.returncode == 0 else 'red', (done.stdout + done.stderr)
         except subprocess.TimeoutExpired:
             return name, 'red', 'not over after 1500 s'
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
-        for name, result, said in pool.map(bench, sorted(n for n in names if n.startswith('emu/'))):
+        for name, result, said in pool.map(bench, sorted(n for n in names if n.startswith(('emu/', 'scene/')))):
             found[name, ''] = (result, next((l.strip() for l in said.splitlines() if 'FAIL' in l), said.strip().splitlines()[-1] if result == 'red' and said.strip() else ''))
-    cases = sorted(n for n in names if '/' not in n and ' ' not in n)
-    if cases:
-        done = subprocess.run(['smk37', str(package), 'run', *cases, '--cases', str(CASES), '--players', '4', '--out', str(out / 'seen')], capture_output=True, text=True, timeout=3000)
+    every = sorted(n for n in names if '/' not in n and ' ' not in n)
+    for cases, folder in (([n for n in every if not n.startswith('each-')], CASES), ([n for n in every if n.startswith('each-')], MADE)):
+        if not cases:
+            continue
+        done = subprocess.run(['smk37', str(package), 'run', *cases, '--cases', str(folder), '--players', '4', '--out', str(out / 'seen')], capture_output=True, text=True, timeout=3000)
         last = None
         for line in done.stdout.splitlines():
             head = re.match(r'(ok  |FAIL|\?\?\?\?|left) ([a-z0-9-]+) \[(\S+)\]', line)
@@ -129,52 +163,69 @@ def seen(top, out, names):
     return found
 
 
+def tree_in(top):
+    shutil.rmtree(top, ignore_errors=True)
+    top.mkdir()
+    archive = subprocess.run(['git', '-C', str(root), 'archive', 'HEAD'], capture_output=True, check=True).stdout
+    subprocess.run(['tar', '-x', '-C', str(top)], input=archive, check=True)
+    return top
+
+
+def judged(fault, one, found, right):
+    good = {name for name, setup in found if name in CONTROLS and found[name, setup][0] == 'green' and right.get((name, setup), ('',))[0] == 'green'}
+    rows = []
+    for check in sorted(one['checks']):
+        if not one['start'] and not good - {check}:
+            print(f'counts for nothing, no control case is played right beside it: {check} | {fault}', flush=True)
+            continue
+        pairs = [now for key, now in found.items() if key[0] == check and right.get(key, ('',))[0] == 'green']
+        red = [why for result, why in pairs if result == 'red']
+        result = 'red' if red else 'green' if pairs and all(r == 'green' for r, _ in pairs) else 'not judged'
+        print(f'{result:10} {check} | {fault} | {red[0][:200] if red else ""}', flush=True)
+        if result != 'not judged':
+            rows.append((check, fault, result))
+        if red and check in CASE_NAMES and verb(red[0]):
+            rows.append((verb(red[0]), fault, 'red'))
+    return rows
+
+
 def build(share, out):
     number, of = map(int, share.split('/'))
-    mine = list(faults().items())[number::of]
+    mine = builds()[0][number::of]
+    end = time.time() + 60 * float(os.environ.get('MINUTES', 90))
     work = pathlib.Path(tempfile.mkdtemp())
     out.mkdir(parents=True, exist_ok=True)
-
-    def tree():
-        top = work / 'tree'
-        shutil.rmtree(top, ignore_errors=True)
-        top.mkdir()
-        archive = subprocess.run(['git', '-C', str(root), 'archive', 'HEAD'], capture_output=True, check=True).stdout
-        subprocess.run(['tar', '-x', '-C', str(top)], input=archive, check=True)
-        return top
-    top = tree()
+    top = tree_in(work / 'tree')
     good, said = built(top, work / 'right')
     if not good:
         sys.exit('the firmware does not build without a fault\n' + said)
-    names = {c for _, one in mine for c in one['checks']}
+    names = {c for unit in mine for one in unit.values() for c in one['checks']} | CONTROLS
     subprocess.run(['bash', str(root / 'instrument/emu/run.sh'), str(work / 'right')], capture_output=True)
+    if any(n.startswith('scene/') for n in names):
+        subprocess.run(['cargo', 'build', '--release', '-q', '--bin', 'faults', '--manifest-path', str(SCENES / 'Cargo.toml')], check=True)
     right = seen(top, work / 'right', names)
     for key, (result, why) in sorted(right.items()):
         print('without a fault', result, *key, why[:200], flush=True)
     rows = []
-    for n, (fault, one) in enumerate(mine):
-        top = tree()
-        said = planted_in(top, one['edits'])
+    for n, unit in enumerate(mine):
+        name = ' + '.join(unit)
+        if time.time() > end:
+            print(f'NOT TRIED, no time left: {name}', flush=True)
+            continue
+        top = tree_in(work / 'tree')
+        said = [s for s in (planted_in(top, one['edits']) for one in unit.values()) if s]
         if said:
-            print(f'DOES NOT FIT {fault}: {said}', flush=True)
+            print(f'DOES NOT FIT {name}: {said}', flush=True)
             continue
         good, said = built(top, work / str(n))
         if not good:
-            print(f'DOES NOT BUILD {fault}: {said[-400:]}', flush=True)
+            print(f'DOES NOT BUILD, counts for nothing: {name}: {said[-400:]}', flush=True)
             continue
-        found = seen(top, work / str(n), one['checks'])
-        for check in sorted(one['checks']):
-            pairs = [(found[key], right.get(key, ('', ''))) for key in found if key[0] == check]
-            judged = [now for now, before in pairs if before[0] == 'green']
-            red = [why for result, why in judged if result == 'red']
-            result = 'red' if red else 'green' if judged and all(r == 'green' for r, _ in judged) else 'not judged'
-            print(f'{result:10} {check} | {fault} | {red[0][:200] if red else ""}', flush=True)
-            if result != 'not judged':
-                rows.append((check, fault, result))
-            if red and verb(red[0]):
-                rows.append((verb(red[0]), fault, 'red'))
+        found = seen(top, work / str(n), {c for one in unit.values() for c in one['checks']} | CONTROLS)
+        for fault, one in unit.items():
+            rows += judged(fault, one, found, right)
         shutil.rmtree(work / str(n), ignore_errors=True)
-    (out / f'planted-{number}.tsv').write_text(''.join('\t'.join(row) + '\n' for row in rows))
+        (out / f'planted-{number}.tsv').write_text(''.join('\t'.join(row) + '\n' for row in rows))
 
 
 def merged(fresh, commit, run):

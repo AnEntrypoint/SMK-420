@@ -1,0 +1,45 @@
+build	part	fault
+lost-1	room	REVERB shows its value and does nothing
+lost-2	room	TAIL shows its value and does nothing
+lost-3	room	TONE shows its value and does nothing
+lost-4	room	CLOUD shows its value and does nothing
+lost-5	room	SHIMMER shows its value and does nothing
+lost-1	echo	DELAY shows its value and does nothing
+lost-2	echo	FEEDBACK shows its value and does nothing
+lost-3	echo	SPREAD shows its value and does nothing
+lost-4	echo	WARBLE shows its value and does nothing
+lost-1	filter	FILTER shows its value and does nothing
+lost-2	filter	RESONANCE shows its value and does nothing
+lost-3	filter	ENVELOPE shows its value and does nothing
+lost-4	filter	BITE shows its value and does nothing
+lost-5	filter	ALL FILTER shows its value and does nothing
+lost-1	wave	SHAPE shows its value and does nothing
+lost-2	wave	WIDTH shows its value and does nothing
+lost-3	wave	SUB NOISE shows its value and does nothing
+lost-4	wave	MOTION shows its value and does nothing
+lost-1	pitch	INTERVAL shows its value and does nothing
+lost-2	pitch	GLIDE shows its value and does nothing
+lost-1	envelope	LENGTH shows its value and does nothing
+lost-2	envelope	ATTACK shows its value and does nothing
+lost-3	envelope	DECAY shows its value and does nothing
+lost-4	envelope	SUSTAIN shows its value and does nothing
+lost-5	envelope	RELEASE shows its value and does nothing
+lost-1	drive	DRIVE shows its value and does nothing
+lost-2	drive	PHASER shows its value and does nothing
+lost-3	drive	CRUSH shows its value and does nothing
+lost-1	noise	NOISE shows its value and does nothing
+lost-1	drum-K1	K1 of a drum shows its value and does nothing
+lost-1	drum-K4	K4 of a drum shows its value and does nothing
+lost-2	drum-K2	K2 of a drum shows its value and does nothing
+lost-2	drum-K5	K5 of a drum shows its value and does nothing
+lost-3	drum-K6	K6 of a drum shows its value and does nothing
+lost-3	drum-F4	F4 of a drum shows its value and does nothing
+lost-4	drum-K7	K7 of a drum shows its value and does nothing
+lost-4	drum-F3	F3 of a drum shows its value and does nothing
+lost-5	drum-K8	K8 of a drum shows its value and does nothing
+swap-1	room echo	REVERB and DELAY work on each other's place
+swap-1	filter drive	RESONANCE and DRIVE work on each other's place
+swap-1	envelope	ATTACK and DECAY work on each other's place
+swap-2	filter	ENVELOPE and BITE work on each other's place
+swap-2	envelope	SUSTAIN and RELEASE work on each other's place
+swap-2	drive	PHASER and CRUSH work on each other's place

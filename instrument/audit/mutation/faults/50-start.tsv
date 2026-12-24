@@ -1,0 +1,5 @@
+fault	checks	file	old	new
+failed starts are not counted	emu/base	firmware/src/smk.c	        bootguard.failed++;	        bootguard.failed = 0;
+the two buttons of the door are not looked at	emu/door	firmware/src/smk.c	    if (door_held()) {	    if (0) {
+a good start is never written down	an-evening-writes-nothing	firmware/src/smk.c	if (fm1_ms > 30000u && bootguard.pending) bootguard.pending = bootguard.failed = 0;	
+the pool is not cleared at the start	start-is-ready-and-silent first-key-sounds-in-two-seconds	firmware/src/smk.c	    for (d = _pool_start; d < _pool_end; d++)\n        *d = 0;	

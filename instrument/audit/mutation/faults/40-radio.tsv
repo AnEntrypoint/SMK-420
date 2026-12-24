@@ -1,0 +1,9 @@
+fault	checks	file	old	new
+a lost link is not told	scene/link synth-station-survives-a-lost-link	firmware/src/midi_ble.c	    if ((l->ready && !ready) || (l->connected && !connected)) l->lost = 1;\n	
+notes of a lost link are not ended	scene/link	firmware/src/midi_ble.c	 l->rr = l->rw; l->lost = l->overflow = 0; mb_unlock();\n            midi_ble_lost = 1;	 l->rr = l->rw; l->lost = l->overflow = 0; mb_unlock();
+a full input from the radio is not told	scene/flood scene/link	firmware/src/midi_ble.c	{ l->overflow = 1; return; }	return;
+a clock beat on the radio is sent again and again	synth-station-survives-a-lost-link link-comes-while-playing passes-the-mc-time-on mc-pads-are-its-loops mc-light-says-it-is-there	firmware/src/midi_ble.c	if (l->peeked_rt) l->rt_r++;	if (l->peeked_rt) l->rt_r += 0u;
+a full output to the radio is written over	synth-station-survives-a-lost-link link-comes-while-playing passes-the-mc-time-on mc-pads-are-its-loops mc-light-says-it-is-there	firmware/src/midi_ble.c	!l->ready || l->tw - l->tr >= MBQ) continue;	!l->ready) continue;
+the last byte of a message from the radio is lost	synth-station-survives-a-lost-link link-comes-while-playing passes-the-mc-time-on mc-pads-are-its-loops mc-light-says-it-is-there	firmware/src/midi_ble.c	for (uint32_t i = 0; i < k; i++) SYSEX_HEARD(	for (uint32_t i = 0; i + 1u < k; i++) SYSEX_HEARD(
+the keyboard does not show itself to others	synth-station-survives-a-lost-link link-comes-while-playing passes-the-mc-time-on mc-pads-are-its-loops mc-light-says-it-is-there	firmware/src/midi_ble.c	ble_ll_advertise(!!(mb_saved.flags & MB_VISIBLE));	ble_ll_advertise(0);
+a new pairing is not marked for keeping	scene/link	firmware/src/midi_ble.c	ble_cpy(mb_saved.bond + 12, ltk, 16); mb_dirty();	ble_cpy(mb_saved.bond + 12, ltk, 16);

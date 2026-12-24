@@ -1,0 +1,8 @@
+fault	checks	file	old	new
+a full input is not noticed	scene/flood	firmware/src/usb.c	        midi_in_overflow = 1;\n        return 0;\n    }\n    midi_in_q[at] = pkt;	        return 0;\n    }\n    midi_in_q[at] = pkt;
+a full input is written over	scene/flood	firmware/src/usb.c	    if (mi_w - mi_r >= MQ) {\n        midi_in_overflow	    if (0) {\n        midi_in_overflow
+a long message from the cable is written past its place	emu/install emu/chip scene/flood	firmware/src/usb.c	        if (sx_pos < sizeof sx_frame)\n	        if (1)\n
+a message is written over while it is read	emu/install emu/chip scene/flood	firmware/src/usb.c	sx_collect = !sx_ready;	sx_collect = 1;
+a cable that was pulled is not noticed	scene/cable scene/unplugged	firmware/src/usb.c	++usb.frame_same >= 10u && !usb.suspended	0 && ++usb.frame_same >= 10u && !usb.suspended
+the cable stays out after it was plugged in again	scene/cable scene/replug	firmware/src/usb.c	                usb.suspended = 0;\n            } else if	            } else if
+every note counts as one from the cable	scene/link synth-station-survives-a-lost-link	firmware/src/usb.c	midi_in_source[at] = (uint8_t)source;	midi_in_source[at] = 1u;
