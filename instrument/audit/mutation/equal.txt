@@ -57,3 +57,21 @@ screen/screen.h	past < 0 ? -1 : 1 : 0	past <= 0 ? -1 : 1 : 0	the branch is taken
 screen/screen.h	tenths >= 95u	tenths > 95u	the longest length a value reaches is 80 tenths
 screen/screen.h	tenths >= 95u	tenths >= 96u	the longest length a value reaches is 80 tenths
 screen/screen.h	place > 4 ? 4 : place	place >= 4 ? 4 : place	at four both arms give four
+controls/far.h	f->page_told = f->page_held = PAGE_FIXED;	;	PAGE_FIXED is 0 and the memset above already stored it
+controls/far.h	return f->count + (f->rest + (since < 60000u ? since : 60000u) * f->tempo) / FAR_REST;	return f->count + (f->rest + (since < 60001u ? since : 60000u) * f->tempo) / FAR_REST;	at since 60000 both branches give 60000
+controls/far.h	return f->count + (f->rest + (since < 60000u ? since : 60000u) * f->tempo) / FAR_REST;	return f->count + (f->rest + (since <= 60000u ? since : 60000u) * f->tempo) / FAR_REST;	at since 60000 both branches give 60000
+controls/far.h	parts = f->rest + (since < 60000u ? since : 60000u) * f->tempo;	parts = f->rest + (since < 60001u ? since : 60000u) * f->tempo;	at since 60000 both branches give 60000
+controls/far.h	parts = f->rest + (since < 60000u ? since : 60000u) * f->tempo;	parts = f->rest + (since <= 60000u ? since : 60000u) * f->tempo;	at since 60000 both branches give 60000
+controls/far.h	if (!f->there) f->revision++;	if (!f->there) ;	far_moves_end in the same call raises revision; readers only compare for change
+controls/far.h	f->there = 0; far_moves_end(f); f->revision++; return 1;	f->there = 0; far_moves_end(f); ; return 1;	far_moves_end raises revision; readers only compare for change
+controls/far.h	now_ms - f->heard_ms >= FAR_SILENCE_MS) { f->there = 0; far_moves_end(f); f->revision++; }	now_ms - f->heard_ms >= FAR_SILENCE_MS) { f->there = 0; far_moves_end(f); ; }	far_moves_end raises revision; readers only compare for change
+controls/far.h	return seven < 64u ?	return seven <= 64u ?	64 * 128 equals VALUE_MIDDLE
+controls/far.h	to[n] = from[n] < 32u ?	to[n] = from[n] <= 32u ?	byte 32 is the space it is replaced with
+controls/far.h	f->due_ms) > 0) f->due_ms	f->due_ms) >= 0) f->due_ms	at equality the stored time is already the new one
+controls/far.h	(moved > 4096u ? 8192u - moved : moved)	(moved >= 4096u ? 8192u - moved : moved)	8192 - 4096 is 4096
+controls/far.h	(moved > 4096u ? 8192u - moved : moved)	(moved > 4097u ? 8192u - moved : moved)	4095 and 4097 are both above any far_late, which is at most 2101
+controls/far.h	if (page < PAGE_COUNT && (page	if (page <= PAGE_COUNT && (page	page_held is never PAGE_COUNT
+controls/far.h	return place <= 0 ? 0 :	return place < 0 ? 0 :	at place 0 the product is 0
+controls/far.h	place >= 2000 ? VALUE_TOP	place > 2000 ? VALUE_TOP	at 2000 the quotient is VALUE_TOP
+controls/far.h	value = value < 0 ? 0 :	value = value <= 0 ? 0 :	at 0 the result is 0 either way
+controls/far.h	: value > VALUE_TOP ? VALUE_TOP : value;	: value >= VALUE_TOP ? VALUE_TOP : value;	at VALUE_TOP the result is VALUE_TOP either way
