@@ -4,9 +4,9 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 EMULATOR = pathlib.Path(os.environ.get('EMULATOR', ROOT.parents[1] / 'smk37-emulator')).resolve()
 SAN = ['-fsanitize=address,undefined', '-fno-sanitize-recover=all']
 GROUPS = {
-    'controls': (ROOT / 'controls', ['*test.c', '../screen/far_test.c'], SAN, 90),
-    'sound': (ROOT / 'sound', ['*_test.c'], SAN + ['-lm'], 70),
-    'screen': (ROOT / 'screen', ['*_test.c'], SAN, 60),
+    'controls': (ROOT / 'controls', ['*test.c', 'audit_*.c', '../screen/far_test.c'], SAN, 90),
+    'sound': (ROOT / 'sound', ['*_test.c', 'audit_*.c'], SAN + ['-lm'], 70),
+    'screen': (ROOT / 'screen', ['*_test.c', 'audit_*.c'], SAN, 60),
 }
 JUDGES = {
     str(EMULATOR / 'crates/smk37-live/src/hear.rs'): (['rustc', '--edition', '2021', '-O', '-A', 'warnings', '--test', '-o', '{place}/hear', '{place}/tests/hear_limits.rs'], ['prlimit', '--as=4000000000', '{place}/hear', '--test-threads=1']),
