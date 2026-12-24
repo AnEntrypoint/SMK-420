@@ -53,7 +53,7 @@ fuzz_store_legal_past|instrument/controls/store.h|        phrases_swap(i);\n|
 fuzz_store_legal_past|instrument/controls/store.h|s->sung_note[d - 1u] = (uint8_t)(note & 127u);|s->sung_note[d - 1u] = (uint8_t)(note & 63u);
 fuzz_store_legal_past|instrument/controls/instrument.h|    sung_run(i, to);\n|
 fuzz_link_past|instrument/controls/far.h|    if (!told || !f->beats) return 0;|    if (!f->beats) return 0;
-fuzz_held_past|instrument/controls/store.h|kept = loop_unheld(l->loop[pad]), *p|kept = l->loop[pad], *p
+fuzz_held_past|instrument/controls/store.h|loop_t kept = loop_unheld(loop_wanted(l, pad));|loop_t kept = loop_wanted(l, pad);
 fuzz_held_past|instrument/controls/instrument.h|if (!by) i->loops.coming[pad] = loop_unheld(i->loops.coming[pad]);|
 fuzz_held_past|instrument/controls/instrument.h|i->loops.back[n].loop = loop_unheld(i->loops.back[n].loop);|i->loops.back[n].loop = i->loops.back[n].loop;
 fuzz_link|instrument/controls/link.h|    link_lets_go(l);\n|
@@ -61,7 +61,7 @@ fuzz_link|instrument/controls/linked.h|        if (!down && link_down(l, MC, MC_
 fuzz_link_voice|instrument/sound/voice.h|        snd_voice_held_by(p, v, p->holds[p->held - 1u]);\n|
 load_moves|instrument/controls/loops.h|l->note[i].at ? now - p->origin - l->note[i].at : 1u)|l->note[i].at)
 load_hands|instrument/controls/instrument.h|    if (i->bring.state != BRING_NONE) { says(i, SAYS_NOT_THERE, NOBODY); return; }\n    swap_keep(i);\n    i->swapped = SWAPPED_PHRASE;|    swap_keep(i);\n    i->swapped = SWAPPED_PHRASE;
-load_hands|instrument/controls/store.h|kept = loop_unheld(l->loop[pad]), *p|kept = l->loop[pad], *p
+load_hands|instrument/controls/store.h|loop_t kept = loop_unheld(loop_wanted(l, pad));|loop_t kept = loop_wanted(l, pad);
 voice_orders|instrument/sound/voice.h|        for (uint32_t i = 1; i < p->count; i++) if (p->voices[i].key == note && p->voices[i].source == source) p->voices[i].gate = 0;\n|
 held_speed|instrument/controls/moves.h|    to.held = 0;\n|
 held_stop|instrument/controls/loops.h|        if (p->held) { uint32_t own = |        if (0) { uint32_t own = 
@@ -84,10 +84,10 @@ fuzz_store_field|instrument/controls/store.h| || come.at >= come.span || come.fr
 fuzz_store_field_hands|instrument/controls/store.h|int there = e->state == LINE_COMING, first|int there = 1, first
 fuzz_store_hands_past|instrument/controls/lines.h|l->free = e->head; l->used = (uint16_t)(l->used - e->nodes);|l->free = e->head;
 fuzz_moves_past|instrument/controls/lines.h|        if (e->base == head) e->base = NO_NODE;\n|
-fuzz_moves_past|instrument/controls/lines.h|    e->reads = NO_NODE;\n    if (passed > most)|    if (passed > most)
+fuzz_moves_past|instrument/controls/lines.h|    e->reads = NO_NODE;\n    if (passed > most || e->leaps)|    if (passed > most || e->leaps)
 fuzz_moves_past|instrument/controls/lines.h|    if (old) { before = old->before; line_sleeps(old, step); }|    if (old) before = old->before;
 fuzz_moves_past|instrument/controls/lines.h|l->used = (uint16_t)(l->used - (count - kept)); }|}
-fuzz_moves_past|instrument/controls/lines.h|        else e->state = LINE_ON;\n    }|        else line_drop(l, e);\n    }
+fuzz_moves_past|instrument/controls/lines.h|        else { e->state = LINE_ON; *there|        else { line_drop(l, e); *there
 fuzz_moves_past|instrument/controls/lines.h|    e->at = (uint16_t)(e->at % length);\n|
 setups|instrument/controls/store.h|(span > LONGEST || span < SHORTEST|(come.span > LONGEST || come.span < SHORTEST
 setups|instrument/controls/store.h|(kept & ((1u << MOMENTS) - 1u))|(kept & 0xFFFFu)
@@ -101,3 +101,9 @@ setups|instrument/controls/store.h|    lines_aside(i, 1);\n|    if (b->holds == 
 together|instrument/controls/instrument.h|    instrument_key(i, key, 0);\n    instrument_key(i, key, i->struck_hard);|    instrument_key(i, key, i->struck_hard);
 early|instrument/controls/instrument.h|        if (r->length) (void)loops_note(&i->loops, r->part, r->note, 0, at + r->length);\n|
 early|instrument/controls/instrument.h| || since >= now - i->taken_until|
+repaired|instrument/controls/loops.h|    l->headed = 0;\n|
+repaired|instrument/controls/store.h|loop_t kept = loop_unheld(loop_wanted(l, pad));|loop_t kept = loop_unheld(l->loop[pad]);
+repaired|instrument/controls/moves.h| || (resumes && (own == OWN_PITCH || own == OWN_START || (own >= OWN_SPEED && own < OWN_COUNT)))|
+repaired|instrument/controls/store.h|            for (uint32_t j = 1; j < J_COUNT; j++) if (JOB[j].scope == PER_SOUND) i->coming.value[0][j] = i->coming.value[kind][j];\n|
+repaired|instrument/controls/lines.h|    e->leaps = e->at >= length;\n|
+bad_key|instrument/controls/store.h|    if (!key_repeats(key)) return 0;\n|

@@ -17,11 +17,11 @@ FUZZERS = {
     "fuzz_usb": "-Itests -DBOARD_SMK37=1 " + INCLUDE,
     "fuzz_ota": INCLUDE, "fuzz_ble": BLE,
 }
-PLAIN = {"usb_lost": ASAN + "-Itests -DBOARD_SMK37=1 " + INCLUDE, "two_cores": CC + " -std=gnu11 -g -O1 -w -fsanitize=thread " + INCLUDE, "ring_overflow": ASAN + INCLUDE, "pulse_range": ASAN, "again_full": ASAN, "phrase_model": ASAN, "load_hands": ASAN, "load_moves": ASAN, "load_moves_32": "gcc -m32 -std=gnu11 -g -O1 -w -fsanitize=address,undefined -fno-sanitize-recover=all ", "counts": ASAN, "held_flat": ASAN, "round_stored": ASAN, "setups": ASAN, "setups_open": ASAN, "thrown": ASAN, "together": ASAN, "early": ASAN, "stop_undo": ASAN, "held_speed": ASAN, "held_stop": ASAN, "voice_orders": ASAN, "flood": CC + " -std=gnu11 -O2 -w "}
+PLAIN = {"usb_lost": ASAN + "-Itests -DBOARD_SMK37=1 " + INCLUDE, "two_cores": CC + " -std=gnu11 -g -O1 -w -fsanitize=thread " + INCLUDE, "ring_overflow": ASAN + INCLUDE, "pulse_range": ASAN, "again_full": ASAN, "phrase_model": ASAN, "load_hands": ASAN, "load_moves": ASAN, "load_moves_32": "gcc -m32 -std=gnu11 -g -O1 -w -fsanitize=address,undefined -fno-sanitize-recover=all ", "counts": ASAN, "held_flat": ASAN, "round_stored": ASAN, "setups": ASAN, "setups_open": ASAN, "thrown": ASAN, "together": ASAN, "repaired": ASAN, "bad_key": ASAN, "flat_stored": ASAN, "early": ASAN, "stop_undo": ASAN, "held_speed": ASAN, "held_stop": ASAN, "voice_orders": ASAN, "flood": CC + " -std=gnu11 -O2 -w "}
 PROOFS = {"proof_shift": 4, "proof_length": 12, "proof_ring": 5, "proof_pulse": 4, "proof_apart": 3, "proof_scale": 14, "proof_chord": 8}
 FAULTS = re.findall(r'^    apart\("([^"]+)"', (root / here / "faults.c").read_text(), re.M)
 STARTS = 60
-RED_TODAY = ["usb_lost", "loops_model", "fuzz_store", "fuzz_moves", "fuzz_store_legal", "fuzz_store_hands", "fuzz_held", "round_stored", "stop_undo", "setups_open", "thrown", "flood"]
+RED_TODAY = ["usb_lost", "loops_model", "fuzz_store", "fuzz_moves", "fuzz_store_legal", "fuzz_store_hands", "fuzz_held", "round_stored", "stop_undo", "setups_open", "thrown", "flat_stored", "flood"]
 NO_START = r"ThreadSanitizer: (CHECK failed: tsan_platform_linux|unexpected memory mapping)"
 KEPT = pathlib.Path(os.environ.get("AUDIT_CORPUS", "/tmp/audit-corpus"))
 AT_COMMIT = os.environ.get("AUDIT_COMMIT")
@@ -185,8 +185,8 @@ def starts():
                 (tree / "found").write_bytes(bytes.fromhex(given))
                 if not code:
                     red_now, said = shell(f"{tree}/{name}.run " + ("" if GUIDED else "0 ") + f"{tree}/found", tree, 120)
-                    if red_now and name == "loops_model":
-                        print(shell(f"AUDIT_TALKS=1 {tree}/{name}.run {tree}/found", tree, 60)[1][:2500], flush=True)
+                    if red_now and name in ("loops_model", "fuzz_link_voice"):
+                        print(shell(f"AUDIT_TALKS=1 {tree}/{name}.run {tree}/found", tree, 60)[1][-3500:], flush=True)
                     reason = re.search(r"\b(LINK|STORE|MODEL): .*|runtime error: .*|ERROR: AddressSanitizer: \S+", said)
                     print(f"{'RED  ' if red_now else 'green'} {name} {given[:24]}: {what}" + (f"  ->  {reason.group(0)[:130]}" if reason else ""), flush=True)
                     red |= red_now != 0
@@ -198,6 +198,14 @@ def starts():
 
 if sys.argv[1] == "starts":
     failed = starts()
+elif sys.argv[1] == "builds":
+    with tempfile.TemporaryDirectory() as folder:
+        tree = tree_copy(folder)
+        prepare(tree)
+        for name in [n for n in names if n in PLAIN]:
+            code, text = shell(f"{PLAIN[name]} -o {tree}/{name}.run {here}{name}.c -lm -lpthread", tree, 300)
+            print(f"{'DOES NOT BUILD' if code else 'builds, not run'} {name}\n{text[-3000:] if code else ''}", flush=True)
+            failed |= code != 0
 elif sys.argv[1] == "checks":
     with tempfile.TemporaryDirectory() as folder:
         tree = tree_copy(folder)

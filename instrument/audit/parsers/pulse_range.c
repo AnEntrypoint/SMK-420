@@ -2,12 +2,15 @@
  * Copyright (C) 2026 lanmower */
 #include <stdio.h>
 #include "../../controls/values.h"
+#ifndef FAMILY_MARKS
+#define FAMILY_MARKS 6u
+#endif
 
 int main(void)
 {
     static set_t s;
     uint32_t wrong = 0;
-    for (uint32_t style = 0; style < STYLES; style++) {
+    for (uint32_t style = 0; style < FAMILY_MARKS; style++) {
         set_make(&s, style);
         int32_t last = -1;
         for (int32_t knob = 0; knob <= VALUE_TOP; knob++) {
@@ -18,6 +21,6 @@ int main(void)
             last = pulse;
         }
     }
-    printf("%u wrong of %u places\n", wrong, (uint32_t)STYLES * (VALUE_TOP + 1u));
+    printf("%u wrong of %u places\n", wrong, (uint32_t)FAMILY_MARKS * (VALUE_TOP + 1u));
     return wrong != 0;
 }

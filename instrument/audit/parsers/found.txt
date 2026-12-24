@@ -11,3 +11,4 @@ fuzz_held|100004ff|the speed knob while E is held
 fuzz_held|07446710646c0738f9c6|one step back after stop and play
 fuzz_moves|007031|a control turned longer than its loop
 fuzz_moves|5b572666ae81c78b283592edff775d406ed34777|a take thrown and brought back holds a note past its end
+fuzz_link_voice|6b010000ad8a679ca87e8e26f8a34980be64d3ab44e78db577265632094a04fcde45|BACK is held while the link comes up

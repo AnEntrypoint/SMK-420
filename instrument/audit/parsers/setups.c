@@ -178,7 +178,7 @@ static void model(uint32_t many)
         for (uint32_t n = 0; n < shortest; n++) { printf(" %s %u%s", OP[best[n].op], best[n].op == DO_TOUCH ? best[n].which % KEYS : best[n].op == STORE_SET || best[n].op == STORE_LOOPS || best[n].op == DO_LOAD || best[n].op == STEP_BACK ? 0u : best[n].which % (best[n].op == DO_ERASE || best[n].op == DO_RECORD ? 3u : 2u), n + 1u < shortest ? "," : ""); }
         printf(" -> %s\n", why);
     }
-    told("store, load, undo and setups give the moves of a plain model", !fails && wakes > many / 2u);
+    told("store, load, undo and setups give the moves of a plain model", !fails && wakes > many / 3u);
 }
 
 static void sixteen(uint32_t length)

@@ -35,7 +35,7 @@ int main(void)
         }
         taken += there;
         if (there && loop_full(&in.loops.loop[pad])) {
-            uint32_t whole = first ? how_long * in.loops.loop[pad].content / 2020u : how_long * (in.beat.bpm / 100u) * 960u / 60000u, least = down ? whole * (how_long > before ? how_long - before : 0u) / how_long : whole;
+            uint32_t whole = first ? how_long * in.loops.loop[pad].content / 2020u : how_long * (in.beat.bpm / 1000u) * 960u / 60000u, least = down ? whole * (how_long > before ? how_long - before : 0u) / how_long : whole;
             if (length > whole * 3u / 2u + 40u || length + 40u < least / 2u) { if (unlike++ < 6u) printf("%s take, key %u struck %u ms before the pad for %u ms: %u ticks long, played %u\n", first ? "first" : "later", KEY[k], before, how_long, length, whole); }
         }
         loops_stop(&in.loops, instrument_tick(&in));
@@ -47,7 +47,7 @@ int main(void)
         one_loop();
         uint32_t length = 0;
         instrument_pad(&in, 1, 100); wait(20); instrument_pad(&in, 1, 0);
-        wait(1900);
+        wait(1500);
         instrument_key(&in, 2, 100); wait(3); instrument_key(&in, 2, 0);
         wait(before);
         instrument_pad(&in, 1, 100); wait(gap); instrument_pad(&in, 1, 0);

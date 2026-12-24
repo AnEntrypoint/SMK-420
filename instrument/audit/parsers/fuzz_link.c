@@ -104,7 +104,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *d, size_t size)
         case 15: { uint32_t reach = 1u + what % 8u; for (uint32_t n = 0; n < reach * 8u; n++) tells(n % LINK_PORTS, some_type(what), body, 5u + what % 28u); break; }
         }
         if (getenv("AUDIT_TALKS")) {
-            fprintf(stderr, "%u ms op %u port %u what %u:", ms, op & 15u, port, what);
+            fprintf(stderr, "%u ms op %u port %u what %u, held %x depth %u hold %u, there %d side %d undo %u:", ms, op & 15u, port, what, in.controls.held, in.controls.depth, controls_hold(&in.controls), in.far.there, mc_side(&in), in.link.undo_down);
             for (uint32_t s = 0; s < SND_KINDS; s++) for (uint32_t v = 0; v < rig.part[s].count; v++) if (rig.part[s].voices[v].gate) fprintf(stderr, " part %u voice %u key %u source %u mono %u;", s, v, rig.part[s].voices[v].key, rig.part[s].voices[v].source, rig.part[s].patch.mono);
             fputc('\n', stderr);
         }
