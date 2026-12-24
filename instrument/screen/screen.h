@@ -134,6 +134,16 @@ static int32_t scr_input_level(int32_t value)
     return level;
 }
 
+enum { SCR_SILENT = -61, SCR_PLAIN_LEVEL = 12288 };
+static int32_t scr_decibels(int32_t value, uint32_t plain)
+{
+    int32_t level = 5;
+    for (uint64_t edge = (uint64_t)plain * 84914u; level > SCR_SILENT && ((uint64_t)value << 16) < edge; level--) edge = edge * 61870u >> 16;
+    return level;
+}
+
+static void scr_say_decibels(char *to, uint32_t room, int32_t level) { if (level <= SCR_SILENT) scr_say(to, room, "OFF"); else scr_say_signed(to, room, level); }
+
 static void scr_say_value(char *to, uint32_t room, uint32_t shows, uint32_t places, int32_t value, const char *given)
 {
     static const char *const SPEEDS[5] = {"x1/4", "x1/2", "x1", "x2", "x4"};
@@ -147,22 +157,23 @@ static void scr_say_value(char *to, uint32_t room, uint32_t shows, uint32_t plac
     case SCR_BRIGHTNESS: scr_say_number(to, room, 50 + percent / 2); break;
     case SCR_TWO_OCTAVES: scr_say_signed(to, room, scr_two_octaves(value)); break;
     case SCR_OUTPUT:
-        if (value < 164) scr_say(to, room, "OFF");
-        else scr_say_number(to, room, value >= 12288 ? (value - 16383) * 6 / 4095 : -6 - (12288 - value) * 60 / 12124);
+        scr_say_decibels(to, room, scr_decibels(value, VALUE_TOP));
         break;
     case SCR_TWO_WAY: scr_say_signed(to, room, middle); break;
     case SCR_GATE_PUMP: case SCR_PHASER: case SCR_SUB_NOISE: scr_say_number(to, room, middle < 0 ? -middle : middle); break;
     case SCR_GLIDE:
         if (middle <= 0) scr_say(to, room, "ON");
-        else { scr_say_number(to, room, middle * 5); scr_say(to, room, "ms"); }
+        else { scr_say_number(to, room, (middle * middle + 10) / 20); scr_say(to, room, "ms"); }
         break;
     case SCR_SPEED: scr_say(to, room, SPEEDS[place > 4 ? 4 : place]); break;
     case SCR_BARS: case SCR_COUNT: scr_say_number(to, room, place + (shows == SCR_BARS)); break;
-    case SCR_FILTER: case SCR_FILTER_BASS: case SCR_FILTER_PAD:
+    case SCR_FILTER: case SCR_FILTER_BASS: case SCR_FILTER_PAD: case SCR_FILTER_DRUMS: case SCR_FILTER_ALL:
         if (!middle) scr_say(to, room, "OPEN");
-        else if (middle < 0) scr_say_hertz(to, room, shows == SCR_FILTER_BASS ? scr_doubled(600u, (uint32_t)(100 + middle) * 337u) : scr_doubled(1500u, (uint32_t)(100 + middle) * 283u));
-        else scr_say_hertz(to, room, scr_doubled(200u, (uint32_t)middle * (shows == SCR_FILTER_BASS ? 123u : shows == SCR_FILTER_PAD ? 285u : 337u)));
+        else if (middle < 0 && shows != SCR_FILTER_DRUMS && shows != SCR_FILTER_ALL) scr_say_signed(to, room, middle);
+        else if (middle < 0) scr_say_hertz(to, room, shows == SCR_FILTER_DRUMS ? scr_doubled(600u, (uint32_t)(100 + middle) * 337u) : scr_doubled(1500u, (uint32_t)(100 + middle) * 283u));
+        else scr_say_hertz(to, room, scr_doubled(200u, (uint32_t)middle * (shows == SCR_FILTER_BASS ? 123u : shows == SCR_FILTER_PAD || shows == SCR_FILTER_ALL ? 285u : 337u)));
         break;
+    case SCR_CUT: scr_say_hertz(to, room, scr_doubled(424u, (uint32_t)value * 221u / 96u)); break;
     case SCR_LOW_CUT:
         if (!percent) scr_say(to, room, "OPEN");
         else scr_say_hertz(to, room, scr_doubled(200u, (uint32_t)value * 5u / 2u));
@@ -173,9 +184,7 @@ static void scr_say_value(char *to, uint32_t room, uint32_t shows, uint32_t plac
         break;
     case SCR_SEMITONES: scr_say_signed(to, room, places ? place - (int32_t)(places - 1u) / 2 : ((value < VALUE_MIDDLE ? value / 128 : 64 + ((value - VALUE_MIDDLE) * 63 + VALUE_TOP - VALUE_MIDDLE - 1) / (VALUE_TOP - VALUE_MIDDLE)) * 24 + 63) / 127 - 12); break;
     case SCR_LEVEL:
-        if (value < 164) scr_say(to, room, "OFF");
-        else if (value >= 12288) scr_say_signed(to, room, (value - 12288) * 6 / 4095);
-        else scr_say_number(to, room, -(12288 - value) * 60 / 12124);
+        scr_say_decibels(to, room, scr_decibels(value, SCR_PLAIN_LEVEL));
         break;
     case SCR_INPUT:
         if (value < 512) scr_say(to, room, "OFF");
@@ -236,7 +245,7 @@ static int scr_of_hold(const screen_view_t *v, uint32_t control)
 
 static uint32_t scr_places(uint32_t job) { return job < J_COUNT ? JOB[job].places : 0u; }
 
-static uint32_t scr_shows(const screen_view_t *v, uint32_t job) { return job == J_FILTER ? v->filters : job == J_ALL_FILTER ? (uint32_t)SCR_FILTER_PAD : SCR_JOB[job].shows; }
+static uint32_t scr_shows(const screen_view_t *v, uint32_t job) { return job == J_FILTER ? v->filters : v->side && SCR_JOB[job].shows == SCR_LEVEL ? (uint32_t)SCR_PERCENT : SCR_JOB[job].shows; }
 
 static const char *scr_name(uint32_t job, int32_t value)
 {

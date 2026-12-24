@@ -138,7 +138,7 @@ static void scr_player_values(screen_live_t *s, const instrument_t *i, uint32_t 
     uint32_t sound = i->now.sound % SOUND_COUNT;
     for (uint32_t n = 0; n < 4u; n++) v->envelope[n] = i->now.value[sound][J_ATTACK + n];
     v->cutoff = i->now.value[sound][J_FILTER];
-    v->filters = sound == SOUND_BASS ? SCR_FILTER_BASS : sound == SOUND_PAD ? SCR_FILTER_PAD : SCR_FILTER;
+    v->filters = sound >= SOUND_DRUMS ? SCR_FILTER_DRUMS : sound == SOUND_BASS ? SCR_FILTER_BASS : sound == SOUND_PAD ? SCR_FILTER_PAD : SCR_FILTER;
     v->resonance = i->now.value[sound][J_RESONANCE];
 }
 
