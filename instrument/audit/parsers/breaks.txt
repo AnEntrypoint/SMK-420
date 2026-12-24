@@ -110,3 +110,6 @@ undo_held|instrument/controls/linked.h|i->link.undo_down = 0; if (mc_there(i))|i
 no_room|instrument/controls/places.h|if (!parts || wants > w->frees) return PUT_FULL;|if (!parts) return PUT_FULL;
 no_room|instrument/controls/store.h|    i->store.full = i->store.wants > i->store.frees;|    i->store.full = 0;
 no_room|instrument/screen/player.h|if (p->state == STORE_OPEN && p->full && v->store != SCR_STORE_PLAYS) v->store = SCR_STORE_NO_ROOM;|
+sleeping_past|instrument/controls/moves.h|    uint32_t scene = l->top ^ (uint32_t)l->step << 1 ^ l->stopped;|    uint32_t scene = 0;
+sleeping_past|instrument/controls/moves.h|    uint32_t blocks = ticks_at(speed, inside) / (ticks + 1u);|    uint32_t blocks = ticks_at(speed, inside);
+sleeping_past|instrument/controls/moves.h|line_sleeps_on(i, e, e->slide ? 0u : line_runs(e)|line_sleeps_on(i, e, line_runs(e)
