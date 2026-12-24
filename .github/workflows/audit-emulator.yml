@@ -63,6 +63,8 @@ jobs:
           sed -i 's/raise SystemExit("build: checks failed")/print("build: packed though checks failed")/' tree/tools/build.py
           grep -q 'packed though checks failed' tree/tools/build.py
       - run: bash tree/instrument/ci/build.sh "$RUNNER_TEMP/out"
+      - if: contains(matrix.faults, 'moving') || contains(matrix.faults, 'recall')
+        run: bash instrument/audit/emulator/ears/places.sh tree "$RUNNER_TEMP/out" lines
       - if: matrix.faults != 'load' && matrix.faults != 'loops' && matrix.faults != 'ears'
         run: bash instrument/audit/emulator/run.sh "$RUNNER_TEMP/out" ${{ matrix.firmware }} ${{ matrix.faults }}
       - if: matrix.faults == 'loops'

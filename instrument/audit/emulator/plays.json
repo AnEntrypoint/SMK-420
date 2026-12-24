@@ -30,15 +30,30 @@
     {"firmware":"ours","faults":"store given_up","turn":7}
   ],
   "old": [
-    {"firmware":"waits","faults":"store given_up"},
-    {"firmware":"ours","faults":"loops"}
+    {"firmware":"waits","faults":"store given_up"}
   ],
   "trial": [
     {"firmware":"ours","faults":"load"},
     {"firmware":"ours","faults":"loops"},
-    {"firmware":"ours","faults":"moving"}
+    {"firmware":"ours","faults":"resting moving"}
   ],
   "ears": [
     {"firmware":"ours","faults":"ears"}
+  ],
+  "pass": [
+    {"firmware":"ours","faults":"load"},
+    {"firmware":"ours","faults":"resting moving"},
+    {"firmware":"ours","faults":"recall"},
+    {"firmware":"ours","faults":"chords"},
+    {"firmware":"ours","faults":"loops"},
+    {"firmware":"ours","faults":"stream"},
+    {"firmware":"ours","faults":"replug unplugged unpaid"},
+    {"firmware":"ours","faults":"cable flood orders clocks"},
+    {"firmware":"ours","faults":"calibration second_core worn link"},
+    {"firmware":"ours","faults":"battery plugs"},
+    {"firmware":"ours","faults":"store given_up wakes"},
+    {"firmware":"ours","faults":"same memory flicker"},
+    {"firmware":"ours","faults":"long"},
+    {"firmware":"ours","faults":"pieces speeds"}
   ]
 }

@@ -26,7 +26,7 @@ fi
 if [ "$planted" != ours ]; then
     for name in "$@"; do
         case $name in
-            store) seen='FAIL the sound interrupt stops during STORE: the main loop goes on';;
+            store) seen='FAIL the sound interrupt stops during STORE: STORE was over before the sound came back';;
             given_up) seen='FAIL the block of a lost core';;
             unpaid) seen='FAIL cable out';;
             *) seen=FAIL;;
