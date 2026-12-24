@@ -1,0 +1,98 @@
+case undo-held-with-a-pad-on-the-ko
+covers <@held-+-pad
+in K
+clear
+given beat
+wait 500
+listen before 2000
+before has drum L1
+tap PAD1 2300
+wait 100
+listen erased 1000
+erased silent
+down UNDO
+wait 100
+tap PAD1
+up UNDO
+wait 300
+listen back 2000
+back same as before
+
+case bt-tap-in-s-shows-alone
+covers bt@tap-/-hold
+in S
+tap BT
+wait 200
+light BT blue
+screen has "ALONE"
+tap BT
+wait 200
+light BT dark
+
+case bt-tap-on-the-ko
+covers bt@tap-/-hold
+in K
+tap BT
+wait 200
+light BT blue
+tap BT
+wait 200
+light BT dark
+
+case para-tap-lights-when-the-sound-leaves-its-base
+covers para@tap:s
+in S
+tap PATCH
+wait 40
+dial K4 -40
+wait 100
+tap PARA
+wait 100
+light PARA on
+tap PARA
+wait 100
+light PARA faint
+
+case low-octave-under-para-in-s-and-ko
+covers low-octave@para:s
+in S K
+tap PATCH
+wait 40
+down PARA
+wait 400
+tap L1
+dial K2 100
+up PARA
+listen moving 4000
+during moving tap U13 3500
+moving moves
+
+case fx-tap-cleans-the-sends-on-the-ko
+covers fx@tap
+in K
+given beat
+dial K1 60
+wait 300
+light FX on
+listen wet 1500
+tap FX
+wait 300
+listen clean 1500
+clean differs from wet
+light FX dark
+
+case seq-tap-takes-the-own-loopsout-on-the-ko
+covers seq@tap
+in K
+given beat
+wait 2200
+listen loopsin 2000
+tap SEQ
+wait 2200
+listen loopsout 1000
+loopsout silent
+light SEQ on
+tap SEQ
+wait 2200
+listen loopsback 2000
+loopsback has drum L1
