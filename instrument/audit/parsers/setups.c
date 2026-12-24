@@ -1,0 +1,373 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 lanmower */
+#ifndef OPEN_ONES
+#define OPEN_ONES 0
+#endif
+#include <string.h>
+#include "hands.h"
+#include "lines_sound.h"
+#include "stored_form.h"
+enum { PADS = 3, SETUPS = 3, KEYS = 7, MOST_OPS = 9, DEEP = 16, SPAN = 3840 };
+enum { TOUCH, KEEP, FREE, CALL, ERASE, RECORD, STORE_SET, STORE_LOOPS, LOAD, BACK, OPS };
+static const char *const OP[OPS] = {"touch", "keep", "empty", "call", "erase", "record", "store set", "store loops", "load", "undo"};
+typedef struct { uint32_t shape; uint8_t on, pad, loop; } move_t;
+typedef struct { move_t run[KEYS]; uint8_t loop[PADS]; } world_t;
+typedef struct { move_t run[KEYS]; uint8_t used; } setup_t;
+typedef struct { world_t world; setup_t setup[SETUPS]; uint8_t swap, set; } past_t;
+typedef struct { uint8_t op, which; } act_t;
+static world_t world, stored_world;
+static setup_t setup[SETUPS], stored_setup[SETUPS];
+static past_t past[DEEP];
+static uint32_t pasts, loops_made, stored_holds, key_of[KEYS], calls, wakes, loaded, undone;
+static uint8_t stored_chip[sizeof stub_chip];
+static instrument_t in_first;
+static snd_rig_t rig_first;
+static uint32_t frames_first;
+static char why[200];
+
+static uint32_t shape_of(const line_t *e)
+{
+    uint32_t sum = e->nodes;
+    for (uint32_t left = e->nodes, n = e->head; left; left--, n = in.lines.node[n].next) sum = (sum ^ (in.lines.node[n].at * 16384u + (uint32_t)in.lines.node[n].value)) * 16777619u;
+    return sum;
+}
+static int in_setup(uint32_t k) { return k < 5u; }
+static void turns_a_knob(uint32_t key, uint32_t seed) { for (uint32_t n = 0; n < 5u; n++) { hand_turns(&in, key, (int32_t)((seed * 977u + n * 2300u) % VALUE_TOP)); wait(23); } wait(700); in.hand_key = NO_KEY; }
+static void takes(uint32_t pad)
+{
+    instrument_pad(&in, pad, 100); wait(20); instrument_pad(&in, pad, 0);
+    for (uint32_t n = 0; n < 4u; n++) { instrument_key(&in, 20, 100); wait(200); instrument_key(&in, 20, 0); wait(250); }
+    instrument_pad(&in, pad, 100); wait(20); instrument_pad(&in, pad, 0);
+    wait(2500);
+}
+static void a_setup_key(uint32_t s, uint32_t ms) { press(PATCH); wait(30); instrument_key(&in, s, 100); wait(ms); instrument_key(&in, s, 0); wait(20); let(PATCH); wait(700); }
+static void writes(uint32_t what) { in.store.what = (uint8_t)what; in.store.place = 1; in.store.state = STORE_WRITES; for (uint32_t n = 0; n < 4000u && in.store.state == STORE_WRITES; n++) turn(); in.store.state = STORE_CLOSED; }
+static void erases(uint32_t pad) { loops_erase(&in.loops, pad, instrument_tick(&in)); loops_settle(&in, in.loops.step, 0, 0); wait(30); }
+
+static void keeps_past(int swap, int set)
+{
+    if (swap) for (uint32_t n = pasts; n--;) if (past[n].swap) { memmove(past, past + n + 1u, (pasts - n - 1u) * sizeof *past); pasts -= n + 1u; break; }
+    if (pasts == DEEP) { memmove(past, past + 1, sizeof *past * --pasts); }
+    past[pasts].world = world;
+    memcpy(past[pasts].setup, setup, sizeof setup);
+    past[pasts].swap = (uint8_t)swap;
+    past[pasts++].set = (uint8_t)set;
+}
+static move_t moved_to(move_t m, const world_t *from)
+{
+    if (!m.on || m.loop != from->loop[m.pad]) return (move_t){0};
+    m.loop = world.loop[m.pad];
+    return m;
+}
+static int does(act_t a, uint32_t n)
+{
+    uint32_t k = a.which % KEYS, s = a.which % SETUPS, pad = a.which % PADS;
+    switch (a.op) {
+    case TOUCH: {
+        if (of_loop(key_of[k]) && !world.loop[(key_of[k] - KEY_LOOPS) / OWN_ROOM]) return 0;
+        keeps_past(0, 0);
+        turns_a_knob(key_of[k], n * 7u + a.which);
+        const line_t *e = lines_find(&in.lines, key_of[k]);
+        world.run[k] = e && line_runs(e) ? (move_t){shape_of(e), 1, e->pad, world.loop[e->pad]} : (move_t){0};
+        return 1; }
+    case KEEP: if (setup[s].used) return 0; a_setup_key(s, 60); setup[s].used = 1; memcpy(setup[s].run, world.run, sizeof world.run); return 1;
+    case FREE: if (!setup[s].used) return 0; a_setup_key(s, 1200); memset(&setup[s], 0, sizeof setup[s]); return 1;
+    case CALL:
+        if (!setup[s].used) return 0;
+        keeps_past(1, 0);
+        a_setup_key(s, 60);
+        calls++;
+        for (k = 0; k < KEYS; k++) if (in_setup(k)) { move_t m = setup[s].run[k]; world.run[k] = m.on && m.loop && m.loop == world.loop[m.pad] ? m : (move_t){0}; wakes += world.run[k].on; }
+        return 1;
+    case ERASE:
+        if (!world.loop[pad]) return 0;
+        keeps_past(0, 0);
+        erases(pad);
+        world.loop[pad] = 0;
+        for (k = 0; k < KEYS; k++) if (world.run[k].on && world.run[k].pad == pad) world.run[k] = (move_t){0};
+        return 1;
+    case RECORD: if (world.loop[pad] || loop_full(&in.loops.loop[pad])) return 0; keeps_past(0, 0); takes(pad); if (!loop_full(&in.loops.loop[pad])) { snprintf(why, sizeof why, "the take on pad %u is not there", pad); return -1; } world.loop[pad] = (uint8_t)++loops_made; return 1;
+    case STORE_SET: case STORE_LOOPS:
+        if (a.op == STORE_LOOPS && !OPEN_ONES) return 0;
+        writes(a.op == STORE_LOOPS);
+        stored_holds = a.op == STORE_LOOPS ? HOLDS_LOOPS : HOLDS_SET;
+        stored_world = world;
+        memcpy(stored_setup, setup, sizeof setup);
+        return 1;
+    case LOAD: {
+        if (!stored_holds) return 0;
+        keeps_past(1, stored_holds == HOLDS_SET);
+        loads();
+        wait(100);
+        loaded++;
+        for (pad = 0; pad < PADS; pad++) world.loop[pad] = stored_world.loop[pad] ? (uint8_t)++loops_made : 0u;
+        for (k = 0; k < KEYS; k++) world.run[k] = moved_to(stored_world.run[k], &stored_world);
+        if (stored_holds == HOLDS_SET) for (s = 0; s < SETUPS; s++) { setup[s].used = stored_setup[s].used; for (k = 0; k < KEYS; k++) setup[s].run[k] = in_setup(k) ? moved_to(stored_setup[s].run[k], &stored_world) : (move_t){0}; }
+        return 1; }
+    case BACK:
+        if (!pasts) return 0;
+        undo(&in);
+        wait(100);
+        undone++;
+        world = past[--pasts].world;
+        if (past[pasts].set) memcpy(setup, past[pasts].setup, sizeof setup);
+        return 1;
+    }
+    return 0;
+}
+static int right_now(void)
+{
+    const char *wrong_line = lines_are_sound(&in.lines, 1);
+    if (wrong_line) { snprintf(why, sizeof why, "%s", wrong_line); return 0; }
+    for (uint32_t pad = 0; pad < PADS; pad++) if (loop_full(&in.loops.loop[pad]) != (world.loop[pad] != 0)) { snprintf(why, sizeof why, "pad %u has %s loop", pad + 1u, world.loop[pad] ? "no" : "a"); return 0; }
+    for (uint32_t k = 0; k < KEYS; k++) {
+        const line_t *e = lines_find(&in.lines, key_of[k]);
+        int on = e && line_runs(e);
+        if (on != world.run[k].on) { snprintf(why, sizeof why, "the move of control %u %s", k, on ? "runs and should not" : "should run and does not"); return 0; }
+        if (on && (e->pad != world.run[k].pad || shape_of(e) != world.run[k].shape)) { snprintf(why, sizeof why, "another move runs on control %u", k); return 0; }
+    }
+    return 1;
+}
+static void again(void)
+{
+    in = in_first; rig = rig_first; frames = frames_first;
+    memset(stub_chip, 0xFF, sizeof stub_chip);
+    memset(&world, 0, sizeof world); memset(setup, 0, sizeof setup); memset(&stored_world, 0, sizeof stored_world); memset(stored_setup, 0, sizeof stored_setup);
+    pasts = stored_holds = 0;
+    loops_made = 2;
+    world.loop[0] = 1; world.loop[1] = 2;
+}
+static int plays_right(const act_t *a, uint32_t count)
+{
+    again();
+    for (uint32_t n = 0; n < count; n++) { int did = does(a[n], n); if (did < 0 || (did && !right_now())) return 0; }
+    return 1;
+}
+static uint32_t dice = 1;
+static uint32_t rolls(uint32_t n) { dice = dice * 1103515245u + 12345u; return (dice >> 16) % n; }
+static void model(uint32_t many)
+{
+    static const uint8_t OFTEN[] = {TOUCH, TOUCH, TOUCH, TOUCH, KEEP, KEEP, KEEP, FREE, CALL, CALL, CALL, CALL, ERASE, RECORD, RECORD, STORE_SET, STORE_SET, STORE_LOOPS, STORE_LOOPS, LOAD, LOAD, LOAD, BACK, BACK, BACK, BACK};
+    act_t best[MOST_OPS];
+    uint32_t fails = 0, shortest = MOST_OPS + 1u;
+    for (uint32_t run = 0; run < many; run++) {
+        act_t a[MOST_OPS];
+        uint32_t count = 3u + rolls(MOST_OPS - 2u);
+        for (uint32_t n = 0; n < count; n++) a[n] = (act_t){OFTEN[rolls(sizeof OFTEN)], (uint8_t)rolls(210)};
+        if (plays_right(a, count)) continue;
+        fails++;
+        if (fails > 25u) continue;
+        for (uint32_t n = 0; n < count;) { act_t less[MOST_OPS]; memcpy(less, a, sizeof a); memmove(less + n, less + n + 1u, (count - n - 1u) * sizeof *a); if (count > 1u && !plays_right(less, count - 1u)) { memcpy(a, less, sizeof a); count--; n = 0; } else n++; }
+        if (count < shortest) { shortest = count; memcpy(best, a, sizeof a); }
+    }
+    printf("%u runs, %u calls woke %u moves, %u loads, %u steps back, %u runs unlike the model\n", many, calls, wakes, loaded, undone, fails);
+    if (fails) {
+        (void)plays_right(best, shortest);
+        printf("shortest:");
+        for (uint32_t n = 0; n < shortest; n++) { printf(" %s %u%s", OP[best[n].op], best[n].op == TOUCH ? best[n].which % KEYS : best[n].op == STORE_SET || best[n].op == STORE_LOOPS || best[n].op == LOAD || best[n].op == BACK ? 0u : best[n].which % 3u, n + 1u < shortest ? "," : ""); }
+        printf(" -> %s\n", why);
+    }
+    told("store, load, undo and setups give the moves of a plain model", !fails && wakes > many / 20u);
+}
+
+static void sixteen(uint32_t length)
+{
+    memset(stub_chip, 0xFF, sizeof stub_chip);
+    power_on();
+    for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) {
+        uint32_t from = instrument_tick(&in) - length;
+        (void)loops_record(&in.loops, pad, from, 0);
+        for (uint32_t n = 0; n < 4u; n++) (void)chain_add(&in.loops, in.loops.loop[pad].chain, (note_t){(uint16_t)(length / 4u * n), 60, 0, (uint8_t)(pad % 5u == DRUM_PART ? n : 40u + pad + n), 100, (uint8_t)(pad % 5u), 0});
+        (void)loops_finish(&in.loops, from + length, 0);
+    }
+    in.loops.any_beat = 1;
+    wait(300);
+}
+static void head_of_a_set(uint32_t loops)
+{
+    stored_bytes = 0;
+    say_byte(PART_TEMPO); say_number(12000);
+    say_byte(PART_NOW); say_two(SND_KIT_NUMBER[0]); for (uint32_t n = 0; n < SOUND_DRUMS; n++) say_two(SND_SOUND[0].number); say_byte(0);
+    say_byte(PART_LOOPS); say_byte(1);
+    for (uint32_t pad = 0; pad < loops; pad++) { form_loop(pad, SPAN, SPAN, 0, 1, loops - pad); say_byte(0); say_number(0); say_number(1); form_note(0, 60, 40, 100, 0); }
+    say_byte(0);
+    say_byte(PART_LINES);
+}
+static void brings(void) { say_byte(0); say_byte(PART_END); power_on(); seal(1, HOLDS_SET); places_find(&in.places, &STUB_FLASH); loads(); }
+static uint32_t in_state(uint32_t state) { uint32_t n = 0; for (const line_t *e = in.lines.line; e < in.lines.line + LINE_COUNT; e++) n += e->state == state; return n; }
+static void a_line(uint32_t pad, uint32_t bits, uint32_t kept, uint32_t key) { form_line(pad, bits, kept, key, 100, 200, 2); form_round(SPAN, 0, 100, 0); form_node(0, 500); form_node(960, 700); }
+
+static void first_bytes(void)
+{
+    uint32_t odd = 0, runs = 0, high = 0;
+    for (uint32_t b = 0; b < 256u; b++) {
+        head_of_a_set(LOOP_COUNT);
+        uint32_t pad = b & 31u, can = pad && pad <= LOOP_COUNT;
+        a_line(pad - 1u, b & 0xE0u, 0xFFFFu, own_key(can ? pad - 1u : 0u, OWN_LEVEL));
+        if (!pad) { head_of_a_set(LOOP_COUNT); say_byte(b); if (b & 32u) say_two(0xFFFFu); say_two(own_key(0, OWN_LEVEL)); }
+        else a_line(0, 0, 0, sound_key(0, MAP[PAGE_FIXED][SIDE_SMK][K4]));
+        brings();
+        const char *w = lines_are_sound(&in.lines, 1);
+        uint32_t on = in_state(LINE_ON), asleep = in_state(LINE_ASLEEP), wants_asleep = can && (b & 96u) == 96u, wants_on = can ? 2u - wants_asleep : 0u;
+        for (const line_t *e = in.lines.line; e < in.lines.line + LINE_COUNT; e++) high += e->state != LINE_FREE && e->kept & ~((1u << MOMENTS) - 1u);
+        if (can && (b & 96u) == 64u) { runs += on == 2u; continue; }
+        if ((w || on != wants_on || asleep != wants_asleep) && odd++ < 5u) printf("first byte %u: %u run, %u sleep, wanted %u and %u, %s\n", b, on, asleep, wants_on, wants_asleep, w ? w : "sound");
+    }
+    if (OPEN_ONES) { printf("asleep without keys: %u of 64 first bytes wake the move\n", runs * 1u); told("a move said to sleep for no setup does not run", !runs); return; }
+    told("each first byte of a move is read as it says", !odd);
+    told("bits of setups that are not there are thrown away", !high);
+}
+static void spans(void)
+{
+    static const uint32_t SPANS[] = {0, 1, 239, 240, 3840, 61440, 61441, 65535, 65536, 65536 + 240, 65536 + 3840, 131072 + 3840, 0x80000000u + 3840u, 0xFFFF0F00u};
+    uint32_t odd = 0;
+    for (uint32_t n = 0; n < sizeof SPANS / sizeof *SPANS; n++) for (uint32_t how = 0; how < 4u; how++) {
+        uint32_t much = SPANS[n], good = how == 0 ? much >= SHORTEST && much <= LONGEST : how == 1u ? much == 1u || (much >= 239u && much < SPAN) : how == 2u ? 0u : much < SPAN && much;
+        head_of_a_set(LOOP_COUNT);
+        if (how == 2u && much < 3u) continue;
+        form_line(0, 0, 0, own_key(0, OWN_LEVEL), 100, 200, how == 2u ? much : 2u);
+        form_round(how == 0 ? much : SPAN, 0, 0, 0);
+        form_node(how == 3u ? much : 0, 500);
+        form_node(how == 1u ? much : 60, 700);
+        a_line(1, 0, 0, own_key(1, OWN_LEVEL));
+        brings();
+        const char *w = lines_are_sound(&in.lines, 1);
+        uint32_t on = lines_find(&in.lines, own_key(0, OWN_LEVEL)) != 0;
+        if (how == 3u && !much) good = 1;
+        if ((w || on != good) && odd++ < 6u) printf("%s %u: the move %s, %s\n", how == 0 ? "span" : how == 1u ? "distance" : how == 2u ? "bends" : "first place", much, on ? "is taken" : "is refused", w ? w : "sound");
+    }
+    told("a span, a distance or a count past 16 bits is refused, not cut", !odd);
+}
+
+static uint32_t keys_there(uint32_t *to, int of_setups)
+{
+    uint32_t count = 0;
+    for (uint32_t key = 0; key < KEY_LIVE && count < 400u; key++) if (key_repeats(key) && !(of_loop(key) && (key - KEY_LOOPS) % OWN_ROOM == OWN_SPEED) && (!of_setups || key < KEY_LOOPS || (key - KEY_LOOPS) % OWN_ROOM == OWN_LEVEL) && driver_of(&in, key) != NO_PAD) to[count++] = key;
+    return count;
+}
+static void crowd(uint32_t values, const char *what)
+{
+    static uint32_t key[400], shape[LINE_COUNT];
+    static uint16_t was[LINE_COUNT];
+    sixteen(SPAN * 4u);
+    uint32_t count = keys_there(key, 1), all = keys_there(key, 0), lost = 0, flat = 0, kept_lost = 0, most = 0, given = 0;
+    (void)count;
+    for (uint32_t round = 0; round < 3u; round++) {
+        for (uint32_t k = 0; k < all && k < 130u; k++) {
+            uint32_t sleeping = 0, kept = 0;
+            for (uint32_t n = 0; n < LINE_COUNT; n++) { const line_t *e = &in.lines.line[n]; was[n] = e->state == LINE_ON && line_runs(e) ? e->key : NO_KEY; shape[n] = was[n] == NO_KEY ? 0u : shape_of(e); sleeping += e->state == LINE_ASLEEP && !line_kept(e); kept += e->state == LINE_ASLEEP && line_kept(e); }
+            in.notice = SAYS_NOTHING;
+            for (uint32_t v = 0; v < values; v++) { hand_turns(&in, key[k], (int32_t)((v & 1u ? 12000u : 1000u) + (v * 37u + k) % 900u)); turn(); turn(); turn(); turn(); }
+            flat += in.notice == SAYS_FLAT;
+            if (in.lines.used > most) most = in.lines.used;
+            uint32_t sleeps = 0, keeps = 0;
+            for (uint32_t n = 0; n < LINE_COUNT; n++) {
+                const line_t *e = &in.lines.line[n];
+                sleeps += e->state == LINE_ASLEEP && !line_kept(e);
+                keeps += e->state == LINE_ASLEEP && line_kept(e);
+                if (was[n] == NO_KEY || was[n] == key[k]) continue;
+                lost += !(e->state == LINE_ON && e->key == was[n] && shape_of(e) == shape[n]);
+            }
+            if (keeps < kept && sleeps > 1u) kept_lost++;
+            given += sleeps + keeps < sleeping + kept;
+            const char *w = lines_are_sound(&in.lines, 1);
+            if (w) { printf("%s\n", w); lost++; break; }
+        }
+        lines_keep(&in, round, 1);
+    }
+    printf("%s: %u controls, %u moves run, %u sleep, most bends %u, told flat %u times, gave up a sleeping one %u times\n", what, all, in_state(LINE_ON), in_state(LINE_ASLEEP), most, flat, given);
+    char text[120];
+    snprintf(text, sizeof text, "%s: no running move is given up", what); told(text, !lost && given);
+    snprintf(text, sizeof text, "%s: a move of a setup goes after those of none", what); told(text, !kept_lost);
+    static uint32_t on_key[LINE_COUNT], on_shape[LINE_COUNT];
+    uint32_t on = 0, back = 0;
+    wait(700);
+    for (const line_t *e = in.lines.line; e < in.lines.line + LINE_COUNT; e++) if (e->state == LINE_ON && line_can_be_read(&in.lines, e)) { on_key[on] = e->key; on_shape[on++] = shape_of(e); }
+    writes(0);
+    loads();
+    for (uint32_t n = 0; n < on; n++) { const line_t *e = lines_find(&in.lines, on_key[n]); back += e && shape_of(e) == on_shape[n]; }
+    printf("%s: stored %u, back %u, notice %u\n", what, on, back, in.notice);
+    snprintf(text, sizeof text, "%s: a crowded set comes back with its running moves", what); told(text, back == on && on);
+}
+
+static void first_of_all(void)
+{
+    one_loop();
+    takes(1);
+    uint32_t jobs[2] = {MAP[PAGE_FIXED][SIDE_SMK][K4], MAP[PAGE_FIXED][SIDE_SMK][K5]};
+    key_of[0] = sound_key(0, jobs[0]); key_of[1] = sound_key(0, jobs[1]);
+    for (uint32_t pad = 0; pad < PADS; pad++) key_of[2u + pad] = own_key(pad, OWN_LEVEL);
+    key_of[5] = own_key(0, OWN_SHAPES); key_of[6] = own_key(1, OWN_SHAPES + 1u);
+    in.now.sound = 0;
+    in_first = in; rig_first = rig; frames_first = frames;
+}
+static void wrong_loop(void)
+{
+    uint32_t found = 0;
+    for (uint32_t before = 0; before < 6u; before++) for (uint32_t after = 0; after < 5u; after++) {
+        again();
+        for (uint32_t n = 0; n < before; n++) turns_a_knob(key_of[3], n);
+        uint32_t age = in.loops.step - in.loops.loop[0].born;
+        writes(1);
+        erases(0);
+        takes(0);
+        turns_a_knob(key_of[2], 5);
+        a_setup_key(0, 60);
+        for (uint32_t n = 0; n < after; n++) turns_a_knob(key_of[3], n);
+        uint32_t born = in.loops.loop[0].born;
+        loads();
+        wait(100);
+        uint32_t born_now = in.loops.loop[0].born;
+        a_setup_key(0, 60);
+        const line_t *e = lines_find(&in.lines, key_of[2]);
+        if (!e || !line_runs(e)) continue;
+        if (found++ < 3u) printf("loops stored at age %u; new take on pad 1, its level moved, setup kept, %u touches on pad 2, loops loaded, setup called: the move of the new take (born %u) runs on the loaded loop (born %u)\n", age, after, born, born_now);
+    }
+    printf("%u of 30 ways\n", found);
+    told("a setup does not wake a move on another loop after LOOPS is loaded", !found);
+}
+static void back_past_a_setup(void)
+{
+    again();
+    turns_a_knob(key_of[2], 1);
+    writes(0);
+    turns_a_knob(key_of[2], 9);
+    uint32_t mine = shape_of(lines_find(&in.lines, key_of[2]));
+    loads(); wait(100);
+    a_setup_key(1, 60);
+    a_setup_key(1, 60);
+    undo(&in); wait(100);
+    undo(&in); wait(100);
+    const line_t *e = lines_find(&in.lines, key_of[2]);
+    int there = e && shape_of(e) == mine;
+    printf("after load, setup, undo, undo: the former move %s, set aside %d\n", there ? "runs" : "does not run", e ? (e->kept & KEPT_ASIDE) != 0 : -1);
+    if (!there) return;
+    a_setup_key(2, 60);
+    turns_a_knob(key_of[2], 20);
+    a_setup_key(2, 60);
+    e = lines_find(&in.lines, key_of[2]);
+    told("a setup kept after two steps back past a load knows the running move", e && shape_of(e) == mine);
+    again();
+    turns_a_knob(key_of[2], 1);
+    writes(0);
+    turns_a_knob(key_of[2], 9);
+    loads(); wait(100);
+    a_setup_key(1, 60); a_setup_key(1, 60);
+    undo(&in); wait(100);
+    undo(&in); wait(100);
+    loads(); wait(100);
+    undo(&in); wait(100);
+    e = lines_find(&in.lines, key_of[2]);
+    told("a second load after them and one step back keeps the running move", e && shape_of(e) == mine);
+}
+int main(int argc, char **argv)
+{
+    uint32_t many = argc > 1 ? (uint32_t)atoi(argv[1]) : 500u;
+    first_of_all();
+    first_bytes();
+    first_of_all();
+    if (!OPEN_ONES) { spans(); crowd(3, "more than 96 moves"); crowd(60, "more than 3072 bends"); first_of_all(); }
+    else { wrong_loop(); back_past_a_setup(); }
+    model(many);
+    return wrong != 0;
+}

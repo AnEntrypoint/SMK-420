@@ -39,6 +39,7 @@ static uint32_t field(uint32_t v) { return ONE_FIELD && fields++ == field_at ? f
 #define say_byte(v) (say_byte)(field(v))
 #define say_two(v) (say_two)(field(v))
 #define say_number(v) (say_number)(field(v))
+#include "stored_form.h"
 enum { PLACE = 1, HELD_KEY = 25, SMALL = 32, LARGE = 512, MOST_NOTES = 1400, MOST_TURNS = 12000, SHORTEST_SHARE = 32, LONGEST_SHARE = 2048, SWING_MOST = 120, QUANTISE_MOST = 128 };
 
 static instrument_t in, in_playing;
@@ -210,10 +211,10 @@ static void in_range(void)
     lines_right(1);
     for (uint32_t n = 0; n < LINE_COUNT; n++) {
         const line_t *e = &in.lines.line[n];
-        if (e->state != LINE_ON || e->taking) continue;
+        if ((e->state != LINE_ON && !(e->state == LINE_ASLEEP && line_kept(e))) || e->taking) continue;
         if (getenv("AUDIT_TALKS") && !line_can_be_read(&in.lines, e)) line_talks(&in.lines, e);
         KNOWN('m', "a move that is stored is one the reader takes", line_can_be_read(&in.lines, e));
-        MUST("a move belongs to a loop that is there", loop_full(&l->loop[e->pad]));
+        if (e->state == LINE_ON) MUST("a move belongs to a loop that is there", loop_full(&l->loop[e->pad]));
     }
     for (uint32_t key = 0; key < KEY_LOOPS; key++) if (key_stored(key)) KNOWN('i', "a value that can be", *set_at(&in.now, key) >= 0 && *set_at(&in.now, key) <= VALUE_TOP);
     for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) for (uint32_t own = 0; own < OWN_COUNT; own++) KNOWN('i', "a value of a loop that can be", l->loop[pad].own[own] >= 0 && l->loop[pad].own[own] <= VALUE_TOP);
@@ -329,10 +330,8 @@ static void say_loop(uint32_t pad, uint32_t *budget)
     if (many > 240u) count = 24u * (many - 230u);
     if (count > *budget) count = *budget;
     *budget -= count;
-    say_byte(pad + 1u);
-    say_two(content); say_two(copied); say_two(empty);
-    say_byte(LEGAL ? next() & 1u : next());
-    say_two(LEGAL ? next_two() % (LOOP_OLDEST + 1u) : next_two());
+    uint32_t plays_now = LEGAL ? next() & 1u : next(), age = LEGAL ? next_two() % (LOOP_OLDEST + 1u) : next_two();
+    form_loop(pad, content, copied, empty, plays_now, age);
     say_own(pad);
     say_number(ahead);
     say_number(count);
@@ -347,7 +346,7 @@ static void say_loop(uint32_t pad, uint32_t *budget)
         if (!LEGAL && a > 252u) later = a == 253u ? 0u - next_two() : next_two() << (a & 1u) * 16u;
         if (!LEGAL && d > 253u) { part = next(); note = next(); velocity = next(); }
         at += later;
-        say_number(later); say_number(length); say_byte(note); say_byte(velocity); say_byte(part);
+        form_note(later, length, note, velocity, part);
         const uint32_t EACH[] = {at, length, note, velocity, part};
         for (uint32_t k = 0; k < 5u; k++) sum = sum_of(sum, EACH[k]);
     }
@@ -355,9 +354,9 @@ static void say_loop(uint32_t pad, uint32_t *budget)
 }
 
 enum { SAID_LINES = 8, SAID_NODES = 512 };
-static struct { uint32_t key, nodes, span, from, first; int32_t live; } said_line[SAID_LINES];
+static struct { uint32_t key, nodes, span, from, first, asleep, kept; int32_t live; } said_line[SAID_LINES];
 static node_t said_node[SAID_NODES];
-static uint32_t said_lines, said_nodes;
+static uint32_t said_lines, said_nodes, said_holds;
 
 static uint32_t some_key(uint32_t pad)
 {
@@ -376,8 +375,7 @@ static uint32_t say_nodes(uint32_t nodes, uint32_t span, uint32_t from)
         int32_t to = (int32_t)((n < 24u ? next_two() : some >> 3) % (VALUE_TOP + 1u)), rises = to - value;
         if (!LEGAL && some % 97u == 1u) by = next_two();
         at = n ? (at + by) % span : by;
-        say_number(by);
-        say_number(rises < 0 ? (uint32_t)-rises << 1 | 1u : (uint32_t)rises << 1);
+        form_node(by, rises);
         value = to;
         if (said_nodes < SAID_NODES) said_node[said_nodes++] = (node_t){(uint16_t)at, (int16_t)to, 0};
     }
@@ -387,6 +385,7 @@ static uint32_t say_nodes(uint32_t nodes, uint32_t span, uint32_t from)
 static void say_lines(uint32_t full)
 {
     uint8_t seen[KEY_LIVE] = {0};
+    uint16_t kept_of[KEY_LIVE] = {0};
     said_lines = said_nodes = 0;
     if (field_in_moves) { fields = 0; field_at %= 128u; }
     say_byte(PART_LINES);
@@ -394,18 +393,24 @@ static void say_lines(uint32_t full)
         uint32_t pad = next() % 18u, odd = LEGAL ? 0u : next() % 24u, shape = next();
         if (LEGAL || pad < LOOP_COUNT) for (pad %= LOOP_COUNT; full && !(full >> pad & 1u);) pad = (pad + 1u) % LOOP_COUNT;
         uint32_t key = some_key(pad);
-        if (LEGAL && seen[key]) continue;
-        seen[key] = 1;
+        uint32_t keeps = said_holds == HOLDS_SET || !LEGAL ? next() : 0u, kept = keeps & 1u ? 1u + next_two() % ((1u << MOMENTS) - 1u) : 0u, asleep = keeps >> 1 & 1u;
+        kept &= ~(uint32_t)kept_of[key];
+        if (LEGAL) asleep &= kept != 0u;
+        if (LEGAL && !asleep && seen[key]) continue;
+        kept_of[key] |= (uint16_t)kept;
+        seen[key] |= !asleep;
+        uint32_t bits = (kept ? STORED_KEPT : 0u) | (asleep ? STORED_ASLEEP : 0u);
+        if (!LEGAL && keeps > 250u) { bits = next() & 0xE0u; kept = next_two(); }
         uint32_t span = shape & 1u ? (uint32_t)SHORTEST << next() % 9u : (1u + next() % 64u) * TICKS_A_BEAT, nodes = !(shape & 14u) ? 0u : shape >= 250u ? 400u : 1u + shape / 8u, live = next_two() % (VALUE_TOP + 1u), from, at = next_two() % span;
         if (nodes > span) nodes = span;
         from = next_two() % span;
         if (odd == 2u) span = next_two() << next() % 17u;
         if (odd == 3u) from = next_two();
         if (odd == 4u) at = next_two();
-        say_byte(pad + 1u); say_two(odd == 6u ? next_two() : key); say_two(odd == 7u ? next_two() : live / 2u); say_two(odd == 8u ? next_two() : live); say_number(odd == 1u ? next_two() : nodes);
-        if (said_lines < SAID_LINES) { said_line[said_lines].key = key; said_line[said_lines].nodes = nodes; said_line[said_lines].span = span; said_line[said_lines].from = from; said_line[said_lines].first = said_nodes; said_line[said_lines++].live = (int32_t)live; }
+        form_line(pad, bits, kept, odd == 6u ? next_two() : key, odd == 7u ? next_two() : live / 2u, odd == 8u ? next_two() : live, odd == 1u ? next_two() : nodes);
+        if (said_lines < SAID_LINES) { said_line[said_lines].key = key; said_line[said_lines].nodes = nodes; said_line[said_lines].span = span; said_line[said_lines].from = from; said_line[said_lines].first = said_nodes; said_line[said_lines].asleep = asleep; said_line[said_lines].kept = kept; said_line[said_lines++].live = (int32_t)live; }
         if (!nodes) continue;
-        say_number(span); say_two(from); say_two(at); say_byte(shape >> 7);
+        form_round(span, from, at, shape >> 7);
         if (odd == 9u) for (uint32_t k = next(); k; k--) say_byte(next()); else (void)say_nodes(nodes, span ? span : 1u, from);
     }
     say_byte(0);
@@ -419,6 +424,7 @@ static uint32_t say_any(void)
     said_lines = said_nodes = 0;
     said_sound = in.now.sound;
     kind_said = kind;
+    said_holds = holds;
     say_sung_too = kind >> 2 & 1u;
 #if PHRASES
     memset(&wanted_phrase, 0, sizeof wanted_phrase);
@@ -473,8 +479,10 @@ static void what_was_stored_is_there(uint32_t holds)
         for (uint32_t own = 0; own < OWN_COUNT; own++) if (!lines_find(&in.lines, own_key(pad, own))) MUST("a value of a loop comes back as it was stored", p->own[own] == wanted_own[pad][own]);
     }
     for (uint32_t n = 0; n < said_lines; n++) {
-        const line_t *e = lines_find(&in.lines, said_line[n].key);
+        const line_t *e = said_line[n].asleep ? 0 : lines_find(&in.lines, said_line[n].key);
+        for (const line_t *s = in.lines.line; said_line[n].asleep && s < in.lines.line + LINE_COUNT; s++) if (s->state == LINE_ASLEEP && s->key == said_line[n].key && s->kept == said_line[n].kept) e = s;
         MUST("a move comes back", e);
+        MUST("a move comes back to its setups and its loop", e->kept == said_line[n].kept && e->loop_born == in.loops.loop[e->pad].born);
         MUST("a move comes back as it was", e->nodes == said_line[n].nodes && e->live == said_line[n].live && (!e->nodes || (e->span == said_line[n].span && e->from == said_line[n].from)));
         for (uint32_t k = 0, at = e->head; k < e->nodes && said_line[n].first + k < SAID_NODES; k++, at = in.lines.node[at].next) MUST("a bend of a move comes back as it was", in.lines.node[at].at == said_node[said_line[n].first + k].at && in.lines.node[at].value == said_node[said_line[n].first + k].value);
     }

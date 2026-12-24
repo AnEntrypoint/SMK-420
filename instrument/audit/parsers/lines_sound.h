@@ -7,6 +7,7 @@ static const char *line_is_sound(const lines_t *l, const line_t *e, uint32_t *us
     uint32_t n = e->head, base = e->base == NO_NODE, reads = e->reads == NO_NODE, last = NO_NODE;
     if (e->state > LINE_COMING) return "a state of a move";
     if (e->key >= KEY_LIVE || !key_repeats(e->key) || e->pad >= LOOP_COUNT) return "a move belongs to a control that repeats and to a pad";
+    if (e->kept & ~(KEPT_ASIDE | (e->state == LINE_COMING ? KEPT_ASLEEP : 0u) | ((1u << MOMENTS) - 1u))) return "a move is kept only by setups there are";
     if (e->nodes && (!e->span || e->span > LONGEST || e->from >= e->span || e->at >= e->span)) return "the place of a move lies inside it";
     for (uint32_t left = e->nodes; left; left--) {
         if (n >= LINE_NODES) return "a move has as many bends as it says";
