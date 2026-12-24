@@ -66,6 +66,7 @@ static inline int snd_colour_rests(const snd_colour_t *c) { return c->heard == 0
 
 static void snd_colour_steps(snd_colour_t *c, float *left, float *right, float hertz, uint32_t n, uint32_t thin)
 {
+    if (!snd_sound_number(c->heard)) c->heard = 0.0f;
     float was = c->heard, x = was + snd_clamp(snd_near(was, c->target, 0.0045f * (float)(n * thin)) - was, -0.05f, 0.05f);
     int turned = c->thin != thin;
     c->thin = (uint8_t)thin;
@@ -81,46 +82,43 @@ static void snd_colour_steps(snd_colour_t *c, float *left, float *right, float h
             return;
         }
         c->filled = 0;
-        float a[2], a_up[2], fed = 0.55f * amount;
-        for (uint32_t k = 0; k < 2; k++) {
-            float g = snd_tan(snd_note_turns(74.0f + 24.0f * snd_sine(c->phase + k * 0x40000000u)) * (float)thin), goal = (1.0f - g) / (1.0f + g);
-            if (turned && c->sway[k] < 0.999f) {
-                float scale = (1.0f - c->sway[k]) / (1.0f - goal);
-                for (uint32_t j = 0; j < 4; j++) c->stage[k][j] *= scale;
-            }
-            a[k] = turned || c->sway[k] > 1.0f ? goal : c->sway[k];
-            a_up[k] = (goal - a[k]) * over;
-            c->sway[k] = goal;
+        float g = snd_tan(snd_note_turns(74.0f + 24.0f * snd_sine(c->phase)) * (float)thin), goal = (1.0f - g) / (1.0f + g), *s = c->stage[0];
+        if (turned && c->sway[0] < 0.999f) {
+            float scale = (1.0f - c->sway[0]) / (1.0f - goal);
+            for (uint32_t k = 0; k < 2; k++) for (uint32_t m = 0; m < 4; m++) c->stage[k][m] *= scale;
         }
-        for (uint32_t k = 0; k < 2; k++) {
-            float *io = k ? right : left, *s = c->stage[k], s0 = s[0], s1 = s[1], s2 = s[2], s3 = s[3], back = c->back[k];
-            float pole = a[k], pole_up = a_up[k], wet = 0.8f * amount, wet_up = 0.8f * up;
-            SND_TWO
-            for (uint32_t i = 0; i < n; i++) {
-                float in = io[i], y = in + fed * back;
-                pole += pole_up;
-                wet += wet_up;
-                float v0 = y + pole * s0;
-                y = s0 - pole * v0;
-                s0 = v0;
-                float v1 = y + pole * s1;
-                y = s1 - pole * v1;
-                s1 = v1;
-                float v2 = y + pole * s2;
-                y = s2 - pole * v2;
-                s2 = v2;
-                float v3 = y + pole * s3;
-                y = s3 - pole * v3;
-                s3 = v3;
-                back = snd_sat(y);
-                io[i] = in + wet * y;
-            }
-            s[0] = snd_quiet(s0);
-            s[1] = snd_quiet(s1);
-            s[2] = snd_quiet(s2);
-            s[3] = snd_quiet(s3);
-            c->back[k] = snd_quiet(back);
+        float pole = turned || c->sway[0] > 1.0f ? goal : c->sway[0], pole_up = (goal - pole) * over, wet = 0.8f * amount, wet_up = 0.8f * up, fed = 0.55f * amount;
+        float s0 = s[0], s1 = s[1], s2 = s[2], s3 = s[3], s4 = c->stage[1][0], back = c->back[0];
+        c->sway[0] = goal;
+        SND_TWO
+        for (uint32_t i = 0; i < n; i++) {
+            float l = left[i], r = right[i], y = 0.5f * (l + r) + fed * back;
+            pole += pole_up;
+            wet += wet_up;
+            float v0 = y + pole * s0;
+            y = s0 - pole * v0;
+            s0 = v0;
+            float v1 = y + pole * s1;
+            y = s1 - pole * v1;
+            s1 = v1;
+            float v2 = y + pole * s2;
+            y = s2 - pole * v2;
+            s2 = v2;
+            float v3 = y + pole * s3;
+            y = s3 - pole * v3;
+            s3 = v3;
+            back = snd_sat(y);
+            float v4 = y + pole * s4, other = s4 - pole * v4;
+            s4 = v4;
+            left[i] = l + wet * y;
+            right[i] = r + wet * other;
         }
+        s[0] = snd_quiet(s0);
+        s[1] = snd_quiet(s1);
+        s[2] = snd_quiet(s2);
+        s[3] = snd_quiet(s3);
+        c->stage[1][0] = snd_quiet(s4);
+        c->back[0] = snd_quiet(back);
         return;
     }
     if (turned) snd_colour_comb(c, thin);

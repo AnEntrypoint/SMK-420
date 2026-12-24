@@ -27,7 +27,11 @@ static inline float snd_clamp(float x, float low, float high)
     return x > low ? x : low;
 }
 static inline float snd_abs(float x) { return x < 0.0f ? -x : x; }
-static inline int snd_sound_number(float x) { return x > -1e6f && x < 1e6f; }
+static inline int snd_sound_number(float x)
+{
+    snd_bits_t b = {.f = x};
+    return b.u << 1 < 0x92E84800u;
+}
 static inline float snd_mix(float a, float b, float x) { return a + (b - a) * x; }
 static inline float snd_part_of(int32_t value) { return (float)value * (1.0f / (float)SND_TOP); }
 
@@ -106,6 +110,7 @@ static inline float snd_fall(float seconds, uint32_t frames)
 static inline float snd_near(float heard, float target, float share)
 {
     float away = target - heard;
+    if (!snd_sound_number(away)) return target;
     return away < 1e-4f && away > -1e-4f ? target : heard + away * share;
 }
 static inline float snd_quiet(float x)

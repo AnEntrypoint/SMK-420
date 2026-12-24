@@ -120,7 +120,7 @@ All of these rest at 0. Prices are from the chip model on 2026-12-24, for one vo
 | `wander`, `wander_speed` | cutoff and FM drift inside the note without repeating, up to so many semitones down; turns a second | none |
 | `grow` | seconds until the motion has its full depth | none |
 | `band` | the filter as a band-pass | 1 to 2 us |
-| `vowel`, `mouth`, `mouth_to`, `mouth_time`, `motion_mouth` | two resonant peaks before the filter, given as notes, turn from one pair to the other; the motion can move them too | see the run of `sound.yml` |
+| `vowel`, `mouth`, `mouth_to`, `mouth_time`, `motion_mouth` | two resonant peaks before the filter, given as notes, turn from one pair to the other; the motion can move them too | 7.6 us at full rate, 4 to 6 at half |
 | `beats` | one turn of the motion lasts this many beats and follows the tempo | none |
 | `strum`, `uneven` | seconds between the notes of a chord and how uneven their levels are, through `snd_part_on_later(.., nth)`; the first note never waits | none |
 
@@ -142,6 +142,14 @@ A place in a kit has no fixed job. `role` of `snd_drum_t` says it: `KICK` ducks,
 | `reverb`, `delay`, `pulse`, `name` | start values for the controls; the engine does not read them |
 
 None of these costs measurable time: the values are worked out at the hit.
+
+## Broken values
+
+A value that is no number must end somewhere. `snd_near` returns the target when the way to it is no number; each track is looked at before its effects, since drive and filter turn a broken value into an ordinary loud one; the mix is looked at before the limiter for the same reason. `snd_sound_number` reads bits and does not compare. With this, none of the 1,794 cases of `instrument/audit/static/repairs.c` leaves a track or the output silent (268 before). In 191 cases a value at rest stays broken without being heard, because the part that uses it is off and starts afresh.
+
+## Phaser
+
+One chain of four stages works on the middle of the track, and a fifth gives the right side notches of its own. Tracks with one side stay so through drive and filter and only become two before the phaser.
 
 ## Fast memory and flash
 

@@ -85,6 +85,7 @@ static void snd_filter_steps(snd_filter_t *f, float *left, float *right, uint32_
     float share_now = 0.0045f * (float)(n * thin);
     int turned = f->thin != thin;
     f->thin = (uint8_t)thin;
+    if (!snd_sound_number(f->heard)) f->heard = f->position;
     f->heard += snd_clamp(snd_near(f->heard, f->position, share_now) - f->heard, -0.02f, 0.02f);
     f->resonance = snd_near(f->resonance, f->target_resonance, share_now);
     float size = snd_abs(f->heard), wet = snd_clamp(size * 25.0f - 1.0f, 0.0f, 1.0f);

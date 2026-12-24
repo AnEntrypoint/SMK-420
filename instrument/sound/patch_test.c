@@ -199,6 +199,29 @@ static void chord_is_played(void)
     CHECK(!waits, "a note by itself waits");
 }
 
+static void a_waiting_note_is_free(void)
+{
+    snd_patch_t p = PLAIN;
+    p.strum = 0.02f;
+    start(&p);
+    for (uint32_t nth = 0; nth < 3; nth++) snd_part_on_later(&part, 48 + 5 * nth, 100, SND_LIVE, nth);
+    CHECK(voices[1].wait && voices[2].wait, "no note of the chord waits");
+    snd_part_all_off(&part);
+    run(0, 32);
+    float most = 0.0f;
+    for (uint32_t at = 32; at < 8032; at += SND_BLOCK) { run(at, SND_BLOCK); for (uint32_t i = 1; i < 3; i++) most = voices[i].loud > most ? voices[i].loud : most; }
+    CHECK(most == 0.0f, "a note let go while it waited sounds late at %.3f", (double)most);
+    start(&p);
+    for (uint32_t nth = 0; nth < VOICES; nth++) snd_part_on_later(&part, 48 + 2 * nth, 100, SND_LIVE, nth);
+    for (uint32_t nth = 0; nth < VOICES; nth++) {
+        snd_part_on(&part, 80 + nth, 100);
+        for (uint32_t i = 0; i < VOICES; i++) CHECK(voices[i].key != 80 + nth || !voices[i].wait, "a note waits because the voice it took was waiting");
+    }
+    snd_part_all_off(&part);
+    run(0, 16000);
+    for (uint32_t i = 0; i < VOICES; i++) CHECK(!voices[i].gate && !voices[i].wait, "voice %u of a chord let go is held or waits", i);
+}
+
 static double tone_at(uint32_t from, uint32_t frames, double at)
 {
     double c = 0, s = 0;
@@ -267,6 +290,7 @@ int main(void)
     wanders_without_a_loop();
     motion_grows();
     chord_is_played();
+    a_waiting_note_is_free();
     a_vowel_turns();
     any_mixture_stays_in_bounds();
     return finish("patch");

@@ -178,6 +178,7 @@ static void snd_drive_steps(snd_drive_t *d, float *left, float *right, uint32_t 
     float slow = 0.0009f * time;
     d->power_in = snd_quiet(d->power_in + slow * (h.before * heard - d->power_in));
     d->power_out = snd_quiet(d->power_out + slow * (h.after * heard - d->power_out));
+    if (!snd_sound_number(d->power_in + d->power_out)) d->power_in = d->power_out = 0.0f;
     if (d->power_out > 1e-7f && d->power_in > 1e-8f) d->held += 0.3f * (snd_clamp(snd_root(d->power_in / d->power_out), 0.0f, 1.2f) - d->held);
 }
 

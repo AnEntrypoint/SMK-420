@@ -316,6 +316,7 @@ static void snd_stack_heard(snd_stack_t *k, uint32_t side, float *to, uint32_t n
         to[i] = at;
     }
     jump[n] = jump[n + 1u] = jump[n + 2u] = jump[n + 3u] = 0.0f;
+    if (!side && !snd_sound_number(at)) for (uint32_t i = 0; i < SND_BLOCK + 4u; i++) k->jump[1][i] = 0.0f;
 }
 
 static inline __attribute__((always_inline)) void snd_saw(snd_stack_t *k, uint32_t n, uint32_t phase, uint32_t step, float gain, float turned)
@@ -691,22 +692,30 @@ static __attribute__((noinline)) void snd_voice_speaks(const snd_part_t *p, snd_
             v->lips[m][2] = (g * damp - 1.0f - g * g) * all;
         }
     }
-    float wet = patch->vowel * 4.0f, a0 = v->lips[0][0], a1 = v->lips[0][1], a2 = v->lips[0][2], b0 = v->lips[1][0], b1 = v->lips[1][1], b2 = v->lips[1][2];
-    float s0 = v->mouth[0][0], s1 = v->mouth[0][1], t0 = v->mouth[1][0], t1 = v->mouth[1][1];
-    SND_TWO
-    for (uint32_t i = 0; i < n; i++) {
-        float x = mid[i], into = a0 * x, onto = b0 * x, low = into + s0, high = onto + t0;
-        s0 = s1 + a1 * low;
-        t0 = t1 + b1 * high;
-        s1 = a2 * low - into;
-        t1 = b2 * high - onto;
-        mid[i] = x * dry + wet * (low - high);
+    float first[SND_BLOCK], wet = patch->vowel * 4.0f;
+    for (uint32_t m = 0; m < 2; m++) {
+        float in = v->lips[m][0], near = v->lips[m][1], far = v->lips[m][2], s0 = v->mouth[m][0], s1 = v->mouth[m][1];
+        if (!m) {
+            SND_TWO
+            for (uint32_t i = 0; i < n; i++) {
+                float into = in * mid[i], y = into + s0;
+                s0 = s1 + near * y;
+                s1 = far * y - into;
+                first[i] = y;
+            }
+        } else {
+            SND_TWO
+            for (uint32_t i = 0; i < n; i++) {
+                float x = mid[i], into = in * x, y = into + s0;
+                s0 = s1 + near * y;
+                s1 = far * y - into;
+                mid[i] = x * dry + wet * (first[i] - y);
+            }
+        }
+        v->mouth[m][0] = snd_quiet(s0);
+        v->mouth[m][1] = snd_quiet(s1);
     }
     if (p->stacked > 1u) for (uint32_t i = 0; i < n; i++) side[i] *= dry;
-    v->mouth[0][0] = snd_quiet(s0);
-    v->mouth[0][1] = snd_quiet(s1);
-    v->mouth[1][0] = snd_quiet(t0);
-    v->mouth[1][1] = snd_quiet(t1);
 }
 
 static void snd_voice_rests(const snd_part_t *p, snd_voice_t *v, snd_desk_t *k, float *mid, float *side, uint32_t n)
@@ -748,7 +757,7 @@ static void snd_voice_block(const snd_part_t *p, snd_voice_t *v, snd_desk_t *k, 
     if (patch->squelch != 0.0f) v->squelched *= rate[SND_RATE_SQUELCH];
     float loud = v->loud * v->own_level * (0.35f + 0.65f * v->velocity) * patch->level * p->level_heard[v->source] * p->shapes[v->shaped] * (1.0f - 0.5f * patch->motion_level * (depth - wave));
     v->loud_heard = loud;
-    if (patch->glide > 0.0f) v->note += (v->target - v->note) * (1.0f - rate[SND_RATE_GLIDE]);
+    if (patch->glide > 0.0f && snd_sound_number(v->note)) v->note += (v->target - v->note) * (1.0f - rate[SND_RATE_GLIDE]);
     else v->note = v->target;
 
     int fresh = v->fresh;
@@ -1030,7 +1039,7 @@ static uint32_t snd_part_open(snd_part_t *p, uint32_t n)
     p->round++;
     p->stacked = (uint8_t)(snd_clamp(most, 1.0f, (float)SND_OSCILLATORS) + 0.999f);
     snd_part_rates(p, n);
-    if (voices != p->stack || p->share[0] == 0.0f) {
+    if (voices != p->stack || p->share[0] == 0.0f || !snd_sound_number(p->share[0])) {
         float common = snd_common(voices);
         for (uint32_t o = 0; o < SND_OSCILLATORS; o++) p->share[o] = common * snd_fan(voices, o);
         p->stack = voices;

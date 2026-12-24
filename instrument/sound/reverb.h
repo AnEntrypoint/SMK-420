@@ -47,7 +47,8 @@ static void snd_reverb_heal(snd_reverb_t *r)
     static const float sizes[3] = {0.42f, 0.8f, 1.0f};
     for (uint32_t i = 0; i < SND_LINES; i++) r->low[i] = r->feed[i] = 0.0f;
     r->size = r->size_was = sizes[r->room < 3u ? r->room : SND_HALL];
-    r->tone = snd_sound_number(r->tone_target) ? r->tone_target : 0.0f;
+    if (!snd_sound_number(r->tone_target)) r->tone_target = -0.3f;
+    r->tone = r->tone_target;
     if (!snd_sound_number(r->tail)) r->tail = 3.0f;
     r->input = r->input_heard = r->filled = r->sway = r->longer = 0.0f;
     r->thinned[0] = r->thinned[1] = r->from[0] = r->from[1] = r->to[0] = r->to[1] = 0.0f;

@@ -268,7 +268,7 @@ SND_RARE static void snd_rig_heal_shared(snd_rig_t *r)
             sends[i]->heard = sends[i]->low[0][0] = sends[i]->low[0][1] = sends[i]->low[1][0] = sends[i]->low[1][1] = 0.0f;
         }
     }
-    float depth = snd_clamp(r->duck.depth, 0.0f, 1.0f), length = snd_clamp(r->duck.length, 0.05f, 4.0f);
+    float depth = snd_sound_number(r->duck.depth) ? r->duck.depth : 0.0f, length = snd_sound_number(r->duck.length) ? snd_clamp(r->duck.length, 0.05f, 4.0f) : 0.3f;
     snd_duck_start(&r->duck);
     r->duck.depth = depth;
     r->duck.length = length;
@@ -296,13 +296,18 @@ static void snd_rig_chain(snd_rig_t *r, uint32_t t, int wide, uint32_t thin, uin
     snd_colour_t *colour = &r->colour[t];
     float *left = page->bus[t].left, *right = page->bus[t].right;
     uint32_t steps = n / thin;
-    if (!wide && !(snd_colour_rests(colour) && colour->crush == 0.0f && colour->crush_heard == 0.0f)) {
-        for (uint32_t i = 0; i < steps; i++) right[i] = left[i];
+    if (!snd_sound_number(left[steps - 1u]) || (wide && !snd_sound_number(right[steps - 1u]))) { snd_rig_heal_track(r, t, n); return; }
+    if (colour->crush != 0.0f || colour->crush_heard != 0.0f) {
+        if (!wide) for (uint32_t i = 0; i < steps; i++) right[i] = left[i];
         wide = 1;
-    }
-    if (wide) snd_crush_block(colour, left, right, steps);
+        snd_crush_block(colour, left, right, steps);
+    } else colour->count = 1.0f;
     snd_drive_steps(&r->drive[t], left, wide ? right : 0, steps, thin);
     snd_filter_steps(&r->filter[t], left, wide ? right : 0, steps, thin);
+    if (!snd_colour_rests(colour)) {
+        if (!wide) for (uint32_t i = 0; i < steps; i++) right[i] = left[i];
+        wide = 1;
+    }
     if (wide) snd_colour_steps(colour, left, right, 1.0f / (SND_MOD_BEATS[r->mod] * r->beat), steps, thin);
     float gain = r->level_heard[t], now = snd_near(gain, r->level[t], 0.0045f * (float)n), up = (now - gain) / (float)steps;
     r->level_heard[t] = now;
@@ -574,9 +579,12 @@ static void snd_rig_finish(snd_rig_t *r, float *left, float *right, uint32_t n)
     r->drums.fall = -48.0f * slowed;
     if (loud < 1.0f || still < 1.0f) for (uint32_t i = 0; i < n; i++) { loud += softer; left[i] *= loud; right[i] *= loud; }
     snd_filter_block(&r->all, left, right, n);
+    float all = 0.0f;
+    SND_FOUR
+    for (uint32_t i = 0; i < n; i++) all += left[i] + right[i];
     snd_limiter_block(&r->limiter, left, right, n);
     r->front ^= 1u;
-    if (snd_sound_number(left[n - 1u]) && snd_sound_number(right[n - 1u]) && snd_sound_number(r->soft_was[0][1])) return;
+    if (snd_sound_number(all) && snd_sound_number(r->soft_was[0][1]) && snd_sound_number(r->duck.gain) && snd_sound_number(r->duck.depth)) return;
     snd_rig_heal_shared(r);
     for (uint32_t i = 0; i < n; i++) left[i] = right[i] = 0.0f;
 }
