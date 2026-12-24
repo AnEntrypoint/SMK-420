@@ -122,7 +122,7 @@ static void screen_far(screen_far_t *s, const far_t *f, uint32_t hold, uint32_t 
     uint32_t held = f->held + (now_ms - f->hold_ms) / 10u, needed = *(const volatile uint16_t *)&f->needed;
     v->erases = f->hold == 1u && f->hold_loop < LOOP_COUNT ? f->hold_loop : f->hold == 2u ? LOOP_COUNT : SCR_NOBODY;
     v->progress = (uint8_t)(needed && held < needed ? held * 100u / needed : needed ? 100u : 0u);
-    v->modes[SCR_MODE_GATE] = SCR_GATE_NAME[f->gate % GATE_MODES];
+    v->modes[SCR_MODE_GATE] = SCR_GATE_NAME[f->gate % SCR_GATES];
     v->modes[SCR_MODE_LENGTHS] = f->switches & FAR_ANY_BEAT ? "ANY BEAT" : "POWERS";
     v->modes[SCR_MODE_IN1] = f->switches & FAR_IN1 ? "FX" : "PLAIN";
     v->modes[SCR_MODE_IN2] = f->switches & FAR_IN2 ? "FX" : "PLAIN";

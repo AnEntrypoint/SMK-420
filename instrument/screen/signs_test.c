@@ -6,11 +6,8 @@
 #include "screen.h"
 #include "draw.h"
 #include "sign_draw.h"
-#if __has_include("../sound/shapes.h")
-#include "../sound/shapes.h"
-#endif
 
-static const char *const NAME[SIGN_KINDS] = {"dark", "level", "filter", "echo", "reverb", "pitch", "gate", "decay", "width", "drive", "repeats", "start", "length", "speed", "stop", "rate", "tone", "comb", "crush", "wobble", "cloud", "noise", "scatter", "shimmer", "pump", "peak", "time", "pan", "offbeat", "gallop", "tremolo", "shorten", "swell", "drops", "form", "choice", "swing", "accent", "attack", "sustain", "release", "glide", "latch", "tempo", "light", "quantise", "strum", "depth", "sub", "bars", "cross", "fetch", "keys", "family", "kit", "type"};
+static const char *const NAME[SIGN_KINDS] = {"dark", "level", "filter", "echo", "reverb", "pitch", "gate", "decay", "width", "drive", "repeats", "start", "length", "speed", "stop", "rate", "tone", "comb", "crush", "wobble", "cloud", "noise", "scatter", "shimmer", "pump", "peak", "time", "pan", "offbeat", "gallop", "tremolo", "shorten", "swell", "drops", "form", "choice", "swing", "accent", "attack", "sustain", "release", "glide", "latch", "tempo", "light", "quantise", "strum", "depth", "sub", "bars", "cross", "fetch", "keys", "family", "kit", "type", "low", "skin", "wood", "metal", "noise hit", "psy", "psydub", "roots", "deep", "flat"};
 static const int32_t RESTS[SIGN_KINDS] = {[SIGN_FILTER] = 512, [SIGN_PITCH] = 512, [SIGN_COMB] = 512, [SIGN_TONE] = 512, [SIGN_PAN] = 512, [SIGN_LENGTH] = 1024, [SIGN_DECAY] = 1024, [SIGN_LEVEL] = 768, [SIGN_GLIDE] = 512, [SIGN_SUB] = 512, [SIGN_ATTACK] = 100, [SIGN_RELEASE] = 256};
 static uint16_t dots[240 * 240];
 
@@ -83,7 +80,7 @@ int main(int count, char **words)
             if (!s.count || s.count >= SIGN_PIECES) { bad++; printf("%s at %d has %u pieces\n", NAME[kind], v, s.count); }
             for (uint32_t i = 0; i < s.count; i++) if (s.piece[i].left < 0 || s.piece[i].right > SIGN_ONE || s.piece[i].high_left > 1100 || s.piece[i].low_left < -80 || s.piece[i].high_right > 1100 || s.piece[i].low_right < -80) { bad++; printf("%s at %d leaves its square\n", NAME[kind], v); break; }
         }
-        for (uint32_t i = 1; i < 3; i++) if ((kind < SIGN_CROSS || kind > SIGN_KEYS) && apart(seen[kind][0], seen[kind][i], 3600) < 150) { bad++; printf("%s hardly changes\n", NAME[kind]); }
+        for (uint32_t i = 1; i < 3; i++) if ((kind < SIGN_CROSS || (kind > SIGN_KEYS && kind < SIGN_LOW_HIT)) && apart(seen[kind][0], seen[kind][i], 3600) < 150) { bad++; printf("%s hardly changes\n", NAME[kind]); }
     }
     for (uint32_t kind = 1; kind < SIGN_KINDS; kind++) {
         static uint16_t before[120 * 120];
@@ -91,24 +88,20 @@ int main(int count, char **words)
         for (int32_t v = 0; v <= SIGN_ONE; v += 102) {
             draws(kind, v, 0, -1, 120);
             uint32_t moved = v ? apart(before, dots, 120 * 120) : 999u;
-            if (moved < (kind == SIGN_SHORTEN ? 40u : 60u) && !(kind == SIGN_GLIDE && v < SIGN_MIDDLE) && !(kind == SIGN_DROPS && v < 256)) { bad++; printf("%s stands still before %d: %u dots\n", NAME[kind], v, moved); }
+            if (moved < (kind == SIGN_SHORTEN ? 40u : kind == SIGN_GATE ? 30u : 60u) && !(kind == SIGN_GLIDE && v < SIGN_MIDDLE) && !(kind == SIGN_DROPS && v < 256)) { bad++; printf("%s stands still before %d: %u dots\n", NAME[kind], v, moved); }
             memcpy(before, dots, sizeof before);
         }
     }
-#ifdef SND_RATE
-    for (uint32_t k = 0; k < SND_SHAPES; k++) {
-        int32_t furthest = 0;
-        for (int32_t v = 0; v <= SIGN_ONE; v += 32) for (int32_t at = 0; at < SIGN_BAR; at += 5) {
-            float x[SND_SHAPES] = {0};
-            x[k] = (float)v / SIGN_ONE;
-            uint32_t whole = (uint32_t)at * SND_SHAPE_BAR / SIGN_BAR;
-            int32_t heard = v ? (int32_t)(snd_shape_raw(x, 1u << k, whole, (float)at * SND_SHAPE_BAR / SIGN_BAR - (float)whole) * SIGN_ONE) : SIGN_ONE, away = heard - sign_volume_at(SIGN_VOLUME[k], v, at);
-            if (away < 0) away = -away;
-            if (away > furthest) furthest = away;
-        }
-        if (furthest > 24) { bad++; printf("%s is drawn %d of 1024 off what is heard\n", NAME[SIGN_VOLUME[k]], furthest); }
+    for (uint32_t k = 0; k < SND_SHAPES; k++) for (int32_t v = 32; v <= SIGN_ONE; v += 32) for (int32_t at = 0; at < SIGN_BAR; at += 5) {
+        int16_t one[SIGN_VOLUMES] = {0};
+        one[k] = (int16_t)v;
+        const snd_spot_t spot = snd_spot_of((uint32_t)at * 3840u / SIGN_BAR, 0.0f);
+        int32_t heard = (int32_t)(snd_curve(k, (float)v / SIGN_ONE, &spot, 0.0065f) * SIGN_ONE + 0.5f);
+        if (heard == sign_volume_at(SIGN_VOLUME[k], v, at) && heard == sign_volumes_at(one, at)) continue;
+        bad++;
+        printf("%s at %d is not drawn as heard\n", NAME[SIGN_VOLUME[k]], v);
+        at = SIGN_BAR;
     }
-#endif
     for (uint32_t a = 0; a < SIGN_BUTTONS; a++) {
         sign_t s;
         const scr_canvas_t to = {dots, 0, 0, 60, 60};

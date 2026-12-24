@@ -135,18 +135,27 @@ static uint32_t loops_sum(const loops_t *l)
     }
     return sum;
 }
-static uint32_t lines_sum(const lines_t *l)
+typedef struct { uint16_t key, points, from, at, written; int32_t live, before, value[LINE_POINTS]; uint8_t pad, on; } shape_t;
+static uint32_t lines_kept(const lines_t *l, shape_t *to)
 {
-    uint32_t sum = 0;
-    for (uint32_t key = 0; key < 255u; key++) for (uint32_t n = 0; n < LINE_COUNT; n++) {
-        const line_t *e = &l->line[n];
-        if (!e->bars || e->key != key) continue;
-        const uint32_t head[] = {key, e->bars};
-        sum = check_of(sum, head, sizeof head);
-        for (uint32_t b = 0; b < e->bars; b++) if (e->chunk[b] != NO_CHUNK) for (uint32_t v = 0; v < POINTS_A_BAR; v++) if (l->chunk[e->chunk[b]].recorded >> v & 1u) sum = check_of(sum, &l->chunk[e->chunk[b]].value[v], 1);
+    uint32_t n = 0;
+    for (uint32_t key = 0; key < KEY_LIVE; key++) for (const line_t *e = l->line; e < l->line + LINE_COUNT; e++) {
+        if (e->state != LINE_ON || e->key != key || n == 8u) continue;
+        to[n] = (shape_t){.key = e->key, .points = e->points, .from = e->from, .at = e->at, .written = e->written, .live = e->live, .before = e->before, .pad = e->pad, .on = 1};
+        for (uint32_t p = 0; p < e->points; p++) to[n].value[p] = line_recorded(l, e, p) ? line_kept(l, e, p) : -1;
+        n++;
     }
-    return sum;
+    return n;
 }
+static int same_lines(const shape_t *a, const shape_t *b, uint32_t count)
+{
+    for (uint32_t n = 0; n < count; n++) {
+        if (a[n].key != b[n].key || a[n].points != b[n].points || a[n].from != b[n].from || a[n].at != b[n].at || a[n].written != b[n].written || a[n].live != b[n].live || a[n].before != b[n].before || a[n].pad != b[n].pad) return 0;
+        for (uint32_t p = 0; p < a[n].points; p++) if ((a[n].value[p] < 0) != (b[n].value[p] < 0) || abs(a[n].value[p] - b[n].value[p]) > PIECE_AWAY) return 0;
+    }
+    return 1;
+}
+static shape_t shaped[2][8];
 static int same_set(const set_t *a, const set_t *b)
 {
     set_t x = *a, y = *b;
@@ -207,7 +216,7 @@ static void comes_back(void)
     two_loops();
     instrument_turn(&in, K4, 3000);
     wait(700);
-    for (uint32_t n = 0; n < 40; n++) { instrument_turn(&in, K1, n < 20 ? 300 : -300); wait(50); }
+    for (uint32_t n = 0; n < 40; n++) { instrument_turn(&in, K6, n < 20 ? 300 : -290); wait(50); }
     in.moment[7] = in.now;
     in.moment[7].used = 1;
     in.now.arps = 0;
@@ -215,7 +224,9 @@ static void comes_back(void)
     wait(3000);
     tap(PLAY);
     wait(200);
-    uint32_t loops = loops_sum(&in.loops), lines = lines_sum(&in.lines);
+    levels_out(&in, &in.now);
+    for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) if (!loop_full(&in.loops.loop[pad])) in.now.level[pad] = 96;
+    uint32_t loops = loops_sum(&in.loops), lines = lines_kept(&in.lines, shaped[0]);
     now = in.now;
     in.moment[3].used = 0;
     memcpy(moment, in.moment, sizeof moment);
@@ -228,7 +239,7 @@ static void comes_back(void)
     EXPECT("the base state again", !plays(&in) && in.beat.bpm == 120000);
     load(1);
     EXPECT("the loops are the same", loops_sum(&in.loops) == loops);
-    EXPECT("the moves are the same", lines_sum(&in.lines) == lines);
+    EXPECT("the moves are the same", lines_kept(&in.lines, shaped[1]) == lines && same_lines(shaped[0], shaped[1], lines));
     EXPECT("the set is the same", same_set(&in.now, &now));
     EXPECT("the moments are the same", !memcmp(moment, in.moment, sizeof moment));
     EXPECT("the tempo is the same", in.beat.bpm == 133500);
@@ -329,7 +340,10 @@ static void smaller(void)
 static void many_notes(void)
 {
     for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) {
-        loop_t p = {.content = LONGEST, .copied = LONGEST, .state = LOOP_PLAYING, .quantise = NATURAL, .note_length = LENGTH_ONE, .chain = (uint8_t)chain_new(&in.loops)};
+        loop_t p = LOOP_NEW;
+        p.content = p.copied = LONGEST;
+        p.state = LOOP_PLAYING;
+        p.chain = (uint8_t)chain_new(&in.loops);
         for (uint32_t n = 0; n < 128; n++) (void)chain_add(&in.loops, p.chain, (note_t){(uint16_t)(n * 470u), 200, NO_NOTE, (uint8_t)(n % 60u + 30u), 100, (uint8_t)(n % 5u), 0});
         in.loops.loop[pad] = p;
     }
@@ -340,7 +354,7 @@ static void full(void)
 {
     memset(chip, 0xFF, sizeof chip);
     power_on();
-    for (uint32_t n = 1; n <= PLACE_LAST; n++) { in.now.level[0] = (uint8_t)n; open_store(); turn_to(K1, 2); EXPECT("next place", in.store.place == n); tap(OCTAVE_UP); wait(1100); }
+    for (uint32_t n = 1; n <= PLACE_LAST; n++) { in.now.root = (uint8_t)n; open_store(); turn_to(K1, 2); EXPECT("next place", in.store.place == n); tap(OCTAVE_UP); wait(1100); }
     EXPECT("six places", kept() == PLACE_LAST);
     open_store();
     EXPECT("full: none is offered", in.store.state == STORE_OPEN && !in.store.place && !store_offers(&in));
@@ -517,7 +531,7 @@ static void fewest_and_cut(void)
     for (uint32_t n = 0; n < 9; n++) EXPECT("stored again and again", stores_set());
     tempo_set(&in, 98000);
     cut_everywhere("a small set", stores_set, 1);
-    for (uint32_t m = 0; m < MOMENTS; m++) for (uint32_t d = 0; d < SET_WORDS; d += 2u) *set_word(&in.moment[m], d) = (int16_t)(d * 7u % 16000u);
+    for (uint32_t m = 0; m < MOMENTS; m++) for (uint32_t d = 0; d < KEY_LOOPS; d += 2u) if (key_stored(d)) *set_at(&in.moment[m], d) = (int16_t)(d * 7u % 16000u);
     cut_everywhere("ten moments of their own", stores_set, 1);
     wrong_pages(stores_set, 1);
     uint32_t fresh = loops_sum(&in.loops);
@@ -592,7 +606,7 @@ static void spoiled(void)
     two_loops();
     tap(PLAY);
     wait(100);
-    for (uint32_t d = 0; d < SET_WORDS; d += 2u) *set_word(&in.moment[2], d) = (int16_t)(d * 7u % 16000u);
+    for (uint32_t d = 0; d < KEY_LOOPS; d += 2u) if (key_stored(d)) *set_at(&in.moment[2], d) = (int16_t)(d * 7u % 16000u);
     open_store();
     tap(OCTAVE_UP);
     wait(1100);
@@ -639,25 +653,23 @@ static void spoiled(void)
     EXPECT("nonsense leaves no notes behind", !in.loops.notes_used);
 }
 
-static void long_move(uint32_t key, uint32_t bend)
+static void long_move(uint32_t key, uint32_t bend, uint32_t pad)
 {
-    int32_t v;
-    for (uint32_t p = 0; p < 16u * POINTS_A_BAR; p++) {
-        (void)lines_touch(&in.lines, key, (int32_t)(p * bend % 16000u), 16);
-        for (uint32_t n = 0; n < LINE_COUNT; n++) if (in.lines.line[n].bars && in.lines.line[n].touched) (void)lines_point(&in.lines, n, p, &v);
-    }
-    lines_let_go(&in.lines, key);
+    line_t *e = lines_begin(&in.lines, key, pad, 0, value_rests(&in, key), ++in.loops.step);
+    uint32_t span = loop_period(&in.loops.loop[pad]);
+    (void)line_moves(&in.lines, e, span, 0, 0);
+    for (uint32_t t = 0; t < span - POINT_TICKS; t += POINT_TICKS) { e->live = (int16_t)(t * bend % 16000u); (void)line_goes_on(&in.lines, e, t); }
+    e->touched = HAND_OFF;
 }
 
 static void lines_are_sound(void)
 {
     const lines_t *l = &in.lines;
     uint32_t owners[LINE_CHUNKS] = {0}, used = 0;
-    for (uint32_t n = 0; n < LINE_COUNT; n++) {
-        const line_t *e = &l->line[n];
-        if (!e->bars) continue;
-        EXPECT("sixteen bars at most", e->bars <= LINE_BARS && e->age != LINE_COMING);
-        for (uint32_t b = 0; b < LINE_BARS; b++) if (e->chunk[b] != NO_CHUNK) { EXPECT("a real piece", e->chunk[b] < LINE_CHUNKS); owners[e->chunk[b] % LINE_CHUNKS]++; }
+    for (const line_t *e = l->line; e < l->line + LINE_COUNT; e++) {
+        if (e->state == LINE_FREE) continue;
+        EXPECT("inside its loop", e->state != LINE_COMING && (!e->points || (e->from < e->points && e->at < e->points)));
+        for (uint32_t b = 0; b < LINE_PIECES; b++) if (e->chunk[b] != NO_CHUNK) { EXPECT("a real piece", e->chunk[b] < LINE_CHUNKS); owners[e->chunk[b] % LINE_CHUNKS]++; }
     }
     for (uint32_t c = 0; c < LINE_CHUNKS; c++) { EXPECT("each piece has one owner or none", owners[c] == l->taken[c]); used += l->taken[c]; }
     EXPECT("the count of pieces", used == l->used);
@@ -671,7 +683,7 @@ static void hands_on_loops(void)
     power_on();
     two_loops();
     in.loops.loop[1].copied = (uint16_t)(in.loops.loop[1].content / 2u);
-    in.loops.loop[0].swing = 120;
+    own_put(&in, 0, OWN_SWING, VALUE_TOP);
     uint32_t whole = loops_sum(&in.loops);
     stored_what = 0;
     stored_place = 1;
@@ -704,7 +716,7 @@ static void hands_on_loops(void)
     for (uint32_t n = 0; n < 6; n++) { tap(BACK); wait(300); EXPECT("undo finds only loops with notes", loops_have_notes()); }
 }
 
-#define STORED_FORM 0x7714DD2Du
+#define STORED_FORM 0x7371AE72u
 static void hands_while_it_comes(void)
 {
     enum { TURNED, PLAYED, BACK_KNOB, BACK_SEQ, MOMENT, STEP_BACK, ACTS };
@@ -713,8 +725,8 @@ static void hands_while_it_comes(void)
     two_loops();
     tap(PLAY);
     wait(200);
-    uint32_t keys[3] = {line_key(&in, SOUND_BASS, J_REVERB), line_key(&in, SOUND_BASS, J_FILTER), line_key(&in, SOUND_BASS, J_DRIVE)};
-    for (uint32_t n = 0; n < 3; n++) long_move(keys[n], 7u + n);
+    uint32_t keys[3] = {sound_key(SOUND_BASS, J_SHAPE), sound_key(SOUND_BASS, J_FILTER), sound_key(SOUND_BASS, J_DRIVE)};
+    for (uint32_t n = 0; n < 3; n++) long_move(keys[n], 7u + n, 1);
     in.moment[2] = in.now;
     in.moment[2].used = 1;
     in.now.sung[3] = SOUND_LEAD + 1u;
@@ -723,7 +735,8 @@ static void hands_while_it_comes(void)
     (void)phrase_add(&in.phrase, 480, 100, 43, 70);
     in.phrase.sound = SOUND_PAD;
     phrase_t phrase = in.phrase;
-    uint32_t whole = lines_sum(&in.lines);
+    uint32_t whole = lines_kept(&in.lines, shaped[0]);
+    EXPECT("three moves", whole == 3);
     open_store();
     tap(OCTAVE_UP);
     EXPECT("stored", in.store.state == STORE_DONE);
@@ -735,22 +748,22 @@ static void hands_while_it_comes(void)
         EXPECT("moves are coming", in.bring.state == BRING_LINES);
         if (act == PLAYED) play_pressed(&in);
         for (uint32_t n = 0; n < after && in.bring.state == BRING_LINES; n++) turn();
-        if (act == TURNED) own_set(&in, NO_HOLD, K1, 5000);
-        if (act == PLAYED) own_set(&in, NO_HOLD, K1, 5000);
-        if (act == BACK_KNOB) own_set(&in, BACK, K1, 0);
-        if (act == BACK_SEQ) { swap_keep(&in); lines_stop_coming(&in); lines_rest(&in.lines); }
+        if (act == TURNED) own_set(&in, NO_HOLD, K8, 5000);
+        if (act == PLAYED) own_set(&in, NO_HOLD, K8, 5000);
+        if (act == BACK_KNOB) own_set(&in, BACK, K8, 0);
+        if (act == BACK_SEQ) { lines_stop_coming(&in); swap_keep(&in); lines_leave(&in, in.swapped_step, KEY_LIVE); }
         if (act == MOMENT) moment_call(&in, &in.moment[2]);
         if (act == STEP_BACK) undo(&in);
         for (uint32_t n = 0; n < 200; n++) turn();
         EXPECT("the rest has come", in.bring.state == BRING_NONE);
         lines_are_sound();
-        if (act == STEP_BACK) EXPECT("nothing of the set is left", !in.lines.used && !in.phrase.count);
-        if (act == TURNED && after > 12) EXPECT("the other moves are there", lines_find(&in.lines, keys[1]) && lines_find(&in.lines, keys[2]) && !lines_find(&in.lines, keys[0]));
+        if (act == STEP_BACK) EXPECT("nothing of the set is left", !lines_kept(&in.lines, shaped[1]) && !in.phrase.count);
+        if (act == TURNED && after > 12) EXPECT("the other moves are there", lines_find(&in.lines, keys[1]) && lines_find(&in.lines, keys[2]) && lines_find(&in.lines, keys[0]) && !lines_find(&in.lines, keys[0])->points);
     }
     uint32_t form = 2166136261u;
     for (uint32_t n = 0; n < sizeof chip; n++) if (chip[n] != 0xFFu) form = (form ^ chip[n] ^ n) * 16777619u;
-    if (PLACE_LAYOUT != 2 || form != STORED_FORM) printf("layout %u, form 0x%08x\n", (unsigned)PLACE_LAYOUT, form);
-    EXPECT("what is stored has a new layout number when its form changes", PLACE_LAYOUT == 2 && form == STORED_FORM);
+    if (PLACE_LAYOUT != 3 || form != STORED_FORM) printf("layout %u, form 0x%08x\n", (unsigned)PLACE_LAYOUT, form);
+    EXPECT("what is stored has a new layout number when its form changes", PLACE_LAYOUT == 3 && form == STORED_FORM);
     power_on();
     in.now.value[0][J_SET] = (int16_t)place_value(J_SET, 0);
     bring_asks(&in, 1);
@@ -761,11 +774,90 @@ static void hands_while_it_comes(void)
     EXPECT("the set's own phrase", !memcmp(&phrase, &in.phrase, sizeof phrase));
     power_on();
     load(1);
-    EXPECT("moves, drum and phrase as they were", lines_sum(&in.lines) == whole && in.now.sung[3] == SOUND_LEAD + 1u && in.now.sung_note[3] == 61 && !memcmp(&phrase, &in.phrase, sizeof phrase));
+    EXPECT("moves, drum and phrase as they were", lines_kept(&in.lines, shaped[1]) == whole && same_lines(shaped[0], shaped[1], whole) && in.now.sung[3] == SOUND_LEAD + 1u && in.now.sung_note[3] == 61 && !memcmp(&phrase, &in.phrase, sizeof phrase));
+}
+
+static void a_sound_that_is_gone(void)
+{
+    memset(chip, 0xFF, sizeof chip);
+    power_on();
+    in.now.value[SOUND_LEAD][J_SOUND] = (int16_t)place_value(J_SOUND, 4);
+    set_inside(&in.now, SOUND_LEAD);
+    in.now.value[SOUND_LEAD][J_FILTER] = 3000;
+    set_t was = in.now;
+    stored_what = 0;
+    stored_place = 1;
+    EXPECT("stored", stores_set());
+    power_on();
+    load(1);
+    EXPECT("the same sound by its number", same_set(&in.now, &was) && in.notice == SAYS_LOADED);
+    uint32_t number = sound_number(&was, SOUND_LEAD);
+    uint8_t family, place;
+    EXPECT("each number finds its sound", sound_where(number, SOUND_LEAD, &family, &place) && family == SOUND_LEAD && place == 4);
+    EXPECT("a number that is gone gives the first of its kind", !sound_where(0xEEEE, SOUND_STAB, &family, &place) && family == SOUND_STAB && !place);
+    static uint8_t bytes[64];
+    uint32_t n = 0;
+    {
+        bytes[n++] = PART_NOW;
+        bytes[n++] = (uint8_t)SND_KIT_NUMBER[2]; bytes[n++] = 0;
+        for (uint32_t s = 0; s < SOUND_DRUMS; s++) { uint32_t want = s == SOUND_STAB ? 0xEEEEu : SND_SOUND[s * SND_STYLES + 3u].number; bytes[n++] = (uint8_t)want; bytes[n++] = (uint8_t)(want >> 8); }
+        bytes[n++] = 0;
+        bytes[n++] = PART_LOOPS; bytes[n++] = 0; bytes[n++] = 0;
+        bytes[n++] = PART_END;
+    }
+    raw_t raw = {bytes, n};
+    uint8_t tells[4] = {0};
+    EXPECT("a set by hand", places_put(&in.places, &FLASH, &writer, 2, HOLDS_SET, tells, raw_says, &raw) == PUT_DONE);
+    load(2);
+    EXPECT("it opens, says so, and the first stab plays", in.notice == SAYS_SOUND_GONE && job_place(J_KIT, in.now.value[0][J_KIT]) == 2 && job_place(J_SOUND, in.now.value[SOUND_STAB][J_SOUND]) == 0 && job_place(J_SOUND, in.now.value[SOUND_PAD][J_SOUND]) == 3);
+}
+
+static void a_hold_ended_by_hand(void)
+{
+    for (uint32_t way = 0; way < 2; way++) {
+        memset(chip, 0xFF, sizeof chip);
+        power_on();
+        two_loops();
+        press(GLOBE);
+        wait(400);
+        instrument_key(&in, way ? LOW_E : LOW_F, 100);
+        let(GLOBE);
+        press(SEQ);
+        for (uint32_t n = 0; n < 60; n++) { instrument_turn(&in, K3, way ? 900 : -900); wait(20); }
+        wait(9000);
+        let(SEQ);
+        instrument_key(&in, way ? LOW_E : LOW_F, 0);
+        wait(100);
+        EXPECT("a speed that can be stored", in.loops.loop[1].speed >= -2 && in.loops.loop[1].speed <= 2);
+        stored_what = 0;
+        stored_place = 1;
+        EXPECT("stored", stores_set());
+        uint32_t whole = loops_sum(&in.loops);
+        power_on();
+        load(1);
+        EXPECT("and it comes back", loops_sum(&in.loops) == whole && loop_full(&in.loops.loop[1]));
+    }
+    power_on();
+    two_loops();
+    wait(500);
+    uint32_t place = (in.loops.loop[0].origin - in.loops.top) % TICKS_A_BEAT;
+    press(GLOBE);
+    wait(400);
+    instrument_key(&in, LOW_F, 100);
+    let(GLOBE);
+    tap(PLAY);
+    wait(333);
+    tap(PLAY);
+    instrument_key(&in, LOW_F, 0);
+    wait(20);
+    uint32_t now = (in.loops.loop[0].origin - in.loops.top) % TICKS_A_BEAT;
+    EXPECT("a held double speed over a stop leaves the loop on the beat", now == place || now - place < 3u || place - now < 3u);
 }
 
 int main(void)
 {
+    a_sound_that_is_gone();
+    a_hold_ended_by_hand();
     hands_while_it_comes();
     hands_on_loops();
     page();

@@ -29,37 +29,17 @@ static scr_canvas_t stage_part(const scr_canvas_t *to, int32_t from, int32_t unt
     return part;
 }
 
-static void stage_draw_door(const scr_canvas_t *to, const stage_item_t *i)
-{
-    sign_t s;
-    if (i->sign == STAGE_KEYBOARD) {
-        for (int32_t k = 0; k < 5; k++) scr_fill(to, i->x + k * i->w / 5, i->y, i->w / 5 - 2, i->h, i->ink);
-        for (int32_t k = 0; k < 4; k++) if (k != 2) scr_fill(to, i->x + (k * 2 + 2) * i->w / 10 - 6, i->y, 12, i->h * 5 / 9, SCR_GROUND);
-        return;
-    }
-    uint16_t paper = i->lit ? i->ink : stage_dim(i->ink, 6), ink = i->lit ? SCR_GROUND : i->ink;
-    int32_t size = i->w - 10 < i->h - 10 ? i->w - 10 : i->h - 10;
-    scr_rounded(to, i->x, i->y, i->w, i->h, paper, SCR_GROUND);
-    sign_button(i->sign, &s);
-    const sign_place_t at = {i->x + (i->w - size) / 2, i->y + (i->h - size) / 2, size, size};
-    sign_draw(to, &at, &s, ink, i->lit ? ink : SCR_INK, scr_mixed(paper, ink, 10));
-}
-
 static void stage_draw_pad(const scr_canvas_t *to, const stage_item_t *i)
 {
-    int32_t edge = i->y + i->h - i->at;
-    if (i->lit != 1u) {
-        scr_outline(to, i->x, i->y, i->w, i->h, i->ink);
-        if (i->lit) scr_rounded(to, i->x + i->w / 2 - 6, i->y + i->h / 2 - 6, 12, 12, i->ink, SCR_GROUND);
-        return;
-    }
+    int32_t edge = i->y + i->h - i->at, line = i->h < 60 ? 24 : 34;
+    uint32_t face = i->h < 60 ? SCR_FACE_TEXT : SCR_FACE_HERO;
+    if (!i->lit) { scr_fill(to, i->x, i->y + i->h - 3, i->w, 3, i->ink); return; }
     const scr_canvas_t over = stage_part(to, i->y, edge), under = stage_part(to, edge, i->y + i->h);
-    int32_t line = i->h < 30 ? i->h : 26;
     scr_fill(to, i->x, i->y, i->w, i->h, i->paper);
     scr_fill(to, i->x, edge, i->w, i->at, i->ink);
-    if (over.h > 0) stage_text(&over, i, i->x, i->y, i->w, line, SCR_FACE_TEXT, 1, SCR_INK);
-    if (under.h > 0) stage_text(&under, i, i->x, i->y, i->w, line, SCR_FACE_TEXT, 1, i->ink == SCR_RED ? SCR_INK : SCR_GROUND);
-    if (i->count) { scr_outline(to, i->x, i->y, i->w, i->h, SCR_INK); scr_outline(to, i->x + 1, i->y + 1, i->w - 2, i->h - 2, SCR_INK); }
+    for (int32_t bar = 1; bar < i->count; bar++) scr_fill(to, i->x, i->y + i->h - bar * i->h / i->count - 1, i->w, 2, SCR_GROUND);
+    if (over.h > 0) stage_text(&over, i, i->x, i->y, i->w, line, face, 1, SCR_INK);
+    if (under.h > 0) stage_text(&under, i, i->x, i->y, i->w, line, face, 1, i->ink == SCR_RED ? SCR_INK : SCR_GROUND);
 }
 
 static void stage_draw_beats(const scr_canvas_t *to, const stage_item_t *i)
@@ -71,11 +51,11 @@ static void stage_draw_beats(const scr_canvas_t *to, const stage_item_t *i)
     }
 }
 
-static void stage_text_up(const scr_canvas_t *to, const stage_item_t *i, int32_t x, int32_t y, uint16_t ink)
+static void stage_text_up(const scr_canvas_t *to, const char *words, int32_t x, int32_t y, uint16_t ink)
 {
     const scr_face_t *f = &SCR_FACES[SCR_STYLE[SCR_FACE_LABEL].face];
     int32_t pen = 8, foot = x + 9;
-    for (const char *text = i->text; *text; text++) {
+    for (const char *text = words; *text; text++) {
         const scr_glyph_t *glyph = scr_glyph(f, *text);
         if (!glyph) continue;
         for (int32_t down = 0; down < glyph->h; down++) for (int32_t along = 0; along < glyph->w; along++)
@@ -84,19 +64,57 @@ static void stage_text_up(const scr_canvas_t *to, const stage_item_t *i, int32_t
     }
 }
 
+static void stage_words_up(const scr_canvas_t *to, const stage_item_t *i, uint16_t ink)
+{
+    char first[16];
+    uint32_t n = 0;
+    for (; n < 15u && i->text[n] && i->text[n] != ' '; n++) first[n] = i->text[n];
+    first[n] = 0;
+    int two = i->text[n] == ' ', middle = i->x + i->w / 2, foot = i->y + i->h - 2;
+    stage_text_up(to, first, two ? middle - 10 : middle - 4, foot, ink);
+    if (two) stage_text_up(to, i->text + n + 1, middle + 2, foot, ink);
+}
+
 static void stage_draw_key(const scr_canvas_t *to, const stage_item_t *i)
 {
     uint16_t ink = i->lit ? SCR_GROUND : i->ink;
-    int32_t top = i->count, room = i->h - top - 3, size = i->w - 6;
+    int32_t top = i->count, room = i->h - top - 3, size = i->w - (i->style ? 3 : 6);
     sign_t s;
     scr_fill(to, i->x - 1, i->y, i->w + 2, i->h + (top == 1), SCR_GROUND);
     scr_rounded(to, i->x, i->y, i->w, i->h, i->paper, SCR_GROUND);
-    if (i->style) { stage_text_up(to, i, i->x + (i->w - 9) / 2, i->y + i->h - 2, i->lit ? SCR_GROUND : SCR_INK); return; }
-    if (i->text[0]) { int32_t high = i->sign ? 16 : room; stage_text(to, i, i->x, i->y + i->h - 3 - high, i->w, high, i->sign || i->text[2] ? SCR_FACE_LABEL : SCR_FACE_TEXT, 1, i->lit ? SCR_GROUND : SCR_INK); room -= 18; }
+    if (i->style == 1u) { stage_text_up(to, i->text, i->x + (i->w - 9) / 2, i->y + i->h - 2, i->lit ? SCR_GROUND : SCR_INK); return; }
+    if (i->style == 3u) {
+        int32_t wide = i->w > 28 ? 22 : 19;
+        const sign_place_t above = {i->x + (i->w - wide) / 2, i->y + top + 2, wide, 15};
+        sign_of(i->sign, i->v, 300, &s);
+        sign_draw(to, &above, &s, ink, i->lit ? SCR_GROUND : SCR_INK, scr_mixed(i->paper, ink, 8));
+        stage_words_up(to, i, i->lit ? SCR_GROUND : SCR_INK);
+        return;
+    }
+    if (i->text[0]) { int32_t high = i->sign ? 16 : room; stage_text(to, i, i->x, i->y + i->h - 3 - high, i->w, high, i->sign || i->style || i->text[2] ? SCR_FACE_LABEL : SCR_FACE_TEXT, 1, i->lit ? SCR_GROUND : SCR_INK); room -= 18; }
     if (!i->sign) return;
-    const sign_place_t at = {i->x + 3, i->y + top + 3 + (room - 3 > size ? (room - 3 - size) / 2 : 0), size, size < room - 3 ? size : room - 3};
+    const sign_place_t at = {i->x + (i->w - size) / 2, i->y + top + 3 + (room - 3 > size ? (room - 3 - size) / 2 : 0), size, size < room - 3 ? size : room - 3};
     sign_of(i->sign, i->v, 300, &s);
     sign_draw(to, &at, &s, ink, i->lit ? SCR_GROUND : SCR_INK, scr_mixed(i->paper, ink, 8));
+}
+
+static void stage_draw_rate(const scr_canvas_t *to, const stage_item_t *i)
+{
+    int32_t from = i->y + (i->style ? 6 : i->h / 2 + 6), room = i->h / (i->style ? 1 : 2) - 12, each = i->count ? room * 16 / i->count : 0;
+    scr_fill(to, i->x - 1, i->y, i->w + 2, i->h, SCR_GROUND);
+    scr_rounded(to, i->x, i->y, i->w, i->h, i->lit ? i->ink : stage_dim(i->ink, i->style ? 13 : 7), SCR_GROUND);
+    for (int32_t n = 0; n < i->count; n++) scr_fill(to, i->x + 6, from + n * each / 16, i->w - 12, each / 32 > 1 ? each / 32 : 1, i->lit ? SCR_GROUND : i->ink);
+}
+
+static void stage_draw_patch(const scr_canvas_t *to, const stage_item_t *i)
+{
+    sign_t s;
+    const sign_place_t at = {i->x + 3, i->y + 3, i->w - 6, 14};
+    uint16_t paper = i->lit ? i->ink : stage_dim(i->ink, 6), ink = i->lit ? SCR_GROUND : SCR_INK;
+    scr_rounded(to, i->x, i->y, i->w, i->h, paper, SCR_GROUND);
+    sign_character(&s, i->v, i->rest, i->count * 4);
+    sign_draw(to, &at, &s, i->lit ? SCR_GROUND : i->ink, ink, scr_mixed(paper, i->lit ? SCR_GROUND : i->ink, 9));
+    stage_words_up(to, i, ink);
 }
 
 static void stage_draw_back(const scr_canvas_t *to, const stage_item_t *i)
@@ -123,7 +141,6 @@ static void stage_draw_item(const scr_canvas_t *to, const stage_item_t *i, const
         break;
     case ITEM_PAD: stage_draw_pad(to, i); break;
     case ITEM_BEATS: stage_draw_beats(to, i); break;
-    case ITEM_DOOR: stage_draw_door(to, i); break;
     case ITEM_SHAPE:
         sign_volumes(&s, e->volumes[i->sign], 0);
         s.count--;
@@ -142,6 +159,8 @@ static void stage_draw_item(const scr_canvas_t *to, const stage_item_t *i, const
         break;
     case ITEM_DASHES: for (int32_t k = 0; k < i->count; k++) scr_fill(to, k * 240 / i->count + 3, i->y, 240 / i->count - 6, i->h, k == i->sign ? SCR_INK : SCR_SHADE); break;
     case ITEM_FRAME: for (int32_t k = 0; k < i->count; k++) scr_outline(to, i->x + k, i->y + k, i->w - 2 * k, i->h - 2 * k, i->ink); break;
+    case ITEM_RATE: stage_draw_rate(to, i); break;
+    case ITEM_PATCH: stage_draw_patch(to, i); break;
     case ITEM_BACK: stage_draw_back(to, i); break;
     case ITEM_KEYS: stage_draw_key(to, i); break;
     default: break;
@@ -221,6 +240,8 @@ static void stage_build(screen_t *s, const screen_view_t *v)
     case STAGE_HOLD: stage_hold(s, v); break;
     case STAGE_LOOP: stage_loop(s, v); break;
     case STAGE_MOVED: stage_moved(s, v); break;
+    case STAGE_DRUM: stage_drum(s, v); break;
+    case STAGE_TELLS: stage_tells(s, v); break;
     case STAGE_GLIDES: stage_glides(s); break;
     case STAGE_SHAPES: case STAGE_SHAPED: case STAGE_LIVE: stage_shapes(s, v, scene); break;
     case STAGE_STORE: stage_store(s, v); break;

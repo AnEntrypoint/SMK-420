@@ -113,7 +113,7 @@ int main(int count, char **words)
     let_go(PARA); pass(1600);
     hold(GLOBE, 400);
     key(LOW_DS, 30); key(LOW_CS, 30);
-    reads("the gate", shown.mode[0], "1/2 BEAT");
+    reads("no gate mode here", shown.mode[0], "OFF");
     reads("lengths", shown.mode[1], "ANY BEAT");
     picture("GLOBE-held");
     let_go(GLOBE); pass(1600);
@@ -124,7 +124,7 @@ int main(int count, char **words)
     reads("what is on", shown.line[5], "CHORD D MINOR");
     picture("chord-and-scale-on");
     hold(FADER_BANK, 400); key(LOW_C, 30);
-    reads("the drum", shown.line[2], "KICK");
+    reads("the drum", shown.line[2], "DRUM 1");
     turn(K3, 3000);
     reads("the kick's third knob", shown.dial[K3].name, "RUMBLE");
     picture("a-kick-picked,-RUMBLE-turned");

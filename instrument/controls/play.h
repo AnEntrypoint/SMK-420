@@ -4,12 +4,13 @@
 #include <stdint.h>
 #include "memory.h"
 
-enum { PLAY_BEAT = 960, PLAY_STEP = 240, PLAY_BAR = 3840, ARP_NOTES = 16, ARP_RATES = 11, REPEAT_RATES = 7, SCALES = 8, CHORDS = 12, CHORD_NOTES = 5, DRUM_KEYS = 12 };
+enum { PLAY_BEAT = 960, PLAY_STEP = 240, PLAY_BAR = 3840, ARP_NOTES = 16, ARP_RATES = 11, REPEAT_RATES = 9, RATE_KEYS = 8, SCALES = 8, CHORDS = 12, CHORD_NOTES = 5, DRUM_KEYS = 12 };
 enum { ARP_UP, ARP_DOWN, ARP_BOTH, ARP_RANDOM, ARP_PLAYED };
 typedef void (*strike_t)(void *self, uint32_t tick, uint32_t note, uint32_t velocity);
 
 static const uint16_t ARP_TICKS[ARP_RATES] = {240, 3840, 1920, 960, 640, 480, 320, 240, 160, 120, 80};
-static const uint16_t REPEAT_TICKS[REPEAT_RATES] = {240, 960, 480, 320, 240, 160, 120};
+static const uint16_t REPEAT_TICKS[REPEAT_RATES] = {240, 960, 640, 480, 320, 240, 160, 120, 80};
+static const uint8_t RATE_OF_KEY[RATE_KEYS] = {1, 2, 3, 4, 5, 6, 7, 8};
 static const uint16_t SCALE_NOTES[SCALES] = {0x5AD, 0x5AB, 0x6AD, 0x9AD, 0x4A9, 0xAB5, 0x4E9, 0x555};
 static const int8_t CHORD_SHAPE[CHORDS][CHORD_NOTES] = {
     {0, 3, 7, -1, -1}, {0, 4, 7, -1, -1}, {0, 3, 7, 10, -1}, {0, 4, 7, 11, -1}, {0, 3, 7, 10, 14}, {0, 2, 7, -1, -1},

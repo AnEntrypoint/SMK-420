@@ -4,8 +4,6 @@ loops.h|loops_test.c|c.note = l->chain[p->chain].head; c.lap++;|c.note = l->chai
 loops.h|loops_test.c|static void loops_stop(loops_t *l, uint32_t now) { l->stopped = 1; loop_quiet(l, NO_PAD, now); }|static void loops_stop(loops_t *l, uint32_t now) { l->stopped = 1; (void)now; }
 loops.h|loops_test.c|.thrown = !b.thrown}|.thrown = b.thrown}
 loops.h|loops_test.c|        l->notes_used--;\n        i = next;|        i = next;
-lines.h|map_test.c|if (++e->still >= TOUCH_POINTS)|if (++e->still >= 4 * TOUCH_POINTS)
-lines.h|map_test.c|fine << 6|fine << 5
 reading.h|test.c|TURN_SKIP_US ? 2 * e->heading : 0|TURN_SKIP_US ? 0 : 0
 controls.h|test.c|= c->held;\n    c->side|= 0;\n    c->side
 beat.h|beat_test.c|bpm * 34u << 32|bpm * 34u + 1u << 32
@@ -16,11 +14,9 @@ route.h|beat_test.c|went_t w = r->went[key]; r->went|went_t w = route_key(r, key
 play.h|beat_test.c|d == 6u && playing >> 10|d == 6u && playing >> 11
 play.h|beat_test.c|if (a->sounding && (int32_t)(a->off_at - to) < 0)|if (0)
 instrument.h|instrument_test.c|    loop_starts_ko(i, pad);\n    return pad;|    return pad;
-instrument.h|instrument_test.c|p->origin = i->slowed_origin[pad];|p->origin = now;
 instrument.h|instrument_test.c|if (button == SEQ && !on) {|if (0) {
 instrument.h|instrument_test.c|arp_release(&i->arp[k->sound], k->note[n]);|(void)0;
 lights.h|instrument_test.c|PAD_MOST = 48,|PAD_MOST = 24,
-lines.h|map_test.c|e->reach < GESTURE|e->reach < 0
 instrument.h|instrument_test.c|    if (!same_place) value_changed(i, sound, job);|    (void)same_place;
 loops.h|loops_test.c|    loops_nearer(l, from);\n|
 loops.h|loops_test.c|    loops_overdub_end(l, now);\n    loops_throw(l, now);|    loops_throw(l, now);
@@ -46,8 +42,6 @@ places.h|store_test.c|.serial = p->newest + 1u|.serial = p->newest
 places.h|store_test.c|if (!(taken >> at & 1u)) sector|if (taken < 512u) sector
 places.h|store_test.c|    if (w->at == SECTOR_BYTES) writer_seals(w);\n|    if (w->at == PAGE_BYTES) { w->head.head_check = check_of(0, &w->head, sizeof w->head - 4u); memcpy(w->first, &w->head, sizeof w->head); (void)written(w->flash, sector_at(w->sector[w->head.part]), w->first, PAGE_BYTES); }\n    if (w->at == SECTOR_BYTES) writer_seals(w);\n
 store.h|store_test.c|if (i->moment[m].used) { writer_byte|{ writer_byte
-store.h|store_test.c|untouched = !memcmp(s, plain, sizeof *s)|untouched = 0
-store.h|store_test.c|    if (said & SET_UNTOUCHED) return;\n|
 store.h|store_test.c| memset(i->aside, 0, sizeof i->aside);|
 store.h|store_test.c|b->pads >> pad & 1u|0
 store.h|store_test.c|i->store.state == STORE_OPEN && !something_sounds(i) &&|i->store.state == STORE_OPEN &&
@@ -56,14 +50,12 @@ store.h|store_test.c|    if (built < 0) { bring_drops(i);|    if (built < 0) {
 store.h|store_test.c|i->ms - s->touched_ms >= STORE_LEFT_MS|0
 ways.h|ways_test.c|room <= kept + (|room < 1u + 0u * (
 loops.h|instrument_test.c|picked < LOOP_COUNT && l->loop[picked].state == LOOP_EMPTY ? picked :|0 ? picked :
-instrument.h|instrument_test.c|if (sound == SOUND_BASS && notes[0] >= BASS_LOWER)|if (0)
 instrument.h|instrument_test.c|/ CLICK_EDGES;|/ 64;
 instrument.h|instrument_test.c|if (loop_sounds(&l->loop[p])) l->loop[p].state = LOOP_MUTED;|(void)p;
 instrument.h|instrument_test.c|if (job == J_REPEAT_LATCH && job_place(job, i->now.value[0][job])) i->now.repeats = 1;|(void)0;
 values.h|instrument_test.c|ducks <= start ? VALUE_MIDDLE|0 ? VALUE_MIDDLE
 ways.h|ways_test.c|w->owes++;|(void)0;
 ways.h|ways_test.c|w->played; way_forgets(w);|w->played;
-ways.h|ways_test.c|w->silence |= w->played; way|w->silence |= w->played; w->played = 0; way
 heard.h|heard_test.c|h->gone[from] = 1;|(void)0;
 heard.h|heard_test.c|if (f != from) others|if (0) others
 loops.h|loops_test.c| && !played_by_hand(l, pad, n, from, at - begin)|
@@ -77,18 +69,13 @@ store.h|store_test.c| && !i->pads && !i->choices && !i->controls.held|
 heard.h|heard_test.c|return any != 0;|return 0;
 instrument.h|instrument_test.c|    if (!away) return;\n    swap_keep(i);|    swap_keep(i);
 instrument.h|instrument_test.c|if (big_away(i)) swap_keep(i);|swap_keep(i);
-instrument.h|instrument_test.c|w.kind == WHAT_VALUE && value_away(i, w.sound, w.job)|w.kind == WHAT_VALUE
 instrument.h|instrument_test.c|if (what == SWAPPED_MOMENT) { loops_become(i, i->now.playing);|if (what == SWAPPED_MOMENT) {
-instrument.h|instrument_test.c|        lines_return(&i->lines);|        lines_rest(&i->lines);
 instrument.h|instrument_test.c|value_put(i, 0, J_FEEDBACK, FALLS_TO);|(void)0;
 instrument.h|instrument_test.c| while (to > 0 && to < places - 1 && pitch_steps(&i->now, (uint32_t)to) != to - 12);| while (0);
-lines.h|instrument_test.c|if (e->age == LINE_KEPT) e->age = LINE_ASLEEP; else line_drop(l, e);|line_drop(l, e);
-lines.h|instrument_test.c|if (e && !e->touched && e->age == LINE_KEPT) { e->age = LINE_ASLEEP; e = 0; }|
 lights.h|link_test.c| && lit[SEQ] != BRIGHT) lit[SEQ] = FAINT;|) lit[SEQ] = FAINT;
 ../screen/far.h|link_test.c|    if (picked >= LOOP_COUNT) picked = LOOP_COUNT - 1u;|
 ../screen/far.h|link_test.c|        to->loud = s->levels.step[i];|        if (turns) to->loud = s->levels.step[i];
 linked.h|link_test.c|MC_LEVELS + i->far.picked / 4u * 4u|MC_LEVELS
-store.h|store_test.c|comes = e->bars && e->age == LINE_COMING;|comes = 1;
 instrument.h|store_test.c|if (what == SWAPPED_ALL) { moments_swap(i); phrases_swap(i); }|if (what == SWAPPED_ALL) moments_swap(i);
 loops.h|instrument_test.c| + l->moved);|);
 instrument.h|instrument_test.c|if (i->sung[d].waits && (int32_t)(i->sung[d].tick - to) < 0) sung_ends(i, d);|(void)to;
@@ -107,13 +94,54 @@ store.h|store_test.c|writer_byte(w, s->sung[d]); writer_byte(w, s->sung_note[d])
 linked.h|link_test.c|            beat_top_at(&i->beat, i->out.start_at);|
 linked.h|link_test.c|        i->far.beats = 0;|
 beat.h|link_test.c|> bpm * 21u / 4000u) b->lates = b->late_at = 0;|> bpm * 2100u) b->lates = b->late_at = 0;
-link.h|link_test.c|{ *owed \|= bit; l->owes = 1;|{ l->owes = 1;
-link.h|link_test.c|(l->packet[at % LINK_QUEUE] & 0x007F0F00u) \| 0x8008u|l->packet[at % LINK_QUEUE]
-link.h|link_test.c|l->owed[channel][n] \|= l->down[channel][n];|(void)0;
 linked.h|link_test.c|if (!down && link_down(l, MC, MC_REC))|if (0)
 loops.h|instrument_test.c|now - p->origin - l->note[i].at : 1u|now - p->origin - l->note[i].at : 0u
 instrument.h|instrument_test.c|i->loops.back[n].loop = loop_unheld(i->loops.back[n].loop);|(void)0;
 instrument.h|store_test.c|        if (!loop_full(p)) continue;\n        p->state|        p->state
 store.h|store_test.c|kept = loop_unheld(l->loop[pad])|kept = l->loop[pad]
-store.h|store_test.c|if (i->half_double) speed_all(i, 0);|
 store.h|store_test.c|p->copied < SHORTEST|p->copied < p->content
+link.h|link_test.c|{ *owed \p= bit; l->owes = 1;|{ l->owes = 1;
+link.h|link_test.c|(l->packet[at % LINK_QUEUE] & 0x007F0F00u) \p 0x8008u|l->packet[at % LINK_QUEUE]
+link.h|link_test.c|l->owed[channel][n] \p= l->down[channel][n];|(void)0;
+store.h|store_test.c|touched = memcmp(s, plain, sizeof *s) != 0|touched = 1
+store.h|store_test.c|    if (!reader_byte(r)) return lost;\n|    (void)reader_byte(r);\n
+instrument.h|instrument_test.c|(uint8_t)(notes[0] - BASS_LOWER)|notes[0]
+instrument.h|instrument_test.c|if (value_away(i, w->sound, w->job)) { swap_keep(i);|if (1) { swap_keep(i);
+lines.h|map_test.c|e->span = span > LONGEST ? LONGEST :|e->span = span > LONGEST / 2 ? LONGEST / 2 :
+lines.h|map_test.c|if (e->written < e->points) e->written++;|if (1) e->written++;
+lines.h|moves_test.c|else e->from = (uint16_t)((e->at + 1u) % e->points);|else (void)0;
+lines.h|moves_test.c|    if (steps > GAP) {|    if (0) {
+lines.h|moves_test.c|n == steps ? now : was)) {|now)) {
+lines.h|map_test.c|    line_flat(l, e);\n    return 0;\n}\n\nstatic int line_goes_on|    return 0;\n}\n\nstatic int line_goes_on
+lines.h|moves_test.c|before = old->before; line_sleeps(old, step);|before = old->before; line_drop(l, old);
+lines.h|moves_test.c|if (old) { before = old->before;|if (old) {
+lines.h|moves_test.c|        else e->state = LINE_ON;|        else line_drop(l, e);
+moves.h|moves_test.c|if (e->slide) { value =|if (0) { value =
+moves.h|moves_test.c|    return best == NO_PAD ? take : best;|    return best == NO_PAD ? take : 0u;
+moves.h|moves_test.c|(int16_t)(p->born - l->loop[best].born) >= 0)) best = pad;|0)) best = pad;
+moves.h|moves_test.c|if (!top || top->key != key || top->step != i->loops.step) change_keep|if (!again) change_keep
+moves.h|moves_test.c|if (e->state == LINE_ON && i->loops.loop[e->pad].state == LOOP_EMPTY) line_leaves(i, e, step);|(void)e;
+moves.h|moves_test.c|loops.loop[e->pad])) value_to(i, e->key, e->before);|loops.loop[e->pad])) (void)0;
+moves.h|moves_test.c|    snd_rig_shape_hand(i->rig,|    if (0) snd_rig_shape_hand(i->rig,
+moves.h|moves_test.c|i->loops.loop[pad].own[OWN_SHAPES + k] = i->shape[k];|(void)pad;
+moves.h|moves_test.c|    l->paced = (uint16_t)paced;|    l->paced = 0;
+moves.h|moves_test.c|control >= F3; }|control > F4; }
+moves.h|store_test.c|    to.held = 0;|    (void)to;
+loops.h|store_test.c|if (p->held) { uint32_t own|if (0) { uint32_t own
+loops.h|moves_test.c|if (!part) l->head[pad] = 0;|(void)part;
+controls.h|moves_test.c|c->used \p= c->pair;|(void)0;
+instrument.h|moves_test.c|    if (!any) return;|    (void)any;
+instrument.h|moves_test.c|if (loops_finish(l, now, 0)) loops_settle|if (0) loops_settle
+instrument.h|moves_test.c|{ change_keep(i, key, NO_PAD, value_at(i, key)); value_to(i, key, 0); }|value_to(i, key, 0);
+instrument.h|moves_test.c|i->ms - i->drum_held_ms >= HOLD_MS|1
+instrument.h|moves_test.c|case LOW_DS: if (on) i->route.drums_low ^= 1u; return;|case LOW_DS: return;
+store.h|store_test.c|static uint32_t take_choice(reader_t *r, choice_t37 *c)\n{\n    uint32_t lost = !kit_where|static uint32_t take_choice(reader_t *r, choice_t37 *c)\n{\n    uint32_t lost = 0 & !kit_where
+store.h|store_test.c|lost \p= !sound_where(take_two(r), n,|(void)sound_where(take_two(r), n,
+values.h|store_test.c|int there = SND_SOUND[found % SND_SOUNDS].number == number;|int there = 1;
+store.h|store_test.c|value = e->before;|value = e->live;
+store.h|store_test.c|if (away > PIECE_AWAY \p\p away < -PIECE_AWAY) return 0;|(void)away;
+store.h|store_test.c|come.at = (uint16_t)take_two(r); come.written|(void)take_two(r); come.written
+instrument.h|instrument_test.c|key == RESET_KEY && hold == GLOBE)|key == RESET_KEY)
+instrument.h|instrument_test.c|if (velocity && hold == NOTE_REPEAT &&|if (0 &&
+play.h|instrument_test.c|{1, 2, 3, 4, 5, 6, 7, 8};|{1, 3, 2, 4, 5, 6, 7, 8};
+linked.h|link_test.c|(key == LOW_B \p\p (key == LOW_G|(0 \p\p (key == LOW_G

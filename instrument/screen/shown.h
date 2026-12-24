@@ -61,7 +61,7 @@ static void scr_say_focus(const screen_view_t *v, scr_words_t *name, scr_words_t
         scr_say(value->text, sizeof value->text, v->notice_value);
     } else if (v->touched != SCR_NOBODY && v->touched >= SCR_LOW_KEY) {
         scr_say(name->text, sizeof name->text, SCR_PAGE[v->page].title);
-        scr_say(value->text, sizeof value->text, v->chosen ? v->chosen : SCR_PAGE[v->page].low[v->touched - SCR_LOW_KEY]);
+        scr_say(value->text, sizeof value->text, v->chosen ? v->chosen : v->page == PAGE_LOOPS && v->drum ? v->drum[v->touched - SCR_LOW_KEY].name : SCR_PAGE[v->page].low[v->touched - SCR_LOW_KEY]);
     } else if (v->touched != SCR_NOBODY) scr_say_touched(v, name, value);
     else if (v->held) {
         scr_say(name->text, sizeof name->text, SCR_PAGE[v->page].title);
@@ -104,6 +104,6 @@ static void screen_shown(const screen_view_t *v, screen_shown_t *shown)
         d->tenths = (int16_t)scr_tenths(scr_shows(v, job), scr_places(job), v->value[i]);
     }
     int offers = v->held && !v->store && SCR_PAGE[v->page].low[0][0] && !(v->page == PAGE_PARA && v->touched < SCR_LOW_KEY);
-    for (uint32_t i = 0; i < 12u; i++) { shown->choice[i][0] = 0; if (offers) scr_say(shown->choice[i], 12, SCR_PAGE[v->page].low[i]); }
+    for (uint32_t i = 0; i < 12u; i++) { shown->choice[i][0] = 0; if (offers) scr_say(shown->choice[i], 12, v->page == PAGE_LOOPS && v->drum ? v->drum[i].name : SCR_PAGE[v->page].low[i]); }
     for (uint32_t i = 0; i < SCR_MODES; i++) { shown->mode[i][0] = 0; if (offers && v->page == PAGE_GLOBE) scr_say(shown->mode[i], 12, v->modes[i]); }
 }

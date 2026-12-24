@@ -2,66 +2,51 @@
  * Copyright (C) 2026 lanmower */
 #pragma once
 #include <stdint.h>
-#include "memory.h"
+#include "loops.h"
 
-enum { POINTS_A_BEAT = 16, POINTS_A_BAR = 64, LINE_BARS = 16, LINE_COUNT = 64, LINE_CHUNKS = 112, NO_CHUNK = 255, TOUCH_POINTS = POINTS_A_BEAT / 2, NEAR_START = 16384 / 20, GESTURE = 16384 * 8 / 100 };
+enum { POINT_TICKS = 15, CHUNK_POINTS = 64, LINE_PIECES = 64, LINE_POINTS = CHUNK_POINTS * LINE_PIECES, LINE_COUNT = 96, LINE_CHUNKS = 480, NO_CHUNK = 0xFFFF, HAND_MS = 120, TOUCH_MS = 500, JUMP = 1024 };
+enum { LINE_FREE, LINE_ON, LINE_ASLEEP, LINE_COMING };
+enum { HAND_OFF, HAND_RESTS, HAND_WRITES };
 
-typedef struct { uint64_t recorded; uint8_t value[POINTS_A_BAR]; } chunk_t;
-enum { LINE_NEW, LINE_KEPT, LINE_ASLEEP, LINE_COMING };
-typedef struct { uint8_t key, touched, bars, age, chunk[LINE_BARS]; uint16_t moved, still; int32_t live, last, first, reach; } line_t;
-typedef struct { line_t line[LINE_COUNT]; chunk_t chunk[LINE_CHUNKS]; uint8_t taken[LINE_CHUNKS]; uint8_t used; } lines_t;
+typedef struct { uint64_t recorded; int16_t value[CHUNK_POINTS]; } chunk_t;
+typedef struct {
+    uint32_t touched_ms, span;
+    uint16_t key, born, gone, points, from, at, written;
+    int16_t live, last, before, out;
+    uint16_t passed;
+    uint8_t state, touched, taking, pad, slide;
+    uint16_t chunk[LINE_PIECES];
+} line_t;
+typedef struct { line_t line[LINE_COUNT]; chunk_t chunk[LINE_CHUNKS]; uint8_t taken[LINE_CHUNKS]; uint16_t used; } lines_t;
 
 static void lines_start(lines_t *l) { memset(l, 0, sizeof *l); }
 
-static int line_on(const line_t *e) { return e->bars && e->age < LINE_ASLEEP; }
-
 static line_t *lines_find(lines_t *l, uint32_t key)
 {
-    for (uint32_t i = 0; i < LINE_COUNT; i++) if (line_on(&l->line[i]) && l->line[i].key == key) return &l->line[i];
+    for (line_t *e = l->line; e < l->line + LINE_COUNT; e++) if (e->state == LINE_ON && e->key == key) return e;
     return 0;
 }
 
-static void lines_empty(lines_t *l, line_t *e)
+static void line_empties(lines_t *l, line_t *e)
 {
-    for (uint32_t b = 0; b < LINE_BARS; b++) if (e->bars && e->chunk[b] != NO_CHUNK) { l->taken[e->chunk[b]] = 0; l->used--; }
-    memset(e->chunk, NO_CHUNK, sizeof e->chunk);
+    for (uint32_t b = 0; b < LINE_PIECES; b++) if (e->chunk[b] != NO_CHUNK) { l->taken[e->chunk[b]] = 0; l->used--; }
+    memset(e->chunk, 0xFF, sizeof e->chunk);
 }
 
-static void line_drop(lines_t *l, line_t *e) { lines_empty(l, e); e->bars = 0; }
-static void line_rests(lines_t *l, line_t *e) { if (e->age == LINE_KEPT) e->age = LINE_ASLEEP; else line_drop(l, e); }
-
-static void lines_free(lines_t *l, uint32_t key)
-{
-    for (line_t *e = l->line; e < l->line + LINE_COUNT; e++) if (e->bars && e->key == key && e->age != LINE_ASLEEP) line_rests(l, e);
-}
-
-static void lines_rest(lines_t *l) { for (uint32_t i = 0; i < LINE_COUNT; i++) if (l->line[i].bars && l->line[i].age != LINE_ASLEEP) line_rests(l, &l->line[i]); }
-
-static void lines_keep(lines_t *l)
-{
-    for (line_t *e = l->line; e < l->line + LINE_COUNT; e++) {
-        if (e->bars && e->age == LINE_ASLEEP) line_drop(l, e);
-        else if (line_on(e) && !e->touched) e->age = LINE_KEPT;
-    }
-}
-
-static void lines_return(lines_t *l)
-{
-    for (line_t *e = l->line; e < l->line + LINE_COUNT; e++) {
-        if (e->bars && e->age == LINE_NEW) line_drop(l, e);
-        else if (e->bars && e->age == LINE_ASLEEP) e->age = LINE_KEPT;
-    }
-}
+static void line_drop(lines_t *l, line_t *e) { if (e->state == LINE_FREE) return; line_empties(l, e); e->state = LINE_FREE; }
+static void line_sleeps(line_t *e, uint32_t step) { e->state = LINE_ASLEEP; e->gone = (uint16_t)step; e->touched = e->taking = 0; }
 
 static int lines_give_up_one(lines_t *l)
 {
-    for (line_t *e = l->line; e < l->line + LINE_COUNT; e++) if (e->bars && e->age == LINE_ASLEEP) { line_drop(l, e); return 1; }
-    return 0;
+    line_t *oldest = 0;
+    for (line_t *e = l->line; e < l->line + LINE_COUNT; e++) if (e->state == LINE_ASLEEP && (!oldest || (int16_t)(e->gone - oldest->gone) < 0)) oldest = e;
+    if (oldest) line_drop(l, oldest);
+    return oldest != 0;
 }
 
 static line_t *lines_slot(lines_t *l)
 {
-    do for (line_t *e = l->line; e < l->line + LINE_COUNT; e++) if (!e->bars) return e; while (lines_give_up_one(l));
+    do for (line_t *e = l->line; e < l->line + LINE_COUNT; e++) if (e->state == LINE_FREE) return e; while (lines_give_up_one(l));
     return 0;
 }
 
@@ -71,73 +56,126 @@ static uint32_t lines_chunk(lines_t *l)
     return NO_CHUNK;
 }
 
-static int lines_touch(lines_t *l, uint32_t key, int32_t value, uint32_t bars)
+static int line_recorded(const lines_t *l, const line_t *e, uint32_t point)
 {
-    line_t *e = lines_find(l, key);
-    if (e && !e->touched && e->age == LINE_KEPT) { e->age = LINE_ASLEEP; e = 0; }
-    if (!e) {
-        e = lines_slot(l);
-        if (!e) return 0;
-        *e = (line_t){.key = (uint8_t)key};
-    }
-    if (!e->touched) {
-        lines_empty(l, e);
-        e->bars = (uint8_t)(bars ? bars : 1u);
-        e->moved = 0;
-        e->first = value;
-        e->reach = 0;
-    }
-    int32_t away = value < e->first ? e->first - value : value - e->first;
-    if (away > e->reach) e->reach = away;
-    e->touched = 1;
-    e->still = 0;
-    e->live = e->last = value;
-    return 1;
+    uint32_t c = e->chunk[point / CHUNK_POINTS];
+    return c != NO_CHUNK && l->chunk[c].recorded >> point % CHUNK_POINTS & 1u;
 }
+static int32_t line_kept(const lines_t *l, const line_t *e, uint32_t point) { return l->chunk[e->chunk[point / CHUNK_POINTS]].value[point % CHUNK_POINTS]; }
 
-static void line_ends(lines_t *l, line_t *e)
+static int line_writes(lines_t *l, line_t *e, uint32_t point, int32_t value)
 {
-    int32_t away = e->last - e->first;
-    e->touched = 0;
-    if (e->moved - e->still < POINTS_A_BAR && (away > NEAR_START || away < -NEAR_START || e->reach < GESTURE)) lines_free(l, e->key);
-}
-
-static void lines_let_go(lines_t *l, uint32_t key)
-{
-    line_t *e = lines_find(l, key);
-    if (e && e->touched) line_ends(l, e);
-}
-
-static void lines_record(lines_t *l, line_t *e, uint32_t point)
-{
-    if (e->moved >= e->bars * POINTS_A_BAR && e->bars < LINE_BARS) e->bars = (uint8_t)(e->bars < 2u ? 2u : e->bars * 2u);
-    uint32_t at = point % (e->bars * POINTS_A_BAR), bar = at / POINTS_A_BAR;
-    if (e->chunk[bar] == NO_CHUNK) {
+    uint16_t *piece = &e->chunk[point / CHUNK_POINTS];
+    if (*piece == NO_CHUNK) {
         uint32_t c = lines_chunk(l);
-        if (c == NO_CHUNK) return;
-        e->chunk[bar] = (uint8_t)c;
+        if (c == NO_CHUNK) return 0;
+        *piece = (uint16_t)c;
     }
-    chunk_t *c = &l->chunk[e->chunk[bar]];
-    c->value[at % POINTS_A_BAR] = (uint8_t)(e->live >> 6);
-    c->recorded |= 1ull << (at % POINTS_A_BAR);
-    if (e->moved < 0xFFFFu) e->moved++;
-}
-
-static int lines_point(lines_t *l, uint32_t index, uint32_t point, int32_t *value)
-{
-    line_t *e = &l->line[index];
-    if (!line_on(e)) return 0;
-    if (e->touched) {
-        lines_record(l, e, point);
-        *value = e->live;
-        if (++e->still >= TOUCH_POINTS) line_ends(l, e);
-        return 1;
-    }
-    uint32_t at = point % (e->bars * POINTS_A_BAR), bar = at / POINTS_A_BAR, place = at % POINTS_A_BAR;
-    if (e->chunk[bar] != NO_CHUNK && l->chunk[e->chunk[bar]].recorded >> place & 1u) {
-        uint32_t fine = l->chunk[e->chunk[bar]].value[place];
-        e->last = (int32_t)(fine << 6 | fine >> 2);
-    }
-    *value = e->last;
+    l->chunk[*piece].value[point % CHUNK_POINTS] = (int16_t)value;
+    l->chunk[*piece].recorded |= 1ull << point % CHUNK_POINTS;
     return 1;
 }
+
+static void line_flat(lines_t *l, line_t *e) { line_empties(l, e); e->points = 0; e->taking = 0; }
+
+static line_t *lines_begin(lines_t *l, uint32_t key, uint32_t pad, int32_t value, int32_t before, uint32_t step)
+{
+    line_t *old = lines_find(l, key), *e;
+    if (old) { before = old->before; line_sleeps(old, step); }
+    e = lines_slot(l);
+    if (!e) return 0;
+    *e = (line_t){.key = (uint16_t)key, .born = (uint16_t)step, .pad = (uint8_t)pad, .live = (int16_t)value, .last = (int16_t)value, .before = (int16_t)before, .state = LINE_ON, .touched = HAND_WRITES};
+    memset(e->chunk, 0xFF, sizeof e->chunk);
+    return e;
+}
+
+static uint32_t line_point(const line_t *e, uint32_t ticks) { return ticks % e->span * e->points / e->span; }
+
+static int line_moves(lines_t *l, line_t *e, uint32_t span, uint32_t ticks, int32_t value)
+{
+    e->span = span > LONGEST ? LONGEST : span < POINT_TICKS ? POINT_TICKS : span;
+    e->points = (uint16_t)(e->span / POINT_TICKS);
+    e->from = e->at = (uint16_t)line_point(e, ticks);
+    e->written = 1;
+    if (line_writes(l, e, e->at, value)) return 1;
+    line_flat(l, e);
+    return 0;
+}
+
+static int line_goes_on(lines_t *l, line_t *e, uint32_t ticks)
+{
+    enum { GAP = TOUCH_MS * 24 / 5 / POINT_TICKS };
+    if (!e->points) { e->last = e->live; return 1; }
+    uint32_t at = line_point(e, ticks);
+    int32_t was = e->last, now = e->live;
+    uint32_t steps = (at + e->points - e->at) % e->points;
+    if (steps > GAP) { e->at = (uint16_t)at; steps = 0; }
+    for (uint32_t n = 1; n <= steps; n++) {
+        e->at = (uint16_t)((e->at + 1u) % e->points);
+        if (!line_writes(l, e, e->at, n == steps ? now : was)) { line_flat(l, e); e->last = e->live; return 0; }
+        if (e->written < e->points) e->written++;
+        else e->from = (uint16_t)((e->at + 1u) % e->points);
+    }
+    if (!steps && !line_writes(l, e, e->at, now)) { line_flat(l, e); e->last = e->live; return 0; }
+    e->last = e->live;
+    return 1;
+}
+
+static int line_before(const lines_t *l, const line_t *e, uint32_t point)
+{
+    uint32_t piece = point / CHUNK_POINTS, place = point % CHUNK_POINTS, pieces = (e->points + CHUNK_POINTS - 1u) / CHUNK_POINTS;
+    uint64_t mask = place == CHUNK_POINTS - 1u ? ~0ull : (1ull << (place + 1u)) - 1u;
+    for (uint32_t n = 0; n <= pieces; n++, mask = ~0ull) {
+        uint32_t c = e->chunk[piece];
+        uint64_t there = c == NO_CHUNK ? 0u : l->chunk[c].recorded & mask;
+        if (there) return (int)(piece * CHUNK_POINTS + 63u - (uint32_t)__builtin_clzll(there));
+        piece = piece ? piece - 1u : pieces - 1u;
+    }
+    return -1;
+}
+
+static int line_holds(const lines_t *l, const line_t *e, uint32_t point, int32_t here, int32_t by)
+{
+    uint32_t last = point ? point - 1u : e->points - 1u;
+    int32_t came = point == e->from || !line_recorded(l, e, last) ? 0 : here - line_kept(l, e, last);
+    return (came < 0 ? -came : came) < (by < 0 ? -by : by) / 4;
+}
+
+static int32_t line_value(const lines_t *l, const line_t *e, uint32_t ticks, int in_steps)
+{
+    if (e->touched == HAND_WRITES) return e->live;
+    if (!e->points) return e->live;
+    uint32_t fine = ticks % e->span * e->points, point = fine / e->span, next = (point + 1u) % e->points;
+    int found = line_before(l, e, point);
+    if (found < 0) return e->last;
+    int32_t here = line_kept(l, e, (uint32_t)found);
+    if (in_steps || (uint32_t)found != point || next == e->from || !line_recorded(l, e, next)) return here;
+    int32_t by = line_kept(l, e, next) - here;
+    if ((by > JUMP || by < -JUMP) && line_holds(l, e, point, here, by)) return fine % e->span >= e->span / 5u * 4u ? here + by / 2 : here;
+    return here + by * (int32_t)((fine % e->span) >> 6) / (int32_t)((e->span >> 6) + 1u);
+}
+
+static void line_fits(lines_t *l, line_t *e, uint32_t length, uint32_t since, int stretches)
+{
+    e->taking = 0;
+    if (!e->points) return;
+    e->span = length;
+    e->points = (uint16_t)((stretches ? since : length) / POINT_TICKS);
+    if (!e->points) e->points = 1;
+    if (e->points > LINE_POINTS) e->points = LINE_POINTS;
+    for (uint32_t b = (e->points + CHUNK_POINTS - 1u) / CHUNK_POINTS; b < LINE_PIECES; b++) if (e->chunk[b] != NO_CHUNK) { l->taken[e->chunk[b]] = 0; l->used--; e->chunk[b] = NO_CHUNK; }
+    e->from = (uint16_t)(e->from % e->points);
+    e->at = (uint16_t)(e->at % e->points);
+    if (line_before(l, e, e->points - 1u) < 0) line_flat(l, e);
+}
+
+static void lines_step_back(lines_t *l, uint32_t step, uint32_t pads)
+{
+    for (line_t *e = l->line; e < l->line + LINE_COUNT; e++) if (e->state == LINE_ON && e->born == (uint16_t)step && pads >> e->pad % 32u & 1u) line_drop(l, e);
+    for (line_t *e = l->line; e < l->line + LINE_COUNT; e++) {
+        if (e->state != LINE_ASLEEP || e->gone != (uint16_t)step || !(pads >> e->pad % 32u & 1u)) continue;
+        if (lines_find(l, e->key)) line_drop(l, e);
+        else e->state = LINE_ON;
+    }
+}
+

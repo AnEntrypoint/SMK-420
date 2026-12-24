@@ -51,6 +51,8 @@ static void turn_knob(uint32_t knob, int32_t by, uint32_t ms) { for (uint32_t n 
 static uint32_t state(uint32_t pad) { return in.loops.loop[pad].state; }
 static void beat_loop(uint32_t pad) { tap_pad(pad); for (uint32_t n = 0; n < 4; n++) { key(0, 60); wait(440); } tap_pad(pad); }
 
+static void bass_loop(uint32_t pad) { tap_pad(pad); for (uint32_t n = 0; n < 4; n++) { key(20, 60); wait(440); } tap_pad(pad); }
+
 static void colours(colour_t pad[PAD_COUNT], uint8_t lit[BUTTON_COUNT])
 {
     static const uint8_t VOLUME[LOOP_COUNT] = {96, 96, 96, 96, 96, 96, 96, 96, 96, 96, 96, 96, 96, 96, 96, 96};
@@ -72,7 +74,11 @@ static void first_things(void)
     EXPECT("nothing sounds by itself", loudest < 1e-4f);
     colours(pad, lit);
     EXPECT("the first pad is ready", is_red(pad[0]) && pad[0].red <= 12 && !pad[1].red);
-    EXPECT("REC is there, drums are low", lit[REC] == FAINT && lit[FADER_BANK] == BRIGHT && lit[PLAY] == DARK);
+    EXPECT("REC is there, AUTOMATION is off", lit[REC] == FAINT && lit[FADER_BANK] == DARK && lit[PLAY] == DARK);
+    tap(FADER_BANK);
+    colours(pad, lit);
+    EXPECT("AUTOMATION on is bright", lit[FADER_BANK] == BRIGHT && in.route.drums_low);
+    tap(FADER_BANK);
     beat_loop(0);
     EXPECT("the first loop plays", state(0) == LOOP_PLAYING);
     EXPECT("and sets the tempo", in.beat.bpm > 117000 && in.beat.bpm < 123000);
@@ -148,7 +154,7 @@ static void knobs(void)
     EXPECT("FX tapped cleans", !in.now.value[SOUND_BASS][J_REVERB]);
     tap(BACK);
     EXPECT("undo brings it back", in.now.value[SOUND_BASS][J_REVERB] == 6400);
-    beat_loop(0);
+    bass_loop(0);
     int32_t base = in.now.value[SOUND_BASS][J_FILTER];
     turn_knob(K4, 4800, 500);
     turn_knob(K4, -4800, 500);
@@ -161,7 +167,9 @@ static void knobs(void)
     EXPECT("back to base and no more moves", in.now.value[SOUND_BASS][J_FILTER] == base);
     turn_knob(K4, 3200, 200);
     wait(4200);
-    EXPECT("a short turn only sets", in.now.value[SOUND_BASS][J_FILTER] == base + 3200);
+    most = 0, least = VALUE_TOP;
+    for (uint32_t n = 0; n < 4000; n++) { turn(); int32_t v = in.now.value[SOUND_BASS][J_FILTER]; if (v > most) most = v; if (v < least) least = v; }
+    EXPECT("a short turn repeats too", most == base + 3200 && least < base + 1000);
     press(KNOB_BANK); turn_knob(K4, -3200, 100); let(KNOB_BANK);
     EXPECT("the mix's filter", in.now.value[0][J_ALL_FILTER] == VALUE_MIDDLE - 3200);
     tap(KNOB_BANK);
@@ -173,7 +181,7 @@ static void knobs(void)
     press(FADER_BANK); tap_pad(0);
     EXPECT("picked, not cut", state(0) == LOOP_PLAYING && in.picked_loop == 0);
     instrument_fader(&in, 0, 700); wait(20); instrument_fader(&in, 0, 300); wait(20);
-    EXPECT("its level", in.now.level[0] < 96);
+    EXPECT("its level", in.loops.loop[0].own[OWN_LEVEL] < OWN_NO_GAIN);
     let(FADER_BANK);
 }
 
@@ -196,7 +204,9 @@ static void holds(void)
     EXPECT("half speed also after the button", in.loops.loop[0].speed == -1);
     instrument_key(&in, LOW_E, 0); wait(10);
     EXPECT("and back in time", in.loops.loop[0].speed == 0 && in.loops.loop[0].origin == origin);
-    press(GLOBE); wait(400); instrument_key(&in, LOW_B, 100); wait(1700); instrument_key(&in, LOW_B, 0); let(GLOBE);
+    press(GLOBE); wait(400); key(LOW_B, 60); let(GLOBE);
+    EXPECT("GLOBE's low B does nothing", state(0) == LOOP_PLAYING && state(1) == LOOP_PLAYING);
+    press(GLOBE); instrument_key(&in, RESET_KEY, 100); EXPECT("clear all at the press", state(0) == LOOP_EMPTY); wait(20); instrument_key(&in, RESET_KEY, 0); let(GLOBE);
     EXPECT("clear all", state(0) == LOOP_EMPTY && state(1) == LOOP_EMPTY);
     tap(BACK);
     EXPECT("one undo for all", state(0) == LOOP_PLAYING && state(1) == LOOP_PLAYING);
@@ -467,21 +477,24 @@ static void taken_back(void)
     EXPECT("one step back from a moment, loops too", state(0) == LOOP_MUTED && is(0, J_FILTER) == 3000);
 
     fresh();
-    beat_loop(0);
+    bass_loop(0);
     for (uint32_t n = 0; n < 150; n++) { own_set(&in, NO_HOLD, K4, 4000 + (int32_t)(n % 75) * 100); wait(20); }
     wait(500);
-    uint32_t key_of = line_key(&in, 0, J_FILTER), used = in.lines.used;
-    EXPECT("a move was caught", lines_find(&in.lines, key_of) && used);
+    uint32_t move = sound_key(0, J_FILTER);
+    EXPECT("a move was caught", lines_find(&in.lines, move) && in.lines.used);
+    uint32_t born = lines_find(&in.lines, move)->born;
     press(BACK);
     turn_knob(K4, 600, 60);
     let(BACK);
     wait(300);
-    EXPECT("its move is off", !lines_find(&in.lines, key_of) && is(0, J_FILTER) == VALUE_MIDDLE);
+    EXPECT("its move is off", !lines_find(&in.lines, move) && is(0, J_FILTER) == VALUE_MIDDLE);
     for (uint32_t n = 0; n < 150; n++) { own_set(&in, NO_HOLD, K4, 9000 + (int32_t)(n % 75) * 50); wait(20); }
     wait(500);
-    EXPECT("another move in its place", lines_find(&in.lines, key_of) && in.lines.used > used);
+    EXPECT("another move in its place", lines_find(&in.lines, move) && lines_find(&in.lines, move)->born != born);
     tap(BACK);
-    EXPECT("the first move is back, the other gone", lines_find(&in.lines, key_of) && in.lines.used == used);
+    EXPECT("one step takes the other", !lines_find(&in.lines, move) && is(0, J_FILTER) == VALUE_MIDDLE);
+    tap(BACK);
+    EXPECT("the next brings the first move back", lines_find(&in.lines, move) && lines_find(&in.lines, move)->born == born);
     wait(200);
     int32_t least = VALUE_TOP, most = 0;
     for (uint32_t n = 0; n < 200; n++) { wait(20); int32_t v = is(0, J_FILTER); least = v < least ? v : least; most = v > most ? v : most; }
@@ -675,6 +688,39 @@ static void random_player(uint32_t seed, uint32_t minutes)
     EXPECT("the KO's notes all end", ko_on <= ko_off);
 }
 
+static void printed_keys(void)
+{
+    static const uint16_t PRINTED[RATE_KEYS] = {960, 640, 480, 320, 240, 160, 120, 80};
+    uint32_t notes[8];
+    uint32_t at[8];
+    fresh();
+    for (uint32_t n = 0; n < RATE_KEYS; n++) {
+        press(NOTE_REPEAT);
+        uint32_t from = in.recents;
+        instrument_key(&in, FIRST_RATE_KEY + n, 100);
+        EXPECT("every rate key sets its rate at the press", in.now.repeats && in.repeat.on && REPEAT_TICKS[in.repeat.rate] == PRINTED[n]);
+        wait(30);
+        instrument_key(&in, FIRST_RATE_KEY + n, 0);
+        let(NOTE_REPEAT);
+        EXPECT("no note, and REPEAT stays on", in.recents == from && in.now.repeats && in.repeat.rate == RATE_OF_KEY[n]);
+    }
+    press(NOTE_REPEAT);
+    uint32_t from = in.recents;
+    key(FIRST_RATE_KEY + RATE_KEYS, 60);
+    EXPECT("the other upper keys play on", struck_since(from, SOUND_BASS, notes, at) == 1);
+    let(NOTE_REPEAT);
+    fresh();
+    beat_loop(0);
+    from = in.recents;
+    instrument_key(&in, RESET_KEY, 100);
+    wait(50);
+    press(GLOBE);
+    wait(400);
+    instrument_key(&in, RESET_KEY, 0);
+    let(GLOBE);
+    EXPECT("RESET alone is a note, and stays one", state(0) == LOOP_PLAYING && struck_since(from, SOUND_BASS, notes, at) == 1 && !in.choices && !in.key[RESET_KEY].count);
+}
+
 int main(int count, char **words)
 {
     uint32_t minutes = count > 1 ? (uint32_t)atoi(words[1]) : 4u;
@@ -689,6 +735,7 @@ int main(int count, char **words)
     fast_hands();
     pads_offered_and_stopped();
     pump_dial();
+    printed_keys();
     taken_back();
     three_from_the_low_keys();
     every_job_has_a_place();

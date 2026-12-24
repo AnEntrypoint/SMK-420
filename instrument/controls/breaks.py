@@ -5,7 +5,7 @@ tree = {(part, f.name): f.read_text() for part in ("controls", "sound", "screen"
 
 
 def caught(line):
-    source, test, old, new = (part.replace("\\n", "\n") for part in line.split("|", 3))
+    source, test, old, new = (part.replace("\\n", "\n").replace("\\p", "|") for part in line.split("|", 3))
     with tempfile.TemporaryDirectory() as folder:
         for part in ("controls", "sound", "screen"):
             (pathlib.Path(folder) / part).mkdir()
@@ -27,9 +27,10 @@ def caught(line):
     return "caught" if code else "NOT CAUGHT", source, old
 
 
+part, parts = map(int, sys.argv[2].split("/")) if len(sys.argv) > 2 else (0, 1)
 missed = 0
-with concurrent.futures.ThreadPoolExecutor(2) as pool:
-    for verdict, source, old in pool.map(caught, (here / "breaks.txt").read_text().splitlines()):
+with concurrent.futures.ThreadPoolExecutor(4 if parts > 1 else 2) as pool:
+    for verdict, source, old in pool.map(caught, (here / "breaks.txt").read_text().splitlines()[part::parts]):
         print(verdict, source, repr(old[:70]), flush=True)
         missed += not verdict.startswith("caught")
 sys.exit(missed > 0)

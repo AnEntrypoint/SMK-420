@@ -2,6 +2,7 @@
  * Copyright (C) 2026 lanmower */
 #pragma once
 #include "../controls/instrument.h"
+#include "../controls/seen.h"
 #include "live.h"
 
 static const char SCR_TIME_NAME[14][8] = {"1/64", "1/32", "1/16T", "1/32.", "1/16", "1/8T", "1/16.", "1/8", "1/4T", "1/8.", "1/4", "1/4.", "1/2", "1/2"};
@@ -9,15 +10,14 @@ static const char SCR_ROLL_NAME[5][8] = {"OFF", "1/4", "1/8", "1/16", "1/32"};
 static const char SCR_RATE_NAME[10][8] = {"1/1", "1/2", "1/2T", "1/4", "1/4T", "1/8", "1/8T", "1/16", "1/16T", "1/32"};
 static const char SCR_SPEED_NAME[SPEED_PLACES][8] = {"8 BARS", "4 BARS", "2 BARS", "1/1", "1/2", "1/2T", "1/4", "1/4T", "1/8", "1/8T", "1/16", "1/16T", "1/32"};
 static const char SCR_MOD_NAME[8][8] = {"8 BARS", "4 BARS", "2 BARS", "1/1", "1/2", "1/4", "1/8", "1/16"};
-static const char SCR_MOVES_NAME[6][8] = {"1/2 BAR", "1 BAR", "2 BARS", "4 BARS", "8 BARS", "16 BARS"};
 static const char SCR_ARP_NAME[ARP_RATES][8] = {"ROLL", "1/1", "1/2", "1/4", "1/4T", "1/8", "1/8T", "1/16", "1/16T", "1/32", "1/32T"};
 static const char SCR_WAY_NAME[5][8] = {"UP", "DOWN", "UP DOWN", "RANDOM", "PLAYED"};
-static const char SCR_REPEAT_NAME[REPEAT_RATES][8] = {"NATURAL", "1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32"};
+static const char SCR_REPEAT_NAME[REPEAT_RATES][8] = {"NATURAL", "1/4", "1/4T", "1/8", "1/8T", "1/16", "1/16T", "1/32", "1/32T"};
 static const char SCR_SCALE_NAME[SCALES][12] = {"MINOR", "PHRYGIAN", "DORIAN", "HARMONIC", "PENTATONIC", "MAJOR", "BLUES", "WHOLE"};
 static const char SCR_SOUND_NAME[SOUND_COUNT][8] = {"BASS", "LEAD", "STAB", "PAD", "DRUMS"};
 static const char SCR_STYLE_NAME[STYLES][12] = {"TECHNO", "PSYTRANCE", "DUB", "BROKEN", "PERCUSSIVE", "PSYDUB"};
-static const char SCR_DRUM_NAME[LOW_KEYS][12] = {"KICK", "RIM", "SNARE", "CLAP", "SHORT KICK", "LOW PERC", "HAT", "HIGH PERC", "SHAKER", "TOM", "OPEN HAT", "RIDE"};
-static const char SCR_GATE_NAME[GATE_MODES][12] = {"OFF", "1/2 BEAT", "1/8", "DUCK", "SWELL"};
+enum { SCR_GATES = 5 };
+static const char SCR_GATE_NAME[SCR_GATES][12] = {"OFF", "1/2 BEAT", "1/8", "DUCK", "SWELL"};
 static const char SCR_CHORD_NAME[CHORDS][12] = {"MINOR", "MAJOR", "MINOR 7", "MAJOR 7", "MINOR 9", "SUS 2", "SUS 4", "DIM", "FIFTH", "OCTAVES", "FOURTHS", "DUB MINOR"};
 static const char SCR_FX_NAME[LOW_KEYS][12] = {"THROW VERB", "REPEAT 1/1", "THROW DLY", "REPEAT 1/2", "FREEZE", "LOW CUT", "REPEAT 1/4", "SWEEP", "REPEAT 1/8", "CHOP", "REPEAT /16", "TAPE STOP"};
 static const char SCR_INSIDE_NAME[LOW_KEYS][12] = {"FILTER", "SINE", "SHAPE", "SAW", "PITCH", "LEVEL", "SAW UP", "PAN", "SQUARE", "BITE", "RANDOM", "WIDTH"};
@@ -59,7 +59,8 @@ static void scr_player_store(screen_live_t *s, const instrument_t *i, screen_vie
         v->store = SCR_STORE_OPENING;
         v->progress = (uint8_t)((i->ms - p->both_ms) * 100u / STORE_HOLD_MS > 100u ? 100u : (i->ms - p->both_ms) * 100u / STORE_HOLD_MS);
     } else if (p->state == STORE_OPEN) v->store = something_sounds(i) ? SCR_STORE_PLAYS : !starts && !p->place ? SCR_STORE_FULL : i->places.place[place].holds && !(starts && p->place) ? SCR_STORE_REPLACES : SCR_STORE_EMPTY_PLACE;
-    else v->store = p->state == STORE_WRITES ? SCR_STORE_WRITES : p->state == STORE_DONE ? SCR_STORE_DONE : SCR_STORE_FAILED;
+    else v->store = p->state == STORE_WRITES ? SCR_STORE_WRITES : p->state == STORE_DONE ? SCR_STORE_DONE : p->full ? SCR_STORE_NO_ROOM : SCR_STORE_FAILED;
+    if (p->state == STORE_OPEN && p->full && v->store != SCR_STORE_PLAYS) v->store = SCR_STORE_NO_ROOM;
     v->store_what = SCR_HOLDS_NAME[holds];
     if (starts) { s->where[0] = 0; scr_say(s->where, sizeof s->where, p->place ? "OURS AGAIN" : "MINE"); }
     else if (v->store == SCR_STORE_FULL) { s->where[0] = 0; scr_say(s->where, sizeof s->where, "FULL"); }
@@ -81,7 +82,6 @@ static const char *scr_given_at(screen_live_t *s, const instrument_t *i, const w
     case J_RATE: return SCR_RATE_NAME[place];
     case J_SPEED: return SCR_SPEED_NAME[place];
     case J_MOD_RATE: return SCR_MOD_NAME[place];
-    case J_MOVES: return SCR_MOVES_NAME[place];
     case J_ARP_RATE: return SCR_ARP_NAME[place];
     case J_ARP_DIRECTION: return SCR_WAY_NAME[place];
     case J_REPEAT_RATE: return SCR_REPEAT_NAME[place];
@@ -98,7 +98,15 @@ static int32_t scr_base_at(const instrument_t *i, const what_t *w, uint32_t cont
 {
     if (w->kind == WHAT_DRUM) return drum_base(&i->now, w->drum, control);
     if (w->kind == WHAT_LEVEL) return 96 * VALUE_TOP / 128;
-    return w->kind == WHAT_LOOP ? job_base(w->job) : set_base(&i->now, w->sound, w->job);
+    return w->kind != WHAT_VALUE ? job_base(w->job) : set_base(&i->now, w->sound, w->job);
+}
+
+static uint32_t scr_has_line(const instrument_t *i, const what_t *w, uint32_t control)
+{
+    uint32_t key = key_of(i, w, control);
+    if (key == NO_KEY || !key_repeats(key)) return 0;
+    for (uint32_t n = 0; n < LINE_COUNT; n++) if (i->lines.line[n].state == LINE_ON && i->lines.line[n].key == key) return 1;
+    return 0;
 }
 
 static void scr_player_values(screen_live_t *s, const instrument_t *i, uint32_t hold, screen_view_t *v)
@@ -109,10 +117,7 @@ static void scr_player_values(screen_live_t *s, const instrument_t *i, uint32_t 
         v->value[c] = own_get((void *)(uintptr_t)i, hold, c);
         v->base[c] = scr_base_at(i, &w, c);
         v->given[c] = w.kind == WHAT_VALUE ? scr_given_at(s, i, &w, v->value[c]) : 0;
-        if (w.kind != WHAT_VALUE || !i->caught_at[w.job]) continue;
-        if (w.job == J_SOUND) continue;
-        uint32_t key = line_key(i, w.sound, w.job);
-        for (uint32_t n = 0; n < LINE_COUNT; n++) if (line_on(&i->lines.line[n]) && i->lines.line[n].key == key) v->moves |= (uint16_t)(1u << c);
+        v->moves |= (uint16_t)(scr_has_line(i, &w, c) << c);
     }
     for (uint32_t c = 0; c < CONTROL_COUNT; c++) {
         what_t w = what_at(i, hold, c);
@@ -154,13 +159,14 @@ static const char *scr_player_chosen(const instrument_t *i, const screen_view_t 
     }
 }
 
-static const char *scr_player_state(screen_live_t *s, const instrument_t *i, uint32_t page)
+static const char *scr_player_state(screen_live_t *s, const instrument_t *i, const screen_view_t *v, uint32_t page, uint32_t drum)
 {
     uint32_t sound = i->now.sound % SOUND_COUNT;
     s->what[0] = 0;
     switch (page) {
     case PAGE_LOOPS:
-        if (i->picked_drum < LOW_KEYS) return SCR_DRUM_NAME[i->picked_drum];
+        if (drum < LOW_KEYS && v->drum) return v->drum[drum].name;
+        if (drum < LOW_KEYS) { scr_say(s->what, sizeof s->what, "DRUM "); scr_say_number(s->what, sizeof s->what, (int32_t)drum + 1); return s->what; }
         if (i->picked_loop >= LOOP_COUNT) return "";
         scr_say(s->what, sizeof s->what, "LOOP ");
         scr_say_number(s->what, sizeof s->what, i->picked_loop + 1);
@@ -210,9 +216,9 @@ static int scr_in_take(const instrument_t *i)
 static void scr_player_notice(screen_live_t *s, const instrument_t *i, screen_view_t *v)
 {
     static const struct { char text[12]; uint8_t with; } SAID[] = {
-        [SAYS_NOTHING] = {"", 0}, [SAYS_FULL] = {"FULL", 0}, [SAYS_ALONE] = {"ALONE", 0}, [SAYS_CLEAN] = {"CLEAN", 0}, [SAYS_DROP] = {"DROP", 0}, [SAYS_STOP] = {"STOP", 0},
-        [SAYS_PLAY] = {"PLAY", 0}, [SAYS_BACK] = {"BACK", 1}, [SAYS_THROWN] = {"THROWN", 1}, [SAYS_STORED] = {"KEPT", 2}, [SAYS_CALLED] = {"CALLED", 2},
-        [SAYS_EMPTIED] = {"EMPTIED", 2}, [SAYS_KEPT] = {"KEPT", 1}, [SAYS_NOT_THERE] = {"NOTHING", 0}, [SAYS_CLEARED] = {"ALL CLEAR", 0}, [SAYS_DROPPED] = {"DROPPED", 0}, [SAYS_LOADED] = {"LOADED", 3}, [SAYS_ARP_LATCHED] = {"ARP", 4}, [SAYS_REPEAT_LATCHED] = {"REPEAT", 4}, [SAYS_SCALE] = {"SCALE", 5}, [SAYS_PADS] = {"PADS", 6}, [SAYS_DRUM] = {"DRUM <", 7}, [SAYS_PHRASE] = {"PHRASE", 7}, [SAYS_PHRASE_OFF] = {"NO PHRASE", 0},
+        [SAYS_NOTHING] = {"", 0}, [SAYS_FULL] = {"FULL", 0}, [SAYS_ALONE] = {"ALONE", 0}, [SAYS_CLEAN] = {"", 0}, [SAYS_DROP] = {"", 0}, [SAYS_STOP] = {"", 0},
+        [SAYS_PLAY] = {"", 0}, [SAYS_BACK] = {"BACK", 1}, [SAYS_THROWN] = {"THROWN", 1}, [SAYS_STORED] = {"KEPT", 2}, [SAYS_CALLED] = {"CALLED", 2},
+        [SAYS_EMPTIED] = {"EMPTIED", 2}, [SAYS_KEPT] = {"KEPT", 1}, [SAYS_NOT_THERE] = {"NOTHING", 0}, [SAYS_CLEARED] = {"ALL CLEAR", 0}, [SAYS_DROPPED] = {"DROPPED", 0}, [SAYS_LOADED] = {"LOADED", 3}, [SAYS_ARP_LATCHED] = {"LATCHED", 0}, [SAYS_REPEAT_LATCHED] = {"LATCHED", 0}, [SAYS_SCALE] = {" ", 5}, [SAYS_PADS] = {"PADS", 6}, [SAYS_DRUM] = {"DRUM <", 7}, [SAYS_PHRASE] = {"PHRASE", 7}, [SAYS_PHRASE_OFF] = {"NO PHRASE", 0}, [SAYS_FLAT] = {"STAYS FLAT", 1}, [SAYS_AUTOMATION] = {"", 0}, [SAYS_SOUND_GONE] = {"SOUND GONE", 3},
     };
     uint32_t says = i->notice, with = i->notice_with;
     v->notice = v->notice_small = v->notice_value = 0;
@@ -238,7 +244,7 @@ static void scr_player_loops(screen_live_t *s, const instrument_t *i, uint32_t n
 {
     uint8_t heard[LOOP_COUNT];
     uint32_t hold = controls_hold(&i->controls), picked = hold == FADER_BANK && i->picked_loop < LOOP_COUNT ? i->picked_loop : i->picked;
-    for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) { uint32_t volume = i->now.level[pad] * 127u / 96u; heard[pad] = (uint8_t)(volume > 127u ? 127u : volume); }
+    for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) { uint32_t volume = (uint32_t)(i->loops.loop[pad].own[OWN_LEVEL] >> 7) * 127u / 96u; heard[pad] = (uint8_t)(volume > 127u ? 127u : volume); }
     for (uint32_t tries = 0; tries < 3u; tries++) {
         uint32_t revision = *(const volatile uint32_t *)&i->revision;
         __asm__ volatile("" ::: "memory");
@@ -247,7 +253,7 @@ static void scr_player_loops(screen_live_t *s, const instrument_t *i, uint32_t n
         if (revision == *(const volatile uint32_t *)&i->revision) break;
         memset(s->shape, 0, sizeof s->shape);
     }
-    for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) v->loop[pad].level = i->now.level[pad];
+    for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) v->loop[pad].level = (uint8_t)(i->loops.loop[pad].own[OWN_LEVEL] >> 7);
     v->erases = SCR_NOBODY;
     for (uint32_t pad = 0; pad < PAD_COUNT; pad++) {
         uint32_t held = i->ms - i->pad_ms[pad];
@@ -255,44 +261,39 @@ static void scr_player_loops(screen_live_t *s, const instrument_t *i, uint32_t n
         v->erases = (uint8_t)pad;
         v->progress = (uint8_t)(held >= ERASE_MS ? 100u : held * 100u / ERASE_MS);
     }
-    if (hold == GLOBE && i->choices >> LOW_B & 1u && !i->clear_done) {
-        uint32_t held = i->ms - i->choice_ms[LOW_B];
-        v->erases = LOOP_COUNT;
-        v->progress = (uint8_t)(held >= CLEAR_MS ? 100u : held * 100u / CLEAR_MS);
-    }
-}
-
-static uint32_t scr_lane_value(const instrument_t *i, const line_t *e, uint32_t at, uint32_t *kept)
-{
-    uint32_t chunk = *(const volatile uint8_t *)&e->chunk[at / POINTS_A_BAR % LINE_BARS], place = at % POINTS_A_BAR;
-    if (chunk < LINE_CHUNKS && i->lines.chunk[chunk].recorded >> place & 1u) *kept = i->lines.chunk[chunk].value[place] * 4u;
-    return *kept;
 }
 
 static void scr_player_lane(screen_extra_t *to, const instrument_t *i, uint32_t hold, const screen_view_t *v)
 {
-    uint32_t c = v->touched, kept = 0;
+    line_view_t seen;
     to->lanes = LANE_NONE;
-    if (c >= CONTROL_COUNT) return;
-    what_t w = what_at(i, hold, c);
-    if (w.kind != WHAT_VALUE || w.job >= J_COUNT || !i->caught_at[w.job]) return;
-    const line_t *e = 0;
-    uint32_t key = line_key(i, w.sound, w.job);
-    for (uint32_t n = 0; n < LINE_COUNT; n++) if (line_on(&i->lines.line[n]) && i->lines.line[n].key == key) e = &i->lines.line[n];
-    if (!e) return;
-    const line_t seen = *e;
-    if (!seen.bars || seen.bars > LINE_BARS) return;
-    uint32_t length = seen.bars * POINTS_A_BAR, step = length / SCREEN_LANE, point = (instrument_tick(i) - i->loops.top) / POINT_TICKS % length;
-    kept = (uint32_t)(seen.last > 0 ? seen.last : 0) >> 4;
-    for (uint32_t at = 0; at < 2u * length; at++) {
-        uint32_t value = scr_lane_value(i, &seen, at % length, &kept);
-        if (at >= length && at % step == 0) to->lane[at % length / step] = (int16_t)value;
+    if (v->touched >= CONTROL_COUNT) return;
+    uint32_t kind = (uint32_t)line_shown(i, hold, v->touched, &seen);
+    if (kind == SEEN_NONE) return;
+    to->lanes = kind == SEEN_FLAT ? LANE_FLAT : LANE_MOVE;
+    for (uint32_t n = 0; n < SCREEN_LANE; n++) to->lane[n] = (int16_t)(seen.value[n] >> 4);
+    to->lane_at = (uint8_t)(seen.place * 238u / SEEN_PLACES);
+    to->lane_from = (uint8_t)(seen.from % SCREEN_LANE);
+    to->lane_written = (uint8_t)(kind == SEEN_FLAT || seen.written > SCREEN_LANE ? (uint32_t)SCREEN_LANE : seen.written);
+}
+
+static void scr_player_volumes(screen_extra_t *to, const instrument_t *i, uint32_t hold)
+{
+    uint32_t pad = pad_in_hand(i);
+    for (uint32_t of = 0; of < 17u; of++) for (uint32_t k = 0; k < SCREEN_VOLUMES; k++) to->volumes[of][k] = (int16_t)volume_effect(i, of, k);
+    to->automation = hold == FADER_BANK ? AUTOMATION_HELD : automation_now(i) == 2u ? AUTOMATION_LIVE : AUTOMATION_OFF;
+    to->loop = hold == FADER_BANK && pad < LOOP_COUNT ? (uint8_t)pad : SCR_NOBODY;
+    to->drum_held = hold == NO_HOLD && drum_in_hand(i) < LOW_KEYS;
+    to->low_drums = i->route.drums_low;
+    uint32_t says = i->ms - i->notice_ms < NOTICE_MS ? i->notice : (uint32_t)SAYS_NOTHING;
+    to->tells = says == SAYS_AUTOMATION ? TELLS_VOLUMES : says == SAYS_CLEAN ? TELLS_CLEAN : says == SAYS_DROP ? TELLS_DROP : TELLS_NOTHING;
+    if (i->tapped && i->ms - i->taps_ms[(i->tapped - 1u) & 3u] < 1500u) to->tells = TELLS_TAP;
+    if (controls_pair(&i->controls)) to->tells = TELLS_FLAT;
+    to->bead_now = SCR_NOBODY;
+    for (uint32_t k = 0; k < RATE_KEYS; k++) {
+        to->beads[k] = (uint8_t)(2u * PLAY_BEAT / REPEAT_TICKS[RATE_OF_KEY[k]]);
+        if (i->now.repeats && job_place(J_REPEAT_RATE, i->now.value[0][J_REPEAT_RATE]) == RATE_OF_KEY[k]) to->bead_now = (uint8_t)k;
     }
-    uint32_t written = seen.touched ? (seen.moved + step - 1u) / step : SCREEN_LANE;
-    to->lanes = LANE_MOVE;
-    to->lane_at = (uint8_t)(point * 238u / length);
-    to->lane_written = (uint8_t)(written > SCREEN_LANE ? SCREEN_LANE : written);
-    to->lane_from = (uint8_t)((point / step + 1u + SCREEN_LANE - to->lane_written) % SCREEN_LANE);
 }
 
 static void screen_player(screen_live_t *s, const instrument_t *i, uint32_t now_ms, screen_view_t *v)
@@ -307,24 +308,32 @@ static void screen_player(screen_live_t *s, const instrument_t *i, uint32_t now_
     s->drum = i->picked_drum;
     s->loop = i->picked_loop;
     scr_player_loops(s, i, now_ms, v);
+    s->acts = i->choices || held_pads(i);
     screen_controls(s, &i->controls, now_ms, v);
     screen_route(&i->route, v);
+    uint8_t keys_to = (uint8_t)(1u + v->keys_to + 4u * v->low_to);
+    if (s->keys_to && s->keys_to != keys_to) s->keys_ms = now_ms;
+    s->keys_to = keys_to;
     if (v->page == PAGE_FIXED) hold = NO_HOLD;
+    scr_player_volumes(&s->extra, i, hold);
+    if (s->keys_ms && now_ms - s->keys_ms < 1200u && v->page == PAGE_FIXED && !s->extra.tells) s->extra.tells = TELLS_KEYS;
+    v->extra = &s->extra;
+    uint32_t drum = s->extra.drum_held ? drum_in_hand(i) : i->picked_drum;
     scr_player_values(s, i, hold, v);
     v->station = i->station;
     v->inputs = 0;
-    v->picks = i->picked_drum < LOW_KEYS ? is_kick(i->picked_drum) ? SCR_PICKS_KICK : SCR_PICKS_DRUM : i->picked_loop < LOOP_COUNT || i->picked_far ? SCR_PICKS_LOOP : SCR_PICKS_NOTHING;
+    v->picks = drum < LOW_KEYS ? is_kick(drum) ? SCR_PICKS_KICK : SCR_PICKS_DRUM : i->picked_loop < LOOP_COUNT || i->picked_far ? SCR_PICKS_LOOP : SCR_PICKS_NOTHING;
     v->tempo = (uint16_t)((i->beat.follows ? i->beat.far_bpm : i->beat.bpm) / 100u);
     v->link = i->out.linked ? SCR_LINK_THERE : SCR_LINK_NONE;
     v->sound = set_sound(&i->now, sound)->name;
     v->family = SCR_SOUND_NAME[sound];
     v->filled = 0;
     for (uint32_t m = 0; m < MOMENTS; m++) v->filled |= (uint16_t)((i->moment[m].used != 0) << m);
-    v->modes[SCR_MODE_GATE] = SCR_GATE_NAME[i->now.gate_mode % GATE_MODES];
+    v->modes[SCR_MODE_GATE] = SCR_GATE_NAME[0];
     v->modes[SCR_MODE_LENGTHS] = i->loops.any_beat ? "ANY BEAT" : "POWERS";
     v->modes[SCR_MODE_IN1] = v->modes[SCR_MODE_IN2] = "PLAIN";
     v->choices = (uint16_t)scr_player_choices(i);
-    v->state = scr_player_state(s, i, v->page);
+    v->state = scr_player_state(s, i, v, s->extra.drum_held ? (uint32_t)PAGE_LOOPS : v->page, drum);
     v->chosen = 0;
     if (v->held && i->chosen < LOW_KEYS && v->touched == SCR_NOBODY && SCR_PAGE[v->page].low[0][0]) {
         v->touched = (uint8_t)(SCR_LOW_KEY + i->chosen);
@@ -334,8 +343,5 @@ static void screen_player(screen_live_t *s, const instrument_t *i, uint32_t now_
     scr_player_notice(s, i, v);
     scr_player_store(s, i, v);
     for (uint32_t m = 0; m < 3u; m++) v->loud[m] = SCR_NOBODY;
-    s->extra.loop = SCR_NOBODY;
-    s->extra.low_drums = i->route.drums_low;
     scr_player_lane(&s->extra, i, hold, v);
-    v->extra = &s->extra;
 }

@@ -70,7 +70,7 @@ static void rests(void)
     for (uint32_t l = 0; l < 16u; l++) { view.loop[l].state = view.loop[l].coming = LOOPS[l].state; view.loop[l].length = (uint16_t)(LOOPS[l].bars * SCR_BAR); view.loop[l].sign = LOOPS[l].sign; }
     extra.loop = SCR_NOBODY;
     extra.low_drums = 1;
-    extra.bright = 1u << FX | 1u << PLAY;
+   
     memcpy(extra.volumes[1], PUMPED, sizeof PUMPED);
     extra.volumes[2][2] = 1000;
     extra.volumes[4][4] = 500;
@@ -81,6 +81,18 @@ static void rests(void)
     bases();
 }
 
+static const screen_drum_t BEATEN[3][12] = {
+    {{"KICK", HIT_LOW, 60}, {"RIM", HIT_WOOD, 10}, {"DRY SNARE", HIT_NOISE, 40}, {"STICK", HIT_WOOD, 12}, {"SHORT KICK", HIT_LOW, 30}, {"CONGA", HIT_SKIN, 70}, {"HAT", HIT_METAL, 15}, {"BONGO", HIT_SKIN, 40}, {"SHAKER", HIT_NOISE, 20}, {"LOW TOM", HIT_SKIN, 120}, {"OPEN HAT", HIT_METAL, 110}, {"RIDE", HIT_METAL, 230}},
+    {{"KICK", HIT_LOW, 90}, {"CROSS STICK", HIT_WOOD, 14}, {"SPRING SNARE", HIT_NOISE, 120}, {"BLOCK", HIT_WOOD, 20}, {"SOFT KICK", HIT_LOW, 70}, {"TIMBAL", HIT_SKIN, 90}, {"HAT", HIT_METAL, 15}, {"HIGH TOM", HIT_SKIN, 60}, {"BRUSH", HIT_NOISE, 60}, {"LOW TOM", HIT_SKIN, 120}, {"BELL", HIT_METAL, 200}, {"RIDE", HIT_METAL, 230}},
+};
+static const char *const FAMILY[5] = {"PSY", "PSYDUB", "ROOTS", "DEEP", "KITS"};
+static const screen_patch_t SOME[5][SCREEN_PATCHES] = {
+    {{"ROLLING", 89, 26, 26, 'B'}, {"GROWL", 140, 128, 230, 'B'}, {"RUBBER", 102, 51, 102, 'B'}, {"TAR", 77, 179, 102, 'B'}, {"SQUELCH", 153, 64, 204, 'L'}, {"TALKER", 153, 128, 230, 'L'}, {"ZAP", 204, 13, 179, 'L'}, {"WIRE", 230, 77, 153, 'L'}, {"DRY FUNK", 128, 26, 26, 'S'}, {"METAL", 204, 77, 51, 'S'}, {"WOOD", 128, 26, 0, 'S'}, {"ANSWER", 179, 153, 204, 'S'}, {"SWARM", 128, 255, 230, 'P'}, {"CAVE", 26, 255, 77, 'P'}, {"VAPOUR", 179, 230, 128, 'P'}, {"ENGINE", 128, 204, 255, 'P'}},
+    {{"", 0, 0, 0, 0}},
+    {{"FLATWOUND", 26, 128, 0, 'B'}, {"STEPPER", 38, 204, 26, 'B'}, {"FINGER", 89, 89, 26, 'B'}, {"PEDAL", 51, 230, 0, 'B'}, {"MELODICA", 140, 128, 102, 'L'}, {"HORN", 128, 51, 51, 'L'}, {"SIREN", 179, 230, 255, 'L'}, {"TEST TONE", 102, 153, 0, 'L'}, {"BUBBLE", 77, 26, 26, 'S'}, {"SKANK", 153, 13, 0, 'S'}, {"OLD PIANO", 115, 51, 26, 'S'}, {"CLAV", 179, 38, 26, 'S'}, {"DRAWBARS", 115, 230, 128, 'P'}, {"SPRING CRASH", 153, 179, 102, 'P'}},
+    {{"SINGING", 64, 153, 51, 'B'}, {"UPRIGHT", 89, 77, 26, 'B'}, {"LOG", 77, 102, 77, 'B'}, {"GROUND", 0, 179, 0, 'B'}, {"FLUTE", 153, 153, 128, 'L'}, {"FAR HORN", 102, 204, 77, 'L'}, {"VOICE", 115, 179, 128, 'L'}, {"BOW", 128, 204, 102, 'L'}, {"TINES", 102, 153, 51, 'S'}, {"WORN KEYS", 89, 128, 26, 'S'}, {"MARIMBA", 102, 77, 0, 'S'}, {"THUMB", 128, 102, 0, 'S'}, {"STRINGS", 102, 255, 102, 'P'}, {"BREATH", 153, 230, 102, 'P'}, {"GLOW", 77, 230, 77, 'P'}, {"DUST", 89, 255, 153, 'P'}},
+    {{"ROLL", 128, 40, 0, 'D'}, {"DRY NIGHT", 128, 40, 0, 'D'}, {"HALF", 128, 40, 0, 'D'}, {"FOREST", 128, 40, 0, 'D'}, {"", 128, 40, 0, 'D'}, {"", 128, 40, 0, 'D'}, {"", 128, 40, 0, 'D'}, {"", 128, 40, 0, 'D'}, {"ONE DROP", 128, 40, 0, 'D'}, {"STEPPERS", 128, 40, 0, 'D'}, {"ROCKERS", 128, 40, 0, 'D'}, {"", 128, 40, 0, 'D'}, {"WARM CLUB", 128, 40, 0, 'D'}, {"SKIN", 128, 40, 0, 'D'}, {"WOOD BLOCK", 128, 40, 0, 'D'}, {"SPARSE", 128, 40, 0, 'D'}},
+};
 static void holds(uint32_t page) { rests(); view.held = 1; view.page = (uint8_t)page; bases(); }
 
 static void same(const panel_t *p, const char *what)
@@ -122,7 +134,7 @@ static void every_control_has_its_own_sign(void)
                 check(!job || STAGE_SIGN_OF[job] != STAGE_SIGN_OF[other] || (job == J_FAR_LOWPASS && other == J_FAR_HIGHPASS), what);
             }
         }
-        for (uint32_t k = 0; k < 12u; k++) check(scr_wide_of(SCR_FACE_LABEL, STAGE_KEYS[page][k].word) <= (page == PAGE_LOOPS || page == PAGE_CHORD ? 0x54Au >> k & 1u ? 46 : 45 : 0x54Au >> k & 1u ? 27 : 33), STAGE_KEYS[page][k].word);
+        for (uint32_t k = 0; k < 12u; k++) check(scr_wide_of(SCR_FACE_LABEL, STAGE_KEYS[page][k].word) <= (page == PAGE_CHORD ? 0x54Au >> k & 1u ? 46 : 45 : 0x54Au >> k & 1u ? 27 : 33), STAGE_KEYS[page][k].word);
     }
     view.side = 0;
 }
@@ -141,9 +153,44 @@ int main(int count, char **words)
     shows(&p, "02-rest-nine-loops");
     rests(); view.take = 5; view.loop[5] = (scr_loop_t){.state = SCR_RECORDS, .coming = SCR_RECORDS, .start = 100, .sign = 0}; shows(&p, "03-take");
     for (uint32_t page = PAGE_BIG; page < PAGE_COUNT; page++) { holds(page); view.state = page == PAGE_SEQ ? "2" : page >= PAGE_ARP && page <= PAGE_CHORD ? "OFF" : ""; view.choices = 2; snprintf(name, sizeof name, "%02u-hold-%s", page + 3u, HOLD[page]); shows(&p, name); }
-    rests(); extra.automation = AUTOMATION_HELD; shows(&p, "15-automation");
+    for (uint32_t f = 0; f < 5u; f++) {
+        char name[32];
+        snprintf(name, sizeof name, "%u-PATCH-%s", 29u + f, FAMILY[f]);
+        holds(PAGE_PATCH);
+        view.patch = SOME[f]; view.patches = SCREEN_PATCHES; view.families = 6; view.family_now = (uint8_t)f; view.family_name = FAMILY[f]; view.patch_now = (uint8_t)(f * 3u + 1u); view.filled = 31;
+        shows(&p, name);
+        for (uint32_t n = 0; n < SCREEN_PATCHES; n++) {
+            char word[16] = "";
+            scr_say(word, sizeof word, SOME[f][n].name);
+            char *gap = strchr(word, ' ');
+            if (gap) *gap = 0;
+            check(scr_wide_of(SCR_FACE_LABEL, word) <= STAGE_PATCH_WORD && (!gap || scr_wide_of(SCR_FACE_LABEL, gap + 1) <= STAGE_PATCH_WORD), SOME[f][n].name);
+        }
+    }
+    for (uint32_t kit = 0; kit < 2u; kit++) for (uint32_t k = 0; k < 12u; k++) {
+        char word[16] = "";
+        scr_say(word, sizeof word, BEATEN[kit][k].name);
+        char *gap = strchr(word, ' ');
+        if (gap) *gap = 0;
+        check(scr_wide_of(SCR_FACE_LABEL, word) <= STAGE_DRUM_WORD && (!gap || scr_wide_of(SCR_FACE_LABEL, gap + 1) <= STAGE_DRUM_WORD), BEATEN[kit][k].name);
+    }
+    static const char *const TOLD[7] = {"", "", "36-FX-tapped", "37-KNOB-BANK-tapped", "38-GLOBE-tapped", "39-keys-go-to-the-KO", "40-both-BANK-buttons"};
+    for (uint32_t t = TELLS_CLEAN; t <= TELLS_FLAT; t++) { rests(); extra.tells = (uint8_t)t; if (t == TELLS_KEYS) { view.low_to = SCR_TO_KO; view.keys_to = SCR_TO_SMK; } shows(&p, TOLD[t]); }
+    static const uint8_t BEADS[8] = {2, 3, 4, 6, 8, 12, 16, 24};
+    holds(PAGE_REPEAT); memcpy(extra.beads, BEADS, 8); extra.bead_now = 4; shows(&p, "41-hold-REPEAT-rates");
+    rests(); for (uint32_t n = 0; n < 16u; n++) view.loop[n].state = view.loop[n].coming = SCR_EMPTY; view.next_free = 0; shows(&p, "42-no-loops");
+    static uint16_t failed[240 * 240];
+    rests(); view.store = SCR_STORE_FAILED; view.store_what = "WHOLE SET"; view.store_where = "OLD ONE SAFE"; for (uint32_t n = 0; n < 3u; n++) view.store_now[n] = view.store_there[n] = ""; shows(&p, "43-store-failed");
+    memcpy(failed, p.glass, sizeof failed);
+    view.store = SCR_STORE_NO_ROOM; shows(&p, "44-store-no-room");
+    uint32_t unlike = 0;
+    for (uint32_t n = 0; n < 240u * 240u; n++) unlike += failed[n] != p.glass[n];
+    check(unlike > 5000u, "no room looks like a failed write");
+    rests(); extra.automation = AUTOMATION_HELD; view.drum = BEATEN[1]; view.choices = 2; shows(&p, "34-automation-roots-kit");
+    holds(PAGE_LOOPS); view.drum = BEATEN[0]; view.picks = SCR_PICKS_DRUM; view.state = "RIM"; shows(&p, "35-FADER-BANK-first-kit");
+    rests(); extra.automation = AUTOMATION_HELD; view.drum = BEATEN[0]; shows(&p, "15-automation");
     extra.loop = 1; shows(&p, "16-automation-loop-2");
-    rests(); extra.automation = AUTOMATION_LIVE; shows(&p, "17-automation-live");
+    rests(); extra.automation = AUTOMATION_LIVE; extra.tells = 1; shows(&p, "17-automation-live");
     rests(); view.touched = K4; view.value[K4] = 5200; extra.lanes = LANE_MOVE; extra.loop = 1; shows(&p, "18-filter-moved");
     holds(PAGE_FX); view.touched = K2; view.value[K2] = 9000; shows(&p, "19-FX-K2-stays");
     holds(PAGE_FX); view.touched = F2; view.value[F2] = 5000; extra.returns = 1u << F2; shows(&p, "20-moment-returns");

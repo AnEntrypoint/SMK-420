@@ -29,7 +29,7 @@ static const scr_job_t SCR_JOB[SCR_JOBS] = {
     [J_PHASER] = {"PHASER", SCR_PHASER}, [J_CRUSH] = {"CRUSH", SCR_PERCENT}, [J_FAR_DRIVE] = {"DRIVE", SCR_PERCENT}, [J_WARBLE] = {"WARBLE", SCR_PERCENT},
     [J_SPREAD] = {"SPREAD", SCR_PERCENT},
     [J_COPY] = {"BARS", SCR_BARS}, [J_ROOM] = {"ROOM", SCR_COUNT}, [J_LOOP_SPEED] = {"SPEED", SCR_SPEED}, [J_NOTE_LENGTH] = {"NOTE", SCR_TIMES},
-    [J_QUANTISE] = {"QUANT", SCR_PERCENT}, [J_SWING] = {"SWING", SCR_SWING}, [J_TRANSPOSE] = {"PITCH", SCR_SEMITONES}, [J_MOVES] = {"MOVES", SCR_GIVEN},
+    [J_QUANTISE] = {"QUANT", SCR_PERCENT}, [J_SWING] = {"SWING", SCR_SWING}, [J_TRANSPOSE] = {"PITCH", SCR_SEMITONES}, [J_START] = {"START", SCR_PERCENT},
     [J_ARP_LATCH] = {"LATCH", SCR_ON}, [J_ARP_OCTAVES] = {"OCTAVE", SCR_BARS}, [J_ARP_RATE] = {"RATE", SCR_GIVEN}, [J_ARP_GATE] = {"GATE", SCR_GIVEN},
     [J_ARP_ACCENT] = {"ACCENT", SCR_PERCENT}, [J_ARP_SWING] = {"SWING", SCR_SWING}, [J_ARP_TRANSPOSE] = {"PITCH", SCR_SEMITONES}, [J_ARP_DIRECTION] = {"WAY", SCR_GIVEN},
     [J_REPEAT_LATCH] = {"LATCH", SCR_ON}, [J_REPEAT_RATE] = {"RATE", SCR_GIVEN}, [J_REPEAT_GATE] = {"GATE", SCR_PERCENT}, [J_REPEAT_ACCENT] = {"ACCENT", SCR_PERCENT},
@@ -37,15 +37,17 @@ static const scr_job_t SCR_JOB[SCR_JOBS] = {
     [J_CHORD_SPREAD] = {"WIDE", SCR_COUNT}, [J_TEMPO] = {"TEMPO", SCR_TEMPO}, [J_LIGHT] = {"LIGHT", SCR_PERCENT}, [J_GROOVE] = {"GROOVE", SCR_SWING},
     [J_SET] = {"SET", SCR_GIVEN}, [J_OUTPUT] = {"OUTPUT", SCR_LEVEL}, [J_FAR_INPUT] = {"INPUT", SCR_INPUT}, [SCR_CUTOFF] = {"CUTOFF", SCR_HIGH_CUT}, [SCR_FILTER_TYPE] = {"TYPE", SCR_GIVEN},
     [SCR_RUMBLE] = {"RUMBLE", SCR_PERCENT},
+    [J_LOOP_LEVEL] = {"LEVEL", SCR_LEVEL}, [J_LOOP_FILTER] = {"FILTER", SCR_FILTER}, [J_LOOP_DELAY] = {"DELAY", SCR_PERCENT}, [J_LOOP_REVERB] = {"REVERB", SCR_PERCENT}, [J_LOOP_DECAY] = {"DECAY", SCR_TWO_WAY}, [J_LOOP_PAN] = {"PAN", SCR_TWO_WAY},
+    [J_PUMP] = {"PUMP", SCR_PERCENT}, [J_GATE] = {"GATE", SCR_PERCENT}, [J_OFFBEAT] = {"OFFBEAT", SCR_PERCENT}, [J_GALLOP] = {"GALLOP", SCR_PERCENT}, [J_TREMOLO] = {"TREMOLO", SCR_PERCENT}, [J_SHORTEN] = {"SHORTEN", SCR_PERCENT}, [J_SWELL] = {"SWELL", SCR_PERCENT}, [J_DROPS] = {"DROPS", SCR_PERCENT},
 };
 
 static const uint8_t SCR_STATION[CONTROL_KNOBS] = {J_REVERB, J_DELAY, J_TIME, SCR_CUTOFF, J_RESONANCE, J_DRIVE, J_PITCH, J_SHAPE};
 
-typedef struct { char title[9], low[12][4]; } scr_page_t;
+typedef struct { char title[11], low[12][4]; } scr_page_t;
 static const scr_page_t SCR_PAGE[PAGE_COUNT] = {
     [PAGE_FIXED] = {"", {""}},
     [PAGE_BIG] = {"MIX", {""}},
-    [PAGE_LOOPS] = {"LEVELS", {"KIK", "RIM", "SNR", "CLP", "KK2", "LOW", "HAT", "HI", "SHK", "TOM", "OPN", "RID"}},
+    [PAGE_LOOPS] = {"AUTOMATION", {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"}},
     [PAGE_PATCH] = {"SOUND", {"A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9", "A10", "DRM", "SMP"}},
     [PAGE_PARA] = {"INSIDE", {"FLT", "SIN", "SHP", "SAW", "PIT", "LVL", "UP", "PAN", "SQR", "BIT", "RND", "WID"}},
     [PAGE_FX] = {"FX", {"REV", "1/1", "DLY", "1/2", "FRZ", "LOW", "1/4", "SWP", "1/8", "GTE", "/16", "STP"}},
@@ -55,4 +57,6 @@ static const scr_page_t SCR_PAGE[PAGE_COUNT] = {
     [PAGE_SCALE] = {"SCALE", {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"}},
     [PAGE_CHORD] = {"CHORD", {"MIN", "MAJ", "MI7", "MA7", "MI9", "S2", "S4", "DIM", "5", "8", "4", "DUB"}},
     [PAGE_GLOBE] = {"TEMPO", {"TOP", "QNT", "CUT", "GTE", "HLF", "DBL", "RSP", "LIV", "IN1", "LOD", "IN2", "CLR"}},
+    [PAGE_STRIP] = {"LOOP", {""}},
+    [PAGE_SHAPES] = {"AUTOMATION", {""}},
 };

@@ -220,6 +220,7 @@ static uint32_t signs(uint32_t held)
 {
     presses(held, 1);
     far_held(&far, held, now_ms);
+    draws();
     waits(400);
     draws();
     return view.moves;

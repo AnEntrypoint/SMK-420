@@ -25,63 +25,65 @@ static void the_map_is_whole(void)
     for (uint32_t k = K1; k <= K2; k++) EXPECT("same place on both sides", MAP[PAGE_FIXED][0][k] == MAP[PAGE_FIXED][1][k]);
 }
 
+enum { STORED_JOBS = J_DROPS + 1 };
+#define JOBS_IN_ORDER 0xA87E74D5u
 static lines_t l;
-static int32_t play(uint32_t point) { int32_t v = -1; for (uint32_t i = 0; i < LINE_COUNT; i++) if (l.line[i].bars && l.line[i].key == 7) lines_point(&l, i, point, &v); return v; }
+static int32_t reads(uint32_t ticks, int in_steps) { const line_t *e = lines_find(&l, 7); return e ? line_value(&l, e, ticks, in_steps) : -1; }
 
-static void a_move_repeats(void)
+static void a_move_is_read_as_written(void)
 {
-    lines_start(&l);
-    uint32_t p = 1000;
-    for (uint32_t i = 0; i < 32; i++, p++) { int32_t v = (int32_t)(i < 16 ? i : 31 - i) * 512; lines_touch(&l, 7, v, 2); EXPECT("live while touched", play(p) == v); }
-    for (uint32_t i = 0; i < TOUCH_POINTS; i++, p++) play(p);
-    line_t *e = lines_find(&l, 7);
-    EXPECT("half a beat of rest ends the touch", e && !e->touched);
-    if (!e) return;
-    for (uint32_t round = 1; round < 200; round++) for (uint32_t i = 0; i < 128; i++) {
-        int32_t v = play(1000 + round * 128 + i), want = i < 32 ? (int32_t)(i < 16 ? i : 31 - i) * 512 : 0;
-        EXPECT("the same every round, the last value stays", abs(v - want) <= 64);
+    for (uint32_t span = SHORTEST; span <= LONGEST; span *= 2u) {
+        lines_start(&l);
+        line_t *e = lines_begin(&l, 7, 3, 0, 5000, 1);
+        EXPECT("room for one", e && line_moves(&l, e, span, 100 + POINT_TICKS / 2, 0));
+        if (!e) return;
+        uint32_t most = span <= 2u * TICKS_A_BEAT ? span * 3u / 4u : 2u * TICKS_A_BEAT;
+        for (uint32_t t = 0; t < most; t++) { e->live = (int16_t)(t * 4u); EXPECT("written", line_goes_on(&l, e, 100 + t + POINT_TICKS / 2)); }
+        e->touched = HAND_OFF;
+        for (uint32_t round = 0; round < 3; round++) for (uint32_t t = POINT_TICKS / 2 + 1; t < span; t++) {
+            int32_t v = reads(100 + t + round * span, 0), want = t < most ? (int32_t)t * 4 : (int32_t)(most - 1u) * 4;
+            EXPECT("the same every round, the last value stays", abs(v - want) <= 64);
+        }
+        EXPECT("the value before it is kept", e->before == 5000);
+        line_drop(&l, e);
+        EXPECT("all given back", l.used == 0);
     }
 }
 
-static void a_new_touch_starts_clean(void)
-{
-    uint32_t p = 1000 + 200 * 128;
-    for (uint32_t i = 0; i < 4; i++, p++) { lines_touch(&l, 7, 9000, 2); play(p); }
-    for (uint32_t i = 0; i < 300; i++, p++) { int32_t v = play(p); EXPECT("nothing of the old line", v < 0 || abs(v - 9000) <= 64); }
-    EXPECT("a small set leaves no line", !lines_find(&l, 7) && l.used == 0);
-    for (uint32_t i = 0; i < 20; i++, p++) { lines_touch(&l, 7, (int32_t)i * 400, 2); play(p); }
-    for (uint32_t i = 0; i <= TOUCH_POINTS; i++, p++) play(p);
-    EXPECT("a turn within a bar that ends elsewhere only sets", !lines_find(&l, 7) && l.used == 0);
-}
-
-static void a_long_move_grows(void)
-{
-    uint32_t p = 0;
-    for (; p < 6 * POINTS_A_BAR; p++) { lines_touch(&l, 7, (int32_t)(p * 40), 2); play(p); }
-    EXPECT("to eight bars", lines_find(&l, 7)->bars == 8);
-    lines_free(&l, 7);
-}
-
-static void a_full_store_loses_no_control(void)
+static void a_full_store_goes_flat(void)
 {
     lines_start(&l);
-    for (uint32_t p = 0; p < 4000; p++) for (uint32_t k = 0; k < LINE_COUNT; k++) {
-        lines_touch(&l, k, (int32_t)(p % 16384), 2);
-        int32_t v;
-        for (uint32_t i = k; i == k; i++) EXPECT("still plays live", lines_point(&l, i, p, &v) && v == (int32_t)(p % 16384));
+    uint32_t flat = 0;
+    for (uint32_t k = 0; k < LINE_COUNT; k++) { line_t *e = lines_begin(&l, k, 0, 0, 0, 1); if (e) (void)line_moves(&l, e, LONGEST, 0, 0); }
+    EXPECT("no move is taken from a running one", !lines_begin(&l, 500, 0, 0, 0, 2));
+    for (uint32_t t = 0; t < LONGEST; t += POINT_TICKS) for (uint32_t k = 0; k < LINE_COUNT; k++) {
+        line_t *e = lines_find(&l, k);
+        e->live = (int16_t)(t % 16384u);
+        flat += !line_goes_on(&l, e, t);
+        EXPECT("still plays live", line_value(&l, e, t, 0) == (int32_t)(t % 16384u));
     }
-    EXPECT("no more line, no harm", !lines_touch(&l, 200, 1, 2));
-    for (uint32_t k = 0; k < LINE_COUNT; k++) lines_free(&l, k);
+    printf("%u of %u moves went flat when all were drawn over sixteen bars\n", flat, (unsigned)LINE_COUNT);
+    EXPECT("some went flat, some stayed", flat && flat < LINE_COUNT);
+    line_sleeps(lines_find(&l, 3), 5);
+    EXPECT("a sleeping one gives its place", lines_begin(&l, 500, 0, 0, 0, 6) != 0);
+    for (line_t *e = l.line; e < l.line + LINE_COUNT; e++) line_drop(&l, e);
     EXPECT("all given back", l.used == 0);
+}
+
+static void the_order_of_jobs_is_stored(void)
+{
+    uint32_t sum = 2166136261u;
+    for (uint32_t job = 0; job < STORED_JOBS; job++) for (const char *c = JOB[job].name; ; c++) { sum = (sum ^ (uint8_t)*c) * 16777619u; if (!*c) break; }
+    if (sum != JOBS_IN_ORDER) printf("jobs in order: 0x%08x\n", sum);
+    EXPECT("a new job goes to the end: sets keep the number of each", sum == JOBS_IN_ORDER);
 }
 
 int main(void)
 {
     the_map_is_whole();
-    a_move_repeats();
-    a_new_touch_starts_clean();
-    a_long_move_grows();
-    a_full_store_loses_no_control();
+    a_move_is_read_as_written();
+    a_full_store_goes_flat();
+    the_order_of_jobs_is_stored();
     printf("map and lines: %u of %u checks failed; %u jobs, lines take %u bytes\n", bad, checks, J_COUNT - 1, (unsigned)sizeof l);
     return bad != 0;
 }

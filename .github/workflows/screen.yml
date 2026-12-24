@@ -23,8 +23,13 @@ jobs:
           set -o pipefail
           gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Wno-unused-function -fsanitize=address,undefined -fno-sanitize-recover=all -pthread -o "$RUNNER_TEMP/screen_test" instrument/screen/screen_test.c
           gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Wno-unused-function -fsanitize=address,undefined -fno-sanitize-recover=all -o "$RUNNER_TEMP/stage_test" instrument/screen/stage_test.c
+          gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Wno-unused-function -fsanitize=address,undefined -fno-sanitize-recover=all -o "$RUNNER_TEMP/signs_test" instrument/screen/signs_test.c
+          gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Wno-unused-function -fsanitize=address,undefined -fno-sanitize-recover=all -o "$RUNNER_TEMP/walk_test" instrument/screen/walk_test.c
           failed=0
+          mkdir -p "$RUNNER_TEMP/signs"
           "$RUNNER_TEMP/screen_test" "$RUNNER_TEMP/pictures" | tee "$RUNNER_TEMP/pictures/report.txt" || failed=1
+          "$RUNNER_TEMP/signs_test" "$RUNNER_TEMP/signs" | tee -a "$RUNNER_TEMP/pictures/report.txt" || failed=1
+          "$RUNNER_TEMP/walk_test" instrument/cases/map.tsv | tee -a "$RUNNER_TEMP/pictures/report.txt" || failed=1
           "$RUNNER_TEMP/stage_test" "$RUNNER_TEMP/pictures" | tee -a "$RUNNER_TEMP/pictures/report.txt" || failed=1
           mkdir -p "$RUNNER_TEMP/player"
           gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Wno-unused-function -fsanitize=address,undefined -fno-sanitize-recover=all -o "$RUNNER_TEMP/player_test" instrument/screen/player_test.c -lm
@@ -53,7 +58,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-        with: {sparse-checkout: "instrument/screen\ninstrument/controls\nassets/fonts\ntools"}
+        with: {sparse-checkout: "instrument/screen\ninstrument/controls\ninstrument/sound\nassets/fonts\ntools"}
       - id: maker
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         with:

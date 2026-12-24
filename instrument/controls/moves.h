@@ -1,0 +1,294 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 lanmower */
+#pragma once
+
+static const uint8_t OWN_JOB[OWN_COUNT] = {J_LOOP_LEVEL, J_LOOP_FILTER, J_LOOP_DELAY, J_LOOP_REVERB, J_TRANSPOSE, J_LOOP_DECAY, J_LOOP_PAN, J_START, J_PUMP, J_GATE, J_OFFBEAT, J_GALLOP, J_TREMOLO, J_SHORTEN, J_SWELL, J_DROPS, J_LOOP_SPEED, J_NOTE_LENGTH, J_QUANTISE, J_SWING};
+_Static_assert((int)J_COUNT <= (int)JOB_ROOM && (int)OWN_COUNT <= (int)OWN_ROOM && (int)J_DROPS - (int)J_PUMP == 7 && (int)SND_SHAPES == 8, "each value has a key of its own");
+
+static uint32_t own_key(uint32_t pad, uint32_t own) { return KEY_LOOPS + pad * OWN_ROOM + own; }
+static uint32_t sound_key(uint32_t sound, uint32_t job) { return slot_of(job, sound) * JOB_ROOM + job; }
+static uint32_t own_of(uint32_t job) { uint32_t own = 0; while (own < OWN_COUNT && OWN_JOB[own] != job) own++; return own; }
+static int of_loop(uint32_t key) { return key >= KEY_LOOPS && key < KEY_LIVE; }
+static uint32_t job_of_key(uint32_t key) { return key < KEY_DRUMS ? key % JOB_ROOM : of_loop(key) ? OWN_JOB[(key - KEY_LOOPS) % OWN_ROOM] : (uint32_t)J_NONE; }
+
+static int key_repeats(uint32_t key)
+{
+    if (key < KEY_DRUMS) return key % JOB_ROOM < J_COUNT && JOB[key % JOB_ROOM].repeats && JOB[key % JOB_ROOM].scope == PER_SOUND;
+    if (key < KEY_LOOPS) { uint32_t control = (key - KEY_DRUMS) % CONTROL_COUNT; return (control >= K4 && control <= K8) || control >= F3; }
+    return of_loop(key) && (key - KEY_LOOPS) % OWN_ROOM < OWN_COUNT && JOB[OWN_JOB[(key - KEY_LOOPS) % OWN_ROOM]].repeats;
+}
+
+static uint32_t start_steps(const loop_t *p) { uint32_t steps = loop_period(p) / TICKS_A_STEP; return steps ? steps : 1u; }
+
+static void loop_derives(loop_t *p, uint32_t own)
+{
+    int32_t value = p->own[own], place = JOB[OWN_JOB[own]].places ? (int32_t)job_place(OWN_JOB[own], value) : 0;
+    switch (own) {
+    case OWN_PITCH: p->transpose = (int8_t)(place - 24); return;
+    case OWN_START: p->start = (uint16_t)((uint32_t)place % start_steps(p) * TICKS_A_STEP); return;
+    case OWN_NOTE_LENGTH: p->note_length = (uint16_t)(256.0f * snd_pow2(3.0f * snd_two_sided(value)) + 0.5f); return;
+    case OWN_QUANTISE: p->quantise = value == VALUE_MIDDLE ? NATURAL : (uint8_t)(value * 128 / VALUE_TOP); return;
+    case OWN_SWING: p->swing = (uint8_t)(value * 120 / VALUE_TOP); return;
+    default: return;
+    }
+}
+
+static void loop_paces(loops_t *l, uint32_t pad, int32_t value) { l->pace[pad] = (int8_t)((int32_t)job_place(J_LOOP_SPEED, value) - 2 + l->loop[pad].held); }
+
+static void own_put(instrument_t *i, uint32_t pad, uint32_t own, int32_t value)
+{
+    loops_t *l = &i->loops;
+    loop_t *p = &l->loop[pad], was = *p;
+    if (p->state == LOOP_EMPTY) return;
+    p->own[own] = (int16_t)value;
+    loop_derives(p, own);
+    if (l->changes >> pad & 1u && own != OWN_SPEED) { l->coming[pad].own[own] = (int16_t)value; loop_derives(&l->coming[pad], own); }
+    if (own == OWN_SPEED) loop_paces(l, pad, value);
+    if (own >= OWN_SHAPES && own < OWN_SHAPES + SND_SHAPES) snd_rig_shape(i->rig, pad, own - OWN_SHAPES, value);
+    if (was.start != p->start || was.quantise != p->quantise || was.swing != p->swing) loop_shifts(l, pad, instrument_tick(i));
+}
+
+static void live_shapes(instrument_t *i)
+{
+    i->shaped = (uint8_t)(i->automation ? i->now.sound + 1u : 0u);
+    for (uint32_t s = 0; s < SOUND_COUNT; s++) for (uint32_t k = 0; k < SND_SHAPES; k++) snd_rig_shape(i->rig, SND_SHAPED_LOOPS + s, k, i->shaped == s + 1u ? i->shape[k] : 0);
+}
+
+static int32_t value_at(const instrument_t *i, uint32_t key)
+{
+    if (key < KEY_DRUMS) return i->now.value[key / JOB_ROOM][key % JOB_ROOM];
+    if (key < KEY_LOOPS) return i->now.drum[(key - KEY_DRUMS) / CONTROL_COUNT][(key - KEY_DRUMS) % CONTROL_COUNT];
+    if (key < KEY_LIVE) return i->loops.loop[(key - KEY_LOOPS) / OWN_ROOM].own[(key - KEY_LOOPS) % OWN_ROOM];
+    return key == KEY_AUTOMATION ? i->automation : i->shape[key - KEY_LIVE];
+}
+
+static void value_to(instrument_t *i, uint32_t key, int32_t value)
+{
+    if (key < KEY_DRUMS) value_put(i, key / JOB_ROOM, key % JOB_ROOM, value);
+    else if (key < KEY_LOOPS) {
+        uint32_t drum = (key - KEY_DRUMS) / CONTROL_COUNT, control = (key - KEY_DRUMS) % CONTROL_COUNT;
+        if (i->now.drum[drum][control] == value) return;
+        i->now.drum[drum][control] = (int16_t)value;
+        rig_drum(i->rig, &i->now, drum, control);
+    } else if (key < KEY_LIVE) {
+        if (value_at(i, key) != value) own_put(i, (key - KEY_LOOPS) / OWN_ROOM, (key - KEY_LOOPS) % OWN_ROOM, value);
+    } else {
+        if (key == KEY_AUTOMATION) i->automation = (uint8_t)value; else i->shape[key - KEY_LIVE] = (int16_t)value;
+        live_shapes(i);
+    }
+}
+
+static int32_t value_rests(const instrument_t *i, uint32_t key)
+{
+    static const loop_t PLAIN = LOOP_PLAIN;
+    if (key < KEY_DRUMS) return set_base(&i->now, key / JOB_ROOM, key % JOB_ROOM);
+    if (key < KEY_LOOPS) return drum_base(&i->now, (key - KEY_DRUMS) / CONTROL_COUNT, (key - KEY_DRUMS) % CONTROL_COUNT);
+    return key < KEY_LIVE ? PLAIN.own[(key - KEY_LOOPS) % OWN_ROOM] : 0;
+}
+
+static void change_keep(instrument_t *i, uint32_t key, uint32_t pad, int32_t before)
+{
+    if (i->changes == CHANGE_COUNT) memmove(i->change, i->change + 1, --i->changes * sizeof i->change[0]);
+    i->change[i->changes++] = (change_t){(uint16_t)key, i->loops.step, (int16_t)before, (uint8_t)pad};
+}
+
+static int changes_newest(const instrument_t *i, uint32_t pad, uint32_t *step)
+{
+    for (uint32_t n = i->changes; n--;) if (pad == NO_PAD || i->change[n].pad == pad) { *step = i->change[n].step; return 1; }
+    return 0;
+}
+
+static uint32_t changes_undo(instrument_t *i, uint32_t step, uint32_t pad)
+{
+    uint32_t done = 0, kept = 0;
+    for (uint32_t n = i->changes; n--;) if (i->change[n].step == (uint16_t)step && (pad == NO_PAD || i->change[n].pad == pad)) { value_to(i, i->change[n].key, i->change[n].before); done |= i->change[n].pad < LOOP_COUNT ? 1u << i->change[n].pad : 0u; i->change[n].key = NO_KEY; }
+    for (uint32_t n = 0; n < i->changes; n++) if (i->change[n].key != NO_KEY) i->change[kept++] = i->change[n];
+    i->changes = (uint8_t)kept;
+    return done;
+}
+
+static void line_leaves(instrument_t *i, line_t *e, uint32_t step)
+{
+    if (!of_loop(e->key) || loop_full(&i->loops.loop[e->pad])) value_to(i, e->key, e->before);
+    line_sleeps(e, step);
+}
+
+static void lines_leave(instrument_t *i, uint32_t step, uint32_t keys_to)
+{
+    for (line_t *e = i->lines.line; e < i->lines.line + LINE_COUNT; e++) if (e->state == LINE_ON && e->key < keys_to) line_leaves(i, e, step);
+}
+
+static void take_shapes(instrument_t *i, uint32_t pad)
+{
+    if (!i->automation) return;
+    for (uint32_t k = 0; k < SND_SHAPES; k++) if (!lines_find(&i->lines, own_key(pad, OWN_SHAPES + k))) i->loops.loop[pad].own[OWN_SHAPES + k] = i->shape[k];
+    snd_rig_shape_hand(i->rig, SND_SHAPED_LOOPS + i->now.sound, pad, (uint32_t)(i->loops.loop[pad].origin - i->loops.top) % SND_SHAPE_ROUND);
+}
+
+static void loops_settle(instrument_t *i, uint32_t step, uint32_t since, int stretches)
+{
+    loops_t *l = &i->loops;
+    for (uint32_t pad = 0; l->fresh; pad++) {
+        if (!(l->fresh >> pad & 1u)) continue;
+        l->fresh &= (uint16_t)~(1u << pad);
+        const loop_t *p = &l->loop[pad];
+        int full = loop_full(p);
+        for (line_t *e = i->lines.line; e < i->lines.line + LINE_COUNT; e++) {
+            if (e->state != LINE_ON || e->pad != pad) continue;
+            if (!full && p->state == LOOP_EMPTY) line_leaves(i, e, step);
+            else if (full && e->taking) line_fits(&i->lines, e, loop_period(p), since ? since : loop_period(p), stretches);
+        }
+        if (full && i->took == pad + 1u) take_shapes(i, pad);
+        for (uint32_t k = 0; k < SND_SHAPES; k++) snd_rig_shape(i->rig, pad, k, full ? p->own[OWN_SHAPES + k] : 0);
+        if (i->took == pad + 1u) i->took = 0;
+    }
+}
+
+static void steps_back(instrument_t *i, uint32_t step, uint32_t pads)
+{
+    lines_step_back(&i->lines, step, pads);
+    loops_settle(i, step, 0, 0);
+    for (line_t *e = i->lines.line; e < i->lines.line + LINE_COUNT; e++) if (e->state == LINE_ON && i->loops.loop[e->pad].state == LOOP_EMPTY) line_leaves(i, e, step);
+}
+
+static int loop_has(const loops_t *l, uint32_t pad, uint32_t part, uint32_t drum)
+{
+    uint32_t chain = l->loop[pad].chain, steps = NOTE_COUNT;
+    if (chain == NO_CHAIN || !(l->chain[chain].parts >> part & 1u)) return 0;
+    for (uint32_t n = drum == NOBODY ? NO_NOTE : l->chain[chain].head; n != NO_NOTE && steps--; n = l->note[n].next) if (l->note[n].part == DRUM_PART && l->note[n].note == drum) return 1;
+    return drum == NOBODY;
+}
+
+static uint32_t driver_of(const instrument_t *i, uint32_t key)
+{
+    const loops_t *l = &i->loops;
+    uint32_t now = instrument_tick(i), best = NO_PAD, take = l->take != NO_PAD && l->loop[l->take].state != LOOP_WAITING ? l->take : (uint32_t)NO_PAD;
+    if (of_loop(key)) { uint32_t pad = (key - KEY_LOOPS) / OWN_ROOM; return pad == take || (loop_full(&l->loop[pad]) && (int32_t)(l->loop[pad].origin - now) <= 0) ? pad : (uint32_t)NO_PAD; }
+    if (key >= KEY_LOOPS) return NO_PAD;
+    uint32_t part = key < KEY_DRUMS ? key / JOB_ROOM : (uint32_t)DRUM_PART, drum = key < KEY_DRUMS ? (uint32_t)NOBODY : (key - KEY_DRUMS) / CONTROL_COUNT;
+    if (take != NO_PAD && loop_has(l, take, part, drum)) return take;
+    for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) {
+        const loop_t *p = &l->loop[pad];
+        if (loop_sounds(p) && (int32_t)(p->origin - now) <= 0 && loop_has(l, pad, part, drum) && (best == NO_PAD || (int16_t)(p->born - l->loop[best].born) >= 0)) best = pad;
+    }
+    return best == NO_PAD ? take : best;
+}
+
+static uint32_t line_place(const instrument_t *i, const line_t *e, uint32_t now)
+{
+    const loop_t *p = &i->loops.loop[e->pad];
+    return e->taking ? now - p->origin : loop_position(p, now) % loop_period(p);
+}
+
+static void speed_flat(instrument_t *i, uint32_t pad, int32_t value)
+{
+    loops_t *l = &i->loops;
+    line_t *e = lines_find(&i->lines, own_key(pad, OWN_SPEED));
+    if (e) { value_to(i, e->key, e->before); l->paced &= (uint16_t)~(1u << pad); }
+    loop_t to = loop_wanted(l, pad);
+    if (e && l->changes >> pad & 1u) { l->step++; back_keep(l, pad, 0); }
+    to.own[OWN_SPEED] = (int16_t)value;
+    to.speed = (int8_t)((int32_t)job_place(J_LOOP_SPEED, value) - 2);
+    to.held = 0;
+    loop_change(l, pad, to);
+    if (e) line_sleeps(e, l->step);
+}
+
+static void hand_moves(instrument_t *i, uint32_t key, int32_t value, int flat, int again)
+{
+    lines_t *l = &i->lines;
+    line_t *e = lines_find(l, key);
+    uint32_t pad = i->loops.stopped ? (uint32_t)NO_PAD : driver_of(i, key);
+    int32_t before = value_at(i, key);
+    if (i->loops.stopped) { flat = 1; pad = of_loop(key) ? (key - KEY_LOOPS) / OWN_ROOM : e ? e->pad : (uint32_t)NO_PAD; }
+    if (of_loop(key) && (key - KEY_LOOPS) % OWN_ROOM == OWN_SPEED && (flat || pad == NO_PAD)) { speed_flat(i, (key - KEY_LOOPS) / OWN_ROOM, value); return; }
+    if (e && e->touched && e->pad == pad && flat == !e->points) {
+        e->live = (int16_t)value;
+        e->touched = HAND_WRITES;
+        e->touched_ms = i->ms;
+        value_to(i, key, value);
+        return;
+    }
+    if (pad == NO_PAD && !e && !of_loop(key)) { value_to(i, key, value); return; }
+    if (!again) i->loops.step++;
+    const change_t *top = i->changes ? &i->change[i->changes - 1u] : 0;
+    if (!top || top->key != key || top->step != i->loops.step) change_keep(i, key, pad == NO_PAD && e ? e->pad : pad, before);
+    if (pad == NO_PAD) { if (e) line_sleeps(e, i->loops.step); value_to(i, key, value); return; }
+    e = lines_begin(l, key, pad, value, before, i->loops.step);
+    if (e) {
+        const loop_t *p = &i->loops.loop[pad];
+        uint32_t now = instrument_tick(i);
+        e->touched_ms = i->ms;
+        e->out = (int16_t)value;
+        e->taking = p->state == LOOP_RECORDING;
+        if (!flat && !line_moves(l, e, e->taking ? (uint32_t)LONGEST : loop_period(p), line_place(i, e, now) + POINT_TICKS / 2, value)) says(i, SAYS_FLAT, pad);
+    } else if (!flat) says(i, SAYS_FLAT, pad);
+    value_to(i, key, value);
+}
+
+static int same_hand(instrument_t *i, uint32_t key)
+{
+    int same = i->hand_key == key && i->ms - i->hand_ms < TOUCH_MS && i->hand_step == i->loops.step;
+    i->hand_key = (uint16_t)key;
+    i->hand_ms = i->ms;
+    return same;
+}
+
+static void hand_turns(instrument_t *i, uint32_t key, int32_t value)
+{
+    int again = same_hand(i, key);
+    hand_moves(i, key, value, controls_pair(&i->controls), again);
+    i->hand_step = i->loops.step;
+}
+
+static void line_reads(instrument_t *i, line_t *e, uint32_t ticks)
+{
+    int in_steps = JOB[job_of_key(e->key)].places != 0;
+    int32_t value = line_value(&i->lines, e, ticks, in_steps);
+    if (e->points && !in_steps) {
+        uint32_t passed = (line_point(e, ticks) + e->points - e->from) % e->points;
+        if (passed < e->passed && e->passed - passed > 1u) e->slide = SLIDE_BLOCKS;
+        e->passed = (uint16_t)passed;
+        if (e->slide) { value = e->out + (value - e->out) / e->slide; e->slide--; }
+    }
+    e->out = (int16_t)value;
+    value_to(i, e->key, value);
+}
+
+static void instrument_moves(instrument_t *i, uint32_t to)
+{
+    loops_t *l = &i->loops;
+    uint32_t paced = 0;
+    i->moves_turn++;
+    if (l->take != NO_PAD && l->loop[l->take].state == LOOP_RECORDING) i->took = (uint8_t)(l->take + 1u);
+    if (l->fresh) loops_settle(i, l->step, 0, 0);
+    for (uint32_t n = 0; n < LINE_COUNT; n++) {
+        line_t *e = &i->lines.line[n];
+        if (e->state != LINE_ON) continue;
+        const loop_t *p = &l->loop[e->pad];
+        if (e->touched) e->touched = i->ms - e->touched_ms >= TOUCH_MS ? HAND_OFF : i->ms - e->touched_ms >= HAND_MS ? HAND_RESTS : HAND_WRITES;
+        if (l->stopped || (!e->taking && !loop_full(p)) || (int32_t)(p->origin - to) > 0) continue;
+        if (of_loop(e->key) && (e->key - KEY_LOOPS) % OWN_ROOM == OWN_SPEED) paced |= 1u << e->pad;
+        uint32_t ticks = line_place(i, e, to);
+        if (e->touched == HAND_WRITES) {
+            if (!line_goes_on(&i->lines, e, ticks + POINT_TICKS / 2)) says(i, SAYS_FLAT, e->pad);
+            e->out = e->live;
+            if (e->points) e->passed = (uint16_t)((line_point(e, ticks) + e->points - e->from) % e->points);
+        } else if (e->slide || ((n + i->moves_turn) & 3u) == 0u) line_reads(i, e, ticks);
+    }
+    l->paced = (uint16_t)paced;
+    if (i->shaped != (i->automation ? i->now.sound + 1u : 0u)) live_shapes(i);
+}
+
+static void instrument_shapes(instrument_t *i, uint32_t from, uint32_t to)
+{
+    uint32_t used = i->rig->shapes.used;
+    for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) {
+        const loop_t *p = &i->loops.loop[pad];
+        if (!(used >> pad & 1u)) continue;
+        if (!loop_full(p)) { snd_rig_shape_step(i->rig, pad, 0.0f, (float)SND_SHAPE_ROUND, (float)(to - from)); continue; }
+        uint32_t period = loop_period(p), at = (int32_t)(p->origin - to) > 0 ? 0u : loop_position(p, to) % period;
+        snd_rig_shape_step(i->rig, pad, (float)at, (float)period, (float)(to - from) * (p->speed >= 0 ? (float)(1u << p->speed) : 1.0f / (float)(1u << -p->speed)));
+    }
+    for (uint32_t s = 0; s < SOUND_COUNT; s++) if (used >> (SND_SHAPED_LOOPS + s) & 1u) snd_rig_shape_step(i->rig, SND_SHAPED_LOOPS + s, (float)((to - i->loops.top) % SND_SHAPE_ROUND), (float)SND_SHAPE_ROUND, (float)(to - from));
+}

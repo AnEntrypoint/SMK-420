@@ -90,10 +90,11 @@ extern uint8_t _resource_start[];
 __attribute__((used)) static const volatile uint32_t res_want[3] = {0x544E5752u, 0u, 0u};
 __attribute__((used)) static const volatile uint32_t smkx_want[3] = {0x54575853u, 0u, 0u};
 
-enum { HALF_WORDS = HALF_FRAMES * 2u, OUT_SHIFT = 1, FRAME_TICKS = 544 };
+enum { HALF_WORDS = HALF_FRAMES * 2u, OUT_SHIFT = 1, FRAME_TICKS = 544, HALF_TICKS = (uint32_t)((uint64_t)HALF_FRAMES * 24000000u / FS), OPENS_IN = 1024 };
 static int32_t sound_out[2u * HALF_WORDS] __attribute__((aligned(32)));
 volatile uint32_t fm1_audio_irq_start_ticks, fm1_audio_irq_elapsed_ticks;
-static volatile uint8_t sound_runs;
+static volatile uint8_t sound_runs, sound_heard;
+static uint32_t sound_opened;
 volatile struct { uint32_t halves, late, most, nested; } smk_sound __attribute__((used));
 
 static void audio_block(int32_t *out, uint32_t n)
@@ -103,6 +104,27 @@ static void audio_block(int32_t *out, uint32_t n)
     if (usb.up && usb.config && !usb.suspended) ua_audio(out, 0, n, 4096u);
     fm1_irq_on();
     for (uint32_t i = 0; i < 2u * n; i++) out[i] >>= OUT_SHIFT;
+    if (sound_opened == OPENS_IN) return;
+    for (uint32_t i = 0; i < n; i++) {
+        out[2u * i] = (out[2u * i] >> 10) * (int32_t)sound_opened;
+        out[2u * i + 1u] = (out[2u * i + 1u] >> 10) * (int32_t)sound_opened;
+        if (sound_heard && sound_opened < OPENS_IN) sound_opened++;
+    }
+}
+
+static uint32_t halves_passed(uint32_t ticks, uint32_t turned)
+{
+    uint32_t whole = ticks / HALF_TICKS;
+    return whole + ((whole ^ turned) & 1u);
+}
+
+static uint32_t halves_late(uint32_t half, uint32_t begun, uint32_t ended, uint32_t half_after)
+{
+    static uint32_t last_half, last_begun;
+    uint32_t passed = smk_sound.halves ? halves_passed(begun - last_begun, half ^ last_half) : 1u, late = passed ? passed - 1u : 0u;
+    last_half = half;
+    last_begun = begun;
+    return late + (halves_passed(ended - begun, half ^ half_after) != 0u);
 }
 
 void fm1_alnk0_irq(void)
@@ -115,7 +137,7 @@ void fm1_alnk0_irq(void)
         audio_worker_check();
         for (uint32_t at = 0; at < HALF_FRAMES; at += CTL) audio_block(&sound_out[half * HALF_WORDS + 2u * at], CTL);
         fm1_audio_ack_half();
-        if (fm1_audio_free_half() != half) smk_sound.late++;
+        smk_sound.late += halves_late(half, begun, fm1_ticks(), fm1_audio_free_half());
         smk_sound.halves++;
         uint32_t took = fm1_ticks() - begun;
         if (took > smk_sound.most) smk_sound.most = took;
@@ -363,9 +385,7 @@ static void lights_turn(void)
     colour_t pad[PAD_COUNT];
     uint8_t lit[BUTTON_COUNT];
     lights_buttons(&instrument, &view, lit);
-    uint32_t bright = 0;
-    for (uint32_t b = 0; b < BUTTON_COUNT; b++) { fm1_led[b] = lit[b] == BRIGHT ? 1u : lit[b] == FAINT ? 2u : 0u; bright |= (uint32_t)(lit[b] == BRIGHT) << b; }
-    live.extra.bright = bright;
+    for (uint32_t b = 0; b < BUTTON_COUNT; b++) fm1_led[b] = lit[b] == BRIGHT ? 1u : lit[b] == FAINT ? 2u : 0u;
     if (fm1_ms - sent_ms < 50u) return;
     lights_pads(&instrument, &view, pad);
     for (uint32_t p = 0; p < PAD_COUNT; p++) padled_set(p, pad[p].red, pad[p].green, pad[p].blue);
@@ -530,6 +550,7 @@ static void fm1_main(void)
     (void)mel_ble_set(1);
     while (fm1_ms - muted < 400u) fm1_wdt_feed();
     fm1_audio_unmute();
+    sound_heard = 1;
     for (;;) {
         fm1_wdt_feed();
         usb_retry(fm1_ms);

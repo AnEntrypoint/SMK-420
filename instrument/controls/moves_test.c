@@ -1,0 +1,394 @@
+#include "instrument.h"
+#include <stdio.h>
+#include <stdlib.h>
+
+static instrument_t in;
+static snd_rig_t rig;
+static uint8_t tape[66400];
+static int16_t room[SND_REVERB_WORDS];
+static uint32_t ms_whole, frames, checks, bad;
+static float left[SND_BLOCK], right[SND_BLOCK];
+#define EXPECT(what, that) do { checks++; if (!(that)) { bad++; if (bad < 60u) printf("FAIL line %d: %s\n", __LINE__, what); } } while (0)
+
+static void sent(void *self, uint32_t ports, uint32_t tick, uint8_t byte) { (void)self; (void)ports; (void)tick; (void)byte; }
+static void turn(void) { instrument_run(&in, ms_whole, SND_BLOCK); frames += SND_BLOCK; ms_whole = (uint32_t)((uint64_t)frames * 17u / 750u); }
+static void sounding(void) { snd_rig_block(&rig, left, right, SND_BLOCK); }
+static void wait(uint32_t ms) { for (uint32_t until = ms_whole + ms; ms_whole < until;) turn(); }
+static void fresh(void)
+{
+    memset(&rig, 0, sizeof rig);
+    snd_rig_start(&rig, tape, sizeof tape, room);
+    instrument_begin(&in, &rig, sent, 0);
+    ms_whole = frames = 0;
+    wait(1000);
+}
+static void press(uint32_t button) { instrument_button(&in, button, 1); wait(40); }
+static void let(uint32_t button) { instrument_button(&in, button, 0); wait(10); }
+static void tap(uint32_t button) { press(button); let(button); }
+static void tap_pad(uint32_t pad) { instrument_pad(&in, pad, 100); wait(30); instrument_pad(&in, pad, 0); }
+static void key(uint32_t k, uint32_t held) { instrument_key(&in, k, 100); wait(held); instrument_key(&in, k, 0); }
+static void choose(uint32_t k) { press(GLOBE); wait(400); key(k, 30); let(GLOBE); }
+static int32_t is(uint32_t sound, uint32_t job) { return in.now.value[sound][job]; }
+static int32_t own(uint32_t pad, uint32_t n) { return in.loops.loop[pad].own[n]; }
+static void loop_of(uint32_t pad, uint32_t k, uint32_t beats) { tap_pad(pad); for (uint32_t n = 0; n < beats; n++) { key(k, 60); wait(440); } tap_pad(pad); }
+static uint32_t at_of(uint32_t pad) { return loop_position(&in.loops.loop[pad], instrument_tick(&in)) % loop_period(&in.loops.loop[pad]); }
+static void goes_to(uint32_t pad, uint32_t place) { for (uint32_t was = at_of(pad), n = 0; n < 200000u; n++) { turn(); uint32_t at = at_of(pad); if (at >= place && (was < place || was > at)) return; was = at; } }
+static uint32_t lines_on(void) { uint32_t on = 0; for (uint32_t n = 0; n < LINE_COUNT; n++) on += in.lines.line[n].state == LINE_ON; return on; }
+
+static int32_t drawn(uint32_t n) { return 2000 + (int32_t)(n < 40 ? n : 80 - n) * 250; }
+static void draw(uint32_t control, uint32_t hold) { for (uint32_t n = 0; n < 80; n++) { own_set(&in, hold, control, drawn(n)); wait(10); } }
+
+static void every_move_repeats(void)
+{
+    static const struct { uint8_t control, hold, places; } MOVED[] = {{K4, NO_HOLD, 0}, {K5, NO_HOLD, 0}, {K6, NO_HOLD, 0}, {K7, NO_HOLD, 1}, {K8, NO_HOLD, 0}, {F4, NO_HOLD, 0}, {K1, PARA, 0}, {K2, PARA, 0}, {K3, PARA, 1}, {K4, PARA, 0}, {K5, PARA, 0}, {K6, PARA, 0}, {K7, PARA, 1}, {K8, PARA, 0}, {F1, PARA, 0}, {F2, PARA, 0}, {F3, PARA, 0}, {F4, PARA, 0}, {K3, SEQ, 1}, {K4, SEQ, 0}, {K5, SEQ, 0}, {K6, SEQ, 0}, {K7, SEQ, 1}, {K8, SEQ, 1}};
+    for (uint32_t m = 0; m < sizeof MOVED / sizeof MOVED[0]; m++) {
+        static int32_t heard[4000];
+        uint32_t control = MOVED[m].control, hold = MOVED[m].hold;
+        fresh();
+        loop_of(0, 20, 4);
+        wait(700);
+        goes_to(0, 960);
+        uint32_t period = loop_period(&in.loops.loop[0]);
+        EXPECT("four beats", period == 3840u);
+        if (hold != NO_HOLD) press(hold);
+        goes_to(0, 960);
+        memset(heard, 0xFF, sizeof heard);
+        uint32_t from = at_of(0);
+        for (uint32_t n = 0; n < 1400u; n++) { if (n < 900u && n % 14u == 0u) own_set(&in, hold, control, drawn(n / 14u)); turn(); heard[at_of(0)] = own_get(&in, hold, control); }
+        int32_t last = own_get(&in, hold, control);
+        EXPECT("the last value stays while the loop comes round", MOVED[m].places || abs(last - drawn(64)) < 8);
+        goes_to(0, from > 40 ? from - 40 : 0);
+        EXPECT("until the place of the touch", own_get(&in, hold, control) == last);
+        goes_to(0, from + 30);
+        uint32_t wrong = 0, seen = 0;
+        for (uint32_t n = 0; n < 4000u * 9u; n++) {
+            turn();
+            uint32_t at = at_of(0);
+            int32_t now = own_get(&in, hold, control), least = VALUE_TOP, most = -1;
+            for (uint32_t near = at > 24 ? at - 24 : 0; near < at + 24 && near < 4000u; near++) if (heard[near] >= 0) { least = heard[near] < least ? heard[near] : least; most = heard[near] > most ? heard[near] : most; }
+            if (most < 0 || at - from < 30u || from - at < 30u) continue;
+            seen++;
+            wrong += now < least - 40 || now > most + 40;
+        }
+        if (wrong) printf("control %u hold %u: %u of %u away\n", control, hold, wrong, seen);
+        EXPECT("nine rounds the same, at the same place", seen > 14000u && !wrong);
+        if (hold != NO_HOLD) let(hold);
+    }
+}
+
+static void a_jump_stays_a_jump(void)
+{
+    fresh();
+    loop_of(0, 20, 4);
+    goes_to(0, 700);
+    own_set(&in, NO_HOLD, K4, 3000);
+    wait(60);
+    own_set(&in, NO_HOLD, K4, 3010);
+    goes_to(0, 1500);
+    own_set(&in, NO_HOLD, K4, 3020);
+    uint32_t place[2][2] = {{0}};
+    int32_t was = 3020;
+    goes_to(0, 1510);
+    for (uint32_t n = 0; n < 60; n++) { own_set(&in, NO_HOLD, K4, n < 20 ? 3020 : n < 40 ? 14000 : 6000); if (n == 20) place[0][0] = at_of(0); if (n == 40) place[0][1] = at_of(0); turn(); }
+    goes_to(0, 1490);
+    for (uint32_t n = 0; n < 200; n++) {
+        turn();
+        int32_t now = is(0, J_FILTER);
+        if (was < 8500 && now >= 8500 && !place[1][0]) place[1][0] = at_of(0);
+        if (was >= 10000 && now < 10000 && !place[1][1]) place[1][1] = at_of(0);
+        was = now;
+    }
+    printf("a flick up at %u and down at %u comes back at %u and %u\n", place[0][0], place[0][1], place[1][0], place[1][1]);
+    EXPECT("both edges within six milliseconds", abs((int32_t)(place[1][0] - place[0][0])) <= 12 && abs((int32_t)(place[1][1] - place[0][1])) <= 12);
+}
+
+static void the_seam_has_no_step(void)
+{
+    fresh();
+    loop_of(0, 20, 4);
+    goes_to(0, 2000);
+    for (uint32_t n = 0; n < 40; n++) { own_set(&in, NO_HOLD, K4, 2000 + (int32_t)n * 300); wait(10); }
+    int32_t was = is(0, J_FILTER), most = 0;
+    wait(700);
+    for (uint32_t n = 0; n < 9000; n++) { turn(); int32_t now = is(0, J_FILTER), by = abs(now - was); most = by > most ? by : most; was = now; }
+    printf("largest step of a move: %d of 11700\n", most);
+    EXPECT("the seam is a slope of five milliseconds", most > 0 && most < 11700 / 4);
+}
+
+static void only_its_own_dial(void)
+{
+    fresh();
+    loop_of(0, 20, 4);
+    draw(K4, NO_HOLD);
+    wait(800);
+    draw(K5, NO_HOLD);
+    wait(800);
+    EXPECT("two moves", lines_on() == 2);
+    const line_t *other = lines_find(&in.lines, sound_key(0, J_FILTER));
+    uint32_t born = other ? other->born : 0u;
+    draw(K5, NO_HOLD);
+    wait(800);
+    other = lines_find(&in.lines, sound_key(0, J_FILTER));
+    EXPECT("a new touch replaces that dial's move, the other stays", lines_on() == 2 && other && other->born == born);
+    draw(K1, NO_HOLD);
+    draw(F1, NO_HOLD);
+    draw(K1, FX);
+    draw(K4, KNOB_BANK);
+    draw(K4, ARP);
+    EXPECT("sends, levels, effects and big moves never repeat", lines_on() == 2);
+}
+
+static void whole_loop_flat(void)
+{
+    fresh();
+    loop_of(0, 20, 4);
+    draw(K4, NO_HOLD);
+    wait(800);
+    int32_t before = is(0, J_FILTER);
+    (void)before;
+    press(KNOB_BANK);
+    press(FADER_BANK);
+    EXPECT("both together are the panel at rest", controls_hold(&in.controls) == FADER_BANK && controls_pair(&in.controls));
+    instrument_turn(&in, K4, 700);
+    wait(20);
+    instrument_turn(&in, K4, 700);
+    let(FADER_BANK);
+    let(KNOB_BANK);
+    EXPECT("never a tap", !in.automation && in.swapped == SWAPPED_NOTHING);
+    int32_t flat = is(0, J_FILTER), least = VALUE_TOP, most = 0;
+    for (uint32_t n = 0; n < 8000; n++) { turn(); least = is(0, J_FILTER) < least ? is(0, J_FILTER) : least; most = is(0, J_FILTER) > most ? is(0, J_FILTER) : most; }
+    EXPECT("one value for the whole loop", least == flat && most == flat && lines_on() == 1);
+    tap(BACK);
+    least = VALUE_TOP; most = 0;
+    for (uint32_t n = 0; n < 8000; n++) { turn(); least = is(0, J_FILTER) < least ? is(0, J_FILTER) : least; most = is(0, J_FILTER) > most ? is(0, J_FILTER) : most; }
+    EXPECT("one step back brings the move", least < 2500 && most > 11000);
+    tap(BACK);
+    wait(3000);
+    EXPECT("another takes it away", !lines_on() && is(0, J_FILTER) == VALUE_MIDDLE);
+}
+
+static void automation(void)
+{
+    fresh();
+    loop_of(0, 20, 4);
+    loop_of(1, 0, 4);
+    wait(500);
+    press(FADER_BANK);
+    instrument_pad(&in, 0, 100);
+    instrument_pad(&in, 1, 100);
+    for (uint32_t n = 0; n < 40; n++) { instrument_turn(&in, K2, 200); wait(12); }
+    wait(1500);
+    EXPECT("no mute, no erase", in.loops.loop[0].state == LOOP_PLAYING && in.loops.loop[1].state == LOOP_PLAYING);
+    instrument_pad(&in, 0, 0);
+    instrument_pad(&in, 1, 0);
+    let(FADER_BANK);
+    EXPECT("GATE of both loops moves", lines_on() == 2 && lines_find(&in.lines, own_key(0, OWN_SHAPES + 1)) && lines_find(&in.lines, own_key(1, OWN_SHAPES + 1)));
+    EXPECT("and no tap", !in.automation);
+    uint32_t change = 0;
+    float was = rig.shapes.target[0][1];
+    for (uint32_t n = 0; n < 6000; n++) { turn(); change += rig.shapes.target[0][1] != was; was = rig.shapes.target[0][1]; }
+    EXPECT("the sound hears it", change > 50);
+    tap(BACK);
+    EXPECT("one step back for both", !lines_on() && !own(0, OWN_SHAPES + 1) && !own(1, OWN_SHAPES + 1));
+
+    tap(FADER_BANK);
+    EXPECT("a tap switches it on", in.automation);
+    instrument_turn(&in, K2, 9000);
+    wait(20);
+    EXPECT("on the sound in hand", rig.shapes.target[SND_SHAPED_LOOPS][1] > 0.5f && rig.shapes.target[SND_SHAPED_LOOPS + 1][1] == 0.0f && is(0, J_DELAY) == 0);
+    loop_of(2, 22, 4);
+    wait(100);
+    EXPECT("a take keeps it as its own", own(2, OWN_SHAPES + 1) == 9000 && rig.shapes.target[2][1] > 0.5f && rig.shapes.target[0][1] == 0.0f);
+    tap(FADER_BANK);
+    wait(50);
+    EXPECT("a tap ends it, the loop keeps its own", !in.automation && rig.shapes.target[SND_SHAPED_LOOPS][1] == 0.0f && own(2, OWN_SHAPES + 1) == 9000);
+}
+
+static void clear_is_one_press(void)
+{
+    fresh();
+    loop_of(0, 20, 4);
+    loop_of(1, 0, 4);
+    draw(K4, NO_HOLD);
+    press(KNOB_BANK);
+    press(FADER_BANK);
+    instrument_turn(&in, K6, 3000);
+    let(FADER_BANK);
+    let(KNOB_BANK);
+    own_set(&in, SEQ, K6, 5000);
+    in.picked_loop = 1;
+    hand_turns(&in, own_key(1, OWN_LEVEL), 6000);
+    own_set(&in, NO_HOLD, K1, 5000);
+    tap(FADER_BANK);
+    instrument_turn(&in, K1, 8000);
+    wait(700);
+    uint32_t lines = lines_on(), swing = in.loops.loop[1].swing;
+    EXPECT("something of everything", lines == 4 && swing && in.shape[0]);
+    press(GLOBE);
+    wait(400);
+    instrument_key(&in, RESET_KEY, 100);
+    turn();
+    EXPECT("cleared at the press", !loop_full(&in.loops.loop[0]) && !loop_full(&in.loops.loop[1]) && !lines_on());
+    EXPECT("AUTOMATION off, its dials at rest", !in.automation && !in.shape[0]);
+    EXPECT("values as before the loops' moves", is(0, J_FILTER) == VALUE_MIDDLE && is(0, J_DRIVE) == 0);
+    EXPECT("sends stay", is(0, J_REVERB) == 5000);
+    instrument_key(&in, RESET_KEY, 0);
+    uint32_t step = in.loops.step;
+    key(RESET_KEY, 40);
+    let(GLOBE);
+    EXPECT("nothing left: no step", in.loops.step == step);
+    wait(300);
+    loop_of(0, 20, 4);
+    wait(300);
+    EXPECT("the next loop starts clean", in.loops.loop[0].own[OWN_LEVEL] == OWN_NO_GAIN && !in.loops.loop[0].swing && !lines_on() && !in.loops.loop[1].own[OWN_SHAPES]);
+    tap(BACK);
+    tap(BACK);
+    wait(50);
+    EXPECT("one step brings everything back", loop_full(&in.loops.loop[0]) && loop_full(&in.loops.loop[1]) && lines_on() == lines && in.loops.loop[1].swing && in.automation && in.shape[0] == 8000);
+    wait(3000);
+    EXPECT("and it moves", is(0, J_DRIVE) == 3000);
+
+    fresh();
+    tap_pad(3);
+    key(20, 60);
+    wait(1500);
+    press(GLOBE);
+    wait(400);
+    key(RESET_KEY, 30);
+    let(GLOBE);
+    EXPECT("a running take is cleared too", !loop_full(&in.loops.loop[3]) && in.loops.take == NO_PAD);
+    tap(BACK);
+    EXPECT("and comes back as a loop of the nearest length", in.loops.loop[3].state == LOOP_PLAYING && loop_period(&in.loops.loop[3]) == 3840u);
+    fresh();
+    tap_pad(3);
+    step = in.loops.step;
+    choose(RESET_KEY);
+    EXPECT("a take that waits leaves nothing", in.loops.loop[3].state == LOOP_EMPTY && in.loops.take == NO_PAD && in.loops.step == step);
+}
+
+static void a_drum_by_holding(void)
+{
+    fresh();
+    loop_of(0, LOW_D, 4);
+    instrument_key(&in, LOW_D, 100);
+    wait(200);
+    EXPECT("not yet", drum_in_hand(&in) == NOBODY);
+    wait(200);
+    EXPECT("held 0.35 s it is in hand", drum_in_hand(&in) == LOW_D);
+    instrument_turn(&in, K7, 3000);
+    wait(20);
+    instrument_key(&in, LOW_D, 0);
+    EXPECT("its pitch alone, as a move", in.now.drum[LOW_D][K7] == VALUE_MIDDLE + 3000 && in.now.drum[LOW_C][K7] == VALUE_MIDDLE && lines_find(&in.lines, KEY_DRUMS + LOW_D * CONTROL_COUNT + K7));
+    EXPECT("the sound in hand untouched", place_value(J_PITCH, 12) == is(0, J_PITCH));
+    choose(LOW_DS);
+    EXPECT("GLOBE and low D# takes the drums off the low keys", !in.route.drums_low);
+    choose(LOW_DS);
+    EXPECT("and puts them back", in.route.drums_low);
+}
+
+static void moves_stay_with_the_loop(void)
+{
+    fresh();
+    loop_of(0, 20, 4);
+    goes_to(0, 100);
+    for (uint32_t n = 0; n < 3000; n++) { if (at_of(0) < 960u || n < 20u) own_set(&in, NO_HOLD, K4, 1000); else if (at_of(0) < 1920u) own_set(&in, NO_HOLD, K4, 5000); else break; turn(); }
+    own_set(&in, NO_HOLD, K4, 9000);
+    wait(700);
+    for (uint32_t act = 0; act < 5; act++) {
+        if (act == 1) { tap(PLAY); wait(1333); tap(PLAY); }
+        if (act == 2) { choose(LOW_C); wait(700); }
+        if (act == 3) { press(GLOBE); wait(400); instrument_key(&in, LOW_F, 100); let(GLOBE); }
+        if (act == 4) { instrument_key(&in, LOW_F, 0); own_set(&in, SEQ, K1, place_value(J_COPY, 1)); wait(4500); EXPECT("twice as long", loop_period(&in.loops.loop[0]) == 7680u); }
+        for (uint32_t round = 0; round < 3; round++) for (uint32_t part = 0; part < 3; part++) {
+            static const int32_t WANT[3] = {1000, 5000, 9000};
+            goes_to(0, 400 + part * 960);
+            EXPECT("the same value at the same place", abs(is(0, J_FILTER) - WANT[part]) < 8);
+        }
+    }
+}
+
+static void longer_than_the_loop(void)
+{
+    fresh();
+    loop_of(0, 20, 2);
+    uint32_t period = loop_period(&in.loops.loop[0]);
+    goes_to(0, 0);
+    uint32_t start = instrument_tick(&in);
+    static int32_t at_place[8000];
+    static uint32_t when[8000];
+    for (uint32_t since; (since = instrument_tick(&in) - start) < period * 5u / 2u;) { int32_t value = 500 + (int32_t)(since * 14000u / (period * 3u)); own_set(&in, NO_HOLD, K4, value); at_place[at_of(0)] = value; when[at_of(0)] = since; turn(); }
+    wait(700);
+    uint32_t wrong = 0;
+    for (uint32_t n = 0; n < 8000; n++) { turn(); uint32_t at = at_of(0); int32_t was = at_place[at]; if (!was || when[at] < period * 3u / 2u + 60u || (at > period / 2u - 60u && at < period / 2u + 300u) || at < 40u || at > period - 40u) continue; if (abs(is(0, J_FILTER) - was) > 160 && wrong++ < 5u) printf("at %u: %d for %d\n", at, is(0, J_FILTER), was); }
+    EXPECT("the last pass is what repeats", !wrong);
+    if (wrong) printf("%u away\n", wrong);
+}
+
+static void undo_and_random_hands(void)
+{
+    uint32_t seed = 7;
+    fresh();
+    for (uint32_t n = 0; n < 60000; n++) {
+        seed = seed * 1664525u + 1013904223u;
+        uint32_t what = seed >> 24, more = seed >> 8 & 0xFFFFu;
+        if (what < 90) own_set(&in, what % 3u ? NO_HOLD : what % 2u ? SEQ : PARA, more % CONTROL_COUNT, (int32_t)(more % (VALUE_TOP + 1u)));
+        else if (what < 110) tap_pad(more % 6u);
+        else if (what < 140) key(more % KEY_COUNT, 20);
+        else if (what < 146) tap(BACK);
+        else if (what < 149) choose(more % LOW_KEYS);
+        else if (what < 152) tap(FADER_BANK);
+        else if (what < 156) tap(PLAY);
+        else if (what < 158) { press(BACK); own_set(&in, BACK, K4, 0); let(BACK); }
+        else if (what < 161) { press(BACK); tap_pad(more % 6u); let(BACK); }
+        else if (what < 166) { press(FADER_BANK); instrument_pad(&in, more % 6u, 100); instrument_turn(&in, more % 8u, 2000); instrument_pad(&in, more % 6u, 0); let(FADER_BANK); }
+        turn();
+        uint32_t owners[LINE_CHUNKS] = {0}, used = 0;
+        for (uint32_t e = 0; e < LINE_COUNT; e++) {
+            const line_t *x = &in.lines.line[e];
+            if (x->state == LINE_FREE) continue;
+            if (x->state == LINE_ON) {
+                EXPECT("a move belongs to a loop that is there", in.loops.loop[x->pad].state != LOOP_EMPTY || in.loops.fresh);
+                EXPECT("one move a control", lines_find(&in.lines, x->key) == x);
+                EXPECT("within the loop", !x->points || (x->from < x->points && x->at < x->points && x->span));
+            }
+            for (uint32_t c = 0; c < LINE_PIECES; c++) if (x->chunk[c] != NO_CHUNK) owners[x->chunk[c] % LINE_CHUNKS]++;
+        }
+        for (uint32_t c = 0; c < LINE_CHUNKS; c++) { EXPECT("each piece has one owner or none", owners[c] == in.lines.taken[c]); used += in.lines.taken[c]; }
+        EXPECT("the count of pieces", used == in.lines.used);
+        for (uint32_t p = 0; p < LOOP_COUNT; p++) for (uint32_t o = 0; o < OWN_COUNT; o++) EXPECT("own values in range", own(p, o) >= 0 && own(p, o) <= VALUE_TOP);
+    }
+}
+
+static void a_full_store_is_said(void)
+{
+    fresh();
+    loop_of(0, 20, 4);
+    wait(200);
+    for (uint32_t n = 0; n < LINE_COUNT; n++) if (in.lines.line[n].state == LINE_FREE) in.lines.line[n] = (line_t){.state = LINE_ON, .key = (uint16_t)(own_key(0, OWN_COUNT + n % 4u)), .pad = 9};
+    in.notice = SAYS_NOTHING;
+    own_set(&in, NO_HOLD, K4, 3000);
+    EXPECT("no move left: the value holds and it is said", is(0, J_FILTER) == 3000 && in.notice == SAYS_FLAT);
+    wait(3000);
+    EXPECT("and stays", is(0, J_FILTER) == 3000);
+    tap(BACK);
+    EXPECT("one step back", is(0, J_FILTER) == VALUE_MIDDLE);
+}
+
+int main(void)
+{
+    every_move_repeats();
+    a_jump_stays_a_jump();
+    the_seam_has_no_step();
+    only_its_own_dial();
+    whole_loop_flat();
+    automation();
+    clear_is_one_press();
+    a_drum_by_holding();
+    moves_stay_with_the_loop();
+    longer_than_the_loop();
+    a_full_store_is_said();
+    undo_and_random_hands();
+    sounding();
+    printf("moves: %u of %u checks failed; %u bytes, a move %u\n", bad, checks, (unsigned)sizeof in.lines, (unsigned)sizeof(line_t));
+    return bad != 0;
+}

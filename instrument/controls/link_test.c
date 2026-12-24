@@ -252,6 +252,7 @@ static void whose_side(void)
     let(PARA);
     told(FAR_NOT_THERE, "00 00 00 00 01");
     press(PARA);
+    looks();
     wait(400);
     clear();
     turn_knob(K1, 1600);
@@ -285,7 +286,7 @@ static void whose_side(void)
 
 static void low_keys(void)
 {
-    static const uint8_t FXS[LOW_KEYS] = {40, 82, 41, 83, 42, 43, 84, 44, 85, 45, 86, 46}, GLOBES[LOW_KEYS] = {123, 125, 47, 124, 70, 71, 98, 64, 126, 113, 127, 91};
+    static const uint8_t FXS[LOW_KEYS] = {40, 82, 41, 83, 42, 43, 84, 44, 85, 45, 86, 46}, GLOBES[LOW_KEYS] = {123, 125, 47, 124, 70, 71, 98, 64, 126, 113, 127, 0};
     fresh(1);
     press(GLOBE);
     wait(400);
@@ -298,10 +299,12 @@ static void low_keys(void)
     wait(500);
     press(GLOBE);
     wait(400);
-    for (uint32_t k = 0; k < LOW_KEYS; k++) { clear(); key(k, 100); wait(30); EXPECT("GLOBE's low keys are its own, lit or not", count_of(9, 16, GLOBES[k]) == 1u && count_of(8, 16, GLOBES[k]) == 1u && on_channel(16) == 2u); }
+    for (uint32_t k = 0; k < LOW_B; k++) { clear(); key(k, 100); wait(30); EXPECT("GLOBE's low keys are its own, lit or not", count_of(9, 16, GLOBES[k]) == 1u && count_of(8, 16, GLOBES[k]) == 1u && on_channel(16) == 2u); }
+    clear(); key(LOW_B, 100); wait(30); EXPECT("low B sends nothing", !on_channel(16));
+    clear(); key(RESET_KEY, 100); wait(30); EXPECT("RESET sends CLEAR ALL", count_of(9, 16, 91) == 1u && count_of(8, 16, 91) == 1u && on_channel(16) == 2u);
     let(GLOBE);
     tap(BT);
-    EXPECT("and never ours", !in.loops.any_beat && !in.now.gate_mode);
+    EXPECT("and never ours", !in.loops.any_beat);
     press(FX);
     wait(400);
     for (uint32_t k = 0; k < LOW_KEYS; k++) { clear(); key(k, 100); wait(30); EXPECT("dark: throws stay ours, drops go to both", count_of(9, 16, FXS[k]) == (k == LOW_C || k == LOW_D ? 0u : 1u)); }
@@ -557,6 +560,7 @@ static void input_levels(void)
     tap(BT);
     wait(500);
     press(GLOBE);
+    looks();
     wait(400);
     clear();
     instrument_turn(&in, K1, 600);

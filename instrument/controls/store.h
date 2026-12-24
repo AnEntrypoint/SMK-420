@@ -3,8 +3,7 @@
 #pragma once
 
 enum { PART_END, PART_NOW, PART_MOMENT, PART_LOOPS, PART_LINES, PART_SOUND, PART_KIT, PART_TEMPO, PART_PHRASE };
-enum { STORE_HOLD_MS = 1000, STORE_LEFT_MS = 10000, STORE_TOLD_MS = 1000, STORE_FAILED_MS = 2500, STORE_KNOB_STEP = 512, NOTES_A_BLOCK = 24, CHUNKS_A_BLOCK = 4, SET_WORDS = SOUND_COUNT * J_COUNT + KIT_DRUMS * CONTROL_COUNT, SET_UNTOUCHED = 128 };
-_Static_assert((int)STYLES <= (int)SET_UNTOUCHED, "a style leaves room for the mark of an untouched set");
+enum { STORE_HOLD_MS = 1000, STORE_LEFT_MS = 10000, STORE_TOLD_MS = 1000, STORE_FAILED_MS = 2500, STORE_KNOB_STEP = 512, NOTES_A_BLOCK = 24, PIECES_A_BLOCK = 24, PIECE_POINTS = 64, PIECE_AWAY = 24, LOOP_OLDEST = 4095 };
 static const uint8_t STORES[] = {HOLDS_SET, HOLDS_LOOPS, HOLDS_SOUND, HOLDS_KIT, HOLDS_START};
 
 static void put_two(writer_t *w, uint32_t v) { writer_byte(w, v & 255u); writer_byte(w, v >> 8 & 255u); }
@@ -17,7 +16,35 @@ static uint32_t take_number(reader_t *r)
     return v;
 }
 static int32_t value_fit(int32_t v) { return v < 0 ? 0 : v > VALUE_TOP ? VALUE_TOP : v; }
-static int16_t *set_word(set_t *s, uint32_t n) { return n < SOUND_COUNT * J_COUNT ? &s->value[n / J_COUNT][n % J_COUNT] : &s->drum[(n - SOUND_COUNT * J_COUNT) / CONTROL_COUNT][(n - SOUND_COUNT * J_COUNT) % CONTROL_COUNT]; }
+static int key_stored(uint32_t key)
+{
+    uint32_t job = key % JOB_ROOM;
+    if (key >= KEY_DRUMS) return key < KEY_LOOPS;
+    return job && job < J_COUNT && job != J_FAMILY && job != J_SOUND && job != J_KIT && (JOB[job].scope == PER_SOUND || (JOB[job].scope == OF_ALL && key < JOB_ROOM));
+}
+static int16_t *set_at(set_t *s, uint32_t key) { return key < KEY_DRUMS ? &s->value[key / JOB_ROOM][key % JOB_ROOM] : &s->drum[(key - KEY_DRUMS) / CONTROL_COUNT][(key - KEY_DRUMS) % CONTROL_COUNT]; }
+
+static void put_words(writer_t *w, const set_t *s, const set_t *plain, uint32_t from, uint32_t to)
+{
+    uint32_t next = from;
+    for (uint32_t key = from; key < to; key++) {
+        if (!key_stored(key) || *set_at((set_t *)(uintptr_t)s, key) == *set_at((set_t *)(uintptr_t)plain, key)) continue;
+        put_number(w, key - next + 1u);
+        put_two(w, (uint32_t)*set_at((set_t *)(uintptr_t)s, key));
+        next = key + 1u;
+    }
+    put_number(w, 0);
+}
+
+static void take_words(reader_t *r, set_t *s, uint32_t from, uint32_t to)
+{
+    for (uint32_t next = from, skip; !r->over && (skip = take_number(r)) != 0u && skip <= to - next;) {
+        uint32_t key = next + skip - 1u;
+        int32_t value = value_fit((int16_t)take_two(r));
+        if (key_stored(key)) *set_at(s, key) = (int16_t)value;
+        next = key + 1u;
+    }
+}
 
 static void put_sung(writer_t *w, const set_t *s)
 {
@@ -55,34 +82,49 @@ static int take_phrase(reader_t *r, phrase_t *p)
     return 1;
 }
 
-static void put_set(writer_t *w, set_t *s, set_t *plain)
+static void put_choice(writer_t *w, const set_t *s)
 {
-    uint32_t style = set_style(s), skipped = 0;
-    set_make(plain, style);
-    int untouched = !memcmp(s, plain, sizeof *s);
-    writer_byte(w, untouched ? style | SET_UNTOUCHED : style);
-    if (untouched) return;
-    for (uint32_t n = 0; n < SET_WORDS; n++) {
-        if (*set_word(s, n) == *set_word(plain, n)) { skipped++; continue; }
-        put_number(w, skipped + 1u);
-        put_two(w, (uint32_t)*set_word(s, n));
-        skipped = 0;
-    }
-    put_number(w, 0);
+    put_two(w, kit_number(s));
+    for (uint32_t n = 0; n < SOUND_DRUMS; n++) put_two(w, sound_number(s, n));
+}
+
+static uint32_t take_choice(reader_t *r, choice_t37 *c)
+{
+    uint32_t lost = !kit_where(take_two(r), &c->kit);
+    for (uint32_t n = 0; n < SOUND_DRUMS; n++) lost |= !sound_where(take_two(r), n, &c->family[n], &c->place[n]);
+    return lost;
+}
+
+static void set_plain(set_t *plain, const set_t *of)
+{
+    choice_t37 c = {.kit = (uint8_t)set_style(of)};
+    for (uint32_t n = 0; n < SOUND_DRUMS; n++) { c.family[n] = (uint8_t)job_place(J_FAMILY, of->value[n][J_FAMILY]); c.place[n] = (uint8_t)job_place(J_SOUND, of->value[n][J_SOUND]); }
+    set_chosen(plain, &c);
+}
+
+static void put_set(writer_t *w, const set_t *s, set_t *plain)
+{
+    set_plain(plain, s);
+    int touched = memcmp(s, plain, sizeof *s) != 0;
+    put_choice(w, s);
+    writer_byte(w, (uint32_t)touched);
+    if (!touched) return;
+    put_words(w, s, plain, 0, KEY_LOOPS);
     put_two(w, s->playing);
     for (uint32_t n = 0; n < LEVELS; n++) writer_byte(w, s->level[n]);
     for (uint32_t n = 0; n < SOUND_COUNT; n++) { writer_byte(w, s->chord[n]); writer_byte(w, s->moves[n]); writer_byte(w, s->wave[n]); }
-    const uint8_t rest[8] = {s->arps, s->chords, s->repeats, s->scales, s->root, s->sound, s->gate_mode, s->used};
+    const uint8_t rest[7] = {s->arps, s->chords, s->repeats, s->scales, s->root, s->sound, s->used};
     for (uint32_t n = 0; n < sizeof rest; n++) writer_byte(w, rest[n]);
     put_sung(w, s);
 }
 
-static void take_set(reader_t *r, set_t *s)
+static uint32_t take_set(reader_t *r, set_t *s)
 {
-    uint32_t said = reader_byte(r), style = said & (SET_UNTOUCHED - 1u), n = 0, skip;
-    set_make(s, style < STYLES ? style : 0u);
-    if (said & SET_UNTOUCHED) return;
-    while (!r->over && (skip = take_number(r)) != 0u && skip <= SET_WORDS - n) { n += skip; *set_word(s, n - 1u) = (int16_t)value_fit((int16_t)take_two(r)); }
+    choice_t37 c;
+    uint32_t lost = take_choice(r, &c), n;
+    set_chosen(s, &c);
+    if (!reader_byte(r)) return lost;
+    take_words(r, s, 0, KEY_LOOPS);
     s->playing = (uint16_t)take_two(r);
     for (n = 0; n < LEVELS; n++) { uint32_t level = reader_byte(r); s->level[n] = (uint8_t)(level > 127u ? 127u : level); }
     for (n = 0; n < SOUND_COUNT; n++) {
@@ -97,13 +139,17 @@ static void take_set(reader_t *r, set_t *s)
     s->scales = (uint8_t)reader_byte(r) & 1u;
     s->root = (uint8_t)(reader_byte(r) % 12u);
     s->sound = (uint8_t)(reader_byte(r) % SOUND_DRUMS);
-    s->gate_mode = (uint8_t)(reader_byte(r) % GATE_MODES);
     s->used = (uint8_t)reader_byte(r) & 1u;
     take_sung(r, s);
+    return lost;
 }
 
-static void put_loops(writer_t *w, const loops_t *l)
+static int32_t speed_value(int32_t speed) { return place_value(J_LOOP_SPEED, (uint32_t)(speed < -2 ? 0 : speed > 2 ? 4 : speed + 2)); }
+
+static void put_loops(writer_t *w, const instrument_t *i)
 {
+    static const loop_t PLAIN = LOOP_PLAIN;
+    const loops_t *l = &i->loops;
     writer_byte(w, l->any_beat);
     for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) {
         const loop_t kept = loop_unheld(l->loop[pad]), *p = &kept;
@@ -114,12 +160,17 @@ static void put_loops(writer_t *w, const loops_t *l)
         put_two(w, p->content);
         put_two(w, p->copied);
         put_two(w, p->room);
-        put_two(w, p->note_length);
         writer_byte(w, p->state == LOOP_PLAYING);
-        writer_byte(w, p->quantise);
-        writer_byte(w, p->swing);
-        writer_byte(w, (uint8_t)p->speed);
-        writer_byte(w, (uint8_t)p->transpose);
+        put_two(w, (uint16_t)(l->step - p->born) > LOOP_OLDEST ? (uint32_t)LOOP_OLDEST : (uint16_t)(l->step - p->born));
+        for (uint32_t own = 0; own < OWN_COUNT; own++) {
+            int32_t value = p->own[own];
+            for (const line_t *e = i->lines.line; e < i->lines.line + LINE_COUNT; e++) if (e->state == LINE_ON && e->key == own_key(pad, own)) value = e->before;
+            if (own == OWN_SPEED) value = speed_value(p->speed);
+            if (value == PLAIN.own[own] || (own == OWN_SPEED && !p->speed)) continue;
+            writer_byte(w, own + 1u);
+            put_two(w, (uint32_t)value);
+        }
+        writer_byte(w, 0);
         put_number(w, ahead);
         put_number(w, l->chain[p->chain].count);
         for (uint32_t n = l->chain[p->chain].head; n != NO_NOTE; n = l->note[n].next) {
@@ -135,21 +186,47 @@ static void put_loops(writer_t *w, const loops_t *l)
     writer_byte(w, 0);
 }
 
+static int piece_fits(const lines_t *l, const line_t *e, uint32_t from, uint32_t count, int32_t start)
+{
+    int32_t end = line_kept(l, e, from + count - 1u);
+    for (uint32_t n = 1; n < count; n++) {
+        int32_t away = line_kept(l, e, from + n - 1u) - (start + (end - start) * (int32_t)n / (int32_t)count);
+        if (away > PIECE_AWAY || away < -PIECE_AWAY) return 0;
+    }
+    return 1;
+}
+
+static void put_line(writer_t *w, const lines_t *l, const line_t *e)
+{
+    int32_t value = 0;
+    for (uint32_t p = 0, count; p < e->points; p += count) {
+        uint32_t there = (uint32_t)line_recorded(l, e, p), most = 1;
+        while (p + most < e->points && (uint32_t)line_recorded(l, e, p + most) == there && (!there || most < PIECE_POINTS)) most++;
+        count = most;
+        while (there && count > 1u && !piece_fits(l, e, p, count, value)) count = (count + 1u) / 2u;
+        put_number(w, count << 1 | there);
+        if (!there) continue;
+        int32_t by = line_kept(l, e, p + count - 1u) - value;
+        put_number(w, by < 0 ? (uint32_t)-by << 1 | 1u : (uint32_t)by << 1);
+        value += by;
+    }
+}
+
 static void put_lines(writer_t *w, const lines_t *l)
 {
-    for (uint32_t n = 0; n < LINE_COUNT; n++) {
-        const line_t *e = &l->line[n];
-        if (!line_on(e)) continue;
-        writer_byte(w, e->bars);
-        writer_byte(w, e->key);
-        put_two(w, (uint32_t)e->last);
-        for (uint32_t bar = 0; bar < e->bars; bar++) {
-            const chunk_t *c = e->chunk[bar] == NO_CHUNK ? 0 : &l->chunk[e->chunk[bar]];
-            writer_byte(w, c != 0);
-            if (!c) continue;
-            for (uint32_t b = 0; b < 8u; b++) writer_byte(w, (uint32_t)(c->recorded >> (8u * b)) & 255u);
-            for (uint32_t b = 0; b < POINTS_A_BAR; b++) if (c->recorded >> b & 1u) writer_byte(w, c->value[b]);
-        }
+    for (const line_t *e = l->line; e < l->line + LINE_COUNT; e++) {
+        if (e->state != LINE_ON || e->taking) continue;
+        writer_byte(w, e->pad + 1u);
+        put_two(w, e->key);
+        put_two(w, (uint32_t)e->before);
+        put_two(w, (uint32_t)e->live);
+        put_two(w, e->points);
+        if (!e->points) continue;
+        put_number(w, e->span);
+        put_two(w, e->from);
+        put_two(w, e->at);
+        put_two(w, e->written);
+        put_line(w, l, e);
     }
     writer_byte(w, 0);
 }
@@ -162,15 +239,18 @@ static void store_says(void *self, writer_t *w)
     uint32_t holds = STORES[i->store.what], s = i->now.sound;
     if (holds == HOLDS_SOUND) {
         writer_byte(w, PART_SOUND);
-        for (uint32_t j = 0; j < J_COUNT; j++) if (JOB[j].scope == PER_SOUND) put_two(w, (uint32_t)i->now.value[s][j]);
+        put_two(w, sound_number(&i->now, s));
+        set_plain(&i->coming, &i->now);
+        put_words(w, &i->now, &i->coming, s * JOB_ROOM, (s + 1u) * JOB_ROOM);
         writer_byte(w, i->now.moves[s]);
         writer_byte(w, i->now.wave[s]);
         writer_byte(w, i->now.chord[s]);
     }
     if (holds == HOLDS_KIT) {
         writer_byte(w, PART_KIT);
-        put_two(w, (uint32_t)i->now.value[0][J_KIT]);
-        for (uint32_t d = 0; d < KIT_DRUMS; d++) for (uint32_t c = 0; c < CONTROL_COUNT; c++) put_two(w, (uint32_t)i->now.drum[d][c]);
+        put_two(w, kit_number(&i->now));
+        set_plain(&i->coming, &i->now);
+        put_words(w, &i->now, &i->coming, KEY_DRUMS, KEY_LOOPS);
         put_sung(w, &i->now);
     }
     if (holds == HOLDS_SET || holds == HOLDS_START) {
@@ -183,7 +263,7 @@ static void store_says(void *self, writer_t *w)
     if (holds == HOLDS_SET || holds == HOLDS_LOOPS) {
         if (holds == HOLDS_LOOPS) put_tempo(w, i);
         writer_byte(w, PART_LOOPS);
-        put_loops(w, &i->loops);
+        put_loops(w, i);
         writer_byte(w, PART_LINES);
         put_lines(w, &i->lines);
     }
@@ -224,7 +304,7 @@ static int store_button(instrument_t *i, uint32_t button, int down)
     if (i->store.state != STORE_OPEN || (button != OCTAVE_DOWN && button != OCTAVE_UP) || !down) return 0;
     if (button == OCTAVE_DOWN) { store_closes(i); says(i, SAYS_DROPPED, NOBODY); return 1; }
     if (mc_side(i) && mc_there(i)) { link_tap(&i->link, MC, MC_SAVE); store_closes(i); return 1; }
-    if (store_offers(i)) { i->store.state = STORE_WRITES; i->revision++; }
+    if (store_offers(i)) { levels_out(i, &i->now); i->store.state = STORE_WRITES; i->revision++; }
     i->store.touched_ms = i->ms;
     return 1;
 }
@@ -303,19 +383,25 @@ static void bring_reads(instrument_t *i, const flash_t *f)
     reader_t *r = &i->bring.reader;
     reader_start(r, f, &i->places.place[i->bring.place]);
     i->bring.bpm = 0;
+    i->bring.lost = 0;
     for (uint32_t part; !r->over && (part = reader_byte(r)) != PART_END;) {
         if (part == PART_TEMPO) i->bring.bpm = take_number(r);
-        else if (part == PART_NOW) { take_set(r, &i->coming); memset(i->aside, 0, sizeof i->aside); memset(&i->phrase_aside, 0, sizeof i->phrase_aside); }
-        else if (part == PART_MOMENT) { uint32_t m = reader_byte(r); if (m >= MOMENTS) break; take_set(r, &i->aside[m]); }
+        else if (part == PART_NOW) { i->bring.lost |= (uint8_t)take_set(r, &i->coming); memset(i->aside, 0, sizeof i->aside); memset(&i->phrase_aside, 0, sizeof i->phrase_aside); }
+        else if (part == PART_MOMENT) { uint32_t m = reader_byte(r); if (m >= MOMENTS) break; i->bring.lost |= (uint8_t)take_set(r, &i->aside[m]); }
         else if (part == PART_SOUND) {
-            for (uint32_t j = 0; j < J_COUNT; j++) if (JOB[j].scope == PER_SOUND) i->coming.value[0][j] = (int16_t)value_fit((int16_t)take_two(r));
+            choice_t37 c = {0};
+            i->bring.lost |= (uint8_t)!sound_where(take_two(r), i->now.sound, &c.family[0], &c.place[0]);
+            set_chosen(&i->coming, &c);
+            take_words(r, &i->coming, 0, JOB_ROOM);
             uint32_t moves = reader_byte(r), wave = reader_byte(r);
             i->coming.moves[0] = (uint8_t)(moves > SND_MOVED ? SND_MOVED : moves);
             i->coming.wave[0] = (uint8_t)(wave > SND_WAVES ? SND_WAVES : wave);
             i->coming.chord[0] = (uint8_t)(reader_byte(r) % CHORDS);
         } else if (part == PART_KIT) {
-            i->coming.value[0][J_KIT] = (int16_t)value_fit((int16_t)take_two(r));
-            for (uint32_t d = 0; d < KIT_DRUMS; d++) for (uint32_t c = 0; c < CONTROL_COUNT; c++) i->coming.drum[d][c] = (int16_t)value_fit((int16_t)take_two(r));
+            choice_t37 c = {0};
+            i->bring.lost |= (uint8_t)!kit_where(take_two(r), &c.kit);
+            set_chosen(&i->coming, &c);
+            take_words(r, &i->coming, KEY_DRUMS, KEY_LOOPS);
             take_sung(r, &i->coming);
         } else if (part == PART_PHRASE) { if (!take_phrase(r, &i->phrase_aside)) break; }
         else break;
@@ -369,20 +455,20 @@ static int bring_builds(instrument_t *i)
             if (--pad >= LOOP_COUNT || b->pads >> pad & 1u) return -1;
             b->pad = (uint8_t)pad;
             p = &b->loop[pad];
-            *p = (loop_t){.content = (uint16_t)take_two(r), .chain = NO_CHAIN};
+            *p = LOOP_NEW;
+            p->content = (uint16_t)take_two(r);
             p->copied = (uint16_t)take_two(r);
             p->room = (uint16_t)take_two(r);
-            p->note_length = (uint16_t)take_two(r);
             p->state = reader_byte(r) ? LOOP_PLAYING : LOOP_MUTED;
-            p->quantise = (uint8_t)reader_byte(r);
-            p->swing = (uint8_t)reader_byte(r);
-            p->speed = (int8_t)reader_byte(r);
-            p->transpose = (int8_t)reader_byte(r);
+            p->born = (uint16_t)take_two(r);
+            for (uint32_t own; !r->over && (own = reader_byte(r)) != 0u;) { int32_t value = value_fit((int16_t)take_two(r)); if (own <= OWN_COUNT) p->own[own - 1u] = (int16_t)value; }
+            p->speed = (int8_t)((int32_t)job_place(J_LOOP_SPEED, p->own[OWN_SPEED]) - 2);
             p->origin = take_number(r);
             b->notes = (uint16_t)take_number(r);
             b->tail = NO_NOTE;
             b->at = 0;
-            if (p->content < SHORTEST || p->content > LONGEST || p->copied < SHORTEST || p->copied > LONGEST || p->swing > 120u || p->room > LONGEST || p->speed < -2 || p->speed > 2 || p->transpose < -24 || p->transpose > 24 || b->notes > NOTE_COUNT || r->over) return -1;
+            if (p->content < SHORTEST || p->content > LONGEST || p->copied < SHORTEST || p->copied > LONGEST || p->room > LONGEST || b->notes > NOTE_COUNT || r->over) return -1;
+            for (uint32_t own = 0; own < OWN_COUNT; own++) loop_derives(p, own);
             uint32_t chain = chain_new(l);
             if (chain == NO_CHAIN) return -1;
             p->chain = (uint8_t)chain;
@@ -396,6 +482,7 @@ static int bring_builds(instrument_t *i)
         if (b->tail == NO_NOTE) l->chain[p->chain].head = (uint16_t)n;
         else l->note[b->tail].next = (uint16_t)n;
         l->chain[p->chain].count++;
+        l->chain[p->chain].parts |= (uint8_t)(1u << (part & 7u));
         b->tail = (uint16_t)n;
         b->notes--;
         if (b->at >= p->content || length >= OPEN || part > KO_PART || r->over) return -1;
@@ -403,37 +490,59 @@ static int bring_builds(instrument_t *i)
     return 0;
 }
 
+static int bring_line(instrument_t *i)
+{
+    reader_t *r = &i->bring.reader;
+    uint32_t pad = reader_byte(r), key = take_two(r);
+    if (!pad || r->over) return 0;
+    line_t come = {.key = (uint16_t)key, .born = i->swapped_step, .pad = (uint8_t)(pad - 1u), .state = LINE_COMING};
+    come.before = (int16_t)value_fit((int16_t)take_two(r));
+    come.live = come.last = come.out = (int16_t)value_fit((int16_t)take_two(r));
+    come.points = (uint16_t)take_two(r);
+    if (come.points) { come.span = take_number(r); come.from = (uint16_t)take_two(r); come.at = (uint16_t)take_two(r); come.written = (uint16_t)take_two(r); }
+    if (r->over || pad > LOOP_COUNT || !key_repeats(key) || (of_loop(key) && (key - KEY_LOOPS) / OWN_ROOM != pad - 1u)) return 0;
+    if (come.points && (come.points > LINE_POINTS || come.span > LONGEST || come.span < POINT_TICKS || come.points > come.span / POINT_TICKS || come.from >= come.points || come.at >= come.points || come.written > come.points)) return 0;
+    line_t *slot = lines_slot(&i->lines);
+    if (!slot) return 0;
+    *slot = come;
+    memset(slot->chunk, 0xFF, sizeof slot->chunk);
+    i->bring.line = (uint8_t)(slot - i->lines.line);
+    i->bring.points = come.points;
+    i->bring.point = 0;
+    i->bring.value = 0;
+    return 1;
+}
+
+static void line_arrives(instrument_t *i, line_t *e)
+{
+    lines_t *l = &i->lines;
+    if (lines_find(l, e->key) || !loop_full(&i->loops.loop[e->pad]) || (e->points && line_before(l, e, e->points - 1u) < 0)) { line_drop(l, e); return; }
+    if (i->bring.holds == HOLDS_LOOPS && e->key < KEY_LOOPS) e->before = (int16_t)value_at(i, e->key);
+    e->state = LINE_ON;
+    if (!e->points) value_to(i, e->key, e->live);
+}
+
 static void bring_lines(instrument_t *i)
 {
     reader_t *r = &i->bring.reader;
     bring_t *b = &i->bring;
     lines_t *l = &i->lines;
-    for (uint32_t left = CHUNKS_A_BLOCK; left; left--) {
-        if (!b->bars) {
-            uint32_t bars = reader_byte(r);
-            line_t *slot = lines_slot(l);
-            if (!bars || bars > LINE_BARS || (bars & (bars - 1u)) || !slot || r->over) { b->state = BRING_NONE; return; }
-            uint32_t key = reader_byte(r);
-            int32_t last = value_fit((int16_t)take_two(r));
-            if (key >= (uint32_t)i->caught * SOUND_COUNT) { b->state = BRING_NONE; return; }
-            *slot = (line_t){.key = (uint8_t)key, .bars = (uint8_t)bars, .age = LINE_COMING, .moved = POINTS_A_BAR, .last = last, .live = last, .first = last};
-            memset(slot->chunk, NO_CHUNK, sizeof slot->chunk);
-            b->line = (uint8_t)(slot - l->line);
-            b->bars = (uint8_t)bars;
+    for (uint32_t left = PIECES_A_BLOCK, points = 4u * CHUNK_POINTS; left && points >= PIECE_POINTS; left--) {
+        if (b->line == NOBODY) {
+            if (!bring_line(i)) { lines_stop_coming(i); return; }
+            if (!b->points) { line_arrives(i, &l->line[b->line]); b->line = NOBODY; }
+            continue;
         }
         line_t *e = &l->line[b->line];
-        uint32_t bar = (uint32_t)e->bars - b->bars--, comes = e->bars && e->age == LINE_COMING;
-        if (reader_byte(r)) {
-            uint32_t c = comes ? lines_chunk(l) : (uint32_t)NO_CHUNK;
-            uint64_t recorded = 0;
-            if (comes && c == NO_CHUNK) { lines_stop_coming(i); return; }
-            for (uint32_t n = 0; n < 8u; n++) recorded |= (uint64_t)reader_byte(r) << (8u * n);
-            if (comes) { e->chunk[bar] = (uint8_t)c; l->chunk[c].recorded = recorded; }
-            for (uint32_t n = 0; n < POINTS_A_BAR; n++) if (recorded >> n & 1u) { uint8_t value = (uint8_t)reader_byte(r); if (comes) l->chunk[c].value[n] = value; }
-        }
-        if (b->bars || !comes) continue;
-        if (lines_find(l, e->key)) line_drop(l, e);
-        else e->age = i->swapped == SWAPPED_ALL || i->swapped == SWAPPED_LOOPS ? LINE_NEW : LINE_KEPT;
+        uint32_t piece = take_number(r), count = piece >> 1, by = piece & 1u ? take_number(r) : 0u;
+        int32_t from = b->value, to = value_fit(by > 2u * VALUE_TOP + 1u ? 0 : from + (by & 1u ? -(int32_t)(by >> 1) : (int32_t)(by >> 1)));
+        if (!count || count > (uint32_t)b->points - b->point || (piece & 1u && count > PIECE_POINTS) || r->over) { lines_stop_coming(i); return; }
+        for (uint32_t n = 1; piece & 1u && n <= count; n++) if (e->state == LINE_COMING && !line_writes(l, e, b->point + n - 1u, from + (to - from) * (int32_t)n / (int32_t)count)) { lines_stop_coming(i); return; }
+        if (piece & 1u) { points -= count; b->value = (int16_t)to; }
+        b->point = (uint16_t)(b->point + count);
+        if (b->point < b->points) continue;
+        if (e->state == LINE_COMING) line_arrives(i, e);
+        b->line = NOBODY;
     }
 }
 
@@ -453,16 +562,16 @@ static void bring_loops_in(instrument_t *i)
     loops_t *l = &i->loops;
     uint32_t now = instrument_tick(i);
     int silent = !plays(i);
-    if (i->half_double) speed_all(i, 0);
     loops_overdub_end(l, now);
     loops_throw(l, now);
     l->step++;
     for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) {
         if (loop_full(&l->loop[pad])) back_keep(l, pad, 0);
-        else if (i->bring.pads >> pad & 1u) { l->loop[pad] = (loop_t){.chain = NO_CHAIN, .quantise = NATURAL, .note_length = LENGTH_ONE}; back_keep(l, pad, 0); }
+        else if (i->bring.pads >> pad & 1u) { l->loop[pad] = LOOP_NEW; back_keep(l, pad, 0); }
         if (!(i->bring.pads >> pad & 1u)) { loop_empty(l, pad, now); continue; }
         loop_t p = i->bring.loop[pad];
         uint32_t period = loop_ticks(&p, loop_period(&p)), from = l->top + p.origin % period;
+        p.born = (uint16_t)(l->step - (p.born > LOOP_OLDEST ? (uint32_t)LOOP_OLDEST : p.born));
         p.origin = now - ((int32_t)(now - from) >= 0 ? (now - from) % period : (period - (from - now) % period) % period);
         loop_put(l, pad, p, now);
         chain_drop(l, p.chain);
@@ -482,21 +591,24 @@ static void bring_run(instrument_t *i)
             if (b->holds == HOLDS_KIT) {
                 i->now.value[0][J_KIT] = i->coming.value[0][J_KIT];
                 memcpy(i->now.drum, i->coming.drum, sizeof i->now.drum);
+                for (line_t *e = i->lines.line; e < i->lines.line + LINE_COUNT; e++) if (e->state == LINE_ON && e->key >= KEY_DRUMS && e->key < KEY_LOOPS) line_sleeps(e, i->swapped_step);
                 memcpy(i->now.sung, i->coming.sung, sizeof i->now.sung);
                 memcpy(i->now.sung_note, i->coming.sung_note, sizeof i->now.sung_note);
             } else {
                 uint32_t s = i->now.sound;
                 for (uint32_t j = 0; j < J_COUNT; j++) if (JOB[j].scope == PER_SOUND) i->now.value[s][j] = i->coming.value[0][j];
+                for (line_t *e = i->lines.line; e < i->lines.line + LINE_COUNT; e++) if (e->state == LINE_ON && e->key / JOB_ROOM == s) line_sleeps(e, i->swapped_step);
                 i->now.moves[s] = i->coming.moves[0];
                 i->now.wave[s] = i->coming.wave[0];
                 i->now.chord[s] = i->coming.chord[0];
             }
             instrument_everything(i);
             b->state = BRING_NONE;
-            says(i, SAYS_LOADED, b->place);
+            says(i, b->lost ? SAYS_SOUND_GONE : SAYS_LOADED, b->place);
             return;
         }
-        b->pads = b->notes = b->bars = 0;
+        b->pads = b->notes = 0;
+        b->line = NOBODY;
         i->bring.any_beat = (uint8_t)reader_byte(&b->reader);
         b->state = BRING_LOOPS;
         return;
@@ -508,8 +620,10 @@ static void bring_run(instrument_t *i)
     if (built < 0) { bring_drops(i); b->state = BRING_NONE; says(i, SAYS_FULL, NOBODY); return; }
     bring_loops_in(i);
     i->loops.any_beat = b->any_beat & 1u;
-    lines_keep(&i->lines);
-    lines_rest(&i->lines);
+    lines_leave(i, i->loops.step, KEY_LOOPS);
+    for (line_t *e = i->lines.line; e < i->lines.line + LINE_COUNT; e++) if (e->state == LINE_ON) line_sleeps(e, i->loops.step);
+    loops_settle(i, i->loops.step, 0, 0);
+    levels_out(i, &i->now);
     if (b->holds == HOLDS_SET) {
         int16_t light = i->now.value[0][J_LIGHT], output = i->now.value[0][J_OUTPUT];
         i->was = i->now;
@@ -525,5 +639,5 @@ static void bring_run(instrument_t *i)
     i->swapped = b->holds == HOLDS_SET ? SWAPPED_ALL : SWAPPED_LOOPS;
     i->swapped_step = i->loops.step;
     b->state = reader_byte(&b->reader) == PART_LINES ? BRING_LINES : BRING_NONE;
-    says(i, SAYS_LOADED, b->place);
+    says(i, b->lost ? SAYS_SOUND_GONE : SAYS_LOADED, b->place);
 }

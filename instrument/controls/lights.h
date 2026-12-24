@@ -127,8 +127,10 @@ static void lights_buttons(const instrument_t *i, const screen_view_t *v, uint8_
     for (uint32_t p = 0; p < LOOP_COUNT; p++) { sounds |= (uint32_t)loop_sounds(&i->loops.loop[p]) << p; free |= i->loops.loop[p].state == LOOP_EMPTY; }
     memset(lit, DARK, BUTTON_COUNT);
     lit[KNOB_BANK] = i->drops ? (uint8_t)(half ? BRIGHT : DARK) : big_open(i) ? BRIGHT : DARK;
-    lit[FADER_BANK] = i->route.drums_low ? BRIGHT : DARK;
-    lit[BACK] = i->loops.take != NO_PAD ? BRIGHT : i->loops.backs || i->swapped ? FAINT : DARK;
+    uint32_t shaped = 0;
+    for (uint32_t p = 0; p < LOOP_COUNT; p++) for (uint32_t k = 0; k < SND_SHAPES; k++) shaped |= loop_full(&i->loops.loop[p]) && i->loops.loop[p].own[OWN_SHAPES + k];
+    lit[FADER_BANK] = i->automation ? BRIGHT : shaped ? FAINT : DARK;
+    lit[BACK] = i->loops.take != NO_PAD ? BRIGHT : i->loops.backs || i->swapped || i->changes ? FAINT : DARK;
     lit[OUT] = i->route.out ? BRIGHT : i->out.starts && !half ? DARK : i->out.runs ? FAINT : DARK;
     if (octave) lit[i->route.octave < 0 ? OCTAVE_DOWN : OCTAVE_UP] = octave > 1u ? BRIGHT : FAINT;
     lit[ARP] = i->now.arps >> sound & 1u ? i->arp[sound].latch && i->arp[sound].count && !i->arp[sound].down && !half ? DARK : BRIGHT : i->now.arps ? FAINT : DARK;

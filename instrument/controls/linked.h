@@ -317,11 +317,11 @@ static void mc_tap(void *self, uint32_t button)
 
 static uint32_t mc_note_of(const instrument_t *i, uint32_t hold, uint32_t key)
 {
-    static const uint8_t FXS[LOW_KEYS] = {40, 82, 41, 83, 42, 43, 84, 44, 85, 45, 86, 46}, GLOBES[LOW_KEYS] = {123, 125, 47, 124, 70, 71, 98, 64, 126, MC_LOAD, 127, MC_CLEAR};
+    static const uint8_t FXS[LOW_KEYS] = {40, 82, 41, 83, 42, 43, 84, 44, 85, 45, 86, 46}, GLOBES[CHOICES] = {123, 125, 47, 124, 70, 71, 98, 64, 126, MC_LOAD, 127, [RESET] = MC_CLEAR};
     static const uint8_t PATCHES[LOW_KEYS] = {0, 1, 8, 9, 16, 17, 24, 25, 32, 33, 66, 65};
     if (!mc_there(i)) return 0;
     if (hold == FX) return (key == LOW_C || key == LOW_D) && !mc_side(i) ? 0u : FXS[key] + 1u;
-    if (hold == GLOBE && key == LOW_G && !mc_side(i)) return 0;
+    if (hold == GLOBE && (key == LOW_B || (key == LOW_G && !mc_side(i)))) return 0;
     if (hold == GLOBE) return GLOBES[key] + (key == LOW_A ? job_place(J_SET, i->now.value[0][J_SET]) : 0u) + 1u;
     return hold == PATCH && mc_side(i) ? PATCHES[key] + 1u : 0u;
 }

@@ -15,7 +15,7 @@ typedef struct {
 
 typedef struct {
     const provider_t *provider[2];
-    uint32_t own_holds, far_holds, held, used, modifiers;
+    uint32_t own_holds, far_holds, held, used, modifiers, pair;
     uint32_t since[BUTTON_COUNT];
     int32_t place[CONTROL_FADERS], exact[CONTROL_FADERS];
     uint8_t order[BUTTON_COUNT], depth, side, exact_hold[CONTROL_FADERS], exact_side[CONTROL_FADERS];
@@ -33,7 +33,13 @@ static uint32_t controls_side_of(const controls_t *c, uint32_t hold)
     return c->far_holds >> hold & 1u ? 1u : c->own_holds >> hold & 1u ? 0u : c->side;
 }
 
-static uint32_t controls_hold(const controls_t *c) { return c->depth ? c->order[c->depth - 1u] : NO_HOLD; }
+static int controls_pair(const controls_t *c) { return c->pair && !c->side && (c->held & c->pair) == c->pair; }
+static uint32_t controls_hold(const controls_t *c)
+{
+    if (!controls_pair(c)) return c->depth ? c->order[c->depth - 1u] : NO_HOLD;
+    for (uint32_t n = c->depth; n--;) if (!(c->pair >> c->order[n] & 1u)) return c->order[n];
+    return (uint32_t)__builtin_ctz(c->pair & c->own_holds);
+}
 
 static void controls_button(controls_t *c, uint32_t button, int down, uint32_t now_ms)
 {
@@ -44,6 +50,7 @@ static void controls_button(controls_t *c, uint32_t button, int down, uint32_t n
         c->used &= ~bit;
         if (c->held && (c->modifiers & (c->held | bit))) c->used |= c->held | bit;
         c->held |= bit;
+        if (c->pair && (c->held & c->pair) == c->pair) c->used |= c->pair;
         c->since[button] = now_ms;
         c->order[c->depth++] = (uint8_t)button;
         p->hold(p->self, button, 1);

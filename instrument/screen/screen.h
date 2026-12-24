@@ -9,18 +9,21 @@ enum { SCR_PICKS_LOOP, SCR_PICKS_NOTHING, SCR_PICKS_DRUM, SCR_PICKS_KICK };
 enum { SCR_LINK_NONE, SCR_LINK_THERE, SCR_LINK_LOST };
 enum { SCR_TO_SMK, SCR_TO_MC420, SCR_TO_KO };
 enum { SCR_NOBODY = 255, SCR_LOW_KEY = CONTROL_COUNT, SCR_BEAT = 64, SCR_BAR = 4 * SCR_BEAT };
-enum { SCR_STORE_CLOSED, SCR_STORE_OPENING, SCR_STORE_EMPTY_PLACE, SCR_STORE_REPLACES, SCR_STORE_PLAYS, SCR_STORE_WRITES, SCR_STORE_DONE, SCR_STORE_FAILED, SCR_STORE_FULL };
+enum { SCR_STORE_CLOSED, SCR_STORE_OPENING, SCR_STORE_EMPTY_PLACE, SCR_STORE_REPLACES, SCR_STORE_PLAYS, SCR_STORE_WRITES, SCR_STORE_DONE, SCR_STORE_FAILED, SCR_STORE_FULL, SCR_STORE_NO_ROOM };
 
 enum { SCR_MODE_GATE, SCR_MODE_LENGTHS, SCR_MODE_IN1, SCR_MODE_IN2, SCR_MODES };
 typedef struct { uint32_t start; uint16_t length; uint8_t state, coming, level, loud; char sign; } scr_loop_t;
-enum { SCREEN_VOLUMES = 8, SCREEN_LANE = 32 };
+enum { SCREEN_VOLUMES = 8, SCREEN_LANE = 32, SCREEN_PATCHES = 16 };
+typedef struct { char name[16]; uint8_t bright, lasts, moves, sign; } screen_patch_t;
+enum { HIT_LOW, HIT_SKIN, HIT_WOOD, HIT_METAL, HIT_NOISE, HIT_KINDS };
+typedef struct { char name[14]; uint8_t kind, lasts; } screen_drum_t;
 enum { AUTOMATION_OFF, AUTOMATION_HELD, AUTOMATION_LIVE };
 enum { LANE_NONE, LANE_MOVE, LANE_FLAT };
+enum { TELLS_NOTHING, TELLS_VOLUMES, TELLS_CLEAN, TELLS_DROP, TELLS_TAP, TELLS_KEYS, TELLS_FLAT };
 typedef struct {
     int16_t volumes[17][SCREEN_VOLUMES], lane[SCREEN_LANE], own[SCREEN_VOLUMES];
-    uint32_t bright;
     uint16_t returns;
-    uint8_t automation, loop, lanes, lane_from, lane_written, lane_at, low_drums, pad_held, spare[2];
+    uint8_t automation, loop, lanes, lane_from, lane_written, lane_at, low_drums, pad_held, drum_held, tells, beads[8], bead_now, spare[3];
 } screen_extra_t;
 _Static_assert(sizeof(screen_extra_t) % 4u == 0, "what is shown is compared by words");
 
@@ -29,10 +32,13 @@ typedef struct {
     int32_t value[CONTROL_COUNT], base[CONTROL_COUNT], cutoff, resonance, envelope[4];
     scr_loop_t loop[16];
     const screen_extra_t *extra;
+    const screen_patch_t *patch;
+    const screen_drum_t *drum;
+    const char *family_name;
     const char *given[CONTROL_COUNT], *sound, *family, *flags, *state, *chosen, *notice, *notice_small, *notice_value;
     const char *store_what, *store_where, *store_now[3], *store_there[3], *modes[SCR_MODES];
     uint16_t tempo, choices, filled, moves, missing, take_length;
-    uint8_t filters, loud[3], runs, link, side, keys_to, low_to, take, picked, next_free, page, held, touched, erases, progress, store, station, alarm, limits, bars_at, bars_of, picks, inputs;
+    uint8_t filters, loud[3], runs, link, side, keys_to, low_to, take, picked, next_free, page, held, touched, erases, progress, store, station, alarm, limits, bars_at, bars_of, picks, inputs, patches, patch_now, family_now, families;
 } screen_view_t;
 
 enum { SCR_FACE_LABEL, SCR_FACE_TEXT, SCR_FACE_VALUE, SCR_FACE_HERO, SCR_FACE_GIANT, SCR_FACE_HUGE };
@@ -201,14 +207,15 @@ static uint32_t scr_job(const screen_view_t *v, uint32_t control)
     static const uint8_t OF_DRUM[CONTROL_COUNT] = {J_REVERB, J_DELAY, J_TIME, J_TONE, J_RESONANCE, J_DRIVE, J_PITCH, J_SHAPE, J_KEYS, J_LOOPS, J_DRUMS, J_LENGTH};
     if (v->inputs && v->held && v->page == PAGE_GLOBE && control == K1) return J_FAR_INPUT;
     if (v->station && !v->held && control < CONTROL_KNOBS) return v->side ? SCR_STATION[control] : job_at(PAGE_PARA, SIDE_SMK, control);
-    if (v->held && v->page == PAGE_LOOPS && v->picks) return v->picks == SCR_PICKS_KICK && control == K3 ? SCR_RUMBLE : v->picks >= SCR_PICKS_DRUM ? OF_DRUM[control] : MAP[PAGE_FIXED][v->side][control];
+    if (v->extra && control < CONTROL_KNOBS && ((v->extra->automation == AUTOMATION_HELD && v->extra->loop < 16u) || (v->extra->automation == AUTOMATION_LIVE && !v->held && !v->extra->drum_held))) return J_PUMP + control;
+    if (((v->held && v->page == PAGE_LOOPS) || (v->extra && v->extra->drum_held && !v->held)) && v->picks) return v->picks == SCR_PICKS_KICK && control == K3 ? SCR_RUMBLE : v->picks >= SCR_PICKS_DRUM ? OF_DRUM[control] : MAP[PAGE_FIXED][v->side][control];
     if (v->held && v->page == PAGE_PATCH && v->side && control == K4) return SCR_FILTER_TYPE;
     return job_at(v->page, v->side, control);
 }
 
 static int scr_of_hold(const screen_view_t *v, uint32_t control)
 {
-    if (v->page == PAGE_LOOPS && v->picked != SCR_NOBODY) return 1;
+    if ((v->page == PAGE_LOOPS && (v->picks || v->picked != SCR_NOBODY)) || (v->extra && v->extra->drum_held)) return 1;
     return scr_job(v, control) != MAP[PAGE_FIXED][v->side][control];
 }
 
@@ -297,6 +304,7 @@ static uint32_t scr_seen(const screen_view_t *v)
     const char *const words[] = {v->sound, v->family, v->flags, v->state, v->chosen, v->notice, v->notice_small, v->notice_value, v->store_what, v->store_where};
     uint32_t sum = scr_summed(beat * 2u + blink, v->value, (uint32_t)(sizeof *v - __builtin_offsetof(screen_view_t, value)) / 4u);
     if (v->extra) sum = scr_summed(sum, v->extra, sizeof *v->extra / 4u);
+    sum = (sum ^ (uint32_t)(uintptr_t)v->drum) * 16777619u ^ (uint32_t)(uintptr_t)v->patch;
     for (uint32_t i = 0; i < CONTROL_COUNT; i++) if (v->given[i]) sum = scr_mixed_text(sum, v->given[i]);
     for (uint32_t i = 0; i < sizeof words / sizeof words[0]; i++) if (words[i]) sum = scr_mixed_text(sum, words[i]);
     for (uint32_t i = 0; i < SCR_MODES && v->held; i++) sum = scr_mixed_text(sum, v->modes[i]);
