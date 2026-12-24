@@ -485,7 +485,7 @@ static void broken_states_mend(void)
             run(0, 22400);
             if (twin) {
                 float x = BROKEN[kind];
-                if (place == 0) for (uint32_t k = SND_LEAD; k < SND_PAD; k++) for (uint32_t i = 0; i < rig.part[k].count; i++) if (rig.part[k].voices[i].part_of_loud) rig.part[k].voices[i].lag = x;
+                if (place == 0) for (uint32_t k = SND_LEAD; k < SND_PAD; k++) for (uint32_t i = 0; i < rig.part[k].count; i++) if (rig.part[k].voices[i].part_of_loud) rig.part[k].voices[i].ladder.lag = x;
                 if (place == 1) rig.delay.near_in[0] = rig.delay.near_in[1] = x;
                 if (place == 2) rig.octave.low = x;
                 if (place == 3) rig.octave.deep[0] = rig.octave.deep[1] = x;
