@@ -32,7 +32,7 @@ BREAKS = [
     ("a value out of range is taken", "S27", [("store", "return v < 0 ? 0 : v > VALUE_TOP ? VALUE_TOP : v;", "return v;")]),
     ("a note may lie behind the end of its loop", "S27", [("store", "b->at >= p->content || ", "")]),
     ("a refused set leaves its notes behind", "S27", [("store", "if (built < 0) { bring_drops(i);", "if (built < 0) {")]),
-    ("a move is stored more roughly", "S20", [("store", "PIECE_AWAY = 24", "PIECE_AWAY = 2400")]),
+    ("the last point of a move is stored too low", "S20", [("store", "int32_t by = here.value - value;", "int32_t by = here.value - value - (left == 1u);")]),
     ("a loop's values are stored, not made to work", "S24", [("store", "for (uint32_t own = 0; own < OWN_COUNT; own++) loop_derives(p, own);", "")]),
     ("the value before a move is lost", "S24", [("store", "value = e->before;", "value = PLAIN.own[own];")]),
     ("a set forgets its phrase", "S19", [("store", "if (holds == HOLDS_SET && i->phrase.count) put_phrase(w, &i->phrase);", "")]),

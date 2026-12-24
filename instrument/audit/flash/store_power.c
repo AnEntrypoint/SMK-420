@@ -123,9 +123,9 @@ static void mixes(set_t *s, uint32_t n)
 static void touches(set_t *s, uint32_t words, uint32_t from)
 {
     uint32_t all = 0, one = 0, given = 0;
-    for (uint32_t key = 0; key < KEY_LOOPS; key++) all += counts_key(key) && !(key < KEY_DRUMS && is_choice(key % JOB_ROOM));
+    for (uint32_t key = 0; key < KEY_LOOPS; key++) all += counts_key(key) && !(key < KEY_DRUMS && (is_choice(key % JOB_ROOM) || key == J_TEMPO));
     for (uint32_t key = 0; key < KEY_LOOPS && given < words; key++) {
-        if (!counts_key(key) || (key < KEY_DRUMS && is_choice(key % JOB_ROOM))) continue;
+        if (!counts_key(key) || (key < KEY_DRUMS && (is_choice(key % JOB_ROOM) || key == J_TEMPO))) continue;
         if (one++ * words / all < given) continue;
         *word_of(s, key) = (int16_t)((from + given * 7u) % 16000u);
         given++;
@@ -149,21 +149,21 @@ static loop_t loop_of(uint32_t pad, uint32_t content, uint32_t salt)
 static void line_of(uint32_t key, uint32_t pad, uint32_t points, uint32_t salt, uint32_t shaky)
 {
     lines_t *l = &instrument.lines;
-    line_t *e = lines_begin(l, key, pad, 9000, 8000, instrument.loops.step);
+    line_t *e = lines_begin(l, key, pad, 2000, 8000, instrument.loops.step);
     int32_t value = (int32_t)(salt * 911u % 9000u) + 2000;
-    uint32_t drawn = salt * 7919u + key;
+    uint32_t drawn = salt * 7919u + key, begins = salt * 465u % (points * 15u);
     if (!e) return;
-    e->touched = 0;
-    e->span = points * POINT_TICKS;
-    e->points = e->written = (uint16_t)points;
-    e->from = (uint16_t)(salt * 31u % points);
-    e->at = (uint16_t)((e->from + points - 1u) % points);
-    for (uint32_t p = 0; p < points; p++) {
+    e->steps = JOB[job_of_key(key)].places != 0;
+    e->live = (int16_t)value;
+    (void)line_moves(l, e, points * 15u, begins, value);
+    for (uint32_t p = 1; p < points && line_runs(e); p++) {
         if (salt % 3u == 1u && p > points / 4u && p < points / 2u) continue;
         if (shaky) { drawn = drawn * 1664525u + 1013904223u; value = value_fit(value + (int32_t)((drawn >> 8) % (2u * shaky + 1u)) - (int32_t)shaky); }
         else value = (int32_t)(p % (points / 2u) * 14000u / (points / 2u)) + 1000;
-        (void)line_writes(l, e, p, value);
+        e->live = (int16_t)value;
+        (void)line_goes_on(l, e, begins + p * 15u);
     }
+    e->touched = 0;
 }
 static void set_of(uint32_t notes, uint32_t moments, uint32_t salt)
 {
@@ -232,14 +232,10 @@ static const char *lines_differ(const instrument_t *a, const instrument_t *b, in
         const line_t *e = &a->lines.line[n], *o = 0;
         if (e->state != LINE_ON) continue;
         for (uint32_t m = 0; m < LINE_COUNT; m++) if (b->lines.line[m].state == LINE_ON && b->lines.line[m].key == e->key) o = &b->lines.line[m];
-        if (!o || o->pad != e->pad || o->points != e->points || (befores && o->before != e->before)) return "a move's key, pad or length";
-        if (!e->points) { if (e->live != o->live) return "a flat move's value"; continue; }
-        if (o->span != e->span || o->from != e->from || o->at != e->at || o->written != e->written) return "where a move lies";
-        for (uint32_t p = 0; p < e->points; p++) {
-            if (line_recorded(&a->lines, e, p) != line_recorded(&b->lines, o, p)) return "a gap in a move";
-            int32_t away = line_recorded(&a->lines, e, p) ? line_kept(&a->lines, e, p) - line_kept(&b->lines, o, p) : 0;
-            if (away > 24 || away < -24) return "a move's course";
-        }
+        if (!o || o->pad != e->pad || o->nodes != e->nodes || o->steps != e->steps || (befores && o->before != e->before)) return "a move's key, pad or length";
+        if (!line_runs(e)) { if (e->live != o->live) return "a flat move's value"; continue; }
+        if (o->span != e->span || o->from != e->from || o->at != e->at || o->full != e->full) return "where a move lies";
+        for (uint32_t p = e->head, q = o->head, left = e->nodes; left; left--, p = a->lines.node[p].next, q = b->lines.node[q].next) if (p >= LINE_NODES || q >= LINE_NODES || a->lines.node[p].at != b->lines.node[q].at || a->lines.node[p].value != b->lines.node[q].value) return "a move's course";
     }
     return 0;
 }
@@ -272,7 +268,7 @@ static uint32_t loads(uint32_t holds, uint32_t place)
     memcpy(&aside, &instrument, sizeof aside);
     if (holds == HOLDS_START) { start_brings(&instrument, &STORE_FLASH); instrument.notice = SAYS_LOADED; }
     else {
-        if (holds == HOLDS_SET) { memcpy(&instrument, &clean, sizeof clean); instrument.places = aside.places; }
+        if (holds == HOLDS_SET || holds == HOLDS_LOOPS) { memcpy(&instrument, &clean, sizeof clean); instrument.places = aside.places; if (holds == HOLDS_LOOPS) instrument.now = aside.now; }
         brings(place);
     }
     const char *what = instrument.bring.state != BRING_NONE ? "it never ends" : instrument.notice != SAYS_LOADED ? "it is refused" : differs(&aside, &instrument, holds);
@@ -798,6 +794,12 @@ static void same_heard(const char *what)
         if (first == ~0u) { first = k; first_turn = n; printf("  S24 %s: key %u of pad %u is %d, after loading %d, turn %u\n", what, k % OWN_COUNT, k / OWN_COUNT + 1u, is, b->value[n][k], n); }
         values++;
     }
+    if (lost || extra) for (uint32_t which = 0; which < 2u; which++) {
+        const heard_t *h = which ? b : a;
+        printf("  S24 %s, %s:", what, which ? "after loading" : "before");
+        for (uint32_t n = 0, said = 0; n < h->notes && said < 9u; n++) if (h->note[n].velocity && h->note[n].pad == (of_pad[0] ? 0u : a->notes ? a->note[0].pad : 0u)) { printf(" %d:%u", h->note[n].at, h->note[n].note); said++; }
+        puts("");
+    }
     if (lost) printf("  S24 %s: missing by pad %u %u %u %u, the last at tick %d\n", what, of_pad[0], of_pad[1], of_pad[2], of_pad[3], last);
     printf("  S24 %s: %u notes on, %u events; %u missing, %u too many, %u of %u values apart\n", what, sounded, a->notes, lost, extra, values, turns * SEEN_KEYS);
     expect(sounded > 40u && turns > 7000u, "S24", "too little was played");
@@ -895,6 +897,7 @@ static void what_plays(void)
     expect(!store_offers(&instrument), "S24", "STORE is offered while a loop is recorded");
     instrument.store.state = STORE_CLOSED;
     presses(PLAY);
+    for (uint32_t n = 0; n < LINE_COUNT; n++) if (instrument.lines.line[n].state == LINE_ON) printf("  S24 after PLAY: move of key %u on pad %u, being taken %u, %u nodes, span %u; its loop's state %u, length %u\n", instrument.lines.line[n].key, instrument.lines.line[n].pad + 1u, instrument.lines.line[n].taking, instrument.lines.line[n].nodes, instrument.lines.line[n].span, instrument.loops.loop[instrument.lines.line[n].pad].state, instrument.loops.loop[instrument.lines.line[n].pad].content);
     stops_and_compares("PLAY while a loop and a move are taken", 100);
     load_check = "S19";
     result("S24", "after storing, a power cut and loading the same plays: every value of a loop moved, set flat, stopped under the hand", wrong);
@@ -1069,15 +1072,19 @@ static void in_range(void)
         for (uint32_t own = 0; own < OWN_COUNT; own++) expect(p->own[own] >= 0 && p->own[own] <= VALUE_TOP, "S27", "a loop's value is out of range");
         for (uint32_t n = i->loops.chain[p->chain].head; n != NO_NOTE; n = i->loops.note[n].next) expect(i->loops.note[n].at < p->content, "S27", "a note lies behind the end of its loop");
     }
-    uint32_t chunks = 0;
+    uint32_t nodes = 0;
     for (uint32_t n = 0; n < LINE_COUNT; n++) {
         const line_t *e = &i->lines.line[n];
+        uint32_t count = 0;
         if (e->state == LINE_FREE) continue;
-        for (uint32_t b = 0; b < LINE_PIECES; b++) chunks += e->chunk[b] != NO_CHUNK;
+        nodes += e->nodes;
         expect(e->state != LINE_COMING || i->bring.state != BRING_NONE, "S27", "a move stays half brought");
-        if (e->state == LINE_ON) expect(e->pad < LOOP_COUNT && key_repeats(e->key) && e->live >= 0 && e->live <= VALUE_TOP && e->before >= 0 && e->before <= VALUE_TOP && e->points <= LINE_POINTS && (!e->points || (e->span >= POINT_TICKS && e->from < e->points && e->at < e->points)), "S27", "a move is out of range");
+        if (e->state != LINE_ON) continue;
+        expect(e->pad < LOOP_COUNT && key_repeats(e->key) && e->live >= 0 && e->live <= VALUE_TOP && e->before >= 0 && e->before <= VALUE_TOP, "S27", "a move is out of range");
+        for (uint32_t p = e->nodes ? e->head : (uint32_t)NO_NODE; p != NO_NODE && count <= LINE_NODES; p = i->lines.node[p].next) { count++; expect(p < LINE_NODES && i->lines.node[p].at < e->span && i->lines.node[p].value >= 0 && i->lines.node[p].value <= VALUE_TOP, "S27", "a point of a move is out of range"); }
+        expect(count == e->nodes && (!count || (e->span <= LONGEST && e->from < e->span && e->at < e->span)), "S27", "a move's points are miscounted");
     }
-    expect(chunks == i->lines.used, "S27", "room for moves is lost for good");
+    expect(nodes == i->lines.used, "S27", "room for moves is lost for good");
     expect(i->beat.bpm >= BPM_LOWEST && i->beat.bpm <= BPM_HIGHEST, "S27", "the tempo is out of range");
 }
 static void out_of_range(void)
