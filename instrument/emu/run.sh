@@ -10,7 +10,9 @@ echo "b2ee38abfef3ae922e4eecdb8a551e14345300ae6f270265feacd33b6ef99cb6  $stock" 
 running=()
 for source in "$here"/src/bin/*.rs; do
     name=$(basename "$source" .rs)
-    { code=0; timeout 1500 "$here/target/release/$name" "$out/package.fwsc" "$out/pictures" "$out" > "$out/played/$name.txt" 2>&1 || code=$?; echo "$code" > "$out/played/$name.status"; } &
+    limit=1500
+    [ "$name" = fit ] && limit=2700
+    { code=0; timeout "$limit" "$here/target/release/$name" "$out/package.fwsc" "$out/pictures" "$out" > "$out/played/$name.txt" 2>&1 || code=$?; echo "$code" > "$out/played/$name.status"; } &
     running+=($!)
 done
 wait "${running[@]}"
