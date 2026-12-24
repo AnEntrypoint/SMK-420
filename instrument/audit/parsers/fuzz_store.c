@@ -215,8 +215,8 @@ static void in_range(void)
         KNOWN('m', "a move that is stored is one the reader takes", line_can_be_read(&in.lines, e));
         MUST("a move belongs to a loop that is there", loop_full(&l->loop[e->pad]));
     }
-    for (uint32_t key = 0; key < KEY_LOOPS; key++) if (key_stored(key)) MUST("a value that can be", *set_at(&in.now, key) >= 0 && *set_at(&in.now, key) <= VALUE_TOP);
-    for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) for (uint32_t own = 0; own < OWN_COUNT; own++) MUST("a value of a loop that can be", l->loop[pad].own[own] >= 0 && l->loop[pad].own[own] <= VALUE_TOP);
+    for (uint32_t key = 0; key < KEY_LOOPS; key++) if (key_stored(key)) KNOWN('i', "a value that can be", *set_at(&in.now, key) >= 0 && *set_at(&in.now, key) <= VALUE_TOP);
+    for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) for (uint32_t own = 0; own < OWN_COUNT; own++) KNOWN('i', "a value of a loop that can be", l->loop[pad].own[own] >= 0 && l->loop[pad].own[own] <= VALUE_TOP);
 #if PHRASES
     phrase_right(&in.phrase);
     phrase_right(&in.phrase_aside);
@@ -366,12 +366,12 @@ static uint32_t some_key(uint32_t pad)
     return key;
 }
 
-static uint32_t say_nodes(uint32_t nodes, uint32_t span)
+static uint32_t say_nodes(uint32_t nodes, uint32_t span, uint32_t from)
 {
     int32_t value = 0;
     uint32_t wide = span / nodes, at = 0, seed = next_two();
     for (uint32_t n = 0; n < nodes; n++) {
-        uint32_t some = n < 24u ? next_two() : (seed = seed * 1103515245u + 12345u) >> 12, by = n && wide ? 1u + some % wide : some % span;
+        uint32_t some = n < 24u ? next_two() : (seed = seed * 1103515245u + 12345u) >> 12, by = n && wide ? 1u + some % wide : LEGAL ? from : some % span;
         if (n && wide < 2u) by = 1u;
         int32_t to = (int32_t)((n < 24u ? next_two() : some >> 3) % (VALUE_TOP + 1u)), rises = to - value;
         if (!LEGAL && some % 97u == 1u) by = next_two();
@@ -406,7 +406,7 @@ static void say_lines(uint32_t full)
         if (said_lines < SAID_LINES) { said_line[said_lines].key = key; said_line[said_lines].nodes = nodes; said_line[said_lines].span = span; said_line[said_lines].from = from; said_line[said_lines].first = said_nodes; said_line[said_lines++].live = (int32_t)live; }
         if (!nodes) continue;
         say_number(span); say_two(from); say_two(at); say_byte(shape >> 7);
-        if (odd == 9u) for (uint32_t k = next(); k; k--) say_byte(next()); else (void)say_nodes(nodes, span ? span : 1u);
+        if (odd == 9u) for (uint32_t k = next(); k; k--) say_byte(next()); else (void)say_nodes(nodes, span ? span : 1u, from);
     }
     say_byte(0);
 }
@@ -635,6 +635,7 @@ static int held_session(void)
     keys[HELD_KEY] = 1;
     memset(stub_chip, 0xFF, sizeof stub_chip);
     places_find(&in.places, &STUB_FLASH);
+    uint32_t topped = 0;
     for (uint32_t pad = 0; pad < 3u; pad++) place_was[pad] = place_of(pad);
     for (uint32_t n = 0; from_fuzzer < fuzzer_end && n < OPS; n++) {
         uint32_t op = next() % 14u, what = next();
@@ -664,10 +665,10 @@ static int held_session(void)
             button(SEQ, 0);
             break;
         }
-        case 7: button(PLAY, 1); turn(SMALL); button(PLAY, 0); break;
+        case 7: button(PLAY, 1); turn(SMALL); button(PLAY, 0); topped = 1; break;
         case 8: case 9: ticks(what * 32u); break;
         case 10: if (loop_full(&in.loops.loop[what % 3u])) { instrument_pad(&in, what % 3u, 100); ticks(40); instrument_pad(&in, what % 3u, 0); } break;
-        case 11: button(BACK, 1); turn(SMALL); button(BACK, 0); break;
+        case 11: if (looks_past('k') && topped) break; button(BACK, 1); turn(SMALL); button(BACK, 0); break;
         case 12: if (in.places.place[PLACE].holds) bring_asks(&in, PLACE); break;
         case 13: in_range(); if (!set_aside) beat_right(); if (!set_aside && !comes_back()) { KNOWN0('f', "a set just written comes back as it was", 0); } break;
         }

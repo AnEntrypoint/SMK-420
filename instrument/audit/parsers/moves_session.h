@@ -23,7 +23,7 @@ static void a_touch(uint32_t key, uint32_t shape, uint32_t size)
 
 static void a_touch_undone(uint32_t key, uint32_t shape)
 {
-    if (in.loops.take != NO_PAD || in.loops.stopped || in.loops.changes || in.swapped || lines_find(&in.lines, key) || !loop_of_key_is_there(key)) { a_touch(key, shape, LARGE); return; }
+    if (in.loops.take != NO_PAD || in.loops.stopped || in.loops.changes || in.swapped || lines_find(&in.lines, key) || !loop_of_key_is_there(key) || driver_of(&in, key) == NO_PAD) { a_touch(key, shape, LARGE); return; }
     int32_t was = value_at(&in, key);
     in.hand_key = NO_KEY;
     a_touch(key, shape, LARGE);

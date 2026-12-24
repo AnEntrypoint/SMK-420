@@ -8,3 +8,5 @@ fuzz_link_past|8802020700000000000000|a loop told without its place while the be
 loops_model|08000000ffb5d40001e207000cb59e00ffb55300ffb5|a note from the end of a take, from the top, then a strike over it
 fuzz_held|0004777777|stop and play while E is held
 fuzz_held|100004ff|the speed knob while E is held
+fuzz_held|07446710646c0738f9c6|one step back after stop and play
+fuzz_moves|007031|a control turned longer than its loop

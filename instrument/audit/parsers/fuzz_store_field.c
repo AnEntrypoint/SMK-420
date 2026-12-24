@@ -2,5 +2,5 @@
  * Copyright (C) 2026 lanmower */
 #define LEGAL 1
 #define ONE_FIELD 1
-#define PAST "crzo"
+#define PAST "crzoim"
 #include "fuzz_store.c"

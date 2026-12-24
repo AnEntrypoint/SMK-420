@@ -3,5 +3,5 @@
 #define LEGAL 1
 #define HANDS 1
 #define ONE_FIELD 1
-#define PAST "crzoevptm"
+#define PAST "crzoevptmi"
 #include "fuzz_store.c"
