@@ -391,7 +391,7 @@ SND_RARE static void snd_voice_speaks(const snd_part_t *p, snd_voice_t *v, float
         v->mouth[m][1] = snd_quiet(s1);
         m++;
     }
-    if (p->stacked > 1u) SND_EACH(i, n, ) side[i] *= dry;
+    if (p->stacked > 1u) SND_EACH(i, n, SND_FOUR) side[i] *= dry;
 }
 
 static void snd_voice_rests(const snd_part_t *p, snd_voice_t *v, snd_desk_t *k, float *mid, float *side, uint32_t n)
@@ -399,7 +399,7 @@ static void snd_voice_rests(const snd_part_t *p, snd_voice_t *v, snd_desk_t *k, 
     if (snd_abs(v->rest[0]) + snd_abs(v->rest[1]) <= 1e-6f) { v->rest[0] = v->rest[1] = 0.0f; return; }
     float rest = v->rest[0], rest_side = v->rest[1], fade = p->halved ? 0.956484f : 0.978f;
     k->sided = 1;
-    SND_EACH(i, n, ) {
+    SND_EACH(i, n, SND_FOUR) {
         rest *= fade;
         rest_side *= fade;
         mid[i] += rest;
@@ -505,7 +505,7 @@ static void snd_voice_block(const snd_part_t *p, snd_voice_t *v, snd_desk_t *k, 
         for (uint32_t s = 0; s < (w.count > 1u ? 2u : 1u); s++) {
             float *out = s ? sides : mix, x = 0.0f;
             const float *in = next[s];
-            SND_EACH(i, n, SND_TWO) { out[i] += (in[i] - out[i]) * x; x += over; }
+            SND_EACH(i, n, SND_FOUR) { out[i] += (in[i] - out[i]) * x; x += over; }
         }
     }
     if (was.noise > 1e-4f || tone->noise > 1e-4f) {
@@ -545,7 +545,7 @@ static void snd_voice_block(const snd_part_t *p, snd_voice_t *v, snd_desk_t *k, 
     float amp = loud_was * v->trim, wide = v->wide * loud_was, wide_up = (wide_goal * loud - wide) * over, pan = v->pan, half = 0.5f * (v->ladder.pole + pole);
     int panned = pan != 0.0f || pan_goal != 0.0f;
     float own[SND_BLOCK], *to = panned ? own : mid;
-    if (panned) SND_EACH(i, n, ) own[i] = 0.0f;
+    if (panned) SND_EACH(i, n, SND_FOUR) own[i] = 0.0f;
     float last = patch->band > 0.0f ? snd_ladder_band(&v->ladder, mix, to, n, goal, amp, (loud * trim - amp) * over, patch->band) : snd_ladder(&v->ladder, mix, to, n, goal, amp, (loud * trim - amp) * over), last_side = 0.0f;
     v->trim = trim;
     v->pan = pan_goal;
@@ -566,7 +566,7 @@ static void snd_voice_block(const snd_part_t *p, snd_voice_t *v, snd_desk_t *k, 
     v->sub += sub_step * n;
     if ((w.count > 1u && (wide > 0.0f || wide_up > 0.0f)) || snd_abs(v->side[0]) + snd_abs(v->side[1]) > 1e-6f) {
         float m0 = v->side[0], m1 = v->side[1];
-        if (w.count < 2u) SND_EACH(i, n, ) sides[i] = 0.0f;
+        if (w.count < 2u) SND_EACH(i, n, SND_FOUR) sides[i] = 0.0f;
         k->sided = 1;
         SND_EACH(i, n, SND_FOUR) {
             wide += wide_up;
@@ -581,7 +581,7 @@ static void snd_voice_block(const snd_part_t *p, snd_voice_t *v, snd_desk_t *k, 
     if (panned) {
         float up = (pan_goal - pan) * over;
         k->sided = 1;
-        SND_EACH(i, n, ) {
+        SND_EACH(i, n, SND_FOUR) {
             pan += up;
             mid[i] += own[i];
             side[i] += own[i] * pan;
