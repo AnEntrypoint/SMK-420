@@ -45,3 +45,4 @@ jobs	rig.h	r->cloud_goal = r->cloud;	r->cloud_goal = r->cloud_heard;
 rig	rig.h	 && !(p->crowded && !snd_part_holds(p))) work -=	) work -=
 rig	rig.h	much = much > going ? much - going : 0u;	
 rig	rig.h	rest = (uint32_t)r->usual < beside ? (uint32_t)r->usual : beside	rest = beside
+rig	rig.h	stays = SND_CROWD_NARROWS;	

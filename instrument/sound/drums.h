@@ -518,6 +518,7 @@ static void snd_drum_flips(uint32_t *metal, const uint32_t *steps, float level, 
         uint32_t step = steps[m], phase = metal[m] + step, twice = phase << 1, pace = step << 1;
         float side = phase >> 31 ? -level : level;
         sum += side;
+        if (!pace) continue;
         for (uint32_t next = ~twice / pace + 1u, i = next; i < n; i += next) {
             twice += pace * next;
             side = -side;

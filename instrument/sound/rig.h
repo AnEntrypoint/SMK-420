@@ -31,7 +31,7 @@ static const float SND_DUCK_SHARE[SND_KINDS] = {1.0f, 0.55f, 0.7f, 0.85f};
 typedef struct { float left[SND_BLOCK], right[SND_BLOCK]; } snd_pair_t;
 typedef struct { snd_pair_t bus[SND_TRACKS]; float drum_wet[SND_BLOCK], drum_echo[SND_BLOCK], sent[SND_KINDS][2]; uint8_t thin[SND_TRACKS], wide[SND_TRACKS]; } snd_page_t;
 enum { SND_LOW = SND_BLOCK / 2, SND_SPLIT = 2 };
-enum { SND_CROWD_ROOM = 640, SND_CROWD_SHARED = 128, SND_CROWD_STAYS = 6000, SND_CROWD_YOUNG = 70, SND_CROWD_BESIDE = 116, SND_CROWD_LONGEST = 616, SND_CROWD_EARLY = 40, SND_CROWD_EFFECTS = 84, SND_CROWD_STRUCK = 30, SND_CROWD_DULL = 1400, SND_CROWD_TAIL = 20, SND_CROWD_SLOW = 128 };
+enum { SND_CROWD_ROOM = 640, SND_CROWD_SHARED = 128, SND_CROWD_STAYS = 6000, SND_CROWD_YOUNG = 70, SND_CROWD_BESIDE = 116, SND_CROWD_LONGEST = 616, SND_CROWD_EARLY = 40, SND_CROWD_EFFECTS = 84, SND_CROWD_STRUCK = 30, SND_CROWD_DULL = 1400, SND_CROWD_TAIL = 20, SND_CROWD_SLOW = 128, SND_CROWD_NARROWS = 40 };
 static const float SND_FAR_BELOW = 0.063f;
 typedef struct { snd_desk_t desk; float heap[SND_SPLIT][2][SND_BLOCK]; uint8_t used[SND_SPLIT], sided[SND_SPLIT]; } snd_bench_t;
 
@@ -536,12 +536,14 @@ static void snd_rig_crowd(snd_rig_t *r)
         } else if (r->forced[k]) r->forced[k]--;
         else if (p->forced && !snd_part_holds(p)) p->forced = p->slim = 0;
     }
+    uint16_t stays = SND_CROWD_DULL;
     for (uint32_t i = 0; i < SND_KINDS && work > most; i++) {
         snd_part_t *p = &r->part[FIRST[i]];
         if (!p->forced || p->stacked <= 3u) continue;
         p->slim = 1;
+        stays = SND_CROWD_NARROWS;
     }
-    if (work > most) r->drums.dull = SND_CROWD_DULL;
+    if (work > most) r->drums.dull = r->drums.dull > stays ? r->drums.dull : stays;
     else if (r->drums.dull) r->drums.dull--;
     if (r->drums.dull) work -= less;
     if (work > long_run) snd_rig_shed(r, work - long_run, 1);

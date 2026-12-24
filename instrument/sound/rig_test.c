@@ -549,6 +549,70 @@ static void what_is_claimed_is_true(void)
     CHECK(mixed > 0, "no track was asked twice for half the rate");
 }
 
+static void thinning_comes_before_dull_drums(void)
+{
+    static snd_rig_t ready;
+    uint32_t spared = 0, dull_ones = 0;
+    begin();
+    for (uint32_t k = 0; k < SND_KINDS; k++) { snd_rig_sound(&rig, k, SND_TECHNO); rig.part[k].patch.sustain = 1.0f; }
+    for (uint32_t k = SND_STAB; k < SND_KINDS; k++) { snd_rig_set(&rig, k, SND_WIDTH, SND_TOP); for (uint32_t i = 0; i < rig.part[k].count; i++) snd_part_on(&rig.part[k], 48u + 5u * i, 110); }
+    for (uint32_t d = 0; d < SND_DRUMS; d++) snd_drum_set(&rig.drums, d, SND_DRUM_DRIVE, 6000);
+    snd_rig_beside(&rig, 0);
+    for (uint32_t b = 0; b < 400; b++) snd_rig_block(&rig, heard_left, heard_right, SND_BLOCK);
+    ready = rig;
+    for (uint32_t beside = 0; beside < 500; beside += 5) {
+        rig = ready;
+        uint32_t needed = 0, dulled = 0, last = 0, narrowed = 0;
+        for (uint32_t b = 0; b < 400; b++) {
+            if (b % 25 == 0) for (uint32_t d = 0; d < SND_DRUMS; d++) snd_rig_hit(&rig, d, 110);
+            snd_rig_beside(&rig, beside);
+            int wide = 0;
+            for (uint32_t k = 0; k < SND_KINDS; k++) wide |= rig.part[k].stacked > 3u;
+            snd_rig_crowd(&rig);
+            uint32_t less, most = 2u * (SND_CROWD_LONGEST - 22u - beside);
+            snd_rig_drums_cost(&rig, &less);
+            needed |= !wide && rig.claimed + (rig.drums.dull ? less : 0u) > most;
+            dulled |= rig.drums.dull != 0;
+            for (uint32_t k = 0; k < SND_KINDS; k++) narrowed |= rig.part[k].slim;
+            last = rig.drums.dull;
+            for (uint32_t t = 0; t < SND_TRACKS; t++) snd_rig_track(&rig, t, SND_BLOCK);
+            snd_rig_mix(&rig, heard_left, heard_right, SND_BLOCK);
+        }
+        if (!narrowed) continue;
+        spared += dulled && !needed;
+        dull_ones += needed;
+        if (!needed) CHECK(!last, "beside %u us thinner stacks were enough, yet the drums stay at half the rate for %u blocks", beside, last);
+    }
+    printf("thinner stacks were enough in %u of %u cases\n", spared, spared + dull_ones);
+    CHECK(spared > 0, "no case where thinner stacks are enough");
+}
+
+static void drums_do_not_flutter(void)
+{
+    uint32_t most_turns = 0;
+    for (uint32_t beside = 60; beside < 480; beside += 60) {
+        begin();
+        for (uint32_t k = 0; k < SND_KINDS; k++) snd_rig_sound(&rig, k, SND_TECHNO);
+        for (uint32_t k = SND_LEAD; k < SND_KINDS; k++) snd_rig_set(&rig, k, SND_WIDTH, SND_TOP);
+        for (uint32_t d = 0; d < SND_DRUMS; d++) snd_drum_set(&rig.drums, d, SND_DRUM_DRIVE, 6000);
+        uint32_t turns = 0, was = 0, blocks = 148 * 64;
+        for (uint32_t b = 0; b < blocks; b++) {
+            for (uint32_t k = SND_STAB; k < SND_KINDS; k++) for (uint32_t i = 0; i < 4; i++) {
+                if (b % 148 == 0) snd_part_on(&rig.part[k], 48u + 5u * i + b / 148 % 3u, 110);
+                if (b % 148 == 90) snd_part_off(&rig.part[k], 48u + 5u * i + b / 148 % 3u);
+            }
+            if (b % 148 == 0) for (uint32_t d = 0; d < SND_DRUMS; d++) if (b / 148 % (1u + d % 4u) == 0) snd_rig_hit(&rig, d, 110);
+            snd_rig_beside(&rig, beside);
+            snd_rig_block(&rig, heard_left, heard_right, SND_BLOCK);
+            turns += (rig.drums.dull != 0) != was;
+            was = rig.drums.dull != 0;
+        }
+        if (turns > most_turns) most_turns = turns;
+        CHECK(turns <= 8, "beside %u us the drums change their rate %u times in four bars of chords on sixteenths", beside, turns);
+    }
+    printf("chords on sixteenths: the drums change their rate at most %u times in four bars\n", most_turns);
+}
+
 static void no_more_tails_than_needed(void)
 {
     for (uint32_t press = 0; press < 2; press++) {
@@ -653,6 +717,8 @@ int main(int count, char **given)
     loops_have_dials_of_their_own();
     rate_never_flutters();
     what_is_claimed_is_true();
+    thinning_comes_before_dull_drums();
+    drums_do_not_flutter();
     no_more_tails_than_needed();
     crowded_blocks_give_way();
     broken_states_mend();
