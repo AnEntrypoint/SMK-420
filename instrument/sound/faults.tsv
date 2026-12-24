@@ -37,3 +37,6 @@ chain	spring.h	if (k) back = -back;	back = 0.0f;
 chain	spring.h	s->thud = 0.55f * hard;	s->thud = s->crash = 0.0f;
 rig	rig.h	p->forced = 1;	p->forced = 0;
 rig	fast.h	< 0x45C80D06u ? x : 0.0f	< 0x45C80D06u ? x : x
+jobs	jobs.h	waits = go ? 0u :	waits = 1 ? 0u :
+jobs	jobs.h	go = snd_marked(&j->go, &go) && go;	go = j->go.word != 0;
+chain	reverb.h	if (r->hits == r->hits_heard) return;	return;

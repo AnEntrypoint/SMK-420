@@ -14,7 +14,8 @@ typedef struct {
     float tail, tone_target, tone, feed[SND_LINES], damp[SND_LINES], low[SND_LINES], input, input_heard;
     float size, size_was, across, thinned[2], from[2], to[2], open, sway, spread, longer, filled, feed_up[SND_LINES];
     uint32_t drift, still;
-    uint8_t half, frozen, room, tank, tank_goal, turn;
+    uint8_t half, frozen, room, tank, tank_goal, turn, hits, hits_heard;
+    int32_t hit;
     snd_spring_t spring;
 } snd_reverb_t;
 
@@ -37,7 +38,15 @@ static void snd_reverb_choose_room(snd_reverb_t *r)
 }
 static void snd_reverb_tone(snd_reverb_t *r, int32_t value) { r->tone_target = snd_two_sided(value); }
 static void snd_reverb_tank(snd_reverb_t *r, uint32_t tank) { r->tank_goal = tank != 0; }
-static void snd_reverb_strike(snd_reverb_t *r, int32_t value) { if (r->tank && value > 0) { snd_spring_strike(&r->spring, value); r->still = 0; } }
+static void snd_reverb_strike(snd_reverb_t *r, int32_t value) { if (value > 0) { r->hit = value; r->hits++; } }
+static void snd_reverb_struck(snd_reverb_t *r)
+{
+    if (r->hits == r->hits_heard) return;
+    r->hits_heard = r->hits;
+    if (!r->tank) return;
+    snd_spring_strike(&r->spring, r->hit);
+    r->still = 0;
+}
 static void snd_reverb_freeze(snd_reverb_t *r, int on) { r->frozen = on != 0; }
 
 SND_RARE static void snd_reverb_start(snd_reverb_t *r, int16_t *memory)
@@ -247,6 +256,7 @@ SND_RARE static float snd_reverb_turns(snd_reverb_t *r)
 
 static void snd_reverb_low(snd_reverb_t *r, const float *sum, const float *difference, float *left, float *right, uint32_t steps)
 {
+    snd_reverb_struck(r);
     float fed = 0.0f, in[SND_HALF], wide[SND_HALF], open_was = r->turn && r->turn <= SND_TANK_LEAVES ? 1.0f - (float)r->turn * (1.0f / (float)SND_TANK_LEAVES) : r->turn ? 0.0f : 1.0f, open = r->tank == r->tank_goal && !r->turn ? 1.0f : snd_reverb_turns(r);
     if (open <= 0.0f && open_was <= 0.0f) { for (uint32_t i = 0; i < steps; i++) left[i] = right[i] = 0.0f; return; }
     SND_TWO

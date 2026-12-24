@@ -112,8 +112,17 @@ fn sounds(c: &mut Chip, style: u32, block: u32, drums: u32, way: u32) {
 }
 
 fn block(c: &mut Chip, each: &mut [f64; JOBS]) -> (f64, f64) {
-    let (mut clock, mut busy) = ([c.call("bench_begin", &[]); 2], 0.0);
-    let mut open: Vec<(f64, u32, u32)> = vec![];
+    c.call("bench_look", &[0, 20]);
+    let beside = f64::from(c.cpu.regs[0]);
+    let starts = c.call("bench_early", &[]);
+    let taking = c.call("bench_take", &[1]);
+    let first = c.cpu.regs[0];
+    let mut busy = c.call("bench_job", &[first, 1]);
+    each[first as usize] = busy;
+    let ready = starts + taking + busy + 0.35;
+    let mut open: Vec<(f64, u32, u32)> = vec![(ready, 1, first)];
+    let went = starts + beside + c.call("bench_begin", &[]);
+    let mut clock = [went, ready.max(went)];
     let mut over = [false; 2];
     while !(over[0] && over[1]) {
         let core = if over[0] { 1 } else if over[1] { 0 } else { usize::from(clock[1] < clock[0]) };
@@ -130,7 +139,7 @@ fn block(c: &mut Chip, each: &mut [f64; JOBS]) -> (f64, f64) {
         open.push((clock[core], core as u32, job));
     }
     for (_, who, job) in open { c.call("bench_did", &[who, job]); }
-    (clock[0].max(clock[1]), busy)
+    (clock[0].max(clock[1]) - beside, busy)
 }
 
 fn shared(c: &mut Chip, style: u32, busy: u32, drums: u32, way: u32) -> Timed {

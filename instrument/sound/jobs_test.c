@@ -77,7 +77,7 @@ static void events(snd_rig_t *r, uint32_t block)
         else if (what < 40) snd_part_on(&r->part[which % SND_KINDS], 36u + which % 48u, 100);
         else if (what < 60) snd_part_off(&r->part[which % SND_KINDS], 36u + which % 48u);
         else if (what < 64) snd_rig_set(r, which % SND_TRACKS, SND_FILTER, (int32_t)(luck & 16383u));
-        else if (what < 65) snd_rig_kit(r, which % SND_KITS);
+        else if (what < 65) snd_drums_kit(&r->drums, SND_KIT[which % SND_KITS]);
         else if (what < 66) snd_rig_sound(r, which % SND_KINDS, which / SND_KINDS % SND_STYLES);
         else if (what < 67 && sends_on) snd_drum_set(&r->drums, which % SND_DRUMS, SND_DRUM_REVERB, (int32_t)(luck & 16383u));
     }
@@ -123,11 +123,13 @@ static void both(int32_t sends, double allowed)
     uint32_t wrong = 0, shared = 0;
     for (uint32_t block = 0; block < BLOCKS; block++) {
         float left[2][SND_BLOCK], right[2][SND_BLOCK];
-        events(&rig[0], block);
-        events(&rig[1], block);
         for (uint32_t i = 0; i < SND_JOBS; i++) ran[i] = 0;
-        snd_jobs_start(&jobs);
+        snd_jobs_early(&jobs);
         pthread_barrier_wait(&gate);
+        events(&rig[0], block);
+        snd_rig_effects(&rig[1], SND_BLOCK);
+        events(&rig[1], block);
+        snd_jobs_go(&jobs);
         work(0, block);
         pthread_barrier_wait(&gate);
         for (uint32_t i = 0; i < SND_JOBS; i++) wrong += ran[i] != 1;
@@ -137,7 +139,6 @@ static void both(int32_t sends, double allowed)
         uint32_t twice = 0, never = 0, unread = 0;
         snd_jobs_count(&jobs, &twice, &never, &unread);
         CHECK(!twice && !never && !unread, "block %u: %u jobs twice, %u never, %u marks unread", block, twice, never, unread);
-        snd_rig_effects(&rig[1], SND_BLOCK);
         for (uint32_t t = 0; t < SND_TRACKS; t++) snd_rig_track(&rig[1], t, SND_BLOCK);
         for (uint32_t i = 0; i < 2; i++) snd_rig_mix_apart(&rig[i], left[i], right[i], SND_BLOCK);
         for (uint32_t i = 0; i < SND_BLOCK; i++) {
@@ -186,6 +187,58 @@ static void lost(void)
         }
     }
 }
+
+static void waits_for_the_word(void)
+{
+    snd_own_t own = {0};
+    snd_jobs_early(&jobs);
+    CHECK(snd_jobs_take(&jobs, &own, 1) == SND_JOB_EFFECTS, "the second core does not begin with the effects");
+    snd_jobs_did(&jobs, &own, 1, SND_JOB_EFFECTS);
+    for (uint32_t i = 0; i < 40; i++) CHECK(snd_jobs_take(&jobs, &own, 1) == SND_TAKE_LATER, "the second core takes a sound before the controls are done");
+    for (uint32_t bit = 1; bit < 32; bit++) {
+        jobs.go.word ^= 1u << bit;
+        CHECK(snd_jobs_take(&jobs, &own, 1) == SND_TAKE_LATER, "a wrong bit %u in the word is believed", bit);
+        jobs.go.word ^= 1u << bit;
+    }
+    snd_jobs_go(&jobs);
+    CHECK(snd_jobs_take(&jobs, &own, 1) < SND_JOBS, "the second core does not go on");
+}
+
+#ifndef __SANITIZE_THREAD__
+static void *turns(void *context)
+{
+    (void)context;
+    uint32_t luck = 5;
+    while (!__atomic_load_n(&over, __ATOMIC_ACQUIRE)) {
+        luck = luck * 1664525u + 1013904223u;
+        snd_rig_shared(&rig[0], luck >> 20 & 31u, (int32_t)(luck >> 5 & 16383u));
+        snd_rig_set(&rig[0], luck >> 25 & 3u, luck & 16u ? SND_TRACK_REVERB : SND_TRACK_DELAY, (int32_t)(luck >> 5 & 16383u));
+        if (!(luck >> 26)) sched_yield();
+    }
+    return 0;
+}
+
+static void turned_meanwhile(void)
+{
+    pthread_t thread;
+    start(&rig[0], 0, 9000);
+    pthread_create(&thread, 0, turns, 0);
+    uint32_t healed = rig[0].healed;
+    double loudest = 0;
+    for (uint32_t block = 0; block < BLOCKS; block++) {
+        float left[SND_BLOCK], right[SND_BLOCK];
+        if (block % 40 == 0) { snd_rig_hit(&rig[0], block / 40 % SND_DRUMS, 100); snd_part_on(&rig[0].part[SND_STAB], 60, 100); snd_part_off(&rig[0].part[SND_STAB], 60); }
+        snd_rig_effects(&rig[0], SND_BLOCK);
+        for (uint32_t t = 0; t < SND_TRACKS; t++) snd_rig_track(&rig[0], t, SND_BLOCK);
+        snd_rig_mix_apart(&rig[0], left, right, SND_BLOCK);
+        for (uint32_t i = 0; i < SND_BLOCK; i++) loudest = fmax(loudest, fmax(fabs((double)left[i]), fabs((double)right[i])));
+    }
+    __atomic_store_n(&over, 1, __ATOMIC_RELEASE);
+    pthread_join(thread, 0);
+    over = 0;
+    CHECK(rig[0].healed == healed && loudest > 0.01 && loudest < 1.0, "controls that move while the effects run break them: %u repairs, peak %.3f", rig[0].healed - healed, loudest);
+}
+#endif
 
 static void misread(void)
 {
@@ -242,6 +295,10 @@ int main(void)
     both(0, 1e-3);
     both(9000, 1e-2);
     lost();
+    waits_for_the_word();
+#ifndef __SANITIZE_THREAD__
+    turned_meanwhile();
+#endif
     misread();
     return finish("jobs");
 }

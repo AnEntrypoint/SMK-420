@@ -31,7 +31,7 @@ static const float SND_DUCK_SHARE[SND_KINDS] = {1.0f, 0.55f, 0.7f, 0.85f};
 typedef struct { float left[SND_BLOCK], right[SND_BLOCK]; } snd_pair_t;
 typedef struct { snd_pair_t bus[SND_TRACKS]; float drum_wet[SND_BLOCK], drum_echo[SND_BLOCK], sent[SND_KINDS][2]; uint8_t thin[SND_TRACKS], wide[SND_TRACKS]; } snd_page_t;
 enum { SND_LOW = SND_BLOCK / 2, SND_SPLIT = 2 };
-enum { SND_CROWD_ROOM = 640, SND_CROWD_SHARED = 128, SND_CROWD_STAYS = 6000, SND_CROWD_YOUNG = 70, SND_CROWD_BESIDE = 116, SND_CROWD_LONGEST = 616, SND_CROWD_EARLY = 40 };
+enum { SND_CROWD_ROOM = 640, SND_CROWD_SHARED = 128, SND_CROWD_STAYS = 6000, SND_CROWD_YOUNG = 70, SND_CROWD_BESIDE = 116, SND_CROWD_LONGEST = 616, SND_CROWD_EARLY = 40, SND_CROWD_EFFECTS = 84 };
 static const float SND_FAR_BELOW = 0.063f;
 typedef struct { snd_desk_t desk; float heap[SND_SPLIT][2][SND_BLOCK]; uint8_t used[SND_SPLIT], sided[SND_SPLIT]; } snd_bench_t;
 
@@ -49,7 +49,7 @@ typedef struct {
     snd_limiter_t limiter;
     snd_shapes_t shapes;
     snd_dials_t own[SND_SHAPED_LOOPS];
-    uint8_t dialled;
+    uint8_t dialled, early;
     uint16_t strikes, seen, beside, forced[SND_KINDS];
     uint32_t shed, now;
     snd_colour_t colour[SND_TRACKS];
@@ -245,6 +245,7 @@ static void snd_rig_hit_from(snd_rig_t *r, uint32_t drum, uint32_t velocity, uin
 
 static void snd_rig_hit(snd_rig_t *r, uint32_t drum, uint32_t velocity) { snd_rig_hit_from(r, drum, velocity, SND_LIVE); }
 
+static void snd_rig_early(snd_rig_t *r, int early) { r->early = early != 0; }
 static void snd_rig_beside(snd_rig_t *r, uint32_t microseconds) { r->beside = (uint16_t)(microseconds < 500u ? microseconds : 500u); }
 
 static inline snd_page_t *snd_rig_front(snd_rig_t *r) { return &r->page[r->front & 1u]; }
@@ -491,8 +492,9 @@ static void snd_rig_crowd(snd_rig_t *r)
     }
     work = shared + drums;
     for (uint32_t k = 0; k < SND_KINDS; k++) work += r->part[k].halved || (r->part[k].crowded && !snd_part_holds(&r->part[k])) ? half[k] : whole[k];
-    r->seen = (uint16_t)(22u + work / 2u);
-    uint32_t most = 2u * (SND_CROWD_LONGEST - 22u - (r->beside < 500u ? r->beside : 500u));
+    uint32_t beside = r->beside < 500u ? r->beside : 500u, effects = r->early ? SND_CROWD_EFFECTS + (r->shimmer > 0.0f || r->shimmer_heard > 0.0f ? 16u : 0u) : 0u, early = effects < beside ? effects : beside;
+    r->seen = (uint16_t)(22u + (work > early ? work - early : 0u) / 2u);
+    uint32_t most = 2u * (SND_CROWD_LONGEST - 22u - beside) + early;
     snd_rig_leave(r);
     if (work + 2u * SND_CROWD_EARLY > most) snd_rig_shed(r, work + 2u * SND_CROWD_EARLY - most);
     for (uint32_t i = 0; i < SND_KINDS; i++) {

@@ -41,7 +41,7 @@ _Static_assert(SND_JOBS < 32, "a job is one bit");
 
 typedef struct { volatile uint32_t word, seal; } snd_mark_t;
 typedef struct { snd_mark_t claimed, owned, done; uint32_t apart[2]; } snd_hand_t;
-typedef struct { snd_hand_t hand[2]; } snd_jobs_t;
+typedef struct { snd_hand_t hand[2]; snd_mark_t go; } snd_jobs_t;
 
 static inline void snd_mark(snd_mark_t *m, uint32_t word)
 {
@@ -56,11 +56,21 @@ static inline int snd_marked(const snd_mark_t *m, uint32_t *word)
     return (w ^ s) == SND_JOB_SEAL && !(w & ~SND_JOB_ALL);
 }
 
-static void snd_jobs_start(snd_jobs_t *j)
+static void snd_jobs_go(snd_jobs_t *j)
 {
+    SND_FENCE();
+    snd_mark(&j->go, 1);
+    SND_FENCE();
+}
+
+static void snd_jobs_early(snd_jobs_t *j)
+{
+    snd_mark(&j->go, 0);
     for (uint32_t core = 0; core < 2; core++) { snd_mark(&j->hand[core].claimed, 0); snd_mark(&j->hand[core].owned, 0); snd_mark(&j->hand[core].done, 0); }
     SND_FENCE();
 }
+
+static void snd_jobs_start(snd_jobs_t *j) { snd_jobs_early(j); snd_jobs_go(j); }
 
 static void snd_job_run(snd_rig_t *r, uint32_t job, uint32_t core)
 {
@@ -107,11 +117,13 @@ static uint32_t snd_jobs_take(snd_jobs_t *j, snd_own_t *own, uint32_t core)
 {
     snd_hand_t *mine = &j->hand[core];
     const snd_hand_t *other = &j->hand[core ^ 1u];
-    uint32_t claimed, owned, done;
+    uint32_t claimed, owned, done, go = 1, waits;
+    if (core) go = snd_marked(&j->go, &go) && go;
+    waits = go ? 0u : SND_JOB_ALL & ~SND_JOB_BIT(SND_JOB_EFFECTS);
     if (!snd_marked(&other->claimed, &claimed) || !snd_marked(&other->done, &done)) return SND_TAKE_LATER;
     if ((claimed | own->claimed) == SND_JOB_ALL) return SND_TAKE_NONE;
     SND_ARRIVE();
-    uint32_t job = snd_jobs_pick(claimed | own->claimed, done | own->done);
+    uint32_t job = snd_jobs_pick(claimed | own->claimed | waits, done | own->done);
     if (job >= SND_JOBS) return SND_TAKE_LATER;
     snd_mark(&mine->claimed, own->claimed | 1u << job);
     SND_FENCE();

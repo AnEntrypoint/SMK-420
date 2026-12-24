@@ -290,14 +290,15 @@ static void job_timed(snd_rig_t *r, uint32_t job, uint32_t core)
 static void instrument_far(void *context)
 {
     (void)context;
-    uint32_t since = fm1_ticks();
     snd_jobs_run(&rig, &jobs, 1);
-    cost_add(COST_FAR, since);
 }
 
 static void jobs_paid(void)
 {
     static const uint8_t COST_OF[SND_TRACKS + 1] = {[SND_BASS] = COST_BASS, [SND_LEAD] = COST_LEAD, [SND_STAB] = COST_STAB, [SND_PAD] = COST_PAD, [SND_TRACK_DRUMS] = COST_DRUMS, [SND_TRACKS] = COST_EFFECTS};
+    uint32_t far = 0;
+    for (uint32_t t = 0; t <= SND_TRACKS; t++) far += job_spent[1][t];
+    cost_put(COST_FAR, far);
     for (uint32_t t = 0; t <= SND_TRACKS; t++) {
         cost_put(COST_OF[t], job_spent[0][t] + job_spent[1][t]);
         job_spent[0][t] = job_spent[1][t] = 0;
@@ -321,6 +322,9 @@ static void instrument_block(int32_t *out, uint32_t n)
     if (instrument_rests) resting++;
     uint32_t whole = fm1_ticks(), since;
     hands_since = whole;
+    snd_jobs_early(&jobs);
+    int far = audio_worker_submit(instrument_far, 0);
+    snd_rig_early(&rig, far);
     instrument_events();
     hands_took(HANDS_COME);
     instrument_run(&instrument, fm1_ms, n);
@@ -330,9 +334,8 @@ static void instrument_block(int32_t *out, uint32_t n)
     cost_add(COST_HANDS, whole);
     snd_rig_beside(&rig, (hands_since - whole + FM1_TICKS_PER_US - 1u) / FM1_TICKS_PER_US);
     snd_rig_crowd(&rig);
-    snd_jobs_start(&jobs);
+    snd_jobs_go(&jobs);
     jobs_since = fm1_ticks();
-    int far = audio_worker_submit(instrument_far, 0);
     int all = (int)snd_jobs_run(&rig, &jobs, 0);
     since = fm1_ticks();
     int whole_rig = !far || audio_worker_join();
