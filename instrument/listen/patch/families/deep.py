@@ -164,7 +164,7 @@ KITS = {
     'SPARSE': {
         'echo': (10, 0, 12680),
         'job': 'short kick, two or three high strokes a bar, room',
-        'names': {'KICK': 'Short kick', 'KICK_SHORT': 'Floor answer', 'RIM': 'Empty room', 'SNARE': 'Curtain', 'CLAP': 'Empty', 'LOW_PERC': 'Wood tongue', 'HIGH_PERC': 'Falling drop', 'TOM': 'Through wall', 'CLOSED_HAT': 'Grain', 'OPEN_HAT': 'Long hat', 'SHAKER': 'One shake', 'RIDE': 'Dark metal'},
+        'names': {'KICK': 'Short kick', 'KICK_SHORT': 'Floor answer', 'RIM': 'Empty room', 'SNARE': 'Curtain', 'CLAP': 'Empty', 'LOW_PERC': 'Wood tongue', 'HIGH_PERC': 'Falling drop', 'TOM': 'Skin tom', 'CLOSED_HAT': 'Grain', 'OPEN_HAT': 'Long hat', 'SHAKER': 'One shake', 'RIDE': 'Dark metal'},
         'stuff': {'KICK': 'LOW', 'KICK_SHORT': 'LOW', 'RIM': 'WOOD', 'SNARE': 'NOISE', 'CLAP': 'WOOD', 'LOW_PERC': 'WOOD', 'HIGH_PERC': 'WOOD', 'TOM': 'SKIN', 'CLOSED_HAT': 'NOISE', 'OPEN_HAT': 'NOISE', 'SHAKER': 'NOISE', 'RIDE': 'METAL'},
         'drums': {
             'KICK': HUSH | dict(note=31.5, drop=4, drop_time=0.07, snap=1, hold=0.15, decay=0.32, push=1.6, noise=0, level=0.6336, follow=0.35, vary=0),
@@ -174,8 +174,7 @@ KITS = {
             'CLAP': HUSH | dict(level=0),
             'LOW_PERC': HUSH | dict(note=62, drop=0.035, decay=0.6, click=0.05, ring=0.945, ratio=3.9, noise=0, side=0.15, level=0.3122),
             'HIGH_PERC': HUSH | dict(note=78, drop=0.45, drop_time=0.14, decay=0.42, click=0.03, ring=0.27, ratio=2, noise=0, side=0.28, level=0.22),
-            'TOM': HUSH | dict(note=45, drop=0.1, decay=0.3, push=1.2, ring=0.4, ratio=1.59, noise=2, air=52, air_width=0.5, air_decay=1.1, side=-0.15, level=0.4674, vary=0.5,
-                    air_attack=0.07),
+            'TOM': HUSH | dict(note=45, drop=0.1, decay=0.3, push=1.2, ring=0.4, ratio=1.59, noise=0, side=-0.15, level=0.4674, vary=0.5),
             'CLOSED_HAT': HUSH | dict(tone=0, air=114, air_width=0.6, air_high=0.1, air_decay=0.035, side=-0.12, level=0.9797, follow=0.3),
             'OPEN_HAT': HUSH | dict(tone=0, air=106, air_width=0.75, air_high=0.12, air_decay=0.8, side=0.12, level=0.629, follow=0.3, vary=0.6, air_attack=0.02),
             'SHAKER': HUSH | dict(tone=0, air=103, air_width=0.7, air_high=0.08, air_decay=0.2, side=0.25, level=1.5945, follow=0.3, vary=0.6, air_attack=0.04),

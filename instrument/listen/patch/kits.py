@@ -124,8 +124,8 @@ def main():
     for family in gate.FAMILIES:
         try:
             module = importlib.import_module(family)
-        except ModuleNotFoundError:
-            continue
+        except ImportError as error:
+            raise SystemExit(f'kits: family {family} cannot be imported: {error}')
         kits = getattr(module, 'KITS', {})
         for name, kit in kits.items():
             wrong, found, prints = judged(name, kit)
