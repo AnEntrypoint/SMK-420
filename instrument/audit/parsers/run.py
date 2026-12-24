@@ -17,7 +17,7 @@ FUZZERS = {
     "fuzz_usb": "-Itests -DBOARD_SMK37=1 " + INCLUDE,
     "fuzz_ota": INCLUDE, "fuzz_ble": BLE,
 }
-PLAIN = {"usb_lost": ASAN + "-Itests -DBOARD_SMK37=1 " + INCLUDE, "two_cores": CC + " -std=gnu11 -g -O1 -w -fsanitize=thread " + INCLUDE, "ring_overflow": ASAN + INCLUDE, "pulse_range": ASAN, "again_full": ASAN, "phrase_model": ASAN, "load_hands": ASAN, "load_moves": ASAN, "load_moves_32": "gcc -m32 -std=gnu11 -g -O1 -w -fsanitize=address,undefined -fno-sanitize-recover=all ", "counts": ASAN, "held_flat": ASAN, "round_stored": ASAN, "setups": ASAN, "setups_open": ASAN, "thrown": ASAN, "stop_undo": ASAN, "held_speed": ASAN, "held_stop": ASAN, "voice_orders": ASAN, "flood": CC + " -std=gnu11 -O2 -w "}
+PLAIN = {"usb_lost": ASAN + "-Itests -DBOARD_SMK37=1 " + INCLUDE, "two_cores": CC + " -std=gnu11 -g -O1 -w -fsanitize=thread " + INCLUDE, "ring_overflow": ASAN + INCLUDE, "pulse_range": ASAN, "again_full": ASAN, "phrase_model": ASAN, "load_hands": ASAN, "load_moves": ASAN, "load_moves_32": "gcc -m32 -std=gnu11 -g -O1 -w -fsanitize=address,undefined -fno-sanitize-recover=all ", "counts": ASAN, "held_flat": ASAN, "round_stored": ASAN, "setups": ASAN, "setups_open": ASAN, "thrown": ASAN, "together": ASAN, "early": ASAN, "stop_undo": ASAN, "held_speed": ASAN, "held_stop": ASAN, "voice_orders": ASAN, "flood": CC + " -std=gnu11 -O2 -w "}
 PROOFS = {"proof_shift": 4, "proof_length": 12, "proof_ring": 5, "proof_pulse": 4, "proof_apart": 3, "proof_scale": 14, "proof_chord": 8}
 FAULTS = re.findall(r'^    apart\("([^"]+)"', (root / here / "faults.c").read_text(), re.M)
 STARTS = 60

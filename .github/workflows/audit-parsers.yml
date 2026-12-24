@@ -4,10 +4,12 @@ on:
     inputs:
       seconds: {description: seconds for each fuzzer, default: '90'}
       only: {description: names with commas, default: ''}
+      commit: {description: whole number of the commit whose sources are checked, default: ''}
 concurrency: {group: 'audit-parsers-${{ github.ref }}-${{ inputs.only }}', cancel-in-progress: true}
 permissions: {contents: read, actions: read}
 env:
   SECONDS_EACH: ${{ inputs.seconds || '90' }}
+  AUDIT_JOBS: '4'
 jobs:
   checks:
     strategy:
@@ -18,6 +20,9 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - if: inputs.commit != ''
+        env: {COMMIT: '${{ inputs.commit }}'}
+        run: git fetch -q --depth 1 origin "$COMMIT"; cp -r instrument/audit/parsers "$RUNNER_TEMP/parsers"; git rm -r -q --cached firmware instrument tests; rm -rf firmware instrument tests; git checkout -q "$COMMIT" -- firmware instrument tests; rm -rf instrument/audit/parsers; cp -r "$RUNNER_TEMP/parsers" instrument/audit/parsers; echo "sources of $COMMIT"
       - run: sudo sysctl -q vm.mmap_rnd_bits=28; sudo apt-get install -y -q cbmc > /dev/null; cbmc --version; clang --version | head -1
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
@@ -35,6 +40,9 @@ jobs:
     env: {GH_TOKEN: '${{ github.token }}'}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - if: inputs.commit != ''
+        env: {COMMIT: '${{ inputs.commit }}'}
+        run: git fetch -q --depth 1 origin "$COMMIT"; cp -r instrument/audit/parsers "$RUNNER_TEMP/parsers"; git rm -r -q --cached firmware instrument tests; rm -rf firmware instrument tests; git checkout -q "$COMMIT" -- firmware instrument tests; rm -rf instrument/audit/parsers; cp -r "$RUNNER_TEMP/parsers" instrument/audit/parsers; echo "sources of $COMMIT"
       - run: |
           sudo sysctl -q vm.mmap_rnd_bits=28
           for run in $(gh run list -w firmware -L 15 --json databaseId --jq '.[].databaseId'); do gh run download "$run" -n firmware -D "$RUNNER_TEMP/firmware" 2> /dev/null && [ -f "$RUNNER_TEMP/firmware/package.fwsc" ] && echo "package of run $run" && break; done

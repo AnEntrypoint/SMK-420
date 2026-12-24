@@ -89,7 +89,6 @@ static int does(act_t a, uint32_t n)
         return 1;
     case DO_RECORD: if (world.loop[pad] || loop_full(&in.loops.loop[pad])) return 0; keeps_past(0, 0); takes(pad); if (!loop_full(&in.loops.loop[pad])) { snprintf(why, sizeof why, "the take on pad %u is not there", pad); return -1; } world.loop[pad] = (uint8_t)++loops_made; return 1;
     case STORE_SET: case STORE_LOOPS:
-        if (a.op == STORE_LOOPS && !OPEN_ONES) return 0;
         writes(a.op == STORE_LOOPS);
         stored_holds = a.op == STORE_LOOPS ? HOLDS_LOOPS : HOLDS_SET;
         stored_world = world;
@@ -317,6 +316,7 @@ static void first_of_all(void)
 }
 static void wrong_loop(void)
 {
+    memset(stub_chip, 0xFF, sizeof stub_chip);
     uint32_t found = 0, called = 0;
     for (uint32_t before = 0; before < 6u; before++) for (uint32_t after = 0; after < 5u; after++) {
         again();
@@ -379,10 +379,8 @@ int main(int argc, char **argv)
 {
     uint32_t many = argc > 1 ? (uint32_t)atoi(argv[1]) : 500u;
     first_of_all();
-    first_bytes();
-    first_of_all();
-    if (!OPEN_ONES) { spans(); crowd(3, "more than 96 moves"); crowd(60, "more than 3072 bends"); first_of_all(); }
-    else { wrong_loop(); back_past_a_setup(); }
+    if (!OPEN_ONES) { wrong_loop(); first_bytes(); first_of_all(); spans(); crowd(3, "more than 96 moves"); crowd(60, "more than 3072 bends"); first_of_all(); }
+    else { first_bytes(); first_of_all(); back_past_a_setup(); return wrong != 0; }
     model(many);
     return wrong != 0;
 }

@@ -97,3 +97,7 @@ setups|instrument/controls/lines.h|if (e->state == LINE_ASLEEP && (!oldest|if (e
 setups|instrument/controls/lines.h|{ if (line_kept(e)) line_sleeps(e, step); else line_drop(l, e); }|line_drop(l, e);
 setups|instrument/controls/instrument.h| && i->loops.loop[e->pad].born == e->loop_born; }|; }
 fuzz_store_legal_past|instrument/controls/store.h|    if (asleep) { line_sleeps(e, e->born); return; }\n|
+setups|instrument/controls/store.h|    lines_aside(i, 1);\n|    if (b->holds == HOLDS_SET) lines_aside(i, 1);\n
+together|instrument/controls/instrument.h|    instrument_key(i, key, 0);\n    instrument_key(i, key, i->struck_hard);|    instrument_key(i, key, i->struck_hard);
+early|instrument/controls/instrument.h|        if (r->length) (void)loops_note(&i->loops, r->part, r->note, 0, at + r->length);\n|
+early|instrument/controls/instrument.h| || since >= now - i->taken_until|

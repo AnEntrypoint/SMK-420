@@ -49,7 +49,7 @@ static void hears_exactly(uint32_t port, uint32_t type, const uint8_t *body, uin
 }
 
 static void beats_far(uint32_t port, uint32_t bpm, uint32_t place) { const uint8_t b[7] = {bpm & 127u, bpm >> 7 & 127u, bpm >> 14 & 127u, place & 127u, place >> 7 & 127u, place >> 14 & 127u, 0}; tells(port, FROM_FAR, b, 7); }
-static uint32_t some_type(uint32_t b) { return b < 224u ? 0x0Fu + b % 0x14u : b < 232u ? (uint32_t)FAR_ANNOUNCE : b & 127u; }
+static uint32_t some_type(uint32_t b) { return b < 224u ? 0x0Fu + b % 0x14u : b < 232u ? (uint32_t)FAR_ANNOUNCE : b < 240u ? 0x23u : b & 127u; }
 
 int LLVMFuzzerTestOneInput(const uint8_t *d, size_t size)
 {
@@ -91,6 +91,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *d, size_t size)
         case 13: {
             static const uint8_t BY[8][2] = {{GLOBE, LOW_GS}, {GLOBE, LOW_AS}, {GLOBE, LOW_G}, {PATCH, LOW_B}, {PATCH, LOW_AS}, {GLOBE, LOW_E}, {GLOBE, LOW_F}, {GLOBE, LOW_G}};
             const uint8_t *by = BY[what >> 1 & 7u];
+            if (what >= 128u && what < 192u) { uint32_t b = next() % BUTTON_COUNT, k = next() % KEY_COUNT, blocks = 1u + (what & 63u); if (!keys[k] && !buttons[b]) { keys[k] = buttons[b] = 1; instrument_key(&in, k, 100); turn(blocks); instrument_button(&in, b, 1); turn(blocks); if (what & 1u) { keys[k] = 0; instrument_key(&in, k, 0); } } break; }
             if (what < 192u) { far_talks = what & 1u; break; }
             if (what & 1u) { beats_far(port, 40000u + next() * 784u, next() * 257u); break; }
             if (!buttons[by[0]]) { buttons[by[0]] = 1; instrument_button(&in, by[0], 1); wait(HOLD_MS + 20u); }
