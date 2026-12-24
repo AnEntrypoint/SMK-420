@@ -78,3 +78,10 @@ controls/far.h	: value > VALUE_TOP ? VALUE_TOP : value;	: value >= VALUE_TOP ? V
 screen/live.h	longest = 0, longest_at = 0, turns	longest = 1, longest_at = 0, turns	a loop is at least a beat long, so a longest of 1 is passed by any loop and draws no bars
 screen/live.h	longest = 0, longest_at = 0, turns	longest = 0, longest_at = 1, turns	only its quotient by the 256 of a bar is read, and 1 gives the same as 0
 screen/far.h	picked = f->picked < LOOP_COUNT ?	picked = f->picked <= LOOP_COUNT ?	at the loop count both branches give the loop count
+controls/instrument.h	if (i->picked_loop == NOBODY) return (what_t){WHAT_VALUE, (uint8_t)sound, (uint8_t)job_at(PAGE_FIXED, SIDE_SMK, control), 0};	if (i->picked_loop == NOBODY) return (what_t){WHAT_VALUE, (uint8_t)sound, (uint8_t)job_at(PAGE_FIXED, SIDE_SMK, control), 1};	the drum of a plain value is never read
+controls/instrument.h	(uint8_t)job_at(PAGE_FIXED, SIDE_SMK, control), 0}; } uint32_t job = job_at	(uint8_t)job_at(PAGE_FIXED, SIDE_SMK, control), 1}; } uint32_t job = job_at	the drum of a plain value is never read
+controls/instrument.h	i->moment[key].playing = 0; for (uint32_t pad = 0; pad < LOOP_COUNT; pad++)	i->moment[key].playing = 0; for (uint32_t pad = 0; pad <= LOOP_COUNT; pad++)	a seventeenth bit is cut off by the sixteen bits of playing
+controls/instrument.h	(count > 1u ? count - 1u : 1u)	(count > 2u ? count - 1u : 1u)	with two notes both arms give 1
+controls/instrument.h	(count > 1u ? count - 1u : 1u)	(count > 1u ? count - 1u : 2u)	with one note the spacing is never used
+controls/instrument.h	i->repeat.latched = 0; i->now.value[0][J_REPEAT_LATCH] = 0; } repeat_set(i)	i->repeat.latched = 1; i->now.value[0][J_REPEAT_LATCH] = 0; } repeat_set(i)	repeat_set clears the latched keys when the latch is off
+controls/instrument.h	(uint16_t)(r->length ? r->length : TICKS_A_STEP), 0, r->note	(uint16_t)(r->length ? r->length : TICKS_A_STEP), 1, r->note	chain_add writes the next note of each note it takes
