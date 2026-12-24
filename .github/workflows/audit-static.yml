@@ -38,6 +38,7 @@ jobs:
       - run: sudo apt-get install -y -q libraqm0 libfribidi0 && pip3 install --break-system-packages -q -r tools/requirements-build.txt numpy
       - run: |
           if [ "$GITHUB_JOB" = breaks ]; then python3 instrument/audit/static/breaks.py image "$RUNNER_TEMP/breaks"; exit; fi
+          set -o pipefail
           bash instrument/ci/build.sh "$RUNNER_TEMP/out" | grep -aE '^  ok|^stub|^app' || { tail -60 "$RUNNER_TEMP/out/build.log"; exit 1; }
           cp "$RUNNER_TEMP/out/symbols.txt" build/
           code=0

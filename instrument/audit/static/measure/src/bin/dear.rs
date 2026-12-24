@@ -9,6 +9,8 @@ const LINES: u32 = 96;
 const ON: u8 = 1;
 const ASLEEP: u8 = 2;
 const CALLS: u64 = 12;
+const FULL: u8 = 8;
+const PLAIN: u8 = 9;
 
 struct Chip { k: Keyboard, cost: u32, sound: u32, lines: u32, line: u32, state: u32, kept: u32 }
 
@@ -52,8 +54,8 @@ fn main() {
     let mut c = Chip { k, cost: place("instrument_cost"), sound: place("smk_sound"), lines: place("instrument") + offset("lines "), line: offset("line "), state: offset("state "), kept: offset("kept ") };
     c.k.wait(2500);
     hold(&mut c.k, PATCH);
-    c.k.key(1, true);
-    c.k.key(1, false);
+    c.k.key(PLAIN, true);
+    c.k.key(PLAIN, false);
     c.k.button(PATCH, false);
     for pad in 0..16u8 {
         c.k.pad(pad, 3000);
@@ -87,8 +89,8 @@ fn main() {
     let moving = c.over(|k| k.wait(1000));
     told(&format!("16 loops and {on} moves, nobody touches"), &moving);
     hold(&mut c.k, PATCH);
-    c.k.key(0, true);
-    c.k.key(0, false);
+    c.k.key(FULL, true);
+    c.k.key(FULL, false);
     c.k.button(PATCH, false);
     let (_, _, kept) = c.states();
     let (mut sleeps, mut wakes) = (vec![], vec![]);
@@ -96,10 +98,10 @@ fn main() {
     for call in 0..CALLS {
         c.k.wait(300 + 7 * call);
         hold(&mut c.k, PATCH);
-        sleeps.push(c.over(|k| { k.key(1, true); k.key(1, false); }));
+        sleeps.push(c.over(|k| { k.key(PLAIN, true); k.key(PLAIN, false); }));
         slept = slept.min(c.states().1);
         c.k.wait(100 + 3 * call);
-        wakes.push(c.over(|k| { k.key(0, true); k.key(0, false); }));
+        wakes.push(c.over(|k| { k.key(FULL, true); k.key(FULL, false); }));
         woke = woke.min(c.states().0);
         c.k.button(PATCH, false);
     }
