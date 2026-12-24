@@ -45,6 +45,9 @@ playing and measuring it. If the judge finds none, or one that means something e
 
 Variety is counted by `gate.py`: every sound names its `method` (how it is made) and `moves_by` (how it moves); no method carries more than a third of a family, that is 5 of 16. Register, length and brightness differ too.
 
+The tests let a sound rest for a second after it is called up. The filter dial is judged up to 0.72 of its way; above that it is the track's high-pass and empties dark sounds, as it should. A sound whose colour
+answers strength clearly (2.5 or more) may answer in level by only 2.5 dB.
+
 Mix and match is a test of its own: every bass of a family with every kit, chord and lead, low end and loudness measured, the outliers heard as a groove.
 
 ## The bench

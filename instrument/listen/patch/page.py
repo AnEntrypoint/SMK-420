@@ -22,18 +22,19 @@ STRENGTH = {'soft': 45, 'hard': 118, 'dials': 96}
 
 def figure(name, sound, way):
     track, middle = PART[sound['kind']], sound.get('note', sum(sound['range']) // 2)
-    g = Groove('page-' + name.replace(' ', '-'), sound.get('bpm', 120))
+    bpm = sound.get('bpm', 120)
+    g, ready = Groove('page-' + name.replace(' ', '-'), bpm), bpm / 60
     g.voice(track, sound['patch'])
     if 'moves' in sound:
         g.moves(track, sound['moves'])
     notes = sound.get('figure', FIGURE[sound['kind']])
     turns = 2 if way == 'dials' else 1
     for turn in range(turns):
-        g.notes(track, [(turn * 8 + beat, length, middle + up, STRENGTH[way]) for beat, length, up in notes])
+        g.notes(track, [(ready + turn * 8 + beat, length, middle + up, STRENGTH[way]) for beat, length, up in notes])
     if way == 'dials':
         for dial, points in sound['wild'].items():
-            g.line(track, dial, [(beat, round(TOP * value)) for beat, value in points])
-    return render(g, 8 * turns, sound['kind'], tail=2)
+            g.line(track, dial, [(ready + beat, round(TOP * value)) for beat, value in points])
+    return render(g, ready + 8 * turns, sound['kind'], tail=2)[RATE:]
 
 
 def hits(name, kit, drum):

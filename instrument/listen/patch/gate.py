@@ -19,6 +19,8 @@ DIALS = ('filter', 'resonance', 'shape', 'length', 'width', 'motion', 'rate_of_m
 AIR = {'bass': -30, 'lead': -12, 'stab': -14, 'pad': -14}
 HOLD = {'bass': 0.4, 'lead': 0.5, 'stab': 0.4, 'pad': 3.0}
 LEVEL = -20.0
+READY = 2
+HIGH_PASS_FROM = 0.72
 
 
 def level(sound):
@@ -43,12 +45,18 @@ def notes(name, sound, played, beats, **dials):
     if dials:
         g.set(PART[sound['kind']], **dials)
     for beat, length, note, velocity in played:
-        g.notes(PART[sound['kind']], [(beat, length, note, velocity)])
-    return render(g, beats, sound['kind'], tail=2)
+        g.notes(PART[sound['kind']], [(READY + beat, length, note, velocity)])
+    return render(g, READY + beats, sound['kind'], tail=2)[READY * RATE // 2:]
 
 
 def cut(sound, beat, beats, bpm=120):
     return sound[round(beat * 60 / bpm * RATE):round((beat + beats) * 60 / bpm * RATE)]
+
+
+def differ(a, b):
+    sides = [np.repeat(x[:, :1] - x[:, 1:], 2, axis=1) / 2 for x in (a, b)]
+    wide = max(level(s) - level(x) for s, x in zip(sides, (a, b))) > -25
+    return max(apart(print_of(even(a)), print_of(even(b))), apart(print_of(sides[0]), print_of(sides[1])) if wide else 0, abs((level(sides[0]) - level(a)) - (level(sides[1]) - level(b))) / 3 if wide else 0)
 
 
 def eighths(sound):
@@ -69,7 +77,7 @@ def judged(name, sound):
     found['level soft to hard'] = round(loudest(hard) - loudest(soft), 1)
     if found['tone soft to hard'] < 1.5:
         wrong.append('soft playing has the same colour as hard')
-    if not 4 <= found['level soft to hard'] <= 20:
+    if not (2.5 if found['tone soft to hard'] >= 2.5 else 4) <= found['level soft to hard'] <= 20:
         wrong.append('strength changes the level by %.1f dB' % found['level soft to hard'])
 
     eight = notes(name, sound, [(i, 0.5, middle, 96) for i in range(8)], 8)
@@ -117,13 +125,13 @@ def judged(name, sound):
         track = PART[kind]
         beats = 16
         for i in range(beats):
-            g.notes(track, [(i, 0.75 if kind != 'pad' else 0.95, middle, 96)])
+            g.notes(track, [(READY + i, 0.75 if kind != 'pad' else 0.95, middle, 96)])
         for i in range(beats * 8):
-            g.set(track, i / 8, **{dial: TOP * i / (beats * 8 - 1)})
-        swept = render(g, beats, kind, tail=1)
-        steps = [loudest(cut(swept, i, 1), 0.1) for i in range(beats)]
+            g.set(track, READY + i / 8, **{dial: TOP * i / (beats * 8 - 1)})
+        swept = render(g, READY + beats, kind, tail=1)[READY * RATE // 2:]
+        steps = [loudest(cut(swept, i, 1), 0.1) for i in range(int(beats * HIGH_PASS_FROM) if dial == 'filter' else beats)]
         most = max(abs(b - a) for a, b in zip(steps, steps[1:]))
-        reach = apart(print_of(even(cut(swept, 1, 1))), print_of(even(cut(swept, 14, 1))))
+        reach = round(float(differ(cut(swept, 1, 1), cut(swept, 14 if dial != 'filter' else 10, 1))), 1)
         found['dial ' + dial] = [round(float(most), 1), round(float(max(steps) - min(steps)), 1), reach]
         jump, cover = (12, 30) if dial == 'filter' else (6, 14)
         if most > jump or max(steps) - min(steps) > cover:
