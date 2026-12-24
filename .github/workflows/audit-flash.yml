@@ -4,6 +4,8 @@ on:
     inputs:
       commit: {required: true, description: 'the candidate, a full commit on main'}
       sum: {required: true, description: 'SHA-256 of its package.fwsc'}
+      kinds: {required: false, default: '["torn","now","times","before","broken","edges","chips","tool"]', description: 'the play jobs to run, as a list'}
+      model: {required: false, type: boolean, default: true, description: 'run the store model and the proofs too'}
 permissions: {contents: read}
 concurrency: {group: 'audit-flash-${{ github.ref }}', cancel-in-progress: true}
 env:
@@ -11,7 +13,7 @@ env:
 jobs:
   prove:
     needs: store
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && inputs.model }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -23,6 +25,7 @@ jobs:
       - run: python3 instrument/audit/flash/prove.py
         env: {AUDIT_JOBS: '4'}
   store:
+    if: ${{ inputs.model }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -41,7 +44,7 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix:
-        kind: [torn, now, times, before, broken, edges, chips, tool]
+        kind: ${{ fromJSON(inputs.kinds) }}
     env:
       JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
       AC79_SDK: /home/runner/ac79-sdk
@@ -67,7 +70,7 @@ jobs:
       - if: matrix.kind == 'broken'
         run: python3 instrument/audit/flash/break.py
       - if: matrix.kind == 'torn'
-        run: python3 instrument/audit/flash/torn.py
+        run: python3 instrument/audit/flash/torn.py && echo FM1_STUB_LOCK=update >> "$GITHUB_ENV"
       - if: matrix.kind == 'edges'
         run: python3 instrument/audit/flash/open_edges.py
       - if: matrix.kind == 'chips'

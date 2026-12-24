@@ -14,6 +14,9 @@ passed = [l for l in lines if l.startswith("ok")]
 marks = lambda part: {m for l in part for m in re.findall(r"\b(?:[ADKSW]\d+|E[0-9a-f]{5})\b", l[:20])}
 if kind in RED:
     blind = [m for m in RED[kind] if m not in marks(failed)]
+    HALF = ("D8 no half written application is started", "D8 the application starts only when it is whole")
+    if kind == "torn" and "D8" not in blind and not any(h in l for l in failed for h in HALF):
+        blind.append("D8")
     print("red as it must be:", [m for m in RED[kind] if m not in blind])
     print("BLIND:", blind)
     sys.exit(bool(blind))
