@@ -12,7 +12,7 @@ enum { SCR_NOBODY = 255, SCR_LOW_KEY = CONTROL_COUNT, SCR_BEAT = 64, SCR_BAR = 4
 enum { SCR_STORE_CLOSED, SCR_STORE_OPENING, SCR_STORE_EMPTY_PLACE, SCR_STORE_REPLACES, SCR_STORE_PLAYS, SCR_STORE_WRITES, SCR_STORE_DONE, SCR_STORE_FAILED, SCR_STORE_FULL, SCR_STORE_NO_ROOM, SCR_STORE_EMPTIES, SCR_STORE_EMPTYING, SCR_STORE_EMPTY_WRITES, SCR_STORE_EMPTIED, SCR_STORE_EMPTY_FAILED, SCR_STORE_NOTHING, SCR_STORE_GONE, SCR_STORE_STATES };
 static const char SCR_STORE_WORD[SCR_STORE_STATES][16] = {"", "STORE", "STORE", "STORE", "STOP FIRST", "WRITING", "STORED", "NOT STORED", "FULL", "TOO BIG", "EMPTY", "KEEP HOLDING", "EMPTYING", "EMPTIED", "NOT EMPTIED", "NOTHING", "WRITE FAILED"};
 
-enum { SCR_MODE_GATE, SCR_MODE_LENGTHS, SCR_MODE_IN1, SCR_MODE_IN2, SCR_MODES };
+enum { SCR_MODE_LOW_KEYS, SCR_MODE_LENGTHS, SCR_MODE_IN1, SCR_MODE_IN2, SCR_MODES };
 typedef struct { uint32_t start; uint16_t length; uint8_t state, coming, level, loud; char sign; } scr_loop_t;
 enum { SCREEN_VOLUMES = 8, SCREEN_LANE = 32, SCREEN_PATCHES = 16, SCREEN_PARTS = 128 };
 typedef struct { char name[16]; uint8_t bright, lasts, moves, sign; } screen_patch_t;
@@ -25,7 +25,7 @@ static const char *const SCR_TELLS_WORD[TELLS_ALL] = {[TELLS_CLEAN] = "CLEAN", [
 typedef struct {
     int16_t volumes[17][SCREEN_VOLUMES], lane[SCREEN_LANE], own[SCREEN_VOLUMES];
     uint16_t returns, meant;
-    uint8_t automation, loop, lanes, lane_from, lane_written, lane_at, low_drums, pad_held, drum_held, tells, own_works, own_spare;
+    uint8_t automation, loop, lanes, lane_from, lane_written, lane_at, pad_held, drum_held, tells, own_works, own_spare;
 } screen_extra_t;
 _Static_assert(sizeof(screen_extra_t) % 4u == 0, "what is shown is compared by words");
 
@@ -291,7 +291,7 @@ static const char *scr_name_at(const screen_view_t *v, uint32_t control, int32_t
 }
 
 static const uint8_t SCR_MODE_KEY[SCR_MODES] = {3, 1, 8, 10};
-static const char SCR_MODE_RESTS[SCR_MODES][8] = {"OFF", "POWERS", "PLAIN", "PLAIN"};
+static const char SCR_MODE_RESTS[SCR_MODES][8] = {"KEYS", "POWERS", "PLAIN", "PLAIN"};
 
 static const char *scr_mode_on(const screen_view_t *v, uint32_t mode)
 {

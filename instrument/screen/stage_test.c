@@ -92,7 +92,7 @@ static void rests(void)
     for (uint32_t l = 0; l < 16u; l++) { view.loop[l].state = view.loop[l].coming = LOOPS[l].state; view.loop[l].length = (uint16_t)(LOOPS[l].bars * SCR_BAR); view.loop[l].sign = LOOPS[l].sign; }
     plays_all();
     extra.loop = SCR_NOBODY;
-    extra.low_drums = 1;
+    view.modes[SCR_MODE_LOW_KEYS] = "DRUMS";
     for (uint32_t m = 0; m < 3u; m++) view.loud[m] = SCR_NOBODY;
     memcpy(extra.volumes[1], PUMPED, sizeof PUMPED);
     extra.volumes[2][2] = 1000;

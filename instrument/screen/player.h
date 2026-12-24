@@ -17,8 +17,6 @@ static const char SCR_SCALE_NAME[SCALES][12] = {"MINOR", "PHRYGIAN", "DORIAN", "
 static const char SCR_SOUND_NAME[SOUND_COUNT][8] = {"BASS", "LEAD", "STAB", "PAD", "DRUMS"};
 static const char *scr_kit_name(uint32_t number) { uint32_t kit = snd_kit_numbered(number); return kit < SND_KITS ? SND_KIT_NAME[kit] : ""; }
 static const char *scr_sound_name(uint32_t number) { const snd_sound_t *sound = snd_sound_numbered(number); return sound ? sound->name : ""; }
-enum { SCR_GATES = 5 };
-static const char SCR_GATE_NAME[SCR_GATES][12] = {"OFF", "1/2 BEAT", "1/8", "DUCK", "SWELL"};
 static const char SCR_CHORD_NAME[CHORDS][12] = {"MINOR", "MAJOR", "MINOR 7", "MAJOR 7", "MINOR 9", "SUS 2", "SUS 4", "DIM", "FIFTH", "OCTAVES", "FOURTHS", "DUB MINOR"};
 static const char SCR_FX_NAME[LOW_KEYS][12] = {"THROW VERB", "REPEAT 1/1", "THROW DLY", "REPEAT 1/2", "FREEZE", "LOW CUT", "REPEAT 1/4", "SWEEP", "REPEAT 1/8", "CHOP", "REPEAT /16", "TAPE STOP"};
 static const char SCR_INSIDE_NAME[LOW_KEYS][12] = {"FILTER", "SINE", "SHAPE", "SAW", "PITCH", "LEVEL", "SAW UP", "PAN", "SQUARE", "BITE", "RANDOM", "WIDTH"};
@@ -166,7 +164,7 @@ static const char *scr_player_chosen(const instrument_t *i, const screen_view_t 
     case PAGE_FX: return SCR_FX_NAME[key];
     case PAGE_PARA: return SCR_INSIDE_NAME[key];
     case PAGE_CHORD: return SCR_CHORD_NAME[key];
-    case PAGE_GLOBE: return key == LOW_CS ? v->modes[SCR_MODE_LENGTHS] : key == LOW_DS ? v->modes[SCR_MODE_GATE] : SCR_GLOBE_NAME[key];
+    case PAGE_GLOBE: return key == LOW_CS ? v->modes[SCR_MODE_LENGTHS] : key == LOW_DS ? v->modes[SCR_MODE_LOW_KEYS] : SCR_GLOBE_NAME[key];
     default: return 0;
     }
 }
@@ -246,7 +244,7 @@ static void scr_player_notice(screen_live_t *s, const instrument_t *i, screen_vi
     v->alarm = 0;
     if (!SAID[says].with) return;
     s->what[0] = 0;
-    scr_say(s->what, sizeof s->what, SAID[says].with == 4 ? "LATCHED" : SAID[says].with == 3 || SAID[says].with == 5 ? "" : SAID[says].with == 6 ? (with ? "MC-420" : "SMK-420") : SAID[says].with == 7 ? SCR_SOUND_NAME[with % SOUND_COUNT] : SAID[says].with == 2 ? "A" : with < LOOP_COUNT ? "LOOP " : "SOUNDS");
+    scr_say(s->what, sizeof s->what, SAID[says].with == 3 || SAID[says].with == 5 ? "" : SAID[says].with == 6 ? (with ? "MC-420" : "SMK-420") : SAID[says].with == 2 ? "A" : with < LOOP_COUNT ? "LOOP " : "SOUNDS");
     if (SAID[says].with == 5) { scr_say(s->what, sizeof s->what, SCR_PAGE[PAGE_SCALE].low[i->now.root % 12u]); scr_say(s->what, sizeof s->what, " "); scr_say(s->what, sizeof s->what, SCR_SCALE_NAME[job_place(J_SCALE_KIND, i->now.value[0][J_SCALE_KIND])]); }
     else if (SAID[says].with == 3) (void)scr_place_said(s->what, sizeof s->what, i, with);
     else if (SAID[says].with == 2 || (SAID[says].with == 1 && with < LOOP_COUNT)) scr_say_number(s->what, sizeof s->what, (int32_t)with + 1);
@@ -310,7 +308,6 @@ static void scr_player_volumes(screen_extra_t *to, const instrument_t *i, uint32
         for (uint32_t k = 0; k < SCREEN_VOLUMES; k++) to->own[k] = (int16_t)(strip_value(i, strip, k) >> 4);
     }
 #endif
-    to->low_drums = i->route.drums_low;
     uint32_t says = i->ms - i->notice_ms < NOTICE_MS ? i->notice : (uint32_t)SAYS_NOTHING;
     to->tells = says == SAYS_AUTOMATION ? TELLS_VOLUMES : says == SAYS_CLEAN ? TELLS_CLEAN : says == SAYS_DROP ? TELLS_DROP : TELLS_NOTHING;
     if (i->tapped && i->ms - i->taps_ms[(i->tapped - 1u) & 3u] < 1500u) to->tells = TELLS_TAP;
@@ -353,7 +350,7 @@ static void screen_player(screen_live_t *s, const instrument_t *i, uint32_t now_
     v->family = SCR_SOUND_NAME[sound];
     v->filled = 0;
     for (uint32_t m = 0; m < MOMENTS; m++) v->filled |= (uint16_t)((i->moment[m].used != 0) << m);
-    v->modes[SCR_MODE_GATE] = SCR_GATE_NAME[0];
+    v->modes[SCR_MODE_LOW_KEYS] = i->route.drums_low ? "DRUMS" : "KEYS";
     v->modes[SCR_MODE_LENGTHS] = i->loops.any_beat ? "ANY BEAT" : "POWERS";
     v->modes[SCR_MODE_IN1] = v->modes[SCR_MODE_IN2] = "PLAIN";
     v->choices = (uint16_t)scr_player_choices(i);

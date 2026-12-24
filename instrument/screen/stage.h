@@ -66,7 +66,7 @@ static const stage_key_t STAGE_KEYS[PAGE_COUNT][12] = {
     [PAGE_PATCH] = {{0, 0, "1"}, {0, 0, "2"}, {0, 0, "3"}, {0, 0, "4"}, {0, 0, "5"}, {0, 0, "6"}, {0, 0, "7"}, {0, 0, "8"}, {0, 0, "9"}, {0, 0, "10"}, {SIGN_DECAY, 300, ""}, {SIGN_SHIMMER, 1024, ""}},
     [PAGE_SCALE] = {{0, 0, "C"}, {0, 0, "C#"}, {0, 0, "D"}, {0, 0, "D#"}, {0, 0, "E"}, {0, 0, "F"}, {0, 0, "F#"}, {0, 0, "G"}, {0, 0, "G#"}, {0, 0, "A"}, {0, 0, "A#"}, {0, 0, "B"}},
     [PAGE_CHORD] = {{0, 0, "MIN"}, {0, 0, "MAJ"}, {0, 0, "MIN 7"}, {0, 0, "MAJ 7"}, {0, 0, "MIN 9"}, {0, 0, "SUS 2"}, {0, 0, "SUS 4"}, {0, 0, "DIM"}, {0, 0, "5TH"}, {0, 0, "8VE"}, {0, 0, "4TH"}, {0, 0, "DUB"}},
-    [PAGE_GLOBE] = {{SIGN_START, 0, ""}, {SIGN_QUANTISE, 1024, ""}, {SIGN_DECAY, 300, ""}, {SIGN_PUMP, 900, ""}, {0, 0, "1/2"}, {0, 0, "X2"}, {SIGN_BARS, 1024, ""}, {SIGN_KEYS, 0, ""}, {0, 0, "IN1"}, {SIGN_FETCH, 1024, ""}, {0, 0, "IN2"}, {0, 0, ""}},
+    [PAGE_GLOBE] = {{SIGN_START, 0, ""}, {SIGN_QUANTISE, 1024, ""}, {SIGN_DECAY, 300, ""}, {SIGN_SKIN, 300, ""}, {0, 0, "1/2"}, {0, 0, "X2"}, {SIGN_BARS, 1024, ""}, {SIGN_KEYS, 0, ""}, {0, 0, "IN1"}, {SIGN_FETCH, 1024, ""}, {0, 0, "IN2"}, {0, 0, ""}},
 };
 
 static uint16_t stage_loop_ink(char sign)
@@ -287,7 +287,6 @@ static void stage_keys(screen_t *s, const screen_view_t *v, uint32_t page, int32
         if (drums) { i->text[0] = 0; if (stage_level(v->drum[k].name, i->w - 1)) scr_say(i->text, sizeof i->text, v->drum[k].name); i->sign = (uint8_t)(SIGN_LOW_HIT + v->drum[k].kind % HIT_KINDS); i->v = (int16_t)(v->drum[k].lasts * 4); }
         if (page == PAGE_LOOPS && v->drum && !drums) { i->text[0] = 0; i->sign = 0; i->paper = stage_dim(ink, 2); }
         if (page != PAGE_GLOBE) continue;
-        if (k == 3u && !v->side) { i->sign = SIGN_SKIN; i->v = 300; if (s->extra && s->extra->low_drums) { i->lit = 1; i->paper = ink; } }
         for (uint32_t mode = 0; mode < SCR_MODES; mode++) if (SCR_MODE_KEY[mode] == k && scr_mode_on(v, mode)) { i->lit = 1; i->paper = ink; }
     }
     if (page != PAGE_GLOBE) return;
@@ -312,7 +311,6 @@ static void stage_low(screen_t *s, const screen_view_t *v, uint32_t page, uint16
         i->count = 1;
         i->style = 4;
         if (!reset) scr_say(i->text, sizeof i->text, key->word);
-        if (page == PAGE_GLOBE && k == 3u && !v->side) { i->sign = SIGN_SKIN; i->v = 300; if (s->extra && s->extra->low_drums) i->lit = 1; }
         for (uint32_t mode = 0; mode < SCR_MODES && page == PAGE_GLOBE; mode++) if (SCR_MODE_KEY[mode] == k && scr_mode_on(v, mode)) i->lit = 1;
         i->paper = i->lit ? ink : stage_dim(i->ink, page == PAGE_GLOBE && k == 11u ? 2 : reset ? 12 : black ? 14 : 7);
     }
@@ -344,7 +342,7 @@ static __attribute__((noinline)) void stage_shapes(screen_t *s, const screen_vie
 {
     const screen_extra_t *e = s->extra;
     uint32_t which = scene == STAGE_LIVE ? 16u : e->loop & 15u;
-    uint16_t ink = scene == STAGE_LIVE ? STAGE_ORANGE : stage_loop_ink(v->loop[which].sign);
+    uint16_t ink = scene == STAGE_LIVE ? e->automation == AUTOMATION_LIVE ? STAGE_ORANGE : SCR_FAINT : stage_loop_ink(v->loop[which].sign);
     if (scene == STAGE_SHAPES) {
         uint32_t rows = stage_rows(v);
         int32_t high = rows == 2u ? 32 : 67, letter = rows == 2u ? 12 : 18;

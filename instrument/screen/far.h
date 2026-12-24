@@ -7,7 +7,8 @@
 typedef struct {
     scr_levels_t levels;
     screen_extra_t extra;
-    uint32_t turned_ms;
+    uint32_t turned_ms, switched_ms;
+    uint8_t automated, switched;
     char state[12], text[FAR_TEXT];
 } screen_far_t;
 
@@ -68,6 +69,18 @@ static void scr_far_seen(const far_t *f, uint32_t hold, screen_view_t *v)
     if (v->page == PAGE_BIG) { v->missing = f->missing_big; v->moves = scr_far_moves(v, f, hold) & 255u; }
     else if (v->page != PAGE_FIXED && v->page != PAGE_LOOPS) return;
     for (uint32_t c = from; c <= to; c++) { v->value[c] = far_value(f, v->page == PAGE_FIXED ? NO_HOLD : hold, c); v->given[c] = 0; }
+}
+
+static void scr_far_automation(screen_far_t *s, const far_t *f, uint32_t now_ms, screen_view_t *v)
+{
+    uint8_t automated = (uint8_t)(f->there ? f->live_automation ? AUTOMATION_LIVE : AUTOMATION_HELD : AUTOMATION_OFF);
+    if (automated != s->automated) { s->switched = s->automated && automated; s->switched_ms = now_ms; s->automated = automated; }
+    if (now_ms - s->switched_ms >= NOTICE_MS) s->switched = 0;
+    int live = automated == AUTOMATION_LIVE;
+    if (live) s->extra.automation = AUTOMATION_LIVE;
+    if (!v->held && s->switched) s->extra.tells = TELLS_VOLUMES;
+    for (uint32_t k = 0; k < SCREEN_VOLUMES; k++) s->extra.volumes[16][k] = (int16_t)(live && !v->held ? far_value(f, NO_HOLD, k) * 1024 / VALUE_TOP : 0);
+    for (uint32_t k = 0; k < CONTROL_KNOBS && live && !v->held && !v->station; k++) { v->base[k] = 0; v->given[k] = 0; }
 }
 
 static void scr_far_controls(screen_far_t *s, const far_t *f, uint32_t hold, screen_view_t *v)
@@ -137,12 +150,12 @@ static void screen_far(screen_far_t *s, const far_t *f, uint32_t hold, uint32_t 
         }
     }
     v->extra = &s->extra;
+    if (v->side == SIDE_MC420 && hold != FADER_BANK) scr_far_automation(s, f, now_ms, v);
     if (v->side == SIDE_MC420) { v->family = f->family; v->sound = f->sound; v->filled = f->places; }
     v->limits = f->limits;
     uint32_t held = f->held + (now_ms - f->hold_ms) / 10u, needed = *(const volatile uint16_t *)&f->needed;
     v->erases = f->hold == 1u && f->hold_loop < LOOP_COUNT ? f->hold_loop : f->hold == 2u ? LOOP_COUNT : SCR_NOBODY;
     v->progress = (uint8_t)(needed && held < needed ? held * 100u / needed : needed ? 100u : 0u);
-    v->modes[SCR_MODE_GATE] = SCR_GATE_NAME[f->gate % SCR_GATES];
     v->modes[SCR_MODE_LENGTHS] = f->switches & FAR_ANY_BEAT ? "ANY BEAT" : "POWERS";
     v->modes[SCR_MODE_IN1] = f->switches & FAR_IN1 ? "FX" : "PLAIN";
     v->modes[SCR_MODE_IN2] = f->switches & FAR_IN2 ? "FX" : "PLAIN";

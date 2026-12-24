@@ -213,12 +213,12 @@ static void words(void)
     if (sizeof shown != 696 || shown.dial[K2].tenths != 1100 || strcmp(shown.dial[K2].name, "FEEDBACK") || strcmp(shown.dial[K2].text, "110") || strcmp(shown.choice[4], "FRZ") || strcmp(shown.line[2], "110"))
         { printf("shown is wrong: %zu bytes, %d, %s, %s, %s, %s\n", sizeof shown, shown.dial[K2].tenths, shown.dial[K2].name, shown.dial[K2].text, shown.choice[4], shown.line[2]); failures++; }
     v = holding(playing(), PAGE_GLOBE, SCR_NOBODY);
-    v.modes[SCR_MODE_GATE] = "1/2 BEAT";
+    v.modes[SCR_MODE_LOW_KEYS] = "DRUMS";
     v.modes[SCR_MODE_LENGTHS] = "ANY BEAT";
     v.modes[SCR_MODE_IN1] = "PLAIN";
     v.modes[SCR_MODE_IN2] = "FX";
     screen_shown(&v, &shown);
-    if (strcmp(shown.mode[0], "1/2 BEAT") || strcmp(shown.mode[1], "ANY BEAT") || strcmp(shown.mode[2], "PLAIN") || strcmp(shown.mode[3], "FX")) { printf("the modes are shown wrong\n"); failures++; }
+    if (strcmp(shown.mode[0], "DRUMS") || strcmp(shown.mode[1], "ANY BEAT") || strcmp(shown.mode[2], "PLAIN") || strcmp(shown.mode[3], "FX")) { printf("the modes are shown wrong\n"); failures++; }
 }
 
 int main(int count, char **arguments)

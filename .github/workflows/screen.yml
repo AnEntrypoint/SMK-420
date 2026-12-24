@@ -38,7 +38,7 @@ jobs:
           gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Wno-unused-function -Wno-sign-compare -fsanitize=address,undefined -fno-sanitize-recover=all -o "$RUNNER_TEMP/far_test" instrument/screen/far_test.c -lm
           mkdir -p "$RUNNER_TEMP/far"
           "$RUNNER_TEMP/far_test" instrument/screen/messages.txt "$RUNNER_TEMP/far" | tee -a "$RUNNER_TEMP/pictures/report.txt" || failed=1
-          for test in values draw level read; do
+          for test in view values draw level read; do
               gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Wno-unused-function -Wno-sign-compare -fsanitize=address,undefined -fno-sanitize-recover=all -o "$RUNNER_TEMP/$test" "instrument/screen/${test}_test.c" -lm
               mkdir -p "$RUNNER_TEMP/of-$test"
               "$RUNNER_TEMP/$test" "$RUNNER_TEMP/of-$test" | tee -a "$RUNNER_TEMP/pictures/report.txt" || failed=1

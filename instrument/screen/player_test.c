@@ -112,8 +112,9 @@ int main(int count, char **words)
     turn(F1, 0);
     let_go(PARA); pass(1600);
     hold(GLOBE, 400);
+    reads("the low keys at the start", shown.mode[0], "DRUMS");
     key(LOW_DS, 30); key(LOW_CS, 30);
-    reads("no gate mode here", shown.mode[0], "OFF");
+    reads("the low keys play notes", shown.mode[0], "KEYS");
     reads("lengths", shown.mode[1], "ANY BEAT");
     picture("GLOBE-held");
     let_go(GLOBE); pass(1600);

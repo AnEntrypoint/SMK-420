@@ -23,7 +23,7 @@ typedef struct {
     uint16_t moves_dials, ahead, aheads[FAR_BEATS], session, tempo, held, needed, places, missing_big, missing_fx, length[FAR_LOOPS];
     uint8_t state[FAR_LOOPS], volume[FAR_LOOPS], holds[FAR_LOOPS], groups[FAR_LOOPS], outline[FAR_LOOPS][FAR_GROUP * 2];
     uint8_t dial[FAR_DIALS], number[FAR_NUMBERS], not_there[(FAR_NUMBERS + 6) / 7], moves_synth[FAR_MOVING / 7];
-    uint8_t beats, beat_at, there, lost, frames, flags, save, hold, hold_loop, undo, undo_loop, limits, pending, pending_loop, gate, switches, shapes, sound_number, kit_number, text_of, page_told, page_held, fresh, picked, station, inputs;
+    uint8_t beats, beat_at, there, lost, frames, flags, save, hold, hold_loop, undo, undo_loop, limits, pending, pending_loop, live_automation, switches, shapes, sound_number, kit_number, text_of, page_told, page_held, fresh, picked, station, inputs;
     char name[FAR_TEXT], sound[FAR_TEXT], family[FAR_TEXT], text[FAR_TEXT];
 } far_t;
 
@@ -191,7 +191,7 @@ static int far_message(far_t *f, const uint8_t *bytes, uint32_t length, uint32_t
     case FAR_HOLDS: far_pairs(f->holds, b); break;
     case FAR_PENDING: f->pending = b[0]; f->pending_loop = b[1]; f->pending_at = far_count(f, now_ms) + far_left(far_two(b + 2), far_passed(f, b + 4, count >= 6u, now_ms)); break;
     case FAR_MOVES: f->moves_dials = (uint16_t)far_two(b); memcpy(f->moves_synth, b + 2, sizeof f->moves_synth); break;
-    case FAR_MODES: f->gate = b[0]; f->switches = b[1]; break;
+    case FAR_MODES: f->live_automation = b[0]; f->switches = b[1]; break;
     case FAR_CHOICE: f->sound_number = b[0]; f->kit_number = b[1]; break;
     case FAR_OUTLINE: {
         uint32_t group = b[1] & 3u, groups = (b[1] >> 2 & 3u) + 1u;

@@ -11,7 +11,7 @@ failed=0
 mkdir -p "$out"
 gcc "${flags[@]}" -fsanitize=address,undefined -fno-sanitize-recover=all -o "$place/checked" "$here/read_test.c" -lm || exit 1
 gcc -std=gnu11 -O2 -w -o "$place/quick" "$here/read_test.c" -lm || exit 1
-for test in values draw level screen signs walk stage player far; do
+for test in view values draw level screen signs walk stage player far; do
     gcc "${flags[@]}" -fsanitize=address,undefined -fno-sanitize-recover=all -pthread -o "$place/$test" "$here/${test}_test.c" -lm || { failed=1; echo "${test}_test does not build"; continue; }
     mkdir -p "$place/pictures-$test"
     case $test in walk) given=("$here/../cases/map.tsv");; far) given=("$here/messages.txt" "$place/pictures-far");; *) given=("$place/pictures-$test");; esac
