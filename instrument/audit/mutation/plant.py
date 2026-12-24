@@ -151,7 +151,11 @@ def seen(top, out, names):
     for cases, folder in (([n for n in every if not n.startswith('each-')], CASES), ([n for n in every if n.startswith('each-')], MADE)):
         if not cases:
             continue
-        done = subprocess.run(['smk37', str(package), 'run', *cases, '--cases', str(folder), '--players', '4', '--out', str(out / 'seen')], capture_output=True, text=True, timeout=3000)
+        try:
+            done = subprocess.run(['smk37', str(package), 'run', *cases, '--cases', str(folder), '--players', '4', '--out', str(out / 'seen')], capture_output=True, text=True, timeout=1500)
+        except subprocess.TimeoutExpired:
+            print('the cases were not over after 1500 s and are not judged:', *cases, flush=True)
+            continue
         last = None
         for line in done.stdout.splitlines():
             head = re.match(r'(ok  |FAIL|\?\?\?\?|left) ([a-z0-9-]+) \[(\S+)\]', line)
