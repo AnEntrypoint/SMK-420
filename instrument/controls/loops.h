@@ -217,7 +217,7 @@ static int loops_record(loops_t *l, uint32_t pad, uint32_t now, int first_key_st
     return 1;
 }
 
-static void chain_cut(loops_t *l, uint32_t chain, uint32_t length)
+SND_RARE static void chain_cut(loops_t *l, uint32_t chain, uint32_t length)
 {
     for (uint16_t *link = &l->chain[chain].head; *link != NO_NOTE;) {
         uint16_t gone = *link;
@@ -356,7 +356,7 @@ static int loops_note(loops_t *l, uint32_t part, uint32_t note, uint32_t velocit
     return 1;
 }
 
-static void loops_gated(loops_t *l, uint32_t drum)
+SND_RARE static void loops_gated(loops_t *l, uint32_t drum)
 {
     if (l->take == NO_PAD) return;
     for (uint32_t i = l->chain[l->loop[l->take].chain].head; i != NO_NOTE; i = l->note[i].next) if (l->note[i].length == OPEN && l->note[i].part == DRUM_PART && l->note[i].note == drum) l->note[i].by_hand |= BY_GATE;
@@ -471,7 +471,7 @@ static int loop_just_sounded(loops_t *l, uint32_t pad, uint32_t note, uint32_t t
 
 static void loop_shifts(loops_t *l, uint32_t pad, uint32_t now) { l->shifted |= (uint16_t)(1u << pad); l->shifted_at[pad] = now; }
 
-static void loops_groove(loops_t *l, uint32_t groove, uint32_t now)
+SND_RARE static void loops_groove(loops_t *l, uint32_t groove, uint32_t now)
 {
     if (l->groove == groove) return;
     l->groove = (uint8_t)groove;

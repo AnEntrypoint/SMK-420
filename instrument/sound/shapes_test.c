@@ -214,8 +214,23 @@ static void seam_and_steps(void)
     }
 }
 
+static void level_is_a_gain(void)
+{
+    static const struct { int32_t value; float gain; } LAW[] = {{0, 0.0f}, {4096, 0.1111f}, {8192, 0.4445f}, {12288, 1.0f}, {16383, 1.7778f}};
+    for (uint32_t n = 0; n < sizeof LAW / sizeof LAW[0]; n++) {
+        snd_shapes_start(&shapes);
+        snd_shape_level(&shapes, 2, LAW[n].value);
+        float was = 1.0f, most = 0.0f;
+        for (uint32_t b = 0; b < 400u; b++) { snd_shapes_glide(&shapes); most = fmaxf(most, fabsf(shapes.loud[2] - was)); was = shapes.loud[2]; }
+        CHECK(fabsf(shapes.loud[2] - LAW[n].gain) < 0.002f, "level %d gives %g", LAW[n].value, (double)shapes.loud[2]);
+        CHECK(most < 0.2f, "level %d jumps by %g", LAW[n].value, (double)most);
+        CHECK(shapes.loud[1] == 1.0f && shapes.loud[17] == 1.0f, "level %d reaches another loop", LAW[n].value);
+    }
+}
+
 int main(void)
 {
+    level_is_a_gain();
     same_as_the_mc420();
     rests_and_never_louder();
     every_other_block_sounds_the_same();

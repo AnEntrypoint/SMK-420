@@ -210,13 +210,13 @@ static void snd_rig_start(snd_rig_t *r, uint8_t *tape, uint32_t tape_bytes, int1
         r->level[t] = r->level_heard[t] = 1.0f;
     }
     snd_shapes_start(&r->shapes);
-    for (uint32_t k = 0; k < SND_KINDS; k++) { r->part[k].shapes = r->shapes.gain; r->part[k].live = (uint8_t)(SND_SHAPED_LOOPS + k); }
+    for (uint32_t k = 0; k < SND_KINDS; k++) { r->part[k].shapes = r->shapes.loud; r->part[k].live = (uint8_t)(SND_SHAPED_LOOPS + k); }
     snd_filter_start(&r->all, 150.0f, 2500.0f);
     snd_filter_start(&r->cut, 60.0f, 6000.0f);
     snd_filter_resonance(&r->all, 4096);
     snd_pulse_start(&r->pulse);
     snd_drums_start(&r->drums, SND_KIT[SND_TECHNO], 9);
-    r->drums.shapes = r->shapes.gain;
+    r->drums.shapes = r->shapes.loud;
     r->drums.own = r->own;
     snd_drum_set(&r->drums, SND_CLAP, SND_DRUM_REVERB, 6345);
     snd_drum_set(&r->drums, SND_LOW_PERC, SND_DRUM_REVERB, 7327);
@@ -230,6 +230,7 @@ static void snd_rig_start(snd_rig_t *r, uint8_t *tape, uint32_t tape_bytes, int1
 }
 
 static void snd_rig_shape(snd_rig_t *r, uint32_t loop, uint32_t shape, int32_t value) { snd_shape_set(&r->shapes, loop, shape, value); }
+static void snd_rig_level(snd_rig_t *r, uint32_t loop, int32_t value) { snd_shape_level(&r->shapes, loop, value); }
 static void snd_rig_shape_hand(snd_rig_t *r, uint32_t from, uint32_t to, uint32_t place) { snd_shape_hand(&r->shapes, from, to, place); }
 static void snd_rig_shape_goes(snd_rig_t *r, uint32_t loop, float place, float length, float ticks, uint32_t blocks) { snd_shape_goes(&r->shapes, loop, place, length, ticks, blocks); }
 static void snd_rig_shapes_glide(snd_rig_t *r) { snd_shapes_glide(&r->shapes); }

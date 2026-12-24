@@ -909,7 +909,8 @@ static void a_take_thrown_and_back_is_stored(void)
         tap_pad(0);
         for (uint32_t at = 0; at + 60u < ms; at += 60u) key(20 + at / 60u % 5u, 40);
         press(BACK); let(BACK);
-        press(BACK); let(BACK);
+        press(BACK); tap_pad(0); let(BACK);
+        EXPECT("the take is back", loop_full(&in.loops.loop[0]));
         for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) if (loop_full(&in.loops.loop[pad])) for (uint32_t n = in.loops.chain[in.loops.loop[pad].chain].head; n != NO_NOTE; n = in.loops.note[n].next) EXPECT("no note lies past the end", in.loops.note[n].at < in.loops.loop[pad].content);
         int full = loop_full(&in.loops.loop[0]);
         stored_what = 0; stored_place = 1;

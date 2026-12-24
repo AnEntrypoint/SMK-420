@@ -57,6 +57,7 @@ static void own_put(instrument_t *i, uint32_t pad, uint32_t own, int32_t value)
     if (l->changes >> pad & 1u && own != OWN_SPEED) { l->coming[pad].own[own] = (int16_t)value; loop_derives(&l->coming[pad], own); }
     if (own == OWN_SPEED) loop_paces(l, pad, value);
     if (own < OWN_START && RIG_OWN[own]) snd_rig_own(i->rig, pad, RIG_OWN[own] - 1u, value);
+    if (own == OWN_LEVEL) snd_rig_level(i->rig, pad, value);
     if (own >= OWN_SHAPES && own < OWN_SHAPES + SND_SHAPES) snd_rig_shape(i->rig, pad, own - OWN_SHAPES, value);
     if (start != p->start || quantise != p->quantise || swing != p->swing) loop_shifts(l, pad, instrument_tick(i));
 }
@@ -214,6 +215,7 @@ SND_RARE static void loops_settle(instrument_t *i, uint32_t step, uint32_t since
         if (full && i->took == pad + 1u) take_shapes(i, pad);
         for (uint32_t k = 0; k < SND_SHAPES; k++) snd_rig_shape(i->rig, pad, k, full ? p->own[OWN_SHAPES + k] : 0);
         for (uint32_t own = 0; own < OWN_START; own++) if (RIG_OWN[own]) snd_rig_own(i->rig, pad, RIG_OWN[own] - 1u, full ? p->own[own] : value_rests(i, own_key(pad, own)));
+        snd_rig_level(i->rig, pad, full ? p->own[OWN_LEVEL] : OWN_NO_GAIN);
         if (i->took == pad + 1u) i->took = 0;
     }
 }
@@ -350,7 +352,7 @@ static void line_reads(instrument_t *i, line_t *e, uint32_t ticks)
     if (line_runs(e) && !e->steps) {
         uint32_t passed = line_since(e, place, e->from);
         uint32_t went = (uint8_t)(i->moves_turn - e->seen);
-        if (passed < e->passed && e->passed - passed > SEAM_TICKS) { e->slide = SLIDE_BLOCKS; went = 1; }
+        if (passed < e->passed && e->passed - passed > SEAM_TICKS) { e->slide = value == e->out ? 0u : SLIDE_BLOCKS; went = 1; }
         e->passed = (uint16_t)passed;
         if (went < e->slide) { value = e->out + (value - e->out) * (int32_t)went / e->slide; e->slide = (uint8_t)(e->slide - went); }
         else e->slide = 0;
@@ -358,6 +360,12 @@ static void line_reads(instrument_t *i, line_t *e, uint32_t ticks)
     e->seen = (uint8_t)i->moves_turn;
     e->out = (int16_t)value;
     value_to(i, e->key, value);
+}
+
+SND_RARE static void moves_wake(instrument_t *i)
+{
+    i->moves_bpm = i->beat.bpm;
+    for (uint32_t n = 0; n < LINE_COUNT; n++) i->lines.line[n].due = (uint8_t)i->moves_turn;
 }
 
 static void moves_begin(instrument_t *i, uint32_t ticks)
@@ -369,10 +377,7 @@ static void moves_begin(instrument_t *i, uint32_t ticks)
     uint32_t scene = l->top ^ (uint32_t)l->step << 1 ^ l->stopped;
     uint32_t faster = i->beat.bpm > i->moves_bpm ? i->beat.bpm - i->moves_bpm : i->moves_bpm - i->beat.bpm;
     for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) scene = scene * 5u + (uint32_t)(int32_t)l->loop[pad].speed;
-    if (l->fresh || scene != i->moves_scene || faster > i->moves_bpm / 16u) {
-        i->moves_bpm = i->beat.bpm;
-        for (uint32_t n = 0; n < LINE_COUNT; n++) i->lines.line[n].due = (uint8_t)i->moves_turn;
-    }
+    if (l->fresh || scene != i->moves_scene || faster > i->moves_bpm / 16u) moves_wake(i);
     i->moves_scene = scene;
     if (l->fresh) loops_settle(i, l->step, 0, 0);
     if (i->shaped != (i->automation ? i->now.sound + 1u : 0u)) live_shapes(i);

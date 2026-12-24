@@ -7,7 +7,7 @@
 enum { SND_SHAPED_LOOPS = 16, SND_SHAPED = SND_SHAPED_LOOPS + 5, SND_SHAPE_BEAT = 960, SND_SHAPE_BAR = 3840, SND_SHAPE_ROUND = 15360 };
 
 typedef struct {
-    float target[SND_SHAPED][SND_SHAPES], heard[SND_SHAPED][SND_SHAPES], gain[SND_SHAPED], goal[SND_SHAPED];
+    float target[SND_SHAPED][SND_SHAPES], heard[SND_SHAPED][SND_SHAPES], gain[SND_SHAPED], goal[SND_SHAPED], loud[SND_SHAPED], level[SND_SHAPED_LOOPS], level_heard[SND_SHAPED_LOOPS];
     uint16_t began[SND_SHAPED];
     uint32_t used, moving;
     uint8_t open[SND_SHAPED], left[SND_SHAPED];
@@ -18,7 +18,8 @@ static const float SND_UNSHAPED[SND_SHAPED] = {[0 ... SND_SHAPED - 1] = 1.0f};
 static void snd_shapes_start(snd_shapes_t *s)
 {
     __builtin_memset(s, 0, sizeof *s);
-    for (uint32_t l = 0; l < SND_SHAPED; l++) s->gain[l] = 1.0f;
+    for (uint32_t l = 0; l < SND_SHAPED; l++) s->gain[l] = s->loud[l] = 1.0f;
+    for (uint32_t l = 0; l < SND_SHAPED_LOOPS; l++) s->level[l] = s->level_heard[l] = 1.0f;
 }
 
 static void snd_shapes_heal(snd_shapes_t *s)
@@ -32,6 +33,9 @@ static void snd_shapes_heal(snd_shapes_t *s)
         }
         if (!(s->gain[l] >= 0.0f && s->gain[l] <= 1.0f)) s->gain[l] = 1.0f;
         s->left[l] = 0;
+        if (l >= SND_SHAPED_LOOPS) continue;
+        if (!(s->level[l] >= 0.0f && s->level[l] <= 2.0f)) s->level[l] = 1.0f;
+        s->level_heard[l] = s->level[l];
     }
 }
 
@@ -41,6 +45,11 @@ static void snd_shape_set(snd_shapes_t *s, uint32_t loop, uint32_t shape, int32_
     s->target[loop][shape] = snd_part_of(value);
     s->moving |= 1u << loop;
     if (value > 0) s->used |= 1u << loop;
+}
+
+static void snd_shape_level(snd_shapes_t *s, uint32_t loop, int32_t value)
+{
+    if (loop < SND_SHAPED_LOOPS) s->level[loop] = snd_part_of(value) * snd_part_of(value) * 1.7777778f;
 }
 
 static void snd_shape_hand(snd_shapes_t *s, uint32_t from, uint32_t to, uint32_t place)
@@ -102,6 +111,11 @@ static void snd_shapes_glide(snd_shapes_t *s)
         s->gain[loop] = left == 1u ? s->goal[loop] : s->gain[loop] + (s->goal[loop] - s->gain[loop]) / (float)left;
         s->left[loop] = (uint8_t)(left - 1u);
     }
+    for (uint32_t l = 0; l < SND_SHAPED_LOOPS; l++) {
+        if (s->level_heard[l] != s->level[l]) s->level_heard[l] = snd_near(s->level_heard[l], s->level[l], 0.0045f * SND_BLOCK);
+        s->loud[l] = s->gain[l] * s->level_heard[l];
+    }
+    for (uint32_t l = SND_SHAPED_LOOPS; l < SND_SHAPED; l++) s->loud[l] = s->gain[l];
 }
 
 static void snd_shape_step(snd_shapes_t *s, uint32_t loop, float place, float length, float ticks)
@@ -109,5 +123,6 @@ static void snd_shape_step(snd_shapes_t *s, uint32_t loop, float place, float le
     snd_shape_goes(s, loop, place, length, ticks, 1);
     if (loop >= SND_SHAPED || !s->left[loop]) return;
     s->gain[loop] = s->goal[loop];
+    s->loud[loop] = loop < SND_SHAPED_LOOPS ? s->gain[loop] * s->level_heard[loop] : s->gain[loop];
     s->left[loop] = 0;
 }

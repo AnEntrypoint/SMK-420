@@ -1100,13 +1100,35 @@ static void a_gate_cuts_its_own_strike(void)
     instrument_key(&in, LOW_AS, 0);
     tap_pad(0);
     uint32_t gated = 0, all = 0;
-    for (uint32_t n = in.loops.chain[in.loops.loop[0].chain].head; n != NO_NOTE; n = in.loops.note[n].next) { all++; gated += in.loops.note[n].by_hand & BY_GATE && in.loops.note[n].length < 480u; }
+    for (uint32_t n = in.loops.chain[in.loops.loop[0].chain].head; n != NO_NOTE; n = in.loops.note[n].next) { all++; gated += in.loops.note[n].by_hand & BY_GATE && in.loops.note[n].length < REPEAT_TICKS[1]; }
+    if (gated != all) printf("%u of %u gated\n", gated, all);
     EXPECT("the take knows what the gate cut", all > 3u && gated == all);
     in.now.repeats = 0;
     repeat_set(&in);
+    recent_t *last = &in.recent[(in.recents - 1u) % RECENT_COUNT];
+    EXPECT("and so does what was just played", last->part == DRUM_PART && last->source == RECENT_GATED);
     uint32_t cuts = 0, was = 0;
     for (uint32_t n = 0; n < 4000u; n++) { turn(); uint32_t open = rig.drums.voice[drum].choke > 0.5f; cuts += was && !open; was = open; }
     EXPECT("and the loop cuts there too", cuts > 3u);
+}
+
+static float loop_at_level(int32_t level)
+{
+    fresh();
+    beat_loop(0);
+    hand_turns(&in, own_key(0, OWN_LEVEL), level);
+    wait(2500);
+    float most = 0.0f;
+    for (uint32_t n = 0; n < 3000u; n++) { turn(); for (uint32_t k = 0; k < SND_BLOCK; k++) if (snd_abs(left[k]) > most) most = snd_abs(left[k]); }
+    return most;
+}
+
+static void a_loops_level_is_a_level(void)
+{
+    float whole = loop_at_level(OWN_NO_GAIN), half = loop_at_level(OWN_NO_GAIN / 2), nearly = loop_at_level(OWN_NO_GAIN / 8), off = loop_at_level(0);
+    int right = whole > 0.01f && half < 0.35f * whole && half > 0.15f * whole && nearly < 0.04f * whole && off < 0.001f;
+    if (!right) printf("levels %g %g %g %g\n", (double)whole, (double)half, (double)nearly, (double)off);
+    EXPECT("half the way is a quarter of the loudness, almost shut is almost nothing", right);
 }
 
 static void small_rules_of_sound(void)
@@ -1149,6 +1171,7 @@ int main(int count, char **words)
     groove_moves_all_loops();
     the_gate_of_repeat();
     a_gate_cuts_its_own_strike();
+    a_loops_level_is_a_level();
     keys_of_a_hold();
     both_at_once();
     echo_of_a_kit();

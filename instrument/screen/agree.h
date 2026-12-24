@@ -146,7 +146,7 @@ static void agree_heard(agree_t *a, const instrument_t *i, uint32_t ms)
         if (a->heard_ms[pad] && (int32_t)(l->sounding[n].off - a->latest[pad]) <= 0) continue;
         a->latest[pad] = l->sounding[n].off;
         a->heard_ms[pad] = ms;
-        if (a->still[pad]) agree_on(a, AGREE_MUTED, ms - a->still_ms[pad] < 200u + 2u * a->patient_ms, ms, "loop %u plays part %u note %u", pad + 1u, l->sounding[n].part, l->sounding[n].note);
+        if (a->still[pad]) agree_on(a, AGREE_MUTED, ms - a->still_ms[pad] < 200u + 2u * a->patient_ms, ms, "loop %u plays part %u note %u", pad + 1u, l->sounding[n].part & ~GATED, l->sounding[n].note);
     }
     for (uint32_t pad = 0; pad < READ_PADS; pad++) {
         if (a->still[pad] && ms - a->still_ms[pad] > 1000u) a->looked[AGREE_MUTED]++;

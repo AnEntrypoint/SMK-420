@@ -19,7 +19,7 @@ enum {
 enum {
     KNOB_RESTS_MS = 400, JOB_ROOM = 128, OWN_ROOM = 32, KEY_DRUMS = SOUND_COUNT * JOB_ROOM, KEY_LOOPS = KEY_DRUMS + KIT_DRUMS * CONTROL_COUNT, KEY_LIVE = KEY_LOOPS + LOOP_COUNT * OWN_ROOM, KEY_AUTOMATION = KEY_LIVE + SND_SHAPES,
     NO_KEY = 0xFFFF, CHANGE_COUNT = 64, BRIEF_COUNT = 24, SLIDE_BLOCKS = 7,
-    HANDS_ROOM = 300, HIT_COSTS = 12, MOVE_COSTS = 13, SHAPE_COSTS = 8, CURVE_COSTS = 3, ACT_HITS = 25, REFRESH_COSTS = 68, REST_COSTS = 5, MOVES_REST = 64, KNOB_SLIPS_MS = 150, TAP_SLIPS_MS = 60, RELEASE_SEEN_MS = 20, SHAPES_AT_ONCE = 6
+    HANDS_ROOM = 210, HIT_COSTS = 12, MOVE_COSTS = 13, SHAPE_COSTS = 8, CURVE_COSTS = 3, ACT_HITS = 25, REFRESH_COSTS = 68, REST_COSTS = 5, MOVES_REST = 64, KNOB_SLIPS_MS = 150, TAP_SLIPS_MS = 60, RELEASE_SEEN_MS = 20, SHAPES_AT_ONCE = 6
 };
 enum { LOW_C, LOW_CS, LOW_D, LOW_DS, LOW_E, LOW_F, LOW_FS, LOW_G, LOW_GS, LOW_A, LOW_AS, LOW_B, RESET, CHOICES, FIRST_RATE_KEY = 24, RESET_KEY = 36 };
 enum { SAYS_NOTHING, SAYS_FULL, SAYS_ALONE, SAYS_CLEAN, SAYS_DROP, SAYS_STOP, SAYS_PLAY, SAYS_BACK, SAYS_THROWN, SAYS_STORED, SAYS_CALLED, SAYS_EMPTIED, SAYS_KEPT, SAYS_NOT_THERE, SAYS_CLEARED, SAYS_DROPPED, SAYS_LOADED, SAYS_ARP_LATCHED, SAYS_REPEAT_LATCHED, SAYS_SCALE, SAYS_PADS, SAYS_DRUM, SAYS_PHRASE, SAYS_PHRASE_OFF, SAYS_FLAT, SAYS_AUTOMATION, SAYS_SOUND_GONE };
@@ -28,6 +28,7 @@ enum { STORE_CLOSED, STORE_OPEN, STORE_WRITES, STORE_DONE, STORE_FAILED };
 enum { BRING_NONE, BRING_ASKED, BRING_READY, BRING_LOOPS, BRING_LINES };
 
 typedef struct { uint32_t tick, length; uint8_t part, note, velocity, source; } recent_t;
+enum { RECENT_GATED = 255 };
 typedef struct { uint32_t tick; uint8_t part, note, velocity, waits, source; } later_t;
 typedef struct { uint16_t key, step; int16_t before; uint8_t pad; } change_t;
 typedef struct { uint8_t count, sound, goes, note[CHORD_NOTES]; } key_t37;
@@ -148,7 +149,7 @@ static void strike(instrument_t *i, uint32_t tick, uint32_t part, uint32_t note,
     else snd_part_off_from(&i->rig->part[part], note, source);
 }
 
-static void drum_gated(instrument_t *i, uint32_t drum)
+SND_RARE static void drum_gated(instrument_t *i, uint32_t drum)
 {
     if (drum < KIT_DRUMS && i->sung[drum].waits) sung_ends(i, drum);
     else i->rig->drums.voice[drum].choke = 0.0f;
@@ -160,7 +161,7 @@ static void loop_plays(void *self, uint32_t tick, uint32_t part, uint32_t note, 
 {
     instrument_t *i = self;
     if (part & GATED) { if (note < DRUM_KEYS && i->drum_by[note] == SND_LOOPS + pad) drum_gated(i, note); return; }
-    if (velocity && pad < LOOP_COUNT) velocity = (velocity * (uint32_t)i->loops.loop[pad].own[OWN_LEVEL] + OWN_NO_GAIN / 2u) / OWN_NO_GAIN;
+    if (velocity && pad < LOOP_COUNT && part >= KO_PART) velocity = (velocity * (uint32_t)i->loops.loop[pad].own[OWN_LEVEL] + OWN_NO_GAIN / 2u) / OWN_NO_GAIN;
     if (velocity > 127u) velocity = 127u;
     if (velocity && (i->cut_since || again_holds(i, tick))) return;
     if (velocity) again_keep(i, tick, part, note, velocity, SND_LOOPS + pad);
@@ -207,7 +208,7 @@ static void repeat_strikes(void *self, uint32_t tick, uint32_t drum, uint32_t ve
     uint32_t far = i->repeats_far >> drum & 1u, part = far ? (uint32_t)FAR_DRUM_PART : (uint32_t)DRUM_PART, gate = (uint32_t)i->now.value[0][J_REPEAT_GATE];
     uint32_t off = tick + (gate < VALUE_TOP ? REPEAT_TICKS[i->repeat.rate] * (VALUE_TOP / 20u + gate * 19u / 20u) / VALUE_TOP : (uint32_t)TICKS_A_STEP / 4u);
     played(self, tick, part, drum, velocity);
-    if (gate < VALUE_TOP && !far && !i->cut_since) { i->repeat_offs |= (uint16_t)(1u << drum); i->repeat_off[drum] = off; loops_gated(&i->loops, drum); }
+    if (gate < VALUE_TOP && !far && !i->cut_since) { i->repeat_offs |= (uint16_t)(1u << drum); i->repeat_off[drum] = off; loops_gated(&i->loops, drum); if (i->recents) i->recent[(i->recents - 1u) % RECENT_COUNT].source = RECENT_GATED; }
     played(self, off, part, drum, 0);
 }
 
@@ -311,7 +312,7 @@ static void instrument_refresh(instrument_t *i)
 }
 
 static void levels_out(const instrument_t *i, set_t *to) { for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) to->level[pad] = (uint8_t)(i->loops.loop[pad].own[OWN_LEVEL] >> 7); }
-static void levels_in(instrument_t *i) { for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) if (loop_full(&i->loops.loop[pad])) i->loops.loop[pad].own[OWN_LEVEL] = (int16_t)(i->now.level[pad] << 7); }
+static void levels_in(instrument_t *i) { for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) if (loop_full(&i->loops.loop[pad])) { i->loops.loop[pad].own[OWN_LEVEL] = (int16_t)(i->now.level[pad] << 7); snd_rig_level(i->rig, pad, i->now.level[pad] << 7); } }
 static void briefs_settle(instrument_t *i);
 static void swap_keep(instrument_t *i) { i->hits += ACT_HITS; briefs_settle(i); levels_out(i, &i->now); i->was = i->now; i->swapped = SWAPPED_SET; i->swapped_step = ++i->loops.step; }
 
@@ -711,7 +712,7 @@ static void just_played(instrument_t *i, uint32_t pad)
     for (uint32_t n = i->recents < RECENT_COUNT ? i->recents : RECENT_COUNT; n; n--) {
         const recent_t *r = &i->recent[(i->recents - n) % RECENT_COUNT];
         uint32_t at = r->tick - from;
-        if (at < length * BAR_TICKS) (void)chain_add(l, l->loop[pad].chain, (note_t){(uint16_t)at, (uint16_t)(r->length ? r->length : TICKS_A_STEP), 0, r->note, r->velocity, r->part, 0});
+        if (at < length * BAR_TICKS) (void)chain_add(l, l->loop[pad].chain, (note_t){(uint16_t)at, (uint16_t)(r->length ? r->length : TICKS_A_STEP), 0, r->note, r->velocity, r->part, (uint8_t)(r->source == RECENT_GATED ? BY_GATE : 0)});
     }
     (void)loops_finish(l, from + length * BAR_TICKS, 0);
     i->picked = (uint8_t)pad;
@@ -1618,6 +1619,7 @@ static void instrument_run(instrument_t *i, uint32_t now_ms, uint32_t frames)
     if (i->tops && (int32_t)(i->top_at - to) < 0) {
         i->tops = 0;
         for (uint32_t p = 0; p < LOOP_COUNT; p++) if (loop_full(&i->loops.loop[p])) { i->loops.loop[p].origin = i->loops.loop[p].before = i->top_at; i->loops.cursor[p].ready = 0; }
+        moves_wake(i);
         loop_quiet(&i->loops, NO_PAD, from);
         if (!i->out.runs && !i->out.linked && !i->beat.follows) i->loops.top = i->top_at;
         i->revision++;
