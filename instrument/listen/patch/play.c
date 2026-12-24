@@ -75,6 +75,7 @@ static void act(const char *verb, const char *first, const char *second, const c
     else if (!strcmp(verb, "on")) snd_part_on(&rig.part[a], (uint32_t)b, (uint32_t)c);
     else if (!strcmp(verb, "later")) snd_part_on_later(&rig.part[a % 10], (uint32_t)b, (uint32_t)c, SND_LIVE, (uint32_t)a / 10u);
     else if (!strcmp(verb, "off")) snd_part_off(&rig.part[a], (uint32_t)b);
+    else if (!strcmp(verb, "spring")) snd_rig_spring(&rig, (uint32_t)a, (uint32_t)b);
     else if (!strcmp(verb, "hit")) snd_rig_hit(&rig, (uint32_t)a, (uint32_t)b);
     else { fprintf(stderr, "unknown %s\n", verb); exit(1); }
 }

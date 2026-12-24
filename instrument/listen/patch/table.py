@@ -79,10 +79,10 @@ def written():
         if len(drums) != 12:
             sys.exit(f"table: {entry['name']} has {len(drums)} drums")
         kits.append({'name': short(entry['name']), 'number': str(entry['number']), 'home': str(1 + FAMILIES.index(entry['family']) * KIT_HOME + entry['place']), 'look': look_of(entry),
-                     'start': '{%d, %d}' % (made.get('rumble', 0), made.get('pump', 0)), 'echo': '{%d, %d, %d}' % tuple(made.get('echo', (0, 0, 0))), 'drums': '{' + ', '.join(drums) + '}'})
+                     'start': '{%d, %d}' % (made.get('rumble', 0), made.get('pump', 0)), 'echo': '{%d, %d, %d}' % tuple(made.get('echo', (0, 0, 0))), 'spring': '{%d, %d}' % tuple(made.get('spring', (0, 0))), 'drums': '{' + ', '.join(drums) + '}'})
     text = '/* SPDX-License-Identifier: GPL-3.0-only\n * Copyright (C) 2026 lanmower */\n#pragma once\n\n'
     text += f'enum {{ SND_PASSED_KITS = {len(kits)} }};\n' + rows('SND_PASSED_SOUNDS', sounds)
-    for part in ('name', 'number', 'home', 'look', 'start', 'echo', 'drums'):
+    for part in ('name', 'number', 'home', 'look', 'start', 'echo', 'spring', 'drums'):
         text += rows(f'SND_PASSED_KIT_{part.upper()}', [kit[part] for kit in kits])
     return text, len(sounds), len(kits)
 

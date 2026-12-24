@@ -9,7 +9,7 @@ static const uint8_t SND_KIT_HOME[SND_KITS] = {0, 0, 0, 0, 0, 0, SND_PASSED_KIT_
 static const uint8_t SND_KIT_LOOK[SND_KITS][3] = {{0}, {0}, {0}, {0}, {0}, {0}, SND_PASSED_KIT_LOOK};
 static const uint16_t SND_KIT_START[SND_KITS][2] = {{0}, {0}, {0}, {0}, {0}, {0}, SND_PASSED_KIT_START};
 static const uint16_t SND_KIT_ECHO[SND_KITS][3] = {{0}, {0}, {0}, {0}, {0}, {0}, SND_PASSED_KIT_ECHO};
-static const uint16_t SND_KIT_SPRING[SND_KITS][2] = {{0}};
+static const uint16_t SND_KIT_SPRING[SND_KITS][2] = {{0}, {0}, {0}, {0}, {0}, {0}, SND_PASSED_KIT_SPRING};
 static const snd_drum_t SND_KIT[SND_KITS][SND_DRUMS] = {
     {
         [SND_KICK] = {.note = 31.0f, .drop = 3.2f, .drop_time = 0.09f, .snap = 9.0f, .hold = 0.6f, .decay = 0.55f, .tone = 1.0f, .push = 1.4f, .click = 0.2f, .ratio = 1.0f, .air = 80.0f, .air_width = 1.0f, .air_decay = 0.01f, .level = 0.525f},
