@@ -21,7 +21,7 @@ PLAIN = {"usb_lost": ASAN + "-Itests -DBOARD_SMK37=1 " + INCLUDE, "two_cores": C
 PROOFS = {"proof_shift": 4, "proof_length": 12, "proof_ring": 5, "proof_pulse": 4, "proof_apart": 3, "proof_scale": 14, "proof_chord": 8}
 FAULTS = re.findall(r'^    apart\("([^"]+)"', (root / here / "faults.c").read_text(), re.M)
 STARTS = 60
-RED_TODAY = ["usb_lost", "loops_model", "fuzz_store", "fuzz_moves", "fuzz_held_past", "fuzz_store_legal", "fuzz_store_hands", "fuzz_held", "held_flat", "flood"]
+RED_TODAY = ["usb_lost", "loops_model", "fuzz_store", "fuzz_moves", "fuzz_store_legal", "fuzz_store_hands", "flood"]
 NO_START = r"ThreadSanitizer: (CHECK failed: tsan_platform_linux|unexpected memory mapping)"
 KEPT = pathlib.Path(os.environ.get("AUDIT_CORPUS", "/tmp/audit-corpus"))
 AT_COMMIT = os.environ.get("AUDIT_COMMIT")

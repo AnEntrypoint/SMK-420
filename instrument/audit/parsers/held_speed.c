@@ -14,7 +14,7 @@ static void turns_speed(uint32_t low, int32_t by, int globe_first, int flat)
     if (flat) { let(FADER_BANK); let(KNOB_BANK); }
     wait(9000);
     const line_t *moves = lines_find(&in.lines, own_key(0, OWN_SPEED));
-    int reached = flat ? !moves : moves && moves->points;
+    int reached = flat ? !moves : moves && line_runs(moves);
     instrument_key(&in, low, 0); wait(50);
     if (!globe_first) let(GLOBE);
     wait(300);
@@ -27,7 +27,7 @@ static void turns_speed(uint32_t low, int32_t by, int globe_first, int flat)
     loads();
     moves = lines_find(&in.lines, own_key(0, OWN_SPEED));
     snprintf(what, sizeof what, "the set stored after that comes back, notice %u", in.notice);
-    told(what, in.notice == SAYS_LOADED && in.loops.loop[0].speed == speed && !in.loops.loop[0].transpose && !flat == (moves && moves->points));
+    told(what, in.notice == SAYS_LOADED && in.loops.loop[0].speed == speed && !in.loops.loop[0].transpose && !flat == (moves && line_runs(moves)));
 }
 int main(void)
 {

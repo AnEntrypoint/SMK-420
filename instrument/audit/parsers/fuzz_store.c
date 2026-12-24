@@ -6,6 +6,7 @@
 #include <string.h>
 #include "../../controls/instrument.h"
 #include "store_stub.h"
+#include "lines_sound.h"
 #if __has_include("../../controls/phrase.h")
 #define PHRASES 1
 #else
@@ -69,27 +70,11 @@ static void sent(void *self, uint32_t ports, uint32_t tick, uint8_t byte)
     else if ((status & 0xF0u) == 0xB0u && data[0] == 123u) memset(ko, 0, sizeof ko);
 }
 
-static void lines_right(void)
+static void lines_right(int free_too)
 {
-    uint8_t held[LINE_CHUNKS] = {0}, on[KEY_LIVE] = {0};
-    uint32_t used = 0;
-    for (uint32_t n = 0; n < LINE_COUNT; n++) {
-        const line_t *e = &in.lines.line[n];
-        MUST("a state of a move", e->state <= LINE_COMING);
-        if (e->state == LINE_FREE) continue;
-        MUST("a move belongs to a control that repeats and to a pad", e->key < KEY_LIVE && key_repeats(e->key) && e->pad < LOOP_COUNT);
-        if (e->state == LINE_ON) { MUST("one move for each control", !on[e->key]); on[e->key] = 1; }
-        MUST("as many points as a move holds", e->points <= LINE_POINTS);
-        MUST("the place of a move lies inside it", !e->points || (e->span >= POINT_TICKS && e->span <= LONGEST && e->from < e->points && e->at < e->points));
-        for (uint32_t b = 0; b < LINE_PIECES; b++) if (e->chunk[b] != NO_CHUNK) {
-            MUST("a piece that can be", e->chunk[b] < LINE_CHUNKS && in.lines.taken[e->chunk[b]]);
-            MUST("a piece lies inside its move", b * CHUNK_POINTS < e->points);
-            MUST("a piece in one move only", !held[e->chunk[b]]);
-            held[e->chunk[b]] = 1;
-            used++;
-        }
-    }
-    MUST("as many pieces used as moves hold", used == in.lines.used);
+    const char *wrong = lines_are_sound(&in.lines, free_too);
+    if (wrong && getenv("AUDIT_TALKS")) for (uint32_t n = 0; n < LINE_COUNT; n++) if (in.lines.line[n].state != LINE_FREE) line_talks(&in.lines, &in.lines.line[n]);
+    if (wrong) { fprintf(stderr, "STORE: %s\n", wrong); abort(); }
 }
 
 static void turn(uint32_t n)
@@ -104,7 +89,7 @@ static void turn(uint32_t n)
     frames += n;
     instrument_run(&in, (uint32_t)((uint64_t)frames * 17u / 750u), n);
     if (in.bring.state == BRING_ASKED) bring_reads(&in, &STUB_FLASH);
-    lines_right();
+    lines_right(0);
     if (turns++ % 32u) return;
     snd_rig_block(&rig, left, right, SND_BLOCK);
     for (uint32_t k = 0; k < SND_BLOCK; k++) MUST("sound is a number", isfinite(left[k]) && isfinite(right[k]));
@@ -222,14 +207,12 @@ static void in_range(void)
     for (uint32_t k = l->free; k != NO_NOTE; k = l->note[k].next) MUST("the free notes end", ++spare <= NOTE_COUNT);
     MUST("no note is lost", spare + notes == NOTE_COUNT && l->notes_used == notes);
     for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) if (loop_full(&l->loop[pad])) for (uint32_t k = l->chain[l->loop[pad].chain].head; k != NO_NOTE; k = l->note[k].next) MUST("a note lies inside its loop", l->note[k].at < l->loop[pad].content);
-    uint32_t taken = 0;
-    for (uint32_t c = 0; c < LINE_CHUNKS; c++) taken += in.lines.taken[c];
-    MUST("no piece of a move is lost", taken == in.lines.used);
+    lines_right(1);
     for (uint32_t n = 0; n < LINE_COUNT; n++) {
         const line_t *e = &in.lines.line[n];
         if (e->state != LINE_ON || e->taking) continue;
-        if (getenv("AUDIT_TALKS") && e->points && (e->points > e->span / POINT_TICKS || e->written > e->points)) fprintf(stderr, "key %u pad %u: %u points, %u written, span %u\n", e->key, e->pad, e->points, e->written, e->span);
-        KNOWN('m', "a move that is stored is one the reader takes", !e->points || (e->points <= e->span / POINT_TICKS && e->written <= e->points));
+        if (getenv("AUDIT_TALKS") && !line_can_be_read(&in.lines, e)) line_talks(&in.lines, e);
+        KNOWN('m', "a move that is stored is one the reader takes", line_can_be_read(&in.lines, e));
         MUST("a move belongs to a loop that is there", loop_full(&l->loop[e->pad]));
     }
     for (uint32_t key = 0; key < KEY_LOOPS; key++) if (key_stored(key)) MUST("a value that can be", *set_at(&in.now, key) >= 0 && *set_at(&in.now, key) <= VALUE_TOP);
@@ -371,10 +354,10 @@ static void say_loop(uint32_t pad, uint32_t *budget)
     if (pad < LOOP_COUNT) wanted_sum[pad] = sum;
 }
 
-enum { SAID_LINES = 8, SAID_POINTS = 256 };
-static struct { uint32_t key, points, span, from, written; int32_t live; } said_line[SAID_LINES];
-static struct { uint32_t key, point; int32_t value; } said_point[SAID_POINTS];
-static uint32_t said_lines, said_points;
+enum { SAID_LINES = 8, SAID_NODES = 512 };
+static struct { uint32_t key, nodes, span, from, first; int32_t live; } said_line[SAID_LINES];
+static node_t said_node[SAID_NODES];
+static uint32_t said_lines, said_nodes;
 
 static uint32_t some_key(uint32_t pad)
 {
@@ -383,26 +366,28 @@ static uint32_t some_key(uint32_t pad)
     return key;
 }
 
-static void say_pieces(uint32_t key, uint32_t points)
+static uint32_t say_nodes(uint32_t nodes, uint32_t span)
 {
     int32_t value = 0;
-    for (uint32_t p = 0, pieces = 0, count; p < points; p += count, pieces++) {
-        uint32_t there = pieces < 40u && (!pieces || next() & 1u), left = points - p;
-        count = there ? 1u + next() % (left < PIECE_POINTS ? left : PIECE_POINTS) : pieces < 40u ? 1u + next_two() % left : left;
-        if (!LEGAL && there && next() > 250u) count = 1u + next() % PIECE_POINTS;
-        say_number(count << 1 | there);
-        if (!there) continue;
-        int32_t to = (int32_t)(next_two() % (VALUE_TOP + 1u)), by = to - value;
-        say_number(by < 0 ? (uint32_t)-by << 1 | 1u : (uint32_t)by << 1);
+    uint32_t wide = span / nodes, at = 0, seed = next_two();
+    for (uint32_t n = 0; n < nodes; n++) {
+        uint32_t some = n < 24u ? next_two() : (seed = seed * 1103515245u + 12345u) >> 12, by = n && wide ? 1u + some % wide : some % span;
+        if (n && wide < 2u) by = 1u;
+        int32_t to = (int32_t)((n < 24u ? next_two() : some >> 3) % (VALUE_TOP + 1u)), rises = to - value;
+        if (!LEGAL && some % 97u == 1u) by = next_two();
+        at = n ? (at + by) % span : by;
+        say_number(by);
+        say_number(rises < 0 ? (uint32_t)-rises << 1 | 1u : (uint32_t)rises << 1);
         value = to;
-        if (said_points < SAID_POINTS) { said_point[said_points].key = key; said_point[said_points].point = p + count - 1u; said_point[said_points++].value = to; }
+        if (said_nodes < SAID_NODES) said_node[said_nodes++] = (node_t){(uint16_t)at, (int16_t)to, 0};
     }
+    return at;
 }
 
 static void say_lines(uint32_t full)
 {
     uint8_t seen[KEY_LIVE] = {0};
-    said_lines = said_points = 0;
+    said_lines = said_nodes = 0;
     if (field_in_moves) { fields = 0; field_at %= 128u; }
     say_byte(PART_LINES);
     for (uint32_t n = next() % 6u + HANDS; n && (full || !LEGAL); n--) {
@@ -411,18 +396,17 @@ static void say_lines(uint32_t full)
         uint32_t key = some_key(pad);
         if (LEGAL && seen[key]) continue;
         seen[key] = 1;
-        uint32_t span = shape & 1u ? (uint32_t)SHORTEST << next() % 9u : (1u + next() % 64u) * TICKS_A_BEAT, points = shape & 6u ? span / POINT_TICKS : shape & 8u ? 0u : 1u + next_two() % (span / POINT_TICKS), whole = points ? points : 1u, live = next_two() % (VALUE_TOP + 1u);
-        uint32_t from = next_two() % whole, at = next_two() % whole, written = 1u + next_two() % whole;
-        if (odd == 1u) points = next_two();
+        uint32_t span = shape & 1u ? (uint32_t)SHORTEST << next() % 9u : (1u + next() % 64u) * TICKS_A_BEAT, nodes = !(shape & 14u) ? 0u : shape >= 250u ? 400u : 1u + shape / 8u, live = next_two() % (VALUE_TOP + 1u), from, at = next_two() % span;
+        if (nodes > span) nodes = span;
+        from = next_two() % span;
         if (odd == 2u) span = next_two() << next() % 17u;
         if (odd == 3u) from = next_two();
         if (odd == 4u) at = next_two();
-        if (odd == 5u) written = next_two();
-        say_byte(pad + 1u); say_two(odd == 6u ? next_two() : key); say_two(odd == 7u ? next_two() : live / 2u); say_two(odd == 8u ? next_two() : live); say_two(points);
-        if (said_lines < SAID_LINES) { said_line[said_lines].key = key; said_line[said_lines].points = points; said_line[said_lines].span = span; said_line[said_lines].from = from; said_line[said_lines].written = written; said_line[said_lines++].live = (int32_t)live; }
-        if (!points) continue;
-        say_number(span); say_two(from); say_two(at); say_two(written);
-        if (odd == 9u) for (uint32_t k = next(); k; k--) say_byte(next()); else say_pieces(key, points);
+        say_byte(pad + 1u); say_two(odd == 6u ? next_two() : key); say_two(odd == 7u ? next_two() : live / 2u); say_two(odd == 8u ? next_two() : live); say_number(odd == 1u ? next_two() : nodes);
+        if (said_lines < SAID_LINES) { said_line[said_lines].key = key; said_line[said_lines].nodes = nodes; said_line[said_lines].span = span; said_line[said_lines].from = from; said_line[said_lines].first = said_nodes; said_line[said_lines++].live = (int32_t)live; }
+        if (!nodes) continue;
+        say_number(span); say_two(from); say_two(at); say_byte(shape >> 7);
+        if (odd == 9u) for (uint32_t k = next(); k; k--) say_byte(next()); else (void)say_nodes(nodes, span ? span : 1u);
     }
     say_byte(0);
 }
@@ -432,7 +416,7 @@ static uint32_t say_any(void)
     uint32_t kind = next(), holds = LEGAL ? kind & 1u ? HOLDS_SET : HOLDS_LOOPS : 1u + kind % 6u, budget = MOST_NOTES, pads = 0;
     memset(wanted_sum, 0, sizeof wanted_sum);
     shorter = 0;
-    said_lines = said_points = 0;
+    said_lines = said_nodes = 0;
     said_sound = in.now.sound;
     kind_said = kind;
     say_sung_too = kind >> 2 & 1u;
@@ -491,11 +475,8 @@ static void what_was_stored_is_there(uint32_t holds)
     for (uint32_t n = 0; n < said_lines; n++) {
         const line_t *e = lines_find(&in.lines, said_line[n].key);
         MUST("a move comes back", e);
-        MUST("a move comes back as long as it was", e->points == said_line[n].points && e->live == said_line[n].live && (!e->points || (e->span == said_line[n].span && e->from == said_line[n].from && e->written == said_line[n].written)));
-    }
-    for (uint32_t n = 0; n < said_points; n++) {
-        const line_t *e = lines_find(&in.lines, said_point[n].key);
-        MUST("a point of a move comes back as it was", line_recorded(&in.lines, e, said_point[n].point) && line_kept(&in.lines, e, said_point[n].point) == said_point[n].value);
+        MUST("a move comes back as it was", e->nodes == said_line[n].nodes && e->live == said_line[n].live && (!e->nodes || (e->span == said_line[n].span && e->from == said_line[n].from)));
+        for (uint32_t k = 0, at = e->head; k < e->nodes && said_line[n].first + k < SAID_NODES; k++, at = in.lines.node[at].next) MUST("a bend of a move comes back as it was", in.lines.node[at].at == said_node[said_line[n].first + k].at && in.lines.node[at].value == said_node[said_line[n].first + k].value);
     }
 }
 
@@ -545,7 +526,7 @@ static void a_hand(uint32_t *loads)
 {
     uint32_t what = next(), which = next();
     if (getenv("AUDIT_TALKS")) fprintf(stderr, "%u ms bring %u what %u which %u\n", in.ms, in.bring.state, what % 16u, which);
-    if (looks_past('a') && in.bring.state == BRING_LINES && in.bring.points) return;
+    if (looks_past('a') && in.bring.state == BRING_LINES && in.bring.nodes) return;
     switch (what % 16u) {
     case 0: case 1: case 2: instrument_turn(&in, in.bring.state == BRING_LINES ? knob_coming_in(which % CONTROL_KNOBS) : which % CONTROL_KNOBS, which & 128u ? 600 : -600); break;
     case 3: instrument_turn(&in, which % CONTROL_KNOBS, (int32_t)which * 16 - 2048); break;
@@ -589,13 +570,8 @@ static int moves_same(const instrument_t *was)
         const line_t *a = &was->lines.line[n], *b;
         if (a->state != LINE_ON || a->taking) continue;
         b = lines_find(&in.lines, a->key);
-        int same = b && a->points == b->points && a->live == b->live && (!a->points || (a->span == b->span && a->from == b->from && a->written == b->written));
-        for (uint32_t p = 0; same && p < a->points; p++) {
-            same = line_recorded(&was->lines, a, p) == line_recorded(&in.lines, b, p);
-            if (same && line_recorded(&in.lines, b, p)) same = abs(line_kept(&was->lines, a, p) - line_kept(&in.lines, b, p)) <= PIECE_AWAY + 1;
-            if (!same && getenv("AUDIT_TALKS")) fprintf(stderr, "point %u\n", p);
-        }
-        if (!same && getenv("AUDIT_TALKS")) fprintf(stderr, "key %u pad %u: %u points, %u written, span %u, there %d with %u\n", a->key, a->pad, a->points, a->written, a->span, b != 0, b ? b->points : 0u);
+        int same = b && line_same(&was->lines, a, &in.lines, b);
+        if (!same && getenv("AUDIT_TALKS")) { line_talks(&was->lines, a); if (b) line_talks(&in.lines, b); }
         if (!same) return 0;
     }
     return 1;

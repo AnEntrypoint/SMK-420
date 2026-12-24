@@ -36,14 +36,14 @@ static void a_touch_undone(uint32_t key, uint32_t shape)
 
 static uint32_t shape_of(const line_t *e)
 {
-    uint32_t sum = e->points * 65599u + e->span + (uint32_t)e->live;
-    for (uint32_t p = 0; p < e->points; p++) if (line_recorded(&in.lines, e, p)) sum = sum_of(sum, p * 16384u + (uint32_t)line_kept(&in.lines, e, p));
+    uint32_t sum = e->nodes * 65599u + e->span + (uint32_t)e->live;
+    for (uint32_t left = e->nodes, n = e->head; left; left--, n = in.lines.node[n].next) sum = sum_of(sum, in.lines.node[n].at * 16384u + (uint32_t)in.lines.node[n].value);
     return sum;
 }
 static void a_move_replaced_and_back(uint32_t which, uint32_t shape)
 {
     const line_t *e = 0;
-    for (uint32_t n = 0; n < LINE_COUNT && !e; n++) { const line_t *at = &in.lines.line[(n + which) % LINE_COUNT]; if (at->state == LINE_ON && !at->taking && at->points) e = at; }
+    for (uint32_t n = 0; n < LINE_COUNT && !e; n++) { const line_t *at = &in.lines.line[(n + which) % LINE_COUNT]; if (at->state == LINE_ON && !at->taking && at->nodes) e = at; }
     if (!e || in.loops.take != NO_PAD || in.loops.stopped || in.loops.changes || in.swapped) return;
     ticks(TOUCH_MS * 3u);
     if (e->state != LINE_ON) return;
@@ -52,7 +52,7 @@ static void a_move_replaced_and_back(uint32_t which, uint32_t shape)
     a_touch(key, shape & 15u, STEP);
     undo(&in);
     e = lines_find(&in.lines, key);
-    if (used + 130u < LINE_CHUNKS) KNOWN('u', "one step back brings the former move back", e && shape_of(e) == was);
+    if (used + 700u < LINE_NODES) KNOWN('u', "one step back brings the former move back", e && shape_of(e) == was);
 }
 static void a_take_with_a_touch(uint32_t pad, uint32_t shape)
 {
@@ -74,7 +74,7 @@ static void a_flat_touch(uint32_t key, uint32_t shape)
     turn(SMALL);
     a_touch(key, shape & 7u, STEP);
     const line_t *e = lines_find(&in.lines, key);
-    int flat = !e || !e->points;
+    int flat = !e || !e->nodes;
     button(FADER_BANK, 0);
     button(KNOB_BANK, 0);
     KNOWN('n', "both banks held set the whole loop flat", flat);
@@ -85,7 +85,7 @@ static const line_t *a_short_move(void)
     for (uint32_t n = 0; n < LINE_COUNT; n++) {
         const line_t *e = &in.lines.line[n];
         const loop_t *p = &in.loops.loop[e->pad % LOOP_COUNT];
-        if (e->state == LINE_ON && !e->taking && e->points && loop_full(p) && (int32_t)(p->origin - instrument_tick(&in)) <= 0 && loop_period(p) <= BINS * BIN && loop_ticks(p, loop_period(p)) <= 8000u && !(in.loops.changes >> e->pad & 1u) && in.loops.take != e->pad) return e;
+        if (e->state == LINE_ON && !e->taking && e->nodes && loop_full(p) && (int32_t)(p->origin - instrument_tick(&in)) <= 0 && loop_period(p) <= BINS * BIN && loop_ticks(p, loop_period(p)) <= 8000u && !(in.loops.changes >> e->pad & 1u) && in.loops.take != e->pad) return e;
     }
     return 0;
 }
@@ -101,17 +101,17 @@ static void each_round_the_same(void)
     for (uint32_t b = 0; b < bins; b++) { least[b] = VALUE_TOP; most[b] = 0; }
     for (uint32_t round = 0; round < 2u; round++) for (uint32_t n = 0; n < turns_a_round; n++) {
         turn(STEP);
-        if (e->state != LINE_ON || e->key != key || !e->points) return;
+        if (e->state != LINE_ON || e->key != key || !e->nodes) return;
         int32_t value = value_at(&in, key), low = VALUE_TOP, high = 0;
         uint32_t bin = loop_position(p, instrument_tick(&in)) % loop_period(p) / BIN;
         if (!round) { if (value < least[bin]) least[bin] = (int16_t)value; if (value > most[bin]) most[bin] = (int16_t)value; continue; }
         for (uint32_t b = 0; b <= 2u * wide; b++) { uint32_t at = (bin + bins * 64u + b - wide) % bins; if (least[at] < low) low = least[at]; if (most[at] > high) high = most[at]; }
-        for (uint32_t b = 0; b <= 2u * wide + 2u; b++) {
-            uint32_t point = line_point(e, (bin + bins * 64u + b - wide - 1u) % bins * BIN);
-            if (!line_recorded(&in.lines, e, point)) continue;
-            int32_t there = line_kept(&in.lines, e, point);
-            if (there < low) low = there;
-            if (there > high) high = there;
+        uint32_t here = bin * BIN, reach = (wide + 2u) * BIN;
+        for (uint32_t left = e->nodes, n = e->head; left; left--, n = in.lines.node[n].next) {
+            uint32_t away = line_since(e, in.lines.node[n].at, here % e->span);
+            if (away > reach && e->span - away > reach) continue;
+            if (in.lines.node[n].value < low) low = in.lines.node[n].value;
+            if (in.lines.node[n].value > high) high = in.lines.node[n].value;
         }
         if ((value < low - 40 || value > high + 40) && getenv("AUDIT_TALKS")) fprintf(stderr, "key %u at %u of %u: %d, the round before %d to %d\n", key, bin * BIN, loop_period(p), value, low, high);
         KNOWN('w', "each round of a move is the same", value >= low - 40 && value <= high + 40);
