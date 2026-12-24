@@ -1,4 +1,6 @@
+import collections
 import importlib
+import os
 import pathlib
 import sys
 
@@ -6,7 +8,8 @@ import numpy as np
 from scipy import signal
 
 here = pathlib.Path(__file__).resolve().parent
-sys.path[:0] = [str(here), str(here / 'families'), str(here.parent)]
+FOLDER = pathlib.Path(os.environ.get('PATCHES', here / 'families'))
+sys.path[:0] = [str(here), str(FOLDER), str(here.parent)]
 import check
 from bench import KNOB, MIDDLE, PART, RATE, TOP, Groove, apart, even, measured, print_of, render
 
@@ -135,11 +138,25 @@ def picture(name, sound):
     return print_of(even(notes(name, sound, [(0, 2 * hold, middle, 100), (4 * hold + 1, 0.2, middle, 70)], 4 * hold + 3)))
 
 
+def variety(sounds):
+    lines = []
+    for family in FAMILIES:
+        own = [s for s in sounds.values() if s['family'] == family]
+        methods = collections.Counter(s['method'] for s in own)
+        most = max(1, 16 // 3)
+        for method, count in methods.items():
+            if count > most:
+                lines.append(f'{family}: {count} sounds made by {method}, at most {most}')
+        if len(own) >= 8 and len({s['moves_by'] for s in own}) < 4:
+            lines.append(f'{family}: fewer than four ways of moving')
+    return lines
+
+
 def main():
     asked = sys.argv[1:]
     sounds = {}
     for family in FAMILIES:
-        if (here / 'families' / f'{family}.py').exists():
+        if (FOLDER / f'{family}.py').exists():
             for name, sound in importlib.import_module(family).SOUNDS.items():
                 sounds[name] = sound | {'family': family}
     chosen = {n: s for n, s in sounds.items() if not asked or n in asked or s['family'] in asked}
@@ -154,8 +171,9 @@ def main():
         bad += bool(wrong)
         print(f"{sound['family']} {name}: {'; '.join(wrong) or 'ok'}")
         print('   ', found, 'nearest', near[:2])
-    print(f'{bad} of {len(chosen)} do not pass')
-    return bad > 0
+    lines = variety(sounds)
+    print('\n'.join([f'{bad} of {len(chosen)} do not pass', *lines]))
+    return bad > 0 or bool(lines)
 
 
 if __name__ == '__main__':

@@ -6,40 +6,94 @@ import sys
 
 import gate
 import loud
-from bench import RATE, measured, render, save
+from bench import DRUM, KNOB, PART, RATE, TOP, Groove, render
+from gate import FAMILIES, KINDS
+from kits import struck
 
-PAGE = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SMK-420: listen</title>
-<style>body{font:17px/1.5 system-ui,sans-serif;max-width:44rem;margin:0 auto;padding:1.2rem;background:#111;color:#eee}audio{width:100%%;margin:.2rem 0 1rem}h2{margin-top:2.4rem}p{margin:.2rem 0}small{color:#aaa}</style>
-<h1>SMK-420: listen</h1>%s</html>"""
+TITLES = {'psy': 'PSY', 'psydub': 'PSYDUB', 'roots': 'ROOTS', 'deep': 'DEEP'}
+KIND_TITLES = {'bass': 'Basses', 'lead': 'Leads', 'stab': 'Stabs', 'pad': 'Pads'}
+FIGURE = {
+    'bass': ((0, 1.5, 0), (2, .25, 0), (2.5, .25, 0), (3, .5, 7), (4, .25, 0), (4.5, .25, 3), (5, .25, 0), (5.5, .5, -2), (6, 1.8, 0)),
+    'lead': ((0, 1.5, 0), (2, .25, 3), (2.5, .25, 7), (3, .75, 5), (4, .25, 0), (4.5, .5, 10), (5.5, .25, 7), (6, 1.8, 12)),
+    'stab': ((0, .25, 0), (0, .25, 7), (1.5, .25, 0), (1.5, .25, 7), (3, 1, -2), (3, 1, 5), (4.5, .25, 0), (4.5, .25, 10), (6, 1.8, 3), (6, 1.8, 10)),
+    'pad': ((0, 3.8, 0), (0, 3.8, 7), (4, 3.8, -2), (4, 3.8, 5), (4, 3.8, 12))}
+STRENGTH = {'soft': 45, 'hard': 118, 'dials': 96}
 
 
-def player(path, label, note=''):
-    return f'<p><b>{html.escape(label)}</b> <small>{html.escape(note)}</small></p><audio controls preload="none" src="{html.escape(path)}"></audio>'
+def figure(name, sound, way):
+    track, middle = PART[sound['kind']], sound.get('note', sum(sound['range']) // 2)
+    g = Groove('page-' + name.replace(' ', '-'), sound.get('bpm', 120))
+    g.voice(track, sound['patch'])
+    if 'moves' in sound:
+        g.moves(track, sound['moves'])
+    notes = sound.get('figure', FIGURE[sound['kind']])
+    turns = 2 if way == 'dials' else 1
+    for turn in range(turns):
+        g.notes(track, [(turn * 8 + beat, length, middle + up, STRENGTH[way]) for beat, length, up in notes])
+    if way == 'dials':
+        for dial, points in sound['wild'].items():
+            g.line(track, dial, [(beat, round(TOP * value)) for beat, value in points])
+    return render(g, 8 * turns, sound['kind'], tail=2)
+
+
+def hits(name, kit, drum):
+    return struck(name, kit, drum, (105, 105, 30, 55, 80, 105, 127), 1)
+
+
+def keep(path, sound):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    found = loud.measure(sound, RATE)
+    loud.save_mp3(path, sound, RATE, min(-18.0 - found['integrated'], -1.5 - found['peak']))
+
+
+def button(path, label, title):
+    return f'<button type="button" class="play" data-src="{html.escape(path)}" aria-label="{html.escape(title)}: {html.escape(label)}">{html.escape(label)}</button>'
+
+
+def marks(key):
+    return '<span class="marks" role="group" aria-label="Your answer">' + ''.join(f'<button type="button" class="mark" data-key="{html.escape(key)}" data-mark="{m}" aria-pressed="false">{t}</button>' for m, t in (('yes', 'Yes'), ('no', 'No'), ('more', 'More like this'))) + '</span>'
+
+
+def card(key, name, job, buttons):
+    return f'<article><h4>{html.escape(name)}</h4><p>{html.escape(job)}</p><div class="plays">{buttons}</div>{marks(key)}</article>'
 
 
 def main():
-    out, blocks, report = pathlib.Path(sys.argv[1]), [], {}
-    for name in sys.argv[2:]:
-        module = importlib.import_module(name)
-        groove, beats = module.groove(), module.BARS * 4
-        folder = out / name
-        folder.mkdir(parents=True, exist_ok=True)
-        whole = render(groove, beats)
-        found = {'whole': measured(whole)}
-        files = [('whole', module.TITLE, module.WHAT, whole)]
-        for part, title, what in module.PARTS:
-            sound = render(groove, beats, part)
-            found[part] = measured(sound)
-            files.append((part.lower(), title, what, sound))
-        for part, _, _, sound in files:
-            save(folder / f'{part}.opus', sound)
-            volume = loud.measure(sound, RATE)
-            loud.save_mp3(folder / f'{part}.mp3', sound, RATE, loud.gain_for(volume))
-        report[name] = found
-        blocks.append(f'<h2>{html.escape(module.TITLE)}</h2>' + ''.join(player(f'{name}/{part}.mp3', title, what) for part, title, what, _ in files))
-    (out / 'index.html').write_text(PAGE % ''.join(blocks))
-    (out / 'measured.json').write_text(json.dumps(report, indent=1))
-    print(json.dumps(report, indent=1))
+    out, asked = pathlib.Path(sys.argv[1]), sys.argv[2:] or FAMILIES
+    out.mkdir(parents=True, exist_ok=True)
+    blocks, links = [], []
+    for family in FAMILIES:
+        if family not in asked or not (gate.FOLDER / f'{family}.py').exists():
+            continue
+        module, title = importlib.import_module(family), TITLES[family]
+        links.append(f'<a href="#{family}">{title}</a>')
+        parts = [f'<section id="{family}"><h2>{title}</h2>']
+        for kind in KINDS:
+            cards = []
+            for name, sound in module.SOUNDS.items():
+                if sound['kind'] != kind:
+                    continue
+                buttons = ''
+                for way, label in (('soft', 'Soft'), ('hard', 'Hard'), ('dials', 'Dials')):
+                    path = f"{family}/{name.replace(' ', '-').lower()}-{way}.mp3"
+                    keep(out / path, figure(name, sound, way))
+                    buttons += button(path, label, name)
+                cards.append(card(f'{title} {name}', name, sound['job'], buttons))
+            if cards:
+                parts.append(f'<h3>{KIND_TITLES[kind]}</h3><div class="wall">{"".join(cards)}</div>')
+        cards = []
+        for name, kit in getattr(module, 'KITS', {}).items():
+            buttons = ''
+            for drum in (d for d in kit['drums'] if 'SND_' + d in DRUM):
+                path = f"{family}/kit-{name.replace(' ', '-').lower()}-{drum.lower()}.mp3"
+                keep(out / path, hits(name, kit, drum))
+                buttons += button(path, kit.get('names', {}).get(drum, drum.replace('_', ' ').capitalize()), name)
+            cards.append(card(f'{title} kit {name}', name, kit['job'], buttons))
+        if cards:
+            parts.append(f'<h3>Kits</h3><div class="wall wide">{"".join(cards)}</div>')
+        blocks.append(''.join(parts) + '</section>')
+    (out / 'index.html').write_text((pathlib.Path(__file__).parent / 'page.html').read_text().replace('{{LINKS}}', ' '.join(links)).replace('{{WALL}}', ''.join(blocks)))
+    print(json.dumps({'files': len(list(out.rglob('*.mp3'))), 'families': links}))
 
 
 if __name__ == '__main__':

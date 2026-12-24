@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Patches</title>
+<style>
+:root{color-scheme:dark light;--back:#111214;--card:#1b1d20;--ink:#f0f0ee;--soft:#a9abad;--line:#383b40;--on:#f2b84b;--onink:#1a1300}
+@media (prefers-color-scheme:light){:root{--back:#f4f4f2;--card:#fff;--ink:#1a1b1d;--soft:#5b5e62;--line:#c9cbce;--on:#8a5600;--onink:#fff}}
+*{box-sizing:border-box}body{margin:0;background:var(--back);color:var(--ink);font:16px/1.45 system-ui,sans-serif;padding:0 1rem 7rem}
+main,header{max-width:76rem;margin:0 auto}h1{font-size:1.6rem;margin:1.2rem 0 .2rem}h2{margin:2.4rem 0 0;font-size:1.4rem}h3{margin:1.2rem 0 .5rem;font-size:1rem;color:var(--soft)}h4{margin:0;font-size:1.05rem}
+p{margin:.2rem 0 .7rem;color:var(--soft)}nav a{color:var(--ink);margin-right:1rem;display:inline-block;padding:.6rem 0}
+.wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(17rem,1fr));gap:.8rem}.wide{grid-template-columns:repeat(auto-fill,minmax(22rem,100%))}
+article{background:var(--card);border:1px solid var(--line);border-radius:.6rem;padding:.9rem;display:flex;flex-direction:column}
+.plays{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:auto}button{font:inherit;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:.4rem;min-height:44px;padding:.4rem .8rem;cursor:pointer}
+.plays button{flex:1 1 auto}button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid var(--on);outline-offset:2px}.playing,[aria-pressed=true]{background:var(--on);color:var(--onink);border-color:var(--on)}
+.marks{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.5rem}.mark{font-size:.9rem}
+#answer{position:fixed;inset:auto 0 0;background:var(--card);border-top:1px solid var(--line);padding:.6rem 1rem;display:flex;gap:.6rem;align-items:center}#line{flex:1;min-width:0;font:inherit;color:var(--ink);background:var(--back);border:1px solid var(--line);border-radius:.4rem;height:44px;padding:.6rem;resize:none;white-space:nowrap;overflow:auto}
+</style></head><body>
+<header><h1>Patches</h1><p>Soft, Hard: the same notes played gently and firmly. Dials: the sound turned from still to wild. All clips are equally loud. A press on a playing button stops it.</p><nav aria-label="Families">{{LINKS}}</nav></header>
+<main>{{WALL}}</main>
+<div id="answer"><label for="line">Your line</label><textarea id="line" readonly rows="1"></textarea><button type="button" id="copy">Copy</button></div>
+<script>
+const sound = new Audio(), line = document.getElementById('line'), copy = document.getElementById('copy');
+const read = () => { try { return JSON.parse(localStorage.getItem('patch-marks')) || {}; } catch { return {}; } };
+const chosen = read();
+let playing = null;
+const still = () => { if (playing) playing.classList.remove('playing'); playing = null; };
+const shown = () => {
+  document.querySelectorAll('.mark').forEach(b => b.setAttribute('aria-pressed', String(chosen[b.dataset.key] === b.dataset.mark)));
+  line.value = ['yes', 'no', 'more'].map(m => [m, Object.keys(chosen).filter(k => chosen[k] === m)]).filter(([, k]) => k.length).map(([m, k]) => (m === 'more' ? 'more like this' : m) + ': ' + k.join(', ')).join('; ');
+  try { localStorage.setItem('patch-marks', JSON.stringify(chosen)); } catch {}
+};
+sound.addEventListener('ended', still);
+sound.addEventListener('error', still);
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.classList.contains('play')) {
+    const same = b === playing;
+    sound.pause();
+    still();
+    if (same) return;
+    playing = b;
+    b.classList.add('playing');
+    sound.src = b.dataset.src;
+    sound.play().catch(() => { if (playing === b) still(); });
+  } else if (b.classList.contains('mark')) {
+    if (chosen[b.dataset.key] === b.dataset.mark) delete chosen[b.dataset.key];
+    else chosen[b.dataset.key] = b.dataset.mark;
+    shown();
+  } else if (b === copy) {
+    let done = false;
+    try { await navigator.clipboard.writeText(line.value); done = true; } catch { line.select(); done = document.execCommand('copy'); }
+    copy.textContent = done ? 'Copied' : 'Select and copy';
+    setTimeout(() => { copy.textContent = 'Copy'; }, 1500);
+  }
+});
+shown();
+</script></body></html>

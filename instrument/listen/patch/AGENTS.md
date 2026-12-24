@@ -30,7 +30,8 @@ A patch that misses one of the five does not go in. Numbers are tests, words are
 | diverse | distance to the nearest sound of its kind at least 5, of its family at least 4 | is there a job only this one does |
 | music ready | level within 1.5 dB of its kind in its own groove; every dial from end to end without a click, silence or a jump over 6 dB; ends in silence | call it up and play: is anything in the way |
 
-No clap and no finger snap, in any kit, groove, demo or start sequence, on either instrument. Every sound and drum earns its place from the music: for each it is written in which records of its family it carries the
+The work is patches, not music: no groove, tune, demo song or ready pattern is made for the user or shipped on either instrument. Test figures that show whether a patch fits its family stay on the bench.
+No clap and no finger snap, in any kit or anywhere else, on either instrument. Every sound and drum earns its place from the music: for each it is written in which records of its family it carries the
 groove, and what it does there; what only belongs to "a drum machine" or "a synth" goes out. Each family names its own drums and says what sits on two and four, or that nothing does.
 
 PSY serves four artists, each studied by itself and not averaged. Nothing from nineties dance music: no rave stab, hoover, trance chord, supersaw, plain 303 line, 909 or 808
@@ -41,6 +42,8 @@ and on headphones as well as loud.
 The unforgettable thing: the maker writes one sentence about each sound (`thing` in the family file) and does not show it. The judge, who did not make the sound, writes a sentence of their own after
 playing and measuring it. If the judge finds none, or one that means something else, the sound goes back.
 
+Variety is counted by `gate.py`: every sound names its `method` (how it is made) and `moves_by` (how it moves); no method carries more than a third of a family, that is 5 of 16. Register, length and brightness differ too.
+
 Mix and match is a test of its own: every bass of a family with every kit, chord and lead, low end and loudness measured, the outliers heard as a groove.
 
 ## The bench
@@ -49,3 +52,7 @@ Mix and match is a test of its own: every bass of a family with every kit, chord
 `body` a drum, `play`, `chord` and `steps` the notes with uneven strength and time, `line` moves a dial; `render` plays all or one part, `measured` gives loudness, bands and width,
 `even` and `save` level, `print_of` and `apart` tell how far two sounds are from each other (0 the same, the old table's nearest pairs 2.8 to 4). `SOUND=folder` takes another copy of the engine,
 to try what it cannot do yet. Work files go to /data/workspace/tmp/hyperagent/bench.
+
+`gate.py` tests sounds by number, `kits.py` drums, kits, and each bass of a family with each of its kits. Both read `families/{psy,psydub,roots,deep}.py`, or the folder named in `PATCHES` for drafts. A family file holds
+`SOUNDS` (kind, range, patch, job, method, moves_by, thing, wild) and `KITS` (job, drums, names). `python3 page.py FOLDER [family...]` builds the wall for the user: every patch played softly, firmly and with the dials in `wild`
+moving from still to wild, every drum alone and then from soft to hard, all at equal loudness, with marks that become one line to copy. Only what has passed goes on that page.
