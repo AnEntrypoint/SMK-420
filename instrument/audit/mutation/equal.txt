@@ -107,3 +107,14 @@ controls/reading.h	if (speed > TURN_FAST_EDGES)	if (speed >= TURN_FAST_EDGES)	se
 controls/reading.h	if (fresh > 2 * TURN_FAST_EDGES)	if (fresh >= 2 * TURN_FAST_EDGES)	sets the value it already has
 controls/reading.h	raw > 1023u ? 1023u : raw	raw >= 1023u ? 1023u : raw	the same value at 1023
 controls/route.h	if (on) r->last_was_out = 1;	if (on) r->last_was_out = 2;	only tested for being set
+screen/player.h	volume > 127u ? 127u : volume	volume >= 127u ? 127u : volume	at 127 both arms give 127
+screen/player.h	volume > 127u ? 127u : volume	volume > 128u ? 127u : volume	128 passed through plays as 127: scr_quieter gives 0 for both and the shown level is taken from the loop
+screen/player.h	volume > 127u ? 127u : volume	volume > 127u ? 128u : volume	a clamp to 128 plays as 127: scr_quieter gives 0 for both and the shown level is taken from the loop
+screen/shown.h	scr_say(line, 32, w->small);	scr_say(line, 33, w->small);	two words of 15 letters and a space are 31, inside 32
+screen/shown.h	scr_say(line, 32, " ");	scr_say(line, 33, " ");	two words of 15 letters and a space are 31, inside 32
+screen/shown.h	scr_say(line, 32, w->text);	scr_say(line, 33, w->text);	two words of 15 letters and a space are 31, inside 32
+screen/shown.h	scr_say(shown->line[4], 32, name.text);	scr_say(shown->line[4], 33, name.text);	a word has at most 15 letters, inside 32
+screen/shown.h	scr_say(shown->line[5], 32, name.small);	scr_say(shown->line[5], 33, name.small);	a word has at most 15 letters, inside 32
+screen/shown.h	place = places > 1u ?	place = places >= 1u ?	with one place the quotient is 0 as well
+screen/shown.h	middle > 0 ? middle * middle / 2 : 0	middle >= 0 ? middle * middle / 2 : 0	at 0 the square halved is 0
+screen/shown.h	middle > 0 ? middle * middle / 2 : 0	middle > 1 ? middle * middle / 2 : 0	at 1 the square halved is 0
