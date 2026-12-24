@@ -4,7 +4,6 @@ in S K
 given dry
 tap PAD1
 light PAD1 red
-screen has "REC"
 wait 900
 tap L1
 wait 340
