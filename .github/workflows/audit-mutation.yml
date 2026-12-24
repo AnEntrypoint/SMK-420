@@ -4,13 +4,14 @@ on:
     inputs:
       blind: {description: '1: the checks are not run, so every change must survive and the job must go red', default: ''}
       margin: {description: 'commit of the emulator whose judging of strikes is measured; then only this is done', default: ''}
+      mute: {description: 'commit of the firmware whose kick, then whose bass, is mute in every case that counts strikes', default: ''}
       breaks: {description: 'commit whose list of breaks is run beside it', default: ''}
       package: {description: 'firmware run whose package the dead keyboards use', default: ''}
-concurrency: {group: 'audit-mutation-${{ github.ref }}-${{ inputs.blind }}-${{ inputs.package }}-${{ inputs.margin }}', cancel-in-progress: true}
+concurrency: {group: 'audit-mutation-${{ github.ref }}-${{ inputs.blind }}-${{ inputs.package }}-${{ inputs.margin }}-${{ inputs.mute }}', cancel-in-progress: true}
 permissions: {contents: read, actions: read}
 jobs:
   change:
-    if: ${{ !inputs.margin }}
+    if: ${{ !inputs.margin && !inputs.mute }}
     runs-on: ubuntu-24.04
     timeout-minutes: 70
     strategy:
@@ -32,7 +33,7 @@ jobs:
         with: {name: 'changes-${{ steps.name.outputs.name }}', path: '${{ runner.temp }}/out', retention-days: 14}
   tell:
     needs: change
-    if: ${{ always() && !inputs.margin }}
+    if: ${{ always() && !inputs.margin && !inputs.mute }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env: {GH_TOKEN: '${{ github.token }}'}
@@ -42,14 +43,14 @@ jobs:
       - run: gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -p 'changes-*' -D "$RUNNER_TEMP/all"
       - run: python3 instrument/audit/mutation/tell.py "$RUNNER_TEMP/all"
   gates:
-    if: ${{ !inputs.margin }}
+    if: ${{ !inputs.margin && !inputs.mute }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
       - run: pip install -q --break-system-packages numpy && python3 instrument/audit/mutation/gates.py
   dead:
-    if: ${{ !inputs.blind && !inputs.margin }}
+    if: ${{ !inputs.blind && !inputs.margin && !inputs.mute }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
@@ -121,3 +122,25 @@ jobs:
           commit=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" --jq .head_sha)
           mkdir "$RUNNER_TEMP/then" && git fetch -q --depth 1 origin "$commit" && git archive "$commit" instrument/cases | tar -x -C "$RUNNER_TEMP/then"
           bash instrument/audit/mutation/edges.sh "$(find "$RUNNER_TEMP/given" -name package.fwsc | head -1)" emulator "$RUNNER_TEMP/then/instrument/cases" "$RUNNER_TEMP/work" ${{ matrix.share }}
+  mute:
+    if: ${{ inputs.mute }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    env: {JOBS: 4, JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain, AC79_SDK: /home/runner/ac79-sdk}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with: {ref: '${{ inputs.mute }}', path: source}
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with: {repository: AnEntrypoint/smk37-emulator, path: emulator}
+      - id: maker
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            ~/.jieli
+            ~/ac79-sdk
+          key: jieli-${{ hashFiles('instrument/ci/maker.sh') }}
+      - if: steps.maker.outputs.cache-hit != 'true'
+        run: bash instrument/ci/maker.sh
+      - run: sudo apt-get install -y -q libraqm0 libfribidi0 && pip3 install --break-system-packages -q -r tools/requirements-build.txt numpy
+      - run: bash instrument/audit/mutation/mute.sh source emulator "$RUNNER_TEMP/work"
