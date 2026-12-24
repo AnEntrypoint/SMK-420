@@ -14,6 +14,9 @@ PLACES = [
     ('        clock[core] += long + 0.35;\n', '        clock[core] += long + 0.35;\n        handling += 0.35;\n'),
     ('    let mut over = [false; 2];\n', '    let mut over = [false, std::env::var_os("ONE_CORE").is_some()];\n    let mut handling = 0.0;\n'),
     ('fn block(c: &mut Chip', 'std::thread_local! { static HANDLING: std::cell::Cell<f64> = const { std::cell::Cell::new(0.0) }; }\n\nfn block(c: &mut Chip'),
+    ('\n    if block % 120 == 0 { c.call("bench_notes", &[if later == 0 { drums } else { 0 }]); }\n', '\n    if block % 120 == 0 { c.call(if std::env::var_os("HELD").is_some() { "bench_drums" } else { "bench_notes" }, &[if later == 0 { drums } else { 0 }]); }\n'),
+    ('    let done: Vec<_> = std::thread::scope(|s| {\n', '    let jobs: Vec<_> = jobs.into_iter().filter(|j| std::env::var_os("HELD").is_none() && std::env::var_os("ONE_CORE").is_none() || j.3 && !j.4).collect();\n    let done: Vec<_> = std::thread::scope(|s| {\n'),
+    ('        for _ in 0..1000 { block(c, &mut each); c.call("bench_mix", &[]); }\n', '        for _ in 0..1379 { block(c, &mut each); c.call("bench_mix", &[]); }\n'),
     ('        let long = end + mix;\n', '        let long = end + mix;\n        println!("BLOCK {style} {busy} {drums} {} {} {number} {long:.2} {worked:.2} {mix:.2} {:.2} {}", settled as u32, changes as u32, HANDLING.with(|h| h.get()), each.iter().map(|x| format!("{x:.2}")).collect::<Vec<_>>().join(","));\n'),
 ]
 
@@ -51,8 +54,8 @@ def chain(each, at):
     return max(ways + list(each))
 
 
-def said(tree, at, one_core=False):
-    env = {**os.environ, **({'ONE_CORE': '1'} if one_core else {})}
+def said(tree, at, way=''):
+    env = {**os.environ, **({way: '1'} if way else {})}
     out = subprocess.run([tree / 'share', tree / 'bench.bin', tree / 'bench.sym', tree / 'bench.dis', tree / 'profile.txt'], capture_output=True, text=True, check=True, env=env).stdout
     sets = {}
     for line in out.splitlines():
@@ -84,7 +87,16 @@ def main(work, tools, *commits):
                 print(f'  {long:4.0f} us: pieces {worked:4.0f} + mixing {mix:3.0f}; half of the pieces {worked / 2:4.0f}, + mixing {worked / 2 + mix:4.0f}, half of everything {(worked + mix) / 2:4.0f}; both cores take {handling:3.0f}, wait {waits:3.0f}, and one while the other mixes {mix:3.0f}; longest chain {longest:4.0f}; style {style} block {number}')
             long, worked, mix, handling, longest, style, number, each = max(blocks)
             print('    pieces of the longest: ' + ' '.join(f'{x:.0f}' for x in each))
-        alone, _ = said(tree, at, True)
+        held, _ = said(tree, at, 'HELD')
+        print('chords held for a second before the drums come, against chords struck with them')
+        for key, blocks in sorted(held.items()):
+            a, b = max(blocks), max(sets[key])
+            rise = sum(x[0] for x in blocks) / len(blocks) - sum(x[0] for x in sets[key]) / len(sets[key])
+            print(f'  busy {key[0]}, {key[1]} drums: longest {a[0]:.0f} us (pieces {a[1]:.0f}, style {a[5]} block {a[6]}) against {b[0]:.0f} (pieces {b[1]:.0f}); on average {rise:+.0f} us; over {AIM} us {sum(x[0] > AIM for x in blocks)} against {sum(x[0] > AIM for x in sets[key])} of {len(blocks)}')
+            for style in range(6):
+                one, two = [max(x[0] for x in y if x[5] == style) if any(x[5] == style for x in y) else 0 for y in (blocks, sets[key])]
+                print(f'    style {style}: {one:.0f} against {two:.0f}')
+        alone, _ = said(tree, at, 'ONE_CORE')
         for key in ((1, 4, 1, 0), (2, 12, 1, 0)):
             a, b = max(alone[key]), max(sets[key])
             right = abs(a[0] - a[1] - a[2] - a[3]) < 3 and a[0] > 1.4 * b[0]

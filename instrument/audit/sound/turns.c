@@ -37,6 +37,9 @@ static void step(snd_part_t *part, uint32_t at, uint32_t blocks, float *to)
 {
     uint32_t half = blocks / 2u, place = at < half ? at : blocks - 1u - at;
     snd_part_set(part, SND_FILTER, (int32_t)(place * 16383u / half));
+#ifdef CROWD
+    rig.crowded[part - rig.part] = 100;
+#endif
     play(part, to);
 }
 
@@ -66,7 +69,7 @@ int main(int count, char **given)
 {
     uint32_t blocks = count > 1 ? (uint32_t)atoi(given[1]) : 8000u, turns = 0, heard = 0;
     static float before[2 * FRAMES], real[4 * FRAMES], other[4 * FRAMES], block[2 * SND_BLOCK];
-    for (uint32_t kind = 0; kind < 4; kind++) for (uint32_t style = 0; style < 6; style++) for (int res = -1; res < 3; res++) for (uint32_t held = 0; held < 6; held++) {
+    for (uint32_t kind = 0; kind < 4; kind++) for (uint32_t style = 0; style < SND_STYLES; style++) for (int res = -1; res < 3; res++) for (uint32_t held = 0; held < 6; held++) {
         if (snd_sound(kind, style)->patch.mono && held > 3) continue;
         snd_rig_start(&rig, tape, sizeof tape, room);
         snd_rig_sound(&rig, kind, style);
