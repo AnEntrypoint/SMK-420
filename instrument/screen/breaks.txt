@@ -18,3 +18,11 @@ player.h|read_test.c|1u << i->now.root % 12u : 0u;|1u << (i->now.root + 1u) % 12
 ../controls/loops.h|read_test.c|if (loop_sounds(p)) loop_reads(|if (0) loop_reads(
 stage_draw.h|read_test.c|done = i->at - left;|done = i->at / 2 - left;
 stage.h|read_test.c|    i->paper = v->runs ? STAGE_CREAM : SCR_FAINT;|    i->paper = STAGE_CREAM;
+far.h|read_test.c|SCR_RECORDS, SCR_RECORDS, SCR_PLAYS, SCR_MUTED};|SCR_RECORDS, SCR_RECORDS, SCR_PLAYS, SCR_PLAYS};
+far.h|read_test.c|holds & FAR_HOLDS_KEYS ? 'K'|holds & FAR_HOLDS_KEYS ? 'D'
+far.h|read_test.c|        to->start = start - f->origin;|        to->start = start;
+far.h|read_test.c|        if (!own_take) {|        if (!own_take \p\p v->side == SIDE_MC420) {
+screen.h|values_test.c|84914u|89914u
+screen.h|values_test.c|(middle * middle + 10) / 20|middle * 5
+draw.h|draw_test.c|(room - wide) / 2 : room - wide|(room - wide) / 2 : room
+level.h|level_test.c|SCR_FALL_TURNS = 2|SCR_FALL_TURNS = 3

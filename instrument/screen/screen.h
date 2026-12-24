@@ -199,7 +199,7 @@ static void scr_say_value(char *to, uint32_t room, uint32_t shows, uint32_t plac
     case SCR_DECAY: scr_say_milliseconds(to, room, scr_doubled(5000u, (uint32_t)value * 11u / 4u)); break;
     case SCR_MILLISECONDS: scr_say_number(to, room, value * 120 / VALUE_TOP); scr_say(to, room, "ms"); break;
     case SCR_SWING: scr_say_number(to, room, 50 + value * 25 / VALUE_TOP); break;
-    case SCR_ON: scr_say(to, room, value > 8192 ? "ON" : "OFF"); break;
+    case SCR_ON: scr_say(to, room, place ? "ON" : "OFF"); break;
     default: scr_say(to, room, "-"); break;
     }
 }
