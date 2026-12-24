@@ -115,12 +115,13 @@ static void healed_is_like_new(void)
 static void octave_law(void)
 {
     static float up[2][SECOND];
+    double step = 2.0 * SND_RATE / SND_OCTAVE, note = step * round(500.0 / step);
     for (uint32_t s = 0; s < 2; s++) {
         memset(&octave, 0, sizeof octave);
         memset(s ? heard_left : heard_right, 0, SECOND * 4);
-        tone(s ? heard_right : heard_left, SECOND, 500.0f, 0.4f);
+        tone(s ? heard_right : heard_left, SECOND, (float)note, 0.4f);
         for (uint32_t at = 0; at < SECOND; at += SND_BLOCK) snd_octave_block(&octave, heard_left + at, heard_right + at, up[s] + at, SND_BLOCK);
-        double octave_up = strength(up[s] + 8192, 32768, 1000.0), same = strength(up[s] + 8192, 32768, 500.0), third = strength(up[s] + 8192, 32768, 1500.0);
+        double octave_up = strength(up[s] + 8192, 32768, 2.0 * note), same = strength(up[s] + 8192, 32768, note), third = strength(up[s] + 8192, 32768, 3.0 * note);
         CHECK(octave_up > 0.06 && octave_up < 0.26, "an octave above side %u is %.4f", s, octave_up);
         CHECK(same < 0.12 * octave_up && third < 0.12 * octave_up, "beside the octave stand %.4f at the note and %.4f above", same, third);
         double least = 9, most = 0;
@@ -201,9 +202,14 @@ static void sends_law(void)
             }
         }
         double both = same ? 1.0 : 0.7, apart = same ? 0.0 : 0.3, wet = open & 1u ? 0.25 : 0.0, echo = open & 2u ? 1.0 : 0.0;
-        double want[3] = {wet * both, wet * apart, echo * both};
+        double kept[2] = {1.0, 1.0};
+        for (uint32_t way = 0; way < 2 && cut; way++) {
+            double stays = exp(-2.0 * M_PI * (way ? 150.0 : 180.0) / 44100.0), turn = 2.0 * M_PI * 2000.0 / 44100.0;
+            kept[way] = pow(stays, 2.0) * (2.0 - 2.0 * cos(turn)) / (1.0 - 2.0 * stays * cos(turn) + stays * stays);
+        }
+        double want[3] = {wet * both * kept[0], wet * apart * kept[0], echo * both * kept[1]};
         for (uint32_t k = 0; k < 3; k++) {
-            CHECK(fabs(sqrt(power[k]) - want[k]) < 0.02 * want[k] + 1e-5, "send way %u%u%u line %u carries %.4f, not %.4f", cut, open, same, k, sqrt(power[k]), want[k]);
+            CHECK(fabs(sqrt(power[k]) - want[k]) < 0.005 * want[k] + 1e-5, "send way %u%u%u line %u carries %.4f, not %.4f", cut, open, same, k, sqrt(power[k]), want[k]);
             CHECK(jump[k] <= 1.2 * want[k] * 2.0 * sin(M_PI * 2000.0 / 44100.0) + 1e-5, "send way %u%u%u line %u opens by a jump of %.4f", cut, open, same, k, jump[k]);
         }
     }

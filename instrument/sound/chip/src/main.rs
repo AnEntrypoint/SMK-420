@@ -232,6 +232,19 @@ fn play(c: &mut Chip, style: u32, busy: u32, drums: u32, way: u32, counted: bool
     t
 }
 
+fn written(lines: &str, spent: &[u64], times: &[u64]) -> String {
+    let all: u64 = spent.iter().sum();
+    let mut out = String::new();
+    for line in std::fs::read_to_string(lines).unwrap().lines() {
+        let at = line.trim_start().split(':').next().and_then(|x| u32::from_str_radix(x, 16).ok()).filter(|x| *x >= BASE && *x < BASE + SIZE as u32 && line.contains(':') && !line.trim_end().ends_with(">:"));
+        match at {
+            Some(x) if spent[(x - BASE) as usize / 2] > 0 => { let i = (x - BASE) as usize / 2; out += &format!("{:7.3} {:9} {line}\n", 100.0 * spent[i] as f64 / all as f64, times[i]); }
+            _ => out += &format!("{:17} {line}\n", ""),
+        }
+    }
+    out
+}
+
 fn told(c: &Chip, names: &HashMap<String, u32>) {
     let mut at: Vec<(u32, &String)> = names.iter().filter(|(n, a)| **a >= BASE && !n.starts_with('.')).map(|(n, a)| (*a, n)).collect();
     at.sort();
@@ -299,6 +312,7 @@ fn main() {
         for number in 0..300 { for part in 0..5 { c.call("bench_track", &[part]); } let long = c.call("bench_effects", &[]); let end = c.call("bench_mix", &[]); if number >= 100 { effects += long / 200.0; mix += end / 200.0; } }
         println!("shared, {name}: effects {effects:.1} us, mix {mix:.1} us");
     }
+    let mut moving = String::new();
     for (name, which) in [("nothing", 32u32), ("filter", 0), ("delay", 1), ("reverb", 2), ("decay", 3), ("drive", 4), ("all five", 5)] {
         let mut c = chip(&image, &names);
         c.call("bench_setup", &[0, 0]);
@@ -313,7 +327,7 @@ fn main() {
             c.call("bench_effects", &[]);
             c.call("bench_mix", &[]);
         }
-        if which == 5 { told(&c, &names); }
+        if which == 5 { told(&c, &names); moving = written(&a[3], &c.spent, &c.times) + "\n=== ordinary set\n"; }
         println!("moving on 16 loops, {name}: bass {:.1} lead {:.1} stab {:.1} pad {:.1} drums {:.1} us", took[0], took[1], took[2], took[3], took[4]);
     }
     for (name, on) in [("room", 0u32), ("spring", 1)] {
@@ -351,16 +365,7 @@ fn main() {
     println!("chip worst {:.0} us with 4 drums, {:.0} with 12, {:.0} just chosen, {:.0} as kit and sounds change, aim 362", worst.get(&(SETTLED, false)).unwrap_or(&0.0), worst.get(&(SETTLED, true)).unwrap_or(&0.0), worst.get(&(CHOSEN, false)).unwrap_or(&0.0), worst.get(&(CHANGING, true)).unwrap_or(&0.0));
     for (way, many, name) in [(HELD, false, "chords held first, then all on, 4 drums"), (HELD, true, "chords held first, then all on, 12 drums"), (HELD_BRIGHT, true, "the same with bright sounds"), (BRIGHT, false, "bright sounds, 4 drums"), (BRIGHT, true, "bright sounds, 12 drums"), (MOVING_ALONE, true, "16 loops with 96 moves, 12 drums, before 195 of the controls"), (MOVING, true, "the same with every note and every shared effect"), (JUMPS, true, "16 loops to rest and back in one block, 12 drums")] { if let Some(t) = worst.get(&(way, many)) { println!("chip worst {t:.0} us {name}"); } }
     let (spent, times) = (&done[0].1, &done[0].2);
-    let all: u64 = spent.iter().sum();
-    let mut out = String::new();
-    for line in std::fs::read_to_string(&a[3]).unwrap().lines() {
-        let at = line.trim_start().split(':').next().and_then(|x| u32::from_str_radix(x, 16).ok()).filter(|x| *x >= BASE && *x < BASE + SIZE as u32 && line.contains(':') && !line.trim_end().ends_with(">:"));
-        match at {
-            Some(x) if spent[(x - BASE) as usize / 2] > 0 => { let i = (x - BASE) as usize / 2; out += &format!("{:7.3} {:9} {line}\n", 100.0 * spent[i] as f64 / all as f64, times[i]); }
-            _ => out += &format!("{:17} {line}\n", ""),
-        }
-    }
-    std::fs::write(&a[4], out).unwrap();
+    std::fs::write(&a[4], moving + &written(&a[3], spent, times)).unwrap();
     println!("ordinary heavy sets gave way {ordinary} times");
     if ordinary > 0 { std::process::exit(1); }
 }
