@@ -32,9 +32,9 @@ static void mixes(void)
     }
 }
 
-typedef struct { uint32_t what; int32_t x, y, w, h; uint16_t ink; uint32_t style, align; const char *text; } job_t;
+typedef struct { uint32_t what; int32_t x, y, w, h; uint16_t ink; uint32_t style, align; const char *text; } task_t;
 
-static void draws(const scr_canvas_t *to, const job_t *j)
+static void draws(const scr_canvas_t *to, const task_t *j)
 {
     if (j->what == 0) scr_fill(to, j->x, j->y, j->w, j->h, j->ink);
     else if (j->what == 1) scr_outline(to, j->x, j->y, j->w, j->h, j->ink);
@@ -45,17 +45,17 @@ static void draws(const scr_canvas_t *to, const job_t *j)
     }
 }
 
-static job_t some_job(void)
+static task_t some_task(void)
 {
     static const char *const TEXTS[] = {"ROUND", "1/8.", "+12", "x0.5", "MC-420 SYNTH", "W", "10.0k", "-100"};
-    return (job_t){dice(4), (int32_t)dice(220) - 10, (int32_t)dice(220) - 10, 10 + (int32_t)dice(150), 10 + (int32_t)dice(90), (uint16_t)(dice(65535) + 1u), dice(6), dice(3), TEXTS[dice(8)]};
+    return (task_t){dice(4), (int32_t)dice(220) - 10, (int32_t)dice(220) - 10, 10 + (int32_t)dice(150), 10 + (int32_t)dice(90), (uint16_t)(dice(65535) + 1u), dice(6), dice(3), TEXTS[dice(8)]};
 }
 
 static void pieces_make_the_whole(void)
 {
     static uint16_t piece[MANY];
     for (uint32_t n = 0; n < 300; n++) {
-        job_t j = some_job();
+        task_t j = some_task();
         uint16_t paper = (uint16_t)dice(65536);
         paint(whole, paper);
         paint(cut, paper);
@@ -79,7 +79,7 @@ static void pieces_make_the_whole(void)
 static void boxes(void)
 {
     for (uint32_t n = 0; n < 200; n++) {
-        job_t j = some_job();
+        task_t j = some_task();
         const scr_canvas_t all = {whole, 0, 0, SIDE, SIDE};
         if (j.what > 1) continue;
         for (uint32_t i = 0; i < MANY; i++) whole[i] = before[i] = (uint16_t)dice(65536);

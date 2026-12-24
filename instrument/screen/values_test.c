@@ -88,8 +88,6 @@ static void insides(int32_t value)
     snd_rig_shared(&rig, SND_SHARED_FEEDBACK, value);
     near("TAIL in ms", J_TAIL, SCR_JOB[J_TAIL].shows, value, 1000.0f * rig.reverb.tail, 0.04f, 1.0f);
     near("FEEDBACK in percent", J_FEEDBACK, SCR_JOB[J_FEEDBACK].shows, value, 100.0f * rig.delay.target[SND_DELAY_FEEDBACK], 0.0f, 1.2f);
-    snd_part_set(&rig.part[SND_LEAD], SND_INTERVAL, value);
-    near("TUNE 2 in semitones", J_INTERVAL, SCR_JOB[J_INTERVAL].shows, value, rig.part[SND_LEAD].target[SND_INTERVAL], 0.0f, 0.5f);
 }
 
 static void plain_ones(int32_t value)
@@ -116,10 +114,22 @@ static void places(void)
             const char *said = says(job, shows, value);
             expect(job_place(job, value) == place, "a place's value", value, JOB[job].name, (float)job_place(job, value));
             if (shows == SCR_SEMITONES) expect((int32_t)number_in(said) == (int32_t)place - (int32_t)(count - 1u) / 2, JOB[job].name, value, said, (float)place);
+            if (job == J_INTERVAL) {
+                snd_part_set(&rig.part[SND_LEAD], SND_INTERVAL, value);
+                expect(number_in(said) == rig.part[SND_LEAD].target[SND_INTERVAL], "TUNE 2 in semitones", value, said, rig.part[SND_LEAD].target[SND_INTERVAL]);
+            }
             if (shows == SCR_BARS) expect((uint32_t)number_in(said) == place + 1u, JOB[job].name, value, said, (float)place);
             if (shows == SCR_COUNT) expect((uint32_t)number_in(said) == place, JOB[job].name, value, said, (float)place);
             if (shows == SCR_SPEED) expect(place < 5u && !strcmp(said, SPEED[place]), JOB[job].name, value, said, (float)place);
         }
+    }
+}
+
+static void drum_pitch(void)
+{
+    for (int32_t value = 0; value <= VALUE_TOP; value++) {
+        snd_drum_set(&rig.drums, SND_KICK, SND_DRUM_TUNE, value);
+        near("a drum's PITCH in semitones", J_COUNT, SCR_TWO_OCTAVES, value, rig.drums.target[SND_KICK][SND_DRUM_TUNE], 0.0f, 1.2f);
     }
 }
 
@@ -150,6 +160,7 @@ int main(void)
     snd_rig_start(&rig, tape, TAPE, room);
     for (int32_t value = 0; value <= VALUE_TOP; value++) { levels(value); filters(value); insides(value); plain_ones(value); }
     places();
+    drum_pitch();
     sides();
     numbers();
     printf("%lu numbers compared with the sound, %lu wrong\n", checks, bad);

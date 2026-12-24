@@ -89,23 +89,25 @@ static int32_t read_line(const read_area_t *a, uint32_t style, int32_t foot, cha
     uint32_t many = 0;
     for (int32_t y = 0; y < a->h; y++) for (int32_t x = 0; x < a->w; x++) if (a->ink[y][x]) { if (x < first) first = x; if (x > last) last = x; }
     while (many + 1u < READ_ROOM && (pen < 0 ? first : pen + times) <= last) {
-        int32_t best = 1 << 20, best_pen = 0, best_ink = 0;
+        int32_t best = 1 << 20, best_away = 0, best_pen = 0, best_ink = 0;
         char letter = 0;
         for (uint32_t code = f->first; code <= f->last; code++) {
             const scr_glyph_t *g = &f->glyphs[code - f->first];
             if (!g->w) continue;
             for (int32_t off = -times; off <= times; off++) {
-                int32_t left = (pen < 0 ? first : pen + g->left * times) + off, top = foot + g->up * times, away = 0, ink = 0;
-                for (int32_t y = 0; y < a->h && away < best; y++) for (int32_t x = left - 1; x <= left + g->w * times; x++) {
+                int32_t left = (pen < 0 ? first : pen + g->left * times) + off, top = foot + g->up * times, away = 0, ink = 0, hit = 0;
+                for (int32_t y = 0; y < a->h; y++) for (int32_t x = left - 1; x <= left + g->w * times; x++) {
                     int there = x >= 0 && x < a->w && a->ink[y][x], wanted = read_glyph(f, g, x - left, y - top, times);
                     away += there != wanted;
                     ink += wanted;
+                    hit += there && wanted;
                 }
-                if (away * 64 + (off < 0 ? -off : off) >= best * 64) continue;
-                best = away; best_pen = left - g->left * times + g->advance * times / 16; best_ink = ink; letter = (char)code;
+                int32_t score = (away * 3 - hit) * 64 + (off < 0 ? -off : off);
+                if (score >= best) continue;
+                best = score; best_away = away; best_pen = left - g->left * times + g->advance * times / 16; best_ink = ink; letter = (char)code;
             }
         }
-        if (pen >= 0 && best * 5 > best_ink * 2) {
+        if (pen >= 0 && best_away * 5 > best_ink * 2) {
             int32_t room = f->glyphs[0].advance * times / 16;
             if (f->first != 32 || ++empty > 2) return 1 << 20;
             said[many++] = ' ';
@@ -114,7 +116,7 @@ static int32_t read_line(const read_area_t *a, uint32_t style, int32_t foot, cha
         }
         if (!letter) return 1 << 20;
         said[many++] = letter;
-        unlike += best;
+        unlike += best_away;
         empty = 0;
         pen = best_pen;
     }

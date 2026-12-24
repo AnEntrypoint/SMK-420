@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "../sound/fast.h"
+#include "../sound/filter.h"
 #include "live.h"
 
 static unsigned long checks, bad;
