@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+import importlib.util, json, pathlib, sys
+
+here = pathlib.Path(__file__).resolve().parent
+sound = here.parents[1] / 'sound'
+TONE = ['sine', 'saw', 'pulse', 'duty', 'sub', 'noise', 'bite', 'open']
+WHOLE = {'width', 'mono', 'sync', 'restart', 'sub_down', 'wave', 'role'}
+PAIRS = {'mouth': ('mouth_low', 'mouth_high'), 'mouth_to': ('mouth_to_low', 'mouth_to_high')}
+KINDS = {'bass': 'SND_BASS', 'lead': 'SND_LEAD', 'stab': 'SND_STAB', 'pad': 'SND_PAD'}
+FAMILIES = ['PSY', 'PSYDUB', 'ROOTS', 'DEEP']
+SOUND_HOME, KIT_HOME = 4, 4
+
+
+def family(name):
+    path = here / 'families' / f'{name.lower()}.py'
+    if not path.exists():
+        return None
+    spec = importlib.util.spec_from_file_location(f'family_{name}', path)
+    module = importlib.util.module_from_spec(spec)
+    sys.dont_write_bytecode = True
+    spec.loader.exec_module(module)
+    return module
+
+
+def real(value):
+    text = f'{float(value):.6g}'
+    return (text if '.' in text or 'e' in text else text + '.0') + 'f'
+
+
+def fields(values):
+    said = []
+    for name, value in values.items():
+        if name == 'kind' or not value:
+            continue
+        said.append(f'.{name} = {int(value)}' if name in WHOLE else f'.{name} = {real(value)}')
+    return said
+
+
+def patch_of(kind, patch):
+    rest = {k: v for k, v in patch.items() if k not in TONE and k not in sum(PAIRS.values(), ())}
+    said = ['.tone = {' + ', '.join(real(patch.get(k, 0)) for k in TONE) + '}', f'.kind = {KINDS[kind]}'] + fields(rest)
+    for name, ends in PAIRS.items():
+        if any(patch.get(end) for end in ends):
+            said.append(f'.{name} = {{' + ', '.join(real(patch.get(end, 0)) for end in ends) + '}')
+    return '{' + ', '.join(said) + '}'
+
+
+def look_of(entry):
+    return '{' + ', '.join(str(round(entry['look'][k] * 255)) for k in ('bright', 'long', 'moving')) + '}'
+
+
+def short(name):
+    if len(name) > 12:
+        sys.exit(f'table: {name} has more than 12 letters')
+    return json.dumps(name)
+
+
+def rows(name, lines):
+    return f'#define {name}' + ''.join(f' \\\n    {line},' for line in lines) + '\n'
+
+
+def written():
+    listed = json.loads((here / 'list.json').read_text())
+    modules = {name: family(name) for name in FAMILIES}
+    sounds, kits = [], []
+    for entry in sorted((e for e in listed['sounds'] if e['state'] == 'passed'), key=lambda e: e['number']):
+        made = modules[entry['family']].SOUNDS[entry['name']]
+        if made['kind'] != entry['kind']:
+            sys.exit(f"table: {entry['name']} is a {made['kind']} in its family file and a {entry['kind']} in the list")
+        home = 1 + FAMILIES.index(entry['family']) * SOUND_HOME + entry['place_in_kind']
+        sounds.append(f"{{{short(entry['name'])}, {patch_of(made['kind'], made['patch'])}, {entry['number']}, {home}, {look_of(entry)}}}")
+    for entry in sorted((e for e in listed['kits'] if e['state'] == 'passed'), key=lambda e: e['number']):
+        made = modules[entry['family']].KITS[entry['name']]
+        drums = []
+        for drum, values in made['drums'].items():
+            about = entry['drums'][drum]
+            said = fields(values) + [f".stuff = SND_STUFF_{about['kind']}", f".lasts = {round(about['lasts'] * 255)}", f".name = {short(about['name'])}"]
+            drums.append(f'[SND_{drum}] = {{' + ', '.join(said) + '}')
+        if len(drums) != 12:
+            sys.exit(f"table: {entry['name']} has {len(drums)} drums")
+        kits.append({'name': short(entry['name']), 'number': str(entry['number']), 'home': str(1 + FAMILIES.index(entry['family']) * KIT_HOME + entry['place']), 'look': look_of(entry),
+                     'start': '{%d, %d}' % (made.get('rumble', 0), made.get('pump', 0)), 'echo': '{%d, %d, %d}' % tuple(made.get('echo', (0, 0, 0))), 'drums': '{' + ', '.join(drums) + '}'})
+    text = '/* SPDX-License-Identifier: GPL-3.0-only\n * Copyright (C) 2026 lanmower */\n#pragma once\n\n'
+    text += f'enum {{ SND_PASSED_KITS = {len(kits)} }};\n' + rows('SND_PASSED_SOUNDS', sounds)
+    for part in ('name', 'number', 'home', 'look', 'start', 'echo', 'drums'):
+        text += rows(f'SND_PASSED_KIT_{part.upper()}', [kit[part] for kit in kits])
+    return text, len(sounds), len(kits)
+
+
+text, sounds, kits = written()
+target = sound / 'passed.h'
+if '--check' in sys.argv:
+    if not target.exists() or target.read_text() != text:
+        sys.exit('table: passed.h is not what list.json and the family files say, run python3 instrument/listen/patch/table.py')
+else:
+    target.write_text(text)
+print(f'table: {sounds} sounds and {kits} kits have passed')

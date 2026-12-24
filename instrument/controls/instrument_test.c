@@ -1,4 +1,4 @@
-#include "../sound/rig.h"
+#include "test_homes.h"
 static uint16_t kit_echo[SND_KITS][3];
 #define KIT_ECHO kit_echo
 #include "lights.h"

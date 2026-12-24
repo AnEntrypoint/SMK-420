@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 lanmower */
+#include "test_homes.h"
 #include "instrument.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -722,7 +723,7 @@ static void hands_on_loops(void)
     for (uint32_t n = 0; n < 6; n++) { tap(BACK); wait(300); EXPECT("undo finds only loops with notes", loops_have_notes()); }
 }
 
-#define STORED_FORM 0xcc072b6eu
+#define STORED_FORM 0x58ab958au
 static void hands_while_it_comes(void)
 {
     enum { TURNED, PLAYED, BACK_KNOB, BACK_SEQ, MOMENT, STEP_BACK, ACTS };

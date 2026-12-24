@@ -1,3 +1,4 @@
+#include "test_homes.h"
 #include "instrument.h"
 #include <stdio.h>
 #include <stdlib.h>

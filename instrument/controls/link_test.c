@@ -1,3 +1,4 @@
+#include "test_homes.h"
 #include "lights.h"
 #include "../screen/player.h"
 #include "../screen/far.h"

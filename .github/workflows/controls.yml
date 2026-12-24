@@ -19,6 +19,7 @@ jobs:
           done
           exit ${failed:-0}
       - run: python3 instrument/controls/reach.py
+      - run: python3 instrument/listen/patch/table.py --check
       - run: python3 instrument/controls/writers.py
   breaks:
     runs-on: ubuntu-24.04

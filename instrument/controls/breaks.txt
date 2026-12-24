@@ -205,3 +205,6 @@ values.h|instrument_test.c|    if (rests) s->value[0][J_TIME] = |    if (0) s->v
 values.h|instrument_test.c|value == set_echo(s) ? KIT_ECHO|1 ? KIT_ECHO
 moves.h|moves_test.c|    if (own < OWN_START && RIG_OWN[own]) snd_rig_own(|    if (0) snd_rig_own(
 moves.h|moves_test.c|[OWN_DELAY] = SND_OWN_DELAY + 1|[OWN_DELAY] = SND_OWN_REVERB + 1
+values.h|homes_test.c|        if (at) return at->number;|        if (0) return at->number;
+values.h|homes_test.c|        if (kit < SND_KITS) return SND_KIT_NUMBER[kit];|        if (0) return SND_KIT_NUMBER[kit];
+instrument.h|homes_test.c|{ return KIT_AT(family, place); }|{ uint32_t kit = KIT_AT(family, place); return kit < SND_KITS ? kit : 0u; }

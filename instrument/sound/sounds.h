@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 lanmower */
 #pragma once
+#include "passed.h"
 #include "voice.h"
 
 #define SND_LOOKS 1
@@ -99,6 +100,7 @@ static const snd_sound_t SND_SOUND[] = {
      .cutoff = 66.0f, .resonance = 0.4f, .contour = 22.0f, .track = 0.3f, .attack = 0.9f, .decay = 4.0f, .sustain = 0.8f, .release = 4.0f,
      .open_attack = 1.2f, .open_decay = 5.0f, .open_sustain = 0.5f, .detune = 22.0f, .spread = 0.8f, .motion = 0.6f, .speed = 0.09f, .motion_open = 22.0f,
      .motion_duty = 1.0f, .motion_pitch = 0.12f, .ratio = 1.0f, .push = 0.8f, .level = 0.145f}, 24, 0, {0}},
+    SND_PASSED_SOUNDS
 };
 enum { SND_SOUNDS = sizeof SND_SOUND / sizeof *SND_SOUND };
 

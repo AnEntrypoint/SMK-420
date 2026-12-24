@@ -95,12 +95,26 @@ static int32_t sound_base(const snd_patch_t *p, uint32_t job)
     }
 }
 
+#ifndef SOUND_AT
+#define SOUND_AT snd_sound_at
+#define KIT_AT snd_kit_at
+#endif
 static uint32_t sound_first(uint32_t kind, uint32_t family)
 {
-    const snd_sound_t *at = snd_sound_at(kind, family, 0);
-    return (at ? at : snd_sound(kind, family))->number;
+    for (uint32_t n = 0; n < SND_FAMILIES * SND_FAMILY_PLACES; n++) {
+        const snd_sound_t *at = SOUND_AT(kind, (family + n / SND_FAMILY_PLACES) % SND_FAMILIES, n % SND_FAMILY_PLACES);
+        if (at) return at->number;
+    }
+    return snd_sound(kind, family)->number;
 }
-static uint32_t kit_first(uint32_t family) { uint32_t kit = snd_kit_at(family, 0); return SND_KIT_NUMBER[kit < SND_KITS ? kit : family % SND_KITS]; }
+static uint32_t kit_first(uint32_t family)
+{
+    for (uint32_t n = 0; n < SND_FAMILIES * SND_FAMILY_PLACES; n++) {
+        uint32_t kit = KIT_AT((family + n / SND_FAMILY_PLACES) % SND_FAMILIES, n % SND_FAMILY_PLACES);
+        if (kit < SND_KITS) return SND_KIT_NUMBER[kit];
+    }
+    return SND_KIT_NUMBER[family % SND_KITS];
+}
 static int sound_there(uint32_t kind, uint32_t number) { const snd_sound_t *at = snd_sound_numbered(number); return at && at->patch.kind == kind; }
 
 static const snd_sound_t *set_sound(const set_t *s, uint32_t sound)
@@ -114,7 +128,7 @@ static kit_start_t set_start(const set_t *s)
 {
     uint32_t kit = set_kit(s), home = SND_KIT_HOME[kit];
     kit_start_t start = home ? FAMILY_START[(home - 1u) / SND_FAMILY_PLACES % FAMILIES] : STYLE_START[kit % SND_STYLES];
-    if (home) { start.rumble = (int16_t)SND_KIT_START[kit][0]; start.duck = (int16_t)SND_KIT_START[kit][1]; }
+    if (home && (SND_KIT_START[kit][0] || SND_KIT_START[kit][1])) { start.rumble = (int16_t)SND_KIT_START[kit][0]; start.duck = (int16_t)SND_KIT_START[kit][1]; }
     return start;
 }
 #ifndef KIT_ECHO

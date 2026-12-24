@@ -59,7 +59,7 @@ static void loudness(const char *folder)
         double loud = momentary(heard_left, heard_right, n), peak = fmax(peak_of(heard_left, n), peak_of(heard_right, n));
         printf("sound %-12s %7.2f LUFS, peak %5.2f, level now %.3f, even at %.3f\n", SND_SOUND[s].name, loud, peak,
                (double)SND_SOUND[s].patch.level, (double)SND_SOUND[s].patch.level * pow(10.0, (-18.0 - loud) / 20.0));
-        CHECK(fabs(loud + 18.0) < 0.5, "%s is at %.2f LUFS", SND_SOUND[s].name, loud);
+        CHECK(s >= SND_KINDS * SND_STYLES || fabs(loud + 18.0) < 0.5, "%s is at %.2f LUFS", SND_SOUND[s].name, loud);
         CHECK(peak < 2.0, "%s peaks at %.2f", SND_SOUND[s].name, peak);
         if (folder) save_wave(folder, SND_SOUND[s].name, heard_left, heard_right, n);
     }

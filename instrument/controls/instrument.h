@@ -1163,16 +1163,8 @@ static void instrument_key(instrument_t *i, uint32_t key, uint32_t velocity)
 }
 
 enum { PATCHES_KITS = FAMILIES, PATCHES_MINE };
-static const snd_sound_t *patch_sound_at(uint32_t kind, uint32_t family, uint32_t place)
-{
-    uint32_t old = family * SND_FAMILY_PLACES + place;
-    return snd_sound_at(kind, 0, 0) ? snd_sound_at(kind, family, place) : old < SND_STYLES ? snd_sound(kind, old) : 0;
-}
-static uint32_t patch_kit_at(uint32_t family, uint32_t place)
-{
-    uint32_t old = family * SND_FAMILY_PLACES + place;
-    return snd_kit_at(0, 0) < SND_KITS ? snd_kit_at(family, place) : old < SND_STYLES ? old : (uint32_t)SND_KITS;
-}
+static const snd_sound_t *patch_sound_at(uint32_t kind, uint32_t family, uint32_t place) { return SOUND_AT(kind, family, place); }
+static uint32_t patch_kit_at(uint32_t family, uint32_t place) { return KIT_AT(family, place); }
 static uint32_t patch_mine(const instrument_t *i)
 {
     uint32_t mine = 0;
