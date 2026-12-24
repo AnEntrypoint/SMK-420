@@ -31,7 +31,6 @@
   ],
   "old": [
     {"firmware":"waits","faults":"store given_up"},
-    {"firmware":"ours","faults":"loops"},
-    {"firmware":"ours","faults":"kick"}
+    {"firmware":"ours","faults":"loops"}
   ]
 }

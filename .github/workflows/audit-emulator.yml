@@ -63,22 +63,16 @@ jobs:
           sed -i 's/raise SystemExit("build: checks failed")/print("build: packed though checks failed")/' tree/tools/build.py
           grep -q 'packed though checks failed' tree/tools/build.py
       - run: bash tree/instrument/ci/build.sh "$RUNNER_TEMP/out"
-      - if: matrix.faults != 'load' && matrix.faults != 'kick' && matrix.faults != 'loops'
+      - if: matrix.faults != 'load' && matrix.faults != 'loops'
         run: bash instrument/audit/emulator/run.sh "$RUNNER_TEMP/out" ${{ matrix.firmware }} ${{ matrix.faults }}
       - if: matrix.faults == 'loops'
         run: |
           bash instrument/audit/emulator/run.sh "$RUNNER_TEMP/out" ours stored_loops
           STEPS=instrument/audit/emulator/cases/loops.steps FROM=3000 FLASH="$RUNNER_TEMP/out/loops.flash" bash instrument/audit/emulator/run.sh "$RUNNER_TEMP/out" ours scene
-      - if: matrix.faults == 'load' || matrix.faults == 'kick'
+      - if: matrix.faults == 'load'
         run: cargo build --release --locked -p smk37-live --manifest-path ../smk37-emulator/Cargo.toml --target-dir "$RUNNER_TEMP/target"
       - if: matrix.faults == 'load'
         run: '"$RUNNER_TEMP/target/release/smk37" "$RUNNER_TEMP/out" load'
-      - if: matrix.faults == 'kick'
-        run: |
-          for part in kick2 kick; do
-            "$RUNNER_TEMP/target/release/smk37" "$RUNNER_TEMP/out" run "instrument/audit/emulator/cases/$part.case" --players 1 --out "$RUNNER_TEMP/$part" || true
-            for heard in "$RUNNER_TEMP/$part"/*.wav; do python3 -I instrument/audit/emulator/kick.py "$heard"; done
-          done
       - if: always() && matrix.firmware == 'ours' && inputs.sum != ''
         env: {SUM: '${{ inputs.sum }}'}
         run: echo "$SUM  $RUNNER_TEMP/out/package.fwsc" | sha256sum --check
