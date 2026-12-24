@@ -1,0 +1,45 @@
+fault	checks	file	old	new
+REVERB shows its value and does nothing	each-k1-bare-s	instrument/controls/values.h	{J_REVERB, SND_TRACK_REVERB},	
+DELAY shows its value and does nothing	each-k2-bare-s	instrument/controls/values.h	{J_DELAY, SND_TRACK_DELAY},	
+FILTER shows its value and does nothing	each-k4-bare-s	instrument/controls/values.h	{J_FILTER, SND_FILTER},	
+RESONANCE shows its value and does nothing	each-k5-bare-s	instrument/controls/values.h	{J_RESONANCE, SND_RESONANCE},	
+DRIVE shows its value and does nothing	each-k6-bare-s	instrument/controls/values.h	{J_DRIVE, SND_TRACK_DRIVE},	
+SHAPE shows its value and does nothing	each-k8-bare-s	instrument/controls/values.h	{J_SHAPE, SND_SHAPE},	
+LENGTH shows its value and does nothing	each-f4-bare-s	instrument/controls/values.h	{J_LENGTH, SND_LENGTH},	
+WIDTH shows its value and does nothing	each-k1-at-para-s-s	instrument/controls/values.h	{J_WIDTH, SND_WIDTH},	
+MOTION shows its value and does nothing	each-k2-at-para-s-s	instrument/controls/values.h	{J_MOTION, SND_MOTION},	
+ENVELOPE shows its value and does nothing	each-k4-at-para-s-s	instrument/controls/values.h	{J_ENVELOPE, SND_ENVELOPE},	
+BITE shows its value and does nothing	each-k5-at-para-s-s	instrument/controls/values.h	{J_BITE, SND_BITE},	
+SUB NOISE shows its value and does nothing	each-k6-at-para-s-s	instrument/controls/values.h	{J_SUB_NOISE, SND_SUB_NOISE},	
+INTERVAL shows its value and does nothing	each-k7-at-para-s-s	instrument/controls/values.h	{J_INTERVAL, SND_INTERVAL},	
+GLIDE shows its value and does nothing	each-k8-at-para-s-s	instrument/controls/values.h	{J_GLIDE, SND_GLIDE},	
+ATTACK shows its value and does nothing	each-f1-at-para-s	instrument/controls/values.h	{J_ATTACK, SND_ATTACK},	
+DECAY shows its value and does nothing	each-f2-at-para-s	instrument/controls/values.h	{J_DECAY, SND_DECAY},	
+SUSTAIN shows its value and does nothing	each-f3-at-para-s	instrument/controls/values.h	{J_SUSTAIN, SND_SUSTAIN},	
+RELEASE shows its value and does nothing	each-f4-at-para-s	instrument/controls/values.h	{J_RELEASE, SND_RELEASE},	
+PHASER shows its value and does nothing	each-k5-at-fx-s	instrument/controls/values.h	{J_PHASER, SND_TRACK_COLOUR},	
+CRUSH shows its value and does nothing	each-k6-at-fx-s-s	instrument/controls/values.h	{J_CRUSH, SND_TRACK_CRUSH},	
+TAIL shows its value and does nothing	each-k1-at-fx-s	instrument/controls/values.h	{J_TAIL, SND_SHARED_TAIL},	
+FEEDBACK shows its value and does nothing	each-k2-at-fx-s	instrument/controls/values.h	{J_FEEDBACK, SND_SHARED_FEEDBACK},	
+TONE shows its value and does nothing	each-k4-at-fx-s	instrument/controls/values.h	{J_TONE, SND_SHARED_TONE},	
+WARBLE shows its value and does nothing	each-k7-at-fx-s	instrument/controls/values.h	{J_WARBLE, SND_SHARED_WARBLE},	
+SPREAD shows its value and does nothing	each-k8-at-fx-s-s	instrument/controls/values.h	{J_SPREAD, SND_SHARED_SPREAD},	
+CLOUD shows its value and does nothing	each-k1-at-knob-bank-s	instrument/controls/values.h	{J_CLOUD, SND_SHARED_CLOUD},	
+SHIMMER shows its value and does nothing	each-k7-at-knob-bank-s	instrument/controls/values.h	{J_SHIMMER, SND_SHARED_SHIMMER},	
+NOISE shows its value and does nothing	each-k5-at-knob-bank-s	instrument/controls/values.h	{J_NOISE, SND_SHARED_NOISE},	
+ALL FILTER shows its value and does nothing	each-k4-at-knob-bank-s	instrument/controls/values.h	{J_ALL_FILTER, SND_SHARED_FILTER},	
+K1 of a drum shows its value and does nothing	each-k1-at-fader-bank-drum-key-s-s	instrument/controls/values.h	[K1] = SND_DRUM_REVERB	[K1] = SND_DRUM_CONTROLS
+K2 of a drum shows its value and does nothing	each-k2-at-fader-bank-drum-key-s-s	instrument/controls/values.h	[K2] = SND_DRUM_DELAY	[K2] = SND_DRUM_CONTROLS
+K4 of a drum shows its value and does nothing	each-k4-at-fader-bank-drum-key-s-s	instrument/controls/values.h	[K4] = SND_DRUM_COLOUR	[K4] = SND_DRUM_CONTROLS
+K5 of a drum shows its value and does nothing	each-k5-at-fader-bank-drum-key-s-s	instrument/controls/values.h	[K5] = SND_DRUM_RING	[K5] = SND_DRUM_CONTROLS
+K6 of a drum shows its value and does nothing	each-k6-at-fader-bank-drum-key-s-s	instrument/controls/values.h	[K6] = SND_DRUM_DRIVE	[K6] = SND_DRUM_CONTROLS
+K7 of a drum shows its value and does nothing	each-k7-at-fader-bank-drum-key-s-s	instrument/controls/values.h	[K7] = SND_DRUM_TUNE	[K7] = SND_DRUM_CONTROLS
+K8 of a drum shows its value and does nothing	each-k8-at-fader-bank-drum-key-s-s	instrument/controls/values.h	[K8] = SND_DRUM_SHAPE	[K8] = SND_DRUM_CONTROLS
+F3 of a drum shows its value and does nothing	each-f3-at-fader-bank-drum-key-s-s	instrument/controls/values.h	[F3] = SND_DRUM_LEVEL	[F3] = SND_DRUM_CONTROLS
+F4 of a drum shows its value and does nothing	each-f4-at-fader-bank-drum-key-s-s	instrument/controls/values.h	[F4] = SND_DRUM_DECAY	[F4] = SND_DRUM_CONTROLS
+REVERB and DELAY work on each other's place	each-k1-bare-s each-k2-bare-s	instrument/controls/values.h	{J_REVERB, SND_TRACK_REVERB}, {J_DELAY, SND_TRACK_DELAY}	{J_REVERB, SND_TRACK_DELAY}, {J_DELAY, SND_TRACK_REVERB}
+RESONANCE and DRIVE work on each other's place	each-k5-bare-s each-k6-bare-s	instrument/controls/values.h	{J_RESONANCE, SND_RESONANCE}, {J_DRIVE, SND_TRACK_DRIVE}	{J_RESONANCE, SND_TRACK_DRIVE}, {J_DRIVE, SND_RESONANCE}
+ENVELOPE and BITE work on each other's place	each-k4-at-para-s-s each-k5-at-para-s-s	instrument/controls/values.h	{J_ENVELOPE, SND_ENVELOPE}, {J_BITE, SND_BITE}	{J_ENVELOPE, SND_BITE}, {J_BITE, SND_ENVELOPE}
+ATTACK and DECAY work on each other's place	each-f1-at-para-s each-f2-at-para-s	instrument/controls/values.h	{J_ATTACK, SND_ATTACK}, {J_DECAY, SND_DECAY}	{J_ATTACK, SND_DECAY}, {J_DECAY, SND_ATTACK}
+SUSTAIN and RELEASE work on each other's place	each-f3-at-para-s each-f4-at-para-s	instrument/controls/values.h	{J_SUSTAIN, SND_SUSTAIN}, {J_RELEASE, SND_RELEASE}	{J_SUSTAIN, SND_RELEASE}, {J_RELEASE, SND_SUSTAIN}
+PHASER and CRUSH work on each other's place	each-k5-at-fx-s each-k6-at-fx-s-s	instrument/controls/values.h	{J_PHASER, SND_TRACK_COLOUR}, {J_CRUSH, SND_TRACK_CRUSH}	{J_PHASER, SND_TRACK_CRUSH}, {J_CRUSH, SND_TRACK_COLOUR}
