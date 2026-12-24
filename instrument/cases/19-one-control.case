@@ -170,6 +170,9 @@ down OCT+
 wait 1200
 up OCT+
 up OCT-
+wait 100
+turn K8 1 over 60
+wait 200
 tap OCT+
 wait 3000
 power off-on

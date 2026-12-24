@@ -1,0 +1,200 @@
+case a-hanging-note-is-let-go
+covers <@held-+-touch pedal
+in S K
+given beat
+repeat 3
+tap PATCH
+wait 40
+end
+wait 100
+tap PAD1
+wait 500
+pedal down
+tap U13 200
+wait 1500
+listen hanging 500
+hanging has key U13
+down UNDO
+wait 60
+tap PLAY
+wait 60
+up UNDO
+wait 3000
+listen after 500
+after quieter than hanging by 20
+light PLAY green
+pedal up
+
+case a-hanging-note-is-let-go-on-the-ko
+covers <@held-+-touch >@tap-/-hold
+in K
+tap OUT
+wait 100
+clear
+down L1
+wait 200
+jack plays 1 36
+down UNDO
+wait 60
+tap PLAY
+wait 60
+up UNDO
+wait 200
+jack ends 1 36
+up L1
+
+case the-picture-at-rest-without-a-loop
+covers patch@tap globe@tap
+in S K
+wait 1000
+screen has "120"
+screen noted over 2000 ms
+wait 2000
+screen as noted
+tap PATCH
+wait 1500
+screen changes
+
+case the-picture-at-rest-with-loops
+covers pad,-playing-/-muted pad,-recording
+in S K
+wait 1000
+screen noted over 2000 ms
+given beat
+wait 1500
+screen changes
+screen noted
+wait 700
+screen changes
+given bass
+wait 2500
+screen noted over 2000 ms
+wait 2000
+screen as noted
+tap PAD1
+wait 1000
+screen changes
+
+case the-picture-while-a-loop-records
+covers pad,-empty
+in S K
+wait 1000
+screen noted over 2000 ms
+tap PAD1
+wait 300
+tap L1
+wait 500
+screen changes
+light PAD1 red-blink
+screen noted
+wait 1500
+screen changes
+tap PAD1
+wait 100
+
+case where-the-keys-go-is-shown-for-a-moment
+covers >@tap-/-hold low-octave@globe
+in K
+wait 1500
+screen noted
+tap OUT
+wait 200
+screen changes
+screen has "KO"
+wait 3000
+tap OUT
+wait 4000
+screen as noted
+
+case where-the-keys-go-is-shown-on-the-mc-side
+covers bt@tap-/-hold
+in M
+wait 1500
+screen noted
+tap BT
+wait 200
+screen changes
+screen has "MC-420"
+
+case out-alone-is-silent-and-back
+covers >@tap-/-hold
+in S
+listen before 400
+during before tap L1
+before has drum L1
+wait 1000
+tap OUT
+wait 1000
+listen away 400
+during away tap L1
+away silent
+tap OUT
+wait 500
+listen back 400
+during back tap L1
+back same as before
+
+case empty-frees-a-place
+covers octave---and-+@held-1-s k8,-low-a@globe
+in S
+given beat
+tap PLAY
+wait 1000
+down OCT-
+down OCT+
+wait 1200
+up OCT+
+up OCT-
+wait 100
+tap OCT+
+wait 3000
+down OCT-
+down OCT+
+wait 1200
+up OCT+
+up OCT-
+wait 200
+dial K1 "EMPTY"
+turn K8 -40 over 800
+wait 200
+tap OCT+
+wait 3000
+screen has "EMPTIED"
+power off-on
+light PLAY dark
+wait 800
+down GLOBE
+given hold
+knob K8 shows "1 EMPTY"
+tap L10
+up GLOBE
+wait 1000
+light PAD1 red-faint
+
+case store-says-full-when-every-place-is-taken
+covers octave---and-+@held-1-s
+in S
+given beat
+tap PLAY
+wait 1000
+repeat 6
+down OCT-
+down OCT+
+wait 1200
+up OCT+
+up OCT-
+wait 100
+tap OCT+
+wait 3500
+end
+clear writes
+down OCT-
+down OCT+
+wait 1200
+up OCT+
+up OCT-
+wait 200
+screen has "FULL"
+tap OCT+
+wait 2000
+writes none
