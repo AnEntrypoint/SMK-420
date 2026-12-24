@@ -38,9 +38,6 @@ jobs:
           gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Wno-unused-function -fsanitize=address,undefined -fno-sanitize-recover=all -o "$RUNNER_TEMP/far_test" instrument/screen/far_test.c -lm
           mkdir -p "$RUNNER_TEMP/far"
           "$RUNNER_TEMP/far_test" instrument/screen/messages.txt "$RUNNER_TEMP/far" | tee -a "$RUNNER_TEMP/pictures/report.txt" || failed=1
-          gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Wno-unused-function -fsanitize=address,undefined -fno-sanitize-recover=all -o "$RUNNER_TEMP/signs_test" instrument/screen/signs_test.c
-          mkdir -p "$RUNNER_TEMP/signs"
-          "$RUNNER_TEMP/signs_test" "$RUNNER_TEMP/signs" | tee -a "$RUNNER_TEMP/pictures/report.txt" || failed=1
           exit $failed
       - if: always()
         run: |
@@ -50,48 +47,13 @@ jobs:
           mv "$RUNNER_TEMP/player/sheet.png" "$RUNNER_TEMP/pictures/player.png"
           "$RUNNER_TEMP/venv/bin/python" instrument/screen/sheet.py "$RUNNER_TEMP/far" 'assets/fonts/InterTight[wght].ttf'
           mv "$RUNNER_TEMP/far/sheet.png" "$RUNNER_TEMP/pictures/far.png"
-          rm -f "$RUNNER_TEMP"/pictures/*.ppm
+          "$RUNNER_TEMP/venv/bin/python" instrument/screen/user_sheet.py "$RUNNER_TEMP/pictures" "$RUNNER_TEMP/pictures/user-sheet.png"
+          mkdir -p "$RUNNER_TEMP/each"
+          mv "$RUNNER_TEMP"/pictures/*.ppm "$RUNNER_TEMP/each/"
+          mv "$RUNNER_TEMP/signs" "$RUNNER_TEMP/player" "$RUNNER_TEMP/far" "$RUNNER_TEMP/each/"
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with: {name: pictures, path: '${{ runner.temp }}/pictures', retention-days: 14}
-  target:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-        with: {sparse-checkout: "instrument/screen\ninstrument/controls\ninstrument/sound\nassets/fonts\ntools"}
-      - id: maker
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
-        with:
-          path: ~/.jieli
-          key: toolchain-${{ hashFiles('tools/get_toolchain.sh') }}
-      - if: steps.maker.outputs.cache-hit != 'true'
-        run: sh tools/get_toolchain.sh "$HOME/.jieli"
-      - run: |
-          tools=~/.jieli/toolchain
-          mkdir -p "$RUNNER_TEMP/headers"
-          printf '%s\n' '#pragma once' '#include <stddef.h>' 'void *memset(void *, int, size_t);' 'void *memcpy(void *, const void *, size_t);' 'void *memmove(void *, const void *, size_t);' > "$RUNNER_TEMP/headers/string.h"
-          for level in -Os -O2; do
-              "$tools/pi32v2/bin/clang" -target pi32v2 -mcpu=r3 -mfprev1 $level -ffunction-sections -fdata-sections -fno-builtin -Wall -Wno-unused-function -I"$RUNNER_TEMP/headers" -c instrument/screen/target.c -o "$RUNNER_TEMP/target.o"
-              "$tools/common/bin/objdump" -h "$RUNNER_TEMP/target.o" | awk -v level=$level '$2 ~ /^\.text/ {code += strtonum("0x" $3)} $2 ~ /^\.rodata/ {tables += strtonum("0x" $3)} $2 ~ /^\.(data|bss)/ {changing += strtonum("0x" $3)} END {print "size target " level ": " code " code, " tables " tables, " changing + 0 " changing bytes"}' | tee -a "$RUNNER_TEMP/target.txt"
-              "$tools/common/bin/objdump" -h "$RUNNER_TEMP/target.o" | awk '$2 ~ /^\.(text|rodata)/ {print "size " strtonum("0x" $3) " " $2}' | sort -k2 -rn | head -24 | tee -a "$RUNNER_TEMP/target.txt"
-          done
-          "$tools/common/bin/objdump" -t "$RUNNER_TEMP/target.o" | awk '/\*UND\*/ {print "size needs " $NF}' | tee -a "$RUNNER_TEMP/target.txt"
-      - uses: AnEntrypoint/smk37-emulator/tool@main
-      - run: |
-          set -o pipefail
-          tools=~/.jieli/toolchain
-          source=$PWD/instrument/screen/chip
-          for level in Os O2; do
-              mkdir -p "$RUNNER_TEMP/chip/$level"
-              "$tools/pi32v2/bin/clang" -target pi32v2 -mcpu=r3 -mfprev1 -$level -fno-builtin -Wall -Wno-unused-function -I"$RUNNER_TEMP/headers" -c "$source/bench.c" -o "$RUNNER_TEMP/bench.o"
-              "$tools/pi32v2/bin/ld" -T "$source/link.ld" "$RUNNER_TEMP/bench.o" -o "$RUNNER_TEMP/bench.elf"
-              "$tools/common/bin/objcopy" -O binary -j .text "$RUNNER_TEMP/bench.elf" "$RUNNER_TEMP/bench.bin"
-              "$tools/common/bin/objdump" -t "$RUNNER_TEMP/bench.elf" > "$RUNNER_TEMP/bench.sym"
-              smk37 time "$RUNNER_TEMP/bench.bin" "$RUNNER_TEMP/bench.sym" --script "$source/bench.script" --out "$RUNNER_TEMP/chip/$level" | sed "s/^/$level /" | tee -a "$RUNNER_TEMP/chip/chip.txt"
-          done
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with: {name: chip, retention-days: 14, path: "${{ runner.temp }}/chip"}
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with: {name: target, retention-days: 7, path: "${{ runner.temp }}/target.txt"}
+        with: {name: each-picture, path: '${{ runner.temp }}/each', retention-days: 7, compression-level: 9}

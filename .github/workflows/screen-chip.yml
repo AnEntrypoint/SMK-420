@@ -1,0 +1,50 @@
+name: screen-chip
+on:
+  push:
+    branches: [main]
+    paths: ['instrument/screen/*.h', 'instrument/screen/target.c', 'instrument/screen/chip/**', 'instrument/sound/curves.h', '.github/workflows/screen-chip.yml']
+  workflow_dispatch:
+concurrency: {group: 'screen-chip-${{ github.ref }}', cancel-in-progress: true}
+permissions: {contents: read}
+jobs:
+  target:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with: {sparse-checkout: "instrument/screen\ninstrument/controls\ninstrument/sound\nassets/fonts\ntools"}
+      - id: maker
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.jieli
+          key: toolchain-${{ hashFiles('tools/get_toolchain.sh') }}
+      - if: steps.maker.outputs.cache-hit != 'true'
+        run: sh tools/get_toolchain.sh "$HOME/.jieli"
+      - run: |
+          tools=~/.jieli/toolchain
+          mkdir -p "$RUNNER_TEMP/headers"
+          printf '%s\n' '#pragma once' '#include <stddef.h>' 'void *memset(void *, int, size_t);' 'void *memcpy(void *, const void *, size_t);' 'void *memmove(void *, const void *, size_t);' > "$RUNNER_TEMP/headers/string.h"
+          for level in -Os -O2; do
+              "$tools/pi32v2/bin/clang" -target pi32v2 -mcpu=r3 -mfprev1 $level -ffunction-sections -fdata-sections -fno-builtin -Wall -Wno-unused-function -I"$RUNNER_TEMP/headers" -c instrument/screen/target.c -o "$RUNNER_TEMP/target.o"
+              "$tools/common/bin/objdump" -h "$RUNNER_TEMP/target.o" | awk -v level=$level '$2 ~ /^\.text/ {code += strtonum("0x" $3)} $2 ~ /^\.rodata/ {tables += strtonum("0x" $3)} $2 ~ /^\.(data|bss)/ {changing += strtonum("0x" $3)} END {print "size target " level ": " code " code, " tables " tables, " changing + 0 " changing bytes"}' | tee -a "$RUNNER_TEMP/target.txt"
+              "$tools/common/bin/objdump" -h "$RUNNER_TEMP/target.o" | awk '$2 ~ /^\.(text|rodata)/ {print "size " strtonum("0x" $3) " " $2}' | sort -k2 -rn | head -24 | tee -a "$RUNNER_TEMP/target.txt"
+          done
+          "$tools/common/bin/objdump" -t "$RUNNER_TEMP/target.o" | awk '/\*UND\*/ {print "size needs " $NF}' | tee -a "$RUNNER_TEMP/target.txt"
+      - uses: AnEntrypoint/smk37-emulator/tool@main
+      - run: |
+          set -o pipefail
+          tools=~/.jieli/toolchain
+          source=$PWD/instrument/screen/chip
+          for level in Os O2; do
+              mkdir -p "$RUNNER_TEMP/chip/$level"
+              "$tools/pi32v2/bin/clang" -target pi32v2 -mcpu=r3 -mfprev1 -$level -fno-builtin -Wall -Wno-unused-function -I"$RUNNER_TEMP/headers" -c "$source/bench.c" -o "$RUNNER_TEMP/bench.o"
+              "$tools/pi32v2/bin/ld" -T "$source/link.ld" "$RUNNER_TEMP/bench.o" -o "$RUNNER_TEMP/bench.elf"
+              "$tools/common/bin/objcopy" -O binary -j .text "$RUNNER_TEMP/bench.elf" "$RUNNER_TEMP/bench.bin"
+              "$tools/common/bin/objdump" -t "$RUNNER_TEMP/bench.elf" > "$RUNNER_TEMP/bench.sym"
+              smk37 time "$RUNNER_TEMP/bench.bin" "$RUNNER_TEMP/bench.sym" --script "$source/bench.script" --out "$RUNNER_TEMP/chip/$level" | sed "s/^/$level /" | tee -a "$RUNNER_TEMP/chip/chip.txt"
+          done
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: {name: chip, retention-days: 14, path: "${{ runner.temp }}/chip"}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: {name: target, retention-days: 7, path: "${{ runner.temp }}/target.txt"}
