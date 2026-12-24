@@ -591,7 +591,7 @@ static void styles_pump(void)
     turn_knob(RUMBLE_KNOB, -16383, 200);
     let(FADER_BANK);
     EXPECT("the kick's own knob takes the rumble away", rig.drums.rumble.amount == 0.0f);
-    press(FADER_BANK); wait(400); key(SND_CLAP, 60);
+    press(FADER_BANK); wait(400); key(SND_SECOND, 60);
     int32_t time = in.now.value[0][J_TIME];
     turn_knob(RUMBLE_KNOB, 16383, 200);
     let(FADER_BANK);

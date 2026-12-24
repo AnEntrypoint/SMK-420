@@ -202,7 +202,7 @@ static void kits(void)
     set_drums(&s);
     for (uint32_t d = 0; d < KIT_DRUMS; d++) {
         int kick = d == SND_KICK || d == SND_KICK_SHORT;
-        int32_t send = d == SND_CLAP ? 6345 : d == SND_LOW_PERC || d == SND_HIGH_PERC ? 7327 : 0;
+        int32_t send = d == SND_SECOND ? 6345 : d == SND_LOW_PERC || d == SND_HIGH_PERC ? 7327 : 0;
         const int32_t want[CONTROL_COUNT] = {send, SND_KIT[0][d].delay, kick ? 8500 : VALUE_MIDDLE, VALUE_MIDDLE, 0, d == SND_KICK ? 2458 : 0, VALUE_MIDDLE, VALUE_MIDDLE, VALUE_MIDDLE, VALUE_MIDDLE, 12288, VALUE_MIDDLE};
         for (uint32_t control = 0; control < CONTROL_COUNT; control++) {
             EXPECT("a drum of a built-in kit starts as the sound engine does", s.drum[d][control] == want[control]);

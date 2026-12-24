@@ -24,7 +24,7 @@ int main(void)
     wait(3000);
     for (uint32_t place = 0; place < 4u; place++) {
         for (uint32_t s = 0; s < SOUND_DRUMS; s++) EXPECT("A1 to A4 hold no old sound", !old_sound((uint32_t)in.moment[place].value[s][J_SOUND]) && sound_there(s, (uint32_t)in.moment[place].value[s][J_SOUND]));
-        EXPECT("and no old kit", !old_kit((uint32_t)in.moment[place].value[0][J_KIT]));
+        EXPECT("and a real kit", SND_KIT_NUMBER[set_kit(&in.moment[place])] != 0);
         for (uint32_t s = 0; s < SOUND_DRUMS; s++) { const snd_sound_t *own = snd_sound_at(s, place, 0); EXPECT("the family's own first when it is there", !own || own->number == in.moment[place].value[s][J_SOUND]); }
     }
     in.now.value[0][J_FAMILY] = 0;
@@ -49,8 +49,8 @@ int main(void)
         else EXPECT("an empty place does nothing", !memcmp(&was, &in.now, sizeof was) && in.loops.take == NO_PAD);
     }
     in.now.value[0][J_KIT] = 9999;
-    EXPECT("a kit that is gone is a passed one", !old_kit(SND_KIT_NUMBER[set_kit(&in.now)]));
-    for (uint32_t s = 0; s < SOUND_DRUMS; s++) { in.now.value[s][J_SOUND] = 9999; EXPECT("a sound that is gone is a passed one", !old_sound(set_sound(&in.now, s)->number)); }
+    EXPECT("a kit that is gone is a real one", set_kit(&in.now) < SND_KITS && SND_KIT_NUMBER[set_kit(&in.now)] != 0);
+    for (uint32_t s = 0; s < SOUND_DRUMS; s++) { in.now.value[s][J_SOUND] = 9999; EXPECT("a sound that is gone is a real one", sound_there(s, set_sound(&in.now, s)->number)); }
     EXPECT("all that passed can be reached", sounds == SND_SOUNDS - SND_KINDS * SND_STYLES && kits == SND_PASSED_KITS);
     printf("homes: %u sounds, %u kits, %u of %u checks failed\n", sounds, kits, bad, checks);
     return bad != 0;

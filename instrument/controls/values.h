@@ -163,7 +163,7 @@ static int32_t drum_base(const set_t *s, uint32_t drum, uint32_t control)
     uint32_t kit = set_kit(s);
     const snd_drum_t *own = &SND_KIT[kit][drum];
     if (control == RUMBLE_KNOB && is_kick(s, drum)) return set_start(s).rumble;
-    if (control == K1) return SND_KIT_HOME[kit] ? own->reverb : drum == SND_CLAP ? 6345 : drum == SND_LOW_PERC || drum == SND_HIGH_PERC ? 7327 : 0;
+    if (control == K1) return SND_KIT_HOME[kit] ? own->reverb : drum == SND_SECOND ? 6345 : drum == SND_LOW_PERC || drum == SND_HIGH_PERC ? 7327 : 0;
     if (control == K2) return own->delay;
     if (control == K6) return drum == SND_KICK ? 2458 : 0;
     if (control == K5) return 0;
