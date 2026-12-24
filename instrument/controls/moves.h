@@ -380,6 +380,7 @@ static void moves_resume(instrument_t *i)
         line_t *e = &i->lines.line[n];
         if (e->state != LINE_ON) continue;
         e->passed = e->seen = e->slide = e->rests = e->read_at = 0;
+        e->due = (uint16_t)i->moves_turn;
         e->reads = e->base = NO_NODE;
         e->out = e->live;
     }
