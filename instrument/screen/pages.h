@@ -10,7 +10,7 @@ enum {
 };
 enum { SCR_CUTOFF = J_COUNT, SCR_FILTER_TYPE, SCR_RUMBLE, SCR_TUNE, SCR_JOBS };
 
-typedef struct { char brief[8]; uint8_t shows; } scr_job_t;
+typedef struct { char brief[9]; uint8_t shows; } scr_job_t;
 
 static const scr_job_t SCR_JOB[SCR_JOBS] = {
     [J_REVERB] = {"VERB", SCR_PERCENT}, [J_DELAY] = {"DELAY", SCR_PERCENT}, [J_TIME] = {"TIME", SCR_GIVEN}, [J_FILTER] = {"FILTER", SCR_FILTER},

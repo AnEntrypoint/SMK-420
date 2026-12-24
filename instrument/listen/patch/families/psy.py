@@ -176,7 +176,7 @@ KITS = {
     'LONG KICK': {
         'bpm': 138,
         'job': 'long tuned kick that stops at once, soft hat between the beats, a dry click whose accent moves sideways',
-        'names': {'KICK': 'Long kick', 'KICK_SHORT': 'No low end', 'LOW_PERC': 'Under knock', 'RIM': 'Dry click', 'HIGH_PERC': 'Side click', 'SNARE': 'Short dust', 'CLOSED_HAT': 'Soft hat', 'OPEN_HAT': 'Longer hat', 'TOM': 'Odd beep', 'CLAP': 'Lone ping', 'RIDE': 'Zip', 'SHAKER': 'Small sand'},
+        'names': {'KICK': 'Long kick', 'KICK_SHORT': 'No low end', 'LOW_PERC': 'Under knock', 'RIM': 'Dry click', 'HIGH_PERC': 'Side click', 'SNARE': 'Short dust', 'CLOSED_HAT': 'Soft hat', 'OPEN_HAT': 'Longer hat', 'TOM': 'Odd beep', 'CLAP': 'Empty', 'RIDE': 'Zip', 'SHAKER': 'Small sand'},
         'stuff': {'KICK': 'LOW', 'KICK_SHORT': 'WOOD', 'LOW_PERC': 'SKIN', 'RIM': 'WOOD', 'HIGH_PERC': 'WOOD', 'SNARE': 'NOISE', 'CLOSED_HAT': 'NOISE', 'OPEN_HAT': 'NOISE', 'TOM': 'METAL', 'CLAP': 'METAL', 'RIDE': 'SKIN', 'SHAKER': 'NOISE'},
         'drums': {
             'KICK': HUSH | dict(follow=0.25, note=32.81, drop=7.12, drop_time=0.116, snap=3.0, hold=6600000000.0, decay=0.055, push=1.25, click=0.3, level=0.45),
@@ -188,7 +188,7 @@ KITS = {
             'CLOSED_HAT': HUSH | dict(vary=0.35, note=68, tone=0, metal=0.25, noise=1, air=117, air_width=0.9, air_high=0.7, air_decay=0.105, side=0.1, level=0.5),
             'OPEN_HAT': HUSH | dict(vary=0.35, note=61, tone=0, metal=0.3, noise=1, air=114, air_width=0.8, air_high=0.6, air_decay=0.23, side=-0.16, level=0.42),
             'TOM': HUSH | dict(follow=1, vary=0.35, note=83.2, hold=3000000.0, decay=0.04, tone=0.6, push=1.3, ring=1.1, ratio=2, noise=0.02, air=104, air_decay=0.03, side=-0.2, level=0.22),
-            'CLAP': HUSH | dict(vary=0.35, note=86, drop=0.02, decay=0.45, ring=0.9, ratio=1.41, noise=0.05, air=110, air_width=0.3, air_decay=0.03, side=0.3, level=0.22),
+            'CLAP': HUSH | dict(level=0),
             'RIDE': HUSH | dict(vary=0.35, note=71, drop=-0.7, ring=0.9, ratio=1.5, side=0.3, level=0.3, other_decay=1.8, other_note=5),
             'SHAKER': HUSH | dict(vary=0.35, tone=0, noise=1, air=103, air_width=0.4, air_decay=0.12, side=-0.3, level=1.15, air_attack=0.028),
         }},
@@ -196,7 +196,7 @@ KITS = {
         'bpm': 129,
         'echo': (10, 0, 12680),
         'job': 'kick that blooms after its click, one soft breath on two and four, small ticks late',
-        'names': {'KICK': 'Bloom kick', 'KICK_SHORT': 'No floor', 'TOM': 'Tuned low', 'RIDE': 'Leaning drum', 'HIGH_PERC': 'Pin', 'RIM': 'Tick', 'SNARE': 'Breath out', 'CLAP': 'Breath in', 'CLOSED_HAT': 'Late hat', 'OPEN_HAT': 'Hat in turn', 'SHAKER': 'Late tick', 'LOW_PERC': 'Far bowl'},
+        'names': {'KICK': 'Bloom kick', 'KICK_SHORT': 'No floor', 'TOM': 'Tuned low', 'RIDE': 'Leaning drum', 'HIGH_PERC': 'Pin', 'RIM': 'Tick', 'SNARE': 'Breath out', 'CLAP': 'Empty', 'CLOSED_HAT': 'Late hat', 'OPEN_HAT': 'Hat in turn', 'SHAKER': 'Late tick', 'LOW_PERC': 'Far bowl'},
         'stuff': {'KICK': 'LOW', 'KICK_SHORT': 'LOW', 'TOM': 'SKIN', 'RIDE': 'SKIN', 'HIGH_PERC': 'METAL', 'RIM': 'WOOD', 'SNARE': 'NOISE', 'CLAP': 'NOISE', 'CLOSED_HAT': 'NOISE', 'OPEN_HAT': 'METAL', 'SHAKER': 'NOISE', 'LOW_PERC': 'METAL'},
         'drums': {
             'KICK': HUSH | dict(follow=0.25, note=29.35, drop=4.1, drop_time=0.138, snap=1, hold=5.7, decay=0.35, push=1.35, click=0.16, level=0.45),
@@ -206,7 +206,7 @@ KITS = {
             'HIGH_PERC': HUSH | dict(vary=0.35, note=78, drop=0.3, drop_time=0.03, decay=0.06, click=0.2, ring=0.8, ratio=2.3, side=-0.35, level=0.28),
             'RIM': HUSH | dict(vary=0.35, note=88, drop=0.12, drop_time=0.015, decay=0.035, ring=0.3, ratio=1.5, noise=0.2, air=106, air_width=0.5, air_decay=0.012, side=0.18, level=0.36),
             'SNARE': HUSH | dict(vary=0.35, tone=0, click=0.16, noise=1, air=89.5, air_width=0.6, air_decay=0.17, side=0.35, level=0.62, air_attack=0.002),
-            'CLAP': HUSH | dict(vary=0.35, tone=0, noise=1, air=101, air_width=0.6, air_high=0.1, air_decay=0.32, side=-0.4, level=1.6, air_attack=0.16),
+            'CLAP': HUSH | dict(level=0),
             'CLOSED_HAT': HUSH | dict(vary=0.35, note=67, tone=0, metal=0.3, noise=1, air=119, air_width=0.8, air_high=0.7, air_decay=0.2, side=0.08, level=0.48),
             'OPEN_HAT': HUSH | dict(vary=0.35, note=62, tone=0, metal=0.45, noise=1, air=114, air_width=0.7, air_high=0.45, air_decay=0.5, side=-0.14, other_decay=0.35, other_note=2),
             'SHAKER': HUSH | dict(vary=0.35, tone=0, noise=1, air=110, air_width=0.4, air_high=0.05, air_decay=0.045, side=0.28, level=0.95, air_attack=0.004),
