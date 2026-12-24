@@ -77,7 +77,7 @@ knob K4 named TYPE
 turn K4 1 over 60
 radio turns 15 34
 tap PAD6
-radio plays 15 any
+radio turns 15 115
 up PATCH
 clear
 down UNDO
@@ -163,3 +163,36 @@ clear
 turn K4 3 over 450
 radio turns 16 23
 radio silent on 15
+
+case automation-on-an-mc-loop
+covers k1-k8@fader-bank-+-pad-held k4-k8,-f4@knob-bank-+-fader-bank:s
+in M A
+mc loop 1 plays
+wait 2500
+clear
+down FB
+wait 100
+down PAD1
+wait 100
+radio plays 16 48
+radio plays 10 64
+turn K2 20 over 200
+radio turns 16 21
+down KB
+wait 100
+radio plays 16 49
+up KB
+up PAD1
+up FB
+wait 100
+radio releases 10 64
+radio releases 16 48 49
+
+case automation-tapped-on-the-mc-side
+covers k1-k8@after-a-fader-bank-tap fader-bank@tap
+in M A
+wait 1000
+clear
+tap FB
+wait 100
+radio plays 16 124

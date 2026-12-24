@@ -299,3 +299,108 @@ up U8
 up U13
 up U20
 up U25
+
+case a-quick-choice-is-taken
+covers low-octave@globe globe@tap
+in S K
+given beat
+wait 2500
+light PAD1 green
+down GLOBE
+wait 40
+tap L12
+wait 40
+up GLOBE
+wait 300
+light PAD1 dark
+tap UNDO
+wait 2500
+light PAD1 green
+
+case drumming-through-a-tap-chooses-nothing
+covers low-octave@globe low-c..a@patch low-octave@para globe@tap
+in S
+given beat
+wait 1000
+each GLOBE PATCH PARA SCALE CHORD
+tap L12
+wait 200
+tap L12
+wait 200
+down EACH
+wait 30
+tap L12
+up EACH
+wait 600
+end
+light PAD1 green
+listen loop 2000
+loop has drum L1
+
+case tapping-the-tempo-along-with-the-kick
+covers globe@tap
+in S
+wait 1000
+tap L1
+wait 330
+repeat 4
+down GLOBE
+wait 10
+tap L1 50
+up GLOBE
+wait 330
+end
+wait 300
+screen has "150"
+
+case a-quick-pad-under-seq-is-the-own-loop
+covers pad@seq seq@tap
+in S
+given beat
+down SEQ
+wait 40
+tap PAD1
+wait 40
+up SEQ
+wait 2500
+light PAD1 yellow
+light SEQ off
+
+case a-sweep-goes-on-over-a-mute
+covers k4:s pad k1-k8@pad-held,-or-touched-under-fader-bank:s
+in S K
+given pad-loop
+turn K4 -20 over 300
+down PAD1
+turn K4 -20 over 300
+up PAD1
+wait 400
+light PAD1 yellow
+knob K2 is 0
+knob K4 named FILTER
+tap PAD1
+wait 2500
+light PAD1 green
+listen on 1000
+on sound
+
+case a-moment-comes-at-the-press
+covers low-c..a@patch
+in S
+given beat
+down PATCH
+given hold
+tap L7
+up PATCH
+wait 200
+dial K4 -80
+down PATCH
+given hold
+down L7
+wait 700
+knob K4 is 0
+up L7
+up PATCH
+wait 300
+knob K4 is 0
+light PAD1 green

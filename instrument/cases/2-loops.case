@@ -296,14 +296,15 @@ listen was 500
 during was tap L1
 down FB
 given hold
+screen noted
 tap L1
-screen has "KICK"
+screen changes
 dial K7 -12
 up FB
 wait 300
 listen low 500
 during low tap L1
 low differs from was
-listen snare 500
-during snare tap L3
-snare sound
+listen accent 500
+during accent tap L3
+accent sound

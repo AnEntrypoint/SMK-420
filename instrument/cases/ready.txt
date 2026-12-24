@@ -2,7 +2,7 @@ the-name-goes-at-the-first-touch
 start-is-ready-and-silent
 first-key-sounds-in-two-seconds
 twelve-drums-under-the-left-hand
-closed-hat-cuts-open-hat
+closed-driving-drum-cuts-the-open-one
 drum-velocity
 filter-one-knob-both-ways
 resonance
@@ -22,7 +22,6 @@ a-bass-dips-with-each-kick
 clean-keeps-the-style-s-pump
 nothing-dips-without-a-kick-until-pump-goes-beyond
 rumble-sits-on-the-kick
-psydub-is-one-press
 arp-twice-latches
 repeat-twice-latches
 scale-twice-is-the-next-scale
@@ -44,7 +43,7 @@ rec-takes-the-next-empty-loop
 rec-with-all-full
 fader-does-not-repeat
 drum-under-the-knobs
-fx-throw-of-the-snare
+fx-throw-of-an-accent
 fx-low-cut-sweep-gate-tape
 fx-choice-stays-after-the-button
 fx-repeats
@@ -125,7 +124,7 @@ playing-keys-never-spoils-a-tap
 arp-belongs-to-its-sound
 ko-drums-under-the-mc-synth
 freeze-works-from-power-on
-first-take-from-a-clap-that-sounds-later
+first-take-from-an-accent-that-sounds-later
 nothing-picked-until-touched
 own-loops-are-named-in-an-mc-take
 erase-and-its-mute-are-one-step

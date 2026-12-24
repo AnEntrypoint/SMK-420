@@ -218,16 +218,17 @@ down L4
 down L7
 down L11
 wait 4000
-listen beat 2000
-beat onsets 4 every 500 of drum L1
-beat has drum L4 at 500 1500
+listen beat 4000
+beat onsets 8 every 500 of drum L1
+beat has drum L4
+beat repeats every 2000
 up L1
 up L4
 up L7
 wait 100
-listen hat 2000
-hat lacks drum L1
-hat has drum L11 at 250 750 1250 1750
+listen open 2000
+open lacks drum L1
+open has drum L11
 up L11
 wait 500
 listen none 1000

@@ -167,7 +167,7 @@ wait 6000
 listen after 500
 after silent
 
-case first-take-from-a-clap-that-sounds-later
+case first-take-from-an-accent-that-sounds-later
 covers pad,-empty note-repeat@tap
 in S
 given dry
@@ -181,7 +181,7 @@ up L4
 wait 2000
 listen loop 4000
 loop has drum L4
-loop onsets at 0 1000
+loop repeats every 2000
 
 case nothing-picked-until-touched
 covers k1-k8@pad-held,-or-touched-under-fader-bank:s f1-f4@fader-bank

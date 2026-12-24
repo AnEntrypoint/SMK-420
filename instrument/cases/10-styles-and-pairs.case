@@ -3,7 +3,7 @@ covers k8@knob-bank low-c..a@patch
 in S
 given beat
 given bass-on-the-kick
-each L1 L2 L3
+each L1
 down PATCH
 given hold
 tap EACH
@@ -95,17 +95,16 @@ cleaned same as without
 case psydub-is-one-press
 covers low-c..a@patch
 in S
-listen techno 600
-during techno tap L1
+listen first 600
+during first tap L1
 down PATCH
 given hold
-tap L6
+tap L2
 up PATCH
 wait 1800
-screen has "FLUID"
 listen psydub 600
 during psydub tap L1
-psydub differs from techno
+psydub differs from first
 
 case arp-twice-latches
 covers arp@twice

@@ -195,17 +195,28 @@ light PAD3 dark
 listen after 2000
 after same as before
 
-case a-pad-in-a-quick-tap-is-a-loop
-covers pad@patch patch@tap pad,-empty
-in S
+case a-quick-hand-gets-the-sound-not-the-loop
+covers pad@patch patch@tap pad
+in S K
+given beat
 down PATCH
-wait 60
+wait 40
 tap PAD1
-wait 60
+wait 40
 up PATCH
 wait 300
-light PAD1 red
-screen has "LEAD"
+light PAD1 green
+down PATCH
+wait 40
+tap PAD6
+wait 40
+up PATCH
+wait 300
+light PAD6 dark
+tap PATCH
+wait 300
+screen has "STAB"
+light PAD1 green
 
 case rec-works-while-choosing
 covers pad@patch rec@tap
@@ -292,7 +303,7 @@ wait 200
 light PAD1 white
 light PAD5 white
 light PAD9 white
-light PAD16 dark
+light PAD16 white
 up PATCH
 wait 300
 light PAD5 dark
@@ -311,3 +322,37 @@ tap PAD6
 screen changes
 up PATCH
 wait 1500
+
+case no-clap-in-any-kit
+covers pad@patch lowest-12-keys:s
+in S
+down PATCH
+given hold
+turn K1 300 over 1500
+up PATCH
+wait 1000
+each PAD1 PAD2 PAD3 PAD4 PAD5 PAD6 PAD7 PAD8 PAD9 PAD10 PAD11 PAD12 PAD13 PAD14 PAD15 PAD16
+down PATCH
+given hold
+tap EACH
+up PATCH
+wait 400
+listen accent 500
+during accent tap L4
+accent sound
+down FB
+given hold
+tap L2
+screen lacks "CLAP"
+screen lacks "SNAP"
+wait 100
+tap L3
+screen lacks "CLAP"
+screen lacks "SNAP"
+wait 100
+tap L4
+screen lacks "CLAP"
+screen lacks "SNAP"
+up FB
+wait 300
+end
