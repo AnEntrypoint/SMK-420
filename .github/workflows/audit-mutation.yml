@@ -6,12 +6,13 @@ on:
     inputs:
       files: {description: 'only these headers, with commas, all their changes', default: ''}
       faulty: {description: '1: only the firmware with planted faults is built and played', default: ''}
+      night: {description: '1: the same as the run of the night, on up to eight machines', default: ''}
       blind: {description: '1: the checks are not run, so every change must survive and the job must go red', default: ''}
       margin: {description: 'commit of the emulator whose judging of strikes is measured; then only this is done', default: ''}
       mute: {description: 'commit of the firmware whose kick, then whose bass, is mute in every case that counts strikes', default: ''}
       breaks: {description: 'commit whose list of breaks is run beside it', default: ''}
       package: {description: 'firmware run whose package the dead keyboards use', default: ''}
-concurrency: {group: 'audit-mutation-${{ github.event_name }}-${{ github.ref }}-${{ inputs.files }}-${{ inputs.faulty }}-${{ inputs.blind }}-${{ inputs.package }}-${{ inputs.margin }}-${{ inputs.mute }}', cancel-in-progress: false}
+concurrency: {group: 'audit-mutation-${{ github.event_name }}-${{ github.ref }}-${{ inputs.files }}-${{ inputs.faulty }}-${{ inputs.night }}-${{ inputs.blind }}-${{ inputs.package }}-${{ inputs.margin }}-${{ inputs.mute }}', cancel-in-progress: false}
 permissions: {contents: read, actions: read}
 jobs:
   change:
@@ -20,12 +21,12 @@ jobs:
     timeout-minutes: 340
     strategy:
       fail-fast: false
-      max-parallel: ${{ github.event_name == 'schedule' && 8 || 2 }}
+      max-parallel: ${{ (github.event_name == 'schedule' || inputs.night) && 8 || 2 }}
       matrix:
         share: ${{ fromJSON(inputs.blind && '[0]' || '[0,1,2,3,4,5,6,7]') }}
     env:
       EMULATOR: ${{ github.workspace }}/emulator
-      NIGHT: ${{ github.event_name == 'schedule' }}
+      NIGHT: ${{ github.event_name == 'schedule' || inputs.night == '1' }}
       BLIND: ${{ inputs.blind }}
       FILES: ${{ inputs.files }}
       SHARE: ${{ matrix.share }}
@@ -55,12 +56,12 @@ jobs:
         with: {name: 'changes-${{ matrix.share }}', path: '${{ runner.temp }}/out', retention-days: 14}
   faulty:
     needs: change
-    if: ${{ !cancelled() && (inputs.faulty || github.event_name == 'schedule') }}
+    if: ${{ !cancelled() && (inputs.faulty || inputs.night || github.event_name == 'schedule') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 110
     strategy:
       fail-fast: false
-      max-parallel: ${{ github.event_name == 'schedule' && 8 || 2 }}
+      max-parallel: ${{ (github.event_name == 'schedule' || inputs.night) && 8 || 2 }}
       matrix: {share: [0, 1, 2, 3, 4, 5, 6, 7]}
     env: {JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain, AC79_SDK: /home/runner/ac79-sdk}
     steps:
@@ -111,7 +112,7 @@ jobs:
       - run: pip install -q --break-system-packages numpy && python3 instrument/audit/mutation/gates.py
   dead:
     needs: [tell, gates, mute]
-    if: ${{ !cancelled() && !inputs.blind && !inputs.margin && !inputs.faulty && !inputs.files && github.event_name != 'schedule' }}
+    if: ${{ !cancelled() && !inputs.blind && !inputs.margin && !inputs.faulty && !inputs.files && !inputs.night && github.event_name != 'schedule' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 170
     strategy:
