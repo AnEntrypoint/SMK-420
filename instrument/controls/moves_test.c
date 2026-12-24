@@ -139,6 +139,21 @@ static void only_its_own_dial(void)
     EXPECT("sends, levels, effects and big moves never repeat", lines_on() == 2);
 }
 
+static void a_moved_speed_holds_all_along(void)
+{
+    fresh();
+    loop_of(0, 0, 4);
+    in.picked = 0;
+    goes_to(0, 0);
+    press(SEQ);
+    draw(K3, SEQ);
+    let(SEQ);
+    wait(700);
+    uint32_t left = 0;
+    for (uint32_t n = 0; n < 8000u; n++) { turn(); left += !(in.loops.paced & 1u); }
+    EXPECT("a loop whose speed moves is read by its pace in every block", !left);
+}
+
 static void whole_loop_flat(void)
 {
     fresh();
@@ -619,6 +634,7 @@ int main(void)
     a_jump_stays_a_jump();
     the_seam_has_no_step();
     only_its_own_dial();
+    a_moved_speed_holds_all_along();
     whole_loop_flat();
     automation();
     clear_is_one_press();

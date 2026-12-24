@@ -206,13 +206,14 @@ static int32_t scr_wide_of(uint32_t style, const char *text)
     return (wide * SCR_STYLE[style].times + 8) >> 4;
 }
 
-static int scr_strip(const screen_view_t *v) { return v->extra && v->extra->pad_held && v->extra->loop < 16u && v->extra->automation != AUTOMATION_HELD && !v->held; }
+static int scr_strip(const screen_view_t *v) { return v->extra && v->extra->pad_held && v->extra->loop < 16u && v->extra->automation != AUTOMATION_HELD && (!v->held || v->page == PAGE_LOOPS); }
 static uint32_t scr_job(const screen_view_t *v, uint32_t control)
 {
     static const uint8_t OF_DRUM[CONTROL_COUNT] = {J_REVERB, J_DELAY, J_TIME, J_TONE, J_RESONANCE, J_DRIVE, J_PITCH, J_SHAPE, J_KEYS, J_LOOPS, J_DRUMS, J_LENGTH};
     if (v->inputs && v->held && v->page == PAGE_GLOBE && control == K1) return J_FAR_INPUT;
     if (v->station && !v->held && control < CONTROL_KNOBS) return v->side ? SCR_STATION[control] : job_at(PAGE_PARA, SIDE_SMK, control);
     if (v->extra && control < CONTROL_KNOBS && ((v->extra->automation == AUTOMATION_HELD && v->extra->loop < 16u) || (v->extra->automation == AUTOMATION_LIVE && !v->held && !v->extra->drum_held))) return J_PUMP + control;
+    if (scr_strip(v) && control < CONTROL_KNOBS) return job_at(PAGE_STRIP, SIDE_SMK, control);
     if (((v->held && v->page == PAGE_LOOPS) || (v->extra && v->extra->drum_held && !v->held)) && v->picks) return v->picks == SCR_PICKS_KICK && control == K3 ? SCR_RUMBLE : v->picks >= SCR_PICKS_DRUM ? OF_DRUM[control] : MAP[PAGE_FIXED][v->side][control];
     if (v->held && v->page == PAGE_PATCH && v->side && control == K4) return SCR_FILTER_TYPE;
     if (scr_strip(v)) return job_at(PAGE_STRIP, SIDE_SMK, control);

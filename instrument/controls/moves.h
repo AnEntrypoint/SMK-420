@@ -340,7 +340,7 @@ static void instrument_moves(instrument_t *i, uint32_t to, uint32_t ticks)
         line_t *e = &i->lines.line[n];
         if (e->state != LINE_ON) continue;
         int turn = ((n + i->moves_turn) & 3u) == 0u, speeds = of_loop(e->key) && (e->key - KEY_LOOPS) % OWN_ROOM == OWN_SPEED;
-        if (!turn && !speeds && !e->touched && !e->slide) continue;
+        if (!turn && !speeds && !e->slide) continue;
         const loop_t *p = &l->loop[e->pad];
         if (e->touched) e->touched = i->ms - e->touched_ms >= TOUCH_MS ? HAND_OFF : i->ms - e->touched_ms >= HAND_MS ? HAND_RESTS : HAND_WRITES;
         if (l->stopped || (!e->taking && !loop_full(p)) || (int32_t)(p->origin - to) > 0) continue;

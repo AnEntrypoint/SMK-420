@@ -5,11 +5,12 @@ on:
     inputs:
       tests: {description: test programs of instrument/controls without _test.c, type: string, default: ''}
       proofs: {description: the last so many lines of breaks.txt or the file names they begin with, type: string, default: ''}
+      screen: {description: the screen's player and far tests, type: boolean, default: false}
       load: {description: build the package and measure the block, type: boolean, default: false}
 permissions: {contents: read}
 jobs:
   test:
-    if: inputs.tests != '' || inputs.proofs != ''
+    if: inputs.tests != '' || inputs.proofs != '' || inputs.screen
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env: {TESTS: '${{ inputs.tests }}', PROOFS: '${{ inputs.proofs }}'}
@@ -27,6 +28,17 @@ jobs:
           }
           export -f one
           printf '%s\n' $TESTS | grep -E '^[a-z_]+$' | xargs -P 4 -I{} bash -c 'one {}'
+      - if: always() && inputs.tests != ''
+        run: python3 instrument/controls/reach.py && python3 instrument/controls/writers.py
+      - if: always() && inputs.screen
+        run: |
+          for test in player far; do
+              gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Wno-unused-function -fsanitize=address,undefined -fno-sanitize-recover=all -o "$RUNNER_TEMP/${test}_test" "instrument/screen/${test}_test.c" -lm || failed=1
+          done
+          mkdir -p "$RUNNER_TEMP/player" "$RUNNER_TEMP/far"
+          "$RUNNER_TEMP/player_test" "$RUNNER_TEMP/player" || failed=1
+          "$RUNNER_TEMP/far_test" instrument/screen/messages.txt "$RUNNER_TEMP/far" || failed=1
+          exit ${failed:-0}
       - if: always() && inputs.proofs != ''
         run: python3 instrument/controls/breaks.py instrument/controls "$PROOFS"
   package:

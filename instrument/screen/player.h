@@ -300,8 +300,10 @@ static void scr_player_volumes(screen_extra_t *to, const instrument_t *i, uint32
     to->meant = i->far_means;
     to->pad_held = 0;
 #ifdef SEEN_STRIP
-    uint32_t strip = strip_now(i);
-    if (strip < LOOP_COUNT && (touched || i->ms - i->pad_ms[strip % PAD_COUNT] >= SCR_HOLD_MS)) {
+    int tapped = hold == FADER_BANK && !held_pads(i) && i->picked_loop < LOOP_COUNT && loop_full(&i->loops.loop[i->picked_loop]);
+    uint32_t strip = tapped ? i->picked_loop : strip_now(i);
+    if (tapped) to->automation = AUTOMATION_OFF;
+    if (strip < LOOP_COUNT && (tapped || touched || i->ms - i->pad_ms[strip % PAD_COUNT] >= SCR_HOLD_MS)) {
         to->pad_held = 1;
         to->loop = (uint8_t)strip;
         to->own_works = (uint8_t)strip_works();
@@ -335,7 +337,7 @@ static void screen_player(screen_live_t *s, const instrument_t *i, uint32_t now_
     uint8_t keys_to = (uint8_t)(1u + v->keys_to + 4u * v->low_to);
     if (s->keys_to && s->keys_to != keys_to) s->keys_ms = now_ms;
     s->keys_to = keys_to;
-    if (v->page == PAGE_FIXED) hold = NO_HOLD;
+    hold = s->shown ? s->shown - 1u : NO_HOLD;
     scr_player_volumes(&s->extra, i, hold, s->touched != 0);
     if (s->keys_ms && now_ms - s->keys_ms < 1200u && v->page == PAGE_FIXED && !s->extra.tells) s->extra.tells = TELLS_KEYS;
     v->extra = &s->extra;

@@ -11,7 +11,7 @@ typedef struct {
     scr_levels_t levels;
     screen_extra_t extra;
     uint32_t touched_ms, began_ms, began, hold_ms, keys_ms;
-    uint8_t starts, touched, page, side, drum, loop, hold, acts, keys_to;
+    uint8_t starts, touched, page, side, drum, loop, hold, shown, acts, keys_to;
     int32_t fader[CONTROL_FADERS];
     char gate[8], set[12], flags[16], what[16], where[16], now[3][12], there[3][12];
 } screen_live_t;
@@ -91,7 +91,8 @@ static void screen_controls(screen_live_t *s, const controls_t *c, uint32_t now_
     if (page == PAGE_FIXED) hold = NO_HOLD;
     if ((uint8_t)hold != s->hold) { s->hold = (uint8_t)hold; s->hold_ms = now_ms; s->touched = 0; }
     if (s->touched || s->acts) s->hold_ms = now_ms - SCR_HOLD_MS;
-    if (now_ms - s->hold_ms < SCR_HOLD_MS) { hold = NO_HOLD; page = PAGE_FIXED; }
+    if (now_ms - s->hold_ms < SCR_HOLD_MS) { hold = hold != NO_HOLD && s->shown ? s->shown - 1u : NO_HOLD; page = hold == NO_HOLD ? PAGE_FIXED : PAGE_OF[hold]; }
+    s->shown = page == PAGE_FIXED ? 0u : (uint8_t)(hold + 1u);
     const provider_t *held = c->provider[controls_side_of(c, hold)], *plays = c->provider[c->side];
     if (c->side != s->side || now_ms - s->touched_ms >= SCR_TOUCH_MS) s->touched = 0;
     s->page = (uint8_t)page;

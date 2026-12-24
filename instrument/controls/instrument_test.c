@@ -359,8 +359,9 @@ static void families_by_knob(void)
     fresh();
     uint32_t bass = number_of(SOUND_BASS);
     press(PATCH);
-    EXPECT("PSY at power-on, no MINE", patch_page(&in) == SND_FAMILY_PSY && patch_pages(&in) == PATCHES_MINE);
+    EXPECT("PSY at power-on, no MINE", patch_page(&in) == SND_FAMILY_PSY && !(patch_there(&in) >> PATCHES_MINE & 1u));
     for (uint32_t page = 1; page <= PATCHES_KITS; page++) {
+        if (!(patch_there(&in) >> page & 1u)) { EXPECT("only an empty family is passed over", !patch_sound_at(0, page, 0) && page > 1u); continue; }
         for (uint32_t n = 0; n < 13u; n++) { instrument_turn(&in, K1, 32); wait(8); }
         wait(CLICK_REST_MS + 50);
         EXPECT("fifty degrees, one family", patch_page(&in) == page);

@@ -44,7 +44,7 @@ static void screen_patches(const instrument_t *i, screen_view_t *v)
     v->patch = screen_kept.patch;
     v->patches = SCREEN_PATCHES;
     v->patch_now = SCR_NOBODY;
-    v->family_now = (uint8_t)page;
+    v->family_now = (uint8_t)__builtin_popcount(patch_there(i) & ((1u << page) - 1u));
     v->families = (uint8_t)patch_pages(i);
     v->family_name = PAGE_NAME[page];
     for (uint32_t p = 0; p < SCREEN_PATCHES; p++) {

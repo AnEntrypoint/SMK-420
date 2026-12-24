@@ -136,6 +136,14 @@ int main(int count, char **words)
     reads("the loop", shown.line[2], "LOOP 2");
     reads("its level", shown.dial[F2].name, "LOOP 2");
     picture("a-loop-picked");
+    for (uint32_t c = 0; c < CONTROL_KNOBS; c++) { checks++; if (scr_job(&view, c) != job_at(PAGE_STRIP, SIDE_SMK, c)) { bad++; printf("a pad touched under FADER BANK names control %u %s\n", c, shown.dial[c].name); } }
+    instrument_button(&in, GLOBE, 1); pass(60);
+    checks++;
+    if (view.page != PAGE_LOOPS) { bad++; printf("one hold gives way to another and page %u is shown between\n", view.page); }
+    pass(300);
+    checks++;
+    if (view.page != PAGE_GLOBE) { bad++; printf("the second hold is not shown but page %u\n", view.page); }
+    let_go(GLOBE); pass(60);
     let_go(FADER_BANK); pass(1600);
     hold(SEQ, 400);
     picture("SEQ-held");
@@ -268,7 +276,7 @@ int main(int count, char **words)
 #ifdef SEEN_PATCHES
     instrument_button(&in, PATCH, 1); pass(400);
     checks++;
-    if (!view.patch || view.families < 4u) { bad++; printf("PATCH shows no sounds: %u pages\n", view.families); }
+    if (!view.patch || view.families != patch_pages(&in)) { bad++; printf("PATCH shows no sounds: %u pages\n", view.families); }
     for (uint32_t pad = 0; pad < 16u; pad++) {
         const snd_sound_t *there = patch_sound_at(pad / 4u, patch_page(&in), pad % 4u);
         checks++;

@@ -826,7 +826,7 @@ static void mine_by_pads(void)
     memset(chip, 0xFF, sizeof chip);
     power_on();
     press(PATCH);
-    EXPECT("nothing stored: no MINE", patch_pages(&in) == PATCHES_MINE);
+    EXPECT("nothing stored: no MINE", !(patch_there(&in) >> PATCHES_MINE & 1u));
     let(PATCH);
     in.now.sound = in.route.sound = SOUND_LEAD;
     in.now.value[SOUND_LEAD][J_SOUND] = (int16_t)snd_sound(SOUND_LEAD, 2)->number;
@@ -847,7 +847,7 @@ static void mine_by_pads(void)
     int16_t bass[J_COUNT];
     memcpy(bass, in.now.value[SOUND_BASS], sizeof bass);
     press(PATCH);
-    EXPECT("MINE is there, the set stays dark in it", patch_pages(&in) == PATCHES_MINE + 1u && patch_mine(&in) == (1u << 2 | 1u << 4));
+    EXPECT("MINE is there, the set stays dark in it", patch_there(&in) >> PATCHES_MINE & 1u && patch_mine(&in) == (1u << 2 | 1u << 4));
     in.now.value[0][J_FAMILY] = VALUE_TOP;
     bass[J_FAMILY] = VALUE_TOP;
     EXPECT("K1 at its end", patch_page(&in) == PATCHES_MINE);

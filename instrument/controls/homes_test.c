@@ -27,9 +27,17 @@ int main(void)
         EXPECT("and no old kit", !old_kit((uint32_t)in.moment[place].value[0][J_KIT]));
         for (uint32_t s = 0; s < SOUND_DRUMS; s++) { const snd_sound_t *own = snd_sound_at(s, place, 0); EXPECT("the family's own first when it is there", !own || own->number == in.moment[place].value[s][J_SOUND]); }
     }
+    in.now.value[0][J_FAMILY] = 0;
+    EXPECT("PATCH opens on a family with sounds", in.families >> patch_page(&in) & 1u);
     instrument_button(&in, PATCH, 1);
     for (uint32_t page = 0; page <= PATCHES_KITS; page++) for (uint32_t pad = 0; pad < PAD_COUNT; pad++) {
         in.now.value[0][J_FAMILY] = (int16_t)place_value(J_FAMILY, page);
+        if (patch_page(&in) != page) {
+            uint32_t filled = 0;
+            for (uint32_t p = 0; p < PAD_COUNT; p++) filled += page < PATCHES_KITS && snd_sound_at(p / 4u, page, p % 4u) != 0;
+            EXPECT("only an empty family is left out", page < PATCHES_KITS && !filled);
+            break;
+        }
         set_t was = in.now;
         const snd_sound_t *at = page < PATCHES_KITS ? snd_sound_at(pad / 4u, page, pad % 4u) : 0;
         uint32_t kit = page == PATCHES_KITS ? snd_kit_at(pad / 4u, pad % 4u) : (uint32_t)SND_KITS;

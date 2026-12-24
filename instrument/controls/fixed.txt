@@ -1,3 +1,5 @@
 SND_SHARED_KICK_DUCKS|always on: both kicks duck, set once in snd_rig_start
 SND_SHARED_FREEZE|set by snd_rig_throw, the freeze under FX and E
 SND_RATE_OF_MOTION|SPEED sets it in beats through snd_part_speed
+SND_SHARED_SPRING|the spring in place of the reverb, waits for the ROOTS sounds that ask for it
+SND_SHARED_SPRING_STRIKE|the struck spring, waits for the ROOTS sounds that ask for it

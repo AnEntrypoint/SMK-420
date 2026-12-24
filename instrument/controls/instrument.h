@@ -84,7 +84,7 @@ typedef struct {
     uint8_t tries, hand_was;
     uint32_t touched_ms, drum_ms, dead_ms, far_open_ms, sustained[SOUND_DRUMS][4];
     uint16_t far_pads, far_means, far_touch, far_open, repeats_far;
-    uint8_t struck_key, struck_hard, live, takes_note, next_sung, next_note, takes_phrase, outside, arps_far, dead, mc_seen, mc_played, picked_far, mc_choice[CHOICES];
+    uint8_t families, struck_key, struck_hard, live, takes_note, next_sung, next_note, takes_phrase, outside, arps_far, dead, mc_seen, mc_played, picked_far, mc_choice[CHOICES];
 } instrument_t;
 
 static const uint32_t OWN_HOLDS = 1u << SEQ | 1u << BACK | 1u << ARP | 1u << NOTE_REPEAT | 1u << SCALE | 1u << CHORD | 1u << FADER_BANK | 1u << OCTAVE_DOWN | 1u << OCTAVE_UP;
@@ -1171,8 +1171,31 @@ static uint32_t patch_mine(const instrument_t *i)
     for (uint32_t p = 1; p <= PLACE_LAST; p++) mine |= (uint32_t)(i->places.place[p].holds == HOLDS_SOUND || i->places.place[p].holds == HOLDS_KIT) << (p - 1u);
     return mine;
 }
-static uint32_t patch_pages(const instrument_t *i) { return patch_mine(i) && !(mc_there(i) && mc_side(i)) ? PATCHES_MINE + 1u : (uint32_t)PATCHES_MINE; }
-static uint32_t patch_page(const instrument_t *i) { uint32_t page = job_place(J_FAMILY, i->now.value[0][J_FAMILY]), pages = patch_pages(i); return page < pages ? page : pages - 1u; }
+static uint32_t families_filled(void)
+{
+    uint32_t filled = 0;
+    for (uint32_t n = 0; n < FAMILIES * SND_KINDS * SND_FAMILY_PLACES; n++) {
+        uint32_t family = n / (SND_KINDS * SND_FAMILY_PLACES);
+        if (patch_sound_at(n / SND_FAMILY_PLACES % SND_KINDS, family, n % SND_FAMILY_PLACES)) filled |= 1u << family;
+    }
+    return filled;
+}
+static uint32_t patch_there(const instrument_t *i) { return i->families | 1u << PATCHES_KITS | (uint32_t)(patch_mine(i) && !(mc_there(i) && mc_side(i))) << PATCHES_MINE; }
+static uint32_t patch_pages(const instrument_t *i) { return (uint32_t)__builtin_popcount(patch_there(i)); }
+static uint32_t patch_page(const instrument_t *i)
+{
+    uint32_t page = job_place(J_FAMILY, i->now.value[0][J_FAMILY]), there = patch_there(i);
+    if (page > PATCHES_KITS && !(there >> page & 1u)) return PATCHES_KITS;
+    while (!(there >> page & 1u)) page++;
+    return page;
+}
+static int32_t patch_page_from(const instrument_t *i, int32_t clicks, int32_t way)
+{
+    int32_t at = (int32_t)patch_page(i);
+    uint32_t there = patch_there(i);
+    for (int32_t next = at + way; clicks && next >= 0 && next <= PATCHES_MINE; next += way) if (there >> next & 1u) { at = next; clicks--; }
+    return at;
+}
 
 static void choice_keeps(instrument_t *i)
 {
@@ -1434,12 +1457,13 @@ static int turn_places(instrument_t *i, uint32_t hold, uint32_t knob, int32_t by
     if ((w.kind != WHAT_VALUE && w.kind != WHAT_LOOP && w.kind != WHAT_PADS) || !JOB[w.job].places || w.job == J_TEMPO) return 0;
     uint32_t of = w.kind == WHAT_PADS ? w.drum : i->picked;
     if (w.job == J_START && (of >= LOOP_COUNT || !loop_full(&i->loops.loop[of]))) return 0;
-    int32_t clicks = clicks_of(i, knob, w.job, by), size = by < 0 ? -by : by, fast = size / ((size + TURN_FAST - 1) / TURN_FAST), places = w.job == J_START ? (int32_t)start_steps(&i->loops.loop[of]) : w.job == J_FAMILY ? (int32_t)patch_pages(i) : (int32_t)JOB[w.job].places;
+    int32_t clicks = clicks_of(i, knob, w.job, by), size = by < 0 ? -by : by, fast = size / ((size + TURN_FAST - 1) / TURN_FAST), places = w.job == J_START ? (int32_t)start_steps(&i->loops.loop[of]) : (int32_t)JOB[w.job].places;
     controls_touch(&i->controls, hold);
     if (!clicks) return 1;
     if (places >= MANY_PLACES && fast > TURN_SLOW) clicks *= 1 + (fast - TURN_SLOW) * (PLACES_A_CLICK - 1) / (TURN_FAST - TURN_SLOW);
-    int32_t to = w.job == J_FAMILY ? (int32_t)patch_page(i) : (int32_t)job_place(w.job, own_get(i, hold, knob)), way = by < 0 ? -1 : 1;
-    if (w.kind != WHAT_VALUE || w.job != J_PITCH || w.sound >= SOUND_DRUMS || !i->now.scales) to += way * clicks;
+    int32_t to = (int32_t)job_place(w.job, own_get(i, hold, knob)), way = by < 0 ? -1 : 1;
+    if (w.job == J_FAMILY) to = patch_page_from(i, clicks, way);
+    else if (w.kind != WHAT_VALUE || w.job != J_PITCH || w.sound >= SOUND_DRUMS || !i->now.scales) to += way * clicks;
     else while (clicks-- && to + way >= 0 && to + way < places) do to += way; while (to > 0 && to < places - 1 && pitch_steps(&i->now, (uint32_t)to) != to - 12);
     own_set(i, hold, knob, place_value(w.job, (uint32_t)(to < 0 ? 0 : to >= places ? places - 1 : to)));
     return 1;
@@ -1607,6 +1631,7 @@ static void instrument_begin(instrument_t *i, snd_rig_t *rig, out_byte_t send, v
     for (uint32_t n = 0; n < BRIEF_COUNT; n++) i->brief[n].key = NO_KEY;
     for (uint32_t f = 0; f < FAMILIES; f++) set_make(&i->moment[f], f);
     i->now = i->moment[0];
+    i->families = (uint8_t)families_filled();
     i->tapped_once.button = NOBODY;
     i->picked = LOOP_COUNT;
     i->picked_drum = i->picked_loop = i->chosen = i->loop_seen = NOBODY;
