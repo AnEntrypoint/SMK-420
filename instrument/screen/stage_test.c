@@ -63,6 +63,7 @@ static void rests(void)
     view.take = view.touched = view.erases = view.picked = SCR_NOBODY;
     view.next_free = 5;
     view.link = SCR_LINK_THERE;
+    view.filters = SCR_FILTER;
     view.sound = "ROUND";
     view.family = "BASS";
     view.flags = view.state = "";
@@ -70,7 +71,6 @@ static void rests(void)
     for (uint32_t l = 0; l < 16u; l++) { view.loop[l].state = view.loop[l].coming = LOOPS[l].state; view.loop[l].length = (uint16_t)(LOOPS[l].bars * SCR_BAR); view.loop[l].sign = LOOPS[l].sign; }
     extra.loop = SCR_NOBODY;
     extra.low_drums = 1;
-   
     memcpy(extra.volumes[1], PUMPED, sizeof PUMPED);
     extra.volumes[2][2] = 1000;
     extra.volumes[4][4] = 500;
@@ -152,7 +152,7 @@ int main(int count, char **words)
     for (uint32_t l = 5; l < 9u; l++) view.loop[l] = view.loop[l - 5u];
     shows(&p, "02-rest-nine-loops");
     rests(); view.take = 5; view.loop[5] = (scr_loop_t){.state = SCR_RECORDS, .coming = SCR_RECORDS, .start = 100, .sign = 0}; shows(&p, "03-take");
-    for (uint32_t page = PAGE_BIG; page < PAGE_COUNT; page++) { holds(page); view.state = page == PAGE_SEQ ? "2" : page >= PAGE_ARP && page <= PAGE_CHORD ? "OFF" : ""; view.choices = 2; snprintf(name, sizeof name, "%02u-hold-%s", page + 3u, HOLD[page]); shows(&p, name); }
+    for (uint32_t page = PAGE_BIG; page <= PAGE_GLOBE; page++) { holds(page); view.state = page == PAGE_SEQ ? "2" : page >= PAGE_ARP && page <= PAGE_CHORD ? "OFF" : ""; view.choices = 2; snprintf(name, sizeof name, "%02u-hold-%s", page + 3u, HOLD[page]); shows(&p, name); }
     for (uint32_t f = 0; f < 5u; f++) {
         char name[32];
         snprintf(name, sizeof name, "%u-PATCH-%s", 29u + f, FAMILY[f]);
