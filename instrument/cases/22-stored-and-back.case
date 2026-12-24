@@ -291,7 +291,7 @@ in S
 tap PAD1
 wait 440
 tap U1 100
-wait 150
+wait 155
 tap PAD1
 wait 700
 listen short 3000
@@ -306,7 +306,7 @@ wait 700
 knob K4 is moving
 knob K1 is 100
 knob K2 is 100
-short repeats every 245
+short repeats every 250
 tap PLAY
 wait 3000
 down OCT-
