@@ -11,7 +11,7 @@ def to(sound): return [line for _ in range(SOUND[sound]) for line in ('tap PATCH
 def take(pad, notes): return [f'tap {pad}', 'wait 440', *notes, f'tap {pad}', 'wait 440']
 HITS = lambda key: ['repeat 4', f'tap {key} 200', 'wait 300', 'end']
 FAST = ['repeat 16', 'tap L7', 'wait 65', 'end']
-OWN = ['mc off', 'wait 3500']
+OWN = ['mc off', 'wait 5000']
 BACK = ['mc on', 'wait 3200']
 PLAY = {
     'bass': ([], 1400, TAP('U13', 600), []), 'lead': (to('lead'), 1400, TAP('U13', 600), []), 'lead long': (to('lead'), 1600, TAP('U13', 1300), []),

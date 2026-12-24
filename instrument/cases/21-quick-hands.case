@@ -766,3 +766,69 @@ knob K4 is -100
 listen bare 600
 during bare tap U13 300
 bare sound
+
+case the-same-knob-in-the-next-hold-of-fx
+covers k2@fx
+in S K
+down FX
+given hold
+turn K2 -200 over 1600
+wait 600
+knob K2 shows "0"
+up FX
+wait 500
+down FX
+given hold
+turn K2 260 over 2080
+wait 600
+knob K2 shows "110"
+up FX
+
+case the-same-knob-in-the-next-hold-of-kb
+covers k4@knob-bank
+in S K
+down KB
+given hold
+turn K4 -200 over 1600
+wait 600
+knob K4 shows "150"
+up KB
+wait 500
+down KB
+given hold
+turn K4 260 over 2080
+wait 600
+knob K4 shows "2.5k"
+up KB
+
+case the-same-knob-in-the-next-hold-of-globe
+covers k3@globe
+in S K
+down GLOBE
+given hold
+turn K3 -200 over 1600
+wait 600
+knob K3 shows "40.0"
+up GLOBE
+wait 500
+down GLOBE
+given hold
+turn K3 260 over 2080
+wait 600
+knob K3 shows "240.0"
+up GLOBE
+
+case feedback-falls-when-fx-is-let-go-at-once
+covers k2@fx
+in S K
+down FX
+given hold
+turn K2 100 over 1000
+wait 100
+knob K2 is 110
+up FX
+wait 600
+down FX
+given hold
+knob K2 is 95
+up FX

@@ -53,7 +53,7 @@ k1-k8@pad-held,-or-touched-under-fader-bank:s	K1	S K	LEVEL	-	-	-	-	stab loop	low
 k1-k8@pad-held,-or-touched-under-fader-bank:s	K2	S K	FILTER	-100	100	0	-	stab loop	low brightness under rest by 1; high thinner than rest	PAD1 green	repeats
 k1-k8@pad-held,-or-touched-under-fader-bank:s	K3	S K	DELAY	0	100	0	-	stab loop	high movement under rest by 1	PAD1 green	stays
 k1-k8@pad-held,-or-touched-under-fader-bank:s	K4	S K	REVERB	0	100	0	-	stab loop	high movement under rest by 2	PAD1 green	stays
-k1-k8@pad-held,-or-touched-under-fader-bank:s	K5	S K	PITCH	-24	24	0	-	stab loop	low pitch under rest by 23.7 to 24.3; high pitch over rest by 23.7 to 24.3	PAD1 green	repeats
+k1-k8@pad-held,-or-touched-under-fader-bank:s	K5	S K	PITCH	-24	24	0	-	stab loop	low brightness under rest by 0.5; high pitch over rest by 23.7 to 24.3	PAD1 green	repeats
 k1-k8@pad-held,-or-touched-under-fader-bank:s	K6	S K	DECAY	-	-	-	-	stab loop	high movement under low by 2	PAD1 green	repeats
 k1-k8@pad-held,-or-touched-under-fader-bank:s	K7	S K	DRIVE	0	100	0	-	stab loop	high brightness over rest by 0.15	PAD1 green	repeats
 k1-k8@pad-held,-or-touched-under-fader-bank:s	K8	S K	-	-	-	-	-	by hand	start-of-a-held-loop	-	-
@@ -247,12 +247,12 @@ k1-k8@arp	K3	S K M A	RATE	"ROLL"	"1/32T"	"1/16"	tap PATCH; wait 100; tap ARP; wa
 k1-k8@arp	K4	S K M A	GATE	"5"	"150"	-	tap PATCH; wait 100; tap ARP; wait 600	chord held	high level over low by 4	ARP on	stays
 k1-k8@arp	K5	S K M A	ACCENT	0	100	0	tap PATCH; wait 100; tap ARP; wait 600	chord held	high movement over low by 1	ARP on	stays
 k1-k8@arp	K6	S K M A	SWING	50	75	50	tap PATCH; wait 100; tap ARP; wait 600	chord held	high onsets at 0 188 250 438 500 688 750 938 1000 1188 1250 1438 1500 1688 1750 1938	ARP on	stays
-k1-k8@arp	K7	S K M A	TRANSPOSE	-24	24	0	tap PATCH; wait 100; tap ARP; wait 600	key held	low pitch under rest by 23.7 to 24.3; high pitch over rest by 23.7 to 24.3	ARP on	stays
+k1-k8@arp	K7	S K M A	TRANSPOSE	-24	24	0	tap PATCH; wait 100; tap ARP; wait 600	key held	low has note C1; high has note C5; high lacks note C1	ARP on	stays
 k1-k8@arp	K8	S K M A	-	-	-	-	-	by hand	arp-goes-the-way-it-is-told	-	-
 k1-k3-k6@note-repeat	K1	S K M A	LATCH	"OFF"	"ON"	"OFF"	tap REP; wait 600	drum let go	high level over rest by 10 or silent	REP on	stays
 k1-k3-k6@note-repeat	K3	S K M A	RATE	"NATURAL"	"1/32T"	"NATURAL"	tap REP; wait 600	drum held	high repeats every 41.7	REP on	stays
 k1-k3-k6@note-repeat	K4	S K M A	GATE	0	100	100	tap REP; wait 600; down REP; given hold; tap U13; up REP; wait 100	open drum held	high level over low by 2	REP on	stays
-k1-k3-k6@note-repeat	K5	S K M A	ACCENT	0	100	30	tap REP; wait 600; down REP; given hold; tap U17; up REP; wait 100	drum held	high movement over low by 1	REP on	stays
+k1-k3-k6@note-repeat	K5	S K M A	ACCENT	0	100	30	tap REP; wait 600; down REP; given hold; tap U17; up REP; wait 100	drum held	high differs from low	REP on	stays
 k1-k3-k6@note-repeat	K6	S K M A	SWING	50	75	50	tap REP; wait 600; down REP; given hold; tap U17; up REP; wait 100	drum held	high onsets at 0 188 250 438 500 688 750 938 1000 1188 1250 1438 1500 1688 1750 1938	REP on	stays
 rate-keys@note-repeat	U13	S K M A	-	-	-	-	-	drum held	high repeats every 500	REP on	stays
 rate-keys@note-repeat	U14	S K M A	-	-	-	-	-	drum held	high repeats every 333.3	REP on	stays
@@ -262,7 +262,7 @@ rate-keys@note-repeat	U17	S K M A	-	-	-	-	-	drum held	high repeats every 125	REP
 rate-keys@note-repeat	U18	S K M A	-	-	-	-	-	drum held	high repeats every 83.3	REP on	stays
 rate-keys@note-repeat	U19	S K M A	-	-	-	-	-	drum held	high repeats every 62.5	REP on	stays
 rate-keys@note-repeat	U20	S K M A	-	-	-	-	-	drum held	high repeats every 41.7	REP on	stays
-low-octave,-k7@scale	L1	S K M A	-	-	-	-	down SCALE; given hold; tap L3; up SCALE; wait 100	lead key U17	high in scale C minor; high differs from rest	SCALE on	at once
+low-octave,-k7@scale	L1	S K M A	-	-	-	-	down SCALE; given hold; tap L3; up SCALE; wait 100	lead key U17	high in scale C minor; high pitch under rest by 0.7 to 1.3	SCALE on	at once
 low-octave,-k7@scale	L2	S K M A	-	-	-	-	down SCALE; given hold; tap L1; up SCALE; wait 100	lead key U13	high in scale C# minor; high differs from rest	SCALE on	at once
 low-octave,-k7@scale	L3	S K M A	-	-	-	-	down SCALE; given hold; tap L1; up SCALE; wait 100	lead key U16	high in scale D minor; high differs from rest	SCALE on	at once
 low-octave,-k7@scale	L4	S K M A	-	-	-	-	down SCALE; given hold; tap L1; up SCALE; wait 100	lead key U13	high in scale D# minor; high differs from rest	SCALE on	at once
