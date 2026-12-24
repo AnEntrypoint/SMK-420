@@ -369,6 +369,7 @@ def build_app(stub):
     resources(img, symv)
     if BOARD == "smk37":
         app_tail(img, symv)
+        unchecked_data(img, symv, syms)
     loads = (("ramtext.bin", "_rt_load"), ("dsptext.bin", "_dsp_load"), ("dsptables.bin", "_dt_load"),
              ("data.bin", "_data_load"), ("audiotext.bin", "_audio_load"))
     assert tuple(sect for sect, _ in loads) == boot_audio.SECTIONS
@@ -455,6 +456,14 @@ def resources(img, symv):
     (OUT / "melodee-res.bin").write_bytes(region)
     print(f"resources: {len(payload)} B at {RES_BASE + RES_HEAD:#x} ({-(-len(region) // 4096)} of {RES_RESERVE} sectors), "
           f"crc {crc:08x} -> build/melodee-res.bin")
+
+
+def unchecked_data(img, symv, syms):
+    for want, checker in (("smkx_want", "smkx_ok"), ("res_want", "res_open")):
+        at = symv(want) - APP_XIP
+        length = struct.unpack_from("<I", img, at + 4)[0]
+        if length and not re.search(r"\s" + checker + r"(\.\w+)*$", syms, re.M):
+            raise SystemExit(f"{want}: {length} B are placed and nothing in this image checks them ({checker} is missing)")
 
 
 def app_tail(img, symv):
