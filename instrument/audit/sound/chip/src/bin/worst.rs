@@ -10,6 +10,9 @@ const GENES: usize = 384;
 const CHILDREN: usize = 64;
 const KEPT: usize = 48;
 const OF_ONE_LINE: usize = 6;
+const LATE: f64 = 725.0;
+const HANDS: [&str; 4] = ["at rest", "moving", "pressed", "at rest, pressed now and then"];
+const GIVEN: [&str; 5] = ["at half rate", "forced to it", "thinned", "drum moves put off", "in any way"];
 
 struct Memory { ram: Vec<u8>, ticks: u64 }
 
@@ -56,11 +59,36 @@ impl Chip<'_> {
 const JOB: [&str; 18] = ["drums begin", "tracks begin", "drums end", "stab end", "pad end", "drums 1", "drums 2", "drums 3", "stab 1", "stab 2", "stab 3", "stab 4", "effects", "lead", "pad 1", "pad 2", "pad 3", "bass"];
 type Line = Vec<(u32, usize, f64, f64)>;
 
-fn block(c: &mut Chip, jobs: u32) -> (f64, f64, Line) {
+struct Block { end: f64, hands: f64, events: f64, busy: f64, line: Line }
+
+fn ordered(names: &Names) -> bool { names.contains_key("worst_early") }
+
+fn block(c: &mut Chip, jobs: u32, events: &str, number: u32, hands: u32) -> Block {
     let mut line: Line = vec![];
-    let (mut clock, mut busy) = ([c.call("worst_begin", &[]); 2], 0.0);
+    let (mut clock, mut busy, mut hands, mut changed) = ([0.0; 2], 0.0, f64::from(hands), 0.0);
     let mut open: Vec<(f64, u32, u32)> = vec![];
     let mut over = [false; 2];
+    if ordered(c.names) {
+        let starts = c.call("worst_early", &[]);
+        let mut ready = 0.0;
+        if std::env::var("EFFECTS").map_or(true, |x| x != "late") {
+            let from = starts + c.call("worst_take", &[1]);
+            let job = c.cpu.regs[0];
+            assert!(JOB.get(job as usize) == Some(&"effects"), "job {job} was given out before the word");
+            busy = c.call("worst_job", &[job, 1]);
+            line.push((job, 1, from, busy));
+            ready = from + busy + 0.35;
+            open.push((ready, 1, job));
+        }
+        changed = c.call(events, &[number]);
+        let word = c.call("worst_go", &[hands as u32]);
+        hands += starts;
+        clock = [hands + word, ready.max(hands + word)];
+    } else {
+        c.call(events, &[number]);
+        clock = [c.call("worst_begin", &[]); 2];
+        hands = 0.0;
+    }
     while !(over[0] && over[1]) {
         let core = if over[0] { 1 } else if over[1] { 0 } else { usize::from(clock[1] < clock[0]) };
         open.retain(|&(when, who, job)| { if when <= clock[core] { c.call("worst_did", &[who, job]); false } else { true } });
@@ -75,11 +103,11 @@ fn block(c: &mut Chip, jobs: u32) -> (f64, f64, Line) {
         open.push((clock[core], core as u32, job));
     }
     for (_, who, job) in open { c.call("worst_did", &[who, job]); }
-    (clock[0].max(clock[1]), busy, line)
+    Block { end: clock[0].max(clock[1]), hands, events: changed, busy, line }
 }
 
 #[derive(Clone, Default)]
-struct Found { goal: f64, seen: f64, state: u32, jobs: Line, short: f64, short_long: f64, short_seen: f64, short_block: u32, long: f64, work: f64, mix: f64, block: u32, over: [u32; 3], genes: Vec<u16>, line: u64, fault: String }
+struct Found { hands: f64, events: f64, given: [f64; 5], tails: u32, goal: f64, seen: f64, state: u32, jobs: Line, short: f64, short_long: f64, short_seen: f64, short_block: u32, long: f64, work: f64, mix: f64, block: u32, over: [u32; 3], genes: Vec<u16>, line: u64, fault: String }
 
 fn tried(image: &[u8], names: &Names, genes: Vec<u16>, line: u64, short: bool) -> Found {
     let ran = catch_unwind(AssertUnwindSafe(|| {
@@ -91,18 +119,22 @@ fn tried(image: &[u8], names: &Names, genes: Vec<u16>, line: u64, short: bool) -
         let (blocks, jobs) = (c.number("worst_blocks"), c.number("worst_jobs"));
         for (i, &g) in genes.iter().enumerate() { c.call("worst_gene", &[i as u32, g as u32]); }
         let used = c.number("worst_setup");
-        assert!(used as usize <= GENES, "{used} genes are read");
+        assert!(used as usize <= GENES - 2, "{used} genes are read");
         let mut found = Found::default();
         for number in 0..blocks {
-            c.call("worst_events", &[number]);
-            let (end, work, line) = block(&mut c, jobs);
+            let hands = if ordered(names) { c.call("worst_controls", &[number]); c.cpu.regs[0] } else { 0 };
+            let b = block(&mut c, jobs, "worst_events", number, hands);
             let seen = c.number("worst_seen") as f64;
             let state = c.number("worst_state");
             let mix = c.call("worst_mix", &[]);
-            for (i, limit) in [600.0, 650.0, 725.0].into_iter().enumerate() { found.over[i] += u32::from(end + mix > limit); }
-            if (if short { end + mix - seen > found.short || number == 0 } else { end + mix > found.long }) { found.jobs = line; }
-            if end + mix > found.long { (found.long, found.work, found.mix, found.block, found.seen, found.state) = (end + mix, work, mix, number, seen, state); }
-            if number == 0 || end + mix - seen > found.short { (found.short, found.short_long, found.short_seen, found.short_block) = (end + mix - seen, end + mix, seen, number); }
+            let whole = b.end + mix;
+            let sound = whole - b.hands;
+            for (i, limit) in [600.0, 650.0, LATE].into_iter().enumerate() { found.over[i] += u32::from(whole > limit); }
+            for (i, bits) in [0xF, 0xF0, 0xF00, 0x1000, 0x1FFF].into_iter().enumerate() { if state & bits != 0 { found.given[i] += 1.0 / blocks as f64; } }
+            found.tails = state >> 16;
+            if (if short { sound - seen > found.short || number == 0 } else { whole > found.long }) { found.jobs = b.line; }
+            if whole > found.long { (found.long, found.work, found.mix, found.block, found.seen, found.state, found.hands, found.events) = (whole, b.busy, mix, number, seen, state, b.hands, b.events); }
+            if number == 0 || sound - seen > found.short { (found.short, found.short_long, found.short_seen, found.short_block) = (sound - seen, sound, seen, number); }
         }
         found.goal = if short { found.short } else { found.long };
         found
@@ -130,10 +162,10 @@ fn dialled(image: &[u8], names: &Names, style: u32, what: u32, how: u32) -> [f64
     let mut c = Chip { cpu, memory: Memory { ram, ticks: 0 }, names };
     let jobs = c.number("worst_jobs");
     c.call("dials_setup", &[style, what, how]);
+    let hands = if ordered(names) { 116 } else { 0 };
     let mut told = [0.0f64; 18];
     for number in 0..BAR + 345 {
-        c.call("dials_events", &[number]);
-        let (end, _, line) = block(&mut c, jobs);
+        let Block { end, line, .. } = block(&mut c, jobs, "dials_events", number, hands);
         let mix = c.call("worst_mix", &[]);
         if number < 345 { continue; }
         let mut took = [0.0; 7];
@@ -189,7 +221,8 @@ fn all(image: &[u8], names: &Names, given: Vec<(Vec<u16>, u64)>, hands: usize, s
 }
 
 fn text(genes: &[u16]) -> String { genes.iter().map(|g| format!("{g:04x}")).collect() }
-fn said(f: &Found) -> String { format!("{:.1} us = pieces of both cores {:.0}, half of them {:.0}, mixing {:.0}, block {}, blocks over 600 / 650 / 725 us {} / {} / {}; the rule counted {:.0}, half rate / forced / thinned {:x} / {:x} / {:x}, let go {}; count furthest too low {:.0}: {:.0} us counted as {:.0} in block {}", f.long, f.work, f.work / 2.0, f.mix, f.block, f.over[0], f.over[1], f.over[2], f.seen, f.state & 15, f.state >> 4 & 15, f.state >> 8 & 15, f.state >> 16, f.short, f.short_long, f.short_seen, f.short_block) }
+fn shares(given: &[f64; 5]) -> String { GIVEN.iter().zip(given).map(|(name, part)| format!("{name} {:.1}%", 100.0 * part)).collect::<Vec<_>>().join(", ") }
+fn said(f: &Found) -> String { format!("{:.1} us with {:.0} of controls (its changes alone cost {:.0}) = pieces of both cores {:.0}, half of them {:.0}, mixing {:.0}, block {}, blocks over 600 / 650 / 725 us {} / {} / {}; the rule counted {:.0}, half rate / forced / thinned {:x} / {:x} / {:x}, let go {}; count furthest too low {:.0}: {:.0} us counted as {:.0} in block {}; given in its blocks: {}, tails {}", f.long, f.hands, f.events, f.work, f.work / 2.0, f.mix, f.block, f.over[0], f.over[1], f.over[2], f.seen, f.state & 15, f.state >> 4 & 15, f.state >> 8 & 15, f.state >> 16, f.short, f.short_long, f.short_seen, f.short_block, shares(&f.given), f.tails) }
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();
@@ -218,36 +251,59 @@ fn main() {
     let (seed, rounds, end): (u64, usize, u64) = (a[4].parse().unwrap(), a[5].parse().unwrap(), a[6].parse().unwrap());
     let begun = std::time::Instant::now();
     let mut dice = Dice(seed);
-    let (mut best, mut lines, mut tries, mut random): (Vec<Found>, u64, usize, Vec<f64>) = (vec![], 0, 0, vec![]);
+    let ways = if ordered(&names) { HANDS.len() } else { 1 };
+    let mut best: Vec<Vec<Found>> = vec![vec![]; ways];
+    let mut random: Vec<Vec<Found>> = vec![vec![]; ways];
+    let (mut lines, mut tries, mut late, mut faults) = (0u64, 0, vec![0; ways], 0);
     for round in 0..rounds {
         if begun.elapsed().as_secs() > end { println!("the time ended before round {round}; the same seed with {round} rounds repeats this"); break; }
         let children: Vec<(Vec<u16>, u64)> = (0..CHILDREN).map(|i| {
-            if best.len() < 8 || i % 4 == 0 { lines += 1; return ((0..GENES).map(|_| dice.next() as u16).collect(), lines); }
-            let pick = |d: &mut Dice| { let (x, y) = (d.below(best.len()), d.below(best.len())); x.min(y) };
-            let one = pick(&mut dice);
-            let mut genes = best[one].genes.clone();
-            if dice.below(3) == 0 { let other = pick(&mut dice); let (from, long) = (dice.below(GENES), 1 + dice.below(80)); for g in from..(from + long).min(GENES) { genes[g] = best[other].genes[g]; } }
-            for _ in 0..1 + dice.below(12) { let g = dice.below(GENES); genes[g] = if dice.below(2) == 0 { dice.next() as u16 } else { genes[g] ^ 1 << dice.below(16) }; }
-            (genes, best[one].line)
+            let (way, turn) = (i % ways, i / ways);
+            let best = &best[way];
+            let (mut genes, line): (Vec<u16>, u64) = if best.len() < 8 || turn % 4 == 0 { lines += 1; ((0..GENES).map(|_| dice.next() as u16).collect(), lines) } else {
+                let pick = |d: &mut Dice| { let (x, y) = (d.below(best.len()), d.below(best.len())); x.min(y) };
+                let one = pick(&mut dice);
+                let mut genes = best[one].genes.clone();
+                if dice.below(3) == 0 { let other = pick(&mut dice); let (from, long) = (dice.below(GENES), 1 + dice.below(80)); for g in from..(from + long).min(GENES) { genes[g] = best[other].genes[g]; } }
+                for _ in 0..1 + dice.below(12) { let g = dice.below(GENES); genes[g] = if dice.below(2) == 0 { dice.next() as u16 } else { genes[g] ^ 1 << dice.below(16) }; }
+                (genes, best[one].line)
+            };
+            genes[GENES - 1] = way as u16;
+            (genes, line)
         }).collect();
         for (i, found) in all(&image, &names, children, hands, short).into_iter().enumerate() {
             tries += 1;
-            if !found.fault.is_empty() { println!("FAULT {}\nGENES {}", found.fault, text(&found.genes)); continue; }
-            if i % 4 == 0 { random.push(found.goal); }
-            best.push(found);
+            if !found.fault.is_empty() { faults += 1; println!("FAULT {}\nGENES {}", found.fault, text(&found.genes)); continue; }
+            late[i % ways] += usize::from(found.over[2] > 0);
+            if i / ways % 4 == 0 { random[i % ways].push(found.clone()); }
+            best[i % ways].push(found);
         }
-        best.sort_by(|a, b| b.goal.total_cmp(&a.goal));
-        let mut of: HashMap<u64, usize> = HashMap::new();
-        best.retain(|f| { let n = of.entry(f.line).or_default(); *n += 1; *n <= OF_ONE_LINE });
-        best.truncate(KEPT);
-        if round % 10 == 9 { println!("round {}: {} settings, furthest {:.0} us, {:.0} s", round + 1, tries, best[0].goal, begun.elapsed().as_secs_f64()); }
+        for best in &mut best {
+            best.sort_by(|a, b| b.goal.total_cmp(&a.goal));
+            let mut of: HashMap<u64, usize> = HashMap::new();
+            best.retain(|f| { let n = of.entry(f.line).or_default(); *n += 1; *n <= OF_ONE_LINE });
+            best.truncate(KEPT);
+        }
+        if round % 10 == 9 { println!("round {}: {} settings, furthest {} us, {:.0} s", round + 1, tries, best.iter().map(|b| b.first().map_or("-".into(), |f| format!("{:.0}", f.goal))).collect::<Vec<_>>().join(" / "), begun.elapsed().as_secs_f64()); }
     }
-    random.sort_by(f64::total_cmp);
-    println!("seed {seed}: {tries} settings; the random ones among them: middle {:.0} us, one of a hundred over {:.0}, most {:.0}", random[random.len() / 2], random[random.len() * 99 / 100], random[random.len() - 1]);
-    let mut told: Vec<u64> = vec![];
-    for f in &best {
-        if told.contains(&f.line) || told.len() == 10 { continue; }
-        told.push(f.line);
-        println!("WORST {:.1} us; block of {}\nGENES {}", f.goal, said(f), text(&f.genes));
+    println!("seed {seed}: {tries} settings");
+    for way in 0..ways {
+        let name = if ways > 1 { format!("controls {}", HANDS[way]) } else { "controls left out".into() };
+        let many = random[way].len();
+        if many == 0 || best[way].is_empty() { println!("{name}: nothing was tried"); faults += 1; continue; }
+        let mut goals: Vec<f64> = random[way].iter().map(|f| f.goal).collect();
+        goals.sort_by(f64::total_cmp);
+        let mean: [f64; 5] = std::array::from_fn(|i| random[way].iter().map(|f| f.given[i]).sum::<f64>() / many as f64);
+        println!("{name}: the furthest {:.1} us, {} settings with a late block; {many} random ones: middle {:.0}, one of a hundred over {:.0}, most {:.0}", best[way][0].goal, late[way], goals[many / 2], goals[many * 99 / 100], goals[many - 1]);
+        println!("    given to keep the time, share of their blocks: {}; tails let go {:.1} a setting", shares(&mean), random[way].iter().map(|f| f.tails as f64).sum::<f64>() / many as f64);
     }
+    println!("late: {} of {tries} settings with a block over {LATE} us, {faults} with a fault", late.iter().sum::<usize>());
+    let each = if ways > 1 { 4 } else { 10 };
+    let mut told: Vec<&Found> = vec![];
+    for best in &best {
+        let mut lines: Vec<u64> = vec![];
+        for f in best { if lines.len() < each && !lines.contains(&f.line) { lines.push(f.line); told.push(f); } }
+    }
+    told.sort_by(|a, b| b.goal.total_cmp(&a.goal));
+    for f in told { println!("WORST {:.1} us; block of {}\nGENES {}", f.goal, said(f), text(&f.genes)); }
 }

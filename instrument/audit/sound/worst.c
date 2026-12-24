@@ -7,6 +7,15 @@
 #endif
 #include "jobs.h"
 
+#ifndef PRESS
+#define PRESS 318
+#endif
+#ifndef HURRY
+#define HURRIED 0u
+#else
+#define HURRIED ((uint32_t)(rig.drums.hurried != 0) << 12)
+#endif
+enum { HANDS_REST = 116, HANDS_MOVE = 195, HANDS_PRESS = PRESS, HANDS_RARE = 3 };
 enum { TAPE = 66400, GENES = 384, BLOCKS = 160, DIALLED = 8, MOVED = 4, STRUCK = 5, DRUM_KNOBS = 12, WAYS = SND_KINDS };
 static snd_rig_t rig;
 static snd_jobs_t jobs;
@@ -67,8 +76,19 @@ static const snd_sound_t *choice(uint32_t kind, uint32_t which)
 }
 static void choose(uint32_t kind, uint32_t which) { snd_part_sound(&rig.part[kind], &choice(kind, which)->patch); snd_part_tempo(&rig.part[kind], rig.beat); }
 
-static uint32_t next(void) { return at < GENES ? gene[at++] : (at++, 0u); }
+static uint32_t next(void) { return at < GENES - 2u ? gene[at++] : (at++, 0u); }
 static int32_t knob(uint32_t g) { return (int32_t)(g >> 2); }
+
+#ifdef EARLY
+uint32_t worst_controls(uint32_t block)
+{
+    static const uint16_t STEADY[] = {HANDS_REST, HANDS_MOVE, HANDS_PRESS};
+    uint32_t hands = gene[GENES - 1] & 3u, every = 2u + gene[GENES - 2] % 62u;
+    return hands < HANDS_RARE ? STEADY[hands] : block % every == every - 1u ? HANDS_PRESS : HANDS_REST;
+}
+void worst_early(void) { snd_jobs_early(&jobs); own[0] = own[1] = (snd_own_t){0}; snd_rig_early(&rig, 1); }
+void worst_go(uint32_t microseconds) { snd_rig_beside(&rig, microseconds); snd_rig_crowd(&rig); snd_jobs_go(&jobs); }
+#endif
 
 void worst_gene(uint32_t i, uint32_t value) { if (i < GENES) gene[i] = (uint16_t)value; }
 
@@ -195,6 +215,11 @@ uint32_t worst_setup(void)
     strike_at = struck & 1u ? (struck >> 1) % BLOCKS : ~0u;
     if (strike_at != ~0u) SAY(", struck at block %u", strike_at);
 #endif
+#ifdef EARLY
+    uint32_t hands = gene[GENES - 1] & 3u;
+    if (hands < HANDS_RARE) SAY(", %u us of controls in every block", worst_controls(0));
+    else SAY(", 116 us of controls, %u us every %u blocks", HANDS_PRESS, 2u + gene[GENES - 2] % 62u);
+#endif
     SAY("\n");
     return at;
 }
@@ -281,7 +306,7 @@ void worst_events(uint32_t block)
 
 #ifdef NET
 uint32_t worst_seen(void) { return rig.seen; }
-uint32_t worst_state(void) { uint32_t s = rig.shed << 16; for (uint32_t k = 0; k < SND_KINDS; k++) s |= (uint32_t)(rig.part[k].halved != 0) << k | (uint32_t)(rig.part[k].forced != 0) << (4u + k) | (uint32_t)(rig.part[k].slim != 0) << (8u + k); return s; }
+uint32_t worst_state(void) { uint32_t s = (uint32_t)rig.shed << 16 | HURRIED; for (uint32_t k = 0; k < SND_KINDS; k++) s |= (uint32_t)(rig.part[k].halved != 0) << k | (uint32_t)(rig.part[k].forced != 0) << (4u + k) | (uint32_t)(rig.part[k].slim != 0) << (8u + k); return s; }
 #else
 uint32_t worst_seen(void) { return 0; }
 uint32_t worst_state(void) { return 0; }
@@ -304,13 +329,21 @@ int main(int count, char **given)
     uint32_t used = worst_setup();
     double most = 0;
     for (uint32_t b = 0; b < BLOCKS; b++) {
+#ifdef EARLY
+        worst_early();
+        worst_job(worst_take(1), 1);
+        worst_did(1, SND_JOB_EFFECTS);
+        worst_events(b);
+        worst_go(worst_controls(b));
+#else
         worst_events(b);
         worst_begin();
+#endif
         snd_jobs_run(&rig, &jobs, 0);
         worst_mix();
         for (uint32_t i = 0; i < SND_BLOCK; i++) { double x = left[i] < 0 ? -(double)left[i] : (double)left[i]; if (!(x <= most)) most = x; }
     }
-    SAY("    loudest %.2f, %u of %u genes used\n", most, used, (unsigned)GENES);
-    return used > GENES;
+    SAY("    loudest %.2f, %u of %u genes used\n", most, used, (unsigned)GENES - 2u);
+    return used > GENES - 2u;
 }
 #endif
