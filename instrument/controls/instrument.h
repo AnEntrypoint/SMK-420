@@ -19,7 +19,7 @@ enum {
 enum {
     KNOB_RESTS_MS = 400, JOB_ROOM = 128, OWN_ROOM = 32, KEY_DRUMS = SOUND_COUNT * JOB_ROOM, KEY_LOOPS = KEY_DRUMS + KIT_DRUMS * CONTROL_COUNT, KEY_LIVE = KEY_LOOPS + LOOP_COUNT * OWN_ROOM, KEY_AUTOMATION = KEY_LIVE + SND_SHAPES,
     NO_KEY = 0xFFFF, CHANGE_COUNT = 64, BRIEF_COUNT = 24, SLIDE_BLOCKS = 7,
-    HANDS_ROOM = 340, HIT_COSTS = 24, MOVE_COSTS = 13, SHAPE_COSTS = 8, CURVE_COSTS = 4, PRESS_HITS = 6, UNDO_HITS = 12, REFRESH_COSTS = 68, SHAPES_AT_ONCE = 6
+    HANDS_ROOM = 300, HIT_COSTS = 12, MOVE_COSTS = 13, SHAPE_COSTS = 8, CURVE_COSTS = 3, ACT_HITS = 25, REFRESH_COSTS = 68, KNOB_SLIPS_MS = 150, TAP_SLIPS_MS = 60, SHAPES_AT_ONCE = 6
 };
 enum { LOW_C, LOW_CS, LOW_D, LOW_DS, LOW_E, LOW_F, LOW_FS, LOW_G, LOW_GS, LOW_A, LOW_AS, LOW_B, RESET, CHOICES, FIRST_RATE_KEY = 24, RESET_KEY = 36 };
 enum { SAYS_NOTHING, SAYS_FULL, SAYS_ALONE, SAYS_CLEAN, SAYS_DROP, SAYS_STOP, SAYS_PLAY, SAYS_BACK, SAYS_THROWN, SAYS_STORED, SAYS_CALLED, SAYS_EMPTIED, SAYS_KEPT, SAYS_NOT_THERE, SAYS_CLEARED, SAYS_DROPPED, SAYS_LOADED, SAYS_ARP_LATCHED, SAYS_REPEAT_LATCHED, SAYS_SCALE, SAYS_PADS, SAYS_DRUM, SAYS_PHRASE, SAYS_PHRASE_OFF, SAYS_FLAT, SAYS_AUTOMATION, SAYS_SOUND_GONE };
@@ -66,7 +66,7 @@ typedef struct {
     uint32_t revision, turns, turned, ms, pad_ms[PAD_COUNT], choice_ms[CHOICES], button_ms[BUTTON_COUNT], struck_ms, notice_ms, taps_ms[4], drop_at, top_at, taken_until, struck_was, cut_since, again_at, again_length;
     uint32_t keys_step, recents, agains, phrase_from;
     int32_t loop_value[CONTROL_KNOBS];
-    uint32_t knob_ms[CONTROL_KNOBS];
+    uint32_t knob_ms[CONTROL_KNOBS], let_ms, slip_ms;
     uint8_t knobs_keep, nth, knob_hold[CONTROL_KNOBS];
     int32_t bend, wheel;
     uint16_t pads, pads_took, pads_chose, choices, waiting_pads, out_mask, moments_done;
@@ -139,7 +139,7 @@ static void strike(instrument_t *i, uint32_t tick, uint32_t part, uint32_t note,
 {
     if (part == KO_PART) { ko_note(i, tick, note, velocity); return; }
     if (part >= FAR_KEYS_PART) { mc_strikes(i, part, note, velocity); return; }
-    if (velocity) i->hits++;
+    i->hits += velocity ? 2u : 1u;
     if (part == DRUM_PART) { if (velocity) drum_struck(i, tick, note, velocity, source); return; }
     if (part >= SND_KINDS) return;
     if (velocity) snd_part_on_later(&i->rig->part[part], note, velocity, source, i->nth);
@@ -750,7 +750,7 @@ SND_RARE static void swap_back(instrument_t *i)
 
 SND_RARE static void undo(instrument_t *i)
 {
-    i->hits += UNDO_HITS;
+    i->hits += ACT_HITS;
     loops_t *l = &i->loops;
     uint32_t now = instrument_tick(i), step = 0, newest = 0, back = l->backs != 0, turned = changes_newest(i, NO_PAD, &step);
     if (l->take != NO_PAD && !loop_full(&l->loop[l->take])) { uint32_t pad = l->take; loops_throw(l, now); loops_settle(i, l->step, 0, 0); i->picked = (uint8_t)pad; says(i, SAYS_THROWN, pad); return; }
@@ -996,7 +996,7 @@ SND_RARE static void choice(instrument_t *i, uint32_t hold, uint32_t key, int on
 static int settled(const instrument_t *i, uint32_t hold)
 {
     uint32_t pressed = i->controls.since[hold], calm = hold == FX ? STRUCK_MS : DRUMMING_MS, waits = hold == FX ? STRUCK_WAIT_MS : HOLD_MS;
-    int drums = (int32_t)(pressed - i->struck_ms) < (int32_t)calm || repeat_playing(&i->repeat);
+    int drums = (int32_t)(pressed - i->struck_ms) < (int32_t)calm || (i->repeat.on && i->repeat.down);
     return !drums || i->ms - pressed >= waits || (i->controls.used >> hold & 1u);
 }
 
@@ -1401,7 +1401,8 @@ SND_RARE static void key_with_button(instrument_t *i, uint32_t button)
 SND_RARE static void instrument_button(instrument_t *i, uint32_t button, int down)
 {
     if (button >= BUTTON_COUNT) return;
-    i->hits += PRESS_HITS;
+    i->hits += ACT_HITS;
+    if (!down) i->let_ms = i->ms;
     touched(i);
     if (store_button(i, button, down)) return;
     if ((button == PLAY || button == REC) && mc_transport(i, button, down)) return;
@@ -1490,15 +1491,21 @@ static void instrument_turn(instrument_t *i, uint32_t knob, int32_t by)
     if (!knob_turns(i, knob)) i->knob_hold[knob] = (uint8_t)hold;
     else if (i->knob_hold[knob] != (uint8_t)hold) {
         uint32_t began = i->knob_hold[knob];
-        if (began != (uint8_t)NO_HOLD && !(i->controls.held >> began & 1u) && brief_at(i, began, knob)) { i->knob_ms[knob] = i->ms ? i->ms : 1u; return; }
-        hold = began == (uint8_t)NO_HOLD ? (uint32_t)NO_HOLD : began;
+        int let_go = began != (uint8_t)NO_HOLD && !(i->controls.held >> began & 1u);
+        if (let_go && i->ms - i->let_ms >= KNOB_SLIPS_MS) i->knob_hold[knob] = (uint8_t)hold;
+        else if (let_go && brief_at(i, began, knob)) { i->knob_ms[knob] = i->ms ? i->ms : 1u; return; }
+        else hold = began == (uint8_t)NO_HOLD ? (uint32_t)NO_HOLD : began;
     }
     if (hold == SEQ) i->waiting_pads = 0;
     if (!knob_turns(i, knob)) i->knobs_keep = (uint8_t)((i->knobs_keep & ~(1u << knob)) | (uint32_t)!held_pads(i) << knob);
     i->knob_ms[knob] = i->ms ? i->ms : 1u;
     if (mc_has(i, hold, knob)) { mc_knob(i, hold, knob, by); return; }
     if (hold == NO_HOLD && what_at(i, hold, knob).kind == WHAT_PADS) pads_shape(i);
+    uint32_t used = i->controls.used;
     if (!turn_places(i, hold, knob, by)) controls_knob_in(&i->controls, hold, knob, by);
+    if (!brief_at(i, hold, knob) || used >> hold & 1u) return;
+    if (!i->slip_ms || i->ms - i->slip_ms >= KNOB_RESTS_MS) i->slip_ms = i->ms ? i->ms : 1u;
+    if (i->ms - i->slip_ms < TAP_SLIPS_MS) i->controls.used = used;
 }
 static void instrument_fader(instrument_t *i, uint32_t fader, uint32_t raw)
 {

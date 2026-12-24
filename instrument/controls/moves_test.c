@@ -156,6 +156,47 @@ static void a_hand_goes_on_past_the_end_of_a_take(void)
     }
 }
 
+static void a_knob_passes_over_when_its_button_is_let_go(void)
+{
+    static const uint8_t HOLDS[] = {PATCH, PARA, FX, SEQ, ARP, NOTE_REPEAT, SCALE, CHORD, GLOBE, KNOB_BANK};
+    for (uint32_t h = 0; h < sizeof HOLDS; h++) for (uint32_t early = 0; early <= 40u; early += 10u) {
+        fresh();
+        wait(500);
+        uint32_t sound = in.now.sound;
+        int32_t was = is(sound, J_FILTER);
+        instrument_button(&in, HOLDS[h], 1);
+        wait(HOLDS[h] == PATCH ? 60u : 400u);
+        for (uint32_t at = 0; at < early; at += 5u) { instrument_turn(&in, K4, 60); wait(5); }
+        instrument_button(&in, HOLDS[h], 0);
+        if (HOLDS[h] == PATCH) { EXPECT("a turn that slips under a tap of PATCH leaves it a tap", in.now.sound != sound); sound = in.now.sound; was = is(sound, J_FILTER); }
+        for (uint32_t at = 0; at < 600u; at += 5u) { instrument_turn(&in, K4, 60); wait(5); }
+        EXPECT("the knob is the sound's own again while it goes on turning", in.station ? is(sound, INSIDE[3]) != 0 : is(sound, J_FILTER) >= was + 60 * 80);
+    }
+    fresh();
+    wait(500);
+    int32_t was = is(in.now.sound, J_FILTER);
+    for (uint32_t at = 0; at < 300u; at += 5u) { instrument_turn(&in, K4, 20); wait(5); }
+    instrument_button(&in, FX, 1);
+    for (uint32_t at = 0; at < 600u; at += 5u) { instrument_turn(&in, K4, 20); wait(5); }
+    instrument_button(&in, FX, 0);
+    EXPECT("a sweep goes on over a throw of the other hand", is(in.now.sound, J_FILTER) >= was + 20 * 170);
+}
+
+static void a_latched_beat_leaves_the_throws(void)
+{
+    fresh();
+    in.now.repeats = 1;
+    in.now.value[0][J_REPEAT_LATCH] = VALUE_TOP;
+    repeat_set(&in);
+    instrument_key(&in, LOW_C, 100); wait(200); instrument_key(&in, LOW_C, 0);
+    wait(1000);
+    EXPECT("latched", in.repeat.latched == 1u);
+    press(FX);
+    instrument_key(&in, LOW_C, 100); wait(100); instrument_key(&in, LOW_C, 0);
+    let(FX);
+    EXPECT("FX and a low key throw, the latched beat stays", in.repeat.latched == 1u);
+}
+
 static void moves_leave_room_for_notes(void)
 {
     fresh();
@@ -175,7 +216,7 @@ static void moves_leave_room_for_notes(void)
     for (uint32_t n = 0; n < LINE_COUNT; n++) seen[n] = in.lines.line[n].seen;
     for (uint32_t block = 0; block < 3000u; block++) {
         uint32_t crowd = block % 11u == 0u, read = 0;
-        if (crowd) in.hits = 25;
+        if (crowd) in.hits = 50;
         turn();
         for (uint32_t n = 0; n < LINE_COUNT; n++) { since[n]++; if (in.lines.line[n].seen != seen[n]) { read++; since[n] = 0; seen[n] = in.lines.line[n].seen; } if (since[n] > longest) longest = since[n]; }
         EXPECT("a block full of notes reads no moves", !crowd || !read);
@@ -186,8 +227,8 @@ static void moves_leave_room_for_notes(void)
     for (uint32_t n = 0; n < LINE_COUNT; n++) { line_t *e = &in.lines.line[n]; line_flat(&in.lines, e); line_moves(&in.lines, e, 3840, 0, 7000); }
     wait(1000);
     uint32_t reads = 0;
-    for (uint32_t block = 0; block < 1000u; block++) { turn(); for (uint32_t n = 0; n < LINE_COUNT; n++) reads += in.lines.line[n].seen == (uint8_t)in.moves_turn; }
-    EXPECT("moves that rest are not read", reads <= 96u * 2u);
+    for (uint32_t block = 0; block < 1000u; block++) { turn(); for (uint32_t n = 0; n < LINE_COUNT; n++) { reads += in.lines.line[n].seen != seen[n]; seen[n] = in.lines.line[n].seen; } }
+    EXPECT("moves that rest are not read", reads <= 96u * 3u);
     in.loops.loop[3].own[OWN_SHAPES + 2] = 1;
     for (uint32_t block = 0; block < 8u; block++) turn();
     EXPECT("a value that another hand moved is read again", own(3, OWN_SHAPES + 2) == 7000);
@@ -781,6 +822,8 @@ int main(void)
     small_rules_of_moves();
     a_hand_goes_on_past_the_end_of_a_take();
     moves_leave_room_for_notes();
+    a_knob_passes_over_when_its_button_is_let_go();
+    a_latched_beat_leaves_the_throws();
     a_moment_under_other_hands();
     volumes_go_on_in_the_take();
     a_moved_speed_holds_all_along();
