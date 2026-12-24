@@ -45,7 +45,7 @@ typedef struct {
     uint32_t top, turn_at[LOOP_COUNT], by_hand_to[LOOP_COUNT], read_to[LOOP_COUNT], head[LOOP_COUNT], shifted_at[LOOP_COUNT];
     just_t just[LOOP_COUNT][JUST_COUNT];
     int8_t pace[LOOP_COUNT];
-    uint8_t groove;
+    uint8_t head_part[LOOP_COUNT], groove;
     uint8_t just_at[LOOP_COUNT];
     uint16_t paced, headed, shifted, fresh, undone;
     uint16_t free, notes_used, step, waits, changes, by_hand;
@@ -565,19 +565,20 @@ static void loop_reads(loops_t *l, uint32_t pad, uint32_t from, uint32_t to)
 {
     const loop_t *p = &l->loop[pad];
     uint32_t period = loop_period(p), begin = loop_position(p, from), end = loop_position(p, to);
-    if (!(l->paced >> pad & 1u)) { l->headed &= (uint16_t)~(1u << pad); loop_run(l, pad, from, begin + p->start, end + p->start, p->speed); return; }
+    if (!(l->paced >> pad & 1u)) { l->headed &= (uint16_t)~(1u << pad); l->head_part[pad] = 0; loop_run(l, pad, from, begin + p->start, end + p->start, p->speed); return; }
     int32_t pace = l->pace[pad] + p->held;
     uint32_t lap = begin / period * period;
-    if (!(l->headed >> pad & 1u)) { l->headed |= (uint16_t)(1u << pad); l->head[pad] = (begin - lap) * 4u; }
+    if (!(l->headed >> pad & 1u)) { l->headed |= (uint16_t)(1u << pad); l->head[pad] = (begin - lap) * 4u + l->head_part[pad]; }
     uint32_t turn = end / period * period, till = turn != lap ? from + loop_ticks(p, turn - begin) : to;
     if ((int32_t)(till - to) > 0) till = to;
     for (uint32_t part = 0; part < 2u; part++) {
         uint32_t ticks = part ? to - till : till - from, on = pace >= 0 ? (ticks * 4u) << pace : (ticks * 4u) >> -pace, base = part ? turn : lap;
         if (ticks) loop_run(l, pad, part ? till : from, base + l->head[pad] / 4u + p->start, base + (l->head[pad] + on) / 4u + p->start, pace);
         l->head[pad] += on;
-        if (turn == lap) return;
+        if (turn == lap) break;
         if (!part) l->head[pad] = 0;
     }
+    l->head_part[pad] = (uint8_t)(l->head[pad] & 3u);
 }
 
 static void loops_nearer(loops_t *l, uint32_t now)
