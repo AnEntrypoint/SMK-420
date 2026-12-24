@@ -84,7 +84,7 @@ ${dock('Touch a control on the panel, or read on.')}
 <li>Hold a button and the knobs change their work. Let go, and they are back.</li>
 <li>"At switch-on" gives the value with the first sound, ${facts.sounds[0][0]}. Other sounds start with other values.</li>
 <li>Knobs move from the value they have. Nothing jumps. Turn fast for more.</li>
-<li>"Coming" means: the panel on this page does it already, but no finished version for the keyboard has it yet.</li>
+<li>"Coming" means: the panel on this page does it already, but the newest version that was played through in the emulator does not have it yet. What has no mark was played there, not on a keyboard.</li>
 <li>While a loop plays, the movement of most knobs repeats, exactly as long as the loop. Turn the knob again to replace it. Movements made with KNOB BANK do not repeat.</li>
 <li>Held a pad or a button by mistake? &lt; takes back the last ${facts.undo} changes of the loops.</li></ul>
 ${partsHtml}` },
@@ -151,7 +151,7 @@ ${analysis.load ? `<h2 id="load">Time to compute the sound</h2>
 <p class="text">Measured in the emulator, not on a keyboard, with version <a href="${repo}/commit/${analysis.at}">${analysis.at}</a>, by the one who writes the sound code. The sound is made in blocks of 725 millionths of a second (µs), by two processors.</p>
 <table class="stack"><thead><tr><th>What plays</th><th>Longest block</th><th>Part of the time</th><th>Second processor</th></tr></thead><tbody>
 ${[['Usual playing', analysis.load.usual], ['Everything at once, with 12 drums', analysis.load.drums], ['From a change of kit on', analysis.load.kit], ['Everything at once, filter and phaser turned up', analysis.load.full]].map(([n, [a, b]]) => `<tr><th scope="row">${n}</th><td>${a} µs</td><td>${Math.round(a / 7.25)} %</td><td>${b} µs, ${Math.round(b / 7.25)} %</td></tr>`).join('')}</tbody></table>
-<p class="text">No block was missed. The aim: the longest block of the heaviest set takes 30 to 50 % of its time, on both processors. Time from key to sound: not measured yet.</p>` : ''}
+<p class="text">No block was missed. The aim: the longest block of the heaviest set takes 30 to 50 % of its time, on both processors. ${analysis.heavy > 50 ? 'This aim is not met yet.' : ''} Time from key to sound: not measured yet.</p>` : ''}
 <h2 id="not-yet">Not there yet</h2>
 <ul class="text"><li>GLOBE with the low keys F#, G# and A#: resample, input 1, input 2. While G# or A# is held, K1 will set the level of that input.</li><li>SCATTER, K6 with KNOB BANK, on its own.</li><li>What is marked "Coming" on the <a href="controls.html">controls page</a>. The panel here does it. A trial build with some of it was played in the emulator, and these were right: movements that repeat with the loop, a flat value for the whole loop, the volume effects, clearing all loops. The rest has not been played yet.</li><li>Playing together with an MC-420. The link has not come up in the emulator yet.</li><li>Storing is new. It works in this build, and faults A27 to A29, A37 and A40 below are about it.</li><li>A keyboard that runs it.</li></ul>
 <h2 id="faults">Faults our audit found</h2>

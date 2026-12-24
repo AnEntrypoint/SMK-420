@@ -108,7 +108,7 @@ export const LOW_SAYS = {
   FX: { says: 'Each lasts as long as the key is down. C throws the sound in hand to the reverb, D to the delay. E freezes the reverb. F cuts the bass, G sweeps the bass and the middle away, A cuts in sixteenths, B stops like a tape. The black keys repeat what was just played: a beat, a half, a quarter, an eighth, a sixteenth.' },
   SCALE: { says: 'The root note.' },
   CHORD: { says: 'The chord that one key plays.' },
-  GLOBE: { says: 'C starts all loops from the top on the next beat. C# lets a loop end on any beat instead of 1, 2, 4, 8 beats. D is silence while the key is down, echoes ring on. D# takes the drums off the 12 lowest keys, or puts them back; without them, all 37 keys play the sound in hand. E is half speed and F double speed while the key is down. While G is down, the keys above the drums move the notes of all loops up: at octave 0 the first one not at all, each next key by a semitone. Drums do not move. Let go of G: the loops are back. A loads what is stored in the place chosen with K8. If the loops stand, it is silent until you press SEQ PLAY. B does nothing.', later: [6, 8, 10], empty: [9] },
+  GLOBE: { says: 'C starts all loops from the top on the next beat. C# lets a loop end on any beat instead of 1, 2, 4, 8 beats. D is silence while the key is down, echoes ring on. E is half speed and F double speed while the key is down. While G is down, the keys above the drums move the notes of all loops up: at octave 0 the first one not at all, each next key by a semitone. Drums do not move. Let go of G: the loops are back. A loads what is stored in the place chosen with K8. If the loops stand, it is silent until you press SEQ PLAY. B does nothing. <strong class="mark">Coming.</strong> D# takes the drums off the 12 lowest keys, or puts them back; without them, all 37 keys play the sound in hand.', later: [6, 8, 10], empty: [9] },
   'FADER BANK': { says: 'Picks a drum. K1, K2 and K4 to K8 then change this drum alone, K3 is the rumble of the kick, FADER3 is the drum\'s level and FADER4 its length.' },
 };
 export const LOW_PLAIN = {
@@ -118,17 +118,17 @@ export const LOW_PLAIN = {
 
 export const CONTROLS = [
   { id: 'screen', name: 'Screen', at: 'screen', rows: [
-    { how: 'At rest, above', says: 'One column for each loop, its notes drawn from above to below. The green line is where the loop is now. The number below is its length in bars. The letter and the colour tell the sound: D drums, cream. B BASS, blue. L LEAD, pink. S STAB, light blue. P PAD, violet. A dim column is muted. A red one records. The second row of columns comes when it is needed.' },
-    { how: 'At rest, below', says: 'The sound in hand, the tempo, and the bar with its four beats. While there is no loop, the sound and the tempo are large. Which buttons are on, their own lights tell.' },
-    { how: 'When the keys go somewhere else', says: 'Two fields for a moment: where the 12 lowest keys go, and where the upper keys go. SMK-420 is this keyboard.' },
-    { how: 'While you turn or move', says: 'One large picture of what changes: the curve of a filter, echoes getting quieter, a level. If a loop holds a movement of it, that movement runs below. The white line is where the loop is now. A small spring means: the value goes back when you let go.' },
-    { how: 'While a button is held', says: 'The whole screen is for that button. The eight dots are K1 to K8 from left to right. K1, K3, K5 and K7 have their picture above the dots, K2, K4, K6 and K8 below. Dim pictures: these knobs keep their usual work. With some buttons, the 12 lowest keys come at the bottom after a moment, each with what it does. With PATCH, the 16 pads are drawn, each with its sound.' },
-    { how: 'While a loop records', says: 'Red, with the length so far in bars and beats.' }] },
+    { how: 'At rest, above', state: 'coming', says: 'One column for each loop, its notes drawn from above to below. The green line is where the loop is now. The number below is its length in bars. The letter and the colour tell the sound: D drums, cream. B BASS, blue. L LEAD, pink. S STAB, light blue. P PAD, violet. A dim column is muted. A red one records. The second row of columns comes when it is needed.' },
+    { how: 'At rest, below', state: 'coming', says: 'The sound in hand, the tempo, and the bar with its four beats. While there is no loop, the sound and the tempo are large. Which buttons are on, their own lights tell.' },
+    { how: 'When the keys go somewhere else', state: 'coming', says: 'Two fields for a moment: where the 12 lowest keys go, and where the upper keys go. SMK-420 is this keyboard.' },
+    { how: 'While you turn or move', state: 'coming', says: 'One large picture of what changes: the curve of a filter, echoes getting quieter, a level. If a loop holds a movement of it, that movement runs below. The white line is where the loop is now. A small spring means: the value goes back when you let go.' },
+    { how: 'While a button is held', state: 'coming', says: 'The whole screen is for that button. The eight dots are K1 to K8 from left to right. K1, K3, K5 and K7 have their picture above the dots, K2, K4, K6 and K8 below. Dim pictures: these knobs keep their usual work. With some buttons, the 12 lowest keys come at the bottom after a moment, each with what it does. With PATCH, the 16 pads are drawn, each with its sound.' },
+    { how: 'While a loop records', state: 'coming', says: 'Red, with the length so far in bars and beats.' }] },
   { id: 'pads', name: 'Pads', at: 'pad', rows: [
     { how: 'Press an empty pad', says: 'Records a loop. It begins with your first note. With other loops playing, it begins with the press.', covers: ['pad,-empty'] },
     { how: 'Press it again', says: 'The loop is closed at the nearest 1, 2, 4, 8, 16, 32 or 64 beats and plays. The first loop sets the tempo if none was set.', covers: ['pad,-recording'] },
     { how: 'Press a playing pad', says: 'Mutes it at once. Press again: it plays again, in place.', covers: ['pad,-playing-/-muted'] },
-    { how: 'Hold a pad', says: 'Held alone for {erase} seconds it is erased. In the last second it blinks. &lt; brings it back.', covers: ['pad'] },
+    { how: 'Hold a pad', state: 'coming', says: 'Held alone for {erase} seconds it is erased. In the last second it blinks. &lt; brings it back.', covers: ['pad'] },
     { how: 'Hold a pad and turn', state: 'coming', says: 'The knobs are this loop\'s own. The first turn also takes back the mute, and the pad is not erased.', covers: ['k1-k8@pad-held,-or-touched-under-fader-bank:s'] },
     { how: 'Light', says: 'Red: records. Green: plays. Yellow: muted. Faint red: the pad that SEQ REC takes next.' }], also: { page: 12, title: 'A loop\'s own knobs', how: 'With a pad held', says: 'While its pad is held, or while FADER BANK is held after you picked the loop.' } },
   { id: 'low-keys', name: 'The 12 lowest keys', at: 'low', rows: [
@@ -153,7 +153,7 @@ export const CONTROLS = [
   { id: 'fader-bank', name: 'FADER BANK', at: 'b1', page: 2, rows: [
     { how: 'Tap', state: 'coming', says: 'Lit: K1 to K8 are eight volume effects on the sound in hand. Tap again: the knobs are back, the effects stay as you set them.', covers: ['fader-bank@tap', 'k1-k8@after-a-fader-bank-tap'] },
     { how: 'Hold, and hold a pad too', state: 'coming', says: 'K1 to K8 are the same eight volume effects, on this loop alone. The loop plays on.', covers: ['k1-k8@fader-bank-+-pad-held'] },
-    { how: 'Hold and press a pad', says: 'Picks this loop without muting it. When you let go of the pad, K1 to K8 are this loop\'s <a href="controls.html#pads">own knobs</a>.', covers: ['pad-or-drum-key@fader-bank'] },
+    { how: 'Hold and press a pad', state: 'coming', says: 'Picks this loop without muting it. When you let go of the pad, K1 to K8 are this loop\'s <a href="controls.html#pads">own knobs</a>.', covers: ['pad-or-drum-key@fader-bank'] },
     { how: 'Hold, press a kick key, turn K3', says: 'RUMBLE: the low room behind the kick, one for both kicks. Each style starts with its own amount.', covers: ['k3@fader-bank-+-kick:s'] }],
     holds: 'The faders are the levels of the picked loop and its three neighbours.', also: { page: 13, title: 'Eight volume effects', how: 'After a tap on FADER BANK', says: 'After a tap: on the sound in hand. With a pad held too: on this loop.' } },
   { id: 'back', name: '&lt;', at: 'b2', plain: '< (back)', rows: [
@@ -165,11 +165,11 @@ export const CONTROLS = [
   { id: 'out', name: '&gt;', at: 'b3', plain: '> (out)', rows: [
     { how: 'Tap', setup: 'ko', says: 'The keys play the KO instead of the inner sounds. Tap again: back.', covers: ['>@tap-/-hold'] },
     { how: 'Hold', setup: 'ko', says: 'The same, only while it is held.' },
-    { how: 'With the drums off', setup: 'ko', says: 'All 37 keys and the pitch wheel go to the KO. Hold GLOBE and press low D#: off, or on again.' },
+    { how: 'With the drums off', setup: 'ko', state: 'coming', says: 'All 37 keys and the pitch wheel go to the KO. Hold GLOBE and press low D#: off, or on again.' },
     { how: 'Alone', setup: 'alone', says: 'The keys you switch over are silent, because nothing is connected. Tap again to come back.' }] },
   { id: 'octave', name: 'OCTAVE −, OCTAVE +', at: 'b4 b5', rows: [
     { how: 'Tap', says: 'The upper keys an octave lower or higher, up to three. With the drums off: all keys.', covers: ['octave--,-+@tap'] },
-    { how: 'Hold both for a second', says: 'Opens the STORE page. K1 chooses what: the whole set, the loops, the sound in hand, the kit, the state at switch-on, or EMPTY. K8 chooses the place, 1 to 6. OCTAVE + stores, OCTAVE − leaves. It stores only in silence, up to 3 seconds after the last drum. If there is no room, the page says so. <strong class="mark">Coming.</strong> EMPTY frees a place: hold OCTAVE + for a second.', covers: ['octave---and-+@held-1-s'] }] },
+    { how: 'Hold both for a second', says: 'Opens the STORE page. K1 chooses what: the whole set, the loops, the sound in hand, the kit, or the state at switch-on. K8 chooses the place, 1 to 6. OCTAVE + stores, OCTAVE − leaves. It stores only in silence, up to 3 seconds after the last drum. <strong class="mark">Coming.</strong> If there is no room, the page says so. EMPTY, the last choice of K1, frees a place: hold OCTAVE + for a second.', covers: ['octave---and-+@held-1-s'] }] },
   { id: 'play', name: 'SEQ PLAY', at: 'b16', rows: [
     { how: 'Press', says: 'Stops all loops. Press again: the same loops come back from the top.', covers: ['play@tap'] }] },
   { id: 'rec', name: 'SEQ REC', at: 'b17', rows: [

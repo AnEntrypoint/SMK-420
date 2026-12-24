@@ -79,29 +79,11 @@ GIVES(look) uint32_t look(uint32_t pieces)
     return drawn;
 }
 
-static void own_knobs_shown(void)
-{
-    for (uint32_t k = 0; k < CONTROL_KNOBS; k++) {
-        if (view.held || strip_pad(&in, NO_HOLD, k) == NOBODY) continue;
-        uint32_t job = job_at(PAGE_STRIP, SIDE_SMK, k), works = strip_works() >> k & 1u;
-        scr_dial_t *d = &shown.dial[k];
-        d->name[0] = d->text[0] = 0;
-        scr_say(d->name, sizeof d->name, JOB[job].name);
-        if (works) scr_say_value(d->text, sizeof d->text, scr_shows(&view, job), scr_places(job), view.value[k], 0);
-        else scr_say(d->text, sizeof d->text, "-");
-        if (view.touched != k) continue;
-        shown.line[2][0] = shown.line[4][0] = shown.line[5][0] = 0;
-        scr_say(shown.line[2], sizeof shown.line[2], d->text);
-        scr_say(shown.line[4], sizeof shown.line[4], d->name);
-    }
-}
-
 GIVES(see) void see(void)
 {
     colour_t pad[PAD_COUNT];
     screen_player(&live, &in, now_ms(), &view);
     screen_shown(&view, &shown);
-    own_knobs_shown();
     lights_pads(&in, &view, pad);
     for (uint32_t p = 0; p < PAD_COUNT; p++) { lights[3 * p] = pad[p].red; lights[3 * p + 1] = pad[p].green; lights[3 * p + 2] = pad[p].blue; }
     lights_buttons(&in, &view, lights + 3 * PAD_COUNT);
