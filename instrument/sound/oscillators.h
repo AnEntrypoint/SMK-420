@@ -220,17 +220,13 @@ static void snd_voice_waves(const snd_pitches_t *w, const snd_gains_t *g, float 
             if (g->share[o] == 0.0f) continue;
             float sign = SIGN[o], saw = g->saw * g->share[o], pulse = -g->pulse * g->share[o];
             uint32_t phase = w->phase[o], step = w->step[o];
+            float gain = saw;
             int synced = w->ratio[o] > 1.0001f;
             if (synced && saw > 1e-4f) snd_saw_synced(&k, n, phase, step, w->ratio[o], saw, saw * sign);
-            if (saw > 1e-4f && !synced) {
-                if (w->fine) snd_saw_fine(&k, n, phase, step, saw, saw * sign);
-                else snd_saw(&k, n, phase, step, saw, saw * sign);
-            }
-            if (pulse < -1e-4f) {
-                uint32_t bent = phase + w->offset, climbed = step + w->bend;
-                if (w->fine) snd_saw_fine(&k, n, bent, climbed, pulse, pulse * sign);
-                else snd_saw(&k, n, bent, climbed, pulse, pulse * sign);
-            }
+            for (uint32_t second = 0; SND_SEEN(second) < 2; second++, phase += w->offset, step += w->bend, gain = pulse)
+                if (!(second ? pulse < -1e-4f : saw > 1e-4f && !synced)) continue;
+                else if (w->fine) snd_saw_fine(&k, n, phase, step, gain, gain * sign);
+                else snd_saw(&k, n, phase, step, gain, gain * sign);
         }
         snd_stack_heard(&k, 0, mid, n);
         if (sides > 1u) snd_stack_heard(&k, 1, side, n);

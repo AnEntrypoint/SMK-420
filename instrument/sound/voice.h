@@ -368,7 +368,9 @@ static __attribute__((noinline)) void snd_voice_speaks(const snd_part_t *p, snd_
         }
     }
     float first[SND_BLOCK], wet = patch->vowel * 4.0f;
-    SND_FULL for (uint32_t m = 0; m < 2; m++) {
+    for (uint32_t m = 0;;) {
+        m = SND_SEEN(m);
+        if (m >= 2u) break;
         float in = v->lips[m][0], near = v->lips[m][1], far = v->lips[m][2], s0 = v->mouth[m][0], s1 = v->mouth[m][1];
         if (!m) {
             SND_EACH(i, n, SND_TWO) {
@@ -387,6 +389,7 @@ static __attribute__((noinline)) void snd_voice_speaks(const snd_part_t *p, snd_
         }
         v->mouth[m][0] = snd_quiet(s0);
         v->mouth[m][1] = snd_quiet(s1);
+        m++;
     }
     if (p->stacked > 1u) SND_EACH(i, n, SND_FOUR) side[i] *= dry;
 }

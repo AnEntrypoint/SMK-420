@@ -770,10 +770,12 @@ static void snd_rig_dry(snd_rig_t *r, snd_pair_t *low, snd_pair_t *full, int *br
         float *l = thin == 2u ? low->left : full->left, *q = thin == 2u ? low->right : full->right;
         if (thin == 1u && !*bright) {
             *bright = 1;
-            SND_EACH(i, steps, SND_FOUR) { gain += up; l[i] = left[i] * gain; q[i] = right[i] * gain; }
+            SND_TWO
+            for (uint32_t i = 0; i < steps; i++) { gain += up; l[i] = left[i] * gain; q[i] = right[i] * gain; }
             continue;
         }
-        SND_EACH(i, steps, SND_FOUR) { gain += up; l[i] += left[i] * gain; q[i] += right[i] * gain; }
+        SND_TWO
+        for (uint32_t i = 0; i < steps; i++) { gain += up; l[i] += left[i] * gain; q[i] += right[i] * gain; }
     }
     r->duck_up = (r->duck.gain - r->ducked) * (1.0f / (float)SND_BLOCK);
 }
@@ -807,7 +809,8 @@ static void snd_rig_finish(snd_rig_t *r, float *left, float *right, uint32_t n)
         right[i] += 0.16f * hiss * snd_noise(&r->seed);
     }
     snd_pulse_pump(&r->pulse, r->position, left, right, n);
-    SND_EACH(i, n, SND_FOUR) {
+    SND_TWO
+    for (uint32_t i = 0; i < n; i++) {
         left[i] += page->bus[SND_TRACK_DRUMS].left[i];
         right[i] += page->bus[SND_TRACK_DRUMS].right[i];
     }

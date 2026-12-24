@@ -83,7 +83,7 @@ static inline __attribute__((always_inline)) void snd_drive_drawn(const float *c
     float scale = h->hot * ((float)(SND_CURVE / 2) / 2.112f), dark = h->dark, amount = h->amount, amount_up = h->amount_up, lean = h->lean;
     float low0 = low[0], low1 = low[1], last = *tone, before = h->before, after = h->after, sum = 0.0f, scaled = scale * scale;
     before *= scaled;
-    SND_EACH(i, n, SND_FOUR) {
+    SND_EACH(i, n, SND_TWO) {
         float dry = io[i], high = dry;
         if (split) {
             low0 += share * (dry - low0);
@@ -117,11 +117,9 @@ static inline __attribute__((always_inline)) void snd_drive_side(float share, sn
 {
     snd_glow_t g = {h->wet, h->hot, h->hard, h->dark, h->amount, low[0], low[1], *tone, h->before, h->after, 0.0f};
     SND_ONCE
-    SND_PARTS(i, n, 4u) {
+    SND_PARTS(i, n, 2u) {
         io[i] = snd_drive_step(&g, h, io[i], share, folds, 1);
         io[i + 1u] = snd_drive_step(&g, h, io[i + 1u], share, folds, 0);
-        io[i + 2u] = snd_drive_step(&g, h, io[i + 2u], share, folds, 1);
-        io[i + 3u] = snd_drive_step(&g, h, io[i + 3u], share, folds, 0);
     }
     low[0] = snd_quiet(g.low0);
     low[1] = snd_quiet(g.low1);
