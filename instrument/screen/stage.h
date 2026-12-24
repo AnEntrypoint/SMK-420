@@ -447,13 +447,15 @@ static void stage_tells(screen_t *s, const screen_view_t *v)
         for (uint32_t part = 0; part < 2u; part++) {
             uint32_t to = (part ? v->keys_to : v->low_to) % 3u;
             stage_put(s, ITEM_BOX, part ? 82 : 0, 30, part ? 158 : 80, 180, SCR_SIDE_INK[to]);
-            stage_word(s, part ? 82 : 0, 30, part ? 158 : 80, 180, TO[to], part || to == SCR_TO_KO ? SCR_FACE_VALUE : SCR_FACE_LABEL, 1, SCR_GROUND);
+            stage_word(s, part ? 82 : 0, 30, part ? 158 : 80, 90, TO[to], part || to == SCR_TO_KO ? SCR_FACE_VALUE : SCR_FACE_LABEL, 1, SCR_GROUND);
+            for (uint32_t k = 0; k < (part ? 7u : 3u); k++) stage_put(s, ITEM_BOX, (part ? 90 : 7) + (int32_t)k * (part ? 21 : 23), 122, part ? 18 : 20, 80, SCR_GROUND);
         }
         return;
     }
     if (tells == TELLS_FLAT) {
-        stage_item_t *i = stage_put(s, ITEM_SIGN, 0, 20, 240, 200, STAGE_BLUE);
+        stage_item_t *i = stage_put(s, ITEM_SIGN, 0, 6, 240, 160, STAGE_BLUE);
         i->sign = SIGN_FLAT;
+        stage_word(s, 0, 176, 240, 60, "FLAT", SCR_FACE_HERO, 1, SCR_INK);
         return;
     }
     uint32_t page = tells == TELLS_CLEAN ? PAGE_FX : PAGE_BIG;
