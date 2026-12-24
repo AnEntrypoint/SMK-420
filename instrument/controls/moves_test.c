@@ -279,6 +279,27 @@ static void a_seam_comes_in_time(void)
     }
 }
 
+static void a_seam_missed_is_made_up(void)
+{
+    static const int8_t SPEED[] = {-1, 0, 1};
+    for (uint32_t s = 0; s < 3u; s++) {
+        fresh();
+        loop_of(0, 20, 4);
+        line_t *e = lines_begin(&in.lines, own_key(0, OWN_SHAPES), 0, 9000, 0, in.loops.step);
+        e->loop_born = in.loops.loop[0].born;
+        EXPECT("a move with a jump at the seam", line_moves(&in.lines, e, 3840, 0, 9000) && line_adds(&in.lines, e, 1900, 4000));
+        in.loops.loop[0].speed = SPEED[s];
+        in.loops.cursor[0].ready = 0;
+        wait(300);
+        uint32_t at = 0, was = 0;
+        for (uint32_t block = 0; block < 20000u; block++) { turn(); was = at; at = loop_position(&in.loops.loop[0], instrument_tick(&in)) % 3840u; if (was > 3000u && at < 1000u) break; }
+        for (uint32_t block = 0; block < 12u; block++) { in.hits = 200; turn(); }
+        for (uint32_t block = 0; block < 2u; block++) turn();
+        EXPECT("after twelve full blocks it stands where it should at once", abs(value_at(&in, e->key) - 9000) <= 60);
+        if (abs(value_at(&in, e->key) - 9000) > 60) printf("speed %d: %d\n", SPEED[s], value_at(&in, e->key));
+    }
+}
+
 static void moves_leave_room_for_notes(void)
 {
     fresh();
@@ -310,8 +331,8 @@ static void moves_leave_room_for_notes(void)
         EXPECT("and none more than its room", read * MOVE_COSTS <= HANDS_ROOM);
         for (uint32_t pad = 0; pad < 12u; pad++) missed += !(in.shapes_late >> pad & 1u) && !rig.shapes.open[pad];
     }
-    EXPECT("each follows its hand within 16 ms", furthest <= 100u);
-    if (furthest > 84u) printf("%u away at %u\n", furthest, furthest_at);
+    EXPECT("each follows its hand within 18 ms", furthest <= 100u);
+    if (furthest > 100u) printf("%u away at %u\n", furthest, furthest_at);
     for (uint32_t n = 0; n < LINE_COUNT; n++) { line_t *e = &in.lines.line[n]; line_flat(&in.lines, e); line_moves(&in.lines, e, 3840, 0, 7000); }
     wait(1000);
     uint32_t reads = 0;
@@ -911,6 +932,7 @@ int main(void)
     small_rules_of_moves();
     a_hand_goes_on_past_the_end_of_a_take();
     a_seam_comes_in_time();
+    a_seam_missed_is_made_up();
     moves_leave_room_for_notes();
     sleeping_moves_wake_in_time();
     a_knob_passes_over_when_its_button_is_let_go();

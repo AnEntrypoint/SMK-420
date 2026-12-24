@@ -94,7 +94,8 @@ fn play(package: &[u8], folder: &str, pictures: &str, notes_of: [&[u8]; 5], drum
     if moves > 0 {
         const KEPT: u8 = 5;
         let hands_word = cost + 4 + whole * 4;
-        let clear = |k: &mut Keyboard| for at in [whole, block] { for b in 0..4 { k.m.soc.write8(cost + 4 + at * 4 + b, 0); } };
+        let worst_at = hands_at + 16 * HANDS.len() as u32;
+        let clear = |k: &mut Keyboard| { for at in [whole, block] { for b in 0..4 { k.m.soc.write8(cost + 4 + at * 4 + b, 0); } } for b in 0..4 { k.m.soc.write8(worst_at + b, 0); } };
         let peak = |k: &mut Keyboard, ms: u64| { let mut best = (0u32, 0u64); for at in 0..ms { clear(k); k.wait(1); let took = k.word(hands_word); if took > best.0 { best = (took, at); } } best.1 };
         let begins = |k: &mut Keyboard| { k.button(PLAY, true); k.wait(20); k.button(PLAY, false); k.wait(300); k.button(PLAY, true); k.wait(20); k.button(PLAY, false); };
         let ready = |k: &mut Keyboard, what: u8| if what != BACK { k.button(PATCH, true); };
@@ -127,7 +128,7 @@ fn play(package: &[u8], folder: &str, pictures: &str, notes_of: [&[u8]; 5], drum
                 clear(&mut k);
                 act(&mut k, what);
                 k.wait(30);
-                if n < 3 { acts.push((format!("{name}, {early} ms before all loops strike"), k.word(hands_word) as f64 / 24.0, k.word(cost + 4 + block * 4) as f64 / 24.0)); }
+                if n < 3 { let parts = HANDS.iter().enumerate().map(|(p, part)| format!("{part} {:.0}", k.word(hands_at + 4 * (2 * HANDS.len() + p) as u32) as f64 / 24.0)).collect::<Vec<_>>().join(" "); acts.push((format!("{name}, {early} ms before all loops strike ({parts})"), k.word(hands_word) as f64 / 24.0, k.word(cost + 4 + block * 4) as f64 / 24.0)); }
                 ends(&mut k, what);
             }
         }

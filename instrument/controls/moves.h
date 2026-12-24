@@ -353,7 +353,7 @@ static void line_reads(instrument_t *i, line_t *e, uint32_t ticks, uint32_t bloc
     if (line_runs(e) && !e->steps) {
         uint32_t passed = line_since(e, place, e->from);
         uint32_t went = (uint8_t)(i->moves_turn - e->seen);
-        if (passed < e->passed && e->passed - passed > SEAM_TICKS) { e->slide = value == e->out ? 0u : SLIDE_BLOCKS; went = 1u + passed / (block + 1u); }
+        if (passed < e->passed && e->passed - passed > SEAM_TICKS) { e->slide = value == e->out ? 0u : SLIDE_BLOCKS; went = 1u + ticks_at(i->loops.loop[e->pad].speed, passed) / (block + 1u); }
         e->passed = (uint16_t)passed;
         if (went < e->slide) { value = e->out + (value - e->out) * (int32_t)went / e->slide; e->slide = (uint8_t)(e->slide - went); }
         else e->slide = 0;

@@ -1202,6 +1202,43 @@ static void a_note_right_after_a_setup_has_its_sound(void)
     }
 }
 
+static int32_t setup_and_back(uint32_t blocks)
+{
+    fresh();
+    beat_loop(0);
+    hand_turns(&in, own_key(0, OWN_LEVEL), 9000);
+    line_t *e = lines_begin(&in.lines, sound_key(SOUND_BASS, J_FILTER), 0, 3000, 0, in.loops.step);
+    e->loop_born = in.loops.loop[0].born;
+    EXPECT("a move", line_moves(&in.lines, e, 960, 0, 3000) && line_adds(&in.lines, e, 480, 5000));
+    wait(700);
+    in.moment[1] = in.now;
+    in.moment[1].used = 1;
+    in.moment[1].value[SOUND_BASS][J_FILTER] = 12000;
+    moment_call(&in, 1);
+    EXPECT("the setup's own value stands at once", in.now.value[SOUND_BASS][J_FILTER] == 12000);
+    for (uint32_t n = 0; n < blocks; n++) { turn(); EXPECT("no move of the old setup writes into the new one", in.now.value[SOUND_BASS][J_FILTER] == 12000); }
+    instrument_button(&in, BACK, 1); wait(30); instrument_button(&in, BACK, 0);
+    for (uint32_t n = 0; n < 3u; n++) turn();
+    EXPECT("taken back, the move runs again", e->state == LINE_ON && line_runs(e) && !in.acting);
+    wait(400);
+    return in.now.value[SOUND_BASS][J_FILTER];
+}
+
+static void a_setup_comes_in_two_steps(void)
+{
+    for (uint32_t blocks = 0; blocks < 5u; blocks++) { int32_t value = setup_and_back(blocks); EXPECT("and writes its own values", value >= 2900 && value <= 5100); }
+    fresh();
+    in.moment[1] = in.moment[2] = in.now;
+    in.moment[1].used = in.moment[2].used = 1;
+    in.moment[1].value[SOUND_BASS][J_FILTER] = 12000;
+    in.moment[2].value[SOUND_BASS][J_FILTER] = 2000;
+    int32_t was = in.now.value[SOUND_BASS][J_FILTER];
+    moment_call(&in, 1);
+    moment_call(&in, 2);
+    undo(&in);
+    EXPECT("two at once are two steps", in.now.value[SOUND_BASS][J_FILTER] == 12000 && was != 12000);
+}
+
 static void small_rules_of_sound(void)
 {
     fresh();
@@ -1245,6 +1282,7 @@ int main(int count, char **words)
     a_loops_level_is_a_level();
     second_press_latches_held_or_not();
     a_note_right_after_a_setup_has_its_sound();
+    a_setup_comes_in_two_steps();
     a_patch_gets_its_own_number_back();
     a_number_that_is_gone_is_a_passed_one();
     keys_of_a_hold();
