@@ -439,6 +439,28 @@ static void loops_have_dials_of_their_own(void)
     snd_rig_own(&rig, 0, 99, 5);
 }
 
+static void rate_never_flutters(void)
+{
+    for (uint32_t s = 0; s < SND_STYLES; s++) for (uint32_t k = SND_LEAD; k < SND_KINDS; k++) {
+        begin();
+        for (uint32_t t = 0; t < SND_TRACKS; t++) snd_rig_set(&rig, t, SND_TRACK_DRIVE, 9000);
+        for (uint32_t j = 0; j < SND_KINDS; j++) { snd_rig_sound(&rig, j, s); rig.part[j].patch.sustain = rig.part[j].patch.open_sustain = 1.0f; rig.part[j].patch.motion = 0.0f; rig.part[j].target[SND_MOTION] = 0.0f; for (uint32_t i = 0; i < 4; i++) snd_part_on(&rig.part[j], 60 + 4 * i, 100); }
+        run(0, 32000);
+        uint32_t turns = 0, was = rig.part[k].halved, asked = 0;
+        for (uint32_t step = 0; step < 64; step++) {
+            if (step & 1u) for (uint32_t d = 0; d < SND_DRUMS; d++) snd_rig_hit(&rig, d, 110);
+            for (uint32_t b = 0; b < 170; b++) { run(0, SND_BLOCK); turns += rig.part[k].halved != was; was = rig.part[k].halved; asked |= rig.part[k].crowded; }
+        }
+        CHECK(!turns, "%s held through eight bars changes its rate %u times", snd_sound(k, s)->name, turns);
+        snd_part_all_off(&rig.part[k]);
+        snd_part_on(&rig.part[k], 60, 100);
+        rig.part[k].voices[0].loud = 0.0f;
+        for (uint32_t i = 0; i < rig.part[k].count; i++) if (!rig.part[k].voices[i].gate) rig.part[k].voices[i].part_of_loud = 0;
+        run(0, 3200);
+        CHECK(rig.part[k].halved || !asked || rig.part[k].excess > SND_BRIGHTEST, "%s struck anew under load stays at the full rate", snd_sound(k, s)->name);
+    }
+}
+
 int main(int count, char **given)
 {
     if (count > 1 && !strcmp(given[1], "cost")) { cost(); return 0; }
@@ -454,6 +476,7 @@ int main(int count, char **given)
     nothing_hangs();
     nothing_broken_goes_out();
     loops_have_dials_of_their_own();
+    rate_never_flutters();
     shapes();
     motions();
     extremes();
