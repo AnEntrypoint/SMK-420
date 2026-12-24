@@ -1195,8 +1195,10 @@ static void a_note_right_after_a_setup_has_its_sound(void)
         moment_call(&in, 1);
         strike(&in, instrument_tick(&in), kind, 60, 100, SND_LIVE);
         EXPECT("the note has the new sound at once", rig.part[kind].patch.decay == want->decay && rig.part[kind].patch.cutoff == want->cutoff);
-        wait(30);
-        for (uint32_t other = 0; other < SOUND_DRUMS; other++) EXPECT("all have it soon", rig.part[other].patch.decay == set_sound(&in.now, other)->patch.decay);
+        EXPECT("the others come one a block", in.anew);
+        for (uint32_t n = 0; n < 6u; n++) turn();
+        EXPECT("and soon", !in.anew);
+        for (uint32_t other = 0; other < SOUND_DRUMS; other++) if (other != kind) EXPECT("all have it soon", rig.part[other].patch.decay == set_sound(&in.now, other)->patch.decay);
     }
 }
 

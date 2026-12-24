@@ -19,7 +19,7 @@ enum {
 enum {
     KNOB_RESTS_MS = 400, JOB_ROOM = 128, OWN_ROOM = 32, KEY_DRUMS = SOUND_COUNT * JOB_ROOM, KEY_LOOPS = KEY_DRUMS + KIT_DRUMS * CONTROL_COUNT, KEY_LIVE = KEY_LOOPS + LOOP_COUNT * OWN_ROOM, KEY_AUTOMATION = KEY_LIVE + SND_SHAPES,
     NO_KEY = 0xFFFF, CHANGE_COUNT = 64, BRIEF_COUNT = 24, SLIDE_BLOCKS = 7,
-    HANDS_ROOM = 210, HIT_COSTS = 12, MOVE_COSTS = 13, SHAPE_COSTS = 5, CURVE_COSTS = 2, ACT_HITS = 25, SOUND_HITS = 3, REFRESH_COSTS = 68, REST_COSTS = 5, WALK_COSTS = 28, LINES_A_BLOCK = 48, MOVES_REST = 64, KNOB_SLIPS_MS = 150, TAP_SLIPS_MS = 60, RELEASE_SEEN_MS = 20, SHAPES_AT_ONCE = 6
+    HANDS_ROOM = 210, HIT_COSTS = 12, MOVE_COSTS = 13, SHAPE_COSTS = 5, CURVE_COSTS = 2, ACT_HITS = 25, SOUND_HITS = 3, REFRESH_COSTS = 68, REST_COSTS = 5, WALK_COSTS = 28, ROOM_TO_SPARE = 130, MOVES_REST = 64, KNOB_SLIPS_MS = 150, TAP_SLIPS_MS = 60, RELEASE_SEEN_MS = 20, SHAPES_AT_ONCE = 6
 };
 enum { LOW_C, LOW_CS, LOW_D, LOW_DS, LOW_E, LOW_F, LOW_FS, LOW_G, LOW_GS, LOW_A, LOW_AS, LOW_B, RESET, CHOICES, FIRST_RATE_KEY = 24, RESET_KEY = 36 };
 enum { SAYS_NOTHING, SAYS_FULL, SAYS_ALONE, SAYS_CLEAN, SAYS_DROP, SAYS_STOP, SAYS_PLAY, SAYS_BACK, SAYS_THROWN, SAYS_STORED, SAYS_CALLED, SAYS_EMPTIED, SAYS_KEPT, SAYS_NOT_THERE, SAYS_CLEARED, SAYS_DROPPED, SAYS_LOADED, SAYS_ARP_LATCHED, SAYS_REPEAT_LATCHED, SAYS_SCALE, SAYS_PADS, SAYS_DRUM, SAYS_PHRASE, SAYS_PHRASE_OFF, SAYS_FLAT, SAYS_AUTOMATION, SAYS_SOUND_GONE };
@@ -907,8 +907,10 @@ SND_RARE static void moment_call(instrument_t *i, uint32_t place)
     i->swapped = SWAPPED_MOMENT;
     i->was.playing = (uint16_t)loops_heard_next(i);
     lines_stop_coming(i);
-    for (line_t *e = i->lines.line; e < i->lines.line + LINE_COUNT; e++) if (e->state == LINE_ON && line_of_setup(e)) line_sleeps(e, i->swapped_step);
-    for (line_t *e = i->lines.line; e < i->lines.line + LINE_COUNT; e++) if (e->state == LINE_ASLEEP && line_runs_in(i, e, place)) line_wakes(e, i->swapped_step);
+    for (line_t *e = i->lines.line; e < i->lines.line + LINE_COUNT; e++) {
+        if (e->state == LINE_ON && line_of_setup(e)) line_sleeps(e, i->swapped_step);
+        if (e->state == LINE_ASLEEP && line_runs_in(i, e, place)) line_wakes(e, i->swapped_step);
+    }
     int16_t light = i->now.value[0][J_LIGHT], output = i->now.value[0][J_OUTPUT], tempo = i->now.value[0][J_TEMPO], page = i->now.value[0][J_FAMILY];
     i->now = *m;
     i->now.sound = sound;

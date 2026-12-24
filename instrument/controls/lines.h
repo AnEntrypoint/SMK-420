@@ -268,16 +268,25 @@ SND_RARE static void line_fits(lines_t *l, line_t *e, uint32_t length, uint32_t 
     e->base = e->reads = NO_NODE;
 }
 
-static void lines_step_back(lines_t *l, uint32_t step, uint32_t pads)
+SND_RARE static uint32_t lines_step_back(lines_t *l, uint32_t step, uint32_t pads)
 {
-    for (line_t *e = l->line; e < l->line + LINE_COUNT; e++) if (e->state == LINE_ON && e->born == (uint16_t)step && pads >> e->pad % 32u & 1u) { if (line_kept(e)) line_sleeps(e, step); else line_drop(l, e); }
-    for (line_t *e = l->line; e < l->line + LINE_COUNT; e++) if (e->state == LINE_ON && e->woke == (uint16_t)step && e->woke != e->slept && pads >> e->pad % 32u & 1u) { line_sleeps(e, e->slept); e->woke = e->slept; }
-    uint32_t on[LINE_KEYS / 32] = {0};
-    for (const line_t *e = l->line; e < l->line + LINE_COUNT; e++) if (e->state == LINE_ON) on[e->key / 32u % (LINE_KEYS / 32)] |= 1u << (e->key & 31u);
+    uint32_t on[LINE_KEYS / 32] = {0}, running = 0;
+    for (line_t *e = l->line; e < l->line + LINE_COUNT; e++) {
+        if (e->state != LINE_ON) continue;
+        if (pads >> e->pad % 32u & 1u) {
+            if (e->born == (uint16_t)step) { if (line_kept(e)) line_sleeps(e, step); else line_drop(l, e); continue; }
+            if (e->woke == (uint16_t)step && e->woke != e->slept) { line_sleeps(e, e->slept); e->woke = e->slept; continue; }
+        }
+        on[e->key / 32u % (LINE_KEYS / 32)] |= 1u << (e->key & 31u);
+        running |= 1u << e->pad % 32u;
+    }
     for (line_t *e = l->line; e < l->line + LINE_COUNT; e++) {
         if (e->state != LINE_ASLEEP || e->gone != (uint16_t)step || e->born == (uint16_t)step || !(pads >> e->pad % 32u & 1u)) continue;
         uint32_t *there = &on[e->key / 32u % (LINE_KEYS / 32)], bit = 1u << (e->key & 31u);
-        if (*there & bit) line_drop(l, e);
-        else { e->state = LINE_ON; *there |= bit; }
+        if (*there & bit) { line_drop(l, e); continue; }
+        e->state = LINE_ON;
+        *there |= bit;
+        running |= 1u << e->pad % 32u;
     }
+    return running;
 }

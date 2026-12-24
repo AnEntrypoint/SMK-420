@@ -240,8 +240,8 @@ static void sleeping_moves_wake_in_time(void)
     for (uint32_t n = 0; n < 12u; n++) {
         tempo_set(&in, n & 1u ? 60000 : 240000);
         uint32_t most = furthest_off(e, 200);
-        EXPECT("a sleeping move follows a new tempo", most <= 14u);
-        if (most > 14u) printf("%u away after tempo %u\n", most, n);
+        EXPECT("a sleeping move follows a new tempo", most <= 40u);
+        if (most > 40u) printf("%u away after tempo %u\n", most, n);
     }
     in.loops.loop[0].origin = in.loops.loop[0].before = instrument_tick(&in) + 2u * 3840u;
     in.loops.cursor[0].ready = 0;

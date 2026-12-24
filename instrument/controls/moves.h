@@ -222,9 +222,10 @@ SND_RARE static void loops_settle(instrument_t *i, uint32_t step, uint32_t since
 
 SND_RARE static void steps_back(instrument_t *i, uint32_t step, uint32_t pads)
 {
-    lines_step_back(&i->lines, step, pads);
+    uint32_t running = lines_step_back(&i->lines, step, pads), empty = 0;
     loops_settle(i, step, 0, 0);
-    for (line_t *e = i->lines.line; e < i->lines.line + LINE_COUNT; e++) if (e->state == LINE_ON && i->loops.loop[e->pad].state == LOOP_EMPTY) line_leaves(i, e, step);
+    for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) empty |= (uint32_t)(i->loops.loop[pad].state == LOOP_EMPTY) << pad;
+    if (running & empty) for (line_t *e = i->lines.line; e < i->lines.line + LINE_COUNT; e++) if (e->state == LINE_ON && i->loops.loop[e->pad].state == LOOP_EMPTY) line_leaves(i, e, step);
 }
 
 static int loop_has(const loops_t *l, uint32_t pad, uint32_t part, uint32_t drum)
@@ -395,8 +396,9 @@ static uint32_t moves_read(instrument_t *i, uint32_t from, uint32_t to, uint32_t
 {
     loops_t *l = &i->loops;
     uint32_t paced = 0, known = 0, place[LOOP_COUNT], turns = LINE_COUNT / 4u, n = i->moves_at;
-    room = room > WALK_COSTS ? room - WALK_COSTS : 0u;
-    for (uint32_t left = LINES_A_BLOCK; left && turns && room >= MOVE_COSTS; left--, n++) {
+    uint32_t half = room < ROOM_TO_SPARE, walk = half ? WALK_COSTS : 2u * WALK_COSTS;
+    room = room > walk ? room - walk : 0u;
+    for (uint32_t left = half ? LINE_COUNT / 2u : LINE_COUNT; left && turns && room >= MOVE_COSTS; left--, n++) {
         if (n >= LINE_COUNT) { n = 0; i->speeds = i->speeds_seen; i->speeds_seen = 0; }
         line_t *e = &i->lines.line[n];
         if (e->state != LINE_ON) continue;
