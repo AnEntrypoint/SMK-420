@@ -83,7 +83,9 @@ static void scr_show_line(char *line, const scr_words_t *w)
 
 static void screen_shown(const screen_view_t *v, screen_shown_t *shown)
 {
-    scr_words_t line[4] = {0}, name = {0};
+    scr_words_t line[4], name;
+    memset(line, 0, sizeof line);
+    memset(&name, 0, sizeof name);
     if (scr_takes(v) && !v->store) { scr_words_t *take = &line[v->held ? 0 : 3]; scr_say_take(v, take->small, sizeof take->small); scr_say_taken(v, take->text, sizeof take->text); }
     if (v->link == SCR_LINK_LOST) scr_say(line[1].text, sizeof line[1].text, "NO LINK");
     else {
