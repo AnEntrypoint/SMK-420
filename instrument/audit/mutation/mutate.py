@@ -22,14 +22,17 @@ SWAP = {'<': '<=', '<=': '<', '>': '>=', '>=': '>', '==': '!=', '!=': '==', '&&'
 TYPES = {'const', 'static', 'return', 'if', 'for', 'while', 'else', 'do', 'switch', 'case', 'default', 'break', 'continue', 'typedef', 'struct', 'enum', 'goto', 'inline', 'extern', 'volatile'}
 
 
-def tokens(text):
-    at = 0
-    for m in TOKEN.finditer(text):
+RUST = re.compile(TOKEN.pattern.replace(r"""\'(?:\\.|[^\'\\])*\'""", r"""b?'(?:\\(?:u\{\w+\}|x\w\w|.)|[^'\\])'|'[A-Za-z_]\w*"""), re.S | re.M)
+assert RUST.pattern != TOKEN.pattern
+
+
+def tokens(text, rust=False):
+    for m in (RUST if rust else TOKEN).finditer(text):
         yield m.start(), m[0]
 
 
-def mutants(text, flat=False):
-    all_tokens = [(at, t) for at, t in tokens(text) if not t.isspace() and not t.startswith(('/*', '//', '#')) and t.strip()[:1] != '#']
+def mutants(text, flat=False, rust=False):
+    all_tokens = [(at, t) for at, t in tokens(text, rust) if not t.isspace() and not t.startswith(('/*', '//', '#')) and t.strip()[:1] != '#']
     found = []
     depth = 0
     for i, (at, t) in enumerate(all_tokens):
@@ -183,7 +186,7 @@ def judges(blind, out, most):
     todo = []
     for name, (build_it, run_it) in JUDGES.items():
         text = (ROOT / name).read_text().split('#[cfg(test)]')[0]
-        found = mutants(text, name.endswith('.py'))
+        found = mutants(text, name.endswith('.py'), name.endswith('.rs'))
         todo += [(name, m, build_it, run_it) for m in random.Random(pathlib.Path(name).name).sample(found, min(len(found), most))]
 
     def one(job):
