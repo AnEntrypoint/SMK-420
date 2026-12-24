@@ -284,3 +284,296 @@ played onsets 4 every 500
 loop onsets 4 every 500
 played length under open by 30
 loop onsets 4 every 500
+
+case a-knob-turned-past-a-loop-of-half-a-beat-is-stored
+covers k4:s k1 k2 octave---and-+@held-1-s k8,-low-a@globe
+in S
+tap PAD1
+wait 440
+tap U1 100
+wait 150
+tap PAD1
+wait 700
+listen short 3000
+turn K4 -6 over 60
+wait 480
+turn K4 -6 over 60
+wait 700
+turn K1 20 over 200
+wait 700
+turn K2 20 over 200
+wait 700
+knob K4 is moving
+knob K1 is 100
+knob K2 is 100
+short repeats every 245
+tap PLAY
+wait 3000
+down OCT-
+down OCT+
+wait 1200
+up OCT+
+up OCT-
+wait 300
+tap OCT+
+wait 1000
+screen has "STORED"
+wait 2500
+power off-on
+down GLOBE
+wait 420
+tap L10
+up GLOBE
+wait 1000
+light PLAY faint
+wait 800
+tap PLAY
+wait 3000
+knob K4 is moving
+knob K1 is 100
+knob K2 is 100
+light PAD1 green
+
+case a-knob-turned-past-a-loop-of-a-beat-is-stored
+covers k4:s k1 k2 octave---and-+@held-1-s k8,-low-a@globe
+in S
+tap PAD1
+wait 440
+tap U1 100
+wait 400
+tap PAD1
+wait 700
+listen short 3000
+turn K4 -6 over 60
+wait 480
+turn K4 -6 over 60
+wait 700
+turn K1 20 over 200
+wait 700
+turn K2 20 over 200
+wait 700
+knob K4 is moving
+knob K1 is 100
+knob K2 is 100
+short repeats every 500
+tap PLAY
+wait 3000
+down OCT-
+down OCT+
+wait 1200
+up OCT+
+up OCT-
+wait 300
+tap OCT+
+wait 1000
+screen has "STORED"
+wait 2500
+power off-on
+down GLOBE
+wait 420
+tap L10
+up GLOBE
+wait 1000
+light PLAY faint
+wait 800
+tap PLAY
+wait 3000
+knob K4 is moving
+knob K1 is 100
+knob K2 is 100
+light PAD1 green
+
+case back-is-off-when-its-knob-turns-on-5-ms-later
+covers <@held-+-touch para@tap:m
+in M
+tap BT
+wait 100
+tap PARA
+wait 2200
+clear
+down UNDO
+wait 300
+turn K1 1 over 10
+wait 30
+radio plays 16 94
+clear
+up UNDO
+wait 100
+radio releases 16 94
+clear
+wait 5
+turn K1 1 over 10
+wait 3000
+radio silent on 16
+
+case back-is-off-when-its-knob-turns-on-105-ms-later
+covers <@held-+-touch para@tap:m
+in M
+tap BT
+wait 100
+tap PARA
+wait 2200
+clear
+down UNDO
+wait 300
+turn K1 1 over 10
+wait 30
+radio plays 16 94
+clear
+up UNDO
+wait 100
+radio releases 16 94
+clear
+wait 105
+turn K1 1 over 10
+wait 3000
+radio silent on 16
+
+case back-is-off-when-its-knob-turns-on-205-ms-later
+covers <@held-+-touch para@tap:m
+in M
+tap BT
+wait 100
+tap PARA
+wait 2200
+clear
+down UNDO
+wait 300
+turn K1 1 over 10
+wait 30
+radio plays 16 94
+clear
+up UNDO
+wait 100
+radio releases 16 94
+clear
+wait 205
+turn K1 1 over 10
+wait 3000
+radio silent on 16
+
+case a-take-taken-back-after-848-ms-is-stored-with-its-set
+covers <@held-+-pad <@tap octave---and-+@held-1-s k8,-low-a@globe
+in S
+tap PAD1
+repeat 4
+tap U1 200
+wait 275
+end
+tap PAD1
+wait 300
+tap PAD2
+tap U16 200
+wait 848
+tap U21 60
+wait 30
+tap UNDO 60
+wait 300
+down UNDO
+wait 60
+tap PAD2
+up UNDO
+wait 1000
+light PAD1 green
+light PAD2 green
+wait 1000
+tap PAD1
+wait 6000
+listen before 8000
+tap PAD1
+wait 1000
+tap PLAY
+wait 3000
+down OCT-
+down OCT+
+wait 1200
+up OCT+
+up OCT-
+wait 300
+tap OCT+
+wait 1000
+screen has "STORED"
+wait 2500
+power off-on
+down GLOBE
+wait 420
+tap L10
+up GLOBE
+wait 1000
+light PLAY faint
+wait 800
+tap PLAY
+wait 3000
+light PAD1 green
+light PAD2 green
+wait 1000
+listen all 2000
+all has key U1
+tap PAD1
+wait 4000
+listen after 8000
+after has key U16
+after repeats like before within 0
+
+case a-take-taken-back-after-985-ms-is-stored-with-its-set
+covers <@held-+-pad <@tap octave---and-+@held-1-s k8,-low-a@globe
+in S
+tap PAD1
+repeat 4
+tap U1 200
+wait 275
+end
+tap PAD1
+wait 300
+tap PAD2
+tap U16 200
+wait 985
+tap U21 60
+wait 30
+tap UNDO 60
+wait 300
+down UNDO
+wait 60
+tap PAD2
+up UNDO
+wait 1000
+light PAD1 green
+light PAD2 green
+wait 1000
+tap PAD1
+wait 6000
+listen before 8000
+tap PAD1
+wait 1000
+tap PLAY
+wait 3000
+down OCT-
+down OCT+
+wait 1200
+up OCT+
+up OCT-
+wait 300
+tap OCT+
+wait 1000
+screen has "STORED"
+wait 2500
+power off-on
+down GLOBE
+wait 420
+tap L10
+up GLOBE
+wait 1000
+light PLAY faint
+wait 800
+tap PLAY
+wait 3000
+light PAD1 green
+light PAD2 green
+wait 1000
+listen all 2000
+all has key U1
+tap PAD1
+wait 4000
+listen after 8000
+after has key U16
+after repeats like before within 0
