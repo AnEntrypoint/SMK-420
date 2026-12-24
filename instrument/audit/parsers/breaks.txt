@@ -105,5 +105,8 @@ repaired|instrument/controls/store.h|loop_t kept = loop_unheld(loop_wanted(l, pa
 repaired|instrument/controls/moves.h|if (l->stopped && line_of_notes(own)|if (0 && line_of_notes(own)
 repaired|instrument/controls/store.h|            for (uint32_t j = 1; j < J_COUNT; j++) if (JOB[j].scope == PER_SOUND) i->coming.value[0][j] = i->coming.value[kind][j];\n|
 repaired|instrument/controls/lines.h|    e->leaps = e->at >= length;\n|
-bad_key|instrument/controls/store.h|    if (!key_repeats(key)) return 0;\n|
+bad_key|instrument/controls/store.h|    if (!key_known(key)) return 0;\n|
 undo_held|instrument/controls/linked.h|i->link.undo_down = 0; if (mc_there(i))|if (mc_there(i))
+no_room|instrument/controls/places.h|if (!parts || wants > w->frees) return PUT_FULL;|if (!parts) return PUT_FULL;
+no_room|instrument/controls/store.h|    i->store.full = i->store.wants > i->store.frees;|    i->store.full = 0;
+no_room|instrument/screen/player.h|if (p->state == STORE_OPEN && p->full && v->store != SCR_STORE_PLAYS) v->store = SCR_STORE_NO_ROOM;|
