@@ -197,6 +197,18 @@ def constant(text, state):
     return state[int(m[1])][1] if m else None
 
 
+def further(value, by, here):
+    if by is None:
+        return here
+    if value and value[0] == "+":
+        return ("+", value[1], value[2] + by) if value[2] + by else value[1]
+    return ("+", value, by) if by and value is not None else value or here
+
+
+def away(value):
+    return (value[1], value[2]) if value and value[0] == "+" else (value, 0)
+
+
 def value_of(step, node, state, old):
     right, op = step.right.strip(), step.op
     right = re.sub(r" \((?:u|s|f|trunc)\)$", "", right).strip()
@@ -231,6 +243,8 @@ def value_of(step, node, state, old):
         m = re.fullmatch(r"(r\d+) ([-+]|<<) (" + NUMBER + r"|r\d+)", right)
         if m:
             a, b = constant(m[1], old), constant(m[3], old)
+            if m[2] != "<<" and b is not None and a is None:
+                return (marks, None, further(old[int(m[1][1:])][2], b if m[2] == "+" else -b, here))
             if a is not None and b is not None and abs(b) < 1 << 40:
                 fixed = a + b if m[2] == "+" else a - b if m[2] == "-" else a << (b & 31)
                 return (marks, fixed & 0xFFFFFFFF if fixed >= 0 else fixed, here)
@@ -238,6 +252,8 @@ def value_of(step, node, state, old):
         a, b = old[own[0]][1], constant(right, old)
         if a is not None and b is not None:
             return (marks, a + b, here)
+        if b is not None:
+            return (marks, None, further(old[own[0]][2], b, here))
     if op == "&=" and re.fullmatch(NUMBER, right) and 0 <= number(right) <= 0xFFFF:
         return (frozenset(), None, here)
     return (marks, None, here)
@@ -284,7 +300,7 @@ class Function:
     def flow(self):
         entry = tuple((frozenset({(r, "arg", "")}), None, ("arg", r)) if r < 4 else CLEAN for r in range(16))
         self.before = {0: entry}
-        self.pre = {}
+        self.pre, self.out = {}, {}
         todo = [0]
         while todo:
             i = todo.pop()
@@ -296,7 +312,8 @@ class Function:
             for base, by in step.moves:
                 extra = frozenset() if isinstance(by, int) or re.fullmatch(NUMBER, by) else old[int(by.strip()[1:])][0]
                 fixed = old[base][1] + by if isinstance(by, int) and old[base][1] is not None else None
-                new[base] = (old[base][0] | extra, fixed, (node.at,))
+                step_by = by if isinstance(by, int) else number(by) if re.fullmatch(NUMBER, by) else None
+                new[base] = (old[base][0] | extra, fixed, further(old[base][2], step_by, (node.at,)))
             for r, how in step.defs:
                 if how == "load":
                     new[r] = (frozenset({(node.at, step.load[0] or "w", node.text)}), None, (node.at,))
@@ -309,6 +326,7 @@ class Function:
                 self.leaves = joined(self.leaves, new[0], ("end",))
             for to, way in node.next:
                 go = refined(new, step, way)
+                self.out[(i, to)] = go
                 have = self.before.get(to)
                 come = go if have is None else tuple(joined(a, b, (to, r)) for r, (a, b) in enumerate(zip(have, go)))
                 changed = come != have
@@ -399,7 +417,7 @@ def uses(step, node):
 class Loop:
     def __init__(self, f, part, back, inner):
         self.f, self.part = f, part
-        cut = inner - back
+        cut = self.cut = inner - back
         self.reach = self.reaching(cut)
         self.link()
 
@@ -474,6 +492,30 @@ class Loop:
     def moving(self, n, r):
         return bool(set(self.sources(n).get(r, ())) & self.varying) or any(b == r for b, _ in self.f.steps[n].moves)
 
+    def chain(self, n, r):
+        todo, seen = list(self.sources(n).get(r, ())) + ([(n, r)] if any(b == r for b, _ in self.f.steps[n].moves) else []), set()
+        while todo:
+            d = todo.pop()
+            if d not in seen and d in self.varying:
+                seen.add(d)
+                todo += self.on.get(d, ())
+        return seen & self.steps
+
+    def goes_round(self, without):
+        rest = self.part - without
+        return bool(components(rest, lambda k: [t for t, _ in self.f.nodes[k].next if t in rest and (k, t) not in self.cut]))
+
+    def moves_when_it_stores(self, n, r, stores):
+        rest = self.part - {d[0] for d in self.chain(n, r) if self.arithmetic(d)}
+        return not any(part & set(stores) for part in map(set, components(rest, lambda k: [t for t, _ in self.f.nodes[k].next if t in rest and (k, t) not in self.cut])))
+
+    def from_its_start(self, n, r, end):
+        root = away(end)[0]
+        if root is None:
+            return False
+        comes = [self.f.out[e] for e in self.f.out if e[1] in self.part and e[0] not in self.part]
+        return any(comes and all(away(state[q][2])[0] == root for state in comes) for q in {d[1] for d in self.chain(n, r)} if q != "slot")
+
     def falling(self, n, r):
         todo, seen, down, up = list(self.sources(n).get(r, ())) + ([(n, r)] if any(b == r for b, _ in self.f.steps[n].moves) else []), set(), False, False
         while todo:
@@ -517,14 +559,11 @@ def look(functions_of):
                 s, node = f.steps[n], f.nodes[n]
                 if node.counter is not None and node.counter not in part and node.counter + 1 == min(part):
                     marks = frozenset().union(*(f.seen(node.counter)[r][0] for r in regs(f.nodes[node.counter].text)[-1:]), frozenset())
-                    counts.append((node.counter, marks, frozenset(), frozenset()))
+                    counts.append((node.counter, marks, frozenset(), frozenset(), True, n))
                     continue
                 if not s.test or s.test[0] == "rep":
                     continue
                 if all(t in part for t, _ in node.next):
-                    continue
-                rest = part - {n}
-                if components(rest, lambda k: [t for t, _ in f.nodes[k].next if t in rest and (k, t) not in inner]):
                     continue
                 c = compared(s.test[1])
                 if not c:
@@ -541,6 +580,7 @@ def look(functions_of):
                 op = c[1] if stays == {True} else OPPOSITE[c[1]]
                 here = {f.nodes[k].at for k in part}
                 same, held = ma & mb, frozenset()
+                still = False
                 if va and vb:
                     marks = (ma | mb) - same
                 else:
@@ -554,11 +594,11 @@ def look(functions_of):
                         marks = (other - mine) | (mine - other - held)
                     else:
                         marks = mine - other
-                counts.append((n, marks, held, same if not marks and not held else frozenset()))
-            if counts and any(not any(c[1:]) for c in counts):
-                continue
-            best = min(counts, key=lambda c: (len(c[1]), len(c[2])), default=None)
-            (rows if best else quiet).append((name, f, min(part), sorted(heads)[0], stores, best))
+                    still = not loop.moves_when_it_stores(n, r, stores)
+                    if loop.from_its_start(n, r, state[b if va else a][2] if (b if va else a) is not None else None):
+                        marks = same = held = frozenset()
+                counts.append((n, marks, held, same if not marks and not held else frozenset(), not still, n))
+            (rows if counts else quiet).append((name, f, min(part), loop, stores, counts))
     return rows, quiet
 
 
@@ -568,6 +608,8 @@ def resolved(marks, name, fs, calls, seen=frozenset()):
         if kind == "arg":
             if (name, a) in seen:
                 continue
+            if name not in calls:
+                out.add((0, "w", f"argument {a}, no caller is known", name))
             for caller, n in calls.get(name, ()):
                 state = fs[caller].seen(n)
                 if state:
@@ -582,9 +624,16 @@ def resolved(marks, name, fs, calls, seen=frozenset()):
     return out
 
 
-def reads(dis, reach, indirect):
-    bodies = functions(dis)
-    fs = {n: Function(n, bodies[n]) for n in sorted(reach) if bodies.get(n)}
+def reads(dis, reach, indirect, strange=None):
+    bodies, fs = functions(dis), {}
+    for n in sorted(reach):
+        if bodies.get(n):
+            try:
+                fs[n] = Function(n, bodies[n])
+            except SystemExit as why:
+                if strange is None:
+                    raise
+                strange.append(str(why))
     calls = defaultdict(list)
     for name, f in fs.items():
         for i, s in enumerate(f.steps):
@@ -593,8 +642,15 @@ def reads(dis, reach, indirect):
                     calls[to].append((name, i))
     rows, quiet = look(fs)
     wide, narrow, places, alike = [], [], [], []
-    for name, f, low, head, stores, (n, *marks) in rows:
-        ends, held, same = (resolved(m, name, fs, calls) for m in marks)
+    for name, f, low, loop, stores, counts in rows:
+        judged_ends = [(n, *(resolved(m, name, fs, calls) for m in marks), moves, cuts) for n, *marks, moves, cuts in counts]
+        if not loop.goes_round({c[5] for c in judged_ends if c[4] and not any(c[1:4])}):
+            continue
+        alone = [c for c in judged_ends if not loop.goes_round({c[5]})]
+        if not alone or not any(any(c[1:4]) for c in alone):
+            quiet.append((name, f, low, loop, stores, None))
+            continue
+        n, ends, held, same, *_ = min((c for c in alone if any(c[1:4])), key=lambda c: (len(c[1]), len(c[2])))
         big = {e for e in ends if e[1] != "b"}
         if big:
             wide.append((name, f, low, n, stores, big))
@@ -630,6 +686,11 @@ SAMPLES = {
     "a comparison after the load": (False, ["r3 = [r0+8]", "if (r3 > 32) {", "r3 = 32", "}", "HEAD[r1++=4] = r2", "if (--r3 != 0) goto HEAD"]),
     "a mask after the load": (False, ["r3 = [r0+8]", "r3 = r3 & 63", "HEAD[r1++=4] = r2", "if (--r3 != 0) goto HEAD"]),
     "a hardware loop with a bounded count": (False, ["r3 = [r0+8]", "r3 = r3 & 63", "rep 4 r3 {", "[r1++=4] = r2", "r2 += 1", "}"]),
+    "a second end in the program": (False, ["r3 = [r0+8]", "r4 = 0", "HEADif (r4 >= 32) goto OUT", "[r1++=4] = r2", "r4 += 1", "if (r4 < r3) goto HEAD"]),
+    "a second end read from memory": (True, ["r3 = [r0+8]", "r4 = 0", "HEADr5 = [sp+8]", "if (r4 >= r5) goto OUT", "[r1++=4] = r2", "r4 += 1", "if (r4 < r3) goto HEAD"]),
+    "a second end a constant behind the start": (False, ["r1 = [r0+4]", "r3 = [r0+8]", "r4 = r1 + 128", "HEADif (r1 == r4) goto OUT", "[r1++=4] = r2", "if (--r3 != 0) goto HEAD"]),
+    "a second end behind the start, read again inside": (True, ["r1 = [r0+4]", "r3 = [r0+8]", "r4 = r1 + 128", "[sp+4] = r4", "HEADr4 = [sp+4]", "if (r1 == r4) goto OUT", "[r1++=4] = r2", "if (--r3 != 0) goto HEAD"]),
+    "a second end which one way round leaves out": (True, ["r3 = [r0+8]", "r4 = 0", "HEAD[r1++=4] = r2", "r4 += 1", "if (r2 == 0) {", "if (r4 >= 32) goto OUT", "}", "if (--r3 != 0) goto HEAD"]),
     "a loop which only reads": (False, ["r3 = [r0+8]", "HEADr2 = [r1++=4]", "if (--r3 != 0) goto HEAD"]),
 }
 
@@ -644,7 +705,7 @@ def judged():
                 continue
             if text.startswith("HEAD"):
                 head, text = at, text[4:]
-            lines.append(f" {at:x}:    00 00 00 00 \t" + text.replace("goto HEAD", f"goto -4 <sample+0x0 : {head:x} >"))
+            lines.append(f" {at:x}:    00 00 00 00 \t" + text.replace("goto HEAD", f"goto -4 <sample+0x0 : {head:x} >").replace("goto OUT", f"goto 4 <sample+0x0 : {0x1000 + 4 * sum(t != '}' for t in program):x} >"))
             at += 4
         _, wide, *rest = reads("\n".join(lines), {"sample"}, {})
         if (len(wide) == 1) != red or any(rest):
@@ -653,19 +714,57 @@ def judged():
     return not bad
 
 
+HELP = """IMAGE is one of two things:
+  a file: any listing of code with its symbols, as the chip's own objdump -d writes it, for example bench.dis;
+          without --from every function in it is looked at; calls through a register are not followed there,
+          so name the functions they reach with --from as well
+  a folder: the build folder of a package, with melodee.dis and melodee_audio.ll; all the second core can reach is looked at
+
+A loop counts as bounded when every way round it passes a comparison which leaves it, of a count that moves in each round which stores, with
+  a constant, or a value bounded in a register after it was read from memory, or
+  the start of that count plus a constant, both in registers and not read again inside the loop.
+
+It ends with 0 for an empty first list, 1 for loops found or a function asked for with --from and not understood, 2 for something asked for and not found, 3 if its own samples come out wrong."""
+
+
+def called(dis, roots):
+    bodies = functions(dis)
+    code = {name for name, lines in bodies.items() if any(LINE.match(line) for line in lines)}
+    if not roots:
+        return code
+    todo, came = list(roots), set()
+    while todo:
+        name = todo.pop()
+        if name in came:
+            continue
+        if name not in code:
+            raise SystemExit(f"no function {name} in this listing")
+        came.add(name)
+        todo += [to for line in bodies[name] for to in re.findall(r"\b(?:call|goto) -?\d+ <([\w.]+)", line) if to in code]
+    return came
+
+
 def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("build", type=Path)
-    parser.add_argument("--must", action="append", default=[])
+    parser = argparse.ArgumentParser(formatter_class=argparse.RawDescriptionHelpFormatter, description="Lists loops which store through a rising pointer and whose end was read from memory and not bounded in a register afterwards.", epilog=HELP)
+    parser.add_argument("image", type=Path, help="any listing with symbols, or the build folder of a package")
+    parser.add_argument("--from", dest="roots", action="append", default=[], metavar="FUNCTION", help="with a listing: look only at this function and all it calls; may be given more than once")
+    parser.add_argument("--must", action="append", default=[], metavar="FUNCTION+0xOFFSET", help="end with 2 if this load is not found as the end of a loop")
     a = parser.parse_args()
     if not judged():
         return 3
-    import image
-    dis, ir = (a.build / "melodee.dis").read_text(), (a.build / "melodee_audio.ll").read_text()
-    report = image.stack_budget.analyze(ir, dis, image.TOOLS.parent / "firmware/src")
-    reach = image.Image(dis, ir, report).reach["far"]
-    fs, wide, narrow, places, alike, quiet = reads(dis, reach, report["indirect"])
-    print(f"== loops of the second core which store through a rising pointer and end at a value read from memory: {len(wide)} in {len(fs)} functions")
+    if a.image.is_dir():
+        strange = None
+        import image
+        dis, ir = (a.image / "melodee.dis").read_text(), (a.image / "melodee_audio.ll").read_text()
+        report = image.stack_budget.analyze(ir, dis, image.TOOLS.parent / "firmware/src")
+        reach, indirect = image.Image(dis, ir, report).reach["far"], report["indirect"]
+    else:
+        dis, indirect, strange = a.image.read_text(errors="replace"), {}, []
+        reach = called(dis, a.roots)
+    fs, wide, narrow, places, alike, quiet = reads(dis, reach, indirect, strange)
+    if not fs:
+        raise SystemExit("no function with code in this listing")
+    print(f"== loops which store through a rising pointer and end at a value read from memory: {len(wide)} in {len(fs)} functions")
     print("\n".join(told(fs, wide)))
     print(f"== the same with an end read as one byte, 255 pieces at most: {len(narrow)}")
     print("\n".join(told(fs, narrow)))
@@ -676,12 +775,15 @@ def main():
     print(f"== loops with such a store in which no count is found: {len(quiet)}")
     for name, f, low, head, stores, _ in quiet:
         print(f"{name}+{f.nodes[low].at - f.nodes[0].at:#x} at {f.nodes[low].at:x}: writes {f.nodes[stores[0]].at:x} '{f.nodes[stores[0]].text}'")
+    if strange is not None:
+        print(f"== functions not understood and so not looked at: {len(strange)}")
+        print("\n".join(strange))
     ends = {f"{where}+{at - fs[where].nodes[0].at:#x}" for row in wide for at, _, _, where in row[5] if at}
     for one in a.must:
         if one not in ends:
             print("NOT FOUND", one)
             return 2
-    return bool(wide)
+    return bool(wide or a.roots and strange)
 
 
 if __name__ == "__main__":
