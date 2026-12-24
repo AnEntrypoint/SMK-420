@@ -522,7 +522,7 @@ static void loop_reads(loops_t *l, uint32_t pad, uint32_t from, uint32_t to)
     const loop_t *p = &l->loop[pad];
     uint32_t period = loop_period(p), begin = loop_position(p, from), end = loop_position(p, to);
     if (!(l->paced >> pad & 1u)) { l->headed &= (uint16_t)~(1u << pad); loop_run(l, pad, from, begin + p->start, end + p->start, p->speed); return; }
-    int32_t pace = l->pace[pad];
+    int32_t pace = l->pace[pad] + p->held;
     uint32_t lap = begin / period * period;
     if (!(l->headed >> pad & 1u)) { l->headed |= (uint16_t)(1u << pad); l->head[pad] = (begin - lap) * 4u; }
     uint32_t turn = end / period * period, till = turn != lap ? from + loop_ticks(p, turn - begin) : to;
@@ -564,7 +564,8 @@ static void loops_run(loops_t *l, uint32_t from, uint32_t to)
             uint32_t period = loop_period(p), begin = loop_position(p, from), end = loop_position(p, to);
             if (begin / period != end / period) {
                 loop_t next = l->coming[pad];
-                next.origin = from + loop_ticks(p, end / period * period - begin);
+                next.origin = p->origin + loop_ticks(p, end / period * period);
+                if (p->held && !next.held) next.origin -= (next.origin - p->before) % ticks_at(p->speed - p->held, period);
                 next.state = p->state;
                 *p = next;
                 l->cursor[pad].ready = 0;

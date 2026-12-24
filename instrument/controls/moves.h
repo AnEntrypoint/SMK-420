@@ -33,7 +33,7 @@ static void loop_derives(loop_t *p, uint32_t own)
     }
 }
 
-static void loop_paces(loops_t *l, uint32_t pad, int32_t value) { l->pace[pad] = (int8_t)((int32_t)job_place(J_LOOP_SPEED, value) - 2 + l->loop[pad].held); }
+static void loop_paces(loops_t *l, uint32_t pad, int32_t value) { l->pace[pad] = (int8_t)((int32_t)job_place(J_LOOP_SPEED, value) - 2); }
 
 static void own_put(instrument_t *i, uint32_t pad, uint32_t own, int32_t value)
 {
@@ -202,7 +202,7 @@ static void hand_moves(instrument_t *i, uint32_t key, int32_t value, int flat, i
     int32_t before = value_at(i, key);
     if (i->loops.stopped) { flat = 1; pad = of_loop(key) ? (key - KEY_LOOPS) / OWN_ROOM : e ? e->pad : (uint32_t)NO_PAD; }
     if (of_loop(key) && (key - KEY_LOOPS) % OWN_ROOM == OWN_SPEED && (flat || pad == NO_PAD)) { speed_flat(i, (key - KEY_LOOPS) / OWN_ROOM, value); return; }
-    if (e && e->touched && e->pad == pad && flat == !e->points) {
+    if (e && e->touched && e->pad == pad && flat == !line_runs(e)) {
         e->live = (int16_t)value;
         e->touched = HAND_WRITES;
         e->touched_ms = i->ms;
@@ -221,7 +221,8 @@ static void hand_moves(instrument_t *i, uint32_t key, int32_t value, int flat, i
         e->touched_ms = i->ms;
         e->out = (int16_t)value;
         e->taking = p->state == LOOP_RECORDING;
-        if (!flat && !line_moves(l, e, e->taking ? (uint32_t)LONGEST : loop_period(p), line_place(i, e, now) + POINT_TICKS / 2, value)) says(i, SAYS_FLAT, pad);
+        e->steps = JOB[job_of_key(key)].places != 0;
+        if (!flat && !line_moves(l, e, e->taking ? (uint32_t)LONGEST : loop_period(p), line_place(i, e, now), value)) says(i, SAYS_FLAT, pad);
     } else if (!flat) says(i, SAYS_FLAT, pad);
     value_to(i, key, value);
 }
@@ -243,11 +244,11 @@ static void hand_turns(instrument_t *i, uint32_t key, int32_t value)
 
 static void line_reads(instrument_t *i, line_t *e, uint32_t ticks)
 {
-    int in_steps = JOB[job_of_key(e->key)].places != 0;
-    int32_t value = line_value(&i->lines, e, ticks, in_steps);
-    if (e->points && !in_steps) {
-        uint32_t passed = (line_point(e, ticks) + e->points - e->from) % e->points;
-        if (passed < e->passed && e->passed - passed > 1u) e->slide = SLIDE_BLOCKS;
+    if (line_runs(e)) e->reads = (uint16_t)line_node_at(&i->lines, e, ticks % e->span);
+    int32_t value = line_value(&i->lines, e, ticks);
+    if (line_runs(e) && !e->steps) {
+        uint32_t passed = line_since(e, ticks % e->span, e->from);
+        if (passed < e->passed && e->passed - passed > SEAM_TICKS) e->slide = SLIDE_BLOCKS;
         e->passed = (uint16_t)passed;
         if (e->slide) { value = e->out + (value - e->out) / e->slide; e->slide--; }
     }
@@ -271,9 +272,9 @@ static void instrument_moves(instrument_t *i, uint32_t to)
         if (of_loop(e->key) && (e->key - KEY_LOOPS) % OWN_ROOM == OWN_SPEED) paced |= 1u << e->pad;
         uint32_t ticks = line_place(i, e, to);
         if (e->touched == HAND_WRITES) {
-            if (!line_goes_on(&i->lines, e, ticks + POINT_TICKS / 2)) says(i, SAYS_FLAT, e->pad);
+            if (!line_goes_on(&i->lines, e, ticks)) says(i, SAYS_FLAT, e->pad);
             e->out = e->live;
-            if (e->points) e->passed = (uint16_t)((line_point(e, ticks) + e->points - e->from) % e->points);
+            if (line_runs(e)) e->passed = (uint16_t)line_since(e, ticks % e->span, e->from);
         } else if (e->slide || ((n + i->moves_turn) & 3u) == 0u) line_reads(i, e, ticks);
     }
     l->paced = (uint16_t)paced;

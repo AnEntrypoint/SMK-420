@@ -33,7 +33,7 @@ typedef struct { uint8_t count, sound, goes, note[CHORD_NOTES]; } key_t37;
 typedef struct { uint8_t kind, sound, job, drum; } what_t;
 enum { WHAT_VALUE, WHAT_DRUM, WHAT_LOOP, WHAT_LEVEL, WHAT_PADS, WHAT_LIVE };
 typedef struct { volatile uint8_t state; uint8_t what, place, full, told; uint32_t both_ms, touched_ms; int32_t turned[2]; } store_t;
-typedef struct { volatile uint8_t state; uint8_t place, holds, pad, any_beat, line, lost; uint16_t pads, notes, tail, points, point; int16_t value; uint32_t bpm, at; loop_t loop[LOOP_COUNT]; reader_t reader; } bring_t;
+typedef struct { volatile uint8_t state; uint8_t place, holds, pad, any_beat, line, lost; uint16_t pads, notes, tail, nodes; int16_t value; uint32_t bpm, at; loop_t loop[LOOP_COUNT]; reader_t reader; } bring_t;
 
 typedef struct {
     snd_rig_t *rig;

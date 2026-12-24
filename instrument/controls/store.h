@@ -3,7 +3,7 @@
 #pragma once
 
 enum { PART_END, PART_NOW, PART_MOMENT, PART_LOOPS, PART_LINES, PART_SOUND, PART_KIT, PART_TEMPO, PART_PHRASE };
-enum { STORE_HOLD_MS = 1000, STORE_LEFT_MS = 10000, STORE_TOLD_MS = 1000, STORE_FAILED_MS = 2500, STORE_KNOB_STEP = 512, NOTES_A_BLOCK = 24, PIECES_A_BLOCK = 24, PIECE_POINTS = 64, PIECE_AWAY = 24, LOOP_OLDEST = 4095 };
+enum { STORE_HOLD_MS = 1000, STORE_LEFT_MS = 10000, STORE_TOLD_MS = 1000, STORE_FAILED_MS = 2500, STORE_KNOB_STEP = 512, NOTES_A_BLOCK = 24, NODES_A_BLOCK = 48, LOOP_OLDEST = 4095 };
 static const uint8_t STORES[] = {HOLDS_SET, HOLDS_LOOPS, HOLDS_SOUND, HOLDS_KIT, HOLDS_START};
 
 static void put_two(writer_t *w, uint32_t v) { writer_byte(w, v & 255u); writer_byte(w, v >> 8 & 255u); }
@@ -186,29 +186,22 @@ static void put_loops(writer_t *w, const instrument_t *i)
     writer_byte(w, 0);
 }
 
-static int piece_fits(const lines_t *l, const line_t *e, uint32_t from, uint32_t count, int32_t start)
-{
-    int32_t end = line_kept(l, e, from + count - 1u);
-    for (uint32_t n = 1; n < count; n++) {
-        int32_t away = line_kept(l, e, from + n - 1u) - (start + (end - start) * (int32_t)n / (int32_t)count);
-        if (away > PIECE_AWAY || away < -PIECE_AWAY) return 0;
-    }
-    return 1;
-}
-
 static void put_line(writer_t *w, const lines_t *l, const line_t *e)
 {
     int32_t value = 0;
-    for (uint32_t p = 0, count; p < e->points; p += count) {
-        uint32_t there = (uint32_t)line_recorded(l, e, p), most = 1;
-        while (p + most < e->points && (uint32_t)line_recorded(l, e, p + most) == there && (!there || most < PIECE_POINTS)) most++;
-        count = most;
-        while (there && count > 1u && !piece_fits(l, e, p, count, value)) count = (count + 1u) / 2u;
-        put_number(w, count << 1 | there);
-        if (!there) continue;
-        int32_t by = line_kept(l, e, p + count - 1u) - value;
+    uint32_t n = e->head, at = 0, span = e->span ? e->span : 1u;
+    put_number(w, span);
+    put_two(w, e->from);
+    put_two(w, e->at);
+    writer_byte(w, e->full);
+    for (uint32_t left = e->nodes; left; left--) {
+        const node_t here = l->node[n % LINE_NODES];
+        int32_t by = here.value - value;
+        put_number(w, (here.at + span - at) % span);
         put_number(w, by < 0 ? (uint32_t)-by << 1 | 1u : (uint32_t)by << 1);
-        value += by;
+        value = here.value;
+        at = here.at;
+        n = here.next;
     }
 }
 
@@ -220,12 +213,8 @@ static void put_lines(writer_t *w, const lines_t *l)
         put_two(w, e->key);
         put_two(w, (uint32_t)e->before);
         put_two(w, (uint32_t)e->live);
-        put_two(w, e->points);
-        if (!e->points) continue;
-        put_number(w, e->span);
-        put_two(w, e->from);
-        put_two(w, e->at);
-        put_two(w, e->written);
+        put_number(w, e->nodes);
+        if (!e->nodes) continue;
         put_line(w, l, e);
     }
     writer_byte(w, 0);
@@ -497,18 +486,19 @@ static int bring_line(instrument_t *i)
     if (!pad || r->over) return 0;
     line_t come = {.key = (uint16_t)key, .born = i->swapped_step, .pad = (uint8_t)(pad - 1u), .state = LINE_COMING};
     come.before = (int16_t)value_fit((int16_t)take_two(r));
-    come.live = come.last = come.out = (int16_t)value_fit((int16_t)take_two(r));
-    come.points = (uint16_t)take_two(r);
-    if (come.points) { come.span = take_number(r); come.from = (uint16_t)take_two(r); come.at = (uint16_t)take_two(r); come.written = (uint16_t)take_two(r); }
+    come.live = come.out = (int16_t)value_fit((int16_t)take_two(r));
+    come.steps = JOB[job_of_key(key)].places != 0;
+    uint32_t nodes = take_number(r);
+    if (nodes) { come.span = take_number(r); come.from = (uint16_t)take_two(r); come.at = (uint16_t)take_two(r); come.full = reader_byte(r) & 1u; }
     if (r->over || pad > LOOP_COUNT || !key_repeats(key) || (of_loop(key) && (key - KEY_LOOPS) / OWN_ROOM != pad - 1u)) return 0;
-    if (come.points && (come.points > LINE_POINTS || come.span > LONGEST || come.span < POINT_TICKS || come.points > come.span / POINT_TICKS || come.from >= come.points || come.at >= come.points || come.written > come.points)) return 0;
+    if (nodes > LINE_NODES || (nodes && (come.span > LONGEST || come.span < SHORTEST || nodes > come.span || come.at >= come.span || come.from >= come.span))) return 0;
     line_t *slot = lines_slot(&i->lines);
     if (!slot) return 0;
     *slot = come;
-    memset(slot->chunk, 0xFF, sizeof slot->chunk);
+    slot->head = slot->tail = slot->base = slot->reads = NO_NODE;
     i->bring.line = (uint8_t)(slot - i->lines.line);
-    i->bring.points = come.points;
-    i->bring.point = 0;
+    i->bring.nodes = (uint16_t)nodes;
+    i->bring.at = 0;
     i->bring.value = 0;
     return 1;
 }
@@ -516,10 +506,10 @@ static int bring_line(instrument_t *i)
 static void line_arrives(instrument_t *i, line_t *e)
 {
     lines_t *l = &i->lines;
-    if (lines_find(l, e->key) || !loop_full(&i->loops.loop[e->pad]) || (e->points && line_before(l, e, e->points - 1u) < 0)) { line_drop(l, e); return; }
+    if (lines_find(l, e->key) || !loop_full(&i->loops.loop[e->pad])) { line_drop(l, e); return; }
     if (i->bring.holds == HOLDS_LOOPS && e->key < KEY_LOOPS) e->before = (int16_t)value_at(i, e->key);
     e->state = LINE_ON;
-    if (!e->points) value_to(i, e->key, e->live);
+    if (!line_runs(e)) value_to(i, e->key, e->live);
 }
 
 static void bring_lines(instrument_t *i)
@@ -527,21 +517,22 @@ static void bring_lines(instrument_t *i)
     reader_t *r = &i->bring.reader;
     bring_t *b = &i->bring;
     lines_t *l = &i->lines;
-    for (uint32_t left = PIECES_A_BLOCK, points = 4u * CHUNK_POINTS; left && points >= PIECE_POINTS; left--) {
+    for (uint32_t left = NODES_A_BLOCK; left; left--) {
         if (b->line == NOBODY) {
             if (!bring_line(i)) { lines_stop_coming(i); return; }
-            if (!b->points) { line_arrives(i, &l->line[b->line]); b->line = NOBODY; }
+            if (!b->nodes) { line_arrives(i, &l->line[b->line]); b->line = NOBODY; }
             continue;
         }
         line_t *e = &l->line[b->line];
-        uint32_t piece = take_number(r), count = piece >> 1, by = piece & 1u ? take_number(r) : 0u;
-        int32_t from = b->value, to = value_fit(by > 2u * VALUE_TOP + 1u ? 0 : from + (by & 1u ? -(int32_t)(by >> 1) : (int32_t)(by >> 1)));
-        if (!count || count > (uint32_t)b->points - b->point || (piece & 1u && count > PIECE_POINTS) || r->over) { lines_stop_coming(i); return; }
-        for (uint32_t n = 1; piece & 1u && n <= count; n++) if (e->state == LINE_COMING && !line_writes(l, e, b->point + n - 1u, from + (to - from) * (int32_t)n / (int32_t)count)) { lines_stop_coming(i); return; }
-        if (piece & 1u) { points -= count; b->value = (int16_t)to; }
-        b->point = (uint16_t)(b->point + count);
-        if (b->point < b->points) continue;
-        if (e->state == LINE_COMING) line_arrives(i, e);
+        uint32_t by_place = take_number(r), by = take_number(r);
+        int32_t value = value_fit(by > 2u * VALUE_TOP + 1u ? 0 : b->value + (by & 1u ? -(int32_t)(by >> 1) : (int32_t)(by >> 1)));
+        int there = e->state == LINE_COMING, first = there && !line_runs(e);
+        if (r->over || by_place >= LONGEST || (there && (by_place >= e->span || (!first && !by_place)))) { lines_stop_coming(i); return; }
+        b->at = first ? 0u : b->at + by_place;
+        if (there && (b->at >= e->span || !line_adds(l, e, first ? by_place : (l->node[e->tail].at + by_place) % e->span, value))) { lines_stop_coming(i); return; }
+        b->value = (int16_t)value;
+        if (--b->nodes) continue;
+        if (there) { e->base = NO_NODE; line_arrives(i, e); }
         b->line = NOBODY;
     }
 }

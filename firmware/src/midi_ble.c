@@ -40,7 +40,7 @@ static struct {
     struct ble_keys keys;
     volatile uint8_t keys_new;
     char failure[24];
-} mb __attribute__((section(".pool")));
+} mb __attribute__((section(".low")));
 static volatile uint8_t midi_ble_lost;
 #define MBL (&mb.ln[ble_ll_link()])            /* inside a hook: the link it serves (one link: 0) */
 #define MBC (&mb.ln[BLE_LINK_CENTRAL])         /* the link Melodee connects out on */

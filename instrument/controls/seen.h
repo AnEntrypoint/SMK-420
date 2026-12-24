@@ -18,18 +18,18 @@ static int line_shown(const instrument_t *i, uint32_t hold, uint32_t control, li
         const loop_t p = i->loops.loop[seen.pad];
         to->pad = seen.pad;
         to->writing = seen.touched == HAND_WRITES;
-        to->kind = seen.points && seen.span ? SEEN_MOVE : SEEN_FLAT;
+        to->kind = line_runs(&seen) && seen.span && seen.head < LINE_NODES && seen.tail < LINE_NODES ? SEEN_MOVE : SEEN_FLAT;
         if (to->kind == SEEN_FLAT) { for (uint32_t n = 0; n < SEEN_POINTS; n++) to->value[n] = seen.live; return SEEN_FLAT; }
         uint32_t span = seen.taking ? instrument_tick(i) - p.origin + 1u : loop_full(&p) ? loop_period(&p) : seen.span;
         if (span > LONGEST) span = LONGEST;
-        int in_steps = JOB[job_of_key(key)].places != 0;
         uint8_t touched = seen.touched;
         seen.touched = 0;
-        for (uint32_t n = 0; n < SEEN_POINTS; n++) to->value[n] = line_value(&i->lines, &seen, span * n / SEEN_POINTS, in_steps);
+        for (uint32_t n = 0; n < SEEN_POINTS; n++) to->value[n] = line_value(&i->lines, &seen, span * n / SEEN_POINTS);
         seen.touched = touched;
         to->place = (seen.taking ? span - 1u : loop_position(&p, instrument_tick(i)) % span) * SEEN_PLACES / span;
-        to->from = seen.from * SEEN_POINTS / seen.points;
-        to->written = touched ? (seen.written * SEEN_POINTS + seen.points - 1u) / seen.points : (uint32_t)SEEN_POINTS;
+        uint32_t from = seen.from % span, written = line_since(&seen, seen.at, seen.from) + 1u;
+        to->from = from * SEEN_POINTS / span;
+        to->written = touched && !seen.full && written < span ? (written * SEEN_POINTS + span - 1u) / span : (uint32_t)SEEN_POINTS;
         return SEEN_MOVE;
     }
     return SEEN_NONE;

@@ -20,7 +20,7 @@ static uint8_t ua_cap_channels = 2u;
 #ifdef __APPLE__
 #define UA_POOL                                 /* (the host tests: Mach-O has no such section) */
 #else
-#define UA_POOL __attribute__((section(".pool")))   /* fixed stereo rings, 12 KiB; extra stems use the arena */
+#define UA_POOL __attribute__((section(".audio_scratch"), aligned(4)))
 #endif
 
 /* The rings keep a sample as its top 16 bits (Q15: play / cap, what PCM16 sends, and the Record kit's take) and its

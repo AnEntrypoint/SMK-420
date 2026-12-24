@@ -4,22 +4,25 @@
 #include <stdint.h>
 #include "loops.h"
 
-enum { POINT_TICKS = 15, CHUNK_POINTS = 64, LINE_PIECES = 64, LINE_POINTS = CHUNK_POINTS * LINE_PIECES, LINE_COUNT = 96, LINE_CHUNKS = 480, NO_CHUNK = 0xFFFF, HAND_MS = 120, TOUCH_MS = 500, JUMP = 1024 };
+enum { LINE_COUNT = 96, LINE_NODES = 3072, NO_NODE = 0xFFFF, HAND_MS = 120, TOUCH_MS = 500, JUMP = 1024, SMALL_STEP = 256, REST_TICKS = 48, LONG_REST_TICKS = 240, LINE_AWAY = 24, CONE = 4096, SEAM_TICKS = 15 };
 enum { LINE_FREE, LINE_ON, LINE_ASLEEP, LINE_COMING };
 enum { HAND_OFF, HAND_RESTS, HAND_WRITES };
 
-typedef struct { uint64_t recorded; int16_t value[CHUNK_POINTS]; } chunk_t;
+typedef struct { uint16_t at; int16_t value; uint16_t next; } node_t;
 typedef struct {
     uint32_t touched_ms, span;
-    uint16_t key, born, gone, points, from, at, written;
-    int16_t live, last, before, out;
-    uint16_t passed;
-    uint8_t state, touched, taking, pad, slide;
-    uint16_t chunk[LINE_PIECES];
+    int32_t low, high;
+    uint16_t key, born, gone, head, tail, base, reads, from, at, nodes, passed;
+    int16_t live, before, out;
+    uint8_t state, touched, taking, pad, slide, steps, full;
 } line_t;
-typedef struct { line_t line[LINE_COUNT]; chunk_t chunk[LINE_CHUNKS]; uint8_t taken[LINE_CHUNKS]; uint16_t used; } lines_t;
+typedef struct { line_t line[LINE_COUNT]; node_t node[LINE_NODES]; uint16_t free, used; } lines_t;
 
-static void lines_start(lines_t *l) { memset(l, 0, sizeof *l); }
+static void lines_start(lines_t *l)
+{
+    memset(l, 0, sizeof *l);
+    for (uint32_t n = 0; n < LINE_NODES; n++) l->node[n].next = (uint16_t)(n + 1u < LINE_NODES ? n + 1u : NO_NODE);
+}
 
 static line_t *lines_find(lines_t *l, uint32_t key)
 {
@@ -27,13 +30,17 @@ static line_t *lines_find(lines_t *l, uint32_t key)
     return 0;
 }
 
-static void line_empties(lines_t *l, line_t *e)
+static int line_runs(const line_t *e) { return e->nodes != 0u; }
+
+static void line_flat(lines_t *l, line_t *e)
 {
-    for (uint32_t b = 0; b < LINE_PIECES; b++) if (e->chunk[b] != NO_CHUNK) { l->taken[e->chunk[b]] = 0; l->used--; }
-    memset(e->chunk, 0xFF, sizeof e->chunk);
+    if (line_runs(e)) { l->node[e->tail].next = l->free; l->free = e->head; l->used = (uint16_t)(l->used - e->nodes); }
+    e->head = e->tail = e->base = e->reads = NO_NODE;
+    e->nodes = 0;
+    e->taking = e->full = 0;
 }
 
-static void line_drop(lines_t *l, line_t *e) { if (e->state == LINE_FREE) return; line_empties(l, e); e->state = LINE_FREE; }
+static void line_drop(lines_t *l, line_t *e) { if (e->state == LINE_FREE) return; line_flat(l, e); e->state = LINE_FREE; }
 static void line_sleeps(line_t *e, uint32_t step) { e->state = LINE_ASLEEP; e->gone = (uint16_t)step; e->touched = e->taking = 0; }
 
 static int lines_give_up_one(lines_t *l)
@@ -50,33 +57,56 @@ static line_t *lines_slot(lines_t *l)
     return 0;
 }
 
-static uint32_t lines_chunk(lines_t *l)
+static uint32_t node_new(lines_t *l, uint32_t at, int32_t value)
 {
-    do for (uint32_t c = 0; c < LINE_CHUNKS; c++) if (!l->taken[c]) { l->taken[c] = 1; l->used++; l->chunk[c].recorded = 0; return c; } while (lines_give_up_one(l));
-    return NO_CHUNK;
+    while (l->free == NO_NODE) if (!lines_give_up_one(l)) return NO_NODE;
+    uint32_t n = l->free;
+    l->free = l->node[n].next;
+    l->used++;
+    l->node[n] = (node_t){(uint16_t)at, (int16_t)value, NO_NODE};
+    return n;
 }
+static void node_free(lines_t *l, uint32_t n) { if (n == NO_NODE) return; l->node[n].next = l->free; l->free = (uint16_t)n; l->used--; }
 
-static int line_recorded(const lines_t *l, const line_t *e, uint32_t point)
-{
-    uint32_t c = e->chunk[point / CHUNK_POINTS];
-    return c != NO_CHUNK && l->chunk[c].recorded >> point % CHUNK_POINTS & 1u;
-}
-static int32_t line_kept(const lines_t *l, const line_t *e, uint32_t point) { return l->chunk[e->chunk[point / CHUNK_POINTS]].value[point % CHUNK_POINTS]; }
+static uint32_t line_since(const line_t *e, uint32_t place, uint32_t from) { return place >= from ? place - from : place + e->span - from; }
 
-static int line_writes(lines_t *l, line_t *e, uint32_t point, int32_t value)
+static int line_adds(lines_t *l, line_t *e, uint32_t at, int32_t value)
 {
-    uint16_t *piece = &e->chunk[point / CHUNK_POINTS];
-    if (*piece == NO_CHUNK) {
-        uint32_t c = lines_chunk(l);
-        if (c == NO_CHUNK) return 0;
-        *piece = (uint16_t)c;
-    }
-    l->chunk[*piece].value[point % CHUNK_POINTS] = (int16_t)value;
-    l->chunk[*piece].recorded |= 1ull << point % CHUNK_POINTS;
+    uint32_t n = node_new(l, at, value);
+    if (n == NO_NODE) return 0;
+    if (e->nodes) l->node[e->tail].next = (uint16_t)n; else e->head = e->reads = (uint16_t)n;
+    e->base = e->nodes ? e->tail : (uint16_t)NO_NODE;
+    e->tail = (uint16_t)n;
+    e->nodes++;
     return 1;
 }
 
-static void line_flat(lines_t *l, line_t *e) { line_empties(l, e); e->points = 0; e->taking = 0; }
+static int32_t line_between(const lines_t *l, const line_t *e, uint32_t a, uint32_t b, uint32_t place)
+{
+    const node_t from = l->node[a];
+    if (b >= LINE_NODES || e->steps) return from.value;
+    const node_t to = l->node[b];
+    int32_t wide = (int32_t)line_since(e, to.at, from.at);
+    return wide ? from.value + (to.value - from.value) * (int32_t)line_since(e, place, from.at) / wide : to.value;
+}
+
+static uint32_t line_node_at(const lines_t *l, const line_t *e, uint32_t place)
+{
+    uint32_t from = e->from, since = line_since(e, place, from), n = e->reads < LINE_NODES && line_since(e, l->node[e->reads].at, from) <= since ? e->reads : e->head;
+    for (uint32_t left = LINE_NODES; left; left--) {
+        uint32_t next = l->node[n].next;
+        if (next >= LINE_NODES || line_since(e, l->node[next].at, from) > since) break;
+        n = next;
+    }
+    return n;
+}
+
+static int32_t line_value(const lines_t *l, const line_t *e, uint32_t ticks)
+{
+    if (e->touched == HAND_WRITES || !line_runs(e)) return e->live;
+    uint32_t place = ticks % e->span, n = line_node_at(l, e, place);
+    return line_between(l, e, n, l->node[n].next, place);
+}
 
 static line_t *lines_begin(lines_t *l, uint32_t key, uint32_t pad, int32_t value, int32_t before, uint32_t step)
 {
@@ -84,89 +114,151 @@ static line_t *lines_begin(lines_t *l, uint32_t key, uint32_t pad, int32_t value
     if (old) { before = old->before; line_sleeps(old, step); }
     e = lines_slot(l);
     if (!e) return 0;
-    *e = (line_t){.key = (uint16_t)key, .born = (uint16_t)step, .pad = (uint8_t)pad, .live = (int16_t)value, .last = (int16_t)value, .before = (int16_t)before, .state = LINE_ON, .touched = HAND_WRITES};
-    memset(e->chunk, 0xFF, sizeof e->chunk);
+    *e = (line_t){.key = (uint16_t)key, .born = (uint16_t)step, .pad = (uint8_t)pad, .live = (int16_t)value, .before = (int16_t)before, .state = LINE_ON, .touched = HAND_WRITES};
+    line_flat(l, e);
     return e;
 }
 
-static uint32_t line_point(const line_t *e, uint32_t ticks) { return ticks % e->span * e->points / e->span; }
-
 static int line_moves(lines_t *l, line_t *e, uint32_t span, uint32_t ticks, int32_t value)
 {
-    e->span = span > LONGEST ? LONGEST : span < POINT_TICKS ? POINT_TICKS : span;
-    e->points = (uint16_t)(e->span / POINT_TICKS);
-    e->from = e->at = (uint16_t)line_point(e, ticks);
-    e->written = 1;
-    if (line_writes(l, e, e->at, value)) return 1;
-    line_flat(l, e);
-    return 0;
+    e->span = span > LONGEST ? LONGEST : span ? span : 1u;
+    e->from = e->at = (uint16_t)(ticks % e->span);
+    return line_adds(l, e, e->at, value);
+}
+
+static int line_overtakes(lines_t *l, line_t *e, uint32_t now, uint32_t passed)
+{
+    uint32_t before = line_since(e, e->from, e->at);
+    if (!before || before > passed) return 1;
+    e->from = (uint16_t)((now + 1u) % e->span);
+    e->full = 1;
+    for (;;) {
+        uint32_t head = e->head, alone = head == e->tail, next = alone ? head : l->node[head].next, since = line_since(e, l->node[next].at, e->at);
+        if (e->base == head) e->base = NO_NODE;
+        if (alone ? before != since && since > passed : !since || since > passed + 1u) return 1;
+        if (alone) {
+            uint32_t n = node_new(l, e->from, l->node[head].value);
+            if (n == NO_NODE) return 0;
+            l->node[n].next = (uint16_t)head;
+            e->head = (uint16_t)n;
+            e->base = NO_NODE;
+            e->nodes++;
+            return 1;
+        }
+        e->head = (uint16_t)next;
+        e->nodes--;
+        node_free(l, head);
+    }
+}
+
+static void line_starts(lines_t *l, line_t *e)
+{
+    node_t *head = &l->node[e->head];
+    if (head->at == e->from) return;
+    head->value = (int16_t)line_between(l, e, e->head, head->next, e->from);
+    head->at = e->from;
+    e->base = NO_NODE;
+}
+
+static void line_opens(const lines_t *l, line_t *e)
+{
+    const node_t *b = &l->node[e->base], *t = &l->node[e->tail];
+    int32_t wide = (int32_t)line_since(e, t->at, b->at), by = t->value - b->value;
+    e->low = (by - LINE_AWAY) * CONE / wide;
+    e->high = (by + LINE_AWAY) * CONE / wide;
+}
+
+static int line_bends(lines_t *l, line_t *e, uint32_t now)
+{
+    node_t *t = &l->node[e->tail];
+    uint32_t rest = line_since(e, now, t->at);
+    int32_t value = e->live, by = value - t->value;
+    if (!by || !rest) return 1;
+    if (e->steps) return line_adds(l, e, now, value);
+    if (by < 0) by = -by;
+    if (by > JUMP || rest > LONG_REST_TICKS || (rest > REST_TICKS && by > SMALL_STEP)) {
+        if (rest > 1u && !line_adds(l, e, now ? now - 1u : e->span - 1u, t->value)) return 0;
+    } else if (e->base != NO_NODE) {
+        const node_t *b = &l->node[e->base];
+        int32_t wide = (int32_t)line_since(e, now, b->at), far = value - b->value, slope = far * CONE / wide;
+        if (slope >= e->low && slope <= e->high) {
+            int32_t low = (far - LINE_AWAY) * CONE / wide, high = (far + LINE_AWAY) * CONE / wide;
+            t->at = (uint16_t)now;
+            t->value = (int16_t)value;
+            if (low > e->low) e->low = low;
+            if (high < e->high) e->high = high;
+            return 1;
+        }
+    }
+    if (!line_adds(l, e, now, value)) return 0;
+    line_opens(l, e);
+    return 1;
+}
+
+static int line_leaps(lines_t *l, line_t *e, uint32_t now)
+{
+    line_starts(l, e);
+    uint32_t head = e->head, tail = e->tail, from = e->from;
+    if (line_since(e, now, from) < line_since(e, l->node[tail].at, from)) {
+        uint32_t a = line_node_at(l, e, now), b = l->node[a].next, last = now ? now - 1u : e->span - 1u, next = (now + 1u) % e->span;
+        uint32_t ends = node_new(l, last, line_between(l, e, a, b, last)), goes = node_new(l, next, line_between(l, e, a, b, next)), seam = node_new(l, from ? from - 1u : e->span - 1u, l->node[tail].value);
+        if (ends == NO_NODE || goes == NO_NODE || seam == NO_NODE) { node_free(l, ends); node_free(l, goes); node_free(l, seam); return 0; }
+        e->nodes = (uint16_t)(e->nodes + 3u);
+        if (line_since(e, from, l->node[tail].at) > 1u) { l->node[tail].next = (uint16_t)seam; l->node[seam].next = (uint16_t)head; }
+        else { l->node[tail].next = (uint16_t)head; node_free(l, seam); e->nodes--; }
+        if (line_since(e, l->node[b].at, now) > 1u) l->node[goes].next = (uint16_t)b;
+        else { node_free(l, goes); e->nodes--; goes = b; }
+        if (l->node[a].at != now && l->node[a].at != last) { l->node[a].next = (uint16_t)ends; a = ends; }
+        else { node_free(l, ends); e->nodes--; }
+        l->node[a].next = NO_NODE;
+        e->tail = (uint16_t)a;
+        e->head = (uint16_t)goes;
+        e->from = l->node[goes].at;
+    }
+    e->base = NO_NODE;
+    e->at = (uint16_t)now;
+    return 1;
 }
 
 static int line_goes_on(lines_t *l, line_t *e, uint32_t ticks)
 {
-    enum { GAP = TOUCH_MS * 24 / 5 / POINT_TICKS };
-    if (!e->points) { e->last = e->live; return 1; }
-    uint32_t at = line_point(e, ticks);
-    int32_t was = e->last, now = e->live;
-    uint32_t steps = (at + e->points - e->at) % e->points;
-    if (steps > GAP) { e->at = (uint16_t)at; steps = 0; }
-    for (uint32_t n = 1; n <= steps; n++) {
-        e->at = (uint16_t)((e->at + 1u) % e->points);
-        if (!line_writes(l, e, e->at, n == steps ? now : was)) { line_flat(l, e); e->last = e->live; return 0; }
-        if (e->written < e->points) e->written++;
-        else e->from = (uint16_t)((e->at + 1u) % e->points);
-    }
-    if (!steps && !line_writes(l, e, e->at, now)) { line_flat(l, e); e->last = e->live; return 0; }
-    e->last = e->live;
+    enum { GAP = TOUCH_MS * 24 / 5 };
+    if (!line_runs(e)) return 1;
+    uint32_t now = ticks % e->span, passed = line_since(e, now, e->at), most = e->span / 2u < GAP ? e->span / 2u : (uint32_t)GAP;
+    e->reads = NO_NODE;
+    if (passed > most) { if (!line_leaps(l, e, now)) { line_flat(l, e); return 0; } passed = 0; }
+    if (!line_overtakes(l, e, now, passed) || !line_bends(l, e, now)) { line_flat(l, e); return 0; }
+    e->at = (uint16_t)now;
     return 1;
-}
-
-static int line_before(const lines_t *l, const line_t *e, uint32_t point)
-{
-    uint32_t piece = point / CHUNK_POINTS, place = point % CHUNK_POINTS, pieces = (e->points + CHUNK_POINTS - 1u) / CHUNK_POINTS;
-    uint64_t mask = place == CHUNK_POINTS - 1u ? ~0ull : (1ull << (place + 1u)) - 1u;
-    for (uint32_t n = 0; n <= pieces; n++, mask = ~0ull) {
-        uint32_t c = e->chunk[piece];
-        uint64_t there = c == NO_CHUNK ? 0u : l->chunk[c].recorded & mask;
-        if (there) return (int)(piece * CHUNK_POINTS + 63u - (uint32_t)__builtin_clzll(there));
-        piece = piece ? piece - 1u : pieces - 1u;
-    }
-    return -1;
-}
-
-static int line_holds(const lines_t *l, const line_t *e, uint32_t point, int32_t here, int32_t by)
-{
-    uint32_t last = point ? point - 1u : e->points - 1u;
-    int32_t came = point == e->from || !line_recorded(l, e, last) ? 0 : here - line_kept(l, e, last);
-    return (came < 0 ? -came : came) < (by < 0 ? -by : by) / 4;
-}
-
-static int32_t line_value(const lines_t *l, const line_t *e, uint32_t ticks, int in_steps)
-{
-    if (e->touched == HAND_WRITES) return e->live;
-    if (!e->points) return e->live;
-    uint32_t fine = ticks % e->span * e->points, point = fine / e->span, next = (point + 1u) % e->points;
-    int found = line_before(l, e, point);
-    if (found < 0) return e->last;
-    int32_t here = line_kept(l, e, (uint32_t)found);
-    if (in_steps || (uint32_t)found != point || next == e->from || !line_recorded(l, e, next)) return here;
-    int32_t by = line_kept(l, e, next) - here;
-    if ((by > JUMP || by < -JUMP) && line_holds(l, e, point, here, by)) return fine % e->span >= e->span / 5u * 4u ? here + by / 2 : here;
-    return here + by * (int32_t)((fine % e->span) >> 6) / (int32_t)((e->span >> 6) + 1u);
 }
 
 static void line_fits(lines_t *l, line_t *e, uint32_t length, uint32_t since, int stretches)
 {
     e->taking = 0;
-    if (!e->points) return;
+    if (!line_runs(e)) return;
+    line_starts(l, e);
+    if (stretches && since) {
+        for (uint32_t n = e->head; n != NO_NODE; n = l->node[n].next) l->node[n].at = (uint16_t)((uint64_t)l->node[n].at * length / since > LONGEST ? LONGEST : (uint64_t)l->node[n].at * length / since);
+        e->at = (uint16_t)((uint64_t)e->at * length / since % length);
+    }
+    if (l->node[e->head].at >= length) { line_flat(l, e); return; }
+    uint32_t n = e->head, kept = 1;
+    while (l->node[n].next != NO_NODE && l->node[l->node[n].next].at < length) { n = l->node[n].next; kept++; }
+    uint32_t over = l->node[n].next;
+    if (over != NO_NODE) {
+        int32_t ends = line_between(l, e, n, over, length - 1u);
+        uint32_t old = e->tail, count = e->nodes;
+        if (l->node[n].at < length - 1u && !e->steps) { l->node[over].at = (uint16_t)(length - 1u); l->node[over].value = (int16_t)ends; n = over; kept++; }
+        uint32_t rest = l->node[n].next;
+        if (rest != NO_NODE) { l->node[old].next = l->free; l->free = (uint16_t)rest; l->used = (uint16_t)(l->used - (count - kept)); }
+        l->node[n].next = NO_NODE;
+        e->tail = (uint16_t)n;
+        e->nodes = (uint16_t)kept;
+    }
     e->span = length;
-    e->points = (uint16_t)((stretches ? since : length) / POINT_TICKS);
-    if (!e->points) e->points = 1;
-    if (e->points > LINE_POINTS) e->points = LINE_POINTS;
-    for (uint32_t b = (e->points + CHUNK_POINTS - 1u) / CHUNK_POINTS; b < LINE_PIECES; b++) if (e->chunk[b] != NO_CHUNK) { l->taken[e->chunk[b]] = 0; l->used--; e->chunk[b] = NO_CHUNK; }
-    e->from = (uint16_t)(e->from % e->points);
-    e->at = (uint16_t)(e->at % e->points);
-    if (line_before(l, e, e->points - 1u) < 0) line_flat(l, e);
+    e->at = (uint16_t)(e->at % length);
+    e->from = l->node[e->head].at;
+    e->base = e->reads = NO_NODE;
 }
 
 static void lines_step_back(lines_t *l, uint32_t step, uint32_t pads)
@@ -178,4 +270,3 @@ static void lines_step_back(lines_t *l, uint32_t step, uint32_t pads)
         else e->state = LINE_ON;
     }
 }
-

@@ -120,6 +120,28 @@ def tc(tool, *args):
     return r.stdout
 
 
+FAST_REGION, FAST_ARENA = 0x57600, 29 * 1024
+
+
+def object_sections(path):
+    data = path.read_bytes()
+    at, size, count, names = struct.unpack_from("<I", data, 32)[0], *struct.unpack_from("<HHH", data, 46)
+    heads = [struct.unpack_from("<10I", data, at + n * size) for n in range(count)]
+    text = heads[names][4]
+    return {data[text + h[0]:data.index(b"\0", text + h[0])].decode(): h[5] for h in heads}
+
+
+def fast_memory_fits(path):
+    sizes = object_sections(path)
+    parts = {name: sizes.get(name, 0) for name in (".pool", ".audio_text", ".audio_libc", ".cpu1_stacks")}
+    used, room = sum(parts.values()), FAST_REGION - FAST_ARENA
+    told = ", ".join(f"{name} {size}" for name, size in parts.items())
+    print(f"fast memory: {used} B of {room} ({told}), {abs(room - used)} B {'free' if used <= room else 'TOO MUCH'}")
+    if used > room:
+        raise SystemExit(f"build: fast memory is {used - room} B over its limit of {room} B: {told}; "
+                         f"{FAST_ARENA} B stay free for unpacking at the start")
+
+
 def tc_all(*cmds):
     with ThreadPoolExecutor(len(cmds)) as ex:
         return list(ex.map(lambda c: tc(*c), cmds))
@@ -323,6 +345,7 @@ def build_app(stub):
     # _rt_load and enforces the body limit itself. On the SMK-37 the raw extent reaches the resource region's (.mres)
     # load addresses, an overlap no flash ever holds: no section check (.text stays bounded by the XIP region).
     extra_ld += ["--no-check-sections", f"-Map={OUT / 'melodee.map'}"]
+    fast_memory_fits(OUT / "melodee.o")
     tc("pi32v2/bin/ld", "--gc-sections", *extra_ld, "-T", linker_script(), OUT / "crt0.o", OUT / "fm1_vec.o", OUT / "fm1_isr.o",
        OUT / "melodee.o", "-o", elf)
     for sect in ("text.bin", "data.bin", "ramtext.bin", "dsptext.bin", "dsptables.bin", "audiotext.bin", "smkx.bin"):

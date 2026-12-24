@@ -135,14 +135,14 @@ static uint32_t loops_sum(const loops_t *l)
     }
     return sum;
 }
-typedef struct { uint16_t key, points, from, at, written; int32_t live, before, value[LINE_POINTS]; uint8_t pad, on; } shape_t;
+typedef struct { uint32_t span; uint16_t key, nodes, at; int16_t live, before; uint8_t pad, on, full; node_t node[LINE_NODES]; } shape_t;
 static uint32_t lines_kept(const lines_t *l, shape_t *to)
 {
     uint32_t n = 0;
     for (uint32_t key = 0; key < KEY_LIVE; key++) for (const line_t *e = l->line; e < l->line + LINE_COUNT; e++) {
         if (e->state != LINE_ON || e->key != key || n == 8u) continue;
-        to[n] = (shape_t){.key = e->key, .points = e->points, .from = e->from, .at = e->at, .written = e->written, .live = e->live, .before = e->before, .pad = e->pad, .on = 1};
-        for (uint32_t p = 0; p < e->points; p++) to[n].value[p] = line_recorded(l, e, p) ? line_kept(l, e, p) : -1;
+        to[n] = (shape_t){.key = e->key, .nodes = e->nodes, .span = e->span, .at = e->at, .full = e->full, .live = e->live, .before = e->before, .pad = e->pad, .on = 1};
+        for (uint32_t p = 0, b = e->head; p < e->nodes; p++, b = l->node[b].next) to[n].node[p] = l->node[b];
         n++;
     }
     return n;
@@ -150,8 +150,8 @@ static uint32_t lines_kept(const lines_t *l, shape_t *to)
 static int same_lines(const shape_t *a, const shape_t *b, uint32_t count)
 {
     for (uint32_t n = 0; n < count; n++) {
-        if (a[n].key != b[n].key || a[n].points != b[n].points || a[n].from != b[n].from || a[n].at != b[n].at || a[n].written != b[n].written || a[n].live != b[n].live || a[n].before != b[n].before || a[n].pad != b[n].pad) return 0;
-        for (uint32_t p = 0; p < a[n].points; p++) if ((a[n].value[p] < 0) != (b[n].value[p] < 0) || abs(a[n].value[p] - b[n].value[p]) > PIECE_AWAY) return 0;
+        if (a[n].key != b[n].key || a[n].nodes != b[n].nodes || (a[n].nodes && (a[n].span != b[n].span || a[n].at != b[n].at || a[n].full != b[n].full)) || a[n].live != b[n].live || a[n].before != b[n].before || a[n].pad != b[n].pad) return 0;
+        for (uint32_t p = 0; p < a[n].nodes; p++) if (a[n].node[p].at != b[n].node[p].at || a[n].node[p].value != b[n].node[p].value) return 0;
     }
     return 1;
 }
@@ -658,21 +658,24 @@ static void long_move(uint32_t key, uint32_t bend, uint32_t pad)
     line_t *e = lines_begin(&in.lines, key, pad, 0, value_rests(&in, key), ++in.loops.step);
     uint32_t span = loop_period(&in.loops.loop[pad]);
     (void)line_moves(&in.lines, e, span, 0, 0);
-    for (uint32_t t = 0; t < span - POINT_TICKS; t += POINT_TICKS) { e->live = (int16_t)(t * bend % 16000u); (void)line_goes_on(&in.lines, e, t); }
+    for (uint32_t t = 0; t < span - 15u; t += 15u) { e->live = (int16_t)(t * bend % 16000u); (void)line_goes_on(&in.lines, e, t); }
     e->touched = HAND_OFF;
 }
 
 static void lines_are_sound(void)
 {
     const lines_t *l = &in.lines;
-    uint32_t owners[LINE_CHUNKS] = {0}, used = 0;
+    static uint8_t owners[LINE_NODES];
+    uint32_t used = 0;
+    memset(owners, 0, sizeof owners);
     for (const line_t *e = l->line; e < l->line + LINE_COUNT; e++) {
         if (e->state == LINE_FREE) continue;
-        EXPECT("inside its loop", e->state != LINE_COMING && (!e->points || (e->from < e->points && e->at < e->points)));
-        for (uint32_t b = 0; b < LINE_PIECES; b++) if (e->chunk[b] != NO_CHUNK) { EXPECT("a real piece", e->chunk[b] < LINE_CHUNKS); owners[e->chunk[b] % LINE_CHUNKS]++; }
+        EXPECT("inside its loop", e->state != LINE_COMING && (!line_runs(e) || e->at < e->span));
+        for (uint32_t n = e->head, left = e->nodes; left; left--, n = l->node[n].next) { EXPECT("each bend has one owner, in its loop", n < LINE_NODES && !owners[n % LINE_NODES] && l->node[n % LINE_NODES].at < e->span); owners[n % LINE_NODES] = 1; used++; }
     }
-    for (uint32_t c = 0; c < LINE_CHUNKS; c++) { EXPECT("each piece has one owner or none", owners[c] == l->taken[c]); used += l->taken[c]; }
-    EXPECT("the count of pieces", used == l->used);
+    EXPECT("the count of bends", used == l->used);
+    for (uint32_t n = l->free; n != NO_NODE && used <= LINE_NODES; n = l->node[n].next) used++;
+    EXPECT("no bend is lost", used == LINE_NODES);
 }
 
 static int loops_have_notes(void) { for (uint32_t n = 0; n < LOOP_COUNT; n++) if (loop_full(&in.loops.loop[n]) && in.loops.loop[n].chain >= CHAIN_COUNT) return 0; return 1; }
@@ -716,7 +719,7 @@ static void hands_on_loops(void)
     for (uint32_t n = 0; n < 6; n++) { tap(BACK); wait(300); EXPECT("undo finds only loops with notes", loops_have_notes()); }
 }
 
-#define STORED_FORM 0x7371AE72u
+#define STORED_FORM 0x3c106427u
 static void hands_while_it_comes(void)
 {
     enum { TURNED, PLAYED, BACK_KNOB, BACK_SEQ, MOMENT, STEP_BACK, ACTS };
@@ -758,7 +761,7 @@ static void hands_while_it_comes(void)
         EXPECT("the rest has come", in.bring.state == BRING_NONE);
         lines_are_sound();
         if (act == STEP_BACK) EXPECT("nothing of the set is left", !lines_kept(&in.lines, shaped[1]) && !in.phrase.count);
-        if (act == TURNED && after > 12) EXPECT("the other moves are there", lines_find(&in.lines, keys[1]) && lines_find(&in.lines, keys[2]) && lines_find(&in.lines, keys[0]) && !lines_find(&in.lines, keys[0])->points);
+        if (act == TURNED && after > 12) EXPECT("the other moves are there", lines_find(&in.lines, keys[1]) && lines_find(&in.lines, keys[2]) && lines_find(&in.lines, keys[0]) && !line_runs(lines_find(&in.lines, keys[0])));
     }
     uint32_t form = 2166136261u;
     for (uint32_t n = 0; n < sizeof chip; n++) if (chip[n] != 0xFFu) form = (form ^ chip[n] ^ n) * 16777619u;
@@ -814,19 +817,48 @@ static void a_sound_that_is_gone(void)
 
 static void a_hold_ended_by_hand(void)
 {
-    for (uint32_t way = 0; way < 2; way++) {
+    for (uint32_t late = 0; late < 500; late += 70) {
+        power_on();
+        two_loops();
+        uint32_t beside = (in.loops.loop[1].origin - in.loops.top) % TICKS_A_BEAT;
+        press(GLOBE);
+        wait(400 + late);
+        instrument_key(&in, LOW_F, 100);
+        wait(300);
+        let(GLOBE);
+        press(KNOB_BANK);
+        press(FADER_BANK);
+        press(SEQ);
+        for (uint32_t n = 0; n < 60; n++) { instrument_turn(&in, K3, -800); wait(8); }
+        let(SEQ);
+        let(FADER_BANK);
+        let(KNOB_BANK);
+        wait(9000);
+        instrument_key(&in, LOW_F, 0);
+        wait(300);
+        uint32_t off = (in.loops.loop[1].origin - in.loops.top + TICKS_A_BEAT - beside) % TICKS_A_BEAT;
+        EXPECT("a new speed under a held one begins where the loop has its beat", in.loops.loop[1].speed == -2 && (off < 3u || off > TICKS_A_BEAT - 3u));
+    }
+    for (uint32_t way = 0; way < 4; way++) {
         memset(chip, 0xFF, sizeof chip);
         power_on();
         two_loops();
         press(GLOBE);
         wait(400);
-        instrument_key(&in, way ? LOW_E : LOW_F, 100);
+        instrument_key(&in, way & 1u ? LOW_E : LOW_F, 100);
         let(GLOBE);
+        if (way > 1u) tap(PLAY);
+        press(KNOB_BANK);
+        press(FADER_BANK);
         press(SEQ);
-        for (uint32_t n = 0; n < 60; n++) { instrument_turn(&in, K3, way ? 900 : -900); wait(20); }
-        wait(9000);
+        for (uint32_t n = 0; n < 60; n++) { instrument_turn(&in, K3, way & 1u ? 900 : -900); wait(20); }
         let(SEQ);
-        instrument_key(&in, way ? LOW_E : LOW_F, 0);
+        let(FADER_BANK);
+        let(KNOB_BANK);
+        if (way > 1u) { wait(200); tap(PLAY); }
+        wait(9000);
+        EXPECT("the hold has ended under the key", !in.loops.loop[1].held);
+        instrument_key(&in, way & 1u ? LOW_E : LOW_F, 0);
         wait(100);
         EXPECT("a speed that can be stored", in.loops.loop[1].speed >= -2 && in.loops.loop[1].speed <= 2);
         stored_what = 0;

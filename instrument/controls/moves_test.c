@@ -324,6 +324,22 @@ static void longer_than_the_loop(void)
     if (wrong) printf("%u away\n", wrong);
 }
 
+static uint32_t lines_owned(const line_t *e, uint8_t *owners)
+{
+    uint32_t count = 0, passed = 0, last = e->head;
+    for (uint32_t n = e->head; n != NO_NODE && count <= LINE_NODES; n = in.lines.node[n].next, count++) {
+        EXPECT("each bend has one owner", n < LINE_NODES && !owners[n]);
+        owners[n] = 1;
+        EXPECT("inside its loop", in.lines.node[n].at < e->span);
+        uint32_t since = line_since(e, in.lines.node[n].at, e->from);
+        EXPECT("in their order", n == e->head || since > passed || last == e->head || (e->state == LINE_ASLEEP && since >= passed));
+        passed = since;
+        last = n;
+    }
+    EXPECT("counted, and the last is the last", count == e->nodes && (!count || last == e->tail));
+    return count;
+}
+
 static void undo_and_random_hands(void)
 {
     uint32_t seed = 7;
@@ -342,19 +358,21 @@ static void undo_and_random_hands(void)
         else if (what < 161) { press(BACK); tap_pad(more % 6u); let(BACK); }
         else if (what < 166) { press(FADER_BANK); instrument_pad(&in, more % 6u, 100); instrument_turn(&in, more % 8u, 2000); instrument_pad(&in, more % 6u, 0); let(FADER_BANK); }
         turn();
-        uint32_t owners[LINE_CHUNKS] = {0}, used = 0;
+        static uint8_t owners[LINE_NODES];
+        uint32_t used = 0;
+        memset(owners, 0, sizeof owners);
         for (uint32_t e = 0; e < LINE_COUNT; e++) {
             const line_t *x = &in.lines.line[e];
             if (x->state == LINE_FREE) continue;
             if (x->state == LINE_ON) {
                 EXPECT("a move belongs to a loop that is there", in.loops.loop[x->pad].state != LOOP_EMPTY || in.loops.fresh);
                 EXPECT("one move a control", lines_find(&in.lines, x->key) == x);
-                EXPECT("within the loop", !x->points || (x->from < x->points && x->at < x->points && x->span));
+                EXPECT("within the loop", !line_runs(x) || x->at < x->span);
             }
-            for (uint32_t c = 0; c < LINE_PIECES; c++) if (x->chunk[c] != NO_CHUNK) owners[x->chunk[c] % LINE_CHUNKS]++;
+            used += lines_owned(x, owners);
         }
-        for (uint32_t c = 0; c < LINE_CHUNKS; c++) { EXPECT("each piece has one owner or none", owners[c] == in.lines.taken[c]); used += in.lines.taken[c]; }
-        EXPECT("the count of pieces", used == in.lines.used);
+        for (uint32_t n = in.lines.free; n != NO_NODE; n = in.lines.node[n].next) { EXPECT("free once", !owners[n % LINE_NODES]); owners[n % LINE_NODES] = 1; used++; if (used > LINE_NODES) break; }
+        EXPECT("no bend is lost", used == LINE_NODES);
         for (uint32_t p = 0; p < LOOP_COUNT; p++) for (uint32_t o = 0; o < OWN_COUNT; o++) EXPECT("own values in range", own(p, o) >= 0 && own(p, o) <= VALUE_TOP);
     }
 }
@@ -364,7 +382,7 @@ static void a_full_store_is_said(void)
     fresh();
     loop_of(0, 20, 4);
     wait(200);
-    for (uint32_t n = 0; n < LINE_COUNT; n++) if (in.lines.line[n].state == LINE_FREE) in.lines.line[n] = (line_t){.state = LINE_ON, .key = (uint16_t)(own_key(0, OWN_COUNT + n % 4u)), .pad = 9};
+    for (uint32_t n = 0; n < LINE_COUNT; n++) if (in.lines.line[n].state == LINE_FREE) in.lines.line[n] = (line_t){.state = LINE_ON, .key = (uint16_t)(own_key(0, OWN_COUNT + n % 4u)), .pad = 9, .head = NO_NODE};
     in.notice = SAYS_NOTHING;
     own_set(&in, NO_HOLD, K4, 3000);
     EXPECT("no move left: the value holds and it is said", is(0, J_FILTER) == 3000 && in.notice == SAYS_FLAT);

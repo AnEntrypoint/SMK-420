@@ -66,7 +66,7 @@ SECTIONS
     .noinit (NOLOAD) : { *(.noinit*) . = ALIGN(4); _noinit_end = .; } > NOINIT
     /* These transfer/job buffers are always filled before use, never retained
      * musical state. Keep diagnostic .noinit addresses ahead of them intact. */
-    .audio_scratch (NOLOAD) : { . = ALIGN(32); *(.audio_scratch*) . = ALIGN(4); _audio_scratch_end = .; } > NOINIT
+    .audio_scratch (NOLOAD) : { . = ALIGN(32); _audio_scratch_start = .; *(.audio_scratch*) . = ALIGN(4); _audio_scratch_end = .; } > NOINIT
     _resource_retained_start = _audio_scratch_end;
     _resource_retained_end = ORIGIN(NOINIT) + LENGTH(NOINIT);
     /* Never part of .bss or startup zeroing: use only after HAL self-test. */
