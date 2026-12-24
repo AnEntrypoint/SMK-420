@@ -106,7 +106,7 @@ static void set_of(uint32_t notes, uint32_t moments, uint32_t salt)
     for (uint32_t m = 0; m < moments; m++) i->moment[m].used = 1;
     for (uint32_t m = 0; m < moments; m++) for (uint32_t d = 0; d < SET_WORDS; d += 2u) *set_word(&i->moment[m], d) = (int16_t)((d * 7u + salt * 13u + m) % 16000u);
     for (uint32_t pad = 0; pad < LOOP_COUNT && notes; pad++) {
-        loop_t p = {.content = LONGEST, .copied = LONGEST, .state = LOOP_PLAYING, .quantise = NATURAL, .note_length = LENGTH_ONE, .chain = (uint8_t)chain_new(&i->loops)};
+        loop_t p = {.speed = (int8_t)(pad % 5u - 2u), .content = LONGEST, .copied = LONGEST, .state = LOOP_PLAYING, .quantise = NATURAL, .note_length = LENGTH_ONE, .chain = (uint8_t)chain_new(&i->loops)};
         for (uint32_t n = 0; n < notes; n++) (void)chain_add(&i->loops, p.chain, (note_t){(uint16_t)(n * 470u + salt), 200, NO_NOTE, (uint8_t)((n + salt) % 60u + 30u), 100, (uint8_t)(n % 5u)});
         i->loops.loop[pad] = p;
     }
@@ -116,12 +116,53 @@ static void set_of(uint32_t notes, uint32_t moments, uint32_t salt)
     i->loops.stopped = 1;
     i->now.level[0] = (uint8_t)(salt % 128u);
 }
+typedef struct { uint32_t loops, notes, sum, lines, moments; } brought_t;
+static brought_t what_stands(void)
+{
+    const instrument_t *i = &instrument;
+    brought_t b = {0};
+    for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) {
+        const loop_t p = loop_unheld(i->loops.loop[pad]);
+        if (!loop_full(&p) || p.chain == NO_CHAIN) continue;
+        const uint32_t about[] = {pad, p.content, p.copied, p.room, p.note_length, p.state, p.quantise, p.swing, (uint8_t)p.speed, (uint8_t)p.transpose};
+        b.loops++;
+        b.sum = check_of(b.sum, about, sizeof about);
+        for (uint32_t n = i->loops.chain[p.chain].head; n != NO_NOTE; n = i->loops.note[n].next) {
+            const note_t *e = &i->loops.note[n];
+            const uint32_t one[] = {e->at, e->length, e->note, e->velocity, e->part};
+            b.notes++;
+            b.sum = check_of(b.sum, one, sizeof one);
+        }
+    }
+    for (uint32_t n = 0; n < LINE_COUNT; n++) if (line_on(&i->lines.line[n])) b.lines++;
+    for (uint32_t m = 0; m < MOMENTS; m++) if (i->moment[m].used) b.moments = check_of(b.moments, &i->moment[m], sizeof i->moment[m]);
+    return b;
+}
+static uint32_t loads(uint32_t holds, uint32_t place)
+{
+    static instrument_t aside;
+    memcpy(&aside, &instrument, sizeof aside);
+    brought_t was = what_stands(), is;
+    instrument.store.state = STORE_CLOSED;
+    instrument.notice = SAYS_NOTHING;
+    bring_asks(&instrument, place);
+    bring_reads(&instrument, &STORE_FLASH);
+    for (uint32_t n = 0; n < 4000u && instrument.bring.state != BRING_NONE; n++) bring_run(&instrument);
+    is = what_stands();
+    uint32_t comes = instrument.bring.state == BRING_NONE && instrument.notice == SAYS_LOADED && (holds != HOLDS_SET || !memcmp(&was, &is, sizeof was));
+    memcpy(&instrument, &aside, sizeof aside);
+    return comes;
+}
+static uint32_t not_loaded;
+static const char *load_check = "S19";
 static void stores(uint32_t holds, uint32_t place)
 {
     uint32_t what = 0;
     while (STORES[what] != holds) what++;
     instrument.store = (store_t){.state = STORE_WRITES, .what = (uint8_t)what, .place = (uint8_t)place};
+    int whole = !chip.cut_at && !chip.power_stays && !wild_now;
     store_turn();
+    if (whole && holds != HOLDS_START && instrument.store.state == STORE_DONE && !loads(holds, place)) { not_loaded++; expect(0, load_check, "told as stored, and the firmware's own loader refuses it or brings something else"); }
 }
 static void pairs(uint32_t salt)
 {
@@ -405,6 +446,80 @@ static void silent(void)
     result("S12", "a sound interrupt that has stopped", wrong);
 }
 
+static void empty_keyboard(void)
+{
+    memcpy(chip.mem, first_chip, sizeof chip.mem);
+    power_on();
+    stores(HOLDS_START, 0);
+    pairs(4);
+    power_on();
+}
+
+static void large(uint32_t loops, uint32_t notes, uint32_t moments, uint32_t words, uint32_t lines, uint32_t bars)
+{
+    instrument_t *i = &instrument;
+    set_of(0, 0, 1);
+    for (uint32_t pad = 0; pad < loops; pad++) {
+        loop_t p = {.content = 4u * 4u * TICKS_A_BEAT, .copied = 4u * 4u * TICKS_A_BEAT, .state = LOOP_PLAYING, .quantise = NATURAL, .note_length = LENGTH_ONE, .chain = (uint8_t)chain_new(&i->loops)};
+        for (uint32_t n = 0; n < notes; n++) (void)chain_add(&i->loops, p.chain, (note_t){(uint16_t)(n * p.content / notes), 200, NO_NOTE, (uint8_t)(n % 60u + 30u), 100, (uint8_t)(n % 5u)});
+        i->loops.loop[pad] = p;
+    }
+    for (uint32_t m = 0; m < moments; m++) { i->moment[m] = i->now; for (uint32_t d = 0; d < words; d++) *set_word(&i->moment[m], d * SET_WORDS / words) = (int16_t)(5000u + d + m); i->moment[m].used = 1; }
+    for (uint32_t n = 0, c = 0; n < lines; n++) {
+        line_t *e = &i->lines.line[n];
+        *e = (line_t){.key = (uint8_t)n, .bars = (uint8_t)bars, .age = LINE_KEPT};
+        memset(e->chunk, NO_CHUNK, sizeof e->chunk);
+        for (uint32_t b = 0; b < bars; b++, c++) { e->chunk[b] = (uint8_t)c; i->lines.taken[c] = 1; i->lines.used++; i->lines.chunk[c].recorded = ~0ull; memset(i->lines.chunk[c].value, (int)(n + b), POINTS_A_BAR); }
+    }
+}
+
+static void sizes(void)
+{
+    static const struct { const char *name; uint32_t loops, notes, moments, words, lines, bars; } SETS[] = {
+        {"four loops of 4 bars, 16 notes each", 4, 16, 0, 0, 0, 0},
+        {"eight loops of 4 bars, 32 notes each, 4 moments of 40 values, 8 moves of 4 bars", 8, 32, 4, 40, 8, 4},
+        {"sixteen loops of 4 bars, 32 notes each, 10 moments of 40 values, 16 moves of 4 bars", 16, 32, 10, 40, 16, 4},
+        {"sixteen loops of 4 bars, 64 notes each, 10 moments of 100 values, 28 moves of 4 bars", 16, 64, 10, 100, 28, 4},
+        {"everything there is: 2,048 notes, 10 moments with all values, 28 moves of 4 bars", 16, 128, 10, SET_WORDS, 28, 4},
+    };
+    uint32_t wrong = bad;
+    for (uint32_t s = 0; s < sizeof SETS / sizeof *SETS; s++) {
+        empty_keyboard();
+        large(SETS[s].loops, SETS[s].notes, SETS[s].moments, SETS[s].words, SETS[s].lines, SETS[s].bars);
+        stores(HOLDS_SET, 1);
+        uint32_t parts = instrument.places.place[1].parts, took = 0, fits = 0;
+        if (instrument.store.state == STORE_DONE) for (uint32_t n = 0; n < parts; n++) took += instrument.places.place[1].length[n];
+        printf("  S20 %s: state %u, full %u, %u bytes in %u sectors", SETS[s].name, instrument.store.state, instrument.store.full, took, parts);
+        while (fits < PLACE_LAST && instrument.store.state == STORE_DONE) {
+            instrument.now.level[1] = (uint8_t)(fits + 1u);
+            stores(HOLDS_SET, 1);
+            int again = instrument.store.state == STORE_DONE;
+            printf("; %u of them stored, replacing one %s", ++fits, again ? "goes" : "is refused");
+            if (fits < PLACE_LAST) stores(HOLDS_SET, fits + 1u);
+        }
+        puts("");
+    }
+    result("S20", "sets of several sizes, stored, loaded and replaced", wrong);
+}
+
+static void speeds(void)
+{
+    uint32_t wrong = bad;
+    load_check = "S21";
+    for (int32_t speed = -3; speed <= 3; speed++) for (int32_t higher = -24; higher <= 24; higher += 24) {
+        uint32_t before = not_loaded;
+        empty_keyboard();
+        set_of(0, 0, 1);
+        large(3, 8, 1, 10, 2, 1);
+        instrument.loops.loop[1].speed = (int8_t)speed;
+        instrument.loops.loop[1].transpose = (int8_t)higher;
+        stores(HOLDS_SET, 1);
+        if (not_loaded != before) printf("  S21 a loop at speed %d, %d half tones: stored without a word, not loaded\n", speed, higher);
+    }
+    load_check = "S19";
+    result("S21", "what is told as stored can be loaded, whatever a loop's speed and pitch", wrong);
+}
+
 static void hands_off(void)
 {
     uint32_t wrong = bad, acts;
@@ -446,6 +561,8 @@ int main(void)
     to_the_brim();
     silent();
     hands_off();
+    sizes();
+    speeds();
     printf("STORE on the chip model: %u checks, %u wrong\n", checks, bad);
     return bad != 0;
 }

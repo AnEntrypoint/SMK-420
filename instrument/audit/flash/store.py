@@ -25,6 +25,8 @@ BREAKS = [
     ("the newest copy is taken away first", "S9", [("places", "h.serial < oldest", "h.serial > oldest")]),
     ("an unchanged pairing is written", "S5", [("smk", "return differs && (", "return (")]),
     ("a pairing is written under the hands", "S17", [("smk", " || !untouched_for(&instrument, HANDS_OFF_MS)", "")]),
+    ("the loader refuses a quarter of the speed", "S19", [("store", "p->speed < -2 ||", "p->speed < -1 ||")]),
+    ("a stored loop loses its last note", "S19", [("store", "n != NO_NOTE; n = l->note[n].next) {", "n != NO_NOTE; n = l->note[n].next) {\n            if (l->note[n].next == NO_NOTE) l->note[n].velocity = 1;")]),
     ("a pairing waits 4 s only", "S17", [("smk", "HANDS_OFF_MS = 5000", "HANDS_OFF_MS = 4000")]),
     ("STORE writes when the sound does not rest", "S12", [("smk", "sound_rests() && flash_ok", "(sound_rests() | 1) && flash_ok")]),
     ("no limit to the pairings of a start", "S6", [("smk", " || pairing.writes >= PAIRINGS_A_START", "")]),
