@@ -177,7 +177,6 @@ static void put_loops(writer_t *w, const instrument_t *i)
         }
         writer_byte(w, 0);
         put_number(w, ahead);
-        writer_byte(w, l->head_part[pad]);
         uint32_t inside = 0;
         for (uint32_t n = l->chain[p->chain].head; n != NO_NOTE && inside < l->chain[p->chain].count && l->note[n].at < p->content; n = l->note[n].next) inside++;
         put_number(w, inside);
@@ -511,7 +510,6 @@ static int bring_builds(instrument_t *i)
             for (uint32_t own; !r->over && (own = reader_byte(r)) != 0u;) { int32_t value = value_fit((int16_t)take_two(r)); if (own <= OWN_COUNT) p->own[own - 1u] = (int16_t)value; }
             p->speed = (int8_t)((int32_t)job_place(J_LOOP_SPEED, p->own[OWN_SPEED]) - 2);
             p->origin = take_number(r);
-            b->head_part[b->pad] = reader_byte(r) & 3u;
             b->notes = (uint16_t)take_number(r);
             b->tail = NO_NOTE;
             b->at = 0;
@@ -643,7 +641,6 @@ SND_RARE static void bring_loops_in(instrument_t *i)
         p.born = (uint16_t)(l->step - (p.born > LOOP_OLDEST ? (uint32_t)LOOP_OLDEST : p.born));
         p.origin = now - ((int32_t)(now - from) >= 0 ? (now - from) % period : (period - (from - now) % period) % period);
         loop_put(l, pad, p, now);
-        l->head_part[pad] = i->bring.head_part[pad];
         chain_drop(l, p.chain);
     }
     i->bring.pads = 0;
