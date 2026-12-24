@@ -80,7 +80,7 @@ live.pad(0);
 live.run(2500);
 e.act(1, 0, 110);
 live.run(500);
-today('a held pad has its own knobs', first().dials[0][0] === 'LEVEL' && first().dials[4][0] === 'TRANSPOSE', first().dials);
+today('a held pad has its own knobs', first().dials[0][0] === 'LEVEL' && first().dials[4][0] === 'PITCH', first().dials);
 live.turn(0, 600);
 live.run(3000);
 today('a turn keeps the held pad from being erased', e.loop_state(0) !== 0, e.loop_state(0));

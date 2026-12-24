@@ -31,18 +31,25 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with: {fetch-depth: 300, filter: 'blob:none'}
-      - run: CLANG=clang-18 sh site/live/build.sh "$RUNNER_TEMP/live"
+      - id: live
+        run: CLANG=clang-18 sh site/live/build.sh "$RUNNER_TEMP/live"
       - run: node site/live/check.mjs "$RUNNER_TEMP/live/live.wasm" "$RUNNER_TEMP/live"
-      - run: |
+      - if: ${{ !cancelled() && steps.live.outcome == 'success' }}
+        run: |
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" -q install fonttools==4.61.0 brotli==1.2.0
           "$RUNNER_TEMP/venv/bin/fonttools" varLib.instancer 'assets/fonts/InterTight[wght].ttf' wght=400:700 -o "$RUNNER_TEMP/font.ttf"
           "$RUNNER_TEMP/venv/bin/pyftsubset" "$RUNNER_TEMP/font.ttf" --unicodes='U+20-7E,U+A0-FF,U+2013,U+2014,U+2018-201D,U+2026,U+2212,U+B5,U+B7,U+2192' --layout-features='kern,liga,tnum,calt,ccmp,locl,mark' --flavor=woff2 --output-file="$RUNNER_TEMP/inter-tight.woff2"
-      - run: node site/collect.mjs "$RUNNER_TEMP/proofs" https://anentrypoint.github.io/SMK-420
+      - if: ${{ !cancelled() && steps.live.outcome == 'success' }}
+        run: node site/collect.mjs "$RUNNER_TEMP/proofs" https://anentrypoint.github.io/SMK-420
         env: {GH_TOKEN: '${{ github.token }}'}
-      - run: FONT="$RUNNER_TEMP/inter-tight.woff2" node site/build.mjs "$RUNNER_TEMP/live" "$RUNNER_TEMP/site" "$RUNNER_TEMP/proofs"
-      - run: node site/check.mjs "$RUNNER_TEMP/site" "$RUNNER_TEMP/live"
-      - run: node --experimental-websocket site/visit.mjs "$RUNNER_TEMP/site" "$RUNNER_TEMP/live"
+      - id: pages
+        if: ${{ !cancelled() && steps.live.outcome == 'success' }}
+        run: FONT="$RUNNER_TEMP/inter-tight.woff2" node site/build.mjs "$RUNNER_TEMP/live" "$RUNNER_TEMP/site" "$RUNNER_TEMP/proofs"
+      - if: ${{ !cancelled() && steps.pages.outcome == 'success' }}
+        run: node site/check.mjs "$RUNNER_TEMP/site" "$RUNNER_TEMP/live"
+      - if: ${{ !cancelled() && steps.pages.outcome == 'success' }}
+        run: node --experimental-websocket site/visit.mjs "$RUNNER_TEMP/site" "$RUNNER_TEMP/live"
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b
         with: {path: '${{ runner.temp }}/site'}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
