@@ -314,7 +314,7 @@ static void the_sounds_to_choose(void)
                 }
             }
         }
-        SAME("a page has sounds", there > 0, 1);
+        SAME("a page has sounds, or is the kits page with no passed kit", there > 0 || (page == PATCH_KITS && SND_PASSED_KITS == 0), 1);
         for (uint32_t n = 0; n < 40u && patch_page(&in) == page; n++) { instrument_turn(&in, K1, 200); pass(20); }
     }
     SAME("as many pages as said", pages, view.families);
