@@ -507,6 +507,7 @@ static uint32_t snd_rig_shared_cost(const snd_rig_t *r)
 
 static void snd_rig_crowd(snd_rig_t *r)
 {
+    snd_rig_leave(r);
     static const uint8_t FIRST[SND_KINDS] = {SND_PAD, SND_STAB, SND_LEAD, SND_BASS};
     uint32_t whole[SND_KINDS], half[SND_KINDS], less, drums = snd_rig_drums_cost(r, &less), shared = snd_rig_shared_cost(r), all = shared + drums, work;
     r->now++;
@@ -527,7 +528,6 @@ static void snd_rig_crowd(snd_rig_t *r)
     r->seen = (uint16_t)(22u + (work > early ? work - early : 0u) / 2u);
     r->usual += ((float)beside - r->usual) * (1.0f / (float)SND_CROWD_SLOW);
     uint32_t most = 2u * (SND_CROWD_LONGEST - 22u - beside) + early, rest = (uint32_t)r->usual < beside ? (uint32_t)r->usual : beside, long_run = 2u * (SND_CROWD_LONGEST - 22u - rest) + (effects < rest ? effects : rest);
-    snd_rig_leave(r);
     if (work + 2u * SND_CROWD_EARLY > long_run) snd_rig_shed(r, work + 2u * SND_CROWD_EARLY - long_run, 0);
     for (uint32_t i = 0; i < SND_KINDS; i++) {
         snd_part_t *p = &r->part[FIRST[i]];

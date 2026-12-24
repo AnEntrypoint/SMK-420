@@ -290,12 +290,13 @@ static void half_the_rate_joins(void)
                     memcpy(played[twin] + block * SND_BLOCK, heard_left, SND_BLOCK * 4);
                 }
             }
-            double jolt = jolt_of(played[1], HEARD * SND_BLOCK), before = fmax(jolt_of(played[0], HEARD * SND_BLOCK), jolt_of(played[2], HEARD * SND_BLOCK)), low[2] = {0}, power[2] = {0}, high[2][2] = {{0}}, band[2] = {0}, whole = 0.0;
+            double jolt = jolt_of(played[1], HEARD * SND_BLOCK), before = fmax(jolt_of(played[0], HEARD * SND_BLOCK), jolt_of(played[2], HEARD * SND_BLOCK)), low[2][3] = {{0}}, power[2] = {0}, high[2][2] = {{0}}, band[2] = {0}, whole = 0.0;
             for (uint32_t i = 0; i < HEARD * SND_BLOCK; i++) {
-                low[0] += 0.1 * ((double)played[1][i] - (double)played[0][i] - low[0]);
-                low[1] += 0.1 * ((double)played[0][i] - low[1]);
-                power[0] += low[0] * low[0];
-                power[1] += low[1] * low[1];
+                for (uint32_t w = 0; w < 2; w++) {
+                    double x = w ? (double)played[0][i] : (double)played[1][i] - (double)played[0][i];
+                    for (uint32_t p = 0; p < 3; p++) x = low[w][p] += 0.18 * (x - low[w][p]);
+                    power[w] += x * x;
+                }
                 whole += (double)played[0][i] * (double)played[0][i];
                 for (uint32_t w = 0; w < 2; w++) {
                     double x = (double)played[2u * w][i];

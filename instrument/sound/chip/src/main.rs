@@ -170,7 +170,7 @@ fn shared(c: &mut Chip, style: u32, busy: u32, drums: u32, way: u32) -> Timed {
         if long > t.longest { (t.longest, t.sum, t.idle) = (long, worked + mix, 2.0 * end - worked); }
         c.call("bench_look", &[0, 11]);
         t.half += u32::from(c.cpu.regs[0] & 15 != 0);
-        t.slim += u32::from(c.cpu.regs[0] > 15);
+        t.slim += u32::from(c.cpu.regs[0] & 48 != 0);
         c.call("bench_look", &[0, 10]);
         t.shed = c.cpu.regs[0];
         t.whole += long / BLOCKS as f64;
@@ -189,14 +189,14 @@ fn random(c: &mut Chip, seed: u32, scene: u32, out: &mut String) -> (f64, f64) {
         c.call("bench_beside", &[beside]);
         let (end, _) = block(c, &mut each);
         let mut look = |t: u32, w: u32| { c.call("bench_look", &[t, w]); c.cpu.regs[0] };
-        let seen = look(0, 9);
+        let (seen, lost) = (look(0, 9), look(0, 21));
         *out += &format!("{seed} {number} {} {} ", look(0, 10), look(0, 11));
         let rows: Vec<String> = (0..5).map(|t| (0..9).chain(12..20).map(|w| look(t, w).to_string()).collect::<Vec<_>>().join(" ")).collect();
         let mix = c.call("bench_mix", &[]);
         let mut took = [0.0; 7];
         for job in 0..JOBS { took[TRACK_OF[job]] += each[job]; }
         took[6] = mix;
-        *out += &format!("{seen} {:.1} {beside} {scene} | {} | {}\n", end + mix, took.iter().map(|x| format!("{x:.1}")).collect::<Vec<_>>().join(" "), rows.join(" | "));
+        *out += &format!("{seen} {:.1} {beside} {scene} {} | {} | {}\n", end + mix, lost, took.iter().map(|x| format!("{x:.1}")).collect::<Vec<_>>().join(" "), rows.join(" | "));
         most = most.max(end + mix);
         under = under.max(end + mix - f64::from(seen));
     }

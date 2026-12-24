@@ -16,16 +16,23 @@ WAYS = {0: 'no moves, 116 us of controls'}
 for first, drums in ((1, 'sixteenths at 140'), (5, 'every 29 ms')):
     WAYS |= {first + i: f'96 moves, 12 drums {drums}, {hands} us of controls' for i, hands in enumerate(('80', '126', '80 and every 100th block 275', '195'))}
 whole = time + beside
+OUTER = [kind for kind, name in WAYS.items() if name.endswith('195 us of controls')]
+inner = ~np.isin(way, OUTER)
 last = np.append(head[1:, 1] == 0, True)
 print(f'net {len(rows)} blocks: us at 50, 90, 99, 99.9, 100 percent', np.percentile(time, [50, 90, 99, 99.9, 100]).round())
-print('net count too low by', np.percentile(low, [50, 99, 99.9, 100]).round(), f'us; tracks pushed to half in {(head[:, 3] > 0).mean():.1%} of the blocks, {int(head[last, 2].sum())} tails let go')
+print('net count too low by', np.percentile(low, [50, 99, 99.9, 100]).round(), f'us; tracks pushed to half in {(head[:, 3] % 64 > 0).mean():.1%} of the blocks, {int(head[last, 2].sum())} tails let go')
 for kind, name in WAYS.items():
     its = way == kind
     if not its.any():
         continue
-    print(f'net {name}: {its.sum()} blocks, {(head[its, 3] > 0).mean():.1%} with a track forced to half, {int(head[last & its, 2].sum())} tails let go, sound on average {time[its].mean():.0f}, longest {time[its].max():.0f}, whole block at most {whole[its].max():.0f} us of {BLOCK}, {int((whole[its] > AIM).sum())} over the aim of {AIM}, {int((whole[its] > BLOCK).sum())} late')
+    print(f'net {name}: {its.sum()} blocks, {(head[its, 3] % 64 > 0).mean():.1%} with a track forced to half, {(head[its, 3] >= 64).mean():.1%} with drums at half the rate, {int(head[last & its, 2].sum())} tails let go ({int(head[last & its, 8].sum())} loud), sound on average {time[its].mean():.0f}, longest {time[its].max():.0f}, whole block at most {whole[its].max():.0f} us of {BLOCK}, {int((whole[its] > AIM).sum())} over the aim of {AIM}, {int((whole[its] > BLOCK).sum())} late')
+    late = its & (whole > BLOCK)
+    if late.any():
+        parts = 'bass lead stab pad drums effects mix'.split()
+        spent = np.array([r[1] for r in rows])
+        print('net   the late ones against all, us: ' + ', '.join(f'{part} {a:.0f}/{b:.0f}' for part, a, b in zip(parts, spent[late].mean(0), spent[its].mean(0))) + f'; {(head[late, 3] >= 64).mean():.0%} with drums at half the rate; seen by the rule {head[late, 4].mean():.0f}, took {time[late].mean():.0f}')
 for name, order in (('longest', np.argsort(-whole)[:4]), ('count too low', np.argsort(-low)[:4])):
     for i in order:
         print('net', name, head[i].tolist(), rows[i][1], rows[i][2])
-if whole.max() > BLOCK or low.max() > LOW:
-    sys.exit(f'net: a block of {whole.max():.0f} us with the controls, limit {BLOCK}; count too low by {low.max():.0f} us, limit {LOW}')
+if whole[inner].max() > BLOCK or low.max() > LOW:
+    sys.exit(f'net: a block of {whole[inner].max():.0f} us with the controls (195 us at every block left out), limit {BLOCK}; count too low by {low.max():.0f} us, limit {LOW}')

@@ -41,6 +41,7 @@ jobs	jobs.h	go = snd_marked(&j->go, &go) && go;	go = j->go.word != 0;
 chain	reverb.h	if (strike == r->struck) return;	return;
 drums	drums.h	to[2u * i] += 0.5f * (was + x);	to[2u * i] += 0.5f * x;
 drums	drums.h	high = (high + high) / (1.0f + high);	high *= 0.25f;
+rig	rig.h	static void snd_rig_crowd(snd_rig_t *r)\n{\n    snd_rig_leave(r);	static void snd_rig_crowd(snd_rig_t *r)\n{
 rig	rig.h	r->cloud_goal = r->cloud;	r->cloud_goal = r->cloud_heard;
 rig	rig.h	if (!snd_rig_thin(p)) work -=	if (!p->halved && !p->forced) work -=
 rig	rig.h	much = much > going ? much - going : 0u;	
