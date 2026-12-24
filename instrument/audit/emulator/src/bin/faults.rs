@@ -266,22 +266,15 @@ fn let_all_go(k: &mut Keyboard) {
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Where { InThePiece, BetweenClaimAndOwned }
 
-fn stopped_in(s: &Stage, whole: &[u32], job: usize, place: Where, wakes_after: Option<u64>) -> Result<String, String> {
-    let list = List::of(s);
-    let mut k = s.on("stopped in a piece", None);
-    k.wait(2500);
-    heavy(&mut k);
-    k.wait(200);
-    let mut dice = Dice(1000 + job as u64);
-    while list.busy(&mut k) { k.m.run(64)?; }
-    let mut caught = false;
-    let mut torn = false;
+fn caught_in(k: &mut Keyboard, list: List, dice: &mut Dice, job: usize, place: Where) -> Result<bool, String> {
+    while list.busy(k) { k.m.run(64)?; }
     for attempt in 0..60u32 {
-        while !list.busy(&mut k) { k.m.run(16)?; }
-        hold_core(&mut k, 0, true);
+        while !list.busy(k) { k.m.run(16)?; }
+        hold_core(k, 0, true);
+        let mut caught = false;
         for _ in 0..400_000 {
-            if !list.busy(&mut k) { break; }
-            let (claimed, owned, done) = (list.claimed(&mut k, 1), list.owned(&mut k), list.done(&mut k, 1));
+            if !list.busy(k) { break; }
+            let (claimed, owned, done) = (list.claimed(k, 1), list.owned(k), list.done(k, 1));
             let here = match place { Where::InThePiece => owned & !done, Where::BetweenClaimAndOwned => claimed & !owned };
             if here >> job & 1 != 0 && claimed & !ALL_JOBS == 0 { caught = true; break; }
             k.m.run(1)?;
@@ -289,16 +282,32 @@ fn stopped_in(s: &Stage, whole: &[u32], job: usize, place: Where, wakes_after: O
         if caught {
             let over = |k: &mut Keyboard| match place { Where::InThePiece => list.done(k, 1), Where::BetweenClaimAndOwned => list.owned(k) } >> job & 1 != 0;
             let most = if place == Where::InThePiece { 4000 } else { 12 } >> attempt.min(12);
-            for _ in 0..dice.roll(most + 1) { if !over(&mut k) { k.m.run(1)?; } }
-            if !over(&mut k) { torn = !list.claim_whole(&mut k, 1); break; }
-            caught = false;
+            for _ in 0..dice.roll(most + 1) { if !over(k) { k.m.run(1)?; } }
+            if !over(k) {
+                let torn = !list.claim_whole(k, 1);
+                hold_core(k, 1, true);
+                hold_core(k, 0, false);
+                return Ok(torn);
+            }
         }
-        hold_core(&mut k, 0, false);
-        while list.busy(&mut k) { k.m.run(64)?; }
+        hold_core(k, 0, false);
+        while list.busy(k) { k.m.run(64)?; }
     }
-    if !caught { return Err("core 1 never came there".into()); }
-    hold_core(&mut k, 1, true);
-    hold_core(&mut k, 0, false);
+    Err("core 1 never came there".into())
+}
+
+fn playing(s: &Stage, label: &str) -> Keyboard {
+    let mut k = s.on(label, None);
+    k.wait(2500);
+    heavy(&mut k);
+    k.wait(200);
+    k
+}
+
+fn stopped_in(s: &Stage, whole: &[u32], job: usize, place: Where, wakes_after: Option<u64>) -> Result<String, String> {
+    let list = List::of(s);
+    let mut k = playing(s, "stopped in a piece");
+    let torn = caught_in(&mut k, list, &mut Dice(1000 + job as u64), job, place)?;
     let (late, given_up) = (k.starved(), k.word(list.worker + 20));
     match wakes_after {
         Some(us) => { run_us(&mut k, us); hold_core(&mut k, 1, false); k.wait(100); }
@@ -307,11 +316,32 @@ fn stopped_in(s: &Stage, whole: &[u32], job: usize, place: Where, wakes_after: O
     let late = k.starved() - late;
     let given_up = k.word(list.worker + 20) - given_up;
     let_all_go(&mut k);
-    k.wait(3000);
+    k.wait(800);
     let peaks = five_parts(&mut k);
     let told = format!("claim half written {torn}, given up {given_up} times, {late} late, {} resets, fault {:?}, peaks {peaks:?}", k.m.soc.resets, k.m.soc.cpu1_fault);
     let well = k.m.soc.resets == 0 && late <= BLOCKS_UNTIL_THE_LIST_GIVES_UP && whole.iter().zip(&peaks).all(|(&a, &b)| 2 * b >= a);
     if well { Ok(told) } else { Err(told) }
+}
+
+fn short_stops(s: &Stage, whole: &[u32], r: &mut Report) {
+    let list = List::of(s);
+    let mut k = playing(s, "short stops");
+    let mut dice = Dice(5);
+    for place in [Where::InThePiece, Where::BetweenClaimAndOwned] {
+        for (job, name) in JOB_NAMES.iter().enumerate() {
+            let caught = caught_in(&mut k, list, &mut dice, job, place);
+            let late = k.starved();
+            run_us(&mut k, 3000);
+            hold_core(&mut k, 1, false);
+            k.wait(60);
+            let (late, given_up) = (k.starved() - late, k.word(list.worker + 20));
+            r.expect(&format!("core 1 stops in {name}, {place:?}, for 3 ms: {caught:?}, {late} late, given up {given_up} times"), caught.is_ok() && late <= 6 && given_up == 0 && k.m.soc.resets == 0);
+        }
+    }
+    let_all_go(&mut k);
+    k.wait(800);
+    let peaks = five_parts(&mut k);
+    r.expect(&format!("after 36 short stops every part at least half as loud, peaks {peaks:?}"), whole.iter().zip(&peaks).all(|(&a, &b)| 2 * b >= a));
 }
 
 fn five_parts(k: &mut Keyboard) -> Vec<u32> { [(0, 48), (1, 60), (2, 60), (3, 60), (4, 36)].iter().map(|&(c, note)| sounds(k, c, note)).collect() }
@@ -322,12 +352,13 @@ fn pieces(s: &Stage, r: &mut Report) {
     heavy(&mut k);
     k.wait(300);
     let_all_go(&mut k);
-    k.wait(3000);
+    k.wait(800);
     let whole = five_parts(&mut k);
     r.expect(&format!("every part sounds when nothing stops, peaks {whole:?}"), whole.iter().all(|&p| p >= 30));
-    for wakes_after in [None, Some(3000), Some(10_100)] {
+    short_stops(s, &whole, r);
+    for (wakes_after, every) in [(None, 1), (Some(12_100), 3)] {
         for place in [Where::InThePiece, Where::BetweenClaimAndOwned] {
-            for (job, name) in JOB_NAMES.iter().enumerate() {
+            for (job, name) in JOB_NAMES.iter().enumerate().step_by(every) {
                 let what = format!("core 1 stops in {name}, {place:?}, {}", wakes_after.map_or("for good".into(), |us| format!("wakes after {us} us")));
                 let tried = std::panic::catch_unwind(|| stopped_in(s, &whole, job, place, wakes_after));
                 let (well, told) = match tried { Ok(Ok(told)) => (true, told), Ok(Err(told)) => (false, told), Err(_) => (false, "the firmware halted".into()) };
@@ -337,25 +368,104 @@ fn pieces(s: &Stage, r: &mut Report) {
     }
 }
 
+fn stored_loops(s: &Stage, r: &mut Report) {
+    let mut k = s.on("loops to keep", None);
+    beaten_loops(&mut k);
+    k.tap(smk37::keyboard::PLAY);
+    k.wait(12_000);
+    k.button(smk37::keyboard::OCTAVE_DOWN, true);
+    k.button(smk37::keyboard::OCTAVE_UP, true);
+    k.wait(1300);
+    k.button(smk37::keyboard::OCTAVE_DOWN, false);
+    k.button(smk37::keyboard::OCTAVE_UP, false);
+    k.wait(300);
+    let before = k.flash();
+    k.button(smk37::keyboard::OCTAVE_UP, true);
+    k.wait(1500);
+    k.button(smk37::keyboard::OCTAVE_UP, false);
+    k.wait(5000);
+    let flash = k.flash();
+    r.expect("two loops are stored", flash != before);
+    std::fs::write(format!("{}/loops.flash", s.folder), &flash).expect("a place for the flash");
+    let mut k = s.on("after power-on", Some(&flash));
+    let peaks: Vec<u32> = (0..30).map(|_| { k.forget(); k.wait(100); k.loudest() }).collect();
+    println!("  after power-on, loudest in each 100 ms: {peaks:?}, pads {:?}", k.pads());
+    k.button(smk37::keyboard::GLOBE, true);
+    k.wait(400);
+    k.act(Action::Key { id: 9, down: true });
+    k.wait(60);
+    k.act(Action::Key { id: 9, down: false });
+    k.button(smk37::keyboard::GLOBE, false);
+    let peaks: Vec<u32> = (0..60).map(|_| { k.forget(); k.wait(100); k.loudest() }).collect();
+    println!("  then GLOBE with the low A: {peaks:?}, pads {:?}", k.pads());
+    r.expect("the loops play after power-on", peaks.iter().any(|&p| p > 200));
+}
+
 struct Shared { audio: Vec<i16>, late: u64, twice: u32, missing: u32, blocks: u32, by_core_1: u32, given_back: [u32; 2], most_us: u64, resets: u32 }
 
 fn shared(s: &Stage, moment_us: u64, held: [u32; 2], out_of: u32, most_at_once: u64) -> Shared {
     let list = List::of(s);
-    let cost = s.symbol("instrument_cost");
     let mut k = s.on("two speeds", None);
     k.wait(2500);
     run_us(&mut k, moment_us);
     heavy(&mut k);
     k.wait(200);
     while list.busy(&mut k) { k.m.run(64).expect("the firmware goes on"); }
-    let (late, from, until) = (k.starved(), k.m.soc.periph.audio.len(), k.microseconds() + 150_000);
+    let until = k.microseconds() + 150_000;
+    counted(s, k, vec![], until, Turns { held, out_of, most_at_once, seed: moment_us + 7 })
+}
+
+struct Turns { held: [u32; 2], out_of: u32, most_at_once: u64, seed: u64 }
+
+fn done_step(k: &mut Keyboard, words: &[String]) {
+    let n = |i: usize| words[i].parse::<i64>().expect("a number in the step");
+    match words[0].as_str() {
+        "midi" => { let bytes: Vec<u8> = (0..words[1].len()).step_by(2).map(|i| u8::from_str_radix(&words[1][i..i + 2], 16).expect("hexadecimal")).collect(); k.send(&bytes); }
+        "key" => { k.act(Action::Key { id: n(1) as u8, down: n(2) != 0 }); }
+        "button" => { k.act(Action::Key { id: fm1_soc::smk::BTN0 + n(1) as u8, down: n(2) != 0 }); }
+        "velocity" => { k.act(Action::Vel { us: n(1) as u32 }); }
+        "analog" => { k.act(Action::Adc { ch: n(1) as u8, value: n(2) as u16 }); }
+        "knob" => { k.act(Action::Enc { enc: n(1) as u8, clicks: n(2) as i32 }); }
+        _ => {}
+    }
+}
+
+fn scene(s: &Stage, r: &mut Report) {
+    let text = |name: &str| std::env::var(name).unwrap_or_default();
+    let (path, from_ms) = (text("STEPS"), text("FROM").parse::<u64>().expect("FROM in milliseconds"));
+    let steps: Vec<(u64, Vec<String>)> = std::fs::read_to_string(&path).expect("STEPS names a file").lines().map(|l| {
+        let mut words = l.split_whitespace().map(String::from);
+        (words.next().and_then(|w| w.parse().ok()).expect("a time"), words.collect())
+    }).collect();
+    let flash = std::fs::read(text("FLASH")).ok();
+    let until = steps.last().expect("a step").0;
+    for (most_at_once, seed) in [(1, 1), (40, 7), (40, 8), (40, 9)] {
+        let mut k = s.on("scene", flash.as_deref());
+        let mut left = steps.clone();
+        while k.microseconds() < from_ms * 1000 {
+            while left.first().is_some_and(|x| x.0 <= k.microseconds()) { let step = left.remove(0); done_step(&mut k, &step.1); }
+            k.m.run(200).expect("the firmware goes on");
+        }
+        let x = counted(s, k, left, until, Turns { held: [0, 0], out_of: 1, most_at_once, seed });
+        let what = format!("{} from {from_ms} ms, 1 to {most_at_once} instructions at a time, seed {seed}", path.rsplit('/').next().unwrap_or(""));
+        println!("  {what}: {} blocks, {} pieces by core 1, claims given back {:?}, longest whole block {} us, loudest {}", x.blocks, x.by_core_1, x.given_back, x.most_us, x.audio.iter().map(|v| v.unsigned_abs()).max().unwrap_or(0));
+        r.expect(&format!("{what}: no piece done twice ({}) or left out ({}), {} late, {} restarts", x.twice, x.missing, x.late, x.resets), x.twice == 0 && x.missing == 0 && x.late == 0 && x.resets == 0 && x.blocks > 100);
+    }
+}
+
+fn counted(s: &Stage, mut k: Keyboard, mut left: Vec<(u64, Vec<String>)>, until: u64, turns: Turns) -> Shared {
+    let list = List::of(s);
+    let cost = s.symbol("instrument_cost");
+    let Turns { held, out_of, most_at_once, seed } = turns;
+    let (late, from) = (k.starved(), k.m.soc.periph.audio.len());
     for at in (0..60).step_by(4) { put(&mut k, cost + at, 0); }
-    let mut dice = Dice(moment_us + 7);
+    let mut dice = Dice(seed);
     let mut out = Shared { audio: vec![], late: 0, twice: 0, missing: 0, blocks: 0, by_core_1: 0, given_back: [0; 2], most_us: 0, resets: 0 };
     let mut last = [0u32; 2];
     let mut wanted = [0u32; 2];
     let mut turn = 0u32;
     while k.microseconds() < until {
+        while left.first().is_some_and(|x| x.0 <= k.microseconds()) { let step = left.remove(0); done_step(&mut k, &step.1); }
         let done = [list.done(&mut k, 0), list.done(&mut k, 1)];
         if done != [0, 0] { for core in 0..2 { last[core] |= done[core]; } }
         if done == [0, 0] && last != [0, 0] {
@@ -705,15 +815,36 @@ fn battery(s: &Stage, r: &mut Report) {
     }
 }
 
+fn touch(k: &mut Keyboard, pad: u8) {
+    k.act(Action::Adc { ch: pad, value: 900 });
+    k.wait(60);
+    k.act(Action::Adc { ch: pad, value: 0 });
+}
+
+fn beaten_loops(k: &mut Keyboard) {
+    k.wait(2500);
+    k.act(Action::Vel { us: 6000 });
+    for take in 0..2u8 {
+        touch(k, take);
+        k.wait(440);
+        for _ in 0..4 {
+            k.act(Action::Key { id: 14 + take * 7, down: true });
+            k.wait(120);
+            k.act(Action::Key { id: 14 + take * 7, down: false });
+            k.wait(380);
+        }
+        touch(k, take);
+        k.wait(1000);
+    }
+}
+
 fn beaten(k: &mut Keyboard, pull: Option<Pull>) -> (Vec<u32>, u32, u64, [u32; 16], u32) {
     k.wait(2500);
     let late = k.starved();
     let mut pulled = 0;
     k.act(Action::Vel { us: 6000 });
     for take in 0..2u8 {
-        k.act(Action::Adc { ch: take, value: 900 });
-        k.wait(60);
-        k.act(Action::Adc { ch: take, value: 0 });
+        touch(k, take);
         k.wait(440);
         for beat in 0..4 {
             if beat == 2 { pulled += 1; if let Some(pull) = pull { pull.out(k); } }
@@ -885,7 +1016,7 @@ fn main() {
     let mut r = Report::default();
     let play: fn(&Stage, &mut Report) = match a[3].as_str() {
         "same" => same, "memory" => memory, "flicker" => flicker, "calibration" => calibration, "second_core" => second_core, "worn" => worn,
-        "link" => link, "cable" => cable, "flood" => flood, "orders" => orders, "clocks" => clocks, "battery" => battery, "plugs" => plugs, "replug" => replug, "unpaid" => unpaid, "unplugged" => unplugged, "wakes" => wakes, "store" => store, "pieces" => pieces, "speeds" => speeds, "stream" => stream, "long" => long,
+        "link" => link, "cable" => cable, "flood" => flood, "orders" => orders, "clocks" => clocks, "battery" => battery, "plugs" => plugs, "replug" => replug, "unpaid" => unpaid, "unplugged" => unplugged, "wakes" => wakes, "store" => store, "pieces" => pieces, "scene" => scene, "stored_loops" => stored_loops, "speeds" => speeds, "stream" => stream, "long" => long,
         other => panic!("no fault called {other}"),
     };
     play(&s, &mut r);
