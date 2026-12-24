@@ -3,11 +3,14 @@ on:
   workflow_dispatch:
     inputs:
       blind: {description: '1: the checks are not run, so every change must survive and the job must go red', default: ''}
+      margin: {description: 'commit of the emulator whose judging of strikes is measured; then only this is done', default: ''}
+      breaks: {description: 'commit whose list of breaks is run beside it', default: ''}
       package: {description: 'firmware run whose package the dead keyboards use', default: ''}
-concurrency: {group: 'audit-mutation-${{ github.ref }}-${{ inputs.blind }}-${{ inputs.package }}', cancel-in-progress: true}
+concurrency: {group: 'audit-mutation-${{ github.ref }}-${{ inputs.blind }}-${{ inputs.package }}-${{ inputs.margin }}', cancel-in-progress: true}
 permissions: {contents: read, actions: read}
 jobs:
   change:
+    if: ${{ !inputs.margin }}
     runs-on: ubuntu-24.04
     timeout-minutes: 70
     strategy:
@@ -29,7 +32,7 @@ jobs:
         with: {name: 'changes-${{ steps.name.outputs.name }}', path: '${{ runner.temp }}/out', retention-days: 14}
   tell:
     needs: change
-    if: always()
+    if: ${{ always() && !inputs.margin }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env: {GH_TOKEN: '${{ github.token }}'}
@@ -39,13 +42,14 @@ jobs:
       - run: gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -p 'changes-*' -D "$RUNNER_TEMP/all"
       - run: python3 instrument/audit/mutation/tell.py "$RUNNER_TEMP/all"
   gates:
+    if: ${{ !inputs.margin }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
       - run: pip install -q --break-system-packages numpy && python3 instrument/audit/mutation/gates.py
   dead:
-    if: ${{ !inputs.blind }}
+    if: ${{ !inputs.blind && !inputs.margin }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
@@ -60,3 +64,60 @@ jobs:
           test -n "$RUN" || RUN=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=firmware&per_page=20" --jq '[.artifacts[] | select((.expired | not) and .size_in_bytes > 100000 and .workflow_run.head_branch == "main" and .workflow_run.head_repository_id == .workflow_run.repository_id)][0].workflow_run.id')
           gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n firmware -D "$RUNNER_TEMP/given"
           bash instrument/audit/mutation/dead.sh "$(find "$RUNNER_TEMP/given" -name package.fwsc | head -1)" emulator "$RUNNER_TEMP/work" ${{ matrix.share }} alive deaf mute frozen bright stale
+  breaks:
+    if: ${{ inputs.breaks }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: {part: [0, 1, 2, 3, 4, 5]}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with: {ref: '${{ inputs.breaks }}', sparse-checkout: instrument}
+      - if: matrix.part == 0
+        run: |
+          for test in $(cut -d '|' -f 2 instrument/controls/breaks.txt | sort -u); do
+              gcc -std=gnu11 -O2 -w -fsanitize=address,undefined -fno-sanitize-recover=all -o "$RUNNER_TEMP/test" "instrument/controls/$test" && "$RUNNER_TEMP/test" > "$RUNNER_TEMP/said" 2>&1
+              echo "UNCHANGED $test exit $?"
+          done
+      - run: python3 instrument/controls/breaks.py instrument/controls ${{ matrix.part }}/6
+  edges:
+    if: ${{ inputs.margin }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with: {sparse-checkout: instrument/audit}
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with: {repository: AnEntrypoint/smk37-emulator, ref: '${{ inputs.margin }}', path: emulator, sparse-checkout: crates/smk37-live}
+      - run: python3 instrument/audit/mutation/edges.py hear emulator/crates/smk37-live
+  judges:
+    if: ${{ inputs.margin }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with: {sparse-checkout: instrument}
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with: {repository: AnEntrypoint/smk37-emulator, ref: '${{ inputs.margin }}', path: emulator, sparse-checkout: crates/smk37-live}
+      - run: pip install -q --break-system-packages numpy soundfile
+      - env: {EMULATOR: '${{ github.workspace }}/emulator'}
+        run: python3 instrument/audit/mutation/mutate.py judges 0/1 "$RUNNER_TEMP/out" all
+      - run: python3 instrument/audit/mutation/tell.py "$RUNNER_TEMP/out"
+  played:
+    if: ${{ inputs.margin && inputs.package }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix: {share: [0, 1, 2, 3, 4]}
+    env: {GH_TOKEN: '${{ github.token }}', RUN: '${{ inputs.package }}', JOBS: 4}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with: {repository: AnEntrypoint/smk37-emulator, ref: '${{ inputs.margin }}', path: emulator}
+      - run: |
+          gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n firmware -D "$RUNNER_TEMP/given"
+          commit=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" --jq .head_sha)
+          mkdir "$RUNNER_TEMP/then" && git fetch -q --depth 1 origin "$commit" && git archive "$commit" instrument/cases | tar -x -C "$RUNNER_TEMP/then"
+          bash instrument/audit/mutation/edges.sh "$(find "$RUNNER_TEMP/given" -name package.fwsc | head -1)" emulator "$RUNNER_TEMP/then/instrument/cases" "$RUNNER_TEMP/work" ${{ matrix.share }}

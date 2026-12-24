@@ -1,0 +1,33 @@
+case edge-places-let-extra-pass
+covers k2@seq
+in S
+given beat
+listen x 2000
+x onsets at 0 1000
+
+case edge-drum-places-let-extra-pass
+covers k2@seq
+in S
+given beat
+listen x 2000
+x has drum L1 at 0 1000
+
+case edge-counted-tells-extra
+covers k2@seq
+in S
+given beat
+listen x 2000
+x onsets 2 every 1000
+
+case edge-key-never-heard
+covers k2@seq
+in S
+given beat
+listen x 4000
+wait 7
+listen y 4000
+wait 11
+listen z 4000
+x has key U1 until 2000
+y has key U1 until 2000
+z has key U1 until 2000
