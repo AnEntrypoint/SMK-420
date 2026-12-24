@@ -23,13 +23,14 @@ const tally = ['Alone', 'With a KO', 'With an MC-420', 'With both'].map(group =>
 
 const audit = await read(root + 'ANALYSIS.md');
 const faults = [...audit.split('## Ways to fail')[0].matchAll(/^\| (A\d+) \|.*\|\s*([^|]*?)\s*\|$/gm)].map(m => ({ id: m[1], state: m[2] }));
-const load = [...audit.matchAll(/([0-9a-f]{7}) in `smk37 load`[^:|]*: usual (\d+) and (\d+) us; 12 drums (\d+) and (\d+);[^|]*?filter and phaser turned up on every track,[^;|]*? \d+ to (\d+) and \d+ to (\d+); from a change of kit on \d+ to (\d+) and \d+ to (\d+);/g)].pop();
+const load = [...audit.matchAll(/(\w+) itself \(firmware run \d+[^:]*: usual playing (\d+) us, 4 drums (\d+), 12 drums (?:\d+ to )?(\d+), with the (\d+) moves (\d+), [^;]*; none missed/g)].pop();
+const loadCommit = load && audit.match(new RegExp(load[1] + ' \\(([0-9a-f]{7})\\)'))?.[1];
 const cases = (await read(root + 'instrument/cases/AGENTS.md')).match(/The (\d+) cases that run without an MC-420 were played on the package built from ([0-9a-f]{7}): (\d+) right, (\d+) wrong\. The other (\d+) wait/)?.slice(1);
-if (!load) console.log('WANTED the load of the current build in ANALYSIS.md, in the words build.mjs looks for');
+if (!load || !loadCommit) console.log('WANTED the load of the current build in ANALYSIS.md, in the words build.mjs looks for');
 const kinds = faults.map(f => stateOf(f.state)), count = k => kinds.filter(x => x === k).length;
 const analysis = {
   signed: /^Signed: [0-9a-f]{64}$/m.test(audit), faults, count: faults.length - count('was no fault'), closed: count('closed'), changed: count('changed, not yet shown to work'), open: kinds.filter(k => k.startsWith('open') || k === 'not closed').length,
-  load: load && { at: load[1], usual: [+load[2], +load[3]], drums: [+load[4], +load[5]], full: [+load[6], +load[7]], kit: [+load[8], +load[9]] }, heavy: load && Math.round(Math.max(+load[2], +load[4], +load[6], +load[8]) / 7.25), at: load?.[1], cases,
+  load: loadCommit && { at: loadCommit, moves: +load[5], sets: [['Usual playing', +load[2]], ['Every note, with 4 drums', +load[3]], ['Every note, with 12 drums', +load[4]], [`The same with loops and ${load[5]} knob movements`, +load[6]]] }, heavy: load && Math.round(+load[6] / 7.25), at: loadCommit, cases,
 };
 
 const valueOf = j => {
@@ -51,14 +52,14 @@ const PAGE_NAME = { 2: 'FADER BANK', 3: 'PATCH', 4: 'PARA', 5: 'FX', 9: 'SCALE',
 const lowOf = p => { const name = PAGE_NAME[p], later = LOW_SAYS[name].later ?? []; return lowNames[name].map((n, i) => later.includes(i) ? `<i>${esc(n.toLowerCase())}</i>` : esc(name === 'SCALE' ? n : n.toLowerCase())); };
 
 const COMING = '<strong class="mark">Coming.</strong> ';
-const row = ({ how, says, setup, state, by, covers, late }) => `<div class="row${setup ? ' only-' + setup : ''}"><dt>${esc(how)}</dt><dd>${state === 'later' || setup === 'mc' ? '<strong class="mark">Not there yet.</strong> ' : proof.text({ by, covers, setup }) ? '' : COMING}${fill(says, late)}</dd></div>`;
+const row = ({ how, says, setup, state, by, covers, late }) => `<div class="row${setup ? ' only-' + setup : ''}"><dt>${esc(how)}</dt><dd>${state !== 'later' && proof.text({ by, covers, setup }) ? '' : state === 'later' || setup === 'mc' ? '<strong class="mark">Not there yet.</strong> ' : COMING}${fill(says, late)}</dd></div>`;
 const holds = JSON.parse(await read(live + '/holds.json')), HOLD_OF = ['', 0, 1, 12, 13, 14, 15, 6, 7, 8, 9, 10];
 const markOf = (page, i, id) => page === 12 && !(facts.ownWorks >> i & 1) ? '<strong class="mark">Not there yet.</strong> ' : proof.allRows(rowsOfKnob(table, page, i)) ? '' : COMING;
 const lowMark = page => { const rows = rowsOfLowKeys(tableRows, page), late = rows.filter(r => !proof.row(r)); return !late.length ? '' : late.length === rows.length ? COMING : `<strong class="mark">Coming:</strong> ${late.map(r => r.split('@')[0].replace('highest-c', 'the highest key').replace(/^low-/, '').replace('c..a', 'C to A').replace('white-keys', 'the white keys').replace('black-keys', 'the black keys').replace(/^(k\d.*low-)?([a-g]#?)$/, (m, k, n) => n.toUpperCase()).replace('octave', 'the low keys').replace(/^the low keys,.*/, 'the low keys')).join(', ')}. `; };
 const jobRow = (i, id, side, page = 0) => {
   const j = facts.jobs[id];
   const shown = side ? '' : holds[HOLD_OF[page]]?.dials[i][1] ?? '', start = !shown || shown === '0' || /^(FAR_|FAMILY$|SET$|TEMPO$)/.test(j.id) || /FILTER$/.test(j.id) ? '' : /\ds$/.test(j.most) && /^[\d.]+$/.test(shown) ? shown + ' ms' : shown.replace(/^(\d+\/\d+)\.$/, '$1 dotted');
-  return `<div class="row${side === undefined ? '' : side ? ' only-mc' : ' not-mc'}"><dt>${KNOB(i)}: ${esc(j.name)}</dt><dd>${side ? '<strong class="mark">Not there yet.</strong> ' : page > 11 && !proof.allRows(rowsOfKnob(table, page, i)) && (page === 13 || facts.ownWorks >> i & 1) ? '' : markOf(page, i, j.id)}${say(j.id)}${JOB_LATER[j.id] ? ` <strong class="mark">Not there yet.</strong> ${JOB_LATER[j.id]}` : ''} <span>${esc(valueOf(j))}${start ? '. At switch-on: ' + esc(start) : ''}${start.endsWith('.') ? '' : '.'}</span></dd></div>`;
+  return `<div class="row${side === undefined ? '' : side ? ' only-mc' : ' not-mc'}"><dt>${KNOB(i)}: ${esc(j.name)}</dt><dd>${side ? proof.allRows(rowsOfKnob(table, page, i, 'm'), 'mc') ? '' : '<strong class="mark">Not there yet.</strong> ' : page > 11 && !proof.allRows(rowsOfKnob(table, page, i)) && (page === 13 || facts.ownWorks >> i & 1) ? '' : markOf(page, i, j.id)}${say(j.id)}${JOB_LATER[j.id] ? ` <strong class="mark">Not there yet.</strong> ${JOB_LATER[j.id]}` : ''} <span>${esc(valueOf(j))}${start ? '. At switch-on: ' + esc(start) : ''}${start.endsWith('.') ? '' : '.'}</span></dd></div>`;
 };
 const knobRows = page => facts.pages[page].map[0].map((id, i) => { const far = facts.pages[page].map[1][i]; return (id ? jobRow(i, id, far && far !== id ? 0 : undefined, page) : '') + (far && far !== id ? jobRow(i, far, 1, page) : ''); }).join('');
 

@@ -4,9 +4,9 @@ export const spread = t => { const list = []; let last = null; for (const m of t
 const WHOLE_PAGE = { 12: ['k1-k8@pad-held,-or-touched-under-fader-bank:s'], 13: ['k1-k8@after-a-fader-bank-tap', 'k1-k8@fader-bank-+-pad-held'] };
 
 const knobsOf = control => [...control.matchAll(/\b([KF])(\d)(?:-[KF]?(\d))?/g)].flatMap(([, bank, first, last = first]) => Array.from({ length: last - first + 1 }, (_, n) => (bank === 'F' ? 7 : -1) + +first + n));
-export const rowsOfKnob = (table, page, i) => WHOLE_PAGE[page] ?? [...namesOfTable(table)].filter(([row, line]) => {
+export const rowsOfKnob = (table, page, i, side = 's') => WHOLE_PAGE[page] ?? [...namesOfTable(table)].filter(([row, line]) => {
   const where = row.replace(/:[sm]$/, '').split('@')[1];
-  return !row.endsWith(':m') && (where ? HOLD[where] : 0) === page && knobsOf(line.split('\t')[0]).includes(i);
+  return !row.endsWith(side === 's' ? ':m' : ':s') && (where ? HOLD[where] : 0) === page && knobsOf(line.split('\t')[0]).includes(i);
 }).map(([row]) => row);
 export const rowsOfLowKeys = (rows, page) => rows.filter(row => { const [what, where] = row.split('@'); return HOLD[where] === page && /^low-|-low-a$|^highest-c$/.test(what); });
 export const namesOfTable = table => new Map(table.trim().split('\n').slice(1).map(line => {

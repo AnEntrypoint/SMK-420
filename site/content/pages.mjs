@@ -70,7 +70,7 @@ ${live('Press "Show me" where you see it. The panel plays that step with sound.'
 <li>Hold GLOBE and press low D# too, and all 37 keys play the KO.</li>
 <li>SEQ PLAY stops both. Press again: both start on the next bar.</li></ol>
 <h2 id="mc">With an MC-420</h2>
-<p class="later">The two are planned to play as one over Bluetooth: one tempo, the BT button turns knobs and keys over to the MC-420. The code is written, but the two have not been shown playing together.</p>
+<p class="later">The two are planned to play as one over Bluetooth: one tempo, the BT button turns knobs and keys over to the MC-420. The code is written, but the two have not been shown playing together. In the emulator, a stand-in answers for the MC-420. <a href="proofs/">What was right with it</a>.</p>
 </div>` },
 
 { path: 'controls.html', nav: 'Controls', title: 'Controls', description: 'Every control of the SMK-37 Elite with this firmware: tap, hold, hold and turn, in each setup.',
@@ -153,12 +153,12 @@ ${analysis.cases ? `<h2 id="cases">Played on the whole firmware</h2>
 ${c.tally.map(t => `<tr><th scope="row">${t.group}</th><td>${t.all} functions</td><td>${t.right} right</td><td>${t.wrong} wrong</td><td>${t.unknown} not known</td><td>${t.proven} proven</td></tr>`).join('')}</tbody></table>
 <p class="text">Right: every part of it was played, and nothing was wrong. Wrong: a check did not end as it should. The cause can be the firmware or the check itself; each one is being looked at. Proven: right, and every one of its checks has also shown that it finds a fault put there on purpose.</p>
 ${analysis.load ? `<h2 id="load">Time to compute the sound</h2>
-<p class="text">Measured in the emulator, not on a keyboard, with version <a href="${repo}/commit/${analysis.at}">${analysis.at}</a>, by the one who writes the sound code. The sound is made in blocks of 725 millionths of a second (µs), by two processors.</p>
-<table class="stack"><thead><tr><th>What plays</th><th>Longest block</th><th>Part of the time</th><th>Second processor</th></tr></thead><tbody>
-${[['Usual playing', analysis.load.usual], ['Everything at once, with 12 drums', analysis.load.drums], ['From a change of kit on', analysis.load.kit], ['Everything at once, filter and phaser turned up', analysis.load.full]].map(([n, [a, b]]) => `<tr><th scope="row">${n}</th><td>${a} µs</td><td>${Math.round(a / 7.25)} %</td><td>${b} µs, ${Math.round(b / 7.25)} %</td></tr>`).join('')}</tbody></table>
-<p class="text">No block was missed. The aim: the longest block of the heaviest set takes 30 to 50 % of its time, on both processors. ${analysis.heavy > 50 ? 'This aim is not met yet.' : ''} Time from key to sound: not measured yet.</p>` : ''}
+<p class="text">Measured in the emulator, not on a keyboard, with version <a href="${repo}/commit/${analysis.load.at}">${analysis.load.at}</a>. The sound is made in blocks of 725 millionths of a second (µs). A block that takes longer is heard as a gap.</p>
+<table class="stack"><thead><tr><th>What plays</th><th>Longest block</th><th>Part of the time</th></tr></thead><tbody>
+${analysis.load.sets.map(([n, a]) => `<tr><th scope="row">${n}</th><td>${a} µs</td><td>${Math.round(a / 7.25)} %</td></tr>`).join('')}</tbody></table>
+<p class="text">In these sets no block was late. That is not enough: with more at once, for example every filter open under held chords, a block can take longer than its time. We are working on it. The aim: 30 to 50 % for the heaviest set. ${analysis.heavy > 50 ? 'This aim is not met yet.' : ''} Time from key to sound: not measured yet.</p>` : ''}
 <h2 id="not-yet">Not there yet</h2>
-<ul class="text"><li>GLOBE with the low keys F#, G# and A#: resample, input 1, input 2. While G# or A# is held, K1 will set the level of that input.</li><li>SCATTER: the grains of CLOUD moved apart. Its knob is off the panel until it works.</li><li>What is marked "Coming" on the <a href="controls.html">controls page</a>. The panel here has it, but it was not yet played right with the whole firmware.</li><li>Playing together with an MC-420. The link has not come up in the emulator yet.</li><li>Storing is new. It works in this build, and faults A27 to A29, A37 and A40 below are about it.</li><li>A keyboard that runs it.</li></ul>
+<ul class="text"><li>GLOBE with the low keys F#, G# and A#: resample, input 1, input 2. While G# or A# is held, K1 will set the level of that input.</li><li>SCATTER: the grains of CLOUD moved apart. Its knob is off the panel until it works.</li><li>What is marked "Coming" on the <a href="controls.html">controls page</a>. The panel here has it, but it was not yet played right with the whole firmware.</li><li>Playing together with a real MC-420. In the emulator, only a stand-in has answered for it so far. What was right with it is in the table above.</li><li>Storing is new. Many of the faults below are about it.</li><li>A keyboard that runs it.</li></ul>
 <h2 id="faults">Faults our audit found</h2>
 <p class="text">In plain words. The exact text is in <a href="${repo}/blob/${commit}/ANALYSIS.md">ANALYSIS.md</a>. "Changed, not yet shown to work" means: the source was corrected, but no test has proved it.</p>
 <table class="stack"><thead><tr><th>No.</th><th>Fault</th><th>State</th></tr></thead><tbody>
