@@ -11,22 +11,23 @@
 using namespace std;
 typedef struct { volatile uint32_t word, seal; } snd_mark_t;
 typedef struct { snd_mark_t claimed, owned, done; uint32_t apart[2]; } snd_hand_t;
-typedef struct { snd_hand_t hand[2]; } snd_jobs_t;
+typedef struct { snd_hand_t hand[2]; snd_mark_t go; } snd_jobs_t;
 struct snd_rig_t { int x; };
 #define SND_JOB_SEAL 0x5A3C96E1u
 #if SHAPE == 4
-enum { SND_JOBS = 4 };
+enum { SND_JOBS = 4, SND_JOB_EFFECTS = 3 };
 static const uint32_t NEEDS[SND_JOBS] = {0, 1u << 0 | 1u << 2, 1u << 0, 0};
 #elif SHAPE == 5
-enum { SND_JOBS = 5 };
+enum { SND_JOBS = 5, SND_JOB_EFFECTS = 4 };
 static const uint32_t NEEDS[SND_JOBS] = {0, 1u << 2 | 1u << 3, 1u << 0, 1u << 0, 0};
 #elif SHAPE == 55
-enum { SND_JOBS = 5 };
+enum { SND_JOBS = 5, SND_JOB_EFFECTS = 1 };
 static const uint32_t NEEDS[SND_JOBS] = {0, 0, 1u << 3, 1u << 0, 1u << 1};
 #else
-enum { SND_JOBS = 6 };
+enum { SND_JOBS = 6, SND_JOB_EFFECTS = 1 };
 static const uint32_t NEEDS[SND_JOBS] = {0, 0, 1u << 3 | 1u << 4, 1u << 0, 1u << 0, 1u << 1};
 #endif
+#define SND_JOB_BIT(job) (1u << (job))
 #define SND_JOB_ALL ((1u << SND_JOBS) - 1u)
 static uint32_t snd_jobs_pick(uint32_t taken, uint32_t done)
 {
@@ -34,6 +35,7 @@ static uint32_t snd_jobs_pick(uint32_t taken, uint32_t done)
     return SND_JOBS;
 }
 static uint32_t snd_job_tracks(uint32_t job) { return 1u << job; }
+enum { GO_PLACE = 12, START = 14, DATA = 15, CONTROLS = SND_JOBS };
 enum { OP_LOAD, OP_STORE, OP_FENCE, OP_RUN };
 static snd_jobs_t MODEL;
 static jmp_buf out;
@@ -42,8 +44,8 @@ static uint32_t wide(uint8_t v) { return v & 0x80u ? (v & 0x7Fu) ^ SND_JOB_SEAL 
 static uint8_t thin(uint32_t v) { if (v < 128u) return (uint8_t)v; if ((v ^ SND_JOB_SEAL) < 128u) return (uint8_t)((v ^ SND_JOB_SEAL) | 0x80u); printf("a value outside the model\n"); exit(3); }
 static uint32_t place_of(const volatile uint32_t *p)
 {
-    uint32_t n = (uint32_t)(p - (volatile uint32_t *)&MODEL), hand = n >= sizeof(snd_hand_t) / 4;
-    return hand * 6 + n - hand * (uint32_t)(sizeof(snd_hand_t) / 4);
+    uint32_t n = (uint32_t)(p - (volatile uint32_t *)&MODEL), size = (uint32_t)(sizeof(snd_hand_t) / 4), hand = n / size;
+    return hand == 2 ? GO_PLACE + n - 2 * size : hand * 6 + n % size;
 }
 static void step(int op, uint32_t place, uint32_t value)
 {
@@ -59,16 +61,16 @@ static void store(volatile uint32_t *p, uint32_t v) { step(OP_STORE, place_of(p)
 #define SND_ARRIVE() SND_FENCE()
 #define SND_JOB_RUN(rig, job, core) step(OP_RUN, job, core)
 BODY
-enum { TAKE, BEGIN, WRITE, DID, FIN, REST, OVER, DEAD, GAVE };
-static const char *const PHASE[] = {"take", "begin", "write", "did", "finished", "rest", "over", "stopped", "gave up"};
+enum { TAKE, BEGIN, WRITE, DID, FIN, REST, OVER, DEAD, GAVE, EARLY, SUBMIT, HANDS, GO, ASLEEP };
+static const char *const PHASE[] = {"take", "begin", "write", "did", "finished", "rest", "over", "stopped", "gave up", "early", "submits", "controls", "go", "asleep"};
 struct Core { uint8_t phase, job, claimed, owned, done, at, logs, stores; uint8_t log[24]; uint8_t place[24], value[24]; };
-struct State { uint8_t mem[12], data, ran, whole, misread; Core c[2]; };
+struct State { uint8_t mem[DATA], data, ran, whole, misread; Core c[2]; };
 static bool PSO = true, CRASH, GIVES;
 static int MISREADS;
 static uint32_t FINITE = 1;
 static string pack(const State &s)
 {
-    string k((const char *)s.mem, 12);
+    string k((const char *)s.mem, DATA);
     k += (char)s.data; k += (char)s.ran; k += (char)s.whole; k += (char)s.misread;
     for (const Core &c : s.c) { k += (char)(c.phase | c.job << 4); k += (char)c.claimed; k += (char)c.owned; k += (char)c.done; k += (char)c.at; k += (char)c.logs; k += (char)c.stores; k.append((const char *)c.log, c.logs); for (int i = 0; i < c.stores; i++) k += (char)c.place[i], k += (char)c.value[i]; }
     return k;
@@ -76,7 +78,7 @@ static string pack(const State &s)
 static State unpack(const string &k)
 {
     State s; memset((void *)&s, 0, sizeof s);
-    size_t n = 12; memcpy(s.mem, k.data(), 12);
+    size_t n = DATA; memcpy(s.mem, k.data(), DATA);
     auto b = [&] { return (uint8_t)k[n++]; };
     s.data = b(); s.ran = b(); s.whole = b(); s.misread = b();
     for (Core &c : s.c) { uint8_t x = b(); c.phase = x & 15; c.job = x >> 4; c.claimed = b(); c.owned = b(); c.done = b(); c.at = b(); c.logs = b(); c.stores = b(); for (int i = 0; i < c.logs; i++) c.log[i] = b(); for (int i = 0; i < c.stores; i++) c.place[i] = b(), c.value[i] = b(); }
@@ -96,7 +98,7 @@ static uint8_t get(const State &s, int who, uint32_t place)
     for (int i = c.stores; i--;) if (c.place[i] == place) return c.value[i];
     return s.mem[place];
 }
-static uint8_t data_seen(const State &s, int who) { uint8_t d = s.data; for (int i = 0; i < s.c[who].stores; i++) if (s.c[who].place[i] >= 12) d |= (uint8_t)(1u << (s.c[who].place[i] - 12)); return d; }
+static uint8_t data_seen(const State &s, int who) { uint8_t d = s.data; for (int i = 0; i < s.c[who].stores; i++) if (s.c[who].place[i] >= DATA) d |= (uint8_t)(1u << (s.c[who].place[i] - DATA)); return d; }
 static bool runs(Core &c, int who, uint32_t &result, snd_own_t &own)
 {
     own.claimed = c.claimed; own.owned = c.owned; own.done = c.done;
@@ -104,22 +106,28 @@ static bool runs(Core &c, int who, uint32_t &result, snd_own_t &own)
     if (setjmp(out)) return true;
     if (c.phase == TAKE) result = snd_jobs_take(&MODEL, &own, (uint32_t)who);
     else if (c.phase == DID) snd_jobs_did(&MODEL, &own, (uint32_t)who, c.job);
+#if STARTS
+    else if (c.phase == EARLY) snd_jobs_early(&MODEL);
+    else if (c.phase == GO) snd_jobs_go(&MODEL);
+#endif
     else snd_jobs_rest(0, &MODEL);
     return false;
 }
 static map<uint32_t, vector<uint8_t>> CHOSEN;
+static bool runs_code(int phase) { return phase == TAKE || phase == DID || phase == REST || phase == EARLY || phase == GO; }
 static void settle(State &s, int who)
 {
     Core &c = s.c[who];
+    const int more = STARTS && who ? 2 : 0;
     for (;;) {
-        if (c.phase != TAKE && c.phase != DID && c.phase != REST) return;
+        if (!runs_code(c.phase)) return;
         uint32_t result = 0; snd_own_t own;
         if (runs(c, who, result, own)) {
-            if (c.phase == TAKE && go.op == OP_STORE && c.logs == 4 && c.at == 5) {
+            if (c.phase == TAKE && go.op == OP_STORE && c.logs == 4 + more && c.at == 5 + more) {
                 uint32_t key = (uint32_t)c.claimed | (uint32_t)c.done << 7 | go.value << 14 | (uint32_t)who << 22;
                 auto it = CHOSEN.find(key);
-                if (it == CHOSEN.end()) CHOSEN[key] = vector<uint8_t>(c.log, c.log + 4);
-                else memcpy(c.log, it->second.data(), 4);
+                if (it == CHOSEN.end()) CHOSEN[key] = vector<uint8_t>(c.log, c.log + 4 + more);
+                else memcpy(c.log, it->second.data(), 4 + more);
             }
             if (c.phase == TAKE && !who && go.op == OP_FENCE && c.logs == 6) { c.log[4] = c.log[5] = 0x7F; }
             if (c.phase == TAKE && !who && go.op == OP_FENCE && c.logs >= 6 + LOOKS && (c.logs - 6) % LOOKS == 0 && c.at == 10 + (c.logs - 6) / LOOKS * (LOOKS + 1)) {
@@ -131,6 +139,8 @@ static void settle(State &s, int who)
         uint8_t was = c.phase;
         c.at = c.logs = 0; memset(c.log, 0, sizeof c.log);
         if (was == REST) { c.phase = OVER; return; }
+        if (was == EARLY) { c.phase = SUBMIT; return; }
+        if (was == GO) { c.phase = TAKE; continue; }
         c.claimed = (uint8_t)own.claimed; c.owned = (uint8_t)own.owned; c.done = (uint8_t)own.done;
         if (was == DID) { c.phase = TAKE; c.job = 0; continue; }
         if (result == SND_TAKE_NONE) { c.phase = FIN; return; }
@@ -143,6 +153,10 @@ static void begins(State &s, int who, uint32_t job)
 {
     if (s.ran >> job & 1) fault = "a piece is begun twice";
     if (NEEDS[job] & ~data_seen(s, who)) fault = "a piece is begun before what it needs is visible";
+    if (STARTS && job != SND_JOB_EFFECTS) {
+        if (!(data_seen(s, who) >> CONTROLS & 1)) fault = "a piece is begun before the controls are visible";
+        if (s.c[0].phase == EARLY || s.c[0].phase == SUBMIT || s.c[0].phase == HANDS) fault = "a piece other than the effects is begun before go";
+    }
     s.ran |= (uint8_t)(1u << job);
 }
 struct Next { State s; int who; char what[40]; };
@@ -155,7 +169,7 @@ static void follow(const State &from, vector<Next> &all)
         for (int i = 0; i < c.stores; i++) {
             if (PSO ? i && c.place[i - 1] == c.place[i] : i) continue;
             State s = from; Core &d = s.c[who];
-            if (d.place[i] >= 12) s.data |= (uint8_t)(1u << (d.place[i] - 12)); else s.mem[d.place[i]] = d.value[i];
+            if (d.place[i] >= DATA) s.data |= (uint8_t)(1u << (d.place[i] - DATA)); else s.mem[d.place[i]] = d.value[i];
             for (int k = i; k + 1 < d.stores; k++) d.place[k] = d.place[k + 1], d.value[k] = d.value[k + 1];
             d.stores--; d.place[d.stores] = d.value[d.stores] = 0;
             add(s, who + 2, "leaves the buffer", c.place[i], c.value[i]);
@@ -164,8 +178,11 @@ static void follow(const State &from, vector<Next> &all)
         if (!who && ((from.c[1].phase == DEAD && ((c.phase == TAKE && !c.at) || c.phase == FIN)) || (c.phase == GAVE && (from.c[1].phase == DEAD || (from.c[1].phase == FIN && !from.c[1].stores))))) { State s = from; s.c[0].phase = REST; s.c[0].at = s.c[0].logs = 0; s.c[0].claimed = s.c[0].owned = s.c[0].done = 0; settle(s, 0); add(s, 0, "rest begins", 0, 0); }
         if (GIVES && !who && c.phase == TAKE && !c.at) { State s = from; s.c[0].phase = GAVE; add(s, 0, "gives up", 0, 0); }
         if (c.phase == BEGIN) { State s = from; begins(s, who, c.job); s.c[who].phase = WRITE; add(s, who, "begins", c.job, 0); if (fault) return; continue; }
-        if (c.phase == WRITE) { State s = from; put(s, who, 12u + c.job, 1); s.c[who].phase = DID; settle(s, who); add(s, who, "writes the sound of", c.job, 0); continue; }
-        if (c.phase != TAKE && c.phase != DID && c.phase != REST) continue;
+        if (c.phase == WRITE) { State s = from; put(s, who, DATA + c.job, 1); s.c[who].phase = DID; settle(s, who); add(s, who, "writes the sound of", c.job, 0); continue; }
+        if (c.phase == SUBMIT) { State s = from; put(s, 0, START, 1); s.c[0].phase = HANDS; add(s, 0, "starts core 1", 0, 0); continue; }
+        if (c.phase == HANDS) { State s = from; put(s, 0, DATA + CONTROLS, 1); s.c[0].phase = GO; settle(s, 0); add(s, 0, "writes the controls", 0, 0); continue; }
+        if (c.phase == ASLEEP && from.mem[START]) { State s = from; s.c[1].phase = TAKE; settle(s, 1); add(s, 1, "wakes", 0, 0); continue; }
+        if (!runs_code(c.phase)) continue;
         uint32_t result; snd_own_t own; Core copy = c;
         if (!runs(copy, who, result, own)) { printf("a step without an operation\n"); exit(3); }
         int op = go.op; uint32_t place = go.place, value = go.value;
@@ -173,7 +190,7 @@ static void follow(const State &from, vector<Next> &all)
         State s = from; Core &d = s.c[who];
         d.at++;
         if (op == OP_STORE) put(s, who, place, value);
-        if (op == OP_RUN) { begins(s, 0, place); put(s, 0, 12u + place, 1); if (fault) { add(s, who, "rest runs", place, 0); return; } }
+        if (op == OP_RUN) { begins(s, 0, place); put(s, 0, DATA + place, 1); if (fault) { add(s, who, "rest runs", place, 0); return; } }
         if (op == OP_LOAD) {
             if (d.logs >= 23) { printf("log too small\n"); exit(3); }
             uint8_t seen = get(from, who, place);
@@ -202,6 +219,11 @@ int main(int argc, char **argv)
     vector<string> states; vector<uint32_t> parent; vector<string> how; unordered_map<string, uint32_t> seen; vector<vector<pair<uint32_t, uint8_t>>> to;
     State s; memset(&s, 0, sizeof s);
     for (int h = 0; h < 12; h++) s.mem[h] = h & 1 ? 0x80 : 0;
+    if (STARTS) {
+        for (int h = 0; h < 12; h++) s.mem[h] = (uint8_t)(SND_JOB_ALL | (h & 1 ? 0x80 : 0));
+        s.mem[GO_PLACE] = 1; s.mem[GO_PLACE + 1] = 0x81;
+        s.c[0].phase = EARLY; s.c[1].phase = ASLEEP;
+    }
     settle(s, 0); settle(s, 1);
     auto id = [&](const State &x, uint32_t from, const char *) { string k = pack(x); auto r = seen.emplace(k, (uint32_t)states.size()); if (r.second) { states.push_back(k); parent.push_back(from); } return r.first->second; };
     id(s, 0, "");

@@ -1136,7 +1136,39 @@ impl Held {
     }
 }
 
-struct Turned { name: String, held: Vec<Held>, plain: f32, hands: Vec<String>, value: f32, was: f32, at: u64, after: Vec<String> }
+#[derive(Clone, Copy, PartialEq)]
+enum Gives { Level, Filter, OnlyClosing }
+
+const MIDDLE_VALUE: f32 = 8192.0;
+const MOST_LEVEL: f32 = 1.777_777_8;
+const JUST_NOW_US: u64 = 500_000;
+const NO_MOVE: &str = "no move of the hand";
+
+impl Gives {
+    fn of(self, value: f32) -> f32 {
+        if self == Gives::Level { return (value / FULL_VALUE).powi(2) * MOST_LEVEL; }
+        let value = if self == Gives::OnlyClosing { value.max(MIDDLE_VALUE) } else { value };
+        let x = (value - MIDDLE_VALUE) / if value >= MIDDLE_VALUE { FULL_VALUE - MIDDLE_VALUE } else { MIDDLE_VALUE };
+        if x.abs() <= 0.03 { 0.0 } else { (x - 0.03 * x.signum()) / 0.97 }
+    }
+}
+
+struct Turned { name: String, set: Option<Held>, held: Vec<(Held, Option<Gives>)>, plain: f32, hands: Vec<&'static str>, value: f32, was: f32, at: u64, after: Vec<String> }
+
+impl Turned {
+    fn watched(&self) -> Held { self.set.unwrap_or(self.held[0].0) }
+    fn not_by_hand(&self, k: &mut Keyboard) -> Option<String> {
+        if let Some(set) = self.set {
+            let set = set.read(k);
+            for &(held, gives) in &self.held {
+                let (is, should) = (held.read(k), gives.map_or(0.0, |g| g.of(set)));
+                if (is - should).abs() > 0.002 { return Some(format!("{} is {is:.3} where its setting {set} gives {should:.3}", self.name)); }
+            }
+        }
+        if self.after.iter().any(|did| self.hands.iter().any(|hand| did.starts_with(hand))) { return None; }
+        Some(format!("{} changed at {} ms after {}, none of which turns it", self.name, self.at / 1000, self.after.join(", ")))
+    }
+}
 
 struct Quiet { instrument: u32, rig: u32, places: std::collections::HashMap<String, u32>, turned: Vec<Turned> }
 
@@ -1145,19 +1177,30 @@ impl Quiet {
         let told = std::fs::read_to_string(format!("{}/quiet.txt", s.folder)).expect("quiet.txt from places.sh");
         let places = told.lines().filter_map(|l| l.split_once(' ')).map(|(name, at)| (name.to_string(), at.trim().parse().expect("a number"))).collect();
         let mut q = Quiet { instrument: s.symbol("instrument"), rig: s.symbol("rig"), places, turned: vec![] };
-        let hands = |which: &[&str]| which.iter().map(|h| h.to_string()).collect::<Vec<_>>();
-        let keys: Vec<Held> = (0..4).map(|p| Held::Part(q.part(p) + q.get("level"))).collect();
-        let mut all = vec![("KEYS fader".to_string(), keys, 1.0, hands(&["fader 0 ", "button "])), ("OUTPUT".into(), vec![Held::Whole(q.instrument + q.get("output"))], PLAIN_OUTPUT as f32, hands(&["fader ", "knob ", "button "])), ("TAPE STOP".into(), vec![Held::Flag(q.rig + q.get("stopping"))], 0.0, hands(&["button ", "pad "]))];
+        let setting = |q: &Quiet, name: &str, slot: u32| Some(Held::Whole(q.instrument + q.get(name) + slot * q.get("value_size")));
+        let mut all = vec![
+            ("OUTPUT".to_string(), None, vec![(Held::Whole(q.instrument + q.get("output")), None)], PLAIN_OUTPUT as f32, vec!["fader 3 ", "button "]),
+            ("TAPE STOP".into(), None, vec![(Held::Flag(q.rig + q.get("stopping")), None)], 0.0, vec!["key 11 "]),
+        ];
         for (p, part) in PART_OF.iter().enumerate() {
             let p = p as u32;
-            all.push((format!("LEVEL of {part}"), vec![Held::Part(q.rig + q.get("track") + 4 * p)], 1.0, hands(&["fader ", "knob ", "button "])));
-            let mut held = vec![Held::Part(q.rig + q.get("filter") + p * q.get("filter_size"))];
-            if p < 4 { held.push(Held::Part(q.part(p) + q.get("part_filter"))); }
-            all.push((format!("FILTER of {part}"), held, 0.0, hands(&["fader ", "knob ", "button ", "control 74 "])));
+            let track = Held::Part(q.rig + q.get("track") + 4 * p);
+            let filter = Held::Part(q.rig + q.get("filter") + p * q.get("filter_size"));
+            let turns_the_filter = vec!["knob 3 ", "button ", "control 74 "];
+            if p == 4 {
+                all.push((format!("LEVEL of {part}"), setting(&q, "drums", 0), vec![(track, Some(Gives::Level))], 1.0, vec!["fader 2 ", "button "]));
+                all.push((format!("FILTER of {part}"), setting(&q, "filter_value", p), vec![(filter, Some(Gives::Filter))], 0.0, turns_the_filter));
+                continue;
+            }
+            all.push((format!("KEYS level of {part}"), setting(&q, "keys", 0), vec![(Held::Part(q.part(p) + q.get("level")), Some(Gives::Level))], 1.0, vec!["fader 0 ", "button "]));
+            all.push((format!("LEVEL of {part}"), None, vec![(track, None)], 1.0, vec![]));
+            all.push((format!("FILTER of {part}"), setting(&q, "filter_value", p), vec![(filter, Some(Gives::OnlyClosing)), (Held::Part(q.part(p) + q.get("part_filter")), Some(Gives::Filter))], 0.0, turns_the_filter));
         }
-        for (name, held, plain, hands) in all {
-            let value = held[0].read(k);
-            q.turned.push(Turned { name, held, plain, hands, value, was: value, at: 0, after: vec!["the start".into()] });
+        for (name, set, held, plain, hands) in all {
+            let mut turned = Turned { name, set, held, plain, hands, value: 0.0, was: 0.0, at: 0, after: vec!["the start".into()] };
+            turned.value = turned.watched().read(k);
+            turned.was = turned.value;
+            q.turned.push(turned);
         }
         q
     }
@@ -1168,14 +1211,13 @@ impl Quiet {
     fn look(&mut self, k: &mut Keyboard, did: &std::collections::VecDeque<(u64, String)>) {
         let now = k.microseconds();
         for t in &mut self.turned {
-            let value = t.held[0].read(k);
+            let value = t.watched().read(k);
             if value == t.value { continue; }
             (t.was, t.value, t.at) = (t.value, value, now);
-            t.after = did.iter().rev().take(3).map(|d| d.1.clone()).collect();
+            t.after = did.iter().rev().take(3).filter(|d| d.0 + JUST_NOW_US >= now).map(|d| d.1.clone()).collect();
+            if t.after.is_empty() { t.after.push(NO_MOVE.into()); }
         }
     }
-
-    fn by_hand(t: &Turned) -> bool { t.after.iter().any(|did| t.hands.iter().any(|hand| did.starts_with(hand.as_str()))) }
 
     fn tell(&self, k: &mut Keyboard, channel: u32) {
         let (of_instrument, of_rig) = (|name: &str| self.instrument + self.get(name), |name: &str| self.rig + self.get(name));
@@ -1205,16 +1247,17 @@ impl Quiet {
             (state != 0).then(|| format!("{} {} at {:.2}", n + 1, if state == self.get("loop_muted") { "muted" } else { "not muted" }, Held::Whole(at + self.get("loop_level")).read(k) / PLAIN_OUTPUT as f32))
         }).collect();
         println!("    loops: {}", loops.join(", "));
-        for t in &self.turned { println!("    {}: {:.3}, before {:.3}, changed at {} ms after {}", t.name, t.value, t.was, t.at / 1000, t.after.join(", ")); }
+        for t in &self.turned { println!("    {}: {:.3} from {:.3}, before {:.3}, changed at {} ms after {}", t.name, t.held[0].0.read(k), t.value, t.was, t.at / 1000, t.after.join(", ")); }
     }
 
-    fn why(&mut self, k: &mut Keyboard, channel: u8, note: u8) -> Option<String> {
+    fn why(&mut self, k: &mut Keyboard, channel: u8, note: u8) -> Result<String, String> {
         let own = PART_OF[channel as usize];
-        let order: Vec<usize> = (0..self.turned.len()).filter(|&n| { let name = &self.turned[n].name; (name == "KEYS fader" && channel < 4) || name == "OUTPUT" || name == "TAPE STOP" || name.ends_with(&format!("of {own}")) }).collect();
+        let order: Vec<usize> = (0..self.turned.len()).filter(|&n| { let name = &self.turned[n].name; name == "OUTPUT" || name == "TAPE STOP" || name.ends_with(&format!("of {own}")) }).collect();
         let mut kept: Vec<(Held, f32)> = vec![];
+        let wrong: Vec<Option<String>> = self.turned.iter().map(|t| t.not_by_hand(k)).collect();
         let (mut before, mut raised, mut explained) = (sounds(k, channel, note), vec![], false);
         for n in order {
-            for held in self.turned[n].held.clone() { kept.push((held, held.read(k))); held.write(k, self.turned[n].plain); }
+            for (held, _) in self.turned[n].held.clone() { kept.push((held, held.read(k))); held.write(k, self.turned[n].plain); }
             k.wait(300);
             let now = sounds(k, channel, note);
             println!("    with {} at its plain value too: {now} instead of {before}", self.turned[n].name);
@@ -1224,7 +1267,73 @@ impl Quiet {
         }
         for (held, value) in kept.into_iter().rev() { held.write(k, value); }
         k.wait(300);
-        (explained && !raised.is_empty() && raised.iter().all(|&n| Quiet::by_hand(&self.turned[n]))).then(|| raised.iter().map(|&n| format!("{} at {:.3} after {}", self.turned[n].name, self.turned[n].value, self.turned[n].after.join(", "))).collect::<Vec<_>>().join("; "))
+        if !explained || raised.is_empty() { return Err("it stays quiet with every one of these at its plain value".into()); }
+        let faults: Vec<String> = raised.iter().filter_map(|&n| wrong[n].clone()).collect();
+        if !faults.is_empty() { return Err(faults.join("; ")); }
+        Ok(raised.iter().map(|&n| format!("{} from {} after {}", self.turned[n].name, self.turned[n].value, self.turned[n].after.join(", "))).collect::<Vec<_>>().join("; "))
+    }
+}
+
+fn judged(k: &mut Keyboard, quiet: &mut Quiet, channel: u8, note: u8) -> (u32, Option<Result<String, String>>) {
+    let peak = sounds(k, channel, note);
+    if peak > SOUNDS_AT { return (peak, None); }
+    k.send(&[0x90 | channel, note, 110]);
+    k.wait(100);
+    quiet.tell(k, channel as u32);
+    k.send(&[0x80 | channel, note, 0]);
+    k.wait(200);
+    (peak, Some(quiet.why(k, channel, note)))
+}
+
+struct Hand { did: std::collections::VecDeque<(u64, String)> }
+
+impl Hand {
+    fn rests(&self, k: &mut Keyboard, quiet: &mut Quiet, ms: u64) { for _ in 0..ms / 5 { k.wait(5); quiet.look(k, &self.did); } }
+    fn moves(&mut self, k: &mut Keyboard, quiet: &mut Quiet, fader: u8, value: u16) {
+        k.act(Action::Adc { ch: fm1_soc::smk::ANALOG_FADER0 + fader, value });
+        self.did.push_back((k.microseconds(), format!("fader {fader} at {value}")));
+        self.rests(k, quiet, 60);
+    }
+}
+
+fn long_proof(s: &Stage, r: &mut Report) {
+    const KEYS: u8 = 0;
+    const LOOPS_FADER: u8 = 1;
+    const DRUMS: u8 = 2;
+    let mut k = s.on("long-proof", None);
+    k.m.soc.radio_on();
+    k.wait(3000);
+    let mut quiet = Quiet::of(s, &mut k);
+    let mut hand = Hand { did: Default::default() };
+    let lead = Held::Part(quiet.part(1) + quiet.get("level"));
+    let drums = Held::Part(quiet.rig + quiet.get("track") + 4 * 4);
+    let keys = Held::Whole(quiet.instrument + quiet.get("keys"));
+    let cases: [(&str, Option<(u8, u16)>, Vec<Held>, (u8, u8), bool); 7] = [
+        ("the level of LEAD written to 0, the hand rests", None, vec![lead], (1, 60), false),
+        ("the level of LEAD written to 0 just after a move of LOOPS", Some((LOOPS_FADER, 300)), vec![lead], (1, 60), false),
+        ("the level of LEAD written to 0 just after KEYS goes up", Some((KEYS, 900)), vec![lead], (1, 60), false),
+        ("the setting of KEYS and the level of LEAD written to 0 just after a move of LOOPS", Some((LOOPS_FADER, 500)), vec![keys, lead], (1, 60), false),
+        ("the level of DRUMS written to 0 just after a move of KEYS", Some((KEYS, 800)), vec![drums], (4, 36), false),
+        ("the hand pulls KEYS down", Some((KEYS, 0)), vec![], (1, 60), true),
+        ("the hand pulls DRUMS down", Some((DRUMS, 0)), vec![], (4, 36), true),
+    ];
+    for (what, moved, written, (channel, note), by_hand) in cases {
+        hand.moves(&mut k, &mut quiet, KEYS, 700);
+        hand.moves(&mut k, &mut quiet, DRUMS, 700);
+        hand.rests(&mut k, &mut quiet, 3000);
+        let before = sounds(&mut k, channel, note);
+        hand.rests(&mut k, &mut quiet, 1000);
+        if let Some((fader, value)) = moved { hand.moves(&mut k, &mut quiet, fader, value); }
+        let kept: Vec<f32> = written.iter().map(|w| w.read(&mut k)).collect();
+        for w in &written { w.write(&mut k, 0.0); }
+        hand.rests(&mut k, &mut quiet, 3000);
+        println!("  {what}");
+        let (peak, verdict) = judged(&mut k, &mut quiet, channel, note);
+        println!("  {what}: {before} before, {peak} after, {verdict:?}");
+        r.expect(&format!("{what}: it sounded before, {before}, and is quiet now, {peak}"), before > SOUNDS_AT && verdict.is_some());
+        r.expect(&format!("{what}: the verdict is {}", if by_hand { "turned down by hand" } else { "red" }), verdict.is_some_and(|v| v.is_ok() == by_hand));
+        for (w, value) in written.iter().zip(kept) { w.write(&mut k, value); }
+        hand.rests(&mut k, &mut quiet, 100);
     }
 }
 
@@ -1299,21 +1408,16 @@ fn long(s: &Stage, r: &mut Report) {
         random_playing_with(&mut k, &mut dice, 58_000, &mut |k, ms| { let mut w = witness.borrow_mut(); w.pass(s, k, ms); quiet.borrow_mut().look(k, &w.did); }, &mut |at, what| witness.borrow_mut().did.push_back((at, what)));
         if k.starved() > late || k.m.soc.flash.ops > written { println!("  minute {minute}: {} blocks late, {} flash operations", k.starved() - late, k.m.soc.flash.ops - written); }
         let (channel, note) = ((minute % 5) as u8, if minute % 5 == 4 { 36 } else { 60 });
-        let peak = sounds(&mut k, channel, note);
-        if peak <= SOUNDS_AT {
+        let (peak, verdict) = judged(&mut k, &mut quiet.borrow_mut(), channel, note);
+        if let Some(verdict) = verdict {
             silent.push(minute);
-            k.send(&[0x90 | channel, note, 110]);
-            k.wait(100);
-            quiet.borrow().tell(&mut k, channel as u32);
-            k.send(&[0x80 | channel, note, 0]);
-            k.wait(200);
             let others: Vec<u32> = (0..12).map(|d| sounds(&mut k, 4, 36 + d)).collect();
             let parts: Vec<u32> = (0..4).map(|c| sounds(&mut k, c, 60)).collect();
             println!("  minute {minute}: note {note} on channel {channel} reaches only {peak}; the twelve drums {others:?}, the four sounds {parts:?}, pads {:?}", k.pads());
             k.picture(&format!("silent-{minute}"));
-            match quiet.borrow_mut().why(&mut k, channel, note) {
-                Some(why) => println!("  minute {minute}: turned down by hand: {why}"),
-                None => { println!("  minute {minute}: not explained by what the hand did"); unexplained.push(minute); }
+            match verdict {
+                Ok(why) => println!("  minute {minute}: turned down by hand: {why}"),
+                Err(why) => { println!("  minute {minute}: not by hand: {why}"); unexplained.push(minute); }
             }
         }
         k.m.soc.periph.audio.clear();
@@ -1938,7 +2042,7 @@ fn main() {
     let mut r = Report::default();
     let play: fn(&Stage, &mut Report) = match a[3].as_str() {
         "same" => same, "memory" => memory, "flicker" => flicker, "calibration" => calibration, "second_core" => second_core, "worn" => worn,
-        "link" => link, "cable" => cable, "flood" => flood, "orders" => orders, "clocks" => clocks, "battery" => battery, "plugs" => plugs, "replug" => replug, "unpaid" => unpaid, "unplugged" => unplugged, "wakes" => wakes, "given_up" => given_up, "store" => store, "pieces" => pieces, "scene" => scene, "stored_loops" => stored_loops, "speeds" => speeds, "stream" => stream, "long" => long, "moving" => moving, "hangs" => hangs, "only_filter" => only_filter, "only_pitch" => only_pitch, "only_decay" => only_decay, "only_drive" => only_drive, "only_volume" => only_volume,
+        "link" => link, "cable" => cable, "flood" => flood, "orders" => orders, "clocks" => clocks, "battery" => battery, "plugs" => plugs, "replug" => replug, "unpaid" => unpaid, "unplugged" => unplugged, "wakes" => wakes, "given_up" => given_up, "store" => store, "pieces" => pieces, "scene" => scene, "stored_loops" => stored_loops, "speeds" => speeds, "stream" => stream, "long" => long, "long_proof" => long_proof, "moving" => moving, "hangs" => hangs, "only_filter" => only_filter, "only_pitch" => only_pitch, "only_decay" => only_decay, "only_drive" => only_drive, "only_volume" => only_volume,
         "many_2" => many_2, "many_4" => many_4, "many_8" => many_8, "many_2_of_16" => many_2_of_16, "many_4_of_16" => many_4_of_16, "many_8_of_16" => many_8_of_16, "resting" => resting, "recall" => recall, "chords" => chords, "crowd" => crowd, "crowd_proof" => crowd_proof, "crowd_loops" => crowd_loops, "crowd_moving" => crowd_moving,
         other => panic!("no fault called {other}"),
     };

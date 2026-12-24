@@ -31,6 +31,7 @@ wait = 'if (snd_marked(&other->owned, &owned) && owned >> job & 1u) break;'
 loop = 'for (uint32_t tries = 0; tries < 256u; tries++) {'
 did = 'own->done |= 1u << job;\n    SND_FENCE();'
 arrive = 'SND_ARRIVE();\n'
+STARTS = 'static void snd_jobs_early(' in src
 variants = {
  'as written': body,
  'RED no fence after the claim': swapped(claim, claim.replace('\n    SND_FENCE();', '')),
@@ -41,13 +42,22 @@ variants = {
  'RED no fence before done': swapped(did, did.replace('\n    SND_FENCE();', '')),
  'the fence after reading done left out': swapped(arrive, ''),
 }
+if STARTS:
+    heard = '    SND_FENCE();\n    snd_mark(&j->go, 1);'
+    cleared = 'snd_mark(&j->hand[core].done, 0); }\n    SND_FENCE();'
+    variants |= {
+     'RED core 1 ignores go': swapped('waits = go ? 0u :', 'waits = 1 ? 0u :'),
+     'RED no fence before go': swapped(heard, '    snd_mark(&j->go, 1);'),
+     'RED go is not cleared at the early start': swapped('    snd_mark(&j->go, 0);\n', ''),
+     'RED no fence after the marks are cleared': swapped(cleared, cleared.replace('\n    SND_FENCE();', '')),
+    }
 
 
 def build(what, shape, ends):
     text = variants[what]
     text = text.replace('tries < 256u', 'tries < 2u' if ends else 'tries < ~0u')
     p = WORK / 'model.cpp'; p.write_text(MODEL.replace('BODY\n', text + '\n'))
-    d = subprocess.run(['g++', '-O2', '-w', '-std=c++17', '-fno-strict-aliasing', f'-DSHAPE={shape}', f'-DENDS={int(ends)}', f'-DLOOKS={2 if "look at owned" in what else 4}', '-o', WORK / 'model', p], text=True, capture_output=True)
+    d = subprocess.run(['g++', '-O2', '-w', '-std=c++17', '-fno-strict-aliasing', f'-DSHAPE={shape}', f'-DENDS={int(ends)}', f'-DSTARTS={int(STARTS)}', f'-DLOOKS={2 if "look at owned" in what else 4}', '-o', WORK / 'model', p], text=True, capture_output=True)
     if d.returncode: print(d.stderr[-3000:]); sys.exit(1)
 
 
@@ -136,6 +146,22 @@ def repairs(name, bit, file=None, function=None, old=None, new=None, words=('sho
     return d.stdout
 
 
+def starts():
+    if not STARTS:
+        sys.exit('no early start in this source')
+    for what, shape, flags in (('core 1 ignores go', 4, 'p'), ('core 1 ignores go', 4, 't'), ('no fence before go', 4, 'p'), ('go is not cleared at the early start', 4, 'p'), ('go is not cleared at the early start', 4, 't'), ('no fence after the marks are cleared', 4, 'p')):
+        go(f'RED {what}', shape, True, flags, True)
+    for shape, every in ((4, ('pg', 'tg', 'pMg', 'tMg', 'pcg', 'tc', 'pcM', 'pcu', 'pcuM')), (5, ('pg', 'pM', 'pc', 'pcM')), (55, ('pg', 'pM', 'pc')), (6, ('p', 'pM', 'pc'))):
+        for flags in every:
+            go('as written', shape, True, flags)
+    go('as written', 4, False, 'pg')
+    go('as written', 5, False, 'pg')
+
+
+if sys.argv[3:] == ['starts']:
+    starts()
+    print('unexpected:', wrong or 'nothing')
+    sys.exit(bool(wrong))
 if sys.argv[3:] == ['flips']:
     repairs('single bits', None, words=('flips', '4000'))
     print('unexpected:', wrong or 'nothing')
