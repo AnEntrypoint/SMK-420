@@ -2,7 +2,7 @@ import json, os, pathlib, random, re, subprocess, sys, time
 
 import mutate
 
-FILES = ['cases.rs', 'judge.rs', 'faults.rs', 'hear.rs']
+FILES = sys.argv[4].split(',') if len(sys.argv) > 4 else ['cases.rs', 'judge.rs', 'faults.rs', 'hear.rs']
 root, since, end = pathlib.Path(sys.argv[1]).resolve(), sys.argv[2], float(sys.argv[3])
 source = root / 'crates/smk37-live/src'
 ENV = dict(os.environ, CARGO_PROFILE_RELEASE_LTO='off', CARGO_PROFILE_RELEASE_CODEGEN_UNITS='16', CARGO_INCREMENTAL='1', CARGO_TARGET_DIR=str(root / 'quick'), CARGO_TERM_COLOR='never')

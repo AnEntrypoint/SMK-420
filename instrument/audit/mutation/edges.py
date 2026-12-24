@@ -36,9 +36,11 @@ CASES = {
     'player: calm_before always true': [(CALM, 'let calm_before = true;')],
     'player: calm_before always false': [(CALM, 'let calm_before = false;')],
     'player: a recording with presses counts as running': [(AROUND, 'Around::new(before, heard, &after, true, calm_before)')],
+    'player: what may be the drum surely is': [('[true, false].map(|certain| judge.judge_strikes(w, certain))', '[false, false].map(|certain| judge.judge_strikes(w, certain))')],
+}
+JUDGE = {
     'player: onsets are not asked of the strikes': [(ASKS, 'word(1) == "repeats"')],
     'player: a strike out of place is not told': [('if strays.is_empty() { Ok(()) }', 'if strays.len() < 1000 { Ok(()) }')],
-    'player: what may be the drum surely is': [('[true, false].map(|certain| judge.judge_strikes(w, certain))', '[false, false].map(|certain| judge.judge_strikes(w, certain))')],
     'player: a place may lie anywhere': [('a.in_places(&found, &zeros, &places, a.length(), 14.0)', 'a.in_places(&found, &zeros, &places, a.length(), 1400.0)')],
 }
 PROBES = '''
@@ -85,10 +87,10 @@ def reds(crate, swaps, probes=''):
 def main():
     how, crate = sys.argv[1], pathlib.Path(sys.argv[2])
     if how == 'names':
-        print('\n'.join(CASES | HEAR))
+        print('\n'.join(CASES | JUDGE | HEAR))
     elif how == 'apply':
         name = sys.argv[3]
-        change(crate / 'src' / ('cases.rs' if name in CASES else 'hear.rs'), (CASES | HEAR)[name])
+        change(crate / 'src' / ('cases.rs' if name in CASES else 'judge.rs' if name in JUDGE else 'hear.rs'), (CASES | JUDGE | HEAR)[name])
     else:
         missed = 0
         for name, swaps in {'unchanged': [], **HEAR}.items():
