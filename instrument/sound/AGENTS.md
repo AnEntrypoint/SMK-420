@@ -14,6 +14,8 @@ Values are 0..16383 with the middle at 8192, as in `instrument/controls`. Nothin
   a core takes the lowest one that is ready. There is no lock, since the chip has no instruction for one that is known to work across its cores: each core writes its own claim, then reads the
   other's; if both want one job, core 1 gives way. Each word has a seal beside it, because core 1 of some units misreads shared memory; a word that does not fit its seal counts as nothing read.
   Each core adds into buffers of its own (`bench`, `group`), which the closing joins. After core 1 is lost: `snd_jobs_rest` runs what nobody claimed, `snd_jobs_lost` names the tracks to heal.
+  Core 1 gets its call at the start of the block and may take only the effects until core 0 has read the controls and says `snd_jobs_go`; that gives back up to half of the smaller of the two (measured: 42 us in the mean random set).
+  So the controls run while core 1 works on the echo and the reverb. They may only call the `snd_rig_` setters. What the effects read of them is copied at the end of a block (`snd_rig_listen`), so a value set in one block always counts in the next, whichever core is quicker, and a recording of presses replays to the same samples. The old rule in `audio_worker.h`, that core 0 joins before events and engine changes, holds only for `snd_rig_start`, `snd_rig_heal_*` and everything that touches flash; these stay after `audio_worker_join`.
   `jobs_test.c` loses core 1 at every job, misreads words and runs two real threads. `firmware/src/instrument.c` gives the fence, the pause and the clock.
 - After a value that is not a number, a track starts afresh by itself (`snd_rig_heal_track`), likewise what is shared; `healed` counts it. Clamps turn it into a limit.
 - `snd_rig_clock` gives the place in beats; without it the rig counts on by the tempo. Gate, pump and the sixteenth gate read it.
@@ -160,6 +162,23 @@ A sound that lies more than `SND_BRIGHTEST` (9 semitones) above what half the ra
 So the rule helps only chords struck under load; the last three rows need work that is saved always. A filter moved across the limit under a held chord still changes the rate, once each way: up to 1.6 dB below 6 kHz, up to 7.4 dB at 6 to 9 kHz where the sound has -20 to -41 dB of the whole, and up to 24 dB above 9 kHz, at -38 dB or less.
 
 A sound chosen begins with its own values instead of gliding there from those of the last one (`anew`), since what still sounds keeps the old ones; the glide had cost up to 100 us in the first blocks.
+
+## A block that would not fit
+
+`snd_rig_beside` tells the rig what the controls of this block took. If the count (at most 75 us too low, `net.py` guards it) then goes over `SND_CROWD_LONGEST` less that time, `snd_rig_crowd` takes these steps, each only while the one before is not enough:
+
+1. tails at least 24 dB under the sum are let go in 7 blocks (this one begins 40 us early);
+2. every part goes to half the rate at once, held notes too, and stays there for 4 s after the last need; stacks of more than three waves become thinner;
+3. drums that are driven or coloured are made at half the rate (`dull`, 1 s after the last need). It joins without a jump: the odd samples are worked out and the even ones lie between them;
+4. louder tails are let go too (`lost`).
+
+Never let go: a held note, bass, a kick, a drum before its last burst, and whatever was struck in the last 50 ms (step 4: 22 ms). Ordinary sets must not reach step 1; the bench ends red if one does.
+
+The random sets (`chip random`, `net.py`) are the measure: 40 sets without moves beside 116 us, 20 with 96 moves and 12 drums on sixteenths at 140 beats beside 195 us, 20 with 12 drums every 29 ms.
+
+A drum with noise costs 15 us more a block until its loop is made. A sounding drum's loop comes first, 32 samples a block when the block is full, 64 or 128 when not.
+
+`red.py` plants the faults of `faults.tsv` one by one; each must turn its test red with a FAIL line, after every test was green without a fault. Whoever adds a check adds a row.
 
 ## Changing sound or kit while something sounds
 
