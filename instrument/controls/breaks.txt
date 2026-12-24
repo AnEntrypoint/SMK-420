@@ -153,6 +153,11 @@ store.h|store_test.c|        put_number(w, (here.at + span - at) % span);|      
 store.h|store_test.c|    put_two(w, e->from);|    put_two(w, e->at);
 store.h|store_test.c|    i->store.full = i->store.wants > i->store.frees;|    (void)0;
 store.h|store_test.c|holds == HOLDS_NOTHING ? places_empty(&i->places, f, place) :|
-places.h|store_test.c|return parts + (spare > old ? spare - old : 0u);|return parts;
+places.h|store_test.c|return w->parts + (spare > old ? spare - old : 0u);|return w->parts;
 places.h|store_test.c|(at == NO_SECTOR \p\p h.serial < oldest)|(at == NO_SECTOR \p\p h.serial > oldest)
 store.h|store_test.c|    if (store_offers(i) && store_empties(i)) {|    if (0) {
+instrument.h|moves_test.c|what_at(i, hold, knob).kind == WHAT_PADS) pads_shape(i);|0) pads_shape(i);
+instrument.h|moves_test.c|    i->pads_took \p= i->pads;\n}|}
+instrument.h|moves_test.c|!(knob_turns(i, control) && i->knobs_keep >> control & 1u) ?|1 ?
+instrument.h|moves_test.c|if (own != OWN_PITCH \p\p loop_sings(&i->loops, pad)) hand_moves|hand_moves
+instrument.h|moves_test.c|for (pads = pads ? pads : 1u << w.drum; pads; pads &= pads - 1u) {|for (pads = 1u << w.drum; pads; pads &= pads - 1u) {

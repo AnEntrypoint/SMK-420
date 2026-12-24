@@ -155,7 +155,7 @@ static uint32_t places_want(const places_t *p, writer_t *w, uint32_t place, says
     memset(w, 0, sizeof *w);
     w->frees = (uint8_t)places_free(p, w->sector);
     w->parts = (uint8_t)(parts > 255u ? 255u : parts);
-    return parts + (spare > old ? spare - old : 0u);
+    return w->parts + (spare > old ? spare - old : 0u);
 }
 
 static uint32_t places_put(places_t *p, const flash_t *f, writer_t *w, uint32_t place, uint32_t holds, const uint8_t tells[4], says_t say, void *self)

@@ -2,6 +2,9 @@
  * Copyright (C) 2026 lanmower */
 #pragma once
 #include <stdint.h>
+#ifndef SND_RARE
+#define SND_RARE
+#endif
 static uint64_t long_divided(uint64_t value, uint32_t by)
 {
     uint32_t rest = 0;

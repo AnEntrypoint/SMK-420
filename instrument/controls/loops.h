@@ -243,7 +243,7 @@ static void loops_overdub_end(loops_t *l, uint32_t now)
 }
 
 static int32_t loop_shift(const loops_t *l, const loop_t *p, const note_t *n);
-static uint32_t loops_finish(loops_t *l, uint32_t now, uint32_t sets_tempo)
+SND_RARE static uint32_t loops_finish(loops_t *l, uint32_t now, uint32_t sets_tempo)
 {
     if (l->take == NO_PAD) return 0;
     if (loop_full(&l->loop[l->take])) { uint32_t length = l->loop[l->take].content; loops_overdub_end(l, now); return length; }
@@ -361,7 +361,7 @@ static void loops_clear(loops_t *l, uint32_t now)
     for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) if (loop_full(&l->loop[pad])) { back_keep(l, pad, 0); loop_empty(l, pad, now); }
 }
 
-static uint32_t loops_undo(loops_t *l, uint32_t pad, uint32_t now)
+SND_RARE static uint32_t loops_undo(loops_t *l, uint32_t pad, uint32_t now)
 {
     if (l->take != NO_PAD) loops_overdub_end(l, now);
     if (l->take != NO_PAD) { uint32_t was = l->take; loops_throw(l, now); return 1u << was; }

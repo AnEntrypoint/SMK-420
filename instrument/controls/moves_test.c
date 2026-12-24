@@ -392,8 +392,82 @@ static void a_full_store_is_said(void)
     EXPECT("one step back", is(0, J_FILTER) == VALUE_MIDDLE);
 }
 
+static void a_held_pad_has_the_knobs(void)
+{
+    fresh();
+    loop_of(0, 20, 4);
+    loop_of(1, 0, 4);
+    wait(900);
+    int32_t filter = is(in.now.sound, J_FILTER);
+    uint32_t step = in.loops.step;
+    instrument_pad(&in, 0, 100);
+    wait(30);
+    EXPECT("the press mutes", in.loops.loop[0].state == LOOP_MUTED);
+    instrument_turn(&in, K1, -1500);
+    turn();
+    EXPECT("the first turn takes that back", in.loops.loop[0].state == LOOP_PLAYING && own(0, OWN_LEVEL) == OWN_NO_GAIN - 1500);
+    for (uint32_t n = 0; n < 10; n++) { instrument_turn(&in, K1, -300); wait(20); }
+    EXPECT("one hand, one step", in.loops.step == (uint16_t)(step + 1u));
+    wait(2500);
+    EXPECT("and no erasing under a turn", loop_full(&in.loops.loop[0]));
+    instrument_turn(&in, K4, 900);
+    EXPECT("a knob without a job yet does nothing", SND_OWNS || (own(0, OWN_REVERB) == 0 && is(in.now.sound, J_FILTER) == filter));
+    for (uint32_t n = 0; n < 12; n++) { instrument_turn(&in, K5, 32); wait(10); }
+    EXPECT("higher by steps", in.loops.loop[0].transpose > 0 && in.loops.loop[1].transpose == 0);
+    for (uint32_t n = 0; n < 12; n++) { instrument_turn(&in, K8, 32); wait(10); }
+    EXPECT("begins later by sixteenths", in.loops.loop[0].start && in.loops.loop[0].start % TICKS_A_STEP == 0 && !in.loops.loop[1].start);
+    instrument_pad(&in, 0, 0);
+    wait(500);
+    EXPECT("it repeats", lines_find(&in.lines, own_key(0, OWN_LEVEL)) && line_runs(lines_find(&in.lines, own_key(0, OWN_LEVEL))));
+    instrument_turn(&in, K4, 700);
+    wait(20);
+    EXPECT("let go, the knobs are the sound's again", is(in.now.sound, J_FILTER) == filter + 700);
+    instrument_pad(&in, 1, 100);
+    instrument_turn(&in, K4, 700);
+    wait(20);
+    EXPECT("a hand that turns keeps what it turns, the press stays a mute", is(in.now.sound, J_FILTER) == filter + 1400 && in.loops.loop[1].state == LOOP_MUTED);
+    wait(450);
+    int32_t level = own(1, OWN_LEVEL);
+    instrument_turn(&in, K1, -800);
+    EXPECT("rested, it takes the pad's", own(1, OWN_LEVEL) == level - 800 && in.loops.loop[1].state == LOOP_PLAYING);
+    instrument_turn(&in, K5, 320);
+    EXPECT("drums keep their pitch", in.loops.loop[1].transpose == 0 && own(1, OWN_PITCH) == OWN_MIDDLE);
+    instrument_pad(&in, 1, 0);
+    wait(500);
+    instrument_pad(&in, 0, 100);
+    instrument_pad(&in, 1, 100);
+    int32_t was = own(0, OWN_LEVEL);
+    instrument_turn(&in, K1, 500);
+    EXPECT("two pads, both the same", own(0, OWN_LEVEL) == own(1, OWN_LEVEL) && own(0, OWN_LEVEL) != was);
+    instrument_pad(&in, 0, 0);
+    instrument_pad(&in, 1, 0);
+    wait(500);
+    press(FADER_BANK);
+    instrument_pad(&in, 0, 100);
+    wait(30);
+    instrument_pad(&in, 0, 0);
+    int32_t before = own(0, OWN_LEVEL);
+    instrument_turn(&in, K1, -400);
+    EXPECT("touched under FADER BANK: the same knobs without a mute", own(0, OWN_LEVEL) == before - 400 && in.loops.loop[0].state == LOOP_PLAYING);
+    press(KNOB_BANK);
+    instrument_turn(&in, K1, -400);
+    wait(20);
+    line_t *flat = lines_find(&in.lines, own_key(0, OWN_LEVEL));
+    EXPECT("and both banks set it flat", !flat || !line_runs(flat));
+    let(KNOB_BANK);
+    let(FADER_BANK);
+    wait(500);
+    instrument_pad(&in, 0, 100);
+    wait(1900);
+    EXPECT("not before two seconds", loop_full(&in.loops.loop[0]));
+    wait(200);
+    instrument_pad(&in, 0, 0);
+    EXPECT("held without a turn it erases", !loop_full(&in.loops.loop[0]));
+}
+
 int main(void)
 {
+    a_held_pad_has_the_knobs();
     every_move_repeats();
     a_jump_stays_a_jump();
     the_seam_has_no_step();

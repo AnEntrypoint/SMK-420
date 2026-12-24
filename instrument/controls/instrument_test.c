@@ -105,8 +105,15 @@ static void first_things(void)
     colours(pad, lit);
     EXPECT("muted is yellow and set back", pad[0].red == 16 && pad[0].green > 5 && !pad[0].blue);
     tap_pad(0);
-    instrument_pad(&in, 1, 100); wait(1100); instrument_pad(&in, 1, 0);
-    EXPECT("held erases", state(1) == LOOP_EMPTY);
+    instrument_pad(&in, 1, 100); wait(900);
+    colours(pad, lit);
+    EXPECT("no warning before the last second", pad[1].red | pad[1].green | pad[1].blue);
+    wait(200);
+    uint32_t dark = 0, seen = 0;
+    for (uint32_t n = 0; n < 32; n++) { wait(25); colours(pad, lit); dark += !(pad[1].red | pad[1].green | pad[1].blue); seen++; }
+    EXPECT("then it blinks", dark > seen / 4u && dark < seen * 3u / 4u && state(1) != LOOP_EMPTY);
+    wait(200); instrument_pad(&in, 1, 0);
+    EXPECT("held two seconds erases", state(1) == LOOP_EMPTY);
     tap(BACK);
     EXPECT("undo brings it back playing", state(1) == LOOP_PLAYING);
     tap(PLAY);
@@ -388,7 +395,7 @@ static void pads_offered_and_stopped(void)
     tap(REC);
     EXPECT("and REC takes it", in.loops.take == 1);
     key(20, 200); tap(REC);
-    instrument_pad(&in, 0, 100); wait(1100); instrument_pad(&in, 0, 0); wait(20);
+    instrument_pad(&in, 0, 100); wait(2100); instrument_pad(&in, 0, 0); wait(20);
     colours(pad, lit);
     EXPECT("an erased pad is offered", is_red(pad[0]) && !pad[2].red);
     tap(PLAY);

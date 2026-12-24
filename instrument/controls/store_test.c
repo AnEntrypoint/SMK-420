@@ -894,7 +894,7 @@ static void a_place_is_emptied(void)
     power_on();
     many_notes();
     open_store();
-    EXPECT("room for it is seen when the page opens", !in.store.full && in.store.wants == 6 && in.store.frees == PLACE_SECTORS);
+    EXPECT("room for it is seen when the page opens", !in.store.full && in.store.wants == 4 && in.store.frees == PLACE_SECTORS - 2u);
     tap(OCTAVE_UP);
     wait(1200);
     EXPECT("a large set is stored", in.places.place[1].holds == HOLDS_SET);
@@ -904,18 +904,18 @@ static void a_place_is_emptied(void)
     EXPECT("over itself it fits only if the new copy fits beside it", in.store.place == 1 && in.store.wants == parts && in.store.full == (parts > in.store.frees));
     turn_to(K8, 1);
     store_weighs(&in, &writer);
-    EXPECT("a second one does not: said before anything is tried", in.store.full && in.store.wants > in.store.frees && in.store.frees == PLACE_SECTORS - parts);
+    EXPECT("a second one does not: said before anything is tried", in.store.full && in.store.wants > in.store.frees && in.store.frees == PLACE_SECTORS - parts - 2u);
     uint8_t states[LOOP_COUNT];
     for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) { states[pad] = in.loops.loop[pad].state; in.loops.loop[pad].state = LOOP_EMPTY; }
     in.revision++;
     wait(5);
-    EXPECT("what is erased meanwhile weighs nothing", in.store.wants < 6);
+    EXPECT("what is erased meanwhile weighs nothing", in.store.wants < 4);
     for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) in.loops.loop[pad].state = states[pad];
     in.revision++;
     wait(5);
     turn_to(K1, 1);
     turn_to(K1, 1);
-    EXPECT("a sound fits", !in.store.full && in.store.wants == 3);
+    EXPECT("a sound fits", !in.store.full && in.store.wants == 1);
     turn_to(K1, 9);
     EXPECT("EMPTY looks for a full place", STORES[in.store.what] == HOLDS_NOTHING && in.store.place == 1 && store_offers(&in) && !in.store.full);
     turn_to(K8, 1);

@@ -40,6 +40,16 @@ static colour_t light_far(const instrument_t *i, const screen_view_t *v, uint32_
     return v->erases == pad ? colour_at(c, 256u - v->progress * 256u / 100u) : c;
 }
 
+static uint32_t loop_sound_of(const instrument_t *i, uint32_t pad)
+{
+    const loop_t *p = &i->loops.loop[pad];
+    uint32_t notes[SOUND_COUNT] = {0}, best = SOUND_DRUMS, steps = NOTE_COUNT;
+    if (p->chain == NO_CHAIN) return SOUND_DRUMS;
+    for (uint32_t n = i->loops.chain[p->chain].head; n != NO_NOTE && steps--; n = i->loops.note[n].next) if (i->loops.note[n].part < SOUND_DRUMS) notes[i->loops.note[n].part]++;
+    for (uint32_t s = 0; s < SOUND_DRUMS; s++) if (notes[s] && (best == SOUND_DRUMS || notes[s] > notes[best])) best = s;
+    return best;
+}
+
 static colour_t light_pad(const instrument_t *i, const screen_view_t *v, uint32_t pad)
 {
     const loop_t *p = &i->loops.loop[pad];
@@ -62,14 +72,14 @@ static colour_t light_pad(const instrument_t *i, const screen_view_t *v, uint32_
         if (l->state == SCR_EMPTY) return hold == SEQ && pad == v->next_free && i->recents ? colour_to(GREEN, 10) : NO_COLOUR;
         colour_t c = SOUND_COLOUR[loop_sound_of(i, pad)];
         if (hold == SEQ && l->coming != l->state && light_turn(i)) return colour_to(c, 16);
-        if (picked < LOOP_COUNT) return pad == picked ? c : colour_to(c, 16);
+        if (picked < LOOP_COUNT) return pad == picked && l->state != SCR_MUTED ? c : colour_to(c, 16);
         return l->state == SCR_MUTED ? colour_to(c, 16) : c;
     }
     if (l->state == SCR_EMPTY) return pad == v->next_free && i->loops.take == NO_PAD ? colour_to(RED, 10) : NO_COLOUR;
     colour_t c = colour_of_state(l->coming != l->state && light_turn(i) ? l->coming : l->state, l->loud);
     if (i->pads >> pad & 1u && !(i->pads_took >> pad & 1u)) {
         uint32_t held = i->ms - i->pad_ms[pad];
-        if (held > 150u) return held < ERASE_MS ? colour_at(c, 256u - held * 256u / ERASE_MS) : NO_COLOUR;
+        if (held > LOOP_WARNS_MS) return held < LOOP_ERASE_MS && !(held / BLINK_MS & 1u) ? c : NO_COLOUR;
     }
     return c;
 }

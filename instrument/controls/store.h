@@ -287,7 +287,7 @@ static int store_empties(const instrument_t *i) { return STORES[i->store.what] =
 
 static void store_closes(instrument_t *i) { i->store.state = STORE_CLOSED; i->store.both_ms = i->store.empties_ms = 0; i->revision++; }
 
-static void store_opens(instrument_t *i)
+SND_RARE static void store_opens(instrument_t *i)
 {
     i->store.state = STORE_OPEN;
     i->store.what = i->store.full = i->store.wants = i->store.frees = 0;
@@ -298,19 +298,21 @@ static void store_opens(instrument_t *i)
     i->revision++;
 }
 
-static int store_button(instrument_t *i, uint32_t button, int down)
+static void store_goes(instrument_t *i) { levels_out(i, &i->now); i->store.state = STORE_WRITES; i->revision++; }
+
+SND_RARE static int store_button(instrument_t *i, uint32_t button, int down)
 {
     if (button == OCTAVE_UP && !down) i->store.empties_ms = 0;
     if (i->store.state != STORE_OPEN || (button != OCTAVE_DOWN && button != OCTAVE_UP) || !down) return 0;
     if (button == OCTAVE_DOWN) { store_closes(i); says(i, SAYS_DROPPED, NOBODY); return 1; }
     if (mc_side(i) && mc_there(i)) { link_tap(&i->link, MC, MC_SAVE); store_closes(i); return 1; }
     if (store_offers(i) && store_empties(i)) { i->store.empties_ms = i->ms ? i->ms : 1u; i->revision++; }
-    else if (store_offers(i)) { levels_out(i, &i->now); i->store.state = STORE_WRITES; i->revision++; }
+    else if (store_offers(i)) store_goes(i);
     i->store.touched_ms = i->ms;
     return 1;
 }
 
-static int store_knob(instrument_t *i, uint32_t knob, int32_t by)
+SND_RARE static int store_knob(instrument_t *i, uint32_t knob, int32_t by)
 {
     if (i->store.state != STORE_OPEN || (knob != K1 && knob != K8)) return 0;
     i->store.empties_ms = 0;
@@ -342,7 +344,7 @@ static void store_run(instrument_t *i)
         return;
     }
     if (s->empties_ms && !store_offers(i)) s->empties_ms = 0;
-    if (s->empties_ms && i->ms - s->empties_ms >= STORE_HOLD_MS) { s->empties_ms = 0; s->state = STORE_WRITES; i->revision++; return; }
+    if (s->empties_ms && i->ms - s->empties_ms >= STORE_HOLD_MS) { s->empties_ms = 0; store_goes(i); return; }
     if ((s->state == STORE_DONE || s->state == STORE_FAILED) && !s->told) { s->told = 1; s->touched_ms = i->ms; }
     if (s->state == STORE_OPEN && i->ms - s->touched_ms >= STORE_LEFT_MS) { store_closes(i); says(i, SAYS_DROPPED, NOBODY); }
     if ((s->state == STORE_DONE && i->ms - s->touched_ms >= STORE_TOLD_MS) || (s->state == STORE_FAILED && i->ms - s->touched_ms >= STORE_FAILED_MS)) store_closes(i);
@@ -367,8 +369,9 @@ static void store_weighs(instrument_t *i, writer_t *w)
     __asm__ volatile("" ::: "memory");
     int nothing = store_empties(i);
     uint32_t wants = nothing ? 0u : places_want(&i->places, w, place, store_says, i);
-    i->store.wants = (uint8_t)(wants > 255u ? 255u : wants);
-    i->store.frees = nothing ? 0 : w->frees;
+    uint32_t kept = nothing ? 0u : wants - w->parts;
+    i->store.wants = nothing ? 0 : w->parts;
+    i->store.frees = (uint8_t)(nothing || w->frees < kept ? 0u : w->frees - kept);
     i->store.weighed = revision;
     i->store.full = i->store.wants > i->store.frees;
 }
@@ -385,7 +388,7 @@ static void store_writes(instrument_t *i, const flash_t *f, writer_t *w)
     i->store.state = done == PUT_DONE ? STORE_DONE : STORE_FAILED;
 }
 
-static void bring_asks(instrument_t *i, uint32_t place)
+SND_RARE static void bring_asks(instrument_t *i, uint32_t place)
 {
     if (i->bring.state != BRING_NONE || place > PLACE_LAST || !i->places.place[place].holds) { says(i, SAYS_NOT_THERE, NOBODY); return; }
     i->bring.place = (uint8_t)place;
@@ -576,7 +579,7 @@ static void moments_swap(instrument_t *i)
     }
 }
 
-static void bring_loops_in(instrument_t *i)
+SND_RARE static void bring_loops_in(instrument_t *i)
 {
     loops_t *l = &i->loops;
     uint32_t now = instrument_tick(i);

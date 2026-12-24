@@ -14,13 +14,13 @@
 
 enum {
     KO_PART = 5, FAR_KEYS_PART = 6, FAR_DRUM_PART = 7, MOMENTS = 10, RECENT_COUNT = 192, LATER_COUNT = 24, AGAIN_COUNT = 48, NOBODY = 255, NO_JOB = 0,
-    HOLD_MS = 350, STRUCK_MS = 500, STRUCK_WAIT_MS = 200, ERASE_MS = 1000, NOTICE_MS = 1500, PAD_COUNT = 16, APPLIES_A_TURN = 12, BASS_LOWER = 12, CLICK_EDGES = 4, CLICK_REST_MS = 400, MANY_PLACES = 25, PLACES_A_CLICK = 4, TWICE_MS = 400, DRUM_RINGS_MS = 3000
+    HOLD_MS = 350, STRUCK_MS = 500, STRUCK_WAIT_MS = 200, ERASE_MS = 1000, LOOP_ERASE_MS = 2000, LOOP_WARNS_MS = 1000, BLINK_MS = 125, NOTICE_MS = 1500, PAD_COUNT = 16, APPLIES_A_TURN = 12, BASS_LOWER = 12, CLICK_EDGES = 4, CLICK_REST_MS = 400, MANY_PLACES = 25, PLACES_A_CLICK = 4, TWICE_MS = 400, DRUM_RINGS_MS = 3000
 };
 enum {
-    JOB_ROOM = 128, OWN_ROOM = 32, KEY_DRUMS = SOUND_COUNT * JOB_ROOM, KEY_LOOPS = KEY_DRUMS + KIT_DRUMS * CONTROL_COUNT, KEY_LIVE = KEY_LOOPS + LOOP_COUNT * OWN_ROOM, KEY_AUTOMATION = KEY_LIVE + SND_SHAPES,
+    KNOB_RESTS_MS = 400, JOB_ROOM = 128, OWN_ROOM = 32, KEY_DRUMS = SOUND_COUNT * JOB_ROOM, KEY_LOOPS = KEY_DRUMS + KIT_DRUMS * CONTROL_COUNT, KEY_LIVE = KEY_LOOPS + LOOP_COUNT * OWN_ROOM, KEY_AUTOMATION = KEY_LIVE + SND_SHAPES,
     NO_KEY = 0xFFFF, CHANGE_COUNT = 64, SLIDE_BLOCKS = 7
 };
-enum { LOW_C, LOW_CS, LOW_D, LOW_DS, LOW_E, LOW_F, LOW_FS, LOW_G, LOW_GS, LOW_A, LOW_AS, LOW_B, RESET, CHOICES, FIRST_RATE_KEY = 12, RESET_KEY = 36 };
+enum { LOW_C, LOW_CS, LOW_D, LOW_DS, LOW_E, LOW_F, LOW_FS, LOW_G, LOW_GS, LOW_A, LOW_AS, LOW_B, RESET, CHOICES, FIRST_RATE_KEY = 24, RESET_KEY = 36 };
 enum { SAYS_NOTHING, SAYS_FULL, SAYS_ALONE, SAYS_CLEAN, SAYS_DROP, SAYS_STOP, SAYS_PLAY, SAYS_BACK, SAYS_THROWN, SAYS_STORED, SAYS_CALLED, SAYS_EMPTIED, SAYS_KEPT, SAYS_NOT_THERE, SAYS_CLEARED, SAYS_DROPPED, SAYS_LOADED, SAYS_ARP_LATCHED, SAYS_REPEAT_LATCHED, SAYS_SCALE, SAYS_PADS, SAYS_DRUM, SAYS_PHRASE, SAYS_PHRASE_OFF, SAYS_FLAT, SAYS_AUTOMATION, SAYS_SOUND_GONE };
 enum { SWAPPED_NOTHING, SWAPPED_SET, SWAPPED_ALL, SWAPPED_LOOPS, SWAPPED_MOMENT, SWAPPED_PHRASE };
 enum { STORE_CLOSED, STORE_OPEN, STORE_WRITES, STORE_DONE, STORE_FAILED };
@@ -64,6 +64,8 @@ typedef struct {
     uint32_t revision, turns, turned, ms, pad_ms[PAD_COUNT], choice_ms[CHOICES], button_ms[BUTTON_COUNT], struck_ms, notice_ms, taps_ms[4], drop_at, top_at, cut_since, again_at, again_length;
     uint32_t keys_step, recents, agains, phrase_from;
     int32_t loop_value[CONTROL_KNOBS];
+    uint32_t knob_ms[CONTROL_KNOBS];
+    uint8_t knobs_keep;
     int32_t bend, wheel;
     uint16_t pads, pads_took, choices, waiting_pads, out_mask, moments_done;
     struct { uint32_t at_ms; uint8_t button; } tapped_once;
@@ -282,18 +284,18 @@ static uint32_t drum_in_hand(const instrument_t *i) { return i->drum_held < KIT_
 static uint32_t held_pads(const instrument_t *i) { uint32_t pads = 0; for (uint32_t pad = 0; pad < PAD_COUNT; pad++) pads |= (uint32_t)((i->pads >> pad & 1u) && loop_full(&i->loops.loop[pad])) << pad; return pads; }
 static uint32_t pad_in_hand(const instrument_t *i) { uint32_t pads = held_pads(i); return pads ? (uint32_t)__builtin_ctz(pads) : (uint32_t)NOBODY; }
 
-static uint32_t loop_sound_of(const instrument_t *i, uint32_t pad)
+static int knob_turns(const instrument_t *i, uint32_t knob) { return i->knob_ms[knob] && i->ms - i->knob_ms[knob] < KNOB_RESTS_MS; }
+static uint32_t strip_pad(const instrument_t *i, uint32_t hold, uint32_t control)
 {
-    const loop_t *p = &i->loops.loop[pad];
-    uint32_t notes[SOUND_COUNT] = {0}, best = SOUND_DRUMS, steps = NOTE_COUNT;
-    if (p->chain == NO_CHAIN) return SOUND_DRUMS;
-    for (uint32_t n = i->loops.chain[p->chain].head; n != NO_NOTE && steps--; n = i->loops.note[n].next) if (i->loops.note[n].part < SOUND_DRUMS) notes[i->loops.note[n].part]++;
-    for (uint32_t s = 0; s < SOUND_DRUMS; s++) if (notes[s] && (best == SOUND_DRUMS || notes[s] > notes[best])) best = s;
-    return best;
+    if (control >= CONTROL_KNOBS) return NOBODY;
+    if (hold == FADER_BANK) return held_pads(i) || i->picked_loop >= LOOP_COUNT || !loop_full(&i->loops.loop[i->picked_loop]) ? (uint32_t)NOBODY : i->picked_loop;
+    return hold == NO_HOLD && !(knob_turns(i, control) && i->knobs_keep >> control & 1u) ? pad_in_hand(i) : (uint32_t)NOBODY;
 }
 
 static what_t what_at(const instrument_t *i, uint32_t hold, uint32_t control)
 {
+    uint32_t strip = strip_pad(i, hold, control);
+    if (strip != NOBODY) return (what_t){WHAT_PADS, 0, (uint8_t)job_at(PAGE_STRIP, SIDE_SMK, control), (uint8_t)strip};
     uint32_t page = hold == NO_HOLD ? PAGE_FIXED : PAGE_OF[hold], sound = i->now.sound, held_drum = drum_in_hand(i), drum = held_drum == NOBODY && page == PAGE_LOOPS ? i->picked_drum : held_drum;
     if (page == PAGE_LOOPS && control < CONTROL_KNOBS && held_pads(i)) return (what_t){WHAT_PADS, 0, (uint8_t)(J_PUMP + control), (uint8_t)pad_in_hand(i)};
     if ((page == PAGE_LOOPS || hold == NO_HOLD) && drum != NOBODY && drum_turns(drum, control)) return (what_t){WHAT_DRUM, 0, (uint8_t)control, control == RUMBLE_KNOB ? (uint8_t)SND_KICK : (uint8_t)drum};
@@ -302,7 +304,7 @@ static what_t what_at(const instrument_t *i, uint32_t hold, uint32_t control)
     if (page == PAGE_LOOPS) {
         if (i->picked_loop == NOBODY) return (what_t){WHAT_VALUE, (uint8_t)sound, (uint8_t)job_at(PAGE_FIXED, SIDE_SMK, control), 0};
         if (control >= CONTROL_KNOBS) return (what_t){WHAT_LEVEL, 0, (uint8_t)(i->picked_loop / 4u * 4u + control - CONTROL_KNOBS), 0};
-        return (what_t){WHAT_VALUE, (uint8_t)loop_sound_of(i, i->picked_loop), (uint8_t)job_at(PAGE_FIXED, SIDE_SMK, control), 0};
+        return (what_t){WHAT_VALUE, (uint8_t)sound, (uint8_t)job_at(PAGE_FIXED, SIDE_SMK, control), 0};
     }
     uint32_t job = job_at(page, SIDE_SMK, control);
     if (page == PAGE_SEQ && control < CONTROL_KNOBS) return (what_t){WHAT_LOOP, 0, (uint8_t)job, 0};
@@ -312,6 +314,7 @@ static what_t what_at(const instrument_t *i, uint32_t hold, uint32_t control)
 static uint32_t loop_place_of(const loop_t *p, uint32_t job) { return job == J_ROOM ? p->room / BAR_TICKS : p->copied <= BAR_TICKS ? 0u : (p->copied + BAR_TICKS - 1u) / BAR_TICKS - 1u; }
 static int32_t loop_value_of(const loop_t *p, uint32_t job) { uint32_t place = loop_place_of(p, job); return place_value(job, place < JOB[job].places ? place : JOB[job].places - 1u); }
 static int32_t loop_own(const instrument_t *i, uint32_t pad, uint32_t own);
+static uint32_t own_of(uint32_t job);
 
 static int32_t own_get(void *self, uint32_t hold, uint32_t control)
 {
@@ -319,7 +322,7 @@ static int32_t own_get(void *self, uint32_t hold, uint32_t control)
     what_t w = what_at(i, hold, control);
     if (w.kind == WHAT_DRUM) return i->now.drum[w.drum][control];
     if (w.kind == WHAT_LEVEL) return loop_own(i, w.job, OWN_LEVEL);
-    if (w.kind == WHAT_PADS) return loop_own(i, w.drum, OWN_SHAPES + control);
+    if (w.kind == WHAT_PADS) return loop_own(i, w.drum, own_of(w.job));
     if (w.kind == WHAT_LIVE) return i->shape[control];
     if (w.kind == WHAT_LOOP) {
         if (i->picked >= LOOP_COUNT || !loop_full(&i->loops.loop[i->picked])) return job_base(w.job);
@@ -408,7 +411,7 @@ static int drum_away(const instrument_t *i, uint32_t drum, uint32_t from, uint32
 static void phrase_plays(void *self, uint32_t tick, uint32_t part, uint32_t note, uint32_t velocity) { played(self, tick, part, note, velocity); }
 static void phrases_end(instrument_t *i) { for (uint32_t y = 0; y < PHRASE_PLAYERS; y++) if (i->phrases[y].on) phrase_lets_go(&i->phrase, &i->phrases[y], instrument_tick(i), phrase_plays, i); }
 
-static void phrases_swap(instrument_t *i)
+SND_RARE static void phrases_swap(instrument_t *i)
 {
     phrases_end(i);
     i->takes_phrase = 0;
@@ -416,7 +419,7 @@ static void phrases_swap(instrument_t *i)
     for (uint32_t n = 0; n < sizeof i->phrase; n++) { uint8_t was = a[n]; a[n] = b[n]; b[n] = was; }
 }
 
-static void phrase_opens(instrument_t *i)
+SND_RARE static void phrase_opens(instrument_t *i)
 {
     if (i->bring.state != BRING_NONE) { says(i, SAYS_NOT_THERE, NOBODY); return; }
     swap_keep(i);
@@ -427,7 +430,7 @@ static void phrase_opens(instrument_t *i)
     i->takes_phrase = (uint8_t)(i->now.sound + 1u);
 }
 
-static void phrase_closes(instrument_t *i)
+SND_RARE static void phrase_closes(instrument_t *i)
 {
     uint32_t sound = i->takes_phrase - 1u, now = instrument_tick(i), first = 0;
     if (!i->takes_phrase) return;
@@ -448,7 +451,7 @@ static uint32_t key_of(const instrument_t *i, const what_t *w, uint32_t control)
     if (w->kind == WHAT_VALUE) return sound_key(w->sound, w->job);
     if (w->kind == WHAT_DRUM) return KEY_DRUMS + w->drum * CONTROL_COUNT + control;
     if (w->kind == WHAT_LEVEL) return own_key(w->job, OWN_LEVEL);
-    if (w->kind == WHAT_PADS) return own_key(w->drum, OWN_SHAPES + control);
+    if (w->kind == WHAT_PADS) return own_key(w->drum, own_of(w->job));
     if (w->kind == WHAT_LIVE) return KEY_LIVE + control;
     return i->picked < LOOP_COUNT && own_of(w->job) < OWN_COUNT ? own_key(i->picked, own_of(w->job)) : (uint32_t)NO_KEY;
 }
@@ -480,9 +483,13 @@ static void own_set(void *self, uint32_t hold, uint32_t control, int32_t value)
         return;
     }
     if (w.kind == WHAT_PADS) {
-        int again = same_hand(i, key);
-        uint32_t step = i->loops.step;
-        for (uint32_t pads = held_pads(i); pads; pads &= pads - 1u) { hand_moves(i, own_key((uint32_t)__builtin_ctz(pads), OWN_SHAPES + control), value, controls_pair(&i->controls), again || i->loops.step != step); }
+        uint32_t own = own_of(w.job), step = i->loops.step, pads = held_pads(i);
+        if (!(OWN_WORKS >> own & 1u)) return;
+        int again = same_hand(i, key), flat = controls_pair(&i->controls) || !key_repeats(key);
+        for (pads = pads ? pads : 1u << w.drum; pads; pads &= pads - 1u) {
+            uint32_t pad = (uint32_t)__builtin_ctz(pads);
+            if (own != OWN_PITCH || loop_sings(&i->loops, pad)) hand_moves(i, own_key(pad, own), value, flat, again || i->loops.step != step);
+        }
         i->hand_step = i->loops.step;
         return;
     }
@@ -504,7 +511,7 @@ static void jobs_back(instrument_t *i, const uint8_t *jobs, uint32_t count, int 
         for (uint32_t s = all_sounds ? 0u : i->now.sound; s < (all_sounds ? (uint32_t)SOUND_COUNT : i->now.sound + 1u); s++) if (slot_of(jobs[n], s) == s || !all_sounds) value_back(i, s, jobs[n]);
 }
 
-static void effects_clean(instrument_t *i)
+SND_RARE static void effects_clean(instrument_t *i)
 {
     int away = jobs_away(i, EFFECTS, sizeof EFFECTS, 1);
     for (uint32_t d = 0; d < KIT_DRUMS; d++) away |= drum_away(i, d, K1, K2 + 1u);
@@ -649,7 +656,7 @@ static void bring_asks(instrument_t *i, uint32_t place);
 
 static int nearer(uint32_t a, uint32_t b) { return (int16_t)(uint16_t)(a - b) >= 0; }
 
-static void undo(instrument_t *i)
+SND_RARE static void undo(instrument_t *i)
 {
     loops_t *l = &i->loops;
     uint32_t now = instrument_tick(i), step = 0, newest = 0, back = l->backs != 0, turned = changes_newest(i, NO_PAD, &step);
@@ -703,7 +710,7 @@ static int anything_to_clear(const instrument_t *i)
     return any != 0;
 }
 
-static void clear_all(instrument_t *i)
+SND_RARE static void clear_all(instrument_t *i)
 {
     loops_t *l = &i->loops;
     uint32_t now = instrument_tick(i), take = l->take;
@@ -728,7 +735,7 @@ static void tap_tempo(instrument_t *i)
     if (span) tempo_set(i, 3u * 60000u * 1000u / span);
 }
 
-static void speed_all(instrument_t *i, int32_t by)
+SND_RARE static void speed_all(instrument_t *i, int32_t by)
 {
     uint32_t now = instrument_tick(i);
     for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) {
@@ -750,7 +757,7 @@ static void speed_all(instrument_t *i, int32_t by)
     i->half_double = (uint8_t)(by ? by + 2 : 0);
 }
 
-static void moment_call(instrument_t *i, const set_t *m)
+SND_RARE static void moment_call(instrument_t *i, const set_t *m)
 {
     uint8_t sound = i->now.sound;
     uint16_t playing = i->now.playing;
@@ -849,7 +856,7 @@ static void globe_choice(instrument_t *i, uint32_t key, int on)
     }
 }
 
-static void choice(instrument_t *i, uint32_t hold, uint32_t key, int on)
+SND_RARE static void choice(instrument_t *i, uint32_t hold, uint32_t key, int on)
 {
     static const uint8_t MOVES_TO[LOW_KEYS] = {[LOW_C] = SND_MOVES_OPEN, [LOW_D] = SND_MOVES_SHAPE, [LOW_E] = SND_MOVES_PITCH, [LOW_F] = SND_MOVES_LEVEL, [LOW_G] = SND_MOVES_PAN, [LOW_A] = SND_MOVES_BITE, [LOW_B] = SND_MOVES_WIDTH};
     static const uint8_t WAVE_AT[LOW_KEYS] = {[LOW_CS] = 1, [LOW_DS] = 2, [LOW_FS] = 3, [LOW_GS] = 4, [LOW_AS] = 5};
@@ -1095,7 +1102,7 @@ static int sound_away(instrument_t *i)
     return s < SOUND_DRUMS && (i->now.moves[s] != SND_MOVED || i->now.wave[s] != SND_WAVES);
 }
 
-static void own_hold(void *self, uint32_t button, int on)
+SND_RARE static void own_hold(void *self, uint32_t button, int on)
 {
     instrument_t *i = self;
     uint32_t under = i->controls.depth > 1u ? i->controls.order[i->controls.depth - 2u] : NO_HOLD, now = instrument_tick(i);
@@ -1124,21 +1131,21 @@ static void own_hold(void *self, uint32_t button, int on)
     }
 }
 
-static void arp_twice(instrument_t *i)
+SND_RARE static void arp_twice(instrument_t *i)
 {
     i->now.arps |= (uint8_t)(1u << i->now.sound);
     i->now.value[i->now.sound][J_ARP_LATCH] = VALUE_TOP;
     arps_set(i, i->now.sound);
     says(i, SAYS_ARP_LATCHED, NOBODY);
 }
-static void repeat_twice(instrument_t *i)
+SND_RARE static void repeat_twice(instrument_t *i)
 {
     i->now.repeats = 1;
     i->now.value[0][J_REPEAT_LATCH] = VALUE_TOP;
     repeat_set(i);
     says(i, SAYS_REPEAT_LATCHED, NOBODY);
 }
-static void scale_twice(instrument_t *i)
+SND_RARE static void scale_twice(instrument_t *i)
 {
     i->now.scales = 1;
     value_put(i, 0, J_SCALE_KIND, place_value(J_SCALE_KIND, (job_place(J_SCALE_KIND, i->now.value[0][J_SCALE_KIND]) + 1u) % SCALES));
@@ -1146,7 +1153,7 @@ static void scale_twice(instrument_t *i)
     says(i, SAYS_SCALE, NOBODY);
 }
 
-static int tapped_twice(instrument_t *i, uint32_t button)
+SND_RARE static int tapped_twice(instrument_t *i, uint32_t button)
 {
     static const struct { uint8_t button; void (*does)(instrument_t *i); } TWICE[] = {{ARP, arp_twice}, {NOTE_REPEAT, repeat_twice}, {SCALE, scale_twice}};
     uint32_t pressed = i->controls.since[button];
@@ -1157,7 +1164,7 @@ static int tapped_twice(instrument_t *i, uint32_t button)
     return 0;
 }
 
-static void own_tap(void *self, uint32_t button)
+SND_RARE static void own_tap(void *self, uint32_t button)
 {
     instrument_t *i = self;
     uint32_t sound = i->now.sound, now = instrument_tick(i);
@@ -1195,7 +1202,7 @@ static void own_tap(void *self, uint32_t button)
 #include "linked.h"
 #include "store.h"
 
-static void instrument_button(instrument_t *i, uint32_t button, int down)
+SND_RARE static void instrument_button(instrument_t *i, uint32_t button, int down)
 {
     if (button >= BUTTON_COUNT) return;
     touched(i);
@@ -1252,9 +1259,10 @@ static int turn_places(instrument_t *i, uint32_t knob, int32_t by)
     uint32_t hold = controls_hold(&i->controls);
     if (hold == BACK) return 0;
     what_t w = what_at(i, hold, knob);
-    if ((w.kind != WHAT_VALUE && w.kind != WHAT_LOOP) || !JOB[w.job].places || w.job == J_TEMPO) return 0;
-    if (w.job == J_START && (i->picked >= LOOP_COUNT || !loop_full(&i->loops.loop[i->picked]))) return 0;
-    int32_t clicks = clicks_of(i, knob, w.job, by), size = by < 0 ? -by : by, fast = size / ((size + TURN_FAST - 1) / TURN_FAST), places = w.job == J_START ? (int32_t)start_steps(&i->loops.loop[i->picked]) : (int32_t)JOB[w.job].places;
+    if ((w.kind != WHAT_VALUE && w.kind != WHAT_LOOP && w.kind != WHAT_PADS) || !JOB[w.job].places || w.job == J_TEMPO) return 0;
+    uint32_t of = w.kind == WHAT_PADS ? w.drum : i->picked;
+    if (w.job == J_START && (of >= LOOP_COUNT || !loop_full(&i->loops.loop[of]))) return 0;
+    int32_t clicks = clicks_of(i, knob, w.job, by), size = by < 0 ? -by : by, fast = size / ((size + TURN_FAST - 1) / TURN_FAST), places = w.job == J_START ? (int32_t)start_steps(&i->loops.loop[of]) : (int32_t)JOB[w.job].places;
     controls_touch(&i->controls, hold);
     if (!clicks) return 1;
     if (places >= MANY_PLACES && fast > TURN_SLOW) clicks *= 1 + (fast - TURN_SLOW) * (PLACES_A_CLICK - 1) / (TURN_FAST - TURN_SLOW);
@@ -1265,7 +1273,27 @@ static int turn_places(instrument_t *i, uint32_t knob, int32_t by)
     return 1;
 }
 
-static void instrument_turn(instrument_t *i, uint32_t knob, int32_t by) { if (by) { touched(i); i->turned = knob; i->turns++; if (store_knob(i, knob, by)) return; if (controls_hold(&i->controls) == SEQ) i->waiting_pads = 0; uint32_t hold = controls_hold(&i->controls); if (mc_has(i, hold, knob)) { mc_knob(i, hold, knob, by); return; } if (turn_places(i, knob, by)) return; controls_knob(&i->controls, knob, by); } }
+SND_RARE static void pads_shape(instrument_t *i)
+{
+    for (uint32_t pads = held_pads(i) & ~(uint32_t)i->pads_took; pads; pads &= pads - 1u) loop_mute(&i->loops, (uint32_t)__builtin_ctz(pads), instrument_tick(i));
+    i->pads_took |= i->pads;
+}
+
+static void instrument_turn(instrument_t *i, uint32_t knob, int32_t by)
+{
+    uint32_t hold = controls_hold(&i->controls);
+    if (!by || knob >= CONTROL_KNOBS) return;
+    touched(i);
+    i->turned = knob;
+    i->turns++;
+    if (store_knob(i, knob, by)) return;
+    if (hold == SEQ) i->waiting_pads = 0;
+    if (!knob_turns(i, knob)) i->knobs_keep = (uint8_t)((i->knobs_keep & ~(1u << knob)) | (uint32_t)!held_pads(i) << knob);
+    if (mc_has(i, hold, knob)) { mc_knob(i, hold, knob, by); return; }
+    if (hold == NO_HOLD && what_at(i, hold, knob).kind == WHAT_PADS) pads_shape(i);
+    i->knob_ms[knob] = i->ms ? i->ms : 1u;
+    if (!turn_places(i, knob, by)) controls_knob(&i->controls, knob, by);
+}
 static void instrument_fader(instrument_t *i, uint32_t fader, uint32_t raw)
 {
     int32_t place = fader_place(&i->fader[fader], raw);
@@ -1310,7 +1338,7 @@ static void pads_held(instrument_t *i)
     for (uint32_t pad = 0; pad < PAD_COUNT && i->pads; pad++) {
         if (!(i->pads >> pad & 1u) || i->pads_took >> pad & 1u) continue;
         if (controls_hold(&i->controls) != NO_HOLD) { i->pads_took |= (uint16_t)(1u << pad); continue; }
-        if (i->ms - i->pad_ms[pad] < ERASE_MS) continue;
+        if (i->ms - i->pad_ms[pad] < LOOP_ERASE_MS) continue;
         i->pads_took |= (uint16_t)(1u << pad);
         loop_t *p = &i->loops.loop[pad];
         if (!loop_full(p)) continue;

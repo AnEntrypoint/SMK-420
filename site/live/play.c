@@ -174,7 +174,7 @@ GIVES(tell) const char *tell(void)
     for (uint32_t k = 0; k < RATE_KEYS; k++) scr_say(RATES[k], sizeof RATES[k], SCR_REPEAT_NAME[RATE_OF_KEY[k]]);
     facts_at = 0;
     fact("{");
-    fact_named("tapMs", TAP_MS); fact_named("holdMs", HOLD_MS); fact_named("eraseMs", ERASE_MS); fact_named("loops", LOOP_COUNT); fact_named("keys", KEY_COUNT);
+    fact_named("tapMs", TAP_MS); fact_named("holdMs", HOLD_MS); fact_named("eraseMs", LOOP_ERASE_MS); fact_named("loops", LOOP_COUNT); fact_named("keys", KEY_COUNT);
     fact_named("lowKeys", LOW_KEYS); fact_named("bpmLowest", BPM_LOWEST / 1000); fact_named("bpmHighest", BPM_HIGHEST / 1000); fact_named("undo", BACK_COUNT);
     fact_named("notes", SND_NOTES); fact_named("moments", MOMENTS); fact_named("octaves", OCTAVES_MOST); fact_named("koFirst", 36); fact_named("padMost", PAD_MOST);
     fact_colour("RED", RED); fact_colour("GREEN", GREEN); fact_colour("YELLOW", YELLOW);

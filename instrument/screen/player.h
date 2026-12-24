@@ -266,9 +266,9 @@ static void scr_player_loops(screen_live_t *s, const instrument_t *i, uint32_t n
     v->erases = SCR_NOBODY;
     for (uint32_t pad = 0; pad < PAD_COUNT; pad++) {
         uint32_t held = i->ms - i->pad_ms[pad];
-        if (!(i->pads >> pad & 1u) || i->pads_took >> pad & 1u || held <= 150u) continue;
+        if (!(i->pads >> pad & 1u) || i->pads_took >> pad & 1u || held <= LOOP_WARNS_MS) continue;
         v->erases = (uint8_t)pad;
-        v->progress = (uint8_t)(held >= ERASE_MS ? 100u : held * 100u / ERASE_MS);
+        v->progress = (uint8_t)(held >= LOOP_ERASE_MS ? 100u : (held - LOOP_WARNS_MS) * 100u / (LOOP_ERASE_MS - LOOP_WARNS_MS));
     }
 }
 

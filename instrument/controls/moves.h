@@ -5,6 +5,11 @@
 static const uint8_t OWN_JOB[OWN_COUNT] = {J_LOOP_LEVEL, J_LOOP_FILTER, J_LOOP_DELAY, J_LOOP_REVERB, J_TRANSPOSE, J_LOOP_DECAY, J_LOOP_PAN, J_START, J_PUMP, J_GATE, J_OFFBEAT, J_GALLOP, J_TREMOLO, J_SHORTEN, J_SWELL, J_DROPS, J_LOOP_SPEED, J_NOTE_LENGTH, J_QUANTISE, J_SWING};
 _Static_assert((int)J_COUNT <= (int)JOB_ROOM && (int)OWN_COUNT <= (int)OWN_ROOM && (int)J_DROPS - (int)J_PUMP == 7 && (int)SND_SHAPES == 8, "each value has a key of its own");
 
+#ifndef SND_OWNS
+#define SND_OWNS 0
+#endif
+enum { OWN_WORKS = SND_OWNS ? (1 << OWN_COUNT) - 1 : ((1 << OWN_COUNT) - 1) & ~(1 << OWN_FILTER | 1 << OWN_DELAY | 1 << OWN_REVERB | 1 << OWN_DECAY | 1 << OWN_PAN) };
+
 static uint32_t own_key(uint32_t pad, uint32_t own) { return KEY_LOOPS + pad * OWN_ROOM + own; }
 static uint32_t sound_key(uint32_t sound, uint32_t job) { return slot_of(job, sound) * JOB_ROOM + job; }
 static uint32_t own_of(uint32_t job) { uint32_t own = 0; while (own < OWN_COUNT && OWN_JOB[own] != job) own++; return own; }
@@ -18,6 +23,7 @@ static int key_repeats(uint32_t key)
     return of_loop(key) && (key - KEY_LOOPS) % OWN_ROOM < OWN_COUNT && JOB[OWN_JOB[(key - KEY_LOOPS) % OWN_ROOM]].repeats;
 }
 
+static int loop_sings(const loops_t *l, uint32_t pad) { return l->loop[pad].chain != NO_CHAIN && l->chain[l->loop[pad].chain].parts & ~(1u << DRUM_PART) & 0xFFu; }
 static uint32_t start_steps(const loop_t *p) { uint32_t steps = loop_period(p) / TICKS_A_STEP; return steps ? steps : 1u; }
 
 static void loop_derives(loop_t *p, uint32_t own)
@@ -98,7 +104,7 @@ static int changes_newest(const instrument_t *i, uint32_t pad, uint32_t *step)
     return 0;
 }
 
-static uint32_t changes_undo(instrument_t *i, uint32_t step, uint32_t pad)
+SND_RARE static uint32_t changes_undo(instrument_t *i, uint32_t step, uint32_t pad)
 {
     uint32_t done = 0, kept = 0;
     for (uint32_t n = i->changes; n--;) if (i->change[n].step == (uint16_t)step && (pad == NO_PAD || i->change[n].pad == pad)) { value_to(i, i->change[n].key, i->change[n].before); done |= i->change[n].pad < LOOP_COUNT ? 1u << i->change[n].pad : 0u; i->change[n].key = NO_KEY; }
@@ -144,7 +150,7 @@ static void loops_settle(instrument_t *i, uint32_t step, uint32_t since, int str
     }
 }
 
-static void steps_back(instrument_t *i, uint32_t step, uint32_t pads)
+SND_RARE static void steps_back(instrument_t *i, uint32_t step, uint32_t pads)
 {
     lines_step_back(&i->lines, step, pads);
     loops_settle(i, step, 0, 0);
@@ -180,7 +186,7 @@ static uint32_t line_place(const instrument_t *i, const line_t *e, uint32_t now)
     return e->taking ? now - p->origin : loop_position(p, now) % loop_period(p);
 }
 
-static void speed_flat(instrument_t *i, uint32_t pad, int32_t value)
+SND_RARE static void speed_flat(instrument_t *i, uint32_t pad, int32_t value)
 {
     loops_t *l = &i->loops;
     line_t *e = lines_find(&i->lines, own_key(pad, OWN_SPEED));
