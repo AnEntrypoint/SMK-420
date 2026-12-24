@@ -263,6 +263,46 @@ static void plan_is_whole(void)
     }
 }
 
+static void dull_hit(uint32_t block, uint32_t drum)
+{
+    if (block % 150 == 0) snd_drum_hit(&drums, drum, 110);
+}
+
+static void half_the_rate_joins(void)
+{
+    enum { MADE = 4000, HEARD = 1200 };
+    static float full[HEARD * SND_BLOCK], half[HEARD * SND_BLOCK];
+    double worst = -200.0;
+    for (uint32_t s = 0; s < SND_KITS; s += 5) for (uint32_t drum = 0; drum < SND_DRUMS; drum++) for (uint32_t way = 0; way < 2; way++) {
+        for (uint32_t twin = 0; twin < 2; twin++) {
+            float *to = twin ? half : full;
+            snd_drums_start(&drums, SND_KIT[s], 5);
+            for (uint32_t block = 0; block < MADE; block++) run(0, SND_BLOCK);
+            snd_drum_set(&drums, drum, SND_DRUM_DRIVE, way ? 6000 : 0);
+            snd_drum_set(&drums, drum, SND_DRUM_COLOUR, 5200);
+            for (uint32_t block = 0; block < HEARD; block++) {
+                dull_hit(block, drum);
+                drums.dull = twin && block / 37 % 2u ? 9 : 0;
+                run(0, SND_BLOCK);
+                memcpy(to + block * SND_BLOCK, heard_left, SND_BLOCK * 4);
+            }
+        }
+        double jolt = jolt_of(half, HEARD * SND_BLOCK), before = jolt_of(full, HEARD * SND_BLOCK), low[2] = {0}, power[2] = {0};
+        for (uint32_t i = 0; i < HEARD * SND_BLOCK; i++) {
+            low[0] += 0.1 * ((double)half[i] - (double)full[i] - low[0]);
+            low[1] += 0.1 * ((double)full[i] - low[1]);
+            power[0] += low[0] * low[0];
+            power[1] += low[1] * low[1];
+        }
+        if (power[1] <= 0.0) continue;
+        double apart = 10.0 * log10(power[0] / power[1] + 1e-12);
+        worst = fmax(worst, apart);
+        CHECK(apart < -14.0, "%s at half the rate is %.1f dB from the whole, way %u", SND_KIT[s][drum].name, apart, way);
+        CHECK(jolt < 1.3 * before + 0.03, "%s clicks as its rate changes: %.4f, %.4f without", SND_KIT[s][drum].name, jolt, before);
+    }
+    printf("drums at half the rate and back every 27 ms: at most %.1f dB from the whole below 700 Hz\n", worst);
+}
+
 static void dials_arrive_in_time(void)
 {
     static float trace[3][400][SND_DRUM_LEVEL];
@@ -410,6 +450,7 @@ int main(int count, char **given)
     jobs_come_from_the_kit();
     plan_is_whole();
     dials_arrive_in_time();
+    half_the_rate_joins();
     noise_anywhere();
     hat_never_repeats();
     choke_and_rumble();

@@ -15,7 +15,7 @@ mix	delay.h	0.1875f, 0.25f	0.2f, 0.25f
 mix	delay.h	d->to[1] = mid[step] - side[step];	d->to[1] = mid[step] + side[step];
 mix	delay.h	d->wow += wow * n;	
 mix	delay.h	{ distance = goal; speed = 0.0f; }	
-mix	delay.h	d->held = held != 0;	d->held = 1;
+mix	delay.h	d->held_now = d->held;	d->held_now = 1;
 mix	rig.h	snd_reverb_strike(&r->reverb, (int32_t)	snd_reverb_strike(&r->reverb, 0 * (int32_t)
 laws	drive.h	l->level > 0.7f ? 0.7f / l->level	l->level > 0.7f ? 0.8f / l->level
 laws	drive.h	    l->reduction = goal;\n	
@@ -28,15 +28,17 @@ laws	punch.h	0.3333333f, 0.25f, 0.1666667f	0.3333333f, 0.3f, 0.1666667f
 laws	punch.h	g > 0.9999f ? 1.0f : snd_quiet(g);\n}\n\nstatic void snd_pulse_pump	g > 2.0f ? 1.0f : snd_quiet(g);\n}\n\nstatic void snd_pulse_pump
 laws	filter.h	to_room += room_up;\n            to_tape += tape_up;\n            sum	to_tape += tape_up;\n            sum
 laws	filter.h	difference[i] += to_room * (l - r);\n        echo	difference[i] -= 0.5f * to_room * (l - r);\n        echo
-laws	reverb.h	r->across = r->open = 1.0f;	r->open = 1.0f;
+laws	reverb.h	r->across = r->open = 1.0f;	r->across = 1.0f;
 drums	drums.h	    if (v->plan.choke != v->choke) v->planned &= (uint8_t)~SND_PLAN_DECAY;\n	
 drums	drums.h	    if (v->plan.tune != moved) v->planned &= (uint8_t)~SND_PLAN_BODY;\n	
 drums	drums.h	(v->late ? n + n : n)	(n)
-drums	drums.h	!v->late && (drum	(drum
 chain	spring.h	if (k) back = -back;	back = 0.0f;
 chain	spring.h	s->thud = 0.55f * hard;	s->thud = s->crash = 0.0f;
 rig	rig.h	p->forced = 1;	p->forced = 0;
 rig	fast.h	< 0x45C80D06u ? x : 0.0f	< 0x45C80D06u ? x : x
 jobs	jobs.h	waits = go ? 0u :	waits = 1 ? 0u :
 jobs	jobs.h	go = snd_marked(&j->go, &go) && go;	go = j->go.word != 0;
-chain	reverb.h	if (r->hits == r->hits_heard) return;	return;
+chain	reverb.h	if (strike == r->struck) return;	return;
+drums	drums.h	to[2u * i] += 0.5f * (was + x);	to[2u * i] += 0.5f * x;
+drums	drums.h	high *= 2.0f - high;	high *= 0.25f;
+jobs	rig.h	r->cloud_goal = r->cloud;	r->cloud_goal = r->cloud_heard;

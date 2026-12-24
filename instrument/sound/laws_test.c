@@ -112,10 +112,50 @@ static void healed_is_like_new(void)
     }
 }
 
+static void driven_on_after_healing(void)
+{
+    for (uint32_t folds = 0; folds < 2; folds++) {
+        snd_drive_start(&drive, 120.0f, (int)folds);
+        whole_drive = drive;
+        snd_drive_set(&drive, 12000);
+        snd_drive_set(&whole_drive, 12000);
+        whole_drive.heard = whole_drive.target;
+        for (uint32_t block = 0; block < 400; block++) {
+            float x[2][2][SND_BLOCK];
+            for (uint32_t twin = 0; twin < 2; twin++) { tone(x[twin][0], SND_BLOCK, 700.0f, 0.4f); tone(x[twin][1], SND_BLOCK, 900.0f, 0.3f); }
+            if (block == 200) { drive.held = drive.power_in = drive.tone[0] = drive.low[1][0] = drive.lean[1] = NAN; snd_drive_heal(&drive); }
+            snd_drive_block(&drive, x[0][0], x[0][1], SND_BLOCK);
+            if (block < 200) continue;
+            snd_drive_block(&whole_drive, x[1][0], x[1][1], SND_BLOCK);
+            CHECK(!memcmp(x[0], x[1], sizeof x[0]), "a drive healed while it is open is not like a new one in block %u", block - 200u);
+        }
+    }
+}
+
+static void sends_open_evenly(void)
+{
+    static snd_send_t to_room, to_tape;
+    for (uint32_t open = 1; open < 4; open++) for (uint32_t same = 0; same < 2; same++) {
+        snd_send_start(&to_room, 0.0f);
+        snd_send_start(&to_tape, 0.0f);
+        snd_send_set(&to_room, open & 1u ? SND_TOP : 0);
+        snd_send_set(&to_tape, open & 2u ? SND_TOP : 0);
+        float was[3] = {0}, most[3] = {0};
+        for (uint32_t block = 0; block < 200; block++) {
+            float left[SND_BLOCK], right[SND_BLOCK], out[3][SND_BLOCK] = {{0}};
+            for (uint32_t i = 0; i < SND_BLOCK; i++) { left[i] = 0.5f; right[i] = same ? 0.5f : -0.1f; }
+            snd_send_block(&to_room, &to_tape, 0.0f, 0.0f, left, same ? left : right, out[0], out[1], out[2], SND_BLOCK);
+            for (uint32_t k = 0; k < 3; k++) for (uint32_t i = 0; i < SND_BLOCK; i++) { most[k] = fmaxf(most[k], fabsf(out[k][i] - was[k])); was[k] = out[k][i]; }
+        }
+        const float want[3] = {open & 1u ? (same ? 1.0f : 0.4f) : 0.0f, open & 1u && !same ? 0.6f : 0.0f, open & 2u ? (same ? 1.0f : 0.4f) : 0.0f};
+        for (uint32_t k = 0; k < 3; k++) CHECK(most[k] <= 0.0046f * want[k] + 1e-6f && fabsf(was[k] - want[k]) < 1e-3f, "send %u%u line %u opens in steps of %.4f to %.3f, not %.3f", open, same, k, (double)most[k], (double)was[k], (double)want[k]);
+    }
+}
+
 static void octave_law(void)
 {
     static float up[2][SECOND];
-    double step = 2.0 * SND_RATE / SND_OCTAVE, note = step * round(500.0 / step);
+    double step = 2.0 * (double)SND_RATE / SND_OCTAVE, note = step * round(500.0 / step);
     for (uint32_t s = 0; s < 2; s++) {
         memset(&octave, 0, sizeof octave);
         memset(s ? heard_left : heard_right, 0, SECOND * 4);
@@ -126,7 +166,7 @@ static void octave_law(void)
         CHECK(same < 0.12 * octave_up && third < 0.12 * octave_up, "beside the octave stand %.4f at the note and %.4f above", same, third);
         double least = 9, most = 0;
         for (uint32_t at = 8192; at < 40000; at += 441) { double part = rms_of(up[s] + at, 882); least = fmin(least, part); most = fmax(most, part); }
-        CHECK(least > 0.5 * most, "the octave beats from %.4f to %.4f", least, most);
+        CHECK(least > 0.96 * most, "the octave beats from %.4f to %.4f", least, most);
         CHECK(jolt_of(up[s] + 4096, 36000) < 0.02, "the octave clicks: %.4f", jolt_of(up[s] + 4096, 36000));
     }
     CHECK(!memcmp(up[0], up[1], sizeof up[0]), "the octave hears one side louder");
@@ -232,6 +272,7 @@ static void sends_law(void)
 static void reverb_heals(void)
 {
     for (uint32_t twin = 0; twin < 2; twin++) snd_reverb_start(twin ? &whole_reverb : &reverb, room[twin]);
+    reverb.asked.tail = reverb.asked.tone = NAN;
     reverb.low[2] = reverb.feed[1] = reverb.tone_target = reverb.tail = reverb.input_heard = reverb.sway = reverb.across = reverb.open = reverb.spread = reverb.size = NAN;
     snd_reverb_heal(&reverb);
     uint32_t seed = 5;
@@ -252,6 +293,8 @@ int main(int count, char **given)
     snd_sines_start();
     limiter_law();
     healed_is_like_new();
+    driven_on_after_healing();
+    sends_open_evenly();
     octave_law();
     pulses_law();
     sends_law();

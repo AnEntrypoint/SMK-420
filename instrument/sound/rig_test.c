@@ -514,7 +514,7 @@ static void crowded_blocks_give_way(void)
     static const uint8_t CHORD[SND_KINDS][5] = {{36}, {67}, {60, 63, 67, 70}, {48, 55, 60, 63, 67}};
     enum { BLOCKS = 2600 };
     double jolt[2] = {0}, nearest = -200.0, farthest = 0.0;
-    uint32_t let_go = 0;
+    uint32_t let_go = 0, loud_ones = 0;
     for (uint32_t s = 0; s < SND_STYLES; s++) for (uint32_t heavy = 0; heavy < 3; heavy++) {
         begin();
         snd_rig_beside(&rig, heavy == 2 ? 0 : heavy ? 250 : 116);
@@ -531,6 +531,7 @@ static void crowded_blocks_give_way(void)
             if (b == 700) for (uint32_t i = 0; i < 5; i++) if (CHORD[SND_PAD][i]) snd_part_off(&rig.part[SND_PAD], CHORD[SND_PAD][i]);
             float power = 0.0f, level[SND_KINDS][8], drum[SND_DRUMS];
             uint8_t left[SND_KINDS][8], gone[SND_DRUMS];
+            uint32_t lost = rig.lost;
             for (uint32_t k = 0; k < SND_KINDS; k++) for (uint32_t i = 0; i < rig.part[k].count; i++) { level[k][i] = snd_rig_voice_level(&rig, k, &rig.part[k].voices[i]); left[k][i] = rig.part[k].voices[i].leaves; power += level[k][i] * level[k][i]; }
             for (uint32_t d = 0; d < SND_DRUMS; d++) { drum[d] = rig.drums.voice[d].sounds ? snd_rig_drum_level(&rig, d) : 0.0f; gone[d] = rig.drums.voice[d].leaves; power += drum[d] * drum[d]; }
             snd_rig_block(&rig, heard_left + b * SND_BLOCK, heard_right + b * SND_BLOCK, SND_BLOCK);
@@ -539,6 +540,7 @@ static void crowded_blocks_give_way(void)
                 for (uint32_t i = 0; i < rig.part[k].count; i++) if (rig.part[k].voices[i].leaves && !left[k][i]) {
                     wrong += rig.part[k].voices[i].gate || k == SND_BASS;
                     let_go++;
+                    if (rig.lost != lost) continue;
                     nearest = fmax(nearest, 20.0 * log10((double)level[k][i] / sqrt((double)power) + 1e-9));
                     farthest = fmin(farthest, 20.0 * log10((double)level[k][i] / sqrt((double)power) + 1e-9));
                 }
@@ -546,18 +548,21 @@ static void crowded_blocks_give_way(void)
             for (uint32_t d = 0; d < SND_DRUMS; d++) if (rig.drums.voice[d].leaves && !gone[d]) {
                 wrong += rig.drums.kicks >> d & 1u;
                 let_go++;
+                if (rig.lost != lost) continue;
                 nearest = fmax(nearest, 20.0 * log10((double)drum[d] / sqrt((double)power) + 1e-9));
                 farthest = fmin(farthest, 20.0 * log10((double)drum[d] / sqrt((double)power) + 1e-9));
             }
             for (uint32_t i = 0; i < SND_KINDS; i++) for (uint32_t v = 0; v < rig.part[i].count; v++) wrong += rig.part[i].voices[v].gate && !rig.part[i].voices[v].part_of_loud && rig.part[i].patch.sustain >= 1.0f;
         }
         CHECK(!wrong, "style %u: %u notes let go that are held, bass or kick", s, wrong);
+        if (heavy != 1) CHECK(!rig.lost && !rig.drums.dull, "style %u, load %u: %u loud tails let go, drums at half the rate for %u", s, heavy, rig.lost, rig.drums.dull);
+        else loud_ones += rig.lost;
         if (!heavy) CHECK(!forced && !rig.shed, "style %u: four drums and one voice each already push the rule (%u us, %u let go)", s, rig.seen, rig.shed);
         if (heavy == 1) CHECK(forced, "style %u: everything at once does not push the rule (%u us)", s, rig.seen);
         if (heavy) jolt[heavy - 1] = fmax(jolt[heavy - 1], sharpest(heard_left, BLOCKS * SND_BLOCK));
         CHECK(peak_of(heard_left, BLOCKS * SND_BLOCK) < 1.0, "style %u breaks up under load", s);
     }
-    printf("crowded blocks: %u tails let go, %.1f to %.1f dB under the sum; sharpest bend %.3f, with room to spare %.3f\n", let_go, farthest, nearest, jolt[0], jolt[1]);
+    printf("crowded blocks: %u tails let go (%u of them loud), %.1f to %.1f dB under the sum; sharpest bend %.3f, with room to spare %.3f\n", let_go, loud_ones, farthest, nearest, jolt[0], jolt[1]);
     CHECK(let_go > 0, "no crowded block let a tail go");
     CHECK(nearest < -20.0, "a tail only %.1f dB under the sum is let go", nearest);
     CHECK(jolt[0] < 1.3 * jolt[1], "giving way clicks: %.3f, %.3f without", jolt[0], jolt[1]);

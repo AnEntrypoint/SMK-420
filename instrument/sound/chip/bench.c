@@ -115,7 +115,7 @@ void bench_random(uint32_t *seed, uint32_t first, uint32_t moving, uint32_t at)
     }
     if (moving) {
         bench_moves(at);
-        if (at % 40u == 0) bench_loops_play(SND_DRUMS);
+        if (at % (moving == 2u ? 148u : 40u) == 0) bench_loops_play(SND_DRUMS);
     }
     if (dice(seed, 80) == 0) bench_shared(dice(seed, 128));
     if (first || !dice(seed, 60)) for (uint32_t t = 0; t < SND_TRACKS; t++) {

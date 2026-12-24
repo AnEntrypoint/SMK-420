@@ -34,12 +34,12 @@ static void strike(uint32_t track, uint32_t note) { if (track < SND_KINDS) stead
 
 static void levels(void)
 {
-    static const struct { int32_t value; double decibels; } WANT[] = {{12288, 0.0}, {6144, -12.04}, {SND_TOP, 5.0}};
+    static const struct { int32_t value; double decibels; } WANT[] = {{-1, 0.0}, {12288, 0.0}, {6144, -12.04}, {SND_TOP, 5.0}};
     for (uint32_t t = 0; t < SND_TRACKS; t++) {
         double one[2] = {0};
-        for (uint32_t i = 0; i < 3; i++) {
+        for (uint32_t i = 0; i < 4; i++) {
             begin();
-            snd_rig_set(&rig, t, SND_TRACK_LEVEL, WANT[i].value);
+            if (WANT[i].value >= 0) snd_rig_set(&rig, t, SND_TRACK_LEVEL, WANT[i].value);
             run(0, SECOND);
             strike(t, 69);
             run(0, HALF);

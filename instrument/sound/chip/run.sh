@@ -17,5 +17,5 @@ mkdir -p "$work" && cd "$work"
 cargo build --release -q --manifest-path "$source/Cargo.toml"
 chip=$source/target/release/chip
 [ "$part" != table ] || exec "$chip" bench.bin bench.sym bench.dis profile.txt
-"$chip" bench.bin bench.sym bench.dis profile.txt random $((1000 * ${part#random-})) "${3:-60}"
+"$chip" bench.bin bench.sym bench.dis profile.txt random $((1000 * ${part#random-})) "${3:-80}"
 exec python3 "$source/net.py" profile.txt

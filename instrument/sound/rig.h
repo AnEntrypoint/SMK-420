@@ -31,7 +31,7 @@ static const float SND_DUCK_SHARE[SND_KINDS] = {1.0f, 0.55f, 0.7f, 0.85f};
 typedef struct { float left[SND_BLOCK], right[SND_BLOCK]; } snd_pair_t;
 typedef struct { snd_pair_t bus[SND_TRACKS]; float drum_wet[SND_BLOCK], drum_echo[SND_BLOCK], sent[SND_KINDS][2]; uint8_t thin[SND_TRACKS], wide[SND_TRACKS]; } snd_page_t;
 enum { SND_LOW = SND_BLOCK / 2, SND_SPLIT = 2 };
-enum { SND_CROWD_ROOM = 640, SND_CROWD_SHARED = 128, SND_CROWD_STAYS = 6000, SND_CROWD_YOUNG = 70, SND_CROWD_BESIDE = 116, SND_CROWD_LONGEST = 616, SND_CROWD_EARLY = 40, SND_CROWD_EFFECTS = 84 };
+enum { SND_CROWD_ROOM = 640, SND_CROWD_SHARED = 128, SND_CROWD_STAYS = 6000, SND_CROWD_YOUNG = 70, SND_CROWD_BESIDE = 116, SND_CROWD_LONGEST = 616, SND_CROWD_EARLY = 40, SND_CROWD_EFFECTS = 84, SND_CROWD_STRUCK = 30, SND_CROWD_DULL = 1400 };
 static const float SND_FAR_BELOW = 0.063f;
 typedef struct { snd_desk_t desk; float heap[SND_SPLIT][2][SND_BLOCK]; uint8_t used[SND_SPLIT], sided[SND_SPLIT]; } snd_bench_t;
 
@@ -49,16 +49,16 @@ typedef struct {
     snd_limiter_t limiter;
     snd_shapes_t shapes;
     snd_dials_t own[SND_SHAPED_LOOPS];
-    uint8_t dialled, early;
+    uint8_t dialled, early, shines;
     uint16_t strikes, seen, beside, forced[SND_KINDS];
-    uint32_t shed, now;
+    uint32_t shed, lost, now;
     snd_colour_t colour[SND_TRACKS];
     snd_bench_t bench[2];
     uint32_t steps[SND_SPLIT];
     snd_pulse_t pulse;
     snd_octave_t octave;
     snd_filter_t cut;
-    float position, cloud, cloud_heard, shimmer, shimmer_heard, noise, noise_heard, sweep, stop, loud, behind, behind_up;
+    float position, cloud, cloud_goal, cloud_heard, shimmer, shimmer_goal, shimmer_heard, noise, noise_heard, sweep, stop, loud, behind, behind_up;
     uint32_t seed, healed;
     uint16_t crowded[SND_KINDS];
     uint8_t place, kick_ducks, mod, low_cut, sweeping, stopping, thrown[SND_TRACKS];
@@ -68,6 +68,16 @@ typedef struct {
     float low_was[2][SND_LATE], full_was[2][SND_LATE], soft_was[2][2];
     uint8_t front;
 } snd_rig_t;
+
+static void snd_rig_listen(snd_rig_t *r)
+{
+    for (uint32_t t = 0; t < SND_KINDS; t++) { snd_send_listen(&r->to_reverb[t]); snd_send_listen(&r->to_delay[t]); }
+    snd_reverb_listen(&r->reverb);
+    snd_delay_listen(&r->delay);
+    r->cloud_goal = r->cloud;
+    r->shimmer_goal = r->shimmer;
+    r->shines = r->shimmer > 0.0f || r->shimmer_heard > 0.0f;
+}
 
 SND_RARE static void snd_rig_set(snd_rig_t *r, uint32_t track, uint32_t control, int32_t value)
 {
@@ -227,6 +237,7 @@ static void snd_rig_start(snd_rig_t *r, uint8_t *tape, uint32_t tape_bytes, int1
     snd_reverb_start(&r->reverb, room);
     snd_limiter_start(&r->limiter);
     snd_rig_tempo(r, 0.5f);
+    snd_rig_listen(r);
 }
 
 static void snd_rig_shape(snd_rig_t *r, uint32_t loop, uint32_t shape, int32_t value) { snd_shape_set(&r->shapes, loop, shape, value); }
@@ -328,6 +339,7 @@ SND_RARE static void snd_rig_heal_shared(snd_rig_t *r)
         r->soft_was[s][0] = r->soft_was[s][1] = 0.0f;
         for (uint32_t i = 0; i < SND_LATE; i++) r->low_was[s][i] = r->full_was[s][i] = 0.0f;
     }
+    snd_rig_listen(r);
     r->healed++;
 }
 
@@ -394,17 +406,20 @@ static uint32_t snd_rig_part_costs(snd_rig_t *r, uint32_t k, uint32_t *half)
     return chain + turns + turns / 2u + voices * (12u + sources + stack * (bent ? 6u : 3u));
 }
 
-static uint32_t snd_rig_drums_cost(snd_rig_t *r)
+static uint32_t snd_rig_drums_cost(snd_rig_t *r, uint32_t *dull)
 {
-    uint32_t cost = 5u, sounding = 0;
+    uint32_t cost = 5u, sounding = 0, less = 0;
     for (uint32_t d = 0; d < SND_DRUMS; d++) {
         const snd_drum_voice_t *v = &r->drums.voice[d];
         if (!v->sounds) continue;
         const snd_drum_t *k = snd_drum_of(&r->drums, d);
         sounding++;
-        cost += 9u + (v->looped ? 0u : k->metal > 0.0f ? 12u : 5u) + (k->tone > 0.0f ? 4u : 0u) + (v->moving || v->turned ? 6u : 0u) + (v->plan.goal[SND_RAMP_WET] > 0.0f ? 7u : 0u) + (v->plan.goal[SND_RAMP_LOW] < 1.0f || v->plan.goal[SND_RAMP_HIGH] > 0.0f ? 6u : 0u);
+        uint32_t live = v->looped ? 0u : k->metal > 0.0f ? 12u : k->noise > 0.0f ? 9u : 5u, driven = v->plan.goal[SND_RAMP_WET] > 0.0f ? 7u : 0u, coloured = v->plan.goal[SND_RAMP_LOW] < 1.0f || v->plan.goal[SND_RAMP_HIGH] > 0.0f ? 6u : 0u;
+        cost += 9u + live + (k->tone > 0.0f ? 4u : 0u) + (v->moving || v->turned ? 6u : 0u) + driven + coloured;
+        less += driven / 2u + coloured / 2u + (k->tone > 0.0f && driven + coloured ? 1u : 0u);
     }
-    if (snd_drum_lacks(&r->drums, snd_drums_next(&r->drums))) cost += snd_drums_made_at_once(&r->drums, sounding) / 2u;
+    if (snd_drum_lacks(&r->drums, snd_drums_next(&r->drums))) cost += snd_drums_made_at_once(&r->drums, sounding) / 5u;
+    *dull = less;
     return cost + snd_rig_chain_costs(r, SND_TRACK_DRUMS, 1);
 }
 
@@ -418,25 +433,26 @@ static float snd_rig_drum_level(const snd_rig_t *r, uint32_t d)
     return snd_abs(v->gain) * (body > air ? body : air) * r->level_heard[SND_TRACK_DRUMS];
 }
 
-SND_RARE static void snd_rig_shed(snd_rig_t *r, uint32_t much)
+SND_RARE static void snd_rig_shed(snd_rig_t *r, uint32_t much, int loud)
 {
     float power = 0.0f;
     for (uint32_t k = 0; k < SND_KINDS; k++) for (uint32_t i = 0; i < r->part[k].count; i++) { float x = snd_rig_voice_level(r, k, &r->part[k].voices[i]); power += x * x; }
     for (uint32_t d = 0; d < SND_DRUMS; d++) if (r->drums.voice[d].sounds) { float x = snd_rig_drum_level(r, d); power += x * x; }
-    float below = SND_FAR_BELOW * snd_root(power);
+    float below = loud ? 4.0f : SND_FAR_BELOW * snd_root(power);
+    uint32_t young = loud ? SND_CROWD_STRUCK : SND_CROWD_YOUNG;
     while (much) {
         snd_voice_t *voice = 0;
         snd_drum_voice_t *drum = 0;
         float least = below;
         for (uint32_t k = SND_LEAD; k < SND_KINDS; k++) for (uint32_t i = 0; i < r->part[k].count; i++) {
             snd_voice_t *v = &r->part[k].voices[i];
-            if (!v->part_of_loud || v->gate || v->wait || v->leaves || r->now - v->when < SND_CROWD_YOUNG) continue;
+            if (!v->part_of_loud || v->gate || v->wait || v->leaves || r->now - v->when < young) continue;
             float x = snd_rig_voice_level(r, k, v);
             if (x < least) { least = x; voice = v; }
         }
         for (uint32_t d = 0; d < SND_DRUMS; d++) {
             snd_drum_voice_t *v = &r->drums.voice[d];
-            if (!v->sounds || v->leaves || r->drums.kicks >> d & 1u || v->burst_left || r->now - v->when < SND_CROWD_YOUNG) continue;
+            if (!v->sounds || v->leaves || r->drums.kicks >> d & 1u || v->burst_left || r->now - v->when < young) continue;
             float x = snd_rig_drum_level(r, d);
             if (x < least) { least = x; drum = v; voice = 0; }
         }
@@ -444,6 +460,7 @@ SND_RARE static void snd_rig_shed(snd_rig_t *r, uint32_t much)
         if (drum) drum->leaves = 1;
         else voice->leaves = 1;
         r->shed++;
+        r->lost += loud != 0;
         much = much > 20u ? much - 20u : 0u;
     }
 }
@@ -465,7 +482,7 @@ static void snd_rig_leave(snd_rig_t *r)
 static uint32_t snd_rig_shared_cost(const snd_rig_t *r)
 {
     uint32_t cost = SND_CROWD_SHARED;
-    if (r->shimmer > 0.0f || r->shimmer_heard > 0.0f) cost += 16u;
+    if (r->shines) cost += 16u;
     if (r->noise > 0.0f || r->noise_heard > 0.0f) cost += 12u;
     if (r->all.position != 0.0f || r->all.wet > 0.0f) cost += 36u;
     if (r->sweeping || r->low_cut || r->cut.wet > 0.0f) cost += 36u;
@@ -477,7 +494,7 @@ static uint32_t snd_rig_shared_cost(const snd_rig_t *r)
 static void snd_rig_crowd(snd_rig_t *r)
 {
     static const uint8_t FIRST[SND_KINDS] = {SND_PAD, SND_STAB, SND_LEAD, SND_BASS};
-    uint32_t whole[SND_KINDS], half[SND_KINDS], drums = snd_rig_drums_cost(r), shared = snd_rig_shared_cost(r), all = shared + drums, work;
+    uint32_t whole[SND_KINDS], half[SND_KINDS], less, drums = snd_rig_drums_cost(r, &less), shared = snd_rig_shared_cost(r), all = shared + drums, work;
     r->now++;
     r->drums.now = r->now;
     for (uint32_t k = 0; k < SND_KINDS; k++) { r->part[k].blocks = r->now; whole[k] = snd_rig_part_costs(r, k, &half[k]); all += whole[k]; }
@@ -492,11 +509,11 @@ static void snd_rig_crowd(snd_rig_t *r)
     }
     work = shared + drums;
     for (uint32_t k = 0; k < SND_KINDS; k++) work += r->part[k].halved || (r->part[k].crowded && !snd_part_holds(&r->part[k])) ? half[k] : whole[k];
-    uint32_t beside = r->beside < 500u ? r->beside : 500u, effects = r->early ? SND_CROWD_EFFECTS + (r->shimmer > 0.0f || r->shimmer_heard > 0.0f ? 16u : 0u) : 0u, early = effects < beside ? effects : beside;
+    uint32_t beside = r->beside < 500u ? r->beside : 500u, effects = r->early ? SND_CROWD_EFFECTS + (r->shines ? 16u : 0u) : 0u, early = effects < beside ? effects : beside;
     r->seen = (uint16_t)(22u + (work > early ? work - early : 0u) / 2u);
     uint32_t most = 2u * (SND_CROWD_LONGEST - 22u - beside) + early;
     snd_rig_leave(r);
-    if (work + 2u * SND_CROWD_EARLY > most) snd_rig_shed(r, work + 2u * SND_CROWD_EARLY - most);
+    if (work + 2u * SND_CROWD_EARLY > most) snd_rig_shed(r, work + 2u * SND_CROWD_EARLY - most, 0);
     for (uint32_t i = 0; i < SND_KINDS; i++) {
         snd_part_t *p = &r->part[FIRST[i]];
         uint32_t k = FIRST[i];
@@ -515,6 +532,10 @@ static void snd_rig_crowd(snd_rig_t *r)
         for (uint32_t v = 0; v < p->count; v++) voices += p->voices[v].part_of_loud != 0;
         work -= 3u * voices * (p->stacked - 3u);
     }
+    if (work > most) r->drums.dull = SND_CROWD_DULL;
+    else if (r->drums.dull) r->drums.dull--;
+    if (r->drums.dull) work -= less;
+    if (work > most) snd_rig_shed(r, work - most, 1);
     r->drums.hurried = work + 2u * SND_CROWD_EARLY > most;
 }
 
@@ -626,7 +647,7 @@ static void snd_rig_send(snd_rig_t *r, const snd_page_t *page)
         echo[i] = page->drum_echo[2u * i] + page->drum_echo[2u * i + 1u];
         wet_side[i] = 0.0f;
     }
-    float cloud = r->cloud_heard, thick = snd_near(cloud, r->cloud, 0.0045f * (float)SND_BLOCK), thicker = (thick - cloud) / (float)SND_LOW;
+    float cloud = r->cloud_heard, thick = snd_near(cloud, r->cloud_goal, 0.0045f * (float)SND_BLOCK), thicker = (thick - cloud) / (float)SND_LOW;
     r->cloud_heard = thick;
     r->reverb.longer = thick > 0.0f ? 2.0f + 18.0f * thick : 0.0f;
     for (uint32_t t = 0; t < SND_KINDS; t++) {
@@ -652,7 +673,7 @@ static void snd_rig_effects_of(snd_rig_t *r, const snd_page_t *page)
 {
     snd_rig_send(r, page);
     float gain = r->behind, up = r->behind_up, *wet = r->wet, *wet_side = r->wet_side, mid[SND_LOW], side[SND_LOW], room[2][SND_LOW], again[2][SND_LOW];
-    int repeats = snd_delay_low(&r->delay, r->echo, mid, side, SND_LOW);
+    int repeats = snd_delay_run(&r->delay, r->echo, mid, side, SND_LOW);
     SND_TWO
     for (uint32_t i = 0; repeats && i < SND_LOW; i++) {
         gain += up;
@@ -662,8 +683,8 @@ static void snd_rig_effects_of(snd_rig_t *r, const snd_page_t *page)
         wet[i] += 0.24f * x;
         wet_side[i] += 0.24f * y;
     }
-    snd_reverb_low(&r->reverb, wet, wet_side, room[0], room[1], SND_LOW);
-    float shine = r->shimmer_heard, brighter = snd_near(shine, r->shimmer, 0.0045f * (float)SND_BLOCK), climb = (brighter - shine) / (float)SND_LOW;
+    snd_reverb_run(&r->reverb, wet, wet_side, room[0], room[1], SND_LOW);
+    float shine = r->shimmer_heard, brighter = snd_near(shine, r->shimmer_goal, 0.0045f * (float)SND_BLOCK), climb = (brighter - shine) / (float)SND_LOW;
     r->shimmer_heard = brighter;
     if (shine > 0.0f || brighter > 0.0f) {
         float full[2][SND_BLOCK], octave[SND_BLOCK];
@@ -782,6 +803,7 @@ static void snd_rig_finish(snd_rig_t *r, float *left, float *right, uint32_t n)
     for (uint32_t i = 0; i < n; i++) all += left[i] + right[i];
     snd_limiter_block(&r->limiter, left, right, n);
     r->front ^= 1u;
+    snd_rig_listen(r);
     if (snd_sound_number(all) && snd_sound_number(r->soft_was[0][1]) && snd_sound_number(r->duck.gain) && snd_sound_number(r->duck.depth)) return;
     snd_rig_heal_shared(r);
     for (uint32_t i = 0; i < n; i++) left[i] = right[i] = 0.0f;

@@ -131,7 +131,7 @@ static void snd_filter_steps(snd_filter_t *f, float *left, float *right, uint32_
 
 static void snd_filter_block(snd_filter_t *f, float *left, float *right, uint32_t n) { snd_filter_steps(f, left, right, n, 1); }
 
-typedef struct { float target, heard, own, low[2][2], cut; uint8_t thrown; } snd_send_t;
+typedef struct { float target, goal, heard, own, low[2][2], cut; uint8_t thrown, full; } snd_send_t;
 
 static void snd_send_start(snd_send_t *s, float cut_hertz)
 {
@@ -139,9 +139,11 @@ static void snd_send_start(snd_send_t *s, float cut_hertz)
 }
 static void snd_send_set(snd_send_t *s, int32_t value) { s->target = snd_part_of(value) * snd_part_of(value); }
 
+static void snd_send_listen(snd_send_t *s) { s->goal = s->target; s->full = s->thrown; }
+
 static inline float snd_send_now(snd_send_t *s, float *gain, float extra, float extra_up, uint32_t n, uint32_t thin)
 {
-    float now = snd_near(s->heard, s->thrown ? 1.0f : s->own > 0.0f ? snd_clamp(s->target + s->own, 0.0f, 1.0f) : s->target, 0.0045f * (float)(n * thin)), up = (now - s->heard) / (float)n + extra_up;
+    float now = snd_near(s->heard, s->full ? 1.0f : s->own > 0.0f ? snd_clamp(s->goal + s->own, 0.0f, 1.0f) : s->goal, 0.0045f * (float)(n * thin)), up = (now - s->heard) / (float)n + extra_up;
     *gain = s->heard + extra;
     s->heard = now;
     return up;
@@ -212,5 +214,7 @@ static void snd_send_steps(snd_send_t *room, snd_send_t *tape, float more, float
 
 static void snd_send_block(snd_send_t *room, snd_send_t *tape, float more, float more_up, const float *left, const float *right, float *sum, float *difference, float *echo, uint32_t n)
 {
+    snd_send_listen(room);
+    snd_send_listen(tape);
     snd_send_steps(room, tape, more, more_up, left, right, sum, difference, echo, n, 1);
 }

@@ -177,13 +177,13 @@ fn shared(c: &mut Chip, style: u32, busy: u32, drums: u32, way: u32) -> Timed {
     t
 }
 
-fn random(c: &mut Chip, seed: u32, moving: bool, out: &mut String) -> (f64, f64) {
+fn random(c: &mut Chip, seed: u32, moving: u32, out: &mut String) -> (f64, f64) {
     let (mut each, mut most, mut under) = ([0.0; JOBS], 0.0f64, 0.0f64);
     let cell = BASE + SIZE as u32 - (8 << 10);
     c.memory.write32(cell, seed);
-    let beside = if moving { HANDS_MOVE } else { HANDS_REST };
+    let beside = if moving > 0 { HANDS_MOVE } else { HANDS_REST };
     for number in 0..700u32 {
-        c.call("bench_random", &[cell, u32::from(number == 0), u32::from(moving), number]);
+        c.call("bench_random", &[cell, u32::from(number == 0), moving, number]);
         if number == 0 { c.call("bench_beside", &[beside]); }
         let (end, _) = block(c, &mut each);
         let mut look = |t: u32, w: u32| { c.call("bench_look", &[t, w]); c.cpu.regs[0] };
@@ -194,7 +194,7 @@ fn random(c: &mut Chip, seed: u32, moving: bool, out: &mut String) -> (f64, f64)
         let mut took = [0.0; 7];
         for job in 0..JOBS { took[TRACK_OF[job]] += each[job]; }
         took[6] = mix;
-        *out += &format!("{seen} {:.1} {beside} | {} | {}\n", end + mix, took.iter().map(|x| format!("{x:.1}")).collect::<Vec<_>>().join(" "), rows.join(" | "));
+        *out += &format!("{seen} {:.1} {beside} {moving} | {} | {}\n", end + mix, took.iter().map(|x| format!("{x:.1}")).collect::<Vec<_>>().join(" "), rows.join(" | "));
         most = most.max(end + mix);
         under = under.max(end + mix - f64::from(seen));
     }
@@ -280,7 +280,7 @@ fn main() {
             let seed = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             if seed >= sets { break; }
             let mut out = String::new();
-            let r = random(&mut chip(&image, &names), 1000 + 7919 * (first + seed), seed + MOVING_SETS >= sets, &mut out);
+            let r = random(&mut chip(&image, &names), 1000 + 7919 * (first + seed), if seed + MOVING_SETS >= sets { 1 } else if seed + 2 * MOVING_SETS >= sets { 2 } else { 0 }, &mut out);
             kept.lock().unwrap().push((r, out));
         }); });
         let all = kept.into_inner().unwrap();

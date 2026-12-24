@@ -11,14 +11,17 @@ for path in sys.argv[1:]:
         head, jobs, *tracks = line.split('|')
         rows.append(([float(x) for x in head.split()], [int(float(x)) for x in jobs.split()], ' | '.join(' '.join(t.split()) for t in tracks)))
 head = np.array([r[0] for r in rows])
-time, low, beside = head[:, 5], head[:, 5] - head[:, 4], head[:, 6]
+time, low, beside, way = head[:, 5], head[:, 5] - head[:, 4], head[:, 6], head[:, 7]
+WAYS = {0: 'no moves', 2: '96 moves, 12 drums on sixteenths at 140', 1: '96 moves, 12 drums every 29 ms'}
 whole = time + beside
 last = np.append(head[1:, 1] == 0, True)
 print(f'net {len(rows)} blocks: us at 50, 90, 99, 99.9, 100 percent', np.percentile(time, [50, 90, 99, 99.9, 100]).round())
 print('net count too low by', np.percentile(low, [50, 99, 99.9, 100]).round(), f'us; tracks pushed to half in {(head[:, 3] > 0).mean():.1%} of the blocks, {int(head[last, 2].sum())} tails let go')
-for hands in np.unique(beside):
-    its = beside == hands
-    print(f'net with {hands:.0f} us of controls: {its.sum()} blocks, sound on average {time[its].mean():.0f}, longest {time[its].max():.0f}, whole block at most {whole[its].max():.0f} us of {BLOCK}, {int((whole[its] > AIM).sum())} over the aim of {AIM}, {int((whole[its] > BLOCK).sum())} late')
+for kind, name in WAYS.items():
+    its = way == kind
+    if not its.any():
+        continue
+    print(f'net {name}, {beside[its][0]:.0f} us of controls: {its.sum()} blocks, {(head[its, 3] > 0).mean():.1%} with a track forced to half, {int(head[last & its, 2].sum())} tails let go, sound on average {time[its].mean():.0f}, longest {time[its].max():.0f}, whole block at most {whole[its].max():.0f} us of {BLOCK}, {int((whole[its] > AIM).sum())} over the aim of {AIM}, {int((whole[its] > BLOCK).sum())} late')
 for name, order in (('longest', np.argsort(-whole)[:4]), ('count too low', np.argsort(-low)[:4])):
     for i in order:
         print('net', name, head[i].tolist(), rows[i][1], rows[i][2])
