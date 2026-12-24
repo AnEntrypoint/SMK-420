@@ -4,10 +4,13 @@ on:
     branches: [main]
     paths: ['instrument/sound/**', '!instrument/sound/*.md', '.github/workflows/sound.yml']
   workflow_dispatch:
-concurrency: {group: 'sound-${{ github.ref }}', cancel-in-progress: true}
+    inputs:
+      part: {type: choice, options: [all, test, mix, table, random-0], default: all}
+concurrency: {group: "sound-${{ github.ref }}-${{ inputs.part || 'all' }}", cancel-in-progress: true}
 permissions: {contents: read}
 jobs:
   test:
+    if: contains(fromJSON('["all", "test"]'), inputs.part || 'all')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -41,6 +44,7 @@ jobs:
           retention-days: 7
           path: ${{ runner.temp }}/waves
   mix:
+    if: contains(fromJSON('["all", "mix"]'), inputs.part || 'all')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -64,11 +68,12 @@ jobs:
           python3 instrument/sound/measure.py "$RUNNER_TEMP/demos"
       - run: python3 instrument/sound/red.py
   target:
+    if: contains(fromJSON('["all", "table", "random-0"]'), inputs.part || 'all')
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      matrix: {part: [table, random-0]}
+      matrix: {part: "${{ fromJSON((inputs.part || 'all') == 'all' && '[\"table\", \"random-0\"]' || format('[\"{0}\"]', inputs.part)) }}"}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with: {sparse-checkout: "instrument/sound\ntools"}
