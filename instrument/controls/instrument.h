@@ -19,7 +19,7 @@ enum {
 enum {
     KNOB_RESTS_MS = 400, JOB_ROOM = 128, OWN_ROOM = 32, KEY_DRUMS = SOUND_COUNT * JOB_ROOM, KEY_LOOPS = KEY_DRUMS + KIT_DRUMS * CONTROL_COUNT, KEY_LIVE = KEY_LOOPS + LOOP_COUNT * OWN_ROOM, KEY_AUTOMATION = KEY_LIVE + SND_SHAPES,
     NO_KEY = 0xFFFF, CHANGE_COUNT = 64, BRIEF_COUNT = 24, SLIDE_BLOCKS = 7,
-    HANDS_ROOM = 210, HIT_COSTS = 12, MOVE_COSTS = 13, SHAPE_COSTS = 5, CURVE_COSTS = 2, ACT_HITS = 25, SOUND_HITS = 3, REFRESH_COSTS = 68, REST_COSTS = 5, WALK_COSTS = 28, ROOM_TO_SPARE = 130, MOVES_REST = 64, KNOB_SLIPS_MS = 150, TAP_SLIPS_MS = 60, RELEASE_SEEN_MS = 20, SHAPES_AT_ONCE = 6
+    HANDS_ROOM = 230, HIT_COSTS = 12, MOVE_COSTS = 13, SHAPE_COSTS = 5, CURVE_COSTS = 2, ACT_HITS = 25, SOUND_HITS = 3, REFRESH_COSTS = 68, REST_COSTS = 5, WALK_COSTS = 28, ROOM_TO_SPARE = 130, MOVES_REST = 64, KNOB_SLIPS_MS = 150, TAP_SLIPS_MS = 60, RELEASE_SEEN_MS = 20, SHAPES_AT_ONCE = 6
 };
 enum { LOW_C, LOW_CS, LOW_D, LOW_DS, LOW_E, LOW_F, LOW_FS, LOW_G, LOW_GS, LOW_A, LOW_AS, LOW_B, RESET, CHOICES, FIRST_RATE_KEY = 24, RESET_KEY = 36 };
 enum { SAYS_NOTHING, SAYS_FULL, SAYS_ALONE, SAYS_CLEAN, SAYS_DROP, SAYS_STOP, SAYS_PLAY, SAYS_BACK, SAYS_THROWN, SAYS_STORED, SAYS_CALLED, SAYS_EMPTIED, SAYS_KEPT, SAYS_NOT_THERE, SAYS_CLEARED, SAYS_DROPPED, SAYS_LOADED, SAYS_ARP_LATCHED, SAYS_REPEAT_LATCHED, SAYS_SCALE, SAYS_PADS, SAYS_DRUM, SAYS_PHRASE, SAYS_PHRASE_OFF, SAYS_FLAT, SAYS_AUTOMATION, SAYS_SOUND_GONE };
@@ -775,26 +775,34 @@ static void bring_asks(instrument_t *i, uint32_t place);
 
 static int nearer(uint32_t a, uint32_t b) { return (int16_t)(uint16_t)(a - b) >= 0; }
 
+static void sets_change_places(set_t *a, set_t *b)
+{
+    _Static_assert(sizeof(set_t) % 2u == 0u && _Alignof(set_t) >= 2u, "a set is whole halfwords");
+    typedef uint16_t __attribute__((may_alias)) halfword_t;
+    halfword_t *x = (halfword_t *)a, *y = (halfword_t *)b;
+    for (uint32_t n = 0; n < sizeof(set_t) / 2u; n++) { uint16_t was = x[n]; x[n] = y[n]; y[n] = was; }
+}
+
 SND_RARE static void swap_back(instrument_t *i)
 {
     briefs_settle(i);
-    set_t here = i->now;
     uint32_t what = i->swapped;
-    if (what == SWAPPED_LOOPS) i->now.value[0][J_TEMPO] = i->was.value[0][J_TEMPO];
-    else i->now = i->was;
-    i->was = here;
+    if (what == SWAPPED_LOOPS) { int16_t tempo = i->was.value[0][J_TEMPO]; i->was = i->now; i->now.value[0][J_TEMPO] = tempo; }
+    else sets_change_places(&i->now, &i->was);
+    const set_t *here = &i->was;
     i->swapped = 0;
-    i->now.value[0][J_FAMILY] = here.value[0][J_FAMILY];
-    if (what != SWAPPED_CHOICE && what != SWAPPED_ALL) i->now.sound = here.sound;
+    i->now.value[0][J_FAMILY] = here->value[0][J_FAMILY];
+    if (what != SWAPPED_CHOICE && what != SWAPPED_ALL) i->now.sound = here->sound;
     i->route.sound = i->now.sound;
-    if (what == SWAPPED_MOMENT) { loops_become(i, i->now.playing); i->now.playing = here.playing; levels_in(i); }
+    if (what == SWAPPED_MOMENT) { loops_become(i, i->now.playing); i->now.playing = here->playing; levels_in(i); }
     else if (what == SWAPPED_PHRASE) phrases_swap(i);
     else if (what == SWAPPED_ALL || what == SWAPPED_LOOPS) { (void)loops_undo(&i->loops, NO_PAD, instrument_tick(i)); lines_stop_coming(i); lines_aside(i, 0); }
     if (what == SWAPPED_ALL) { moments_swap(i); phrases_swap(i); }
     steps_back(i, i->swapped_step, ~0u);
-    for (uint32_t s = 0; s < SOUND_DRUMS; s++) if (i->now.value[s][J_SOUND] != here.value[s][J_SOUND]) lines_rest_anew(i, s * JOB_ROOM, (s + 1u) * JOB_ROOM, 1);
-    if (i->now.value[0][J_KIT] != here.value[0][J_KIT]) lines_rest_anew(i, KEY_DRUMS, KEY_LOOPS, 1);
-    if (i->now.value[0][J_TEMPO] != here.value[0][J_TEMPO]) tempo_set(i, BPM_LOWEST + 100u * job_place(J_TEMPO, i->now.value[0][J_TEMPO]));
+    uint32_t others = (uint32_t)(i->now.value[0][J_KIT] != here->value[0][J_KIT]) << SOUND_COUNT;
+    for (uint32_t s = 0; s < SOUND_DRUMS; s++) others |= (uint32_t)(i->now.value[s][J_SOUND] != here->value[s][J_SOUND]) << s;
+    if (others) for (line_t *e = i->lines.line; e < i->lines.line + LINE_COUNT; e++) if (e->state == LINE_ON && e->key < KEY_LOOPS && others >> (e->key < KEY_DRUMS ? e->key / JOB_ROOM : (uint32_t)SOUND_COUNT) & 1u) e->before = (int16_t)value_rests(i, e->key);
+    if (i->now.value[0][J_TEMPO] != here->value[0][J_TEMPO]) tempo_set(i, BPM_LOWEST + 100u * job_place(J_TEMPO, i->now.value[0][J_TEMPO]));
     instrument_everything(i);
 }
 

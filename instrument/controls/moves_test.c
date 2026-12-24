@@ -255,7 +255,7 @@ static void moves_leave_room_for_notes(void)
 {
     fresh();
     for (uint32_t pad = 0; pad < 12u; pad++) loop_of(pad, 20 + pad, 4);
-    uint32_t moves = 0, furthest = 0, missed = 0;
+    uint32_t moves = 0, furthest = 0, furthest_at = 0, missed = 0;
     for (uint32_t pad = 0; pad < 12u; pad++) for (uint32_t k = 0; k < SND_SHAPES; k++) {
         line_t *e = lines_begin(&in.lines, own_key(pad, OWN_SHAPES + k), pad, 9000, 0, in.loops.step);
         if (!e) continue;
@@ -276,14 +276,14 @@ static void moves_leave_room_for_notes(void)
             read += e->seen != seen[n];
             seen[n] = e->seen;
             uint32_t at = loop_position(&in.loops.loop[e->pad], instrument_tick(&in)) % 3840u, away = (uint32_t)abs(value_at(&in, e->key) - line_value(&in.lines, e, at));
-            if (at > 80u && away > furthest) furthest = away;
+            if (at > 80u && away > furthest) { furthest = away; furthest_at = at; }
         }
         EXPECT("a block full of notes reads no moves", !crowd || !read);
         EXPECT("and none more than its room", read * MOVE_COSTS <= HANDS_ROOM);
         for (uint32_t pad = 0; pad < 12u; pad++) missed += !(in.shapes_late >> pad & 1u) && !rig.shapes.open[pad];
     }
     EXPECT("each follows its hand within 16 ms", furthest <= 84u);
-    if (furthest > 84u) printf("%u away\n", furthest);
+    if (furthest > 84u) printf("%u away at %u\n", furthest, furthest_at);
     for (uint32_t n = 0; n < LINE_COUNT; n++) { line_t *e = &in.lines.line[n]; line_flat(&in.lines, e); line_moves(&in.lines, e, 3840, 0, 7000); }
     wait(1000);
     uint32_t reads = 0;

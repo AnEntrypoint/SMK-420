@@ -250,6 +250,7 @@ instrument.h|instrument_test.c|(uint8_t)(r->source == RECENT_GATED ? BY_GATE : 0
 moves.h|instrument_test.c|    if (own == OWN_LEVEL) snd_rig_level(i->rig, pad, value);|
 instrument.h|instrument_test.c|    if (on && under == NO_HOLD && tapped_twice(i, button)) i->controls.used \p= 1u << button;|
 instrument.h|instrument_test.c|(job == J_INTERVAL \p\p job == J_SPEED) &&|0 &&
-values.h|instrument_test.c|return kit < SND_KITS ? kit : snd_kit_numbered(kit_first(0));|return kit < SND_KITS ? kit : 0u;
+values.h|homes_test.c|return kit < SND_KITS ? kit : snd_kit_numbered(kit_first(0));|return kit < SND_KITS ? kit : 0u;
 store.h|store_test.c|b->at < e->span && !line_adds|b->at < e->span && by_place && !line_adds
 instrument.h|instrument_test.c|    if (velocity) sound_anew(i, part);|
+values.h|homes_test.c|snd_sound_numbered(sound_first(sound, 0))|snd_sound(sound, 0)

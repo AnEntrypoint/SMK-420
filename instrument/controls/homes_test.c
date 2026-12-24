@@ -48,6 +48,9 @@ int main(void)
         else if (kit < SND_KITS) { kits++; EXPECT("a passed kit is played", !old_kit(SND_KIT_NUMBER[kit]) && in.now.value[0][J_KIT] == SND_KIT_NUMBER[kit]); }
         else EXPECT("an empty place does nothing", !memcmp(&was, &in.now, sizeof was) && in.loops.take == NO_PAD);
     }
+    in.now.value[0][J_KIT] = 9999;
+    EXPECT("a kit that is gone is a passed one", !old_kit(SND_KIT_NUMBER[set_kit(&in.now)]));
+    for (uint32_t s = 0; s < SOUND_DRUMS; s++) { in.now.value[s][J_SOUND] = 9999; EXPECT("a sound that is gone is a passed one", !old_sound(set_sound(&in.now, s)->number)); }
     EXPECT("all that passed can be reached", sounds == SND_SOUNDS - SND_KINDS * SND_STYLES && kits == SND_PASSED_KITS);
     printf("homes: %u sounds, %u kits, %u of %u checks failed\n", sounds, kits, bad, checks);
     return bad != 0;
