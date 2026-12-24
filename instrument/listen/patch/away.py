@@ -55,8 +55,8 @@ def send(name, folder, taken, commands, engine, sets):
     tag = secrets.token_hex(4)
     given = {'ref': 'main', 'inputs': {'pack': text, 'tag': tag, 'engine': engine, 'set': run_of(sets[0]) if sets else ''}}
     gh('api', '-X', 'POST', f'repos/{REPO}/actions/workflows/{FLOW}/dispatches', '--input', '-', given=json.dumps(given))
-    for _ in range(30):
-        time.sleep(3)
+    for turn in range(6):
+        time.sleep(10 * (turn + 1))
         for run in json.loads(gh('run', 'list', '-R', REPO, '-w', FLOW, '-L', '20', '--json', 'databaseId,displayTitle')):
             if tag in run['displayTitle']:
                 (KEPT / name).mkdir(parents=True, exist_ok=True)
@@ -71,7 +71,7 @@ def get(name, out, minutes=0, part='out'):
         state = json.loads(gh('run', 'view', run, '-R', REPO, '--json', 'status,conclusion'))
         if state['status'] == 'completed' or time.time() > until:
             break
-        time.sleep(12)
+        time.sleep(max(1, min(600, until - time.time())))
     print(name, run, state['status'], state['conclusion'])
     if state['conclusion'] != 'success':
         return 1
