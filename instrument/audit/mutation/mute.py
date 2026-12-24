@@ -37,10 +37,10 @@ def lines_of(folder):
 def told(file):
     out, now = {}, None
     for line in file.read_text().splitlines():
-        head = re.match(r'(ok|FAIL)\s+(\S+) (\[.*?\])', line)
+        head = re.match(r'(ok|FAIL|left|\?\?\?\?)\s+(\S+) (\[.*?\])', line)
         if head:
             now = (head[2], head[3])
-            out[now] = (head[1] == 'ok', [])
+            out[now] = ({'ok': 'right', '????': 'not known'}.get(head[1], 'wrong'), [])
         elif now and re.match(r'\s+\d+ ms  ', line):
             out[now][1].append(re.sub(r'^\s+\d+ ms  ', '', line))
     return out
@@ -49,27 +49,31 @@ def told(file):
 def compare():
     lines = lines_of(pathlib.Path(sys.argv[3]))
     runs = {name: told(place / f'{name}.said') for name in BREAKS}
-    sound = [c for c, (ok, _) in runs['right'].items() if ok]
+    sound = [c for c, (ok, _) in runs['right'].items() if ok == 'right']
     print(f'{len(runs["right"])} cases with such a line, {len(sound)} right on the unbroken build')
     for mute in ('kick', 'bass'):
-        count, of = collections.Counter(), collections.Counter()
-        stay = []
+        count, of, doubt = collections.Counter(), collections.Counter(), collections.Counter()
+        stay, unsure = [], []
         for case in sound:
             ok, wrong = runs[mute].get(case, (None, []))
             assert ok is not None, case
             for line in lines[case[0]]:
                 of[kind(line)] += 1
-                red = any(w.startswith(line + ':') for w in wrong)
-                count[kind(line)] += not red
-                if not red:
+                said = [w[len(line) + 2:] for w in wrong if w.startswith(line + ':')]
+                doubt[kind(line)] += bool(said) and all(w.startswith('not known') for w in said)
+                count[kind(line)] += not said
+                if not said:
                     print(f'{mute} mute, line stays right: {case[0]} {case[1]}: {line} ({kind(line)})')
-            if ok:
+            if ok == 'right':
                 stay.append(case)
+            if ok == 'not known':
+                unsure.append(case)
         print(f'{mute.upper()} MUTE: {len(stay)} of {len(sound)} cases stay right:', ', '.join(f'{a} {b}' for a, b in stay))
+        print(f'{mute.upper()} MUTE: {len(unsure)} not known:', ', '.join(f'{a} {b}' for a, b in unsure))
         named = [c for c in sound if any(kind(l) == 'names the kick' for l in lines[c[0]])]
-        print(f'{mute.upper()} MUTE: of {len(named)} cases that name the kick {sum(c in stay for c in named)} stay right')
+        print(f'{mute.upper()} MUTE: of {len(named)} cases that name the kick {sum(c in stay for c in named)} stay right, {sum(c in unsure for c in named)} not known')
         for k in of:
-            print(f'{mute.upper()} MUTE: lines, {k}: {count[k]} of {of[k]} stay right')
+            print(f'{mute.upper()} MUTE: lines, {k}: {count[k]} of {of[k]} stay right, {doubt[k]} not known')
 
 
 if how == 'names':

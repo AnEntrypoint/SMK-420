@@ -14,7 +14,7 @@ play() {
     CARGO_TARGET_DIR=$work/target cargo build --release --locked -j "$JOBS" -q -p smk37-live --manifest-path "$work/copy/Cargo.toml" || exit 2
     "$work/target/release/smk37" "$package" run $names --players "$JOBS" --cases "$work/cases" --out "$work/seen" > "$2" 2>&1
     grep ' played right, ' "$2" || { tail -5 "$2"; exit 2; }
-    grep -E '^(ok|FAIL)' "$2" | sed 's/ [0-9.]* s$//' | sort > "$2.told"
+    grep -E '^(ok|FAIL|left|\?\?\?\?)' "$2" | sed 's/ [0-9.]* s$//' | sort > "$2.told"
 }
 echo "PLAYED unchanged"
 play '' "$work/unchanged"
