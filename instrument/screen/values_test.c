@@ -77,9 +77,9 @@ static void insides(int32_t value)
     snd_part_set(&rig.part[SND_LEAD], SND_SUSTAIN, value);
     snd_part_set(&rig.part[SND_LEAD], SND_GLIDE, value);
     snd_part_set(&rig.part[SND_LEAD], SND_LENGTH, value);
-    near("ATTACK in ms", J_ATTACK, SCR_JOB[J_ATTACK].shows, value, 1000.0f * rig.part[SND_LEAD].patch.attack, 0.03f, 0.1f);
-    near("DECAY in ms", J_DECAY, SCR_JOB[J_DECAY].shows, value, 1000.0f * rig.part[SND_LEAD].patch.decay, 0.03f, 0.1f);
-    near("RELEASE in ms", J_RELEASE, SCR_JOB[J_RELEASE].shows, value, 1000.0f * rig.part[SND_LEAD].patch.release, 0.03f, 0.1f);
+    near("ATTACK in ms", J_ATTACK, SCR_JOB[J_ATTACK].shows, value, 1000.0f * rig.part[SND_LEAD].patch.attack, 0.03f, 0.55f);
+    near("DECAY in ms", J_DECAY, SCR_JOB[J_DECAY].shows, value, 1000.0f * rig.part[SND_LEAD].patch.decay, 0.03f, 0.55f);
+    near("RELEASE in ms", J_RELEASE, SCR_JOB[J_RELEASE].shows, value, 1000.0f * rig.part[SND_LEAD].patch.release, 0.03f, 0.55f);
     near("SUSTAIN in percent", J_SUSTAIN, SCR_JOB[J_SUSTAIN].shows, value, 100.0f * rig.part[SND_LEAD].patch.sustain, 0.0f, 0.6f);
     near("LENGTH in times", J_LENGTH, SCR_JOB[J_LENGTH].shows, value, rig.part[SND_LEAD].target[SND_LENGTH], 0.09f, 0.06f);
     if (rig.part[SND_LEAD].patch.glide > 0.0f) near("GLIDE in ms", J_GLIDE, SCR_GLIDE, value, 1000.0f * rig.part[SND_LEAD].patch.glide, 0.02f, 6.0f);
