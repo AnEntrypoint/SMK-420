@@ -1,0 +1,6 @@
+screen/level.h	if (!volume) return 99;	if (!volume) return 100;	no volume is only ever compared with the 35 dB floor, both numbers are far past it
+screen/level.h	volume < 127u ?	volume <= 127u ?	at 127 both branches give nothing under
+screen/level.h	i < NOTE_COUNT && left; i = scr_next_note	i <= NOTE_COUNT && left; i = scr_next_note	a next note is below the count or is NO_NOTE, never the count itself
+screen/level.h	copy < copies;	copy <= copies;	the copy past the last starts at or after copied and leaves the loop at once
+screen/level.h	under > 6u ?	under >= 6u ?	at 6 both branches give the lowest height 1
+screen/level.h	under >= 35u ?	under > 35u ?	at 35 the other branch rounds 17/35 down to the same nothing
