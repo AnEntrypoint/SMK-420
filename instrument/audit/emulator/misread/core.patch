@@ -1,0 +1,176 @@
+--- a/crates/fm1-core/src/lib.rs
++++ b/crates/fm1-core/src/lib.rs
+@@ -345,4 +345,5 @@
+     /// (u32: compiled code stores it.)
+     pub hold_irq: u32,
++    pub jumps: Option<Jumps>,
+     /// A runner's stop (fm1-soc's `run_cpu1` probing core 1's polling loop), 0 for none. While
+     /// set, a `run_fast` call is a stretch: the calls the runner would make one at a time, each
+@@ -675,4 +676,5 @@
+     #[inline]
+     pub fn run_fast<B: Bus>(&mut self, bus: &mut B, budget: u32) -> Result<(u32, bool), CoreError> {
++        if self.jumps.is_some() { return Ok((0, false)); }
+         if self.stop_pc != 0 {
+             return self.run_stretch(bus, budget);
+@@ -1641,4 +1643,16 @@
+     /// Fetch/decode/execute one instruction (`step_one`), and with `cost_model` its cost.
+     pub fn step<B: Bus>(&mut self, bus: &mut B) -> Result<(), CoreError> {
++        if self.jumps.is_none() { return self.step_plain(bus); }
++        let (from, sp) = (self.pc, self.sp);
++        let ran = self.step_plain(bus);
++        let to = self.pc;
++        let jumps = self.jumps.as_mut().unwrap();
++        if jumps.last != from && jumps.last != 0 { jumps.note(jumps.last, from, sp); }
++        if to < from || to > from + 6 { jumps.note(from, to, sp); }
++        jumps.last = to;
++        ran
++    }
++
++    fn step_plain<B: Bus>(&mut self, bus: &mut B) -> Result<(), CoreError> {
+         if self.isa_hist.is_some() {
+             let slot = self.fetch(bus)?;
+@@ -7635,4 +7649,16 @@
+ }
+ 
++#[derive(Clone, Debug, Default)]
++pub struct Jumps { pub last: u32, pub list: std::collections::VecDeque<(u32, u32, u32, u32)> }
++impl Jumps {
++    fn note(&mut self, from: u32, to: u32, sp: u32) {
++        if let Some(before) = self.list.back_mut() {
++            if (before.0, before.1, before.2) == (from, to, sp) { before.3 += 1; return; }
++        }
++        if self.list.len() >= 512 { self.list.pop_front(); }
++        self.list.push_back((from, to, sp, 1));
++    }
++}
++
+ fn trace_on() -> bool {
+     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+--- a/crates/fm1-soc/src/flaky.rs
++++ b/crates/fm1-soc/src/flaky.rs
+@@ -23,6 +23,16 @@
+ pub const MISREAD_BIT: u32 = 0x0020_0000;
+ 
++#[derive(Debug, Clone, Default)]
++pub struct Seen { pub load: u64, pub cycle: u64, pub addr: u32, pub size: u32, pub right: u32, pub wrong: u32, pub from: u32, pub after: u32, pub regs: [u32; 16], pub sp: u32, pub rets: u32 }
++
+ #[derive(Debug, Clone)]
+ pub struct FlakyCore1 {
++    pub aim: Option<(u64, u32)>,
++    pub seen: Vec<Seen>,
++    pub fresh: bool,
++    pub at: u32,
++    pub cycle: u64,
++    pub survey: Option<Vec<(u32, u32, u32, u32)>>,
++    pub stores: Option<Vec<(u32, u32, u32, u32)>>,
+     /// A load misreads when the next random draw is below this (rate × 2^64).
+     threshold: u64,
+@@ -40,5 +50,5 @@
+         let rate = rate.clamp(0.0, 1.0);
+         let threshold = if rate >= 1.0 { u64::MAX } else { (rate * 18_446_744_073_709_551_616.0) as u64 };
+-        Self { threshold, state: seed, loads: 0, misreads: 0 }
++        Self { threshold, state: seed, loads: 0, misreads: 0, aim: None, seen: vec![], fresh: false, at: 0, cycle: 0, survey: None, stores: None }
+     }
+ 
+@@ -56,4 +66,11 @@
+         self.loads += 1;
+         let draw = self.next();
++        if let Some(all) = self.survey.as_mut() { all.push((self.at, addr, size, value)); }
++        if let Some((at, mask)) = self.aim {
++            if at != self.loads { return value; }
++            self.misreads += 1;
++            self.note(addr, size, value, value ^ mask);
++            return value ^ mask;
++        }
+         if draw >= self.threshold && self.threshold != u64::MAX {
+             return value;
+@@ -68,7 +85,14 @@
+         if mask != 0 {
+             self.misreads += 1;
++            self.note(addr, size, value, value ^ mask);
+         }
+         value ^ mask
+     }
++
++    fn note(&mut self, addr: u32, size: u32, right: u32, wrong: u32) {
++        if self.seen.len() >= 256 { return; }
++        self.seen.push(Seen { load: self.loads, cycle: self.cycle, addr, size, right, wrong, from: self.at, ..Default::default() });
++        self.fresh = true;
++    }
+ }
+ 
+--- a/crates/fm1-soc/src/machine.rs
++++ b/crates/fm1-soc/src/machine.rs
+@@ -42,4 +42,17 @@
+ 
+ impl Core1Bus<'_> {
++    #[inline]
++    fn struck(&mut self) {
++        if self.soc.flaky_core1.as_ref().is_some_and(|f| f.fresh) { self.budget = self.budget.min(1); }
++    }
++
++    #[inline]
++    fn stored(&mut self, a: u32, size: u32, v: u32) {
++        if let Some(f) = self.soc.flaky_core1.as_mut() {
++            let at = f.at;
++            if let Some(all) = f.stores.as_mut() { all.push((at, a, size, v)); }
++        }
++    }
++
+     /// A write that reset the chip (PR_PWR) ends cpu1's run at its next tick: cpu0 carries
+     /// the reset out at once (`run_blocks`), and cpu1 makes no writes the chip would not.
+@@ -58,11 +71,16 @@
+ impl Bus for Core1Bus<'_> {
+     fn read8(&mut self, a: u32) -> u8 {
+-        self.soc.core1_read8(a)
++        let v = self.soc.core1_read8(a);
++        self.struck();
++        v
+     }
+     fn read16(&mut self, a: u32) -> u16 {
+-        self.soc.core1_read16(a)
++        let v = self.soc.core1_read16(a);
++        self.struck();
++        v
+     }
+     fn read32(&mut self, a: u32) -> u32 {
+         let v = self.soc.core1_read32(a);
++        self.struck();
+         if self.soc.periph.core1_polls {
+             self.budget = self.budget.min(1); // (`run_cpu1` ends the run there)
+@@ -75,12 +93,15 @@
+     fn look32(&mut self, a: u32) -> u32 { self.soc.look32(a) }
+     fn write8(&mut self, a: u32, v: u8) {
++        self.stored(a, 1, v as u32);
+         self.soc.write8(a, v);
+         self.stop_at_reset();
+     }
+     fn write16(&mut self, a: u32, v: u16) {
++        self.stored(a, 2, v as u32);
+         self.soc.write16(a, v);
+         self.stop_at_reset();
+     }
+     fn write32(&mut self, a: u32, v: u32) {
++        self.stored(a, 4, v);
+         self.soc.write32(a, v);
+         self.stop_at_reset();
+@@ -1062,4 +1083,8 @@
+         let span = if stretch { probing.min(left) + fm1_core::STRETCH_ROOM as u64 } else { busy };
+         let budget0 = span.max(64) + 1;
++        if let Some(f) = soc.flaky_core1.as_mut() {
++            f.at = c1.pc;
++            f.cycle = soc.periph.cycles;
++        }
+         let mut bus = Core1Bus { soc: &mut *soc, budget: budget0, until, spent: 0 };
+         // (probing: the block at pc, to its last instruction or to where the probe began if that
+@@ -1082,4 +1107,10 @@
+             Err(e) => return Err(format!("cpu1: {e:?} at pc {:#010x}", c1.pc)),
+         };
++        if let Some(f) = bus.soc.flaky_core1.as_mut().filter(|f| f.fresh) {
++            f.fresh = false;
++            for seen in f.seen.iter_mut().rev().take_while(|s| s.after == 0) {
++                (seen.after, seen.regs, seen.sp, seen.rets) = (c1.pc, c1.regs, c1.sp, c1.rets);
++            }
++        }
+         // (with FM1_STRICT's costs, core 1's time is the ticks it spent, not its instructions: all
+         // of them, not what they took of the budget, which stops at 0)

@@ -37,6 +37,12 @@
     {"firmware":"ours","faults":"loops"},
     {"firmware":"ours","faults":"resting moving"}
   ],
+  "misread": [
+    {"firmware":"ours","faults":"misread"}
+  ],
+  "misread_newest": [
+    {"firmware":"newest","faults":"misread"}
+  ],
   "ears": [
     {"firmware":"ours","faults":"ears"}
   ],

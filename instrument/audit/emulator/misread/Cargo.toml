@@ -1,0 +1,18 @@
+[workspace]
+
+[package]
+name = "smk37-misread"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-only"
+publish = false
+
+[dependencies]
+smk37 = { path = "../../../emu" }
+smk37-audit = { path = ".." }
+fm1-soc = { path = "../../../../../smk37-emulator/crates/fm1-soc" }
+fm1-core = { path = "../../../../../smk37-emulator/crates/fm1-core" }
+
+[profile.release]
+opt-level = 3
+debug = 1

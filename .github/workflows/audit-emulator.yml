@@ -67,8 +67,16 @@ jobs:
       - run: bash tree/instrument/ci/build.sh "$RUNNER_TEMP/out"
       - if: contains(matrix.faults, 'moving') || contains(matrix.faults, 'recall') || contains(matrix.faults, 'crowd') || contains(matrix.faults, 'only') || contains(matrix.faults, 'many')
         run: bash instrument/audit/emulator/ears/places.sh tree "$RUNNER_TEMP/out" lines
-      - if: matrix.faults != 'load' && matrix.faults != 'loops' && matrix.faults != 'ears'
+      - if: matrix.faults != 'load' && matrix.faults != 'loops' && matrix.faults != 'ears' && matrix.faults != 'misread'
         run: bash instrument/audit/emulator/run.sh "$RUNNER_TEMP/out" ${{ matrix.firmware }} ${{ matrix.faults }}
+      - if: matrix.faults == 'misread'
+        run: |
+          patch -p1 -d "$(dirname "$GITHUB_WORKSPACE")/smk37-emulator" < instrument/audit/emulator/misread/core.patch
+          cargo build --release --manifest-path instrument/audit/emulator/misread/Cargo.toml
+      - if: matrix.faults == 'misread'
+        run: instrument/audit/emulator/misread/target/release/smk37-misread replay "$RUNNER_TEMP/out" 0.0000001 11
+      - if: always() && matrix.faults == 'misread'
+        run: instrument/audit/emulator/misread/target/release/smk37-misread sweep "$RUNNER_TEMP/out" 90
       - if: matrix.faults == 'loops'
         run: |
           bash instrument/audit/emulator/run.sh "$RUNNER_TEMP/out" ours stored_loops
