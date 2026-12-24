@@ -40,6 +40,13 @@
   "misread": [
     {"firmware":"ours","faults":"misread"}
   ],
+  "misread_silent": [
+    {"firmware":"patch3","faults":"misread_silent"}
+  ],
+  "misread_again": [
+    {"firmware":"patch3","faults":"misread_again"},
+    {"firmware":"ours","faults":"misread_again"}
+  ],
   "misread_newest": [
     {"firmware":"newest","faults":"misread"}
   ],
@@ -48,7 +55,7 @@
     {"firmware":"counts","faults":"flicker"}
   ],
   "quiet": [
-    {"firmware":"newest","faults":"long"}
+    {"firmware":"newest","faults":"long long_proof"}
   ],
   "ears": [
     {"firmware":"ours","faults":"ears"}

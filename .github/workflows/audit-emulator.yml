@@ -73,9 +73,9 @@ jobs:
         run: |
           gcc -std=gnu11 -O2 -w -I tree/instrument/screen -o "$RUNNER_TEMP/words" instrument/audit/emulator/words.c -lm
           "$RUNNER_TEMP/words" "$RUNNER_TEMP/out/failure.glass" "$RUNNER_TEMP/out/failure-wrong.glass"
-      - if: matrix.faults != 'load' && matrix.faults != 'loops' && matrix.faults != 'ears' && matrix.faults != 'misread'
+      - if: matrix.faults != 'load' && matrix.faults != 'loops' && matrix.faults != 'ears' && !contains(matrix.faults, 'misread')
         run: bash instrument/audit/emulator/run.sh "$RUNNER_TEMP/out" ${{ matrix.firmware }} ${{ matrix.faults }}
-      - if: matrix.faults == 'misread'
+      - if: contains(matrix.faults, 'misread')
         run: |
           patch -p1 -d "$(dirname "$GITHUB_WORKSPACE")/smk37-emulator" < instrument/audit/emulator/misread/core.patch
           cargo build --release --manifest-path instrument/audit/emulator/misread/Cargo.toml
@@ -87,6 +87,25 @@ jobs:
         with: {name: replay, path: '${{ runner.temp }}/replay.txt', if-no-files-found: ignore, retention-days: 7}
       - if: always() && matrix.faults == 'misread'
         run: instrument/audit/emulator/misread/target/release/smk37-misread sweep "$RUNNER_TEMP/out" 90
+      - if: matrix.faults == 'misread_again' && matrix.firmware != 'patch3'
+        run: instrument/audit/emulator/misread/target/release/smk37-misread sweep "$RUNNER_TEMP/out" 90 again
+      - if: matrix.faults == 'misread_again' && matrix.firmware == 'patch3'
+        shell: bash
+        run: |
+          instrument/audit/emulator/misread/target/release/smk37-misread sweep "$RUNNER_TEMP/out" 20 again > "$RUNNER_TEMP/again.txt" 2>&1 && { cat "$RUNNER_TEMP/again.txt"; echo "patch3 does not stop any more"; exit 1; }
+          cat "$RUNNER_TEMP/again.txt"
+          grep -q '^FAIL no single misread stops the firmware' "$RUNNER_TEMP/again.txt"
+          grep -qE '^  (silent for good|back only after more than a second), again: [1-9]' "$RUNNER_TEMP/again.txt"
+      - if: matrix.faults == 'misread_silent'
+        shell: bash
+        run: |
+          bash instrument/audit/emulator/ears/places.sh tree "$RUNNER_TEMP/out" rig
+          instrument/audit/emulator/misread/target/release/smk37-misread silent "$RUNNER_TEMP/out" > "$RUNNER_TEMP/silent.txt" 2>&1 || { cat "$RUNNER_TEMP/silent.txt"; exit 1; }
+          cat "$RUNNER_TEMP/silent.txt"
+          grep -q '^CASE' "$RUNNER_TEMP/silent.txt"
+      - if: always() && matrix.faults == 'misread_silent'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: {name: silent, path: '${{ runner.temp }}/silent.txt', if-no-files-found: ignore, retention-days: 7}
       - if: matrix.faults == 'loops'
         run: |
           bash instrument/audit/emulator/run.sh "$RUNNER_TEMP/out" ours stored_loops

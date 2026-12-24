@@ -5,7 +5,8 @@ out=$2
 what=${3:-places}
 case $what in
     places) names=(loops state soundings sounding sounding_size kick sounds loud velocity level duck healed);;
-    quiet) names=(keys loops output fader loop loop_size loop_state loop_level loop_muted part part_size level level_heard part_filter count voices voice_size key gate sounds source loud held_for track filter filter_size stopping stop thrown healed whole duck);;
+    quiet) names=(keys loops output drums filter_value value_size fader loop loop_size loop_state loop_level loop_muted part part_size level level_heard part_filter count voices voice_size key gate sounds source loud held_for track filter filter_size stopping stop thrown healed whole duck);;
+    rig) names=(part past voices drums drive filter all to_reverb to_delay level level_heard beat duck delay reverb limiter shapes own dialled colour bench steps pulse octave cut position cloud cloud_heard shimmer shimmer_heard noise noise_heard sweep stop loud behind behind_up seed healed crowded place kick_ducks mod low_cut sweeping stopping thrown page returned wet wet_side echo kick shine ducked duck_beats duck_up low_was full_was soft_was front size_rig size_part size_voice in_level in_level_heard in_count in_voices);;
     lines) names=(first size state kept on value row filter reverb delay drive phaser crush cloud noise scatter shimmer);;
 esac
 here=$(cd "$(dirname "$0")" && pwd)
