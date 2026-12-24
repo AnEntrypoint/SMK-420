@@ -139,6 +139,53 @@ static void only_its_own_dial(void)
     EXPECT("sends, levels, effects and big moves never repeat", lines_on() == 2);
 }
 
+static void a_hand_goes_on_past_the_end_of_a_take(void)
+{
+    fresh();
+    line_t *e = lines_begin(&in.lines, 5, 0, 100, 50, 1);
+    EXPECT("begins", line_moves(&in.lines, e, LONGEST, 0, 100));
+    e->taking = 1;
+    for (uint32_t at = 10; at <= 4000u; at += 10) { e->live = (int16_t)(at * 7919u % 16000u); EXPECT("written", line_goes_on(&in.lines, e, at)); }
+    line_fits(&in.lines, e, 3840, 3840, 0);
+    for (uint32_t at = 4010; at <= 7000u; at += 10) {
+        e->live = (int16_t)(at * 7919u % 16000u);
+        EXPECT("written on", line_goes_on(&in.lines, e, at) && line_runs(e));
+        uint32_t last = 0, wrong = 0;
+        for (uint32_t k = in.lines.node[e->head].next; k != NO_NODE; k = in.lines.node[k].next) { uint32_t here = line_since(e, in.lines.node[k].at, e->from); wrong += here <= last && last; last = here; }
+        EXPECT("its points stand in order", !wrong);
+    }
+}
+
+static void moves_leave_room_for_notes(void)
+{
+    fresh();
+    for (uint32_t pad = 0; pad < 12u; pad++) loop_of(pad, 20 + pad, 4);
+    uint32_t moves = 0, longest = 0, missed = 0;
+    for (uint32_t pad = 0; pad < 12u; pad++) for (uint32_t k = 0; k < SND_SHAPES; k++) {
+        line_t *e = lines_begin(&in.lines, own_key(pad, OWN_SHAPES + k), pad, 9000, 0, in.loops.step);
+        if (!e) continue;
+        e->touched = 0;
+        e->loop_born = in.loops.loop[pad].born;
+        moves += line_moves(&in.lines, e, 3840, 0, 9000) && line_adds(&in.lines, e, 1900, 4000);
+    }
+    EXPECT("96 moves", moves == 96u);
+    wait(300);
+    uint8_t seen[LINE_COUNT];
+    uint32_t since[LINE_COUNT] = {0};
+    for (uint32_t n = 0; n < LINE_COUNT; n++) seen[n] = in.lines.line[n].seen;
+    for (uint32_t block = 0; block < 3000u; block++) {
+        uint32_t crowd = block % 11u == 0u, read = 0;
+        if (crowd) in.hits = 25;
+        turn();
+        for (uint32_t n = 0; n < LINE_COUNT; n++) { since[n]++; if (in.lines.line[n].seen != seen[n]) { read++; since[n] = 0; seen[n] = in.lines.line[n].seen; } if (since[n] > longest) longest = since[n]; }
+        EXPECT("a block full of notes reads no moves", !crowd || !read);
+        EXPECT("and none more than its room", read * MOVE_COSTS <= HANDS_ROOM);
+        for (uint32_t pad = 0; pad < 12u; pad++) missed += !(in.shapes_late >> pad & 1u) && !rig.shapes.open[pad];
+    }
+    EXPECT("each is read every 12 ms", longest <= 16u);
+    EXPECT("the volumes are open", !missed);
+}
+
 static void small_rules_of_moves(void)
 {
     fresh();
@@ -473,9 +520,6 @@ static void undo_and_random_hands(void)
                 EXPECT("a move belongs to a loop that is there", in.loops.loop[x->pad].state != LOOP_EMPTY || in.loops.fresh);
                 EXPECT("one move a control", lines_find(&in.lines, x->key) == x);
                 EXPECT("within the loop", !line_runs(x) || x->at < x->span);
-                uint32_t first = line_runs(x) ? in.lines.node[x->head].at : 0, last = 0, wrong = 0;
-                if (line_runs(x)) for (uint32_t k = in.lines.node[x->head].next; k != NO_NODE; k = in.lines.node[k].next) { uint32_t here = line_since(x, in.lines.node[k].at, first); wrong += here <= last; last = here; }
-                EXPECT("its points stand in order", !wrong);
             }
             used += lines_owned(x, owners);
         }
@@ -727,6 +771,8 @@ int main(void)
     the_seam_has_no_step();
     only_its_own_dial();
     small_rules_of_moves();
+    a_hand_goes_on_past_the_end_of_a_take();
+    moves_leave_room_for_notes();
     a_moment_under_other_hands();
     volumes_go_on_in_the_take();
     a_moved_speed_holds_all_along();

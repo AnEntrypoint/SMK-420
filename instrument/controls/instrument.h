@@ -18,7 +18,8 @@ enum {
 };
 enum {
     KNOB_RESTS_MS = 400, JOB_ROOM = 128, OWN_ROOM = 32, KEY_DRUMS = SOUND_COUNT * JOB_ROOM, KEY_LOOPS = KEY_DRUMS + KIT_DRUMS * CONTROL_COUNT, KEY_LIVE = KEY_LOOPS + LOOP_COUNT * OWN_ROOM, KEY_AUTOMATION = KEY_LIVE + SND_SHAPES,
-    NO_KEY = 0xFFFF, CHANGE_COUNT = 64, BRIEF_COUNT = 24, SLIDE_BLOCKS = 7
+    NO_KEY = 0xFFFF, CHANGE_COUNT = 64, BRIEF_COUNT = 24, SLIDE_BLOCKS = 7,
+    HANDS_ROOM = 420, HIT_COSTS = 17, MOVE_COSTS = 10, SHAPE_COSTS = 4, CURVE_COSTS = 3, SHAPES_AT_ONCE = 6
 };
 enum { LOW_C, LOW_CS, LOW_D, LOW_DS, LOW_E, LOW_F, LOW_FS, LOW_G, LOW_GS, LOW_A, LOW_AS, LOW_B, RESET, CHOICES, FIRST_RATE_KEY = 24, RESET_KEY = 36 };
 enum { SAYS_NOTHING, SAYS_FULL, SAYS_ALONE, SAYS_CLEAN, SAYS_DROP, SAYS_STOP, SAYS_PLAY, SAYS_BACK, SAYS_THROWN, SAYS_STORED, SAYS_CALLED, SAYS_EMPTIED, SAYS_KEPT, SAYS_NOT_THERE, SAYS_CLEARED, SAYS_DROPPED, SAYS_LOADED, SAYS_ARP_LATCHED, SAYS_REPEAT_LATCHED, SAYS_SCALE, SAYS_PADS, SAYS_DRUM, SAYS_PHRASE, SAYS_PHRASE_OFF, SAYS_FLAT, SAYS_AUTOMATION, SAYS_SOUND_GONE };
@@ -75,7 +76,7 @@ typedef struct {
     brief_t brief[BRIEF_COUNT];
     uint8_t briefs;
     int16_t shape[SND_SHAPES];
-    uint32_t hand_ms, moves_turn, drum_held_ms;
+    uint32_t hand_ms, moves_turn, drum_held_ms, hits, shapes_late;
     uint16_t hand_key, hand_step;
     uint8_t changes, automation, shaped, took, drum_held;
     uint8_t picked, picked_drum, picked_loop, last_struck_part;
@@ -84,7 +85,7 @@ typedef struct {
     uint8_t tries, hand_was;
     uint32_t touched_ms, drum_ms, dead_ms, far_open_ms, sustained[SOUND_DRUMS][4];
     uint16_t far_pads, far_means, far_touch, far_open, repeats_far;
-    uint8_t families, moves_stood, struck_key, struck_hard, live, takes_note, next_sung, next_note, takes_phrase, outside, arps_far, dead, mc_seen, mc_played, picked_far, mc_choice[CHOICES];
+    uint8_t families, moves_at, moves_on, struck_key, struck_hard, live, takes_note, next_sung, next_note, takes_phrase, outside, arps_far, dead, mc_seen, mc_played, picked_far, mc_choice[CHOICES];
 } instrument_t;
 
 static const uint32_t OWN_HOLDS = 1u << SEQ | 1u << BACK | 1u << ARP | 1u << NOTE_REPEAT | 1u << SCALE | 1u << CHORD | 1u << FADER_BANK | 1u << OCTAVE_DOWN | 1u << OCTAVE_UP;
@@ -138,6 +139,7 @@ static void strike(instrument_t *i, uint32_t tick, uint32_t part, uint32_t note,
 {
     if (part == KO_PART) { ko_note(i, tick, note, velocity); return; }
     if (part >= FAR_KEYS_PART) { mc_strikes(i, part, note, velocity); return; }
+    if (velocity) i->hits++;
     if (part == DRUM_PART) { if (velocity) drum_struck(i, tick, note, velocity, source); return; }
     if (part >= SND_KINDS) return;
     if (velocity) snd_part_on_later(&i->rig->part[part], note, velocity, source, i->nth);
@@ -1583,11 +1585,8 @@ static void instrument_run(instrument_t *i, uint32_t now_ms, uint32_t frames)
         i->revision++;
     }
     if (i->drops && (int32_t)(i->drop_at - to) < 0) { i->drops = 0; drop(i); }
+    moves_begin(i, to - from);
     HANDS_TOOK(HANDS_BEFORE);
-    instrument_moves(i, to, to - from);
-    HANDS_TOOK(HANDS_MOVES);
-    instrument_shapes(i, from, to);
-    HANDS_TOOK(HANDS_SHAPES);
     uint32_t waits = i->loops.waits, take = i->loops.take;
     loops_run(&i->loops, from, to);
     if (waits != i->loops.waits || take != i->loops.take) i->revision++;
@@ -1605,6 +1604,12 @@ static void instrument_run(instrument_t *i, uint32_t now_ms, uint32_t frames)
     out_run(&i->out, from, to);
     snd_rig_clock(i->rig, (float)((to - i->loops.top) % (256u * TICKS_A_BEAT)) * (1.0f / (float)TICKS_A_BEAT));
     HANDS_TOOK(HANDS_PLAYERS);
+    uint32_t hits = i->hits * HIT_COSTS, room = hits < HANDS_ROOM ? HANDS_ROOM - hits : 0u;
+    i->hits = 0;
+    room = shapes_go(i, from, to, room);
+    HANDS_TOOK(HANDS_SHAPES);
+    (void)moves_read(i, to, room);
+    HANDS_TOOK(HANDS_MOVES);
     instrument_refresh(i);
     HANDS_TOOK(HANDS_REFRESH);
 }

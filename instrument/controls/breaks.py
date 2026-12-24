@@ -32,7 +32,22 @@ lines = (here / "breaks.txt").read_text().splitlines()
 part, parts = map(int, said.split("/")) if "/" in said else (0, 1)
 lines = lines[part::parts] if "/" in said else [line for line in lines if any(line.startswith(word) for word in said.split(","))] if not said.isdigit() else lines[-int(said):]
 missed = 0
-with concurrent.futures.ThreadPoolExecutor(4 if parts > 1 else 2) as pool:
+
+
+def sound(test):
+    with tempfile.TemporaryDirectory() as folder:
+        binary = folder + "/run"
+        built = subprocess.run(["gcc", "-std=gnu11", "-O2", "-w", "-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-o", binary, str(here / test)])
+        return test, not built.returncode and not subprocess.run([binary], stdout=subprocess.DEVNULL, timeout=900).returncode
+
+
+with concurrent.futures.ThreadPoolExecutor(4) as pool:
+    red = {test for test, good in pool.map(sound, sorted({line.split("|")[1] for line in lines})) if not good}
+for test in sorted(red):
+    print("RED WITHOUT A BREAK, proves nothing", test, flush=True)
+missed += len(red)
+lines = [line for line in lines if line.split("|")[1] not in red]
+with concurrent.futures.ThreadPoolExecutor(4) as pool:
     for verdict, source, old in pool.map(caught, lines):
         print(verdict, source, repr(old[:70]), flush=True)
         missed += not verdict.startswith("caught")

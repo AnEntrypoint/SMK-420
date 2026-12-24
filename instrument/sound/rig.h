@@ -225,6 +225,8 @@ static void snd_rig_start(snd_rig_t *r, uint8_t *tape, uint32_t tape_bytes, int1
 
 static void snd_rig_shape(snd_rig_t *r, uint32_t loop, uint32_t shape, int32_t value) { snd_shape_set(&r->shapes, loop, shape, value); }
 static void snd_rig_shape_hand(snd_rig_t *r, uint32_t from, uint32_t to, uint32_t place) { snd_shape_hand(&r->shapes, from, to, place); }
+static void snd_rig_shape_goes(snd_rig_t *r, uint32_t loop, float place, float length, float ticks, uint32_t blocks) { snd_shape_goes(&r->shapes, loop, place, length, ticks, blocks); }
+static void snd_rig_shapes_glide(snd_rig_t *r) { snd_shapes_glide(&r->shapes); }
 static void snd_rig_shape_step(snd_rig_t *r, uint32_t loop, float place, float length, float ticks) { snd_shape_step(&r->shapes, loop, place, length, ticks); }
 
 static void snd_rig_hit_from(snd_rig_t *r, uint32_t drum, uint32_t velocity, uint32_t from)
@@ -407,7 +409,7 @@ static float snd_rig_drum_level(const snd_rig_t *r, uint32_t d)
     return snd_abs(v->gain) * (body > air ? body : air) * r->level_heard[SND_TRACK_DRUMS];
 }
 
-static void snd_rig_shed(snd_rig_t *r, uint32_t much)
+SND_RARE static void snd_rig_shed(snd_rig_t *r, uint32_t much)
 {
     float power = 0.0f;
     for (uint32_t k = 0; k < SND_KINDS; k++) for (uint32_t i = 0; i < r->part[k].count; i++) { float x = snd_rig_voice_level(r, k, &r->part[k].voices[i]); power += x * x; }

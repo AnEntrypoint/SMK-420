@@ -322,55 +322,79 @@ static void line_reads(instrument_t *i, line_t *e, uint32_t ticks)
     }
     if (line_runs(e) && !e->steps) {
         uint32_t passed = line_since(e, place, e->from);
-        if (passed < e->passed && e->passed - passed > SEAM_TICKS) e->slide = SLIDE_BLOCKS;
+        uint32_t went = (uint8_t)(i->moves_turn - e->seen);
+        if (passed < e->passed && e->passed - passed > SEAM_TICKS) { e->slide = SLIDE_BLOCKS; went = 1; }
         e->passed = (uint16_t)passed;
-        if (e->slide) { value = e->out + (value - e->out) / e->slide; e->slide--; }
+        if (went < e->slide) { value = e->out + (value - e->out) * (int32_t)went / e->slide; e->slide = (uint8_t)(e->slide - went); }
+        else e->slide = 0;
     }
+    e->seen = (uint8_t)i->moves_turn;
     e->out = (int16_t)value;
     value_to(i, e->key, value);
 }
 
-static void instrument_moves(instrument_t *i, uint32_t to, uint32_t ticks)
+static void moves_begin(instrument_t *i, uint32_t ticks)
 {
     briefs_run(i, ticks);
     loops_t *l = &i->loops;
-    uint32_t paced = 0, known = 0, place[LOOP_COUNT];
-    int resumes = i->moves_stood && !l->stopped;
-    i->moves_stood = l->stopped;
     i->moves_turn++;
     if (l->take != NO_PAD && l->loop[l->take].state == LOOP_RECORDING) i->took = (uint8_t)(l->take + 1u);
     if (l->fresh) loops_settle(i, l->step, 0, 0);
-    for (uint32_t n = 0; n < LINE_COUNT; n++) {
+    if (i->shaped != (i->automation ? i->now.sound + 1u : 0u)) live_shapes(i);
+}
+
+static int line_of_notes(uint32_t own) { return own == OWN_PITCH || own == OWN_START || (own >= OWN_SPEED && own < OWN_COUNT); }
+
+static uint32_t moves_read(instrument_t *i, uint32_t to, uint32_t room)
+{
+    loops_t *l = &i->loops;
+    uint32_t paced = 0, known = 0, on = 0, place[LOOP_COUNT], turns = (i->moves_on + 3u) / 4u, n = i->moves_at;
+    for (uint32_t left = LINE_COUNT; left; left--, n++) {
+        if (n >= LINE_COUNT) n = 0;
         line_t *e = &i->lines.line[n];
         if (e->state != LINE_ON) continue;
+        on++;
         uint32_t own = of_loop(e->key) ? (e->key - KEY_LOOPS) % OWN_ROOM : (uint32_t)OWN_COUNT;
-        int turn = ((n + i->moves_turn) & 3u) == 0u || (resumes && (own == OWN_PITCH || own == OWN_START || (own >= OWN_SPEED && own < OWN_COUNT))), speeds = own == OWN_SPEED;
-        if (!turn && !speeds && !e->slide) continue;
         const loop_t *p = &l->loop[e->pad];
+        int goes = !l->stopped && (e->taking || loop_full(p)) && (int32_t)(p->origin - to) <= 0;
+        if (own == OWN_SPEED && goes) paced |= 1u << e->pad;
+        if (!turns || room < MOVE_COSTS) continue;
+        turns--;
+        i->moves_at = (uint8_t)(n + 1u);
         if (e->touched) e->touched = i->ms - e->touched_ms >= TOUCH_MS ? HAND_OFF : i->ms - e->touched_ms >= HAND_MS ? HAND_RESTS : HAND_WRITES;
-        if (l->stopped || (!e->taking && !loop_full(p)) || (int32_t)(p->origin - to) > 0) continue;
-        if (speeds) paced |= 1u << e->pad;
+        if (l->stopped && line_of_notes(own) && loop_full(p) && !e->taking && e->touched != HAND_WRITES) { room -= MOVE_COSTS; line_reads(i, e, loop_position_from_top(l, p)); continue; }
+        if (!goes) continue;
+        room -= MOVE_COSTS;
         if (!e->taking && !(known >> e->pad & 1u)) { known |= 1u << e->pad; place[e->pad] = line_place(i, e, to); }
         uint32_t ticks = e->taking ? line_place(i, e, to) : place[e->pad];
         if (e->touched == HAND_WRITES) {
             if (!line_goes_on(&i->lines, e, ticks)) says(i, SAYS_FLAT, e->pad);
             e->out = e->live;
             if (line_runs(e)) e->passed = (uint16_t)line_since(e, ticks % e->span, e->from);
-        } else if (e->slide || turn) line_reads(i, e, ticks);
+        } else line_reads(i, e, ticks);
     }
+    i->moves_on = (uint8_t)on;
     l->paced = (uint16_t)paced;
-    if (i->shaped != (i->automation ? i->now.sound + 1u : 0u)) live_shapes(i);
+    return room;
 }
 
-static void instrument_shapes(instrument_t *i, uint32_t from, uint32_t to)
+static uint32_t shapes_go(instrument_t *i, uint32_t from, uint32_t to, uint32_t room)
 {
-    uint32_t used = i->rig->shapes.used;
-    for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) {
-        const loop_t *p = &i->loops.loop[pad];
-        if (!(used >> pad & 1u)) continue;
-        if (!loop_full(p)) { snd_rig_shape_step(i->rig, pad, 0.0f, (float)SND_SHAPE_ROUND, (float)(to - from)); continue; }
-        uint32_t period = loop_period(p), at = (int32_t)(p->origin - to) > 0 ? 0u : loop_position(p, to) % period;
-        snd_rig_shape_step(i->rig, pad, (float)at, (float)period, (float)(to - from) * (p->speed >= 0 ? (float)(1u << p->speed) : 1.0f / (float)(1u << -p->speed)));
+    const snd_shapes_t *shapes = &i->rig->shapes;
+    uint32_t used = shapes->used, late = i->shapes_late, every = (uint32_t)__builtin_popcount(used) > SHAPES_AT_ONCE ? 2u : 1u, turn = i->moves_turn;
+    i->shapes_late = 0;
+    for (; used; used &= used - 1u) {
+        uint32_t slot = (uint32_t)__builtin_ctz(used), its = every == 1u || (turn++ & 1u), costs = SHAPE_COSTS + CURVE_COSTS * (uint32_t)__builtin_popcount(shapes->open[slot]);
+        if (!its && !(late >> slot & 1u)) continue;
+        if (room < costs) { i->shapes_late |= 1u << slot; continue; }
+        room -= costs;
+        uint32_t blocks = its ? every : 1u;
+        const loop_t *p = slot < LOOP_COUNT ? &i->loops.loop[slot] : 0;
+        if (p && loop_full(p)) {
+            uint32_t period = loop_period(p), at = (int32_t)(p->origin - to) > 0 ? 0u : loop_position(p, to) % period;
+            snd_rig_shape_goes(i->rig, slot, (float)at, (float)period, (float)(to - from) * (p->speed >= 0 ? (float)(1u << p->speed) : 1.0f / (float)(1u << -p->speed)), blocks);
+        } else snd_rig_shape_goes(i->rig, slot, p ? 0.0f : (float)((to - i->loops.top) % SND_SHAPE_ROUND), (float)SND_SHAPE_ROUND, (float)(to - from), blocks);
     }
-    for (uint32_t s = 0; s < SOUND_COUNT; s++) if (used >> (SND_SHAPED_LOOPS + s) & 1u) snd_rig_shape_step(i->rig, SND_SHAPED_LOOPS + s, (float)((to - i->loops.top) % SND_SHAPE_ROUND), (float)SND_SHAPE_ROUND, (float)(to - from));
+    snd_rig_shapes_glide(i->rig);
+    return room;
 }

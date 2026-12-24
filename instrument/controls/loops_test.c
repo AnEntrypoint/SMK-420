@@ -264,6 +264,7 @@ static void a_paced_loop_begins_at_play(void)
     take(0, 3840, 4);
     l.paced = 1;
     l.pace[0] = 1;
+    l.top = l.loop[0].origin;
     run(1500);
     loops_stop(&l, now);
     run(100);

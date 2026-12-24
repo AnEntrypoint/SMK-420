@@ -3,7 +3,7 @@ run-name: "try ${{ inputs.tests }} ${{ inputs.proofs }} ${{ inputs.load && 'load
 on:
   workflow_dispatch:
     inputs:
-      tests: {description: test programs of instrument/controls without _test.c, type: string, default: ''}
+      tests: {description: test programs of instrument/controls or instrument/sound without _test.c, type: string, default: ''}
       proofs: {description: the last so many lines of breaks.txt or the file names they begin with, type: string, default: ''}
       screen: {description: the screen's player and far tests, type: boolean, default: false}
       load: {description: build the package and measure the block, type: boolean, default: false}
@@ -19,7 +19,9 @@ jobs:
       - if: inputs.tests != ''
         run: |
           one() {
-              gcc -std=gnu11 -O2 -Wall -Wextra -Wno-unused-function -fsanitize=address,undefined -fno-sanitize-recover=all -o "$RUNNER_TEMP/$1" "instrument/controls/$1_test.c" && timeout 900 "$RUNNER_TEMP/$1" > "$RUNNER_TEMP/$1.txt" 2>&1
+              from=instrument/controls; [ -f "$from/$1_test.c" ] || from=instrument/sound
+              mkdir -p "$RUNNER_TEMP/waves/$1"
+              gcc -std=gnu11 -O2 -Wall -Wextra -Wno-unused-function -fsanitize=address,undefined -fno-sanitize-recover=all -o "$RUNNER_TEMP/$1" "$from/$1_test.c" -lm -pthread && timeout 1500 "$RUNNER_TEMP/$1" "$RUNNER_TEMP/waves/$1" > "$RUNNER_TEMP/$1.txt" 2>&1
               code=$?
               echo "== $1 exit $code"
               grep -m 30 -E "FAIL|ERROR|runtime error" "$RUNNER_TEMP/$1.txt" || true

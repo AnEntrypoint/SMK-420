@@ -411,6 +411,14 @@ static void loop_change(loops_t *l, uint32_t pad, loop_t to)
 
 static loop_t loop_wanted(const loops_t *l, uint32_t pad) { return l->changes >> pad & 1u ? l->coming[pad] : l->loop[pad]; }
 
+static uint32_t loop_since_top(const loops_t *l, const loop_t *p)
+{
+    uint32_t period = loop_ticks(p, loop_period(p)), ahead = (p->origin - l->top) % period;
+    if ((int32_t)(p->origin - l->top) < 0) ahead = (period - (l->top - p->origin) % period) % period;
+    return (period - ahead) % period;
+}
+static uint32_t loop_position_from_top(const loops_t *l, const loop_t *p) { return loop_position(p, p->origin + loop_since_top(l, p)); }
+
 SND_RARE static void loops_top(loops_t *l, uint32_t now)
 {
     loop_quiet(l, NO_PAD, now);
@@ -418,9 +426,7 @@ SND_RARE static void loops_top(loops_t *l, uint32_t now)
     for (uint32_t i = 0; i < LOOP_COUNT; i++) {
         loop_t *p = &l->loop[i];
         if (!loop_full(p)) continue;
-        uint32_t period = loop_ticks(p, loop_period(p)), ahead = (p->origin - l->top) % period;
-        if ((int32_t)(p->origin - l->top) < 0) ahead = (period - (l->top - p->origin) % period) % period;
-        p->origin = now - (period - ahead) % period;
+        p->origin = now - loop_since_top(l, p);
         if (p->held) { uint32_t own = ticks_at(p->speed - p->held, loop_period(p)); p->before = l->top - p->before; p->before = now - ((int32_t)p->before >= 0 ? p->before % own : (own - (0u - p->before) % own) % own); }
         l->cursor[i].ready = 0;
     }

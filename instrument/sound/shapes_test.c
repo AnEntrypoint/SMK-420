@@ -57,6 +57,26 @@ static void rests_and_never_louder(void)
     }
 }
 
+static void every_other_block_sounds_the_same(void)
+{
+    static snd_shapes_t each, other;
+    for (uint32_t shape = 0; shape < SND_SHAPES; shape++) for (uint32_t amount = 1; amount <= 8; amount++) {
+        settle(&each, 3, shape, (float)amount / 8.0f);
+        settle(&other, 3, shape, (float)amount / 8.0f);
+        float apart = 0.0f, next;
+        for (uint32_t block = 0; block < 6000u; block++) {
+            float place = (float)fmod(block * 1.3932, 3840.0);
+            snd_shape_step(&each, 3, place, 3840.0f, 1.3932f);
+            if (!(block & 1u)) snd_shape_goes(&other, 3, place, 3840.0f, 1.3932f, 2);
+            snd_shapes_glide(&other);
+            next = each.gain[3];
+            if (block > 4u && block & 1u) { apart = fmaxf(apart, fabsf(other.gain[3] - next)); }
+            else if (block > 4u) CHECK(fabsf(other.gain[3] - next) < 0.13f, "%s at %u of 8 is %.3f for %.3f between two readings", name_of[shape], amount, (double)other.gain[3], (double)next);
+        }
+        CHECK(apart < 0.002f, "%s at %u of 8 is %.4f away where it is read", name_of[shape], amount, (double)apart);
+    }
+}
+
 static void deeper_with_the_dial(void)
 {
     for (uint32_t k = 0; k < SND_SHAPES; k++) {
@@ -198,6 +218,7 @@ int main(void)
 {
     same_as_the_mc420();
     rests_and_never_louder();
+    every_other_block_sounds_the_same();
     deeper_with_the_dial();
     pattern_stays();
     take_sounds_as_played();
