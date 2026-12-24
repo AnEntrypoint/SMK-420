@@ -135,3 +135,24 @@ sound/filter.h	float hertz = side < 0 ?	float hertz = side <= 0 ?	side is -1 or 
 sound/filter.h	(r > 0.9f ? (r - 0.9f) * 1.0f : 0.0f)	(r >= 0.9f ? (r - 0.9f) * 1.0f : 0.0f)	at 0.9 both branches give 0
 sound/filter.h	if (room->cut > 0.0f) {	if (room->cut >= 0.0f) {	with a cut of 0 the filters subtract 0 and give what the plain path gives
 sound/reverb.h	float tail = r->tail > r->longer ? r->tail : r->longer; r->tone	float tail = r->tail >= r->longer ? r->tail : r->longer; r->tone	at equality both sides are the same value
+controls/lights.h	whole > 256u ? 256u : whole	whole >= 256u ? 256u : whole	at 256 both give 256
+controls/lights.h	loud > SCR_STEPS ? SCR_STEPS : loud	loud >= SCR_STEPS ? SCR_STEPS : loud	at the last step both give it
+controls/lights.h	if (held > LOOP_WARNS_MS)	if (held >= LOOP_WARNS_MS)	at exactly a second the warning blink is in its lit eighth
+controls/lights.h	tick % BAR_TICKS < TICKS_A_STEP / 2u	tick % BAR_TICKS <= TICKS_A_STEP / 2u	inside the flash the beat is below half a step, so the place in the bar is never exactly half a step
+controls/lights.h	i->loops.backs < BACK_COUNT ?	i->loops.backs <= BACK_COUNT ?	at the count both give the count
+controls/lights.h	job_base(EFFECTS[n])) return 1;	job_base(EFFECTS[n])) return 2;	the answer is only used as yes or no
+controls/lights.h	drum_base(&i->now, d, c)) return 1;	drum_base(&i->now, d, c)) return 2;	the answer is only used as yes or no
+controls/lights.h	INSIDE[n])) return 1;	INSIDE[n])) return 2;	the answer is only used as yes or no
+controls/lights.h	VALUE_TOP / 64)) return 1;	VALUE_TOP / 64)) return 2;	the answer is only used as yes or no
+controls/lines.h	if (b >= LINE_NODES || e->steps)	if (b > LINE_NODES || e->steps)	a node number is below LINE_NODES or NO_NODE, never equal to it
+controls/lines.h	if (next >= LINE_NODES ||	if (next > LINE_NODES ||	a node number is below LINE_NODES or NO_NODE, never equal to it
+controls/lines.h	e->reads < LINE_NODES &&	e->reads <= LINE_NODES &&	a node number is below LINE_NODES or NO_NODE, never equal to it
+controls/lines.h	span > LONGEST ?	span >= LONGEST ?	at the longest both give it
+controls/lines.h	(uint64_t)l->node[n].at * length / since > LONGEST	(uint64_t)l->node[n].at * length / since >= LONGEST	at the longest both give it
+controls/lines.h	(uint64_t)e->at * length / since > LONGEST	(uint64_t)e->at * length / since >= LONGEST	at the longest both give it
+controls/lines.h	e->span / 2u < GAP ?	e->span / 2u <= GAP ?	when equal both give the same number
+controls/lines.h	if (low > e->low)	if (low >= e->low)	storing the same number again
+controls/lines.h	if (high < e->high)	if (high <= e->high)	storing the same number again
+controls/play.h	int32_t way = steps < 0 ? -1 : 1;	int32_t way = steps <= 0 ? -1 : 1;	with no steps nothing is left to walk either way
+controls/play.h	a->count = 0; a->turn = 0; }	a->count = 0; ; }	with no note left the next added one sets turn to 0 anyway
+controls/play.h	(int32_t)(a->off_at - from) < 0 ? from : a->off_at	(int32_t)(a->off_at - from) <= 0 ? from : a->off_at	when equal both give the same tick
