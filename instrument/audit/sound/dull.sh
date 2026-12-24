@@ -32,15 +32,16 @@ for folder, name, old, new in (
     ('greedy', 'rig.h', '    much = much > going ? much - going : 0u;\n', ''),
     ('hasty', 'rig.h', 'rest = (uint32_t)r->usual < beside ? (uint32_t)r->usual : beside', 'rest = beside'),
     ('stingy', 'rig.h', 'much = much > going ? much - going : 0u;', 'much = much > 6u * going ? much - 6u * going : 0u;'),
+    ('still', 'drums.h', '        if (!pace) continue;\n', ''),
     ('gone', 'rig.h', 'going += r->part[k].voices[i].leaves != 0;', 'going += r->part[k].voices[i].part_of_loud && r->part[k].voices[i].leaves;'),
 ):
     shutil.copytree(place / 'whole', place / folder)
     turned(place / folder, name, old, new)
 END
-for tree in whole step dull-twice half-twice greedy hasty stingy gone; do gcc -std=gnu11 -O2 -w -o "$work/dull/$tree/dull" "$work/dull/$tree/dull.c" -lm; done
+for tree in whole step dull-twice half-twice greedy hasty stingy still gone; do gcc -std=gnu11 -O2 -w -o "$work/dull/$tree/dull" "$work/dull/$tree/dull.c" -lm; done
 echo "sound code of $commit"
 bad=0
-for what in joins count tails; do "$work/dull/whole/dull" $what > "$work/dull/whole-$what.txt" || bad=1; cat "$work/dull/whole-$what.txt"; done
+for what in joins count tails stops; do "$work/dull/whole/dull" $what > "$work/dull/whole-$what.txt" || bad=1; cat "$work/dull/whole-$what.txt"; done
 red() {
     local tree=$1 what=$2 line=$3 name=$4 said before
     "$work/dull/$tree/dull" "$what" > "$work/dull/$tree.txt" || true
@@ -54,6 +55,7 @@ red half-twice count 'taken off twice' 'a crowded track that is forced taken off
 red greedy tails 'more let go' 'tails that fade already are not taken off'
 red hasty tails 'more let go' 'tails go for one long block of the controls'
 red stingy tails 'too few' 'a fading tail taken for six'
+red still stops 'stops:' 'a tone of zero hertz is divided by'
 echo "voices that are silent no longer counted as fading:"
 "$work/dull/gone/dull" tails || bad=1
 exit $bad

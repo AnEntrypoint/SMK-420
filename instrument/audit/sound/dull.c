@@ -1,9 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 lanmower */
 #include <math.h>
+#include <signal.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 static uint32_t probe_first, probe_most;
 #include "jobs.h"
 
@@ -288,11 +290,68 @@ static uint32_t tails(void)
     return too_many || too_few;
 }
 
+static uint32_t stop_kit, stop_low, stop_block;
+
+static void divided(int signal)
+{
+    (void)signal;
+    printf("FAULT stops: a division by zero, kit %s, tune %s, block %u of the tape stop\n", SND_KIT_NAME[stop_kit], stop_low ? "at the bottom" : "in the middle", stop_block);
+    fflush(stdout);
+    _exit(1);
+}
+
+static uint32_t still_tones(void)
+{
+    uint32_t still = 0;
+    for (uint32_t d = 0; d < SND_DRUMS; d++) {
+        const snd_drum_voice_t *v = &rig.drums.voice[d];
+        uint32_t length = rig.drums.hiss_length[d];
+        if (!length || !(v->plan.metal > 0.0f) || d == rig.drums.shots) continue;
+        for (uint32_t m = 0; m < 6; m++) still += !((v->plan.metal_step[m] + (1u << 31) / length) & ~(0xFFFFFFFFu / length));
+    }
+    return still;
+}
+
+static uint32_t stops(void)
+{
+    enum { PLAYS = 1500, STOPPED = 1500, AGAIN = 800 };
+    uint32_t metal_kits = 0, still = 0, looped = 0, wrong = 0;
+    double loudest = 0.0;
+    signal(SIGFPE, divided);
+    for (stop_kit = 0; stop_kit < SND_KITS; stop_kit++) for (stop_low = 0; stop_low < 2; stop_low++) {
+        uint32_t metals = 0;
+        rig_ready(0, stop_kit);
+        for (uint32_t d = 0; d < SND_DRUMS; d++) {
+            metals += SND_KIT[stop_kit][d].metal > 0.0f;
+            if (stop_low) snd_drum_set(&rig.drums, d, SND_DRUM_TUNE, 0);
+        }
+        metal_kits += metals != 0 && !stop_low;
+        for (uint32_t b = 0; b < PLAYS + STOPPED + AGAIN; b++) {
+            stop_block = b < PLAYS ? 0u : b - PLAYS;
+            if (b == PLAYS) snd_rig_shared(&rig, SND_SHARED_TAPE_STOP, 1);
+            if (b == PLAYS + STOPPED) snd_rig_shared(&rig, SND_SHARED_TAPE_STOP, 0);
+            if (b % 45u == 0u) struck(SND_DRUMS);
+            rig.drums.dull = b / 60u % 2u ? 9 : 0;
+            snd_rig_block(&rig, left, right, SND_BLOCK);
+            still += still_tones();
+            for (uint32_t d = 0; d < SND_DRUMS; d++) looped += rig.drums.voice[d].sounds && rig.drums.voice[d].looped && rig.drums.voice[d].plan.metal > 0.0f;
+            for (uint32_t i = 0; i < SND_BLOCK; i++) {
+                double x = fmax(fabs((double)left[i]), fabs((double)right[i]));
+                if (!isfinite((double)left[i]) || !isfinite((double)right[i]) || x > 1.5) wrong++;
+                else loudest = fmax(loudest, x);
+            }
+        }
+    }
+    printf("%s stops: tape stop and back in %u kits, %u of them with metal, tune in the middle and at the bottom: %u steps outside the range, loudest %.2f; looped metal in %u blocks, a tone of zero hertz met %u times\n", wrong || !still || !looped ? "FAULT" : "ok   ", (uint32_t)SND_KITS, metal_kits, wrong, loudest, looped, still);
+    return wrong || !still || !looped;
+}
+
 int main(int count, char **given)
 {
     if (count < 2) return 2;
     if (!strcmp(given[1], "joins")) return (int)joins();
     if (!strcmp(given[1], "count")) return (int)count_is_whole();
     if (!strcmp(given[1], "tails")) return (int)tails();
+    if (!strcmp(given[1], "stops")) return (int)stops();
     return 2;
 }
