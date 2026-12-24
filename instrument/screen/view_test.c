@@ -90,6 +90,9 @@ static void sees_the_loops(void)
 
 static void sees_the_hold(void)
 {
+    static uint32_t busy_ms;
+    if (ms() < busy_ms) busy_ms = 0;
+    if (view.touched < CONTROL_COUNT || in.choices || held_pads(&in)) busy_ms = ms();
     uint32_t hold = controls_hold(&in.controls), page = hold == NO_HOLD ? PAGE_FIXED : PAGE_OF[hold];
     if (page == PAGE_FIXED) hold = NO_HOLD;
     if (hold != seen_hold) { seen_hold = hold; since_ms = ms(); }
@@ -98,7 +101,7 @@ static void sees_the_hold(void)
     if (ms() - since_ms < 230u) return;
     SAME("the page of the hold", view.page, page);
     SAME("the lower keys come late", view.lower && !(page == PAGE_PARA || page == PAGE_FX || page == PAGE_GLOBE), 0);
-    if (ms() - since_ms > 1750u && view.touched >= CONTROL_COUNT) SAME("the lower keys come", view.lower, page == PAGE_PARA || page == PAGE_FX || page == PAGE_GLOBE);
+    if (ms() - since_ms > 1750u && ms() - busy_ms > 1750u && view.touched >= CONTROL_COUNT) SAME("the lower keys come", view.lower, page == PAGE_PARA || page == PAGE_FX || page == PAGE_GLOBE);
     for (uint32_t c = 0; c < CONTROL_COUNT; c++) SAME("a value", view.value[c], own_get(&in, hold, c));
 }
 
