@@ -333,7 +333,7 @@ covers pad,-empty
 in S K
 given dry
 down L1
-wait 45
+wait 55
 down PAD1
 wait 60
 up L1
@@ -353,7 +353,7 @@ covers pad,-empty
 in S K
 given dry
 down L1
-wait 150
+wait 65
 down PAD1
 wait 60
 up L1
@@ -385,3 +385,127 @@ up L4
 up CHORD
 wait 300
 light CHORD on
+
+case a-hit-before-the-pad-is-there-once
+covers pad,-empty
+in S K
+given dry
+listen press 600
+during press at 100 tap L1
+during press at 145 tap PAD1
+press onsets 1 every 500
+wait 1500
+tap PAD1
+wait 1000
+light PAD1 green
+listen loop 4000
+loop onsets 2 every 2000 of drum L1
+
+case a-note-before-the-pad-is-in-the-take
+covers pad,-empty
+in S
+listen press 600
+during press at 100 tap U13 200
+during press at 145 tap PAD1
+wait 1500
+tap PAD1
+wait 1000
+light PAD1 green
+listen loop 4000
+loop has key U13
+loop onsets 2 every 2000
+
+case a-hit-before-the-pad-over-a-playing-loop
+covers pad,-empty
+in S
+given beat
+down U13
+wait 45
+down PAD2
+wait 155
+up U13
+up PAD2
+wait 1790
+tap PAD2
+wait 2000
+light PAD2 green
+tap PAD1
+wait 1000
+light PAD1 yellow
+listen new 4000
+new has key U13
+new onsets 2 every 2000
+
+case a-held-repeat-before-the-pad-is-in-the-take
+covers pad,-empty note-repeat@tap
+in S
+given dry
+down REP
+given hold
+dial K3 "1/4"
+up REP
+wait 300
+light REP on
+down L1
+wait 45
+tap PAD1
+wait 1845
+up L1
+wait 40
+tap PAD1
+wait 2000
+light PAD1 green
+listen loop 2000
+loop onsets 4 every 500 of drum L1
+
+case a-hit-before-the-pad-that-ends-a-take
+covers pad
+in S
+given dry
+tap PAD1
+wait 440
+tap U13 200
+wait 800
+tap L1
+wait 895
+tap L4 40
+wait 5
+tap PAD1
+wait 2000
+light PAD1 green
+listen loop 4000
+loop has drum L4
+loop onsets 4 every 1000
+
+case a-hit-before-the-pad-that-ends-and-begins
+covers pad,-empty
+in S
+given dry
+tap PAD1
+wait 440
+tap U13 200
+wait 800
+tap L1
+wait 895
+tap L4 40
+wait 5
+tap PAD2
+wait 440
+tap L7
+wait 1440
+tap PAD2
+wait 2000
+light PAD1 green
+light PAD2 green
+tap PAD2
+wait 500
+listen old 2000
+old has drum L4
+old has key U13
+tap PAD2
+wait 200
+tap PAD1
+wait 1000
+listen new 4000
+new lacks drum L4
+new onsets 2 every 2000
