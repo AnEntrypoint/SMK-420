@@ -461,6 +461,7 @@ fn main() {
         ("mapping", Box::new(|r| maker::damaged_mapping(&f, r))),
         ("store-left", Box::new(|r| store::what_store_leaves(&f, r))),
         ("store-cut", Box::new(|r| store::store_cut(&f, &base, r))),
+        ("store-cut-full", Box::new(|r| store::store_cut_full(&f, &base, r))),
         ("restore", Box::new(|r| maker::restore(&f, r))),
         ("stages", Box::new(|r| stages::stages(&f, r))),
         ("buttons", Box::new(|r| { buttons::stub_in_package(&f, r); buttons::ways_in(&f, r); buttons::left_out(&f, &base, r); })),

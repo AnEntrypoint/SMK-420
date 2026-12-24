@@ -96,8 +96,8 @@ fn fills_moments(f: &Files, k: &mut Keyboard, moments: usize, salt: usize) {
     }
 }
 
-fn stores_a_set(f: &Files, k: &mut Keyboard, clicks: i32) {
-    fills_moments(f, k, if clicks > 5 { 5 } else { 3 }, clicks as usize); stores_what(k, clicks, (7, -20)); }
+fn stores_a_set(f: &Files, k: &mut Keyboard, clicks: i32, moments: usize) {
+    fills_moments(f, k, moments, clicks as usize); stores_what(k, clicks, (7, -20)); }
 
 fn stores_what(k: &mut Keyboard, clicks: i32, what: (u8, i32)) {
     k.knob(0, clicks);
@@ -113,7 +113,7 @@ fn stored_by_ours(f: &Files, flash: &[u8]) -> Vec<u8> { stored(f, flash, 5, (7, 
 pub fn stored(f: &Files, flash: &[u8], clicks: i32, what: (u8, i32)) -> Vec<u8> {
     let mut k = Keyboard::on(&f.ours, "stores", &f.out, false, Some(flash));
     k.wait(5000);
-    if what.0 == 7 { stores_a_set(f, &mut k, clicks) } else { stores_what(&mut k, clicks, what) }
+    if what.0 == 7 { stores_a_set(f, &mut k, clicks, 3) } else { stores_what(&mut k, clicks, what) }
     k.flash()
 }
 
@@ -169,25 +169,28 @@ fn filled(old: &[u8]) -> Vec<u8> {
     flash
 }
 
-pub fn store_cut(f: &Files, base: &[u8], r: &mut Report) {
+pub fn store_cut(f: &Files, base: &[u8], r: &mut Report) { cut_everywhere(f, "with one set kept", &stored_by_ours(f, base), 5, r); }
+
+pub fn store_cut_full(f: &Files, base: &[u8], r: &mut Report) {
     let old = stored_by_ours(f, base);
-    cut_everywhere(f, "with one set kept", &old, r);
-    if !kept(&old).contains_key(&1) { return; }
     let full = filled(&old);
     println!("  a full keyboard: places {:?} on {} sectors", kept(&full).keys(), full[PLACES_AT].chunks(SECTOR).filter(|s| word(s, 0) == MAGIC).count());
-    cut_everywhere(f, "on a full keyboard", &full, r);
+    let (acts, left) = stores_again(f, &full, 5, None);
+    r.expect(&format!("S18 on a full keyboard a set that needs more room than is free is refused: {acts} acts, nothing changed"), acts == 0 && left[PLACES_AT] == full[PLACES_AT]);
+    cut_everywhere(f, "on a full keyboard", &full, 3, r);
 }
 
-fn cut_everywhere(f: &Files, name: &str, old: &[u8], r: &mut Report) {
-    let stores_again = |cut: Option<u32>| {
-        let mut k = Keyboard::on(&f.ours, "store cut", &f.out, false, Some(old));
-        k.wait(5000);
-        let before = k.m.soc.flash.ops;
-        k.m.soc.flash.cut_at = cut.map(|at| before + at);
-        stores_a_set(f, &mut k, 60);
-        (k.m.soc.flash.ops - before, k.flash())
-    };
-    let (acts, new) = stores_again(None);
+fn stores_again(f: &Files, old: &[u8], moments: usize, cut: Option<u32>) -> (u32, Vec<u8>) {
+    let mut k = Keyboard::on(&f.ours, "store cut", &f.out, false, Some(old));
+    k.wait(5000);
+    let before = k.m.soc.flash.ops;
+    k.m.soc.flash.cut_at = cut.map(|at| before + at);
+    stores_a_set(f, &mut k, 60, moments);
+    (k.m.soc.flash.ops - before, k.flash())
+}
+
+fn cut_everywhere(f: &Files, name: &str, old: &[u8], moments: usize, r: &mut Report) {
+    let (acts, new) = stores_again(f, old, moments, None);
     let (was, is) = (kept(old), kept(&new));
     r.expect(&format!("S10 {name}: a second store replaces the first in {acts} acts"), acts > 2 && was.contains_key(&1) && is.contains_key(&1) && was[&1].1 != is[&1].1 && was.keys().eq(is.keys()));
     let table = table_in_memory(f, old);
@@ -196,7 +199,7 @@ fn cut_everywhere(f: &Files, name: &str, old: &[u8], r: &mut Report) {
     if acts == 0 { return; }
     let ends: Vec<(u32, bool, bool, bool)> = in_turn(acts as usize, |at| {
             let at = at as u32 + 1;
-            let (_, flash) = stores_again(Some(at));
+            let (_, flash) = stores_again(f, old, moments, Some(at));
             let mut w = Watch::on(f, &f.ours, Some(&flash));
             w.wait(4000);
             let taken = taken_by_ours(&mut w.k, table);
