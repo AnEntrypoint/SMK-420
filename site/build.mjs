@@ -36,7 +36,7 @@ const valueOf = j => {
   return least + ' to ' + j.most;
 };
 const KNOB = i => i < 8 ? 'K' + (i + 1) : 'FADER' + (i - 7), KEYS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-const fill = s => s.replace('{drums}', facts.drums.map(d => d.toLowerCase()).join(', ')).replace('{undo}', facts.undo).replace('{kits}', facts.kits.slice(0, 4).join(', ')).replace('{erase}', facts.eraseMs / 1000).replace('{rates}', facts.rates.join(', ')).replace('{notes}', 'Notes at once: ' + ['BASS', 'LEAD', 'STAB', 'PAD'].map((n, i) => n + ' ' + facts.notesOf[i]).join(', ') + '.');
+const fill = s => s.replace('{drums}', facts.drums.map(d => d.toLowerCase()).join('; ')).replace('{kit}', facts.kit).replace('{undo}', facts.undo).replace('{erase}', facts.eraseMs / 1000).replace('{rates}', facts.rates.join(', ')).replace('{notes}', 'Notes at once: ' + ['BASS', 'LEAD', 'STAB', 'PAD'].map((n, i) => n + ' ' + facts.notesOf[i]).join(', ') + '.');
 const say = id => { if (!JOB_SAYS[id]) throw new Error('no text for ' + id); return JOB_SAYS[id]; };
 const lowNames = { PATCH: LOW_PLAIN.PATCH, PARA: facts.inside, FX: facts.fx, SCALE: KEYS, CHORD: facts.chords, GLOBE: LOW_PLAIN.GLOBE, 'FADER BANK': facts.drums };
 const PAGE_NAME = { 2: 'FADER BANK', 3: 'PATCH', 4: 'PARA', 5: 'FX', 9: 'SCALE', 10: 'CHORD', 11: 'GLOBE' };
@@ -128,7 +128,8 @@ for (const c of CONTROLS) if (c.also) facts.pages[c.also.page].map[0].slice(0, 8
 facts.pages[0].map[0].forEach((j, i) => index.push([facts.jobs[j].name, KNOB(i) + '. ' + say(facts.jobs[j].id), 'controls.html#' + (i < 8 ? 'k' + (i + 1) : 'f' + (i - 7)), '']));
 facts.fx.forEach((n, i) => index.push([n, 'Hold FX, hold low ' + KEYS[i] + '.', 'controls.html#fx', { 0: 'reverb', 2: 'delay echo', 5: 'bass', 9: 'gate stutter', 11: 'brake' }[i] || '']));
 for (const p of all) for (const m of p.body.matchAll(/<(?:h[23]|tr) id="([^"]+)"[^>]*>(?:<th[^>]*>)?(.*?)<\/(?:h[23]|th)>(?:<td>(.*?)<\/td>)?/g)) if (p.path !== 'controls.html') index.push([strip(m[2]), strip(m[3] || '') || p.title, p.path + '#' + m[1], '']);
-facts.sounds.flat().forEach((n, i) => index.push([n, ['BASS', 'LEAD', 'STAB', 'PAD'][Math.floor(i / 6)] + ' sound. Hear it.', 'sound.html#sounds', '']));
+facts.sounds.forEach((list, f) => list.forEach((n, p) => { if (n) index.push([n, FAMILIES[f] + ', ' + ['BASS', 'LEAD', 'STAB', 'PAD'][Math.floor(p / 4)] + ' sound, pad ' + (p + 1) + '. Hear it.', 'sound.html#sounds', '']); }));
+facts.kits.forEach((k, p) => { if (k.name) index.push([k.name, 'Drum kit, pad ' + (p + 1) + '. Hear it.', 'sound.html#drums', '']); });
 await writeFile(out + '/search.json', JSON.stringify(index));
 await writeFile(out + '/parts.json', JSON.stringify(Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, v.replace(/ id="[^"]*"|<img class="glass"[^>]*>/g, '')]))));
 await writeFile(out + '/demos.json', JSON.stringify(DEMOS.map(({ id, short, says, events, before }) => ({ id, short, says, events, before }))));

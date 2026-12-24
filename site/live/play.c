@@ -105,12 +105,18 @@ GIVES(run) void run(uint32_t blocks)
     }
 }
 
-GIVES(sound_choose) void sound_choose(uint32_t sound, uint32_t style)
+GIVES(sound_choose) void sound_choose(uint32_t family, uint32_t pad)
 {
-    in.now.sound = in.route.sound = (uint8_t)(sound % SOUND_DRUMS);
-    value_put(&in, in.now.sound, J_SOUND, (int32_t)snd_sound(sound % SOUND_DRUMS, style % SND_STYLES)->number);
+    const snd_sound_t *at = patch_sound_at(pad / 4u % SOUND_DRUMS, family % FAMILIES, pad % 4u);
+    if (!at) return;
+    in.now.sound = in.route.sound = (uint8_t)(pad / 4u % SOUND_DRUMS);
+    value_put(&in, in.now.sound, J_SOUND, (int32_t)at->number);
 }
-GIVES(kit_choose) void kit_choose(uint32_t kit) { set_kit_to(&in.now, SND_KIT_NUMBER[kit % SND_KITS]); kit_is_new(&in); }
+GIVES(kit_choose) void kit_choose(uint32_t pad)
+{
+    uint32_t kit = patch_kit_at(pad / 4u % FAMILIES, pad % 4u);
+    if (kit < SND_KITS) { set_kit_to(&in.now, SND_KIT_NUMBER[kit]); kit_is_new(&in); }
+}
 
 GIVES(at_dots) uint16_t *at_dots(void) { return dots; }
 GIVES(at_sound) float *at_sound(void) { return out[0]; }
@@ -166,10 +172,16 @@ static const char *const JOB_IDS[J_COUNT] = {JOBS(JOB_ID)};
 #undef JOB_ID
 #define LIST(name, table) fact_list(name, table[0], sizeof table[0], sizeof table / sizeof table[0])
 
+static void fact_drums(uint32_t kit)
+{
+    fact("\"drums\":[");
+    for (uint32_t d = 0; d < LOW_KEYS && kit < SND_KITS; d++) { if (d) fact(","); fact_text(SND_KIT[kit][d].name); }
+    fact("]");
+}
+
 GIVES(tell) const char *tell(void)
 {
     static const char BUTTONS[BUTTON_COUNT][12] = {"KNOB BANK", "FADER BANK", "<", ">", "OCTAVE -", "OCTAVE +", "ARP", "NOTE REPEAT", "SCALE", "CHORD", "GLOBE", "BT", "PATCH", "PARA", "FX", "SEQ", "SEQ PLAY", "SEQ REC"};
-    static const char DRUMS[LOW_KEYS][12] = {[SND_KICK] = "KICK", [SND_RIM] = "RIM", [SND_SNARE] = "SNARE", [SND_CLAP] = "CLAP", [SND_KICK_SHORT] = "SHORT KICK", [SND_LOW_PERC] = "LOW PERC", [SND_CLOSED_HAT] = "HAT", [SND_HIGH_PERC] = "HIGH PERC", [SND_SHAKER] = "SHAKER", [SND_TOM] = "TOM", [SND_OPEN_HAT] = "OPEN HAT", [SND_RIDE] = "RIDE"};
     char RATES[RATE_KEYS][8] = {{0}};
     for (uint32_t k = 0; k < RATE_KEYS; k++) scr_say(RATES[k], sizeof RATES[k], SCR_REPEAT_NAME[RATE_OF_KEY[k]]);
     facts_at = 0;
@@ -179,15 +191,28 @@ GIVES(tell) const char *tell(void)
     fact_named("notes", SND_NOTES); fact_named("moments", MOMENTS); fact_named("octaves", OCTAVES_MOST); fact_named("koFirst", 36); fact_named("padMost", PAD_MOST);
     fact_colour("RED", RED); fact_colour("GREEN", GREEN); fact_colour("YELLOW", YELLOW);
     for (uint32_t s = 0; s < SOUND_COUNT; s++) fact_colour(SCR_SOUND_NAME[s], SOUND_COLOUR[s]);
-    LIST("buttons", BUTTONS); LIST("drums", DRUMS); LIST("rates", RATES); LIST("chords", SCR_CHORD_NAME); LIST("scales", SCR_SCALE_NAME); LIST("fx", SCR_FX_NAME);
-    LIST("inside", SCR_INSIDE_NAME); LIST("globe", SCR_GLOBE_NAME); LIST("kits", SND_KIT_NAME);
+    LIST("buttons", BUTTONS); LIST("rates", RATES); LIST("chords", SCR_CHORD_NAME); LIST("scales", SCR_SCALE_NAME); LIST("fx", SCR_FX_NAME);
+    LIST("inside", SCR_INSIDE_NAME); LIST("globe", SCR_GLOBE_NAME);
     fact("\"sounds\":[");
-    for (uint32_t s = 0; s < SOUND_DRUMS; s++) {
-        fact(s ? ",[" : "[");
-        for (uint32_t n = 0; n < SND_STYLES; n++) { if (n) fact(","); fact_text(snd_sound(s, n)->name); }
+    for (uint32_t f = 0; f < FAMILIES; f++) {
+        fact(f ? ",[" : "[");
+        for (uint32_t p = 0; p < PAD_COUNT; p++) { const snd_sound_t *at = patch_sound_at(p / 4u, f, p % 4u); if (p) fact(","); fact_text(at ? at->name : ""); }
         fact("]");
     }
-    fact("],\"notesOf\":[");
+    fact("],\"kits\":[");
+    for (uint32_t p = 0; p < PAD_COUNT; p++) {
+        uint32_t kit = patch_kit_at(p / 4u, p % 4u);
+        fact(p ? ",{\"name\":" : "{\"name\":");
+        fact_text(kit < SND_KITS ? SND_KIT_NAME[kit] : "");
+        fact(",");
+        fact_drums(kit);
+        fact("}");
+    }
+    fact("],\"kit\":");
+    fact_text(SND_KIT_NAME[kit_now(&in)]);
+    fact(",");
+    fact_drums(kit_now(&in));
+    fact(",\"notesOf\":[");
     for (uint32_t s = 0; s < SND_KINDS; s++) { if (s) fact(","); fact_number(SND_NOTES_OF[s]); }
     fact("],\"jobs\":[");
     for (uint32_t j = 0; j < J_COUNT; j++) {

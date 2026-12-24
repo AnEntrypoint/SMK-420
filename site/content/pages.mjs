@@ -2,6 +2,7 @@ import { panel, drawing } from '../panel.mjs';
 import { rescue } from './rescue.mjs';
 import { PLAIN, stateOf } from './faults.mjs';
 import { DEMOS } from './demos.mjs';
+import { FAMILIES } from './controls.mjs';
 
 const setups = `<fieldset class="choice"><legend hidden>Setup</legend><label><input type="radio" name="setup" value="alone" checked>Alone</label><label><input type="radio" name="setup" value="ko">With a KO</label><label><input type="radio" name="setup" value="mc">With an MC-420</label></fieldset>`;
 const power = '<button type="button" class="go" data-power aria-pressed="false">Switch on</button>';
@@ -82,27 +83,26 @@ ${dock('Touch a control on the panel, or read on.')}
 <li>A tap is shorter than ${facts.tapMs / 1000} seconds. A tap switches; a hold lasts as long as your finger.</li>
 <li>Hold a button and press a low key: it chooses. If you played drums in the last ${facts.drummingMs / 1000} seconds, hold the button for ${facts.holdMs / 1000} seconds first; before that, the key is still a drum. With FX it is quicker.</li>
 <li>Hold a button and the knobs change their work. Let go, and they are back.</li>
-<li>"At switch-on" gives the value with the first sound, ${facts.sounds[0][0]}. Other sounds start with other values.</li>
+<li>"At switch-on" gives the value with the first sound, ${c.start.lines[2]}. Other sounds start with other values.</li>
 <li>Knobs move from the value they have. Nothing jumps. Turn fast for more.</li>
 <li>"Coming" means: the panel on this page does it already, but the newest version that was played through in the emulator does not have it yet. What has no mark was played there, not on a keyboard.</li>
 <li>While a loop plays, the movement of most knobs repeats, exactly as long as the loop. Turn the knob again to replace it. Movements made with KNOB BANK do not repeat.</li>
 <li>Held a pad or a button by mistake? &lt; takes back the last ${facts.undo} changes of the loops.</li></ul>
 ${partsHtml}` },
 
-{ path: 'sound.html', nav: 'Sound', title: 'Sound', description: 'Hear the 24 sounds and 6 kits, played by the firmware\'s own sound code in the browser.',
+{ path: 'sound.html', nav: 'Sound', title: 'Sound', description: 'Hear the sounds and drum kits, played by the firmware\'s own sound code in the browser.',
 body: `<h1>Sound</h1>
 <p class="text">Press a name to hear it. The firmware's own sound code plays in your browser, dry, as it starts: no effects added. It is not a recording of the keyboard.</p>
 <div class="bar"><button type="button" class="go quiet" data-power aria-pressed="false">Switch on</button><p id="caption" role="status">${kb('live.wasm')} KB, loaded once.</p></div>
-<h2 id="sounds">24 sounds</h2>
-<div style="overflow-x:auto" tabindex="0" role="region" aria-label="Table of sounds"><table><thead><tr><th>Style</th>${facts.sounds.map((_, s) => `<th>${['BASS', 'LEAD', 'STAB', 'PAD'][s]}</th>`).join('')}<th>Kit</th></tr></thead><tbody>
-${facts.kits.map((kit, n) => `<tr><th scope="row">${kit}</th>${facts.sounds.map((list, s) => `<td><button type="button" class="go quiet" data-hear="sound ${s} ${n}">${esc(list[n])}</button></td>`).join('')}<td><button type="button" class="go quiet" data-hear="kit ${n}" aria-label="Kit ${kit}">${kit}</button></td></tr>`).join('')}
-</tbody></table></div>
-<p class="text">Notes at once: BASS ${facts.notesOf[0]}, LEAD ${facts.notesOf[1]}, STAB ${facts.notesOf[2]}, PAD ${facts.notesOf[3]}. Hold PATCH and turn K2 to choose; K1 takes a sound from another family, K8 the kit.</p>
+<h2 id="sounds">Sounds</h2>
+<p class="text">Hold PATCH: K1 turns the pages, a pad chooses. <strong class="mark">Coming.</strong> The panel here has these sounds and kits already; the version played in the emulator still has older ones. A sound comes here when it has passed our measurements. A dash is a pad that is still dark. Notes at once: BASS ${facts.notesOf[0]}, LEAD ${facts.notesOf[1]}, STAB ${facts.notesOf[2]}, PAD ${facts.notesOf[3]}.</p>
+${facts.sounds.map((list, f) => `<h3>${FAMILIES[f]}</h3>${list.some(Boolean) ? `<div style="overflow-x:auto" tabindex="0" role="region" aria-label="Sounds of ${FAMILIES[f]}"><table style="table-layout:fixed;min-width:46rem"><tbody>${['BASS', 'LEAD', 'STAB', 'PAD'].map((kind, k) => `<tr><th scope="row">${kind}, pads ${k * 4 + 1} to ${k * 4 + 4}</th>${list.slice(k * 4, k * 4 + 4).map((n, p) => `<td>${n ? `<button type="button" class="go quiet" data-hear="sound ${f} ${k * 4 + p}">${esc(n)}</button>` : '–'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<p class="text">No sound has passed yet.</p>'}`).join('\n')}
+<h2 id="drums">Drum kits</h2>
+<p class="text">Page KITS. Each kit has its own twelve drums on the lowest keys, from low C up.</p>
+${facts.kits.map((k, p) => k.name ? `<h3>${esc(k.name)}, pad ${p + 1}</h3><p class="text"><button type="button" class="go quiet" data-hear="kit ${p}" aria-label="Kit ${esc(k.name)}">${esc(k.name)}</button></p><p class="text">${k.drums.map(esc).join('; ')}.</p>` : '').join('\n')}
 <h2 id="recordings">Recordings</h2>
 <p class="text">Played by the whole firmware in an emulator. The version stands beside each. The notes came over USB from a computer; they are not loops made on the keyboard. The sound is still being worked on, and nobody has judged these by ear yet. Two faults of the sound are known: false tones in high stabs and pads, and long cymbals that repeat (<a href="state.html#faults">A33, A34</a>). They need a connection.</p>
 <ul class="pieces">${c.tapes.pieces.map(t => `<li><div><b>${t.title}</b><span>${t.bpm} BPM, ${t.length.toLowerCase()}, version <a href="${repo}/commit/${t.build}">${t.build}</a></span></div><audio controls preload="none" src="${t.file}.mp3" aria-label="${t.title}"></audio></li>`).join('')}</ul>
-<h2 id="drums">Twelve drums on the lowest keys</h2>
-<p class="text">From low C: ${facts.drums.map(d => d.toLowerCase()).join(', ')}.</p>
 <h2 id="moves">In a loop</h2>
 <ul class="tasks"><li><a href="play.html#dub"><b>A dub loop, built step by step</b></a></li><li><a href="play.html#first"><b>A first loop</b></a></li><li><a href="play.html#drop"><b>A drop</b></a></li></ul>` },
 
@@ -173,7 +173,7 @@ body: `<div class="text"><h1>Source and credits</h1>
 <p>The full list with all notices: <a href="${repo}/blob/main/LICENSING.md">LICENSING.md</a>.</p>
 <p>This project has nothing to do with M-VAVE. SMK-37 is the name of their keyboard. Other names belong to their owners.</p>
 <h2>The music</h2>
-<p>The kits and sounds are named after music that others made first. Dub: King Tubby and Lee "Scratch" Perry, in Kingston, Jamaica. Techno: Juan Atkins, Derrick May and Kevin Saunderson, from Belleville near Detroit. The bass sound REESE has its name from a record Saunderson made as Reese.</p>
+<p>This instrument stands on music that others made first. Dub: King Tubby and Lee "Scratch" Perry, in Kingston, Jamaica. Techno: Juan Atkins, Derrick May and Kevin Saunderson, from Belleville near Detroit.</p>
 <h2>This site</h2><p>No cookies, no counting of visitors, nothing loaded from elsewhere. After one visit it works without a connection, except the recordings.</p></div>` },
   ];
 };

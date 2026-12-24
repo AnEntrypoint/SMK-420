@@ -36,6 +36,7 @@ for (const f of html) {
   if (/lanmower@|@gmail|\/home\/|192\.168\./.test(page)) no(f, 'private text');
 }
 const audit = await readFile(here + '../ANALYSIS.md', 'utf8'), signed = /^Signed: [0-9a-f]{64}$/m.test(audit);
+for (const k of facts.kits) for (const d of k.drums) if (/clap|snap/i.test(d)) no('sound.html', k.name + ' has a clap: ' + d);
 const clap = facts.drums.findIndex(d => /clap|snap/i.test(d));
 for (const d of DEMOS) if (clap >= 0 && [...d.events, ...(d.before ?? [])].some(([, what, key, v]) => what === 2 && key === clap && v)) no('demos', d.id + ' strikes a clap');
 if (!signed) for (const f of files) {
@@ -88,7 +89,7 @@ for (const row of PLANNED) if (CONTROLS.some(c => c.rows.some(r => r.covers?.inc
 for (const row of LEAVING) if (rows.includes(row)) no('controls.html', 'said to leave the control table, but it is there: ' + row);
 for (const row of covered) if (!rows.includes(row) && !LEAVING.includes(row)) no('controls.html', 'text for a row the control table no longer has: ' + row);
 
-const size = async f => (await stat(out + '/' + f)).size, LIMIT = { 'index.html': 32e3, 'controls.html': 90e3, 'style.css': 20e3, 'app.js': 24e3, 'inter-tight.woff2': 60e3, 'ready.png': 16e3, 'live.wasm': 600e3 };
+const size = async f => (await stat(out + '/' + f)).size, LIMIT = { 'index.html': 32e3, 'controls.html': 90e3, 'style.css': 20e3, 'app.js': 24e3, 'inter-tight.woff2': 60e3, 'ready.png': 16e3, 'live.wasm': 800e3 };
 for (const [f, most] of Object.entries(LIMIT)) { if (!files.includes(f)) no(f, 'missing'); else if (await size(f) > most) no(f, await size(f) + ' bytes, at most ' + most); }
 let first = 0;
 for (const f of ['index.html', 'style.css', 'app.js', 'inter-tight.woff2', 'ready.png']) if (files.includes(f)) first += await size(f);

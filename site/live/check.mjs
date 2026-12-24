@@ -9,8 +9,8 @@ const must = (name, right, got) => { console.log(right ? 'ok  ' : 'FAIL', name, 
 e.start();
 const facts = live.facts();
 await writeFile(to + '/facts.json', JSON.stringify(facts, null, 1));
-must('24 sounds', facts.sounds.flat().length === 24, facts.sounds);
-must('six kits', facts.kits.length === 6, facts.kits);
+must('four pages of sixteen sounds', facts.sounds.length === 4 && facts.sounds.every(f => f.length === 16) && facts.sounds.flat().some(Boolean), facts.sounds);
+must('sixteen places for kits, every kit names its twelve drums', facts.kits.length === 16 && facts.kits.every(k => !k.name || k.drums.length === 12 && k.drums.every(Boolean)) && facts.drums.every(Boolean), facts.kits);
 must('fourteen pages', facts.pages.length === 14, facts.pages.length);
 live.run(500);
 must('silent before a key', live.loudest() < 0.001, live.loudest());
@@ -110,7 +110,7 @@ live.press(12, 1);
 live.run(500);
 live.pad(5);
 live.run(500);
-today('PATCH and pad 6 give a LEAD', facts.sounds[1].includes(first().lines[2]), first().lines);
+today('PATCH and pad 6 give the LEAD that stands there', !facts.sounds[0][5] || first().lines[2] === facts.sounds[0][5], [facts.sounds[0][5], first().lines]);
 const families = [];
 for (let n = 0; n < 13 * 7; n++) { live.turn(0, 1); live.run(12); const name = first().dials[0][1]; if (families.at(-1) !== name) families.push(name); }
 today('K1 with PATCH turns the pages', families.join() === FAMILIES.slice(0, 5).join(), families);

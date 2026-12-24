@@ -29,7 +29,7 @@ const loop = s => s.say('Press an empty pad. It turns red.').pad(0).wait(1300)
   .say('Play. The recording begins with your first note.').bar(BEAT, [...four, ...offs]).wait(4 * BEAT)
   .say('Press the pad again, on the beat. It turns green and the loop plays.').pad(0).wait(4 * BEAT);
 const stab = s => s.tap(B.PATCH).tap(B.PATCH);
-const dub = s => s.say('Hold PATCH and press low D: the dub kit and its sounds.').down(B.PATCH).wait(600).key(2, 120).wait(300).up(B.PATCH).wait(500)
+const dub = s => s.say('Hold PATCH and press low D: a kit and sounds to start a dub with.').down(B.PATCH).wait(600).key(2, 120).wait(300).up(B.PATCH).wait(500)
   .say('Press pad 1, play kick and hat for four beats, press pad 1 again.').pad(0).wait(700).bar(DUB_BEAT, [...four, ...offs]).wait(4 * DUB_BEAT).pad(0).wait(4 * DUB_BEAT)
   .say('Tap PATCH twice for STAB, then CHORD.');
 const dubEnd = s => { stab(s); s.tap(B.CHORD).say('Turn K1 for reverb and K2 for echo.').turn(0, 6200, 500).turn(1, 8600, 600); return s; };
@@ -39,7 +39,7 @@ export const DEMOS = [
   { id: 'echo', title: 'Throw an echo', short: 'Hold FX, then hold low D while you play a note. Let go of D: the echo goes on alone.', before: script(s => { loop(s); stab(s); s.wait(300); }).events,
     ...script(s => s.say('Hold FX and keep it held.').down(B.FX).wait(900).say('Keep FX held. Hold low D and play a note.').key(2, 700).wait(150).key(26, 220, 112).key(29, 220, 112).key(33, 220, 112).wait(550)
       .say('Let go of D. The echo goes on by itself.').wait(2400).say('Once more.').key(2, 700).wait(150).key(24, 220, 112).key(28, 220, 112).key(31, 220, 112).wait(700).up(B.FX).wait(3000)), ends: { plays: [0], sounds: true } },
-  { id: 'dub', title: 'Make a dub loop', short: 'Hold PATCH and press low D for the dub kit. Then record drums on one pad and chords on another.',
+  { id: 'dub', title: 'Make a dub loop', short: 'Hold PATCH and press low D for a kit and sounds. Then record drums on one pad and chords on another.',
     ...script(s => dubEnd(dub(s)).wait(200).say('Press pad 2, play two chords in four beats, press pad 2 again.').pad(1).wait(20).bar(DUB_BEAT, [[0.75, 26, 0.3, 104], [2.5, 26, 0.25, 84]]).wait(4 * DUB_BEAT).pad(1).wait(500)
       .say('Two loops play. Hold FX and low D to throw the next chord.').wait(6000)), ends: { plays: [0, 1], sounds: true } },
   { id: 'mute', title: 'Mute a loop and bring it back', short: 'Press the pad of a playing loop. Press it again.', before: script(loop).events,
