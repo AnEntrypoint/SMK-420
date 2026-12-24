@@ -163,7 +163,7 @@ moves.h|moves_test.c|    if (brief) { brief->was = (int16_t)value; return; }|   
 moves.h|moves_test.c|        if (JOB[job_of_key(b->key)].places) { brief_settles(i, b); continue; }|
 moves.h|moves_test.c|int all = hold == GLOBE && control < CONTROL_KNOBS;|int all = 0;
 instrument.h|moves_test.c|brief_at(i, hold, control)) sound = SOUND_DRUMS;|0) sound = SOUND_DRUMS;
-instrument.h|moves_test.c|act_ends(i); i->hits += ACT_HITS; briefs_settle(i); levels|act_ends(i); i->hits += ACT_HITS; levels
+instrument.h|moves_test.c|i->hits += ACT_HITS; briefs_settle(i); levels|i->hits += ACT_HITS; levels
 instrument.h|moves_test.c|    briefs_settle(i);\n    levels_out(i, &i->now);\n    i->moment|    levels_out(i, &i->now);\n    i->moment
 instrument.h|moves_test.c|    brief_settles(i, brief_of(i, key));|
 instrument.h|moves_test.c|if (e->state == LINE_ASLEEP && line_runs_in(i, e, place)) line_wakes(|if (0) line_wakes(
