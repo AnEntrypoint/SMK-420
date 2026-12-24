@@ -146,7 +146,7 @@ None of these costs measurable time: the values are worked out at the hit.
 
 ## Changing sound or kit while something sounds
 
-`snd_part_sound` copies the part as it was into `past` when a voice still sounds, and marks those voices `old`: they keep patch, dials of the patch and envelope times, while pitch, bend, wheel, filter, shape, length and level go on following the hand. A third sound chosen while the first still rings leaves that copy alone; voices of the second join the newest copy, which takes the first ones along. A drum that sounds keeps the row it was struck with (`snd_drum_of`); where its recorded noise has to make room, the two loudest go on with live noise and the noise of further ones ends. `snd_part_voice` chooses between part and copy outside of the voice, because choosing inside cost 1 us a voice.
+`snd_part_sound` copies the part as it was into `past` when a voice still sounds, and marks those voices `old`: they keep patch, dials of the patch and envelope times, while pitch, bend, wheel, filter, shape, length and level go on following the hand. A third sound chosen before any note of the second leaves that copy alone. If notes of the second sound too, the copy becomes the second sound and what still rings of the first goes on in it. A drum that sounds keeps the row it was struck with (`snd_drum_of`); where its recorded noise has to make room, the two loudest go on with live noise and the noise of further ones ends. `snd_part_voice` chooses between part and copy outside of the voice, because choosing inside cost 1 us a voice.
 
 ## Echo
 

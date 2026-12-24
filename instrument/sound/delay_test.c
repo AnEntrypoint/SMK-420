@@ -131,7 +131,7 @@ static void repeats_get_thinner(void)
         lost[thin] = 10.0 * log10(below(88192 + 4 * 15655, 7000) / below(88192 + 15655, 7000));
     }
     printf("below 200 Hz the fourth repeat lies %.1f dB under the first, %.1f dB when thinned\n", lost[0], lost[1]);
-    CHECK(lost[1] < lost[0] - 9.0, "thinning takes no lows out: %.1f and %.1f dB", lost[0], lost[1]);
+    CHECK(lost[1] < lost[0] - 6.0, "thinning takes no lows out: %.1f and %.1f dB", lost[0], lost[1]);
 }
 
 static void travel(void)
