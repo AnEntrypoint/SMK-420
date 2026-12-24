@@ -156,8 +156,8 @@ static void stage_loop(screen_t *s, const screen_view_t *v)
     uint32_t loop = s->extra->loop;
     uint16_t ink = stage_loop_ink(v->loop[loop].sign);
     stage_title(s, v, loop, ink);
-    stage_put(s, ITEM_KNOBS, 0, 82, 240, 11, ink);
-    for (uint32_t k = 0; k < SIGN_VOLUMES; k++) { stage_item_t *i = stage_put(s, ITEM_SIGN, (int32_t)k * 27, 32 + (int32_t)(k & 1u) * 62, 48, 48, ink); i->sign = STAGE_OWN[k]; i->v = s->extra->own[k]; }
+    stage_put(s, ITEM_KNOBS, 0, 82, 240, 11, ink)->extra = ~(uint32_t)s->extra->own_works & 255u;
+    for (uint32_t k = 0; k < SIGN_VOLUMES; k++) if (s->extra->own_works >> k & 1u) { stage_item_t *i = stage_put(s, ITEM_SIGN, (int32_t)k * 27, 32 + (int32_t)(k & 1u) * 62, 48, 48, ink); i->sign = STAGE_OWN[k]; i->v = s->extra->own[k]; }
     if (s->extra->lanes) stage_lane(s, 152, 88, ink);
 }
 
@@ -531,8 +531,8 @@ static void stage_moved(screen_t *s, const screen_view_t *v)
 
 static __attribute__((noinline)) void stage_empties(screen_t *s, const screen_view_t *v)
 {
-    int done = v->store == SCR_STORE_EMPTIED, nothing = v->store == SCR_STORE_NOTHING, holds = v->store == SCR_STORE_EMPTYING;
-    stage_name(s, 0, 44, SCR_STORE_WORD[v->store % SCR_STORE_STATES], done || nothing ? SCR_INK : SCR_RED);
+    int done = v->store == SCR_STORE_EMPTIED, nothing = v->store == SCR_STORE_NOTHING || v->store == SCR_STORE_GONE, holds = v->store == SCR_STORE_EMPTYING;
+    stage_name(s, 0, 44, SCR_STORE_WORD[v->store % SCR_STORE_STATES], (done || nothing) && v->store != SCR_STORE_GONE ? SCR_INK : SCR_RED);
     stage_put(s, ITEM_FRAME, 0, 88, 240, 96, done || nothing ? SCR_FAINT : SCR_RED)->count = 3;
     if (done || nothing) { stage_name(s, 88, 96, v->store_where, SCR_INK); return; }
     stage_name(s, 44, 42, v->store_where, SCR_INK);
@@ -558,7 +558,7 @@ static __attribute__((noinline)) void stage_store(screen_t *s, const screen_view
         stage_put(s, ITEM_BOX, 5, 60, 230 - over, 80, SCR_FAINT);
         stage_put(s, ITEM_BOX, 235 - over, 60, over, 80, SCR_RED);
         stage_put(s, ITEM_FRAME, 0, 50, 235 - over, 100, SCR_INK)->count = 4;
-        if (v->too_big) { scr_say_number(much, sizeof much, v->too_big); scr_say(much, sizeof much, "% LESS"); }
+        if (v->too_big && v->fewer) { scr_say_number(much, sizeof much, v->too_big); scr_say(much, sizeof much, "% LESS"); }
         stage_name(s, 154, 42, much, SCR_RED);
         stage_name(s, 198, 42, v->fewer ? "FEWER LOOPS" : "EMPTY A PLACE", SCR_INK);
         return;

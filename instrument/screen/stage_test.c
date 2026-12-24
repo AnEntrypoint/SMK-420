@@ -76,6 +76,7 @@ static void rests(void)
     static const int16_t OWN[SIGN_VOLUMES] = {800, 330, 0, 420, 724, 700, 512, 0};
     memset(&extra, 0, sizeof extra);
     memcpy(extra.own, OWN, sizeof OWN);
+    extra.own_works = 255;
     view.extra = &extra;
     view.beat = 700;
     view.runs = 1;
@@ -213,7 +214,7 @@ int main(int count, char **words)
     rests(); view.store = SCR_STORE_FAILED; view.store_what = "WHOLE SET"; view.store_where = "OLD ONE SAFE"; for (uint32_t n = 0; n < 3u; n++) view.store_now[n] = view.store_there[n] = ""; shows(&p, "43-store-failed");
     view.store = SCR_STORE_NO_ROOM; view.too_big = 25; view.fewer = 1; shows(&p, "44-store-no-room");
     static uint16_t page[SCR_STORE_STATES][240 * 240];
-    static const char *const WHERE[SCR_STORE_STATES] = {"", "", "3 EMPTY", "3 WHOLE SET", "3 WHOLE SET", "3 WHOLE SET", "IN 3", "3 WHOLE SET", "FULL", "3 WHOLE SET", "3 WHOLE SET", "3 WHOLE SET", "3 WHOLE SET", "3 IS EMPTY", "3 WHOLE SET", "TO EMPTY"};
+    static const char *const WHERE[SCR_STORE_STATES] = {"", "", "3 EMPTY", "3 WHOLE SET", "3 WHOLE SET", "3 WHOLE SET", "IN 3", "3 WHOLE SET", "FULL", "3 WHOLE SET", "3 WHOLE SET", "3 WHOLE SET", "3 WHOLE SET", "3 IS EMPTY", "3 WHOLE SET", "TO EMPTY", "3 IS GONE"};
     for (uint32_t state = SCR_STORE_OPENING; state < SCR_STORE_STATES; state++) {
         rests(); view.store = (uint8_t)state; view.store_what = state < SCR_STORE_EMPTIES ? "WHOLE SET" : "EMPTY"; view.store_where = WHERE[state];
         view.progress = state == SCR_STORE_EMPTYING || state == SCR_STORE_OPENING ? 50 : 0; view.too_big = 25; view.fewer = 1;

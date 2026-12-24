@@ -61,14 +61,19 @@ static void scr_player_store(screen_live_t *s, const instrument_t *i, screen_vie
     } else if (p->state == STORE_OPEN) v->store = something_sounds(i) ? SCR_STORE_PLAYS : !starts && !p->place ? SCR_STORE_FULL : i->places.place[place].holds && !(starts && p->place) ? SCR_STORE_REPLACES : SCR_STORE_EMPTY_PLACE;
     else v->store = p->state == STORE_WRITES ? SCR_STORE_WRITES : p->state == STORE_DONE ? SCR_STORE_DONE : p->full ? SCR_STORE_NO_ROOM : SCR_STORE_FAILED;
     if (p->state == STORE_OPEN && p->full && v->store != SCR_STORE_PLAYS) v->store = SCR_STORE_NO_ROOM;
-    v->too_big = p->wants > p->frees ? (uint8_t)(((uint32_t)(p->wants - p->frees) * 100u + p->wants - 1u) / p->wants) : 0u;
-    v->fewer = holds == HOLDS_SET || holds == HOLDS_LOOPS;
+    v->too_big = p->frees && p->wants > p->frees ? (uint8_t)(((uint32_t)(p->wants - p->frees) * 100u + p->wants - 1u) / p->wants) : 0u;
+    v->fewer = (holds == HOLDS_SET || holds == HOLDS_LOOPS) && p->frees;
     if (p->state != STORE_CLOSED && store_empties(i) && v->store != SCR_STORE_PLAYS) {
         v->progress = (uint8_t)(!p->empties_ms ? 0u : i->ms - p->empties_ms >= STORE_HOLD_MS ? 100u : (i->ms - p->empties_ms) * 100u / STORE_HOLD_MS);
-        v->store = p->state == STORE_WRITES ? SCR_STORE_EMPTY_WRITES : p->state == STORE_DONE ? SCR_STORE_EMPTIED : p->state != STORE_OPEN ? SCR_STORE_EMPTY_FAILED : !i->places.place[place].holds || (!starts && !place) ? SCR_STORE_NOTHING : p->empties_ms ? SCR_STORE_EMPTYING : SCR_STORE_EMPTIES;
+        v->store = p->state == STORE_WRITES ? SCR_STORE_EMPTY_WRITES : p->state == STORE_DONE ? SCR_STORE_EMPTIED : p->state != STORE_OPEN ? i->places.place[place].holds ? SCR_STORE_EMPTY_FAILED : SCR_STORE_GONE : !i->places.place[place].holds || (!starts && !place) ? SCR_STORE_NOTHING : p->empties_ms ? SCR_STORE_EMPTYING : SCR_STORE_EMPTIES;
     }
     v->store_what = SCR_HOLDS_NAME[holds];
-    if (v->store == SCR_STORE_EMPTIED || v->store == SCR_STORE_NOTHING) { s->where[0] = 0; if (v->store == SCR_STORE_EMPTIED && starts) scr_say(s->where, sizeof s->where, "START"); else if (v->store == SCR_STORE_EMPTIED) scr_say_number(s->where, sizeof s->where, (int32_t)place); scr_say(s->where, sizeof s->where, v->store == SCR_STORE_EMPTIED ? " IS EMPTY" : "TO EMPTY"); }
+    if (v->store == SCR_STORE_EMPTIED || v->store == SCR_STORE_NOTHING || v->store == SCR_STORE_GONE) {
+        s->where[0] = 0;
+        if (v->store != SCR_STORE_NOTHING && starts) scr_say(s->where, sizeof s->where, "START");
+        else if (v->store != SCR_STORE_NOTHING) scr_say_number(s->where, sizeof s->where, (int32_t)place);
+        scr_say(s->where, sizeof s->where, v->store == SCR_STORE_EMPTIED ? " IS EMPTY" : v->store == SCR_STORE_GONE ? " IS GONE" : "TO EMPTY");
+    }
     else if (v->store >= SCR_STORE_EMPTIES && starts) { s->where[0] = 0; scr_say(s->where, sizeof s->where, "MY START"); }
     else if (starts) { s->where[0] = 0; scr_say(s->where, sizeof s->where, p->place ? "OURS AGAIN" : "MINE"); }
     else if (v->store == SCR_STORE_FULL) { s->where[0] = 0; scr_say(s->where, sizeof s->where, "FULL"); }
@@ -286,13 +291,23 @@ static void scr_player_lane(screen_extra_t *to, const instrument_t *i, uint32_t 
     to->lane_written = (uint8_t)(kind == SEEN_FLAT || seen.written > SCREEN_LANE ? (uint32_t)SCREEN_LANE : seen.written);
 }
 
-static void scr_player_volumes(screen_extra_t *to, const instrument_t *i, uint32_t hold)
+static void scr_player_volumes(screen_extra_t *to, const instrument_t *i, uint32_t hold, int touched)
 {
     uint32_t pad = pad_in_hand(i);
     for (uint32_t of = 0; of < 17u; of++) for (uint32_t k = 0; k < SCREEN_VOLUMES; k++) to->volumes[of][k] = (int16_t)volume_effect(i, of, k);
     to->automation = hold == FADER_BANK ? AUTOMATION_HELD : automation_now(i) == 2u ? AUTOMATION_LIVE : AUTOMATION_OFF;
     to->loop = hold == FADER_BANK && pad < LOOP_COUNT ? (uint8_t)pad : SCR_NOBODY;
     to->drum_held = hold == NO_HOLD && drum_in_hand(i) < LOW_KEYS;
+    to->pad_held = 0;
+#ifdef SEEN_STRIP
+    uint32_t strip = strip_now(i);
+    if (strip < LOOP_COUNT && (touched || i->ms - i->pad_ms[strip % PAD_COUNT] >= SCR_HOLD_MS)) {
+        to->pad_held = 1;
+        to->loop = (uint8_t)strip;
+        to->own_works = (uint8_t)strip_works();
+        for (uint32_t k = 0; k < SCREEN_VOLUMES; k++) to->own[k] = (int16_t)(strip_value(i, strip, k) >> 4);
+    }
+#endif
     to->low_drums = i->route.drums_low;
     uint32_t says = i->ms - i->notice_ms < NOTICE_MS ? i->notice : (uint32_t)SAYS_NOTHING;
     to->tells = says == SAYS_AUTOMATION ? TELLS_VOLUMES : says == SAYS_CLEAN ? TELLS_CLEAN : says == SAYS_DROP ? TELLS_DROP : TELLS_NOTHING;
@@ -321,7 +336,7 @@ static void screen_player(screen_live_t *s, const instrument_t *i, uint32_t now_
     if (s->keys_to && s->keys_to != keys_to) s->keys_ms = now_ms;
     s->keys_to = keys_to;
     if (v->page == PAGE_FIXED) hold = NO_HOLD;
-    scr_player_volumes(&s->extra, i, hold);
+    scr_player_volumes(&s->extra, i, hold, s->touched != 0);
     if (s->keys_ms && now_ms - s->keys_ms < 1200u && v->page == PAGE_FIXED && !s->extra.tells) s->extra.tells = TELLS_KEYS;
     v->extra = &s->extra;
     uint32_t drum = s->extra.drum_held ? drum_in_hand(i) : i->picked_drum;

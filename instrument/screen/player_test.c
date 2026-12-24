@@ -140,6 +140,10 @@ int main(int count, char **words)
     picture("SEQ-held");
     let_go(SEQ); pass(100);
     instrument_pad(&in, 1, 100); pass(500);
+    checks++;
+    if (!strncmp(shown.line[4], "ERASE", 5) || !live.extra.pad_held) { bad++; printf("a pad held for 500 ms: %s, its own knobs %u\n", shown.line[4], live.extra.pad_held); }
+    picture("a-held-pad");
+    pass(1000);
     reads("erasing", shown.line[4], "ERASE 2");
     picture("erasing");
     pass(700); instrument_pad(&in, 1, 0); pass(100);
@@ -210,6 +214,38 @@ int main(int count, char **words)
     checks++;
     if (strcmp(view.store_where, "1 IS EMPTY")) { bad++; printf("emptied: %s\n", view.store_where); }
     pass(1600);
+    static const struct { uint8_t wants, frees, less, fewer; } ROOM[] = {{2, 1, 50, 1}, {4, 3, 25, 1}, {3, 1, 67, 1}, {1, 0, 0, 0}, {4, 0, 0, 0}};
+    store_t kept = in.store;
+    for (uint32_t n = 0; n < sizeof ROOM / sizeof *ROOM; n++) {
+        in.store = (store_t){.state = STORE_OPEN, .what = 0, .place = 2, .full = 1, .wants = ROOM[n].wants, .frees = ROOM[n].frees};
+        scr_player_store(&live, &in, &view);
+        checks++;
+        if (view.store != SCR_STORE_NO_ROOM || view.too_big != ROOM[n].less || view.fewer != ROOM[n].fewer) { bad++; printf("wants %u, frees %u: shown %u, %u %% less, fewer %u\n", ROOM[n].wants, ROOM[n].frees, view.store, view.too_big, view.fewer); }
+    }
+    uint8_t holds = in.places.place[1].holds, nothing = 0;
+    while (STORES[nothing] != HOLDS_NOTHING) nothing++;
+    for (uint32_t left = 0; left < 2u; left++) {
+        in.store = (store_t){.state = STORE_FAILED, .what = nothing, .place = 1};
+        in.places.place[1].holds = left ? HOLDS_SET : HOLDS_NOTHING;
+        scr_player_store(&live, &in, &view);
+        checks++;
+        if (view.store != (left ? SCR_STORE_EMPTY_FAILED : SCR_STORE_GONE) || strcmp(view.store_where, left ? "1 WHOLE SET" : "1 IS GONE")) { bad++; printf("emptying failed, left %u: shown %u, %s\n", left, view.store, view.store_where); }
+    }
+    in.places.place[1].holds = holds;
+    in.store = kept;
+    pass(1600);
+    uint32_t mine = 0;
+    while (mine < LOOP_COUNT && in.loops.loop[mine].state == LOOP_EMPTY) mine++;
+    if (mine < LOOP_COUNT) {
+        instrument_pad(&in, mine, 100); pass(60);
+        turn(K1, -400); pass(60);
+        checks++;
+        if (!live.extra.pad_held || live.extra.loop != mine || live.extra.own_works != (uint8_t)strip_works() || live.extra.own[0] != (int16_t)(strip_value(&in, mine, 0) >> 4)) { bad++; printf("a held pad: held %u, loop %u, works %02x, own %d\n", live.extra.pad_held, live.extra.loop, live.extra.own_works, live.extra.own[0]); }
+        picture("a-held-pad-turned");
+        instrument_pad(&in, mine, 0); pass(1600);
+        checks++;
+        if (live.extra.pad_held) { bad++; printf("the pad is let go and still shown\n"); }
+    } else { bad++; printf("no loop to hold\n"); }
     printf("the real instrument on the screen: %u checks, %u wrong; view with live %zu bytes\n", checks, bad, sizeof live + sizeof view);
     return bad != 0;
 }
