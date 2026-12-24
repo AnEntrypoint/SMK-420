@@ -443,7 +443,9 @@ static void sign_light(sign_t *s, int32_t v)
         sign_slope(s, ink, 314 - over, 314, 660 + over, 760 + over, 660, 760);
         sign_slope(s, ink, 314 - over, 314, 264 - over, 364 - over, 264, 364);
     }
-    sign_disc(s, SIGN_HELD, 292, 440, 512, 440);
+    int32_t wide = 200 + v * 240 / SIGN_ONE;
+    sign_disc(s, SIGN_SHADE, 292, 440, 512, 440);
+    sign_disc(s, SIGN_HELD, 512 - wide / 2, wide, 512, wide);
     if (v > 700) sign_disc(s, SIGN_PLAIN, 392, 240, 512, 240);
 }
 

@@ -5,7 +5,7 @@
 #include "sign_draw.h"
 
 enum { STAGE_ITEMS = 64, STAGE_ROWS = 10, STAGE_COLUMNS = 30, STAGE_BAND = 24, STAGE_COLUMN = 8, STAGE_WIDE = 15, STAGE_FULL = 0x3FFFFFFF, STAGE_GLIDES_MS = 180, STAGE_GLIDE_STEPS = 16 };
-enum { STAGE_REST, STAGE_TAKE, STAGE_HOLD, STAGE_LOOP, STAGE_MOVED, STAGE_GLIDES, STAGE_SHAPES, STAGE_SHAPED, STAGE_LIVE, STAGE_STORE, STAGE_ERASE, STAGE_NOTICE, STAGE_DRUM, STAGE_TELLS, STAGE_SCENES };
+enum { STAGE_REST, STAGE_TAKE, STAGE_HOLD, STAGE_LOOP, STAGE_MOVED, STAGE_GLIDES, STAGE_SHAPES, STAGE_SHAPED, STAGE_LIVE, STAGE_STORE, STAGE_ERASE, STAGE_NOTICE, STAGE_DRUM, STAGE_TELLS, STAGE_WARNS, STAGE_SCENES };
 enum { STAGE_MARK = 2 };
 enum { PAD_RUNS, PAD_STILL, PAD_TAKES };
 enum { ITEM_BOX, ITEM_TEXT, ITEM_SIGN, ITEM_PAD, ITEM_BEATS, ITEM_SHAPE, ITEM_LANE, ITEM_KNOBS, ITEM_DASHES, ITEM_FRAME, ITEM_KEYS, ITEM_BACK, ITEM_PATCH };
@@ -113,7 +113,7 @@ static stage_item_t *stage_sign(screen_t *s, const screen_view_t *v, uint32_t c,
     return i;
 }
 
-static const uint8_t STAGE_OWN[SIGN_VOLUMES] = {SIGN_LEVEL, SIGN_FILTER, SIGN_ECHO, SIGN_REVERB, SIGN_PITCH, SIGN_DECAY, SIGN_PAN, SIGN_START};
+static const uint8_t STAGE_OWN[SIGN_VOLUMES] = {SIGN_LEVEL, SIGN_FILTER, SIGN_ECHO, SIGN_REVERB, SIGN_PITCH, SIGN_DECAY, SIGN_DRIVE, SIGN_START};
 
 static int stage_pad_held(const screen_t *s) { return s->extra && s->extra->pad_held && s->extra->loop < 16u && s->extra->automation != AUTOMATION_HELD; }
 
@@ -416,6 +416,23 @@ static void stage_patches(screen_t *s, const screen_view_t *v)
     }
 }
 
+static void stage_warned(screen_t *s, const screen_view_t *v)
+{
+    const scr_warning_t *w = &SCR_WARNING[v->warns % SCR_WARNINGS];
+    stage_put(s, ITEM_SIGN, 0, 1, w->cure == SCR_CURE_COMPUTER ? 56 : 38, 38, SCR_INK)->sign = w->cure == SCR_CURE_COMPUTER ? SIGN_COMPUTER : SIGN_POWER;
+    stage_word(s, 62, 0, 178, 19, w->what, SCR_FACE_LABEL, 0, SCR_RED);
+    stage_word(s, 62, 19, 178, 22, w->step, SCR_FACE_LABEL, 0, SCR_INK);
+}
+
+static void stage_warns(screen_t *s, const screen_view_t *v)
+{
+    const scr_warning_t *w = &SCR_WARNING[v->warns % SCR_WARNINGS];
+    int32_t wide = w->cure == SCR_CURE_COMPUTER ? 210 : 120;
+    stage_name(s, 0, 48, w->what, SCR_RED);
+    stage_put(s, ITEM_SIGN, 120 - wide / 2, 60, wide, 120, STAGE_ORANGE)->sign = w->cure == SCR_CURE_COMPUTER ? SIGN_COMPUTER : SIGN_POWER;
+    stage_name(s, 192, 48, w->step, SCR_INK);
+}
+
 static __attribute__((noinline)) void stage_hold(screen_t *s, const screen_view_t *v)
 {
     if (v->page == PAGE_PATCH && v->patch && v->patches) { stage_patches(s, v); return; }
@@ -429,11 +446,12 @@ static __attribute__((noinline)) void stage_hold(screen_t *s, const screen_view_
         stage_keys(s, v, PAGE_LOOPS, 132, 108, ink);
         return;
     }
-    if (v->page == PAGE_GLOBE && v->warning) { word = v->warning; ink = SCR_RED; }
-    if (v->lower) { stage_name(s, 0, 44, v->chosen ? v->chosen : word, ink); stage_low(s, v, v->page, STAGE_DOOR_INK[STAGE_BUTTON_OF[v->page]]); return; }
+    int warns = v->page == PAGE_GLOBE && v->warns;
+    if (v->lower) { if (warns && !v->chosen) stage_warned(s, v); else stage_name(s, 0, 44, v->chosen ? v->chosen : word, ink); stage_low(s, v, v->page, STAGE_DOOR_INK[STAGE_BUTTON_OF[v->page]]); return; }
     if (v->page == PAGE_PARA) word = "";
-    uint32_t faders = v->page == PAGE_GLOBE && v->warning ? 0u : stage_own_faders(s, v, ink);
-    int32_t top = *word || faders ? 42 : 0, room = faders ? __builtin_ctz(faders) * 61 : 240;
+    if (warns) { stage_warned(s, v); word = ""; }
+    uint32_t faders = warns ? 0u : stage_own_faders(s, v, ink);
+    int32_t top = *word || faders || warns ? 42 : 0, room = faders ? __builtin_ctz(faders) * 61 : 240;
     if (*word && room > 60) stage_word(s, 0, 0, room, 40, word, scr_wide_of(SCR_FACE_HERO, word) <= room ? SCR_FACE_HERO : scr_wide_of(SCR_FACE_VALUE, word) <= room ? SCR_FACE_VALUE : SCR_FACE_TEXT, 0, ink);
     if (v->page == PAGE_LOOPS) { stage_eight(s, v, 42, 20, ink); stage_keys(s, v, PAGE_LOOPS, 100, 140, ink); return; }
     if (v->page == PAGE_SCALE || v->page == PAGE_CHORD || v->page == PAGE_PATCH) { stage_eight(s, v, top + 1, top ? 42 : 62, ink); stage_keys(s, v, v->page, 144, 96, ink); return; }
@@ -588,6 +606,7 @@ static uint32_t stage_scene(const screen_t *s, const screen_view_t *v)
     if (stage_pad_held(s)) return STAGE_LOOP;
     if (s->extra && s->extra->drum_held && !v->held) return STAGE_DRUM;
     if (v->held && v->page != PAGE_FIXED) return STAGE_HOLD;
+    if (v->alarm && v->warns && v->notice == SCR_WARNING[v->warns % SCR_WARNINGS].what) return STAGE_WARNS;
     if (v->notice && *v->notice) return STAGE_NOTICE;
     if (scr_takes(v)) return STAGE_TAKE;
     return STAGE_REST;

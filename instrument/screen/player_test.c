@@ -269,6 +269,21 @@ int main(int count, char **words)
     picture("PATCH-from-the-real-sounds");
     instrument_button(&in, PATCH, 0); pass(1600);
 #endif
+    static screen_live_t fresh;
+    memset(&fresh, 0, sizeof fresh);
+    view.warns = scr_warns(1, 1, 1, 1);
+    uint32_t began = in.ms;
+    for (uint32_t late = 0; late < 9000u; late += 1000u) {
+        view.warns = scr_warns(1, 1, 1, 1);
+        screen_player(&fresh, &in, began + late, &view);
+        int told = view.notice == SCR_WARNING[SCR_WARNS_START].what;
+        checks++;
+        if (late >= SCR_START_MS && told != (late < SCR_WARN_MS)) { bad++; printf("the warning %u ms after the start: %d\n", late, told); }
+    }
+    checks += 5;
+    if (scr_warns(1, 1, 1, 0) != SCR_WELL || scr_warns(0, 0, 1, 0) != SCR_WARNS_FLASH || scr_warns(1, 0, 1, 1) != SCR_WARNS_PADS || scr_warns(1, 1, 0, 1) != SCR_WARNS_WATCHDOG || scr_warns(1, 1, 1, 2) != SCR_WARNS_START) { bad++; printf("a warning names the wrong thing\n"); }
+    for (uint32_t w = SCR_WARNS_FLASH; w < SCR_WARNINGS; w++) if (!SCR_WARNING[w].what[0] || !SCR_WARNING[w].step[0] || !SCR_WARNING[w].cure) { bad++; printf("warning %u says no cure\n", w); }
+    view.warns = 0;
     uint32_t button = SCALE, free = 0;
     while (free < CONTROL_KNOBS && !brief_at(&in, button, free)) free++;
     checks++;

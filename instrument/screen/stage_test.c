@@ -203,8 +203,8 @@ int main(int count, char **words)
     static const uint32_t LOWER[3] = {PAGE_PARA, PAGE_FX, PAGE_GLOBE};
     static const char *const KEYED[3] = {"46-PARA-keys", "47-FX-keys", "48-GLOBE-keys"}, *const SAID[3] = {"SQUARE", "ECHO THROW", "124.0"};
     for (uint32_t n = 0; n < 3u; n++) { holds(LOWER[n]); view.lower = 1; view.choices = n == 2u ? 0 : n ? 4 : 256; view.state = SAID[n]; shows(&p, KEYED[n]); }
-    holds(PAGE_GLOBE); view.warning = "PADS UNTUNED"; shows(&p, "49-GLOBE-warns");
-    rests(); view.notice = "SETUP SKIPPED"; view.alarm = 1; shows(&p, "50-start-warns");
+    holds(PAGE_GLOBE); view.warns = SCR_WARNS_START; shows(&p, "49-GLOBE-warns");
+    for (uint32_t w = SCR_WARNS_FLASH; w < SCR_WARNINGS; w++) { rests(); view.warns = (uint8_t)w; view.notice = SCR_WARNING[w].what; view.notice_value = SCR_WARNING[w].step; view.alarm = 1; snprintf(name, sizeof name, "%u-warns-%u", w == SCR_WARNS_PADS ? 53u : w == SCR_WARNS_START ? 50u : 54u, w); shows(&p, name); }
     rests(); view.touched = F1; view.loud[0] = 90; shows(&p, "51-KEYS-with-meter");
     rests(); for (uint32_t n = 0; n < 16u; n++) view.loop[n].state = view.loop[n].coming = SCR_EMPTY; view.next_free = 0; shows(&p, "42-no-loops");
     static screen_drum_t gaps[12];

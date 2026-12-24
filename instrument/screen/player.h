@@ -238,7 +238,7 @@ static void scr_player_notice(screen_live_t *s, const instrument_t *i, screen_vi
     if (!s->starts) { s->starts = 1; s->began_ms = v->now_ms; s->began = i->revision; }
     if (s->starts == 1 && (v->now_ms - s->began_ms >= SCR_START_MS || s->began != i->revision || s->touched)) s->starts = 2;
     if (s->starts == 1) v->notice = "SMK-420";
-    if (s->starts == 2 && v->warning && !s->touched && v->now_ms - s->began_ms < SCR_WARN_MS) { v->notice = v->warning; v->alarm = 1; }
+    if (s->starts == 2 && v->warns && !s->touched && v->now_ms - s->began_ms < SCR_WARN_MS) { v->notice = SCR_WARNING[v->warns % SCR_WARNINGS].what; v->notice_value = SCR_WARNING[v->warns % SCR_WARNINGS].step; v->alarm = 1; }
     if (scr_in_take(i)) { v->notice = "SMK IN TAKE"; v->alarm = 1; }
     if (!says || says >= sizeof SAID / sizeof SAID[0] || i->ms - i->notice_ms >= NOTICE_MS) return;
     if (s->touched && (int32_t)(s->touched_ms - i->notice_ms) > 0) return;

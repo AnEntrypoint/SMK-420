@@ -373,7 +373,6 @@ static void view_start(void)
     view.sound = "ROUND";
     view.family = "BASS";
     view.flags = "";
-    view.warning = !smk_trim_ok ? "PADS UNTUNED" : !smk_start.watchdog ? "NO WATCHDOG" : 0;
     view.page = PAGE_FIXED;
     memcpy(view.value, VALUES, sizeof VALUES);
     memcpy(view.base, VALUES, sizeof VALUES);
@@ -410,7 +409,7 @@ static int view_turn(void)
     if (turned != turns) { turns = turned; screen_touch(&live, instrument.turned, fm1_ms); }
     screen_player(&live, &instrument, fm1_ms, &view);
     screen_far(&far_shown, &instrument.far, view.held ? controls_hold(&instrument.controls) : NO_HOLD, fm1_ms, &view);
-    view.warning = !smk_trim_ok ? "PADS UNTUNED" : !smk_start.watchdog ? "NO WATCHDOG" : bootguard.failed ? "SETUP SKIPPED" : 0;
+    view.warns = scr_warns(flash_ok, smk_trim_ok, (int)smk_start.watchdog, (int)bootguard.failed);
     return 1;
 }
 

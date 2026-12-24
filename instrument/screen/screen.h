@@ -38,11 +38,11 @@ typedef struct {
     const uint32_t *shapes;
     const screen_patch_t *patch;
     const screen_drum_t *drum;
-    const char *family_name, *warning;
+    const char *family_name;
     const char *given[CONTROL_COUNT], *sound, *family, *flags, *state, *chosen, *notice, *notice_small, *notice_value;
     const char *store_what, *store_where, *store_now[3], *store_there[3], *modes[SCR_MODES];
     uint16_t tempo, choices, filled, moves, missing, take_length;
-    uint8_t filters, loud[3], runs, link, side, keys_to, low_to, take, picked, next_free, page, held, touched, erases, progress, store, station, alarm, limits, bars_at, bars_of, picks, inputs, patches, patch_now, family_now, families, lower, too_big, fewer, keeps;
+    uint8_t filters, loud[3], runs, link, side, keys_to, low_to, take, picked, next_free, page, held, touched, erases, progress, store, station, alarm, limits, bars_at, bars_of, picks, inputs, patches, patch_now, family_now, families, lower, too_big, fewer, keeps, warns;
 } screen_view_t;
 
 enum { SCR_FACE_LABEL, SCR_FACE_TEXT, SCR_FACE_VALUE, SCR_FACE_HERO, SCR_FACE_GIANT, SCR_FACE_HUGE };
@@ -302,10 +302,21 @@ static uint32_t scr_mixed_text(uint32_t sum, const char *text)
     return sum * 31u;
 }
 
+enum { SCR_WELL, SCR_WARNS_FLASH, SCR_WARNS_PADS, SCR_WARNS_WATCHDOG, SCR_WARNS_START, SCR_WARNINGS };
+enum { SCR_CURE_NONE, SCR_CURE_POWER, SCR_CURE_COMPUTER };
+typedef struct { char what[16], step[16]; uint8_t cure; } scr_warning_t;
+static const scr_warning_t SCR_WARNING[SCR_WARNINGS] = {
+    [SCR_WARNS_FLASH] = {"NO MEMORY", "OFF THEN ON", SCR_CURE_POWER},
+    [SCR_WARNS_PADS] = {"PADS UNTUNED", "RESTORE ON PC", SCR_CURE_COMPUTER},
+    [SCR_WARNS_WATCHDOG] = {"NO WATCHDOG", "OFF THEN ON", SCR_CURE_POWER},
+    [SCR_WARNS_START] = {"SETUP SKIPPED", "OFF THEN ON", SCR_CURE_POWER},
+};
+static uint8_t scr_warns(int memory, int tuned, int watched, int skipped) { return !memory ? SCR_WARNS_FLASH : !tuned ? SCR_WARNS_PADS : !watched ? SCR_WARNS_WATCHDOG : skipped ? SCR_WARNS_START : SCR_WELL; }
+
 static uint32_t scr_seen(const screen_view_t *v)
 {
     uint32_t beat = v->beat, blink = v->runs ? 0u : v->now_ms >> 8 & 1u;
-    const char *const words[] = {v->sound, v->family, v->flags, v->state, v->chosen, v->notice, v->notice_small, v->notice_value, v->store_what, v->store_where, v->warning};
+    const char *const words[] = {v->sound, v->family, v->flags, v->state, v->chosen, v->notice, v->notice_small, v->notice_value, v->store_what, v->store_where};
     uint32_t sum = scr_summed(beat * 2u + blink, v->value, (uint32_t)(sizeof *v - __builtin_offsetof(screen_view_t, value)) / 4u);
     if (v->extra) sum = scr_summed(sum, v->extra, sizeof *v->extra / 4u);
     sum = (sum ^ (uint32_t)(uintptr_t)v->drum) * 16777619u ^ (uint32_t)(uintptr_t)v->patch;
