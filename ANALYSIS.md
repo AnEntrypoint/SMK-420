@@ -177,4 +177,4 @@ So it is a second net, never a reason to allow a write.
 
 ## Signature
 
-None. It needs, for one exact package by its SHA-256: every fault above closed or shown harmless, the conditions above met, D1 to D8 and D10 with a red proof, the way there and back proven as in condition 7, and S1 green in strict time, with no block of the heaviest set over 50 % on either core.
+None. It is needed for installing on a keyboard; playing a package in the emulator needs none. It needs, for one exact package by its SHA-256: every fault above closed or shown harmless, the conditions above met, D1 to D8 and D10 with a red proof, the way there and back proven as in condition 7, and S1 green in strict time, with no block of the heaviest set over 50 % on either core.
