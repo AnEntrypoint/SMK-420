@@ -401,6 +401,26 @@ static void the_other_side(void)
     in.link.port = LINK_NOWHERE;
 }
 
+static void a_take_of_its_own_beside_the_other(void)
+{
+    starts();
+    tap(REC); key(20, 100); pass(700);
+    uint32_t pad = in.loops.take;
+    SAME("a take runs here", pad < LOOP_COUNT, 1);
+    in.link.port = 0;
+    TELLS(FAR_ANNOUNCE, 0, 12, 1, 0, 0);
+    TELLS(FAR_STATES, FAR_PLAYS | FAR_PLAYS << 3, FAR_PLAYS | FAR_PLAYS << 3, 0, 0, 0, 0, 0, 0, 0, 0);
+    for (uint32_t side = 0; side < 2u; side++) {
+        controls_side(&in.controls, side ? SIDE_MC420 : SIDE_SMK);
+        far_looks();
+        SAME("the take shown is the one that runs here", view.take, pad);
+        SAME("and it is shown as taking", view.loop[pad % LOOP_COUNT].state, SCR_RECORDS);
+    }
+    controls_side(&in.controls, SIDE_SMK);
+    far_start(&in.far);
+    in.link.port = LINK_NOWHERE;
+}
+
 static void plays_at_random(uint32_t seed, uint32_t for_ms)
 {
     uint32_t held = 0, keys = 0, pads = 0;
@@ -429,6 +449,7 @@ int main(int count, char **given)
     where_the_keys_go();
     the_sounds_to_choose();
     the_other_side();
+    a_take_of_its_own_beside_the_other();
     for (uint32_t seed = 1; seed <= 4u; seed++) plays_at_random(seed, 30000);
     printf("what the screen is told against the instrument: %u checks, %u wrong\n", checks, bad);
     return bad != 0;
