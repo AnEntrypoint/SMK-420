@@ -311,7 +311,7 @@ static const scr_warning_t SCR_WARNING[SCR_WARNINGS] = {
     [SCR_WARNS_FLASH] = {"NO MEMORY", "OFF THEN ON", SCR_CURE_POWER},
     [SCR_WARNS_PADS] = {"PADS UNEVEN", "RESTORE ON PC", SCR_CURE_COMPUTER},
     [SCR_WARNS_WATCHDOG] = {"NO WATCHDOG", "OFF THEN ON", SCR_CURE_POWER},
-    [SCR_WARNS_START] = {"SET NOT LOADED", "OFF THEN ON", SCR_CURE_POWER},
+    [SCR_WARNS_START] = {"SET NOT LOADED", "WAIT 30S>OFF>ON", SCR_CURE_POWER},
 };
 static uint8_t scr_warns(int memory, int tuned, int watched, int skipped) { return !memory ? SCR_WARNS_FLASH : !tuned ? SCR_WARNS_PADS : !watched ? SCR_WARNS_WATCHDOG : skipped ? SCR_WARNS_START : SCR_WELL; }
 

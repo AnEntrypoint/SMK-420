@@ -75,12 +75,12 @@ int main(int count, char **words)
     reads("the start", shown.line[2], "SMK-420");
     picture("the-start");
     key(LOW_C, 20);
-    reads("the start ends with the first key", shown.line[2], "ROUND");
+    reads("the start ends with the first key", shown.line[2], set_sound(&in.now, 0)->name);
     live.starts = 0;
     pass(1400);
     reads("the start again", shown.line[2], "SMK-420");
     pass(200);
-    reads("sound", shown.line[2], "ROUND");
+    reads("sound", shown.line[2], set_sound(&in.now, 0)->name);
     reads("family", shown.line[4], "BASS");
     picture("switched-on");
     hold(REC, 30); let_go(REC);
@@ -124,7 +124,8 @@ int main(int count, char **words)
     reads("what is on", shown.line[5], "CHORD D MINOR");
     picture("chord-and-scale-on");
     hold(FADER_BANK, 400); key(LOW_C, 30);
-    reads("the drum", shown.line[2], "DRUM 1");
+    const char *kick = SND_KIT[kit_now(&in)][0].name;
+    reads("the drum", shown.line[2], kick[0] ? kick : "DRUM 1");
     turn(K3, 3000);
     reads("the kick's third knob", shown.dial[K3].name, "RUMBLE");
     picture("a-kick-picked,-RUMBLE-turned");
@@ -289,7 +290,7 @@ int main(int count, char **words)
     }
     checks += 5;
     if (scr_warns(1, 1, 1, 0) != SCR_WELL || scr_warns(0, 0, 1, 0) != SCR_WARNS_FLASH || scr_warns(1, 0, 1, 1) != SCR_WARNS_PADS || scr_warns(1, 1, 0, 1) != SCR_WARNS_WATCHDOG || scr_warns(1, 1, 1, 2) != SCR_WARNS_START) { bad++; printf("a warning names the wrong thing\n"); }
-    for (uint32_t w = SCR_WARNS_FLASH; w < SCR_WARNINGS; w++) if (!SCR_WARNING[w].what[0] || !SCR_WARNING[w].step[0] || !SCR_WARNING[w].cure) { bad++; printf("warning %u says no cure\n", w); }
+    for (uint32_t w = SCR_WARNS_FLASH; w < SCR_WARNINGS; w++) if (!SCR_WARNING[w].what[0] || !SCR_WARNING[w].step[0] || !SCR_WARNING[w].cure || scr_wide_of(SCR_FACE_TEXT, SCR_WARNING[w].what) > 240 || scr_wide_of(SCR_FACE_TEXT, SCR_WARNING[w].step) > 240) { bad++; printf("warning %u says no cure, or more than the glass holds\n", w); }
     view.warns = 0;
     uint32_t button = SCALE, free = 0;
     while (free < CONTROL_KNOBS && !brief_at(&in, button, free)) free++;
