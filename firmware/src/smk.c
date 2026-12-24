@@ -385,14 +385,17 @@ static screen_far_t far_shown __attribute__((section(".pool")));
 static void lights_turn(void)
 {
     static uint32_t sent_ms;
+    static uint16_t pads_seen;
     colour_t pad[PAD_COUNT];
     uint8_t lit[BUTTON_COUNT];
+    uint16_t pads = *(volatile uint16_t *)&instrument.pads;
+    int touched = pads != pads_seen;
+    pads_seen = pads;
     lights_buttons(&instrument, &view, lit);
     for (uint32_t b = 0; b < BUTTON_COUNT; b++) fm1_led[b] = lit[b] == BRIGHT ? 1u : lit[b] == FAINT ? 2u : 0u;
-    if (fm1_ms - sent_ms < 50u) return;
     lights_pads(&instrument, &view, pad);
     for (uint32_t p = 0; p < PAD_COUNT; p++) padled_set(p, pad[p].red, pad[p].green, pad[p].blue);
-    if (!padled_dirty) return;
+    if (!padled_dirty || (!touched && fm1_ms - sent_ms < 50u)) return;
     sent_ms = fm1_ms;
     padled_flush();
 }
