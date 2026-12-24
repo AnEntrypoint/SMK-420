@@ -290,13 +290,6 @@ static void sign_peak(sign_t *s, int32_t v)
 
 static const uint8_t SIGN_VOLUME[SIGN_VOLUMES] = {SIGN_PUMP, SIGN_GATE, SIGN_OFFBEAT, SIGN_GALLOP, SIGN_TREMOLO, SIGN_SHORTEN, SIGN_SWELL, SIGN_DROPS};
 
-static int32_t sign_soft(int32_t x) { return x * x / SIGN_ONE * (3 * SIGN_ONE - 2 * x) / SIGN_ONE; }
-static int32_t sign_round(int32_t turns)
-{
-    int32_t x = turns & (SIGN_ONE - 1);
-    return SIGN_ONE - sign_soft(x < SIGN_MIDDLE ? 2 * x : 2 * SIGN_ONE - 2 * x);
-}
-
 static snd_spot_t sign_spot(int32_t at) { return snd_spot_of((uint32_t)at * 15u >> 4, 0.0f); }
 
 static int32_t sign_volume_at(uint32_t kind, int32_t v, int32_t at)

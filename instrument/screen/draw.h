@@ -73,12 +73,12 @@ static uint32_t scr_cover(const uint8_t *dots, const scr_glyph_t *g, int32_t x, 
     return cover < 0 ? 0u : cover > 32 ? 32u : (uint32_t)cover;
 }
 
-static void scr_write_text(const scr_canvas_t *to, const scr_cell_t *c, const char *text, uint32_t style, uint32_t align, int32_t middle, int32_t inset, uint16_t ink)
+static void scr_write_text(const scr_canvas_t *to, int32_t room, const char *text, uint32_t style, uint32_t align, int32_t middle, uint16_t ink)
 {
-    while (style && scr_wide_of(style, text) > c->w - 2 * inset) style--;
+    while (style && scr_wide_of(style, text) > room) style--;
     const scr_face_t *f = &SCR_FACES[SCR_STYLE[style].face];
     int32_t times = SCR_STYLE[style].times, soft = times > 1, wide = scr_wide_of(style, text), foot = middle + f->capital * times / 2;
-    int32_t pen = (align == 0 ? inset : align == 1 ? (c->key ? c->inset + (c->key - wide) / 2 : (c->w - wide) / 2) : c->w - inset - wide) * 16 + 8;
+    int32_t pen = (align == 0 ? 0 : align == 1 ? (room - wide) / 2 : room - wide) * 16 + 8;
     for (; *text; text++) {
         const scr_glyph_t *g = scr_glyph(f, *text);
         if (!g) continue;

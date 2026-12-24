@@ -13,20 +13,7 @@ static void stage_signs(const scr_canvas_t *to, const stage_item_t *i, const sig
 static void stage_text(const scr_canvas_t *to, const stage_item_t *i, int32_t x, int32_t y, int32_t w, int32_t h, uint32_t style, uint32_t align, uint16_t ink)
 {
     const scr_canvas_t moved = {to->pixels, (int16_t)(to->left - x), (int16_t)(to->top - y), to->w, to->h};
-    const scr_cell_t cell = {.w = (uint8_t)w, .h = (uint8_t)h};
-    scr_write_text(&moved, &cell, i->text, style, align, h / 2, 0, ink);
-}
-
-static scr_canvas_t stage_part(const scr_canvas_t *to, int32_t from, int32_t until)
-{
-    scr_canvas_t part = *to;
-    if (from < to->top) from = to->top;
-    if (until > to->top + to->h) until = to->top + to->h;
-    if (until < from) until = from;
-    part.pixels += (from - to->top) * to->w;
-    part.top = (int16_t)from;
-    part.h = (int16_t)(until - from);
-    return part;
+    scr_write_text(&moved, w, i->text, style, align, h / 2, ink);
 }
 
 static __attribute__((noinline)) void stage_draw_pad(const scr_canvas_t *to, const stage_item_t *i, const uint8_t (*notes)[SCREEN_PARTS])

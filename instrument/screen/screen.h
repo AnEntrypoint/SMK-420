@@ -48,7 +48,6 @@ typedef struct {
 enum { SCR_FACE_LABEL, SCR_FACE_TEXT, SCR_FACE_VALUE, SCR_FACE_HERO, SCR_FACE_GIANT, SCR_FACE_HUGE };
 enum { SCR_BAND = 24, SCR_PIXELS = 120 * SCR_BAND };
 typedef struct { uint8_t x, y, w, h; } screen_rect_t;
-typedef struct { uint8_t w, h, inset, key; } scr_cell_t;
 
 #define SCR_RGB(r, g, b) ((uint16_t)(((r) >> 3) << 11 | ((g) >> 2) << 5 | (b) >> 3))
 #define SCR_INK SCR_RGB(243, 238, 248)
@@ -267,13 +266,6 @@ static const char *scr_name(uint32_t job, int32_t value)
 static int scr_blink(const screen_view_t *v) { return v->runs ? !(v->beat >> 5 & 1u) : !(v->now_ms >> 8 & 1u); }
 static int scr_takes(const screen_view_t *v) { return v->take < 16u; }
 static uint16_t scr_side_ink(const screen_view_t *v) { return SCR_SIDE_INK[v->side ? SCR_TO_MC420 : SCR_TO_SMK]; }
-
-static void scr_state_inks(uint32_t state, uint16_t *ink, uint16_t *paper)
-{
-    static const uint16_t INKS[4][2] = {{SCR_SHADE, SCR_GROUND}, {SCR_RED, SCR_DARK_RED}, {SCR_GREEN, SCR_DARK_GREEN}, {SCR_YELLOW, SCR_DARK_YELLOW}};
-    *ink = INKS[state & 3u][0];
-    *paper = INKS[state & 3u][1];
-}
 
 static void scr_say_taken(const screen_view_t *v, char *to, uint32_t room)
 {
