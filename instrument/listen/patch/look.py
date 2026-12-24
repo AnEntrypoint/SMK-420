@@ -1,0 +1,62 @@
+import importlib
+import json
+import pathlib
+import sys
+
+import numpy as np
+from scipy import signal
+
+import gate
+from bench import RATE
+
+HELD = {'bass': 0.5, 'lead': 1.0, 'stab': 0.5, 'pad': 8.0}
+
+
+def scale(value, low, high):
+    return round(float(np.clip(np.log(max(value, 1e-9) / low) / np.log(high / low), 0, 1)), 2)
+
+
+def look(name, sound):
+    middle, held = sound.get('note', sum(sound['range']) // 2), HELD[sound['kind']]
+    heard = gate.notes(name, sound, [(0, held * 2, middle, 100)], held * 2 + 6)
+    mid = heard.mean(1)
+    f, t, z = signal.stft(mid, RATE, nperseg=2048, noverlap=2048 - 480)
+    power = np.abs(z) ** 2
+    loud = 10 * np.log10(power.sum(0) + 1e-14)
+    top = int(loud.argmax())
+    sounding = np.flatnonzero(loud > loud.max() - 20)
+    lasts = (sounding[-1] - sounding[0] + 1) * 480 / RATE
+    square = f ** 2
+    ear = (12194 ** 2 * square ** 2 / ((square + 20.6 ** 2) * np.sqrt((square + 107.7 ** 2) * (square + 737.9 ** 2)) * (square + 12194 ** 2) + 1e-9)) ** 2
+    part = power[:, sounding] * ear[:, None]
+    centre = np.exp((np.log(f[1:, None]) * part[1:]).sum(0) / (part[1:].sum(0) + 1e-14))
+    weight = part.sum(0)
+    bright = np.exp((np.log(centre) * weight).sum() / weight.sum())
+    edges = 60 * 2 ** (np.arange(25) / 3)
+    bands = np.array([part[(f >= a) & (f < b)].sum(0) for a, b in zip(edges, edges[1:])]) + 1e-12
+    shape = 10 * np.log10(bands / bands.sum(0))
+    shape = np.maximum(shape, -35)
+    steps = shape[:, ::max(1, len(sounding) // 24)]
+    share = 10 ** (steps.mean(1) / 20)
+    moving = float(np.sqrt((np.diff(steps, axis=1) ** 2 * share[:, None]).sum() / (share.sum() * max(1, steps.shape[1] - 1)))) if steps.shape[1] > 2 else 0.0
+    return {'bright': scale(bright, 80, 4000), 'long': scale(lasts, 0.03, 8.5), 'moving': scale(moving, 0.5, 8)}, (round(float(bright)), round(lasts, 3), round(moving, 2))
+
+
+def main():
+    path = pathlib.Path(__file__).parent / 'list.json'
+    book, writes = json.loads(path.read_text()), '--write' in sys.argv
+    for family in (a for a in sys.argv[1:] if a != '--write'):
+        sounds = importlib.import_module(family).SOUNDS
+        for name, sound in sounds.items():
+            found, raw = look(name, sound)
+            print(f'{family:7} {name:13} {found} {raw}')
+            for entry in book['sounds']:
+                if writes and entry['name'] == name and entry['family'].lower() == family and entry['state'] == 'passed':
+                    entry['look'] = found
+    if writes:
+        rows = lambda key: ',\n'.join('  ' + json.dumps(e, separators=(',', ':'), ensure_ascii=False) for e in book[key])
+        path.write_text('{\n "look":' + json.dumps(book['look']) + ',\n "families":' + json.dumps(book['families']) + ',\n "sounds":[\n' + rows('sounds') + '\n ],\n "kits":[\n' + rows('kits') + '\n ]\n}\n')
+
+
+if __name__ == '__main__':
+    main()
