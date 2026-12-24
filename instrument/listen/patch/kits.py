@@ -61,6 +61,9 @@ def bursts(sound):
     return count + (rising and top > limit)
 
 
+SILENT = 1e-5
+
+
 def judged(name, kit):
     wrong, found, prints = [], {}, {}
     missing = set(DRUM_NAMES) - set(kit['drums'])
@@ -68,6 +71,10 @@ def judged(name, kit):
         wrong.append('missing ' + ', '.join(sorted(missing)))
     for drum in kit['drums']:
         if kit.get('names', {}).get(drum) == 'Empty':
+            peak = float(np.max(np.abs(struck(name, kit, drum, (40, 80, 120, 100)))))
+            if peak > SILENT:
+                wrong.append(f'{drum} is named Empty and makes sound: peak {peak:.2g}')
+            found[drum] = {'peak': peak}
             continue
         hits = struck(name, kit, drum, (40, 80, 120, 100, 100, 100))
         parts = [cut(hits, i * 2 + 0.5, 1.9) for i in range(6)]
@@ -83,6 +90,8 @@ def judged(name, kit):
             wrong.append(f'{drum} is the same at every hit')
     kick = found.get('KICK', {}).get('level', 0)
     for drum, f in found.items():
+        if 'level' not in f:
+            continue
         under = kick - f['level']
         if not (4 if drum in QUIET else -1) <= under <= 24:
             wrong.append(f'{drum} lies {under:.1f} dB under the kick')
