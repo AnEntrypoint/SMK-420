@@ -51,6 +51,8 @@ static void own_put(instrument_t *i, uint32_t pad, uint32_t own, int32_t value)
     loops_t *l = &i->loops;
     loop_t *p = &l->loop[pad];
     if (p->state == LOOP_EMPTY) return;
+    if (value < 0) value = 0;
+    if (value > VALUE_TOP) value = VALUE_TOP;
     uint32_t start = p->start, quantise = p->quantise, swing = p->swing;
     p->own[own] = (int16_t)value;
     loop_derives(p, own);
@@ -264,8 +266,8 @@ SND_RARE static void speed_flat(instrument_t *i, uint32_t pad, int32_t value)
     if (e) { value_to(i, e->key, e->before); l->paced &= (uint16_t)~(1u << pad); i->speeds &= (uint16_t)~(1u << pad); }
     loop_t to = loop_wanted(l, pad);
     if (e && l->changes >> pad & 1u) { l->step++; back_keep(l, pad, 0); }
-    to.own[OWN_SPEED] = (int16_t)value;
     to.speed = (int8_t)((int32_t)job_place(J_LOOP_SPEED, value) - 2);
+    to.own[OWN_SPEED] = (int16_t)place_value(J_LOOP_SPEED, (uint32_t)(to.speed + 2));
     to.held = 0;
     loop_change(l, pad, to);
     if (e) line_sleeps(e, l->step);
@@ -367,6 +369,20 @@ SND_RARE static void moves_wake(instrument_t *i)
 {
     i->moves_bpm = i->beat.bpm;
     for (uint32_t n = 0; n < LINE_COUNT; n++) i->lines.line[n].due = (uint16_t)i->moves_turn;
+}
+
+static void moves_resume(instrument_t *i)
+{
+    i->speeds = i->speeds_seen = 0;
+    i->moves_at = 0;
+    i->loops.paced = 0;
+    for (uint32_t n = 0; n < LINE_COUNT; n++) {
+        line_t *e = &i->lines.line[n];
+        if (e->state != LINE_ON) continue;
+        e->passed = e->seen = e->slide = e->rests = e->read_at = 0;
+        e->reads = e->base = NO_NODE;
+        e->out = e->live;
+    }
 }
 
 static void moves_begin(instrument_t *i, uint32_t ticks)

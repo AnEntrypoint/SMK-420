@@ -91,8 +91,10 @@ static int32_t line_between(const lines_t *l, const line_t *e, uint32_t a, uint3
     const node_t from = l->node[a];
     if (b >= LINE_NODES || e->steps) return from.value;
     const node_t to = l->node[b];
-    int32_t wide = (int32_t)line_since(e, to.at, from.at);
-    return wide ? from.value + (to.value - from.value) * (int32_t)line_since(e, place, from.at) / wide : to.value;
+    int32_t wide = (int32_t)line_since(e, to.at, from.at), since = (int32_t)line_since(e, place, from.at);
+    if (!wide) return to.value;
+    if (since > wide) since = wide;
+    return from.value + (to.value - from.value) * since / wide;
 }
 
 static uint32_t line_node_at(const lines_t *l, const line_t *e, uint32_t place)

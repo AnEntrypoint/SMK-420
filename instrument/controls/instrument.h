@@ -707,6 +707,7 @@ SND_RARE static void play_pressed(instrument_t *i)
     out_play_pressed(&i->out, i->ms);
     if (i->loops.stopped) {
         if (first_take(i)) return;
+        moves_resume(i);
         loops_resume(&i->loops, now);
         out_first_loop(&i->out, i->loops.top + BAR_TICKS);
         says(i, SAYS_PLAY, 0);

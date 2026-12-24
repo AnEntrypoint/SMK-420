@@ -211,7 +211,7 @@ static const char *sets_differ(const set_t *a, const set_t *b, int sounding_only
 }
 static uint32_t loop_sum(const instrument_t *i, uint32_t pad)
 {
-    const loop_t p = loop_unheld(i->loops.loop[pad]);
+    const loop_t p = loop_unheld(loop_wanted(&i->loops, pad));
     if (!loop_full(&p) || p.chain == NO_CHAIN) return 0;
     uint32_t age = (uint16_t)(i->loops.step - p.born), period = loop_ticks(&p, loop_period(&p)), sum;
     int64_t from = (int32_t)(p.origin - i->loops.top);
@@ -947,6 +947,15 @@ static void stops_and_compares(const char *what, uint32_t rest)
     if (plays(&instrument)) presses(PLAY);
     expect(!plays(&instrument), "S24", "PLAY does not stop it");
     levels_out(&instrument, &instrument.now);
+    for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) if (instrument.loops.changes >> pad & 1u) {
+        loop_t to = instrument.loops.coming[pad];
+        to.origin = instrument.loops.loop[pad].origin;
+        to.state = instrument.loops.loop[pad].state;
+        instrument.loops.loop[pad] = to;
+        instrument.loops.changes &= (uint16_t)~(1u << pad);
+        instrument.loops.cursor[pad].ready = 0;
+        loop_paces(&instrument.loops, pad, to.own[OWN_SPEED]);
+    }
     uint32_t moved = lines_on(&instrument), full;
     stores(HOLDS_SET, 1);
     full = instrument.store.full;
@@ -1195,7 +1204,7 @@ static void in_range(void)
         nodes += e->nodes;
         expect(e->state != LINE_COMING || i->bring.state != BRING_NONE, "S27", "a move stays half brought");
         if (e->state != LINE_ON) continue;
-        expect(e->pad < LOOP_COUNT && key_repeats(e->key) && e->live >= 0 && e->live <= VALUE_TOP && e->before >= 0 && e->before <= VALUE_TOP, "S27", "a move is out of range");
+        expect(e->pad < LOOP_COUNT && (e->nodes ? key_repeats(e->key) : key_known(e->key)) && e->live >= 0 && e->live <= VALUE_TOP && e->before >= 0 && e->before <= VALUE_TOP, "S27", "a move is out of range");
         for (uint32_t p = e->nodes ? e->head : (uint32_t)NO_NODE; p != NO_NODE && count <= LINE_NODES; p = i->lines.node[p].next) { count++; expect(p < LINE_NODES && i->lines.node[p].at < e->span && i->lines.node[p].value >= 0 && i->lines.node[p].value <= VALUE_TOP, "S27", "a point of a move is out of range"); }
         expect(count == e->nodes && (!count || (e->span <= LONGEST && e->from < e->span && e->at < e->span)), "S27", "a move's points are miscounted");
     }
