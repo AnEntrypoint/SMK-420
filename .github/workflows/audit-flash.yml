@@ -70,7 +70,10 @@ jobs:
       - if: matrix.kind == 'broken'
         run: python3 instrument/audit/flash/break.py
       - if: matrix.kind == 'torn'
-        run: python3 instrument/audit/flash/torn.py && echo FM1_STUB_LOCK=update >> "$GITHUB_ENV"
+        run: |
+          python3 instrument/audit/flash/torn.py
+          echo FM1_STUB_LOCK=update >> "$GITHUB_ENV"
+          echo 'torn: the changed boot stub is declared for this throwaway build only; the lock file on main is unchanged.' >> "$GITHUB_STEP_SUMMARY"
       - if: matrix.kind == 'edges'
         run: python3 instrument/audit/flash/open_edges.py
       - if: matrix.kind == 'chips'
