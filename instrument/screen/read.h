@@ -82,65 +82,75 @@ static int read_glyph(const scr_face_t *f, const scr_glyph_t *g, int32_t x, int3
     return f->dots[g->from + dot / 4] / (dot % 4 == 0 ? 1 : dot % 4 == 1 ? 4 : dot % 4 == 2 ? 16 : 64) % 4 >= 2;
 }
 
-static int32_t read_line(const read_area_t *a, uint32_t style, int32_t foot, char *said)
+enum { READ_PENS = (READ_SIDE + 80) * 16, READ_NEVER = 1 << 20 };
+
+static int32_t read_unlike(const read_area_t *a, const scr_face_t *f, uint32_t code, int32_t pen, int32_t foot, int32_t times)
 {
+    const scr_glyph_t *g = &f->glyphs[code - f->first];
+    int32_t from = (pen >> 4), until = (pen + g->advance * times) >> 4, left = from + g->left * times, top = foot + g->up * times, unlike = 0;
+    for (int32_t x = from; x < until; x++) for (int32_t y = 0; y < a->h; y++) unlike += (x >= 0 && x < a->w && a->ink[y][x]) != read_glyph(f, g, x - left, y - top, times);
+    return unlike;
+}
+
+static int32_t read_line(const read_area_t *a, uint32_t style, int32_t foot, int32_t most, char *said)
+{
+    static int32_t cost[READ_PENS], known[READ_SIDE + 80][96];
+    static uint16_t came[READ_PENS];
+    static uint8_t letter[READ_PENS];
+    enum { SHIFT = 40 };
     const scr_face_t *f = &SCR_FACES[SCR_STYLE[style].face];
-    int32_t times = SCR_STYLE[style].times, unlike = 0, pen = -1, last = -1, first = a->w, empty = 0;
-    uint32_t many = 0;
+    int32_t times = SCR_STYLE[style].times, first = a->w, last = -1, best = most, end = -1;
     for (int32_t y = 0; y < a->h; y++) for (int32_t x = 0; x < a->w; x++) if (a->ink[y][x]) { if (x < first) first = x; if (x > last) last = x; }
-    while (many + 1u < READ_ROOM && (pen < 0 ? first : pen + times) <= last) {
-        int32_t best = 1 << 20, best_away = 0, best_pen = 0, best_ink = 0;
-        char letter = 0;
+    for (int32_t n = 0; n < READ_PENS; n++) cost[n] = READ_NEVER;
+    memset(known, 255, sizeof known);
+    for (int32_t x = first - 4 * times; x <= first; x++) { cost[(x + SHIFT) * 16 + 8] = 0; came[(x + SHIFT) * 16 + 8] = 0; }
+    for (int32_t at = 0; at < READ_PENS; at++) {
+        if (cost[at] >= best) continue;
+        int32_t pen = at - SHIFT * 16;
+        if (at / 16 - SHIFT > last) { best = cost[at]; end = at; continue; }
         for (uint32_t code = f->first; code <= f->last; code++) {
             const scr_glyph_t *g = &f->glyphs[code - f->first];
-            if (!g->w) continue;
-            for (int32_t off = -times; off <= times; off++) {
-                int32_t left = (pen < 0 ? first : pen + g->left * times) + off, top = foot + g->up * times, away = 0, ink = 0, hit = 0;
-                for (int32_t y = 0; y < a->h; y++) for (int32_t x = left - 1; x <= left + g->w * times; x++) {
-                    int there = x >= 0 && x < a->w && a->ink[y][x], wanted = read_glyph(f, g, x - left, y - top, times);
-                    away += there != wanted;
-                    ink += wanted;
-                    hit += there && wanted;
-                }
-                int32_t score = (away * 3 - hit) * 64 + (off < 0 ? -off : off);
-                if (score >= best) continue;
-                best = score; best_away = away; best_pen = left - g->left * times + g->advance * times / 16; best_ink = ink; letter = (char)code;
-            }
+            int32_t next = at + g->advance * times;
+            if ((!g->w && code != ' ') || !g->advance || next >= READ_PENS) continue;
+            int32_t *one = &known[at / 16][code - f->first];
+            if (*one < 0 || at % 16 + g->advance * times % 16 >= 16) {
+                int32_t now = read_unlike(a, f, code, pen, foot, times);
+                if (at % 16 + g->advance * times % 16 < 16) *one = now;
+                if (cost[at] + now < cost[next]) { cost[next] = cost[at] + now; came[next] = (uint16_t)at; letter[next] = (uint8_t)code; }
+            } else if (cost[at] + *one < cost[next]) { cost[next] = cost[at] + *one; came[next] = (uint16_t)at; letter[next] = (uint8_t)code; }
         }
-        if (pen >= 0 && best_away * 5 > best_ink * 2) {
-            int32_t room = f->glyphs[0].advance * times / 16;
-            if (f->first != 32 || ++empty > 2) return 1 << 20;
-            said[many++] = ' ';
-            pen += room;
-            continue;
-        }
-        if (!letter) return 1 << 20;
-        said[many++] = letter;
-        unlike += best_away;
-        empty = 0;
-        pen = best_pen;
     }
-    said[many] = 0;
-    return many ? unlike : 1 << 20;
+    if (end < 0) return READ_NEVER;
+    char back[READ_ROOM * 2];
+    uint32_t many = 0, out = 0;
+    for (int32_t at = end; came[at] && many < sizeof back; at = came[at]) back[many++] = (char)letter[at];
+    while (many && back[many - 1u] == ' ') many--;
+    uint32_t tail = 0;
+    while (tail < many && back[tail] == ' ') tail++;
+    if (many - tail >= READ_ROOM) return READ_NEVER;
+    while (many > tail) said[out++] = back[--many];
+    said[out] = 0;
+    return best;
 }
 
 static int read_word_new(const uint16_t *glass, const stage_item_t *i, char said[READ_ROOM])
 {
     static read_area_t a;
-    int32_t top = -1, foot = 0, best = 1 << 20;
+    int32_t top = -1, foot = 0, inked = 0, best;
     said[0] = 0;
     if (!read_area(&a, glass, i)) return 0;
-    for (int32_t y = 0; y < a.h; y++) for (int32_t x = 0; x < a.w; x++) if (a.ink[y][x]) { if (top < 0) top = y; foot = y + 1; break; }
+    for (int32_t y = 0; y < a.h; y++) for (int32_t x = 0; x < a.w; x++) if (a.ink[y][x]) { if (top < 0) top = y; foot = y + 1; inked++; }
+    best = inked / 3 + 1;
     for (uint32_t style = 0; style < 6u; style++) {
         int32_t times = SCR_STYLE[style].times, high = SCR_FACES[SCR_STYLE[style].face].capital * times, tall = foot - top - high;
         if (tall > 4 * times || tall < -2 * times) continue;
         for (int32_t at = foot - 3 * times; at <= foot + times; at++) {
             char line[READ_ROOM];
-            int32_t unlike = read_line(&a, style, at, line);
+            int32_t unlike = read_line(&a, style, at, best, line);
             if (unlike < best) { best = unlike; memcpy(said, line, sizeof line); }
         }
     }
-    return best < 1 << 20;
+    return best <= inked / 3;
 }
 
 static int read_word(const uint16_t *glass, const stage_item_t *i, char said[READ_ROOM])

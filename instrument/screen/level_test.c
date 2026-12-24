@@ -11,6 +11,7 @@ static loops_t loops;
 static screen_live_t live;
 static screen_view_t view;
 static uint8_t volume[LOOP_COUNT];
+static uint32_t played_to = 960;
 
 static void expect(int right, const char *what, int32_t a, int32_t b)
 {
@@ -63,14 +64,14 @@ static uint32_t loudest(const loop_t *p, uint32_t from, uint32_t until, uint32_t
 
 static void make_loop(uint32_t pad, uint32_t beats, uint32_t part, uint32_t notes)
 {
-    static uint32_t now = 960;
+    uint32_t now = played_to;
     loops_record(&loops, pad, now, 0);
     for (uint32_t n = 0; n < notes; n++) {
         uint32_t at = now + dice(beats * TICKS_A_BEAT - 300u), note = 36u + n % 24u;
         loops_note(&loops, part, note, 1u + dice(127), at);
         loops_note(&loops, part, note, 0, at + 100u + dice(190));
     }
-    now += beats * TICKS_A_BEAT;
+    played_to = now += beats * TICKS_A_BEAT;
     loops_finish(&loops, now, 0);
     loops_run(&loops, now, now + 1u);
 }
@@ -120,7 +121,7 @@ static void looks(uint32_t now, uint32_t ms) { screen_loops(&live, &loops, now, 
 
 static void whole_view(void)
 {
-    uint32_t now = loops.top + 40u * TICKS_A_BEAT + 500u, ms = 5000;
+    uint32_t now = played_to + 3u * TICKS_A_BEAT + 500u, ms = 5000;
     memset(volume, 100, sizeof volume);
     memset(&live, 0, sizeof live);
     looks(now, ms);
@@ -166,7 +167,7 @@ static void whole_view(void)
 static void levels_move(void)
 {
     static uint8_t heard[LOOP_COUNT];
-    uint32_t start = loops.top + 80u * TICKS_A_BEAT;
+    uint32_t start = played_to + 80u * TICKS_A_BEAT;
     memset(&live, 0, sizeof live);
     memset(volume, 127, sizeof volume);
     for (uint32_t n = 0; n < 2000u; n++) {
