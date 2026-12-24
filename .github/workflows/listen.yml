@@ -2,7 +2,7 @@ name: listen
 on:
   push:
     branches: [main]
-    paths: ['instrument/listen/**', '.github/workflows/listen.yml']
+    paths: ['instrument/listen/**', '!instrument/listen/patch/**', '.github/workflows/listen.yml']
   workflow_run:
     workflows: [firmware]
     types: [completed]
