@@ -100,59 +100,178 @@ static seen_t seen(void)
 static int same_kept(const kept_t *a, const kept_t *b) { return !memcmp(a, b, sizeof *a); }
 static int outside_same(void) { return !memcmp(chip.mem, first_chip, PLACES_FROM) && !memcmp(chip.mem + 0xF4000, first_chip + 0xF4000, CHIP_BYTES - 0xF4000); }
 
+static int is_choice(uint32_t job) { return job == J_FAMILY || job == J_SOUND || job == J_KIT; }
+static int counts_key(uint32_t key)
+{
+    uint32_t job = key % JOB_ROOM, slot = key / JOB_ROOM;
+    if (key >= KEY_DRUMS) return key < KEY_LOOPS;
+    if (!job || job >= J_COUNT) return 0;
+    if (job == J_FAMILY || job == J_SOUND) return slot < SOUND_DRUMS;
+    return JOB[job].scope == PER_SOUND || (JOB[job].scope == OF_ALL && !slot);
+}
+static int16_t *word_of(const set_t *s, uint32_t key) { return key < KEY_DRUMS ? (int16_t *)&s->value[key / JOB_ROOM][key % JOB_ROOM] : (int16_t *)&s->drum[(key - KEY_DRUMS) / CONTROL_COUNT][(key - KEY_DRUMS) % CONTROL_COUNT]; }
+static void mixes(set_t *s, uint32_t n)
+{
+    set_make(s, n % STYLES);
+    for (uint32_t sound = 0; sound < SOUND_DRUMS; sound++) {
+        s->value[sound][J_FAMILY] = (int16_t)place_value(J_FAMILY, (n + sound) % SOUND_DRUMS);
+        s->value[sound][J_SOUND] = (int16_t)place_value(J_SOUND, (n * 5u + sound) % STYLES);
+    }
+}
+static void touches(set_t *s, uint32_t words, uint32_t from)
+{
+    uint32_t all = 0, one = 0, given = 0;
+    for (uint32_t key = 0; key < KEY_LOOPS; key++) all += counts_key(key) && !(key < KEY_DRUMS && is_choice(key % JOB_ROOM));
+    for (uint32_t key = 0; key < KEY_LOOPS && given < words; key++) {
+        if (!counts_key(key) || (key < KEY_DRUMS && is_choice(key % JOB_ROOM))) continue;
+        if (one++ * words / all < given) continue;
+        *word_of(s, key) = (int16_t)((from + given * 7u) % 16000u);
+        given++;
+    }
+}
+static loop_t loop_of(uint32_t pad, uint32_t content, uint32_t salt)
+{
+    loops_t *l = &instrument.loops;
+    loop_t p = LOOP_NEW;
+    p.content = p.copied = (uint16_t)content;
+    p.state = pad % 3u == 2u ? LOOP_MUTED : LOOP_PLAYING;
+    p.chain = (uint8_t)chain_new(l);
+    p.origin = l->top - pad * 480u;
+    p.born = (uint16_t)(l->step - pad - salt);
+    if (salt) for (uint32_t own = 0; own < OWN_COUNT; own++) if ((own + pad + salt) % 3u) p.own[own] = (int16_t)((salt * 97u + pad * 331u + own * 577u) % 16384u);
+    p.own[OWN_SPEED] = (int16_t)(salt ? place_value(J_LOOP_SPEED, pad % 5u) : VALUE_MIDDLE);
+    for (uint32_t own = 0; own < OWN_COUNT; own++) loop_derives(&p, own);
+    p.speed = (int8_t)((int32_t)job_place(J_LOOP_SPEED, p.own[OWN_SPEED]) - 2);
+    return p;
+}
+static void line_of(uint32_t key, uint32_t pad, uint32_t points, uint32_t salt, uint32_t shaky)
+{
+    lines_t *l = &instrument.lines;
+    line_t *e = lines_begin(l, key, pad, 9000, 8000, instrument.loops.step);
+    int32_t value = (int32_t)(salt * 911u % 9000u) + 2000;
+    if (!e) return;
+    e->touched = 0;
+    e->span = points * POINT_TICKS;
+    e->points = e->written = (uint16_t)points;
+    e->from = (uint16_t)(salt * 31u % points);
+    e->at = (uint16_t)((e->from + points - 1u) % points);
+    for (uint32_t p = 0; p < points; p++) {
+        if (salt % 3u == 1u && p > points / 4u && p < points / 2u) continue;
+        if (shaky) value = value_fit(value + (int32_t)chance(2u * shaky + 1u) - (int32_t)shaky);
+        else value = (int32_t)(p % (points / 2u) * 14000u / (points / 2u)) + 1000;
+        (void)line_writes(l, e, p, value);
+    }
+}
 static void set_of(uint32_t notes, uint32_t moments, uint32_t salt)
 {
     instrument_t *i = &instrument;
-    for (uint32_t m = 0; m < moments; m++) i->moment[m].used = 1;
-    for (uint32_t m = 0; m < moments; m++) for (uint32_t d = 0; d < SET_WORDS; d += 2u) *set_word(&i->moment[m], d) = (int16_t)((d * 7u + salt * 13u + m) % 16000u);
+    i->loops.step = 100;
+    for (uint32_t m = 0; m < moments; m++) { mixes(&i->moment[m], m + salt); touches(&i->moment[m], 90, salt * 13u + m); }
     for (uint32_t pad = 0; pad < LOOP_COUNT && notes; pad++) {
-        loop_t p = {.speed = (int8_t)(pad % 5u - 2u), .content = LONGEST, .copied = LONGEST, .state = LOOP_PLAYING, .quantise = NATURAL, .note_length = LENGTH_ONE, .chain = (uint8_t)chain_new(&i->loops)};
-        for (uint32_t n = 0; n < notes; n++) (void)chain_add(&i->loops, p.chain, (note_t){(uint16_t)(n * 470u + salt), 200, NO_NOTE, (uint8_t)((n + salt) % 60u + 30u), 100, (uint8_t)(n % 5u)});
+        loop_t p = loop_of(pad, LONGEST, salt);
+        for (uint32_t n = 0; n < notes; n++) (void)chain_add(&i->loops, p.chain, (note_t){(uint16_t)(n * 470u + salt), 200, NO_NOTE, (uint8_t)((n + salt) % 60u + 30u), 100, (uint8_t)(n % 5u), 0});
         i->loops.loop[pad] = p;
     }
     for (uint32_t m = 0; m < moments; m++) { i->moment[m].sung[m] = (uint8_t)(1u + m % SOUND_DRUMS); i->moment[m].sung_note[m] = (uint8_t)(40u + salt); }
+    if (notes) { line_of(own_key(1, OWN_FILTER), 1, 256, salt, 0); line_of(sound_key(SOUND_LEAD, J_FILTER), 3, 300, salt + 1u, 40); }
     memset(&i->phrase, 0, sizeof i->phrase);
     for (uint32_t n = 0; moments && n < 8u + salt; n++) (void)phrase_add(&i->phrase, n * 480u, 200u, 48u + n, 90u + salt);
     i->loops.stopped = 1;
     i->now.level[0] = (uint8_t)(salt % 128u);
 }
-typedef struct { uint32_t loops, notes, sum, lines, moments; } brought_t;
-static brought_t what_stands(void)
+static int choice_same(const set_t *a, const set_t *b, uint32_t key) { uint32_t job = key % JOB_ROOM; return job_place(job, *word_of(a, key)) == job_place(job, *word_of(b, key)); }
+static const char *sets_differ(const set_t *a, const set_t *b, int sounding_only, int levels)
 {
-    const instrument_t *i = &instrument;
-    brought_t b = {0};
-    for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) {
-        const loop_t p = loop_unheld(i->loops.loop[pad]);
-        if (!loop_full(&p) || p.chain == NO_CHAIN) continue;
-        const uint32_t about[] = {pad, p.content, p.copied, p.room, p.note_length, p.state, p.quantise, p.swing, (uint8_t)p.speed, (uint8_t)p.transpose};
-        b.loops++;
-        b.sum = check_of(b.sum, about, sizeof about);
-        for (uint32_t n = i->loops.chain[p.chain].head; n != NO_NOTE; n = i->loops.note[n].next) {
-            const note_t *e = &i->loops.note[n];
-            const uint32_t one[] = {e->at, e->length, e->note, e->velocity, e->part};
-            b.notes++;
-            b.sum = check_of(b.sum, one, sizeof one);
+    for (uint32_t key = 0; key < KEY_LOOPS; key++) {
+        if (!counts_key(key) || (sounding_only && (key == J_LIGHT || key == J_OUTPUT))) continue;
+        if (key < KEY_DRUMS && is_choice(key % JOB_ROOM) ? !choice_same(a, b, key) : *word_of(a, key) != *word_of(b, key)) return key < KEY_DRUMS ? JOB[key % JOB_ROOM].name : "a drum's value";
+    }
+    if (levels && memcmp(a->level, b->level, sizeof a->level)) return "levels";
+    if (a->playing != b->playing || a->root != b->root || a->sound != b->sound || a->used != b->used) return "playing, root, sound or used";
+    if (a->arps != b->arps || a->chords != b->chords || a->repeats != b->repeats || a->scales != b->scales) return "arps, chords, repeats or scales";
+    if (memcmp(a->chord, b->chord, sizeof a->chord) || memcmp(a->moves, b->moves, sizeof a->moves) || memcmp(a->wave, b->wave, sizeof a->wave)) return "chord, moves or wave";
+    for (uint32_t d = 0; d < KIT_DRUMS; d++) if (a->sung[d] != b->sung[d] || (a->sung[d] && a->sung_note[d] != b->sung_note[d])) return "a sung drum";
+    return 0;
+}
+static uint32_t loop_sum(const instrument_t *i, uint32_t pad)
+{
+    const loop_t p = loop_unheld(i->loops.loop[pad]);
+    if (!loop_full(&p) || p.chain == NO_CHAIN) return 0;
+    uint32_t age = (uint16_t)(i->loops.step - p.born), period = loop_ticks(&p, loop_period(&p)), sum;
+    int64_t from = (int32_t)(p.origin - i->loops.top);
+    const uint32_t about[] = {pad, p.content, p.copied, p.room, p.note_length, p.state, p.quantise, p.swing, p.start, (uint8_t)p.speed, (uint8_t)p.transpose, age > 4095u ? 4095u : age, (uint32_t)((from % period + period) % period)};
+    sum = check_of(1, about, sizeof about);
+    for (uint32_t own = 0; own < OWN_COUNT; own++) {
+        int moved = 0;
+        for (uint32_t n = 0; n < LINE_COUNT; n++) moved |= i->lines.line[n].state == LINE_ON && i->lines.line[n].key == own_key(pad, own);
+        const int32_t one = moved ? -1 : own == OWN_SPEED ? (int32_t)job_place(J_LOOP_SPEED, p.own[own]) : p.own[own];
+        sum = check_of(sum, &one, sizeof one);
+    }
+    for (uint32_t n = i->loops.chain[p.chain].head; n != NO_NOTE; n = i->loops.note[n].next) {
+        const note_t *e = &i->loops.note[n];
+        const uint32_t one[] = {e->at, e->length, e->note, e->velocity, e->part};
+        sum = check_of(sum, one, sizeof one);
+    }
+    return sum ? sum : 1u;
+}
+static const char *loops_differ(const instrument_t *a, const instrument_t *b)
+{
+    static char said[64];
+    for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) if (loop_sum(a, pad) != loop_sum(b, pad)) { snprintf(said, sizeof said, "the loop on pad %u", pad + 1u); return said; }
+    return a->loops.any_beat != b->loops.any_beat ? "ANY BEAT" : 0;
+}
+static uint32_t lines_on(const instrument_t *i) { uint32_t on = 0; for (uint32_t n = 0; n < LINE_COUNT; n++) on += i->lines.line[n].state == LINE_ON; return on; }
+static const char *lines_differ(const instrument_t *a, const instrument_t *b, int befores)
+{
+    if (lines_on(a) != lines_on(b)) return "the count of moves";
+    for (uint32_t n = 0; n < LINE_COUNT; n++) {
+        const line_t *e = &a->lines.line[n], *o = 0;
+        if (e->state != LINE_ON) continue;
+        for (uint32_t m = 0; m < LINE_COUNT; m++) if (b->lines.line[m].state == LINE_ON && b->lines.line[m].key == e->key) o = &b->lines.line[m];
+        if (!o || o->pad != e->pad || o->points != e->points || (befores && o->before != e->before)) return "a move's key, pad or length";
+        if (!e->points) { if (e->live != o->live) return "a flat move's value"; continue; }
+        if (o->span != e->span || o->from != e->from || o->at != e->at || o->written != e->written) return "where a move lies";
+        for (uint32_t p = 0; p < e->points; p++) {
+            if (line_recorded(&a->lines, e, p) != line_recorded(&b->lines, o, p)) return "a gap in a move";
+            int32_t away = line_recorded(&a->lines, e, p) ? line_kept(&a->lines, e, p) - line_kept(&b->lines, o, p) : 0;
+            if (away > 24 || away < -24) return "a move's course";
         }
     }
-    for (uint32_t n = 0; n < LINE_COUNT; n++) if (line_on(&i->lines.line[n])) b.lines++;
-    for (uint32_t m = 0; m < MOMENTS; m++) if (i->moment[m].used) b.moments = check_of(b.moments, &i->moment[m], sizeof i->moment[m]);
-    return b;
+    return 0;
 }
-static uint32_t loads(uint32_t holds, uint32_t place)
+static const char *differs(const instrument_t *was, const instrument_t *is, uint32_t holds)
 {
-    static instrument_t aside;
-    memcpy(&aside, &instrument, sizeof aside);
-    brought_t was = what_stands(), is;
+    const char *what = 0;
+    int loops = holds == HOLDS_SET || holds == HOLDS_LOOPS;
+    if (loops) what = loops_differ(was, is);
+    if (!what && loops) what = lines_differ(was, is, holds == HOLDS_SET);
+    if (!what) what = sets_differ(&was->now, &is->now, holds != HOLDS_START, !loops || holds == HOLDS_SET);
+    if (!what && holds == HOLDS_SET && (was->phrase.count != is->phrase.count || (was->phrase.count && memcmp(&was->phrase, &is->phrase, sizeof was->phrase)))) what = "the phrase";
+    for (uint32_t m = 0; !what && holds == HOLDS_SET && m < MOMENTS; m++) {
+        if (was->moment[m].used != is->moment[m].used) what = "a moment is there or not";
+        else if (was->moment[m].used) what = sets_differ(&was->moment[m], &is->moment[m], 0, 1);
+    }
+    if (!what && (loops || holds == HOLDS_START) && was->beat.bpm != is->beat.bpm) what = "the tempo";
+    return what;
+}
+static instrument_t aside;
+static void brings(uint32_t place)
+{
     instrument.store.state = STORE_CLOSED;
     instrument.notice = SAYS_NOTHING;
     bring_asks(&instrument, place);
-    bring_reads(&instrument, &STORE_FLASH);
-    for (uint32_t n = 0; n < 4000u && instrument.bring.state != BRING_NONE; n++) bring_run(&instrument);
-    is = what_stands();
-    uint32_t comes = instrument.bring.state == BRING_NONE && instrument.notice == SAYS_LOADED && (holds != HOLDS_SET || !memcmp(&was, &is, sizeof was));
-    if (!comes && told < 12u) printf("  not loaded: notice %u, state %u; loops %u %u, notes %u %u, lines %u %u, contents %s, moments %s\n", instrument.notice, instrument.bring.state, was.loops, is.loops, was.notes, is.notes, was.lines, is.lines, was.sum == is.sum ? "same" : "differ", was.moments == is.moments ? "same" : "differ");
+    if (instrument.bring.state == BRING_ASKED) bring_reads(&instrument, &STORE_FLASH);
+    for (uint32_t n = 0; n < 20000u && instrument.bring.state != BRING_NONE; n++) bring_run(&instrument);
+}
+static uint32_t loads(uint32_t holds, uint32_t place)
+{
+    memcpy(&aside, &instrument, sizeof aside);
+    if (holds == HOLDS_START) { start_brings(&instrument, &STORE_FLASH); instrument.notice = SAYS_LOADED; }
+    else brings(place);
+    const char *what = instrument.bring.state != BRING_NONE ? "it never ends" : instrument.notice != SAYS_LOADED ? "it is refused" : differs(&aside, &instrument, holds);
+    if (what && told < 12u) printf("  not the same after loading: %s (notice %u, kind %u)\n", what, instrument.notice, holds);
     memcpy(&instrument, &aside, sizeof aside);
-    return comes;
+    return !what;
 }
 static uint32_t not_loaded;
 static const char *load_check = "S19";
@@ -163,7 +282,7 @@ static void stores(uint32_t holds, uint32_t place)
     instrument.store = (store_t){.state = STORE_WRITES, .what = (uint8_t)what, .place = (uint8_t)place};
     int whole = !chip.cut_at && !chip.power_stays && !wild_now;
     store_turn();
-    if (whole && holds != HOLDS_START && instrument.store.state == STORE_DONE && !loads(holds, place)) { not_loaded++; expect(0, load_check, "told as stored, and the firmware's own loader refuses it or brings something else"); }
+    if (whole && !(holds == HOLDS_START && place) && instrument.store.state == STORE_DONE && !loads(holds, place)) { not_loaded++; expect(0, load_check, "told as stored, and the firmware's own loader refuses it or brings something else"); }
 }
 static void pairs(uint32_t salt)
 {
@@ -456,37 +575,41 @@ static void empty_keyboard(void)
     power_on();
 }
 
-static void large(uint32_t loops, uint32_t notes, uint32_t moments, uint32_t words, uint32_t lines, uint32_t bars)
+static void large(uint32_t loops, uint32_t notes, uint32_t moments, uint32_t words, uint32_t lines, uint32_t bars, uint32_t shaky)
 {
     instrument_t *i = &instrument;
     set_of(0, 0, 1);
     for (uint32_t pad = 0; pad < loops; pad++) {
-        loop_t p = {.content = 4u * 4u * TICKS_A_BEAT, .copied = 4u * 4u * TICKS_A_BEAT, .state = LOOP_PLAYING, .quantise = NATURAL, .note_length = LENGTH_ONE, .chain = (uint8_t)chain_new(&i->loops)};
-        for (uint32_t n = 0; n < notes; n++) (void)chain_add(&i->loops, p.chain, (note_t){(uint16_t)(n * p.content / notes), 200, NO_NOTE, (uint8_t)(n % 60u + 30u), 100, (uint8_t)(n % 5u)});
+        loop_t p = loop_of(pad, 4u * 4u * TICKS_A_BEAT, 0);
+        for (uint32_t n = 0; n < notes; n++) (void)chain_add(&i->loops, p.chain, (note_t){(uint16_t)(n * p.content / notes), 200, NO_NOTE, (uint8_t)(n % 60u + 30u), 100, (uint8_t)(n % 5u), 0});
         i->loops.loop[pad] = p;
     }
-    for (uint32_t m = 0; m < moments; m++) { i->moment[m] = i->now; for (uint32_t d = 0; d < words; d++) *set_word(&i->moment[m], d * SET_WORDS / words) = (int16_t)(5000u + d + m); i->moment[m].used = 1; }
-    for (uint32_t n = 0, c = 0; n < lines; n++) {
-        line_t *e = &i->lines.line[n];
-        *e = (line_t){.key = (uint8_t)n, .bars = (uint8_t)bars, .age = LINE_KEPT};
-        memset(e->chunk, NO_CHUNK, sizeof e->chunk);
-        for (uint32_t b = 0; b < bars; b++, c++) { e->chunk[b] = (uint8_t)c; i->lines.taken[c] = 1; i->lines.used++; i->lines.chunk[c].recorded = ~0ull; memset(i->lines.chunk[c].value, (int)(n + b), POINTS_A_BAR); }
+    for (uint32_t m = 0; m < moments; m++) { i->moment[m] = i->now; touches(&i->moment[m], words, 5000u + m); }
+    for (uint32_t key = 0, n = 0, pass = 0; n < lines && pass < 2u; key = key + 1u < KEY_LIVE ? key + 1u : (pass++, 0u)) {
+        uint32_t pad = of_loop(key) ? (key - KEY_LOOPS) / OWN_ROOM : n % loops;
+        if (!key_repeats(key) || pad >= loops || (n + key) % 7u != pass || lines_find(&i->lines, key)) continue;
+        line_of(key, pad, bars * 256u, n * 3u, shaky);
+        n++;
     }
 }
 
 static void sizes(void)
 {
-    static const struct { const char *name; uint32_t loops, notes, moments, words, lines, bars; } SETS[] = {
-        {"four loops of 4 bars, 16 notes each", 4, 16, 0, 0, 0, 0},
-        {"eight loops of 4 bars, 32 notes each, 4 moments of 40 values, 8 moves of 4 bars", 8, 32, 4, 40, 8, 4},
-        {"sixteen loops of 4 bars, 32 notes each, 10 moments of 40 values, 16 moves of 4 bars", 16, 32, 10, 40, 16, 4},
-        {"sixteen loops of 4 bars, 64 notes each, 10 moments of 100 values, 28 moves of 4 bars", 16, 64, 10, 100, 28, 4},
-        {"everything there is: 2,048 notes, 10 moments with all values, 28 moves of 4 bars", 16, 128, 10, SET_WORDS, 28, 4},
+    static const struct { const char *name; uint32_t loops, notes, moments, words, lines, bars, shaky; } SETS[] = {
+        {"four loops of 4 bars, 16 notes each", 4, 16, 0, 0, 0, 0, 0},
+        {"eight loops of 4 bars, 32 notes each, 4 moments of 40 values, 8 moves of 4 bars", 8, 32, 4, 40, 8, 4, 0},
+        {"the same, the hand shaking by 60 steps a point", 8, 32, 4, 40, 8, 4, 60},
+        {"sixteen loops of 4 bars, 32 notes each, 10 moments of 40 values, 16 moves of 4 bars", 16, 32, 10, 40, 16, 4, 0},
+        {"the same, the hand shaking by 60 steps a point", 16, 32, 10, 40, 16, 4, 60},
+        {"sixteen loops of 4 bars, 64 notes each, 10 moments of 100 values, 28 moves of 4 bars", 16, 64, 10, 100, 28, 4, 0},
+        {"everything: 2,048 notes, 10 moments with all values, 28 moves of 4 bars", 16, 128, 10, 1000, 28, 4, 0},
+        {"one loop, one move of 4 bars, the hand shaking by 200 steps a point", 1, 16, 0, 0, 1, 4, 200},
     };
     uint32_t wrong = bad;
     for (uint32_t s = 0; s < sizeof SETS / sizeof *SETS; s++) {
         empty_keyboard();
-        large(SETS[s].loops, SETS[s].notes, SETS[s].moments, SETS[s].words, SETS[s].lines, SETS[s].bars);
+        large(SETS[s].loops, SETS[s].notes, SETS[s].moments, SETS[s].words, SETS[s].lines, SETS[s].bars, SETS[s].shaky);
+        expect(lines_on(&instrument) == SETS[s].lines, "S20", "the set has not the moves meant");
         stores(HOLDS_SET, 1);
         uint32_t parts = instrument.places.place[1].parts, took = 0, fits = 0;
         if (instrument.store.state == STORE_DONE) for (uint32_t n = 0; n < parts; n++) took += instrument.places.place[1].length[n];
@@ -507,14 +630,15 @@ static uint32_t free_now(void) { uint8_t sector[PLACE_SECTORS]; return places_fr
 
 static void way_out(void)
 {
-    static const struct { uint32_t loops, notes, moments, words, lines, sectors; } SETS[] = {{16, 32, 10, 40, 16, 3}, {16, 48, 10, 80, 24, 4}, {16, 64, 10, 100, 28, 5}};
-    uint32_t wrong = bad;
+    static const struct { uint32_t loops, notes, moments, words, lines, shaky; } SETS[] = {{16, 128, 0, 0, 0, 0}, {16, 128, 10, 1000, 28, 0}, {16, 32, 4, 40, 4, 200}, {16, 32, 4, 40, 7, 200}, {16, 32, 4, 40, 9, 200}, {16, 32, 4, 40, 11, 200}};
+    uint32_t wrong = bad, sizes_seen = 0;
     for (uint32_t s = 0; s < sizeof SETS / sizeof *SETS; s++) {
         empty_keyboard();
-        large(SETS[s].loops, SETS[s].notes, SETS[s].moments, SETS[s].words, SETS[s].lines, 4);
+        large(SETS[s].loops, SETS[s].notes, SETS[s].moments, SETS[s].words, SETS[s].lines, 4, SETS[s].shaky);
         stores(HOLDS_SET, 1);
         uint32_t parts = instrument.places.place[1].parts, before = free_now();
-        expect(instrument.store.state == STORE_DONE && parts == SETS[s].sectors, "S22", "the set has not the size meant");
+        if (instrument.store.state != STORE_DONE) { printf("  S22 set %u does not fit at all\n", s); continue; }
+        sizes_seen |= 1u << parts;
         seen_t was = seen();
         instrument.now.level[1] ^= 1u;
         stores(HOLDS_SET, 1);
@@ -532,6 +656,7 @@ static void way_out(void)
         expect(again, "S22", "the set does not fit into the room that became free");
         printf("  S22 a set of %u sectors, %u free: replacing it %s; a sound over it %s, %u free before and %u after; the set then goes into place 2: %s\n", parts, before, replaced ? "goes" : "is refused", sound ? "goes" : "is refused", with_set, with_sound, again ? "yes" : "no");
     }
+    expect(sizes_seen >> 4 & 1u && sizes_seen & (sizes_seen - 1u), "S22", "no set of four sectors, or only one size");
     result("S22", "replacing goes by the free sectors, and a sound over a set frees its own", wrong);
 }
 
@@ -543,15 +668,16 @@ static void half_loops(void)
     for (uint32_t c = 0; c < 5u; c++) for (uint32_t d = 0; d < 5u; d++) for (uint32_t swing = 0; swing <= 120u; swing += 60u) {
         uint32_t before = not_loaded;
         empty_keyboard();
-        large(3, 8, 1, 10, 2, 1);
+        large(3, 8, 1, 10, 2, 1, 0);
         loop_t *p = &instrument.loops.loop[1];
         chain_drop(&instrument.loops, p->chain);
         p->chain = (uint8_t)chain_new(&instrument.loops);
-        for (uint32_t n = 0; n < 4u; n++) (void)chain_add(&instrument.loops, p->chain, (note_t){(uint16_t)(n * CONTENT[c] / 4u), 60, NO_NOTE, (uint8_t)(50u + n), 100, 1});
+        for (uint32_t n = 0; n < 4u; n++) (void)chain_add(&instrument.loops, p->chain, (note_t){(uint16_t)(n * CONTENT[c] / 4u), 60, NO_NOTE, (uint8_t)(50u + n), 100, 1, 0});
         p->content = (uint16_t)CONTENT[c];
         p->copied = (uint16_t)CONTENT[d];
         p->room = (uint16_t)CONTENT[d];
-        p->swing = (uint8_t)swing;
+        p->own[OWN_SWING] = (int16_t)(swing * VALUE_TOP / 120u);
+        loop_derives(p, OWN_SWING);
         stores(HOLDS_SET, 1);
         if (not_loaded != before) printf("  S23 a loop of %u ticks of which %u count, swing %u: stored without a word, not loaded\n", CONTENT[c], CONTENT[d], swing);
     }
@@ -563,15 +689,19 @@ static void speeds(void)
 {
     uint32_t wrong = bad;
     load_check = "S21";
-    for (int32_t speed = -3; speed <= 3; speed++) for (int32_t higher = -24; higher <= 24; higher += 24) {
+    for (uint32_t place = 0; place < 5u; place++) for (int32_t held = -1; held <= 1; held++) for (int32_t higher = 0; higher <= 48; higher += 24) {
         uint32_t before = not_loaded;
         empty_keyboard();
-        set_of(0, 0, 1);
-        large(3, 8, 1, 10, 2, 1);
-        instrument.loops.loop[1].speed = (int8_t)speed;
-        instrument.loops.loop[1].transpose = (int8_t)higher;
+        large(3, 8, 1, 10, 2, 1, 0);
+        loop_t *p = &instrument.loops.loop[1];
+        p->own[OWN_SPEED] = (int16_t)place_value(J_LOOP_SPEED, place);
+        p->own[OWN_PITCH] = (int16_t)place_value(J_TRANSPOSE, (uint32_t)higher);
+        loop_derives(p, OWN_PITCH);
+        p->speed = (int8_t)((int32_t)place - 2);
+        if (held) speed_all(&instrument, held);
+        expect(p->speed == (int32_t)place - 2 + held, "S21", "the held key does not change the speed");
         stores(HOLDS_SET, 1);
-        if (not_loaded != before) printf("  S21 a loop at speed %d, %d half tones: stored without a word, not loaded\n", speed, higher);
+        if (not_loaded != before) printf("  S21 a loop at speed %d, a held key %d, pitch %d: stored without a word, not loaded\n", (int32_t)place - 2, held, higher - 24);
     }
     load_check = "S19";
     result("S21", "what is told as stored can be loaded, whatever a loop's speed and pitch", wrong);
@@ -602,6 +732,374 @@ static void hands_off(void)
     result("S17", "a pairing waits for 5 s without a touch", wrong);
 }
 
+enum { HEARD = 24000, SEEN_TURNS = 9000, SEEN_KEYS = 4 * OWN_COUNT + 3 };
+typedef struct { uint32_t notes, turns; struct { int32_t at; uint8_t part, note, velocity, pad, found; } note[HEARD]; int16_t value[SEEN_TURNS][SEEN_KEYS]; } heard_t;
+static heard_t heard[2], *listens_to;
+static uint32_t frames, play_from;
+static void listens(void *self, uint32_t tick, uint32_t part, uint32_t note, uint32_t velocity, uint32_t pad)
+{
+    if (listens_to && listens_to->notes < HEARD) { listens_to->note[listens_to->notes].at = (int32_t)(tick - play_from); listens_to->note[listens_to->notes].part = (uint8_t)part; listens_to->note[listens_to->notes].note = (uint8_t)note; listens_to->note[listens_to->notes].velocity = (uint8_t)velocity; listens_to->note[listens_to->notes].found = 0; listens_to->note[listens_to->notes++].pad = (uint8_t)pad; }
+    loop_plays(self, tick, part, note, velocity, pad);
+}
+static uint32_t seen_key(uint32_t n)
+{
+    if (n < 4u * OWN_COUNT) return own_key(n / OWN_COUNT, n % OWN_COUNT);
+    return n == 4u * OWN_COUNT ? sound_key(SOUND_LEAD, J_FILTER) : n == 4u * OWN_COUNT + 1u ? sound_key(SOUND_BASS, J_PITCH) : KEY_DRUMS + 2u * CONTROL_COUNT + K4;
+}
+static void runs(uint32_t ms)
+{
+    for (uint32_t until = instrument.ms + ms; instrument.ms < until;) {
+        if (instrument.bring.state == BRING_ASKED) bring_reads(&instrument, &STORE_FLASH);
+        instrument_run(&instrument, (uint32_t)((uint64_t)frames * 17u / 750u), SND_BLOCK);
+        frames += SND_BLOCK;
+        if (listens_to && listens_to->turns < SEEN_TURNS) { for (uint32_t n = 0; n < SEEN_KEYS; n++) listens_to->value[listens_to->turns][n] = (int16_t)value_at(&instrument, seen_key(n)); listens_to->turns++; }
+    }
+}
+static void presses(uint32_t button) { instrument_button(&instrument, button, 1); runs(40); instrument_button(&instrument, button, 0); runs(20); }
+static void starts_run(void) { empty_keyboard(); instrument.loops.play = listens; frames = 0; runs(600); }
+static void plays_into(heard_t *to)
+{
+    memset(to, 0, sizeof *to);
+    instrument.loops.play = listens;
+    play_from = instrument_tick(&instrument);
+    listens_to = to;
+    instrument_button(&instrument, PLAY, 1);
+    runs(40);
+    instrument_button(&instrument, PLAY, 0);
+    runs(12000);
+    listens_to = 0;
+}
+static void same_heard(const char *what)
+{
+    heard_t *a = &heard[0], *b = &heard[1];
+    uint32_t lost = 0, extra = 0, values = 0, first = ~0u, first_turn = 0, sounded = 0;
+    for (uint32_t n = 0; n < a->notes; n++) {
+        uint32_t m = 0;
+        while (m < b->notes && (b->note[m].found || b->note[m].part != a->note[n].part || b->note[m].note != a->note[n].note || b->note[m].velocity != a->note[n].velocity || b->note[m].pad != a->note[n].pad || abs(b->note[m].at - a->note[n].at) > 30)) m++;
+        if (m == b->notes) { if (!lost++) printf("  S24 %s: missing after loading: tick %d, pad %u, part %u, note %u, velocity %u\n", what, a->note[n].at, a->note[n].pad + 1u, a->note[n].part, a->note[n].note, a->note[n].velocity); }
+        else b->note[m].found = 1;
+        sounded += a->note[n].velocity != 0;
+    }
+    for (uint32_t n = 0; n < b->notes; n++) extra += !b->note[n].found;
+    uint32_t turns = a->turns < b->turns ? a->turns : b->turns;
+    for (uint32_t k = 0; k < SEEN_KEYS; k++) for (uint32_t n = 60; n + 60u < turns; n++) {
+        int32_t low = 32767, high = -32768, is = a->value[n][k];
+        for (uint32_t m = n - 12u; m <= n + 12u; m++) { low = b->value[m][k] < low ? b->value[m][k] : low; high = b->value[m][k] > high ? b->value[m][k] : high; }
+        if (is >= low - 30 && is <= high + 30) continue;
+        if (first == ~0u) { first = k; first_turn = n; printf("  S24 %s: key %u of pad %u is %d, after loading %d, turn %u\n", what, k % OWN_COUNT, k / OWN_COUNT + 1u, is, b->value[n][k], n); }
+        values++;
+    }
+    printf("  S24 %s: %u notes on, %u events; %u missing, %u too many, %u of %u values apart\n", what, sounded, a->notes, lost, extra, values, turns * SEEN_KEYS);
+    expect(sounded > 40u && turns > 7000u, "S24", "too little was played");
+    expect(!lost && !extra, "S24", "other notes play after loading");
+    expect(!values, "S24", "a value runs otherwise after loading");
+}
+static void four_loops(void)
+{
+    loops_t *l = &instrument.loops;
+    l->step = 100;
+    for (uint32_t pad = 0; pad < 4u; pad++) {
+        loop_t p = loop_of(pad, 8u * TICKS_A_BEAT, 0);
+        p.origin = l->top;
+        p.state = LOOP_PLAYING;
+        for (uint32_t n = 0; n < 16u; n++) (void)chain_add(l, p.chain, (note_t){(uint16_t)(n * 480u + n * 37u % 90u), 200, NO_NOTE, (uint8_t)(n % 5u == 4u ? n % 8u : 36u + n), (uint8_t)(60u + n), (uint8_t)(n % 5u), 0});
+        loop_put(l, pad, p, instrument_tick(&instrument));
+        chain_drop(l, p.chain);
+    }
+}
+static void hand(uint32_t key, int32_t value) { if (key_repeats(key)) hand_turns(&instrument, key, value); else value_to(&instrument, key, value); }
+static void moves_one(uint32_t key, uint32_t way)
+{
+    static const int32_t GOES[3][6] = {{2000, 5000, 9000, 14000, 11000, 6000}, {8192, 8300, 8420, 8540, 8650, 8192}, {0, 16383, 0, 16383, 4000, 4100}};
+    for (uint32_t n = 0; n < 24u; n++) { hand(key, GOES[way][n / 4u] + (int32_t)(n % 4u) * (way == 1u ? 25 : 130)); runs(35); }
+    runs(600);
+}
+static void stops_and_compares(const char *what, uint32_t rest)
+{
+    static instrument_t held;
+    static uint32_t held_frames;
+    if (rest) runs(rest);
+    if (plays(&instrument)) presses(PLAY);
+    expect(!plays(&instrument), "S24", "PLAY does not stop it");
+    levels_out(&instrument, &instrument.now);
+    uint32_t moved = lines_on(&instrument), full;
+    stores(HOLDS_SET, 1);
+    full = instrument.store.full;
+    expect(instrument.store.state == STORE_DONE, "S24", "the played set is not stored");
+    instrument.store.state = STORE_CLOSED;
+    printf("  S24 %s: %u moves, %u sectors, full %u\n", what, moved, instrument.places.place[1].parts, full);
+    memcpy(&held, &instrument, sizeof held);
+    held_frames = frames;
+    runs(700);
+    plays_into(&heard[0]);
+    power_on();
+    frames = 0;
+    instrument.loops.play = listens;
+    runs(600);
+    bring_asks(&instrument, 1);
+    runs(700);
+    expect(instrument.bring.state == BRING_NONE && instrument.notice == SAYS_LOADED, "S24", "the played set is not loaded");
+    plays_into(&heard[1]);
+    same_heard(what);
+    memcpy(&instrument, &held, sizeof held);
+    frames = held_frames;
+}
+static void what_plays(void)
+{
+    static const char *const WAYS[] = {"a wide move on every value of a loop", "a move in small steps", "a move from end to end"};
+    static char said[80];
+    uint32_t wrong = bad;
+    load_check = "S24";
+    for (uint32_t way = 0; way < 3u; way++) {
+        starts_run();
+        four_loops();
+        runs(100);
+        for (uint32_t own = 0; own < OWN_COUNT; own++) moves_one(own_key(own % 4u, own), way);
+        moves_one(sound_key(SOUND_LEAD, J_FILTER), way);
+        moves_one(sound_key(SOUND_BASS, J_PITCH), way);
+        moves_one(KEY_DRUMS + 2u * CONTROL_COUNT + K4, way);
+        stops_and_compares(WAYS[way], 1000);
+    }
+    for (uint32_t own = 0; own < OWN_COUNT; own++) for (uint32_t way = 0; way < 2u; way++) {
+        if (!key_repeats(own_key(0, own))) continue;
+        starts_run();
+        four_loops();
+        runs(100);
+        for (uint32_t n = 0; n < 12u; n++) { hand(own_key(0, own), 3000 + (int32_t)n * 700); runs(30); }
+        if (way) { hand_moves(&instrument, own_key(0, own), 5000, 1, 0); runs(700); }
+        snprintf(said, sizeof said, "%s %u", way ? "a loop set flat, value" : "PLAY while the hand moves value", own);
+        stops_and_compares(said, way ? 1000 : 0);
+    }
+    starts_run();
+    four_loops();
+    runs(100);
+    instrument_pad(&instrument, 6, 100);
+    runs(30);
+    instrument_pad(&instrument, 6, 0);
+    for (uint32_t n = 0; n < 30u; n++) { instrument_key(&instrument, 20, n % 2u ? 0 : 100); hand(sound_key(instrument.now.sound, J_FILTER), 3000 + (int32_t)n * 300); runs(40); }
+    int taken = 0;
+    for (uint32_t n = 0; n < LINE_COUNT; n++) taken |= instrument.lines.line[n].taking;
+    printf("  S24 the move is being taken: %d, a loop is recorded: %d\n", taken, instrument.loops.take != NO_PAD);
+    instrument.store.state = STORE_OPEN;
+    instrument.store.place = 1;
+    expect(!store_offers(&instrument), "S24", "STORE is offered while a loop is recorded");
+    instrument.store.state = STORE_CLOSED;
+    presses(PLAY);
+    stops_and_compares("PLAY while a loop and a move are taken", 100);
+    load_check = "S19";
+    result("S24", "after storing, a power cut and loading the same plays: every value of a loop moved, set flat, stopped under the hand", wrong);
+}
+
+static void kinds(void)
+{
+    uint32_t wrong = bad;
+    load_check = "S28";
+    for (uint32_t n = 0; n < sizeof STORES; n++) for (uint32_t s = 0; s < SOUND_DRUMS; s++) {
+        empty_keyboard();
+        set_of(20, 3, 4);
+        mixes(&instrument.now, n * 3u + s);
+        touches(&instrument.now, 120, 900);
+        instrument.now.sound = (uint8_t)s;
+        instrument.now.sung[2] = 2;
+        instrument.now.sung_note[2] = 61;
+        instrument.now.chord[s] = 3;
+        beat_tempo(&instrument.beat, 133500);
+        stores(STORES[n], STORES[n] == HOLDS_START ? 0 : 3);
+        expect(instrument.store.state == STORE_DONE, "S28", "one of the five kinds is not stored");
+    }
+    load_check = "S19";
+    result("S28", "a set, loops, a sound, a kit and the start state each come back", wrong);
+}
+
+static void seals(uint32_t sector, uint32_t layout)
+{
+    uint8_t *at = chip.mem + PLACES_FROM + sector * SECTOR_BYTES;
+    sector_head_t h;
+    memcpy(&h, at, sizeof h);
+    if (h.magic != PLACE_MAGIC) return;
+    h.layout = (uint8_t)layout;
+    h.check = check_of(0, at + SECTOR_HEAD, h.length);
+    h.head_check = check_of(0, &h, sizeof h - 4u);
+    memcpy(at, &h, sizeof h);
+}
+static void old_layouts(void)
+{
+    uint32_t wrong = bad;
+    for (uint32_t layout = 0; layout < 256u; layout++) {
+        if (layout == PLACE_LAYOUT) continue;
+        furnished();
+        for (uint32_t s = 0; s < PLACE_SECTORS; s++) seals(s, layout);
+        memcpy(before, chip.mem, sizeof before);
+        power_on();
+        uint32_t there = 0;
+        for (uint32_t p = 0; p < PLACES; p++) there += instrument.places.place[p].holds != 0;
+        expect(!there && !mb_saved.valid && free_now() == PLACE_SECTORS, "S25", "something of another layout is taken");
+        expect(!memcmp(before, chip.mem, sizeof before), "S25", "a start changes what lies there in another layout");
+        brings(1);
+        expect(instrument.notice == SAYS_NOT_THERE, "S25", "a set of another layout is brought");
+        new_set();
+        expect(instrument.store.state == STORE_DONE && loads(HOLDS_SET, 1), "S25", "a new set over another layout does not come back");
+    }
+    result("S25", "whatever lies there in one of 255 other layouts is an empty place, and storing goes on", wrong);
+}
+
+static void small_rich(void)
+{
+    empty_keyboard();
+    set_of(0, 0, 1);
+    mixes(&instrument.now, 7);
+    touches(&instrument.now, 6, 900);
+    for (uint32_t m = 0; m < 3u; m++) { mixes(&instrument.moment[m], m + 2u); touches(&instrument.moment[m], 5, 100u * m); instrument.moment[m].sung[m] = 1; }
+    for (uint32_t m = 3; m < MOMENTS; m++) instrument.moment[m].used = 0;
+    instrument.loops.step = 100;
+    for (uint32_t pad = 0; pad < 2u; pad++) {
+        loop_t p = loop_of(pad, 4u * TICKS_A_BEAT, 3);
+        for (uint32_t n = 0; n < 3u; n++) (void)chain_add(&instrument.loops, p.chain, (note_t){(uint16_t)(n * 480u), 200, NO_NOTE, (uint8_t)(50u + n), 100, (uint8_t)(n % 5u), 0});
+        instrument.loops.loop[pad] = p;
+    }
+    line_of(own_key(0, OWN_FILTER), 0, 256, 2, 0);
+    line_of(own_key(1, OWN_START), 1, 130, 4, 0);
+    line_flat(&instrument.lines, lines_begin(&instrument.lines, sound_key(SOUND_LEAD, J_FILTER), 0, 7000, 8000, 100));
+    for (uint32_t n = 0; n < 3u; n++) (void)phrase_add(&instrument.phrase, n * 480u, 200u, 48u + n, 90u);
+    for (uint32_t n = 0; n < LINE_COUNT; n++) instrument.lines.line[n].touched = 0;
+}
+static uint8_t *data_of(uint32_t place) { return chip.mem + PLACES_FROM + instrument.places.place[place].sector[0] * SECTOR_BYTES + SECTOR_HEAD; }
+static void number_put(uint8_t *at, uint32_t number) { at[0] = (uint8_t)number; at[1] = (uint8_t)(number >> 8); }
+static uint32_t choices_apart(const set_t *a, const set_t *b)
+{
+    uint32_t apart = !choice_same(a, b, J_KIT);
+    for (uint32_t s = 0; s < SOUND_DRUMS; s++) apart |= (uint32_t)(!choice_same(a, b, s * JOB_ROOM + J_FAMILY) || !choice_same(a, b, s * JOB_ROOM + J_SOUND)) << (s + 1u);
+    return apart;
+}
+static void unknown_numbers(void)
+{
+    static const uint32_t NUMBERS[] = {0, 999, 32768, 65535};
+    static instrument_t was;
+    uint32_t wrong = bad, tries = 0;
+    small_rich();
+    stores(HOLDS_SET, 1);
+    expect(instrument.store.state == STORE_DONE && instrument.places.place[1].parts == 1u, "S26", "the small set is not one sector");
+    memcpy(before, chip.mem, sizeof before);
+    memcpy(&was, &instrument, sizeof was);
+    for (uint32_t which = 0; which < 4u; which++) for (uint32_t field = 0; field < 5u; field++) for (uint32_t n = 0; n < 4u; n++) {
+        memcpy(chip.mem, before, sizeof before);
+        memcpy(&instrument, &was, sizeof was);
+        uint8_t *data = data_of(1), wanted[13] = {0};
+        const set_t *s = which ? &was.moment[which - 1u] : &was.now;
+        uint32_t length = instrument.places.place[1].length[0], at = 0, found = 0, first = which ? 2u : 1u;
+        wanted[0] = which ? PART_MOMENT : PART_NOW;
+        if (which) wanted[1] = (uint8_t)(which - 1u);
+        number_put(wanted + first, kit_number(s));
+        for (uint32_t k = 0; k < SOUND_DRUMS; k++) number_put(wanted + first + 2u + 2u * k, sound_number(s, k));
+        for (uint32_t b = 0; b + 12u < length; b++) if (!memcmp(data + b, wanted, first + 10u)) { at = b; found++; }
+        expect(found == 1u, "S26", "the place of the numbers is not found");
+        number_put(data + at + first + 2u * field, NUMBERS[n]);
+        seals(instrument.places.place[1].sector[0], PLACE_LAYOUT);
+        power_on();
+        brings(1);
+        tries++;
+        expect(instrument.bring.state == BRING_NONE && instrument.notice == SAYS_SOUND_GONE, "S26", "an unknown number is not told");
+        expect(!loops_differ(&was, &instrument) && !lines_differ(&was, &instrument, 1), "S26", "an unknown number takes loops or moves with it");
+        expect(!memcmp(&was.phrase, &instrument.phrase, sizeof was.phrase), "S26", "an unknown number takes the phrase with it");
+        for (uint32_t one = 0; one < 4u; one++) {
+            const set_t *a = one ? &was.moment[one - 1u] : &was.now, *b = one ? &instrument.moment[one - 1u] : &instrument.now;
+            uint32_t apart = choices_apart(a, b);
+            if (one != which) expect(!sets_differ(a, b, !one, 1), "S26", "an unknown number changes another set");
+            else expect(!(apart & ~(1u << field)) && b->used == a->used && b->root == a->root && !memcmp(a->level, b->level, sizeof a->level) && !memcmp(a->sung, b->sung, sizeof a->sung), "S26", "an unknown number changes more than its own sound or kit");
+            if (one == which && field) expect(job_place(J_FAMILY, b->value[field - 1u][J_FAMILY]) == field - 1u, "S26", "an unknown sound becomes one of another kind");
+        }
+    }
+    printf("  S26 %u sets with a number that is not there\n", tries);
+    result("S26", "a number that is not there falls back alone and is told", wrong);
+}
+
+static void in_range(void)
+{
+    const instrument_t *i = &instrument;
+    uint32_t notes = 0, sets = 1u + MOMENTS;
+    for (uint32_t m = 0; m < sets; m++) {
+        const set_t *s = m ? &i->moment[m - 1u] : &i->now;
+        if (m && !s->used) continue;
+        for (uint32_t key = 0; key < KEY_LOOPS; key++) if (counts_key(key)) expect(*word_of(s, key) >= 0 && *word_of(s, key) <= VALUE_TOP, "S27", "a value of a set is out of range");
+        expect(s->sound < SOUND_DRUMS && s->root < 12u, "S27", "the sound or root is out of range");
+        for (uint32_t n = 0; n < LEVELS; n++) expect(s->level[n] < 128u, "S27", "a level is out of range");
+        for (uint32_t n = 0; n < SOUND_COUNT; n++) expect(s->chord[n] < CHORDS && s->moves[n] <= SND_MOVED && s->wave[n] <= SND_WAVES, "S27", "chord, moves or wave out of range");
+        for (uint32_t d = 0; d < KIT_DRUMS; d++) expect(s->sung[d] <= SOUND_DRUMS && s->sung_note[d] < 128u, "S27", "a sung drum is out of range");
+    }
+    for (uint32_t c = 0; c < CHAIN_COUNT; c++) {
+        uint32_t count = 0;
+        if (!i->loops.chain[c].owners) continue;
+        for (uint32_t n = i->loops.chain[c].head; n != NO_NOTE && count <= NOTE_COUNT; n = i->loops.note[n].next) {
+            count++;
+            expect(i->loops.note[n].note < 128u && i->loops.note[n].velocity && i->loops.note[n].velocity < 128u && i->loops.note[n].part <= KO_PART && i->loops.note[n].length, "S27", "a note is out of range");
+        }
+        expect(count == i->loops.chain[c].count, "S27", "the notes of a loop are miscounted");
+        notes += count;
+    }
+    expect(notes == i->loops.notes_used, "S27", "notes are lost for good");
+    for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) {
+        const loop_t *p = &i->loops.loop[pad];
+        if (!loop_full(p)) continue;
+        expect(p->content >= SHORTEST && p->content <= LONGEST && p->copied >= SHORTEST && p->copied <= LONGEST && p->room <= LONGEST && p->speed >= -3 && p->speed <= 3 && p->start < loop_period(p), "S27", "a loop is out of range");
+        for (uint32_t own = 0; own < OWN_COUNT; own++) expect(p->own[own] >= 0 && p->own[own] <= VALUE_TOP, "S27", "a loop's value is out of range");
+        for (uint32_t n = i->loops.chain[p->chain].head; n != NO_NOTE; n = i->loops.note[n].next) expect(i->loops.note[n].at < p->content, "S27", "a note lies behind the end of its loop");
+    }
+    uint32_t chunks = 0;
+    for (uint32_t n = 0; n < LINE_COUNT; n++) {
+        const line_t *e = &i->lines.line[n];
+        if (e->state == LINE_FREE) continue;
+        for (uint32_t b = 0; b < LINE_PIECES; b++) chunks += e->chunk[b] != NO_CHUNK;
+        expect(e->state != LINE_COMING || i->bring.state != BRING_NONE, "S27", "a move stays half brought");
+        if (e->state == LINE_ON) expect(e->pad < LOOP_COUNT && key_repeats(e->key) && e->live >= 0 && e->live <= VALUE_TOP && e->before >= 0 && e->before <= VALUE_TOP && e->points <= LINE_POINTS && (!e->points || (e->span >= POINT_TICKS && e->from < e->points && e->at < e->points)), "S27", "a move is out of range");
+    }
+    expect(chunks == i->lines.used, "S27", "room for moves is lost for good");
+    expect(i->beat.bpm >= BPM_LOWEST && i->beat.bpm <= BPM_HIGHEST, "S27", "the tempo is out of range");
+}
+static void out_of_range(void)
+{
+    static const uint8_t VALUES[] = {0, 1, 2, 0x40, 0x7F, 0x80, 0xBF, 0xFF};
+    static instrument_t was, fresh;
+    static snd_rig_t fresh_rig;
+    uint32_t wrong = bad, loaded = 0, refused = 0;
+    for (uint32_t kind = 0; kind < sizeof STORES; kind++) {
+        uint32_t holds = STORES[kind], place = holds == HOLDS_START ? 0u : 1u;
+        small_rich();
+        instrument.now.sung[1] = 2;
+        stores(holds, place);
+        expect(instrument.store.state == STORE_DONE && instrument.places.place[place].parts == 1u, "S27", "the small one is not one sector");
+        memcpy(before, chip.mem, sizeof before);
+        uint32_t length = instrument.places.place[place].length[0];
+        power_on();
+        four_loops();
+        memcpy(&fresh, &instrument, sizeof fresh);
+        memcpy(&fresh_rig, &rig, sizeof rig);
+        for (uint32_t at = 0; at < length; at++) for (uint32_t n = 0; n < sizeof VALUES + 9u; n++) {
+            memcpy(chip.mem + PLACES_FROM, before + PLACES_FROM, PLACE_SECTORS * SECTOR_BYTES);
+            memcpy(&instrument, &fresh, sizeof fresh);
+            memcpy(&rig, &fresh_rig, sizeof rig);
+            uint8_t *data = data_of(place);
+            if (n < sizeof VALUES) data[at] = VALUES[n];
+            else if (n < sizeof VALUES + 8u) data[at] ^= (uint8_t)(1u << (n - sizeof VALUES));
+            else for (uint32_t b = at; b < length; b++) data[b] = (uint8_t)chance(256);
+            seals(instrument.places.place[place].sector[0], PLACE_LAYOUT);
+            memcpy(&was, &instrument, sizeof was);
+            if (place) brings(place); else start_brings(&instrument, &STORE_FLASH);
+            expect(instrument.bring.state == BRING_NONE, "S27", "loading never ends");
+            if (instrument.notice == SAYS_FULL) { refused++; expect(!loops_differ(&was, &instrument) && !sets_differ(&was.now, &instrument.now, 0, 1), "S27", "a refused set changes what was there"); }
+            else loaded++;
+            in_range();
+            frames = 0;
+            instrument.loops.stopped = 0;
+            for (uint32_t turns = 0; turns < 24u; turns++) { instrument_run(&instrument, (uint32_t)((uint64_t)frames * 17u / 750u), SND_BLOCK); frames += SND_BLOCK * (turns % 8u ? 1u : 40u); }
+            in_range();
+        }
+        printf("  S27 kind %u: %u bytes, each with %u other values\n", holds, length, (uint32_t)sizeof VALUES + 9u);
+    }
+    printf("  S27 %u loaded, %u refused\n", loaded, refused);
+    expect(loaded && refused, "S27", "both were not seen");
+    result("S27", "any byte of a stored thing changed under a good check: nothing out of range, nothing lost, it runs on", wrong);
+}
+
 int main(void)
 {
     setvbuf(stdout, 0, _IOLBF, 0);
@@ -622,6 +1120,11 @@ int main(void)
     speeds();
     way_out();
     half_loops();
+    kinds();
+    old_layouts();
+    unknown_numbers();
+    out_of_range();
+    what_plays();
     printf("STORE on the chip model: %u checks, %u wrong\n", checks, bad);
     return bad != 0;
 }

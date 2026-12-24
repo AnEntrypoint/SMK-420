@@ -25,7 +25,18 @@ BREAKS = [
     ("the newest copy is taken away first", "S9", [("places", "h.serial < oldest", "h.serial > oldest")]),
     ("an unchanged pairing is written", "S5", [("smk", "return differs && (", "return (")]),
     ("a pairing is written under the hands", "S17", [("smk", " || !untouched_for(&instrument, HANDS_OFF_MS)", "")]),
-    ("the loader refuses a quarter of the speed", "S19", [("store", "p->speed < -2 ||", "p->speed < -1 ||")]),
+    ("a quarter of the speed is stored as half", "S21", [("store", "speed < -2 ? 0", "speed < -1 ? 1")]),
+    ("another layout is taken", "S25", [("places", " || h->layout != PLACE_LAYOUT", "")]),
+    ("an unknown number ends the loading", "S26", [("store", "else if (part == PART_NOW) { i->bring.lost |= (uint8_t)take_set(r, &i->coming);", "else if (part == PART_NOW) { if (take_set(r, &i->coming)) break;")]),
+    ("an unknown number is not told", "S26", [("store", "uint32_t lost = !kit_where(take_two(r), &c->kit);", "uint32_t lost = kit_where(take_two(r), &c->kit) & 0;"), ("store", "lost |= !sound_where(", "lost |= 0 & sound_where(")]),
+    ("a value out of range is taken", "S27", [("store", "return v < 0 ? 0 : v > VALUE_TOP ? VALUE_TOP : v;", "return v;")]),
+    ("a note may lie behind the end of its loop", "S27", [("store", "b->at >= p->content || ", "")]),
+    ("a refused set leaves its notes behind", "S27", [("store", "if (built < 0) { bring_drops(i);", "if (built < 0) {")]),
+    ("a move is stored more roughly", "S20", [("store", "PIECE_AWAY = 24", "PIECE_AWAY = 2400")]),
+    ("a loop's values are stored, not made to work", "S24", [("store", "for (uint32_t own = 0; own < OWN_COUNT; own++) loop_derives(p, own);", "")]),
+    ("the value before a move is lost", "S24", [("store", "value = e->before;", "value = PLAIN.own[own];")]),
+    ("a set forgets its phrase", "S19", [("store", "if (holds == HOLDS_SET && i->phrase.count) put_phrase(w, &i->phrase);", "")]),
+    ("a sound comes back with another chord", "S28", [("store", "writer_byte(w, i->now.chord[s]);", "writer_byte(w, 0);")]),
     ("the last note of a loop is stored too softly", "S19", [("store", "writer_byte(w, e->velocity);", "writer_byte(w, e->next == NO_NOTE ? 1u : e->velocity);")]),
     ("the loader refuses half a loop", "S23", [("store", "p->copied < SHORTEST", "p->copied < p->content")]),
     ("a set may be larger than what is free", "S22", [("places", "parts > w->frees || ", "parts > PLACE_SECTORS || ")]),
@@ -77,7 +88,7 @@ def run(changes):
         except subprocess.TimeoutExpired:
             return "NEVER ENDS", ""
     if ran.returncode not in (0, 1):
-        return "STOPPED", ran.stdout[-600:] + ran.stderr[:1500]
+        return "stopped", ran.stdout + ran.stderr[:1500]
     return ("green", ran.stdout) if ran.returncode == 0 else ("red", ran.stdout)
 
 
@@ -92,9 +103,9 @@ def main():
             fails = [l.strip() for l in said.splitlines() if "FAIL" in l]
             red = sorted({m for l in fails for m in re.findall(r"\bS\d+\b", l[:12])})
             open_net = wanted == "other net"
-            good = verdict in ("red", "green") if open_net else verdict == "red" and wanted in red
+            good = verdict in ("red", "green") if open_net else verdict in ("red", "stopped") and wanted in red
             wrong |= not good
-            first = next((l for l in fails if l.startswith("FAIL " + wanted + " ")), said[:600] if verdict not in ("green", "red") else "")
+            first = next((l for l in fails if l.startswith("FAIL " + wanted + " ")), said[-900:] if verdict not in ("green", "red") else "")
             print("ok  " if good else "FAIL", "break:", name, "|", "(another net may catch it)" if open_net else "wanted " + wanted, verdict, *red, "|", first, flush=True)
     sys.exit(bool(wrong))
 
