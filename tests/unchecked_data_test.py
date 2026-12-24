@@ -3,7 +3,7 @@ import pathlib
 import re
 import struct
 
-SOURCE = pathlib.Path(__file__).resolve().parents[1] / "build.py"
+SOURCE = pathlib.Path(__file__).resolve().parents[1] / "tools" / "build.py"
 tree = ast.parse(SOURCE.read_text())
 wanted = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "unchecked_data"]
 space = {"re": re, "struct": struct, "APP_XIP": 0x1000}

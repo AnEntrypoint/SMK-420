@@ -30,7 +30,7 @@ static uint8_t rig_tape[TAPE_BYTES] __attribute__((section(".pool"), aligned(4))
 static int16_t rig_room[SND_REVERB_WORDS] __attribute__((section(".low"), aligned(4)));
 static float rig_left[SND_BLOCK], rig_right[SND_BLOCK], rig_master;
 static instrument_t instrument __attribute__((section(".pool"), aligned(4)));
-static wheel_t bend_wheel;
+static wheel_t bend_wheel, up_wheel;
 static struct { uint32_t since_ms; uint8_t known, rests, down, side; } pedal;
 enum { PEDAL_LOW = 150, PEDAL_HIGH = 870, PEDAL_STANDS_MS = 50 };
 static uint8_t rig_ready;
@@ -171,7 +171,8 @@ static void instrument_start(void)
 {
     snd_rig_start(&rig, rig_tape, TAPE_BYTES, rig_room);
     instrument_begin(&instrument, &rig, instrument_sends, 0);
-    wheel_start(&bend_wheel, 512, 100, 924);
+    wheel_start(&bend_wheel, BEND_MIDDLE, BEND_LOW, BEND_HIGH);
+    wheel_start(&up_wheel, 0, UP_TOP, UP_REST);
     smk_pad_key = SMK_PK_NONE;
     rig_ready = 1;
 }
@@ -267,7 +268,7 @@ static void instrument_events(void)
         for (uint32_t f = 0; f < CONTROL_FADERS; f++) instrument_fader(&instrument, f, fm1_in.fad_raw[f]);
         instrument_bend(&instrument, wheel_bend(&bend_wheel, fm1_in.wheel[0], fm1_ms));
         pedal_turn(fm1_in.pedal);
-        instrument_wheel(&instrument, (int32_t)(fm1_in.wheel[1] > 1023u ? 1023u : fm1_in.wheel[1]) * VALUE_TOP / 1023);
+        instrument_wheel(&instrument, wheel_up(&up_wheel, fm1_in.wheel[1]));
     }
 }
 
@@ -284,7 +285,8 @@ static void job_timed(snd_rig_t *r, uint32_t job, uint32_t core)
 {
     uint32_t since = fm1_ticks();
     snd_job_run(r, job, core);
-    job_spent[core][job == SND_JOB_PARTS_OPEN ? SND_STAB : (uint32_t)__builtin_ctz(snd_job_tracks(job))] += fm1_ticks() - since;
+    uint32_t tracks = snd_job_tracks(job), at = job == SND_JOB_PARTS_OPEN ? SND_STAB : tracks ? (uint32_t)__builtin_ctz(tracks) : SND_TRACKS + 1u;
+    if (at <= SND_TRACKS && core < 2u) job_spent[core][at] += fm1_ticks() - since;
 }
 
 static void instrument_far(void *context)

@@ -127,6 +127,28 @@ static void a_wheel_has_a_true_centre(void)
     EXPECT("back in the middle at once", last == VALUE_MIDDLE);
 }
 
+static void the_wheels_reach_their_ends_on_any_unit(void)
+{
+    static const struct { int32_t low, middle, high, rest, top; } UNIT[] = {{445, 535, 640, 629, 474}, {455, 545, 625, 600, 480}, {430, 515, 610, 640, 460}};
+    for (uint32_t u = 0; u < 3u; u++) {
+        wheel_t bend, up;
+        uint32_t now = 0;
+        wheel_start(&bend, BEND_MIDDLE, BEND_LOW, BEND_HIGH);
+        wheel_start(&up, 0, UP_TOP, UP_REST);
+        for (; now < 50; now++) {
+            EXPECT("the bend rests in the middle from the first reading", wheel_bend(&bend, (uint32_t)UNIT[u].middle, now) == VALUE_MIDDLE);
+            EXPECT("the other wheel rests at nothing from the first reading", wheel_up(&up, (uint32_t)UNIT[u].rest) == 0);
+        }
+        int32_t least = VALUE_TOP, last = 0;
+        for (int32_t raw = UNIT[u].middle; raw >= UNIT[u].low; raw--, now++) least = wheel_bend(&bend, (uint32_t)raw, now);
+        EXPECT("the first bend down is a whole one", least < VALUE_TOP / 50);
+        for (int32_t raw = UNIT[u].low; raw <= UNIT[u].high; raw++, now++) least = wheel_bend(&bend, (uint32_t)raw, now);
+        EXPECT("the first bend up is a whole one", least > VALUE_TOP - VALUE_TOP / 50);
+        for (int32_t raw = UNIT[u].rest; raw >= UNIT[u].top; raw--) { int32_t value = wheel_up(&up, (uint32_t)raw); EXPECT("up is more", value >= last); last = value; }
+        EXPECT("the whole way up is everything", last > VALUE_TOP - VALUE_TOP / 50);
+    }
+}
+
 static void smoothing_has_no_steps(void)
 {
     int32_t heard = 0, largest = 0, ticks = 0;
@@ -269,6 +291,7 @@ int main(void)
     faders_are_quiet_and_reach_the_ends();
     a_fader_glides_into_line();
     a_wheel_has_a_true_centre();
+    the_wheels_reach_their_ends_on_any_unit();
     smoothing_has_no_steps();
     a_held_button_owns_the_knobs_until_release();
     faders_come_back_without_a_jump();

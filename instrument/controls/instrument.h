@@ -1488,7 +1488,6 @@ SND_RARE static void key_with_button(instrument_t *i, uint32_t button)
 
 SND_RARE static void instrument_button(instrument_t *i, uint32_t button, int down)
 {
-    if (i->acting) act_ends(i);
     if (button >= BUTTON_COUNT) return;
     i->hits += ACT_HITS;
     if (!down) {
@@ -1721,7 +1720,7 @@ static void instrument_run(instrument_t *i, uint32_t now_ms, uint32_t frames)
     if (i->refreshing) room = room > REFRESH_COSTS ? room - REFRESH_COSTS : 0u;
     room = shapes_go(i, from, to, room);
     HANDS_TOOK(HANDS_SHAPES);
-    if (!i->acting) (void)moves_read(i, from, to, room);
+    (void)moves_read(i, from, to, room);
     HANDS_TOOK(HANDS_MOVES);
     if (hits < HANDS_ROOM - REFRESH_COSTS) { if (i->anew) sound_anew(i, (uint32_t)__builtin_ctz(i->anew)); else if (i->refreshing) instrument_refresh(i); }
     HANDS_TOOK(HANDS_REFRESH);

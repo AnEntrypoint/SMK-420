@@ -1202,7 +1202,7 @@ static void a_note_right_after_a_setup_has_its_sound(void)
     }
 }
 
-static int32_t setup_and_back(uint32_t blocks)
+static int32_t setup_and_back(uint32_t blocks, uint32_t phase)
 {
     fresh();
     beat_loop(0);
@@ -1210,7 +1210,7 @@ static int32_t setup_and_back(uint32_t blocks)
     line_t *e = lines_begin(&in.lines, sound_key(SOUND_BASS, J_FILTER), 0, 3000, 0, in.loops.step);
     e->loop_born = in.loops.loop[0].born;
     EXPECT("a move", line_moves(&in.lines, e, 960, 0, 3000) && line_adds(&in.lines, e, 480, 5000));
-    wait(700);
+    wait(700 + phase);
     in.moment[1] = in.now;
     in.moment[1].used = 1;
     in.moment[1].value[SOUND_BASS][J_FILTER] = 12000;
@@ -1226,13 +1226,24 @@ static int32_t setup_and_back(uint32_t blocks)
 
 static void a_setup_comes_in_two_steps(void)
 {
-    for (uint32_t blocks = 0; blocks < 5u; blocks++) { int32_t value = setup_and_back(blocks); EXPECT("and writes its own values", value >= 2900 && value <= 5100); }
+    for (uint32_t phase = 0; phase < 24u; phase++) for (uint32_t blocks = 0; blocks < 5u; blocks++) { int32_t value = setup_and_back(blocks, phase); EXPECT("and writes its own values", value >= 2900 && value <= 5100); }
     fresh();
     in.moment[1] = in.moment[2] = in.now;
     in.moment[1].used = in.moment[2].used = 1;
     in.moment[1].value[SOUND_BASS][J_FILTER] = 12000;
     in.moment[2].value[SOUND_BASS][J_FILTER] = 2000;
     int32_t was = in.now.value[SOUND_BASS][J_FILTER];
+    moment_call(&in, 1);
+    moment_call(&in, 2);
+    undo(&in);
+    for (uint32_t hand = 0; hand < 3u; hand++) {
+        moment_call(&in, 1 + hand % 2u);
+        if (hand == 0) instrument_turn(&in, 0, 2);
+        if (hand == 1) instrument_pad(&in, 0, 90);
+        if (hand == 2) instrument_fader(&in, 0, 700);
+        EXPECT("a hand after a setup finds it finished", !in.acting);
+        wait(50);
+    }
     moment_call(&in, 1);
     moment_call(&in, 2);
     undo(&in);

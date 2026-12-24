@@ -295,8 +295,9 @@ static void a_seam_missed_is_made_up(void)
         for (uint32_t block = 0; block < 20000u; block++) { turn(); was = at; at = loop_position(&in.loops.loop[0], instrument_tick(&in)) % 3840u; if (was > 3000u && at < 1000u) break; }
         for (uint32_t block = 0; block < 12u; block++) { in.hits = 200; turn(); }
         for (uint32_t block = 0; block < 2u; block++) turn();
-        EXPECT("after twelve full blocks it stands where it should at once", abs(value_at(&in, e->key) - 9000) <= 60);
-        if (abs(value_at(&in, e->key) - 9000) > 60) printf("speed %d: %d\n", SPEED[s], value_at(&in, e->key));
+        int32_t should = line_value(&in.lines, e, loop_position(&in.loops.loop[0], instrument_tick(&in)));
+        EXPECT("after twelve full blocks it stands where it should at once", abs(value_at(&in, e->key) - should) <= 60);
+        if (abs(value_at(&in, e->key) - should) > 60) printf("speed %d: %d for %d\n", SPEED[s], value_at(&in, e->key), should);
     }
 }
 

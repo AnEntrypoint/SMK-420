@@ -255,5 +255,7 @@ store.h|store_test.c|b->at < e->span && !line_adds|b->at < e->span && by_place &
 instrument.h|instrument_test.c|    if (velocity) sound_anew(i, part);|
 values.h|homes_test.c|snd_sound_numbered(sound_first(sound, 0))|snd_sound(sound, 0)
 moves.h|moves_test.c|went = 1u + ticks_at(i->loops.loop[e->pad].speed, passed) / (block + 1u); }|went = 1u; }
-instrument.h|instrument_test.c|SND_RARE static void instrument_button(instrument_t *i, uint32_t button, int down)\n{\n    if (i->acting) act_ends(i);|SND_RARE static void instrument_button(instrument_t *i, uint32_t button, int down)\n{
-instrument.h|instrument_test.c|    if (!i->acting) (void)moves_read(i, from, to, room);|    (void)moves_read(i, from, to, room);
+reading.h|test.c|w->centre = fine; }|w->centre = fine; } w->low = 100 << PLACE_BITS; w->high = 924 << PLACE_BITS;
+reading.h|test.c|if (w->high - fine < (WHEEL_STRAYS << PLACE_BITS)) w->high = fine;|
+instrument.h|instrument_test.c|ACT_HITS = 25|ACT_HITS = 0
+instrument.h|instrument_test.c|static void instrument_turn(instrument_t *i, uint32_t knob, int32_t by)\n{\n    if (i->acting) act_ends(i);|static void instrument_turn(instrument_t *i, uint32_t knob, int32_t by)\n{
