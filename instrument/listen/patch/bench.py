@@ -1,9 +1,12 @@
+import contextlib
+import fcntl
 import hashlib
 import os
 import pathlib
 import random
 import subprocess
 import sys
+import time
 
 import numpy as np
 from scipy import signal
@@ -79,6 +82,25 @@ def player():
     return binary
 
 
+@contextlib.contextmanager
+def turn(places=2):
+    WORK.mkdir(parents=True, exist_ok=True)
+    files = [open(WORK / f'turn-{i}', 'w') for i in range(places)]
+    try:
+        while True:
+            for f in files:
+                try:
+                    fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    yield
+                    return
+                except BlockingIOError:
+                    continue
+            time.sleep(0.02)
+    finally:
+        for f in files:
+            f.close()
+
+
 def render(groove, beats, only=None, tail=3):
     if only is not None and not isinstance(only, int):
         only = PART[only] if only in PART else 100 + DRUM['SND_' + only]
@@ -86,7 +108,8 @@ def render(groove, beats, only=None, tail=3):
     base = WORK / f'{groove.name}-{os.getpid()}-{only}'
     score, raw = base.with_suffix('.score'), base.with_suffix('.raw')
     score.write_text(groove.text(beats, tail))
-    subprocess.run([binary, score, raw, *([] if only is None else [str(only)])], check=True)
+    with turn():
+        subprocess.run([binary, score, raw, *([] if only is None else [str(only)])], check=True)
     sound = np.fromfile(raw, np.float32).reshape(-1, 2).astype(float)
     raw.unlink()
     score.unlink()
