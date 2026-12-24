@@ -104,7 +104,7 @@ export const CONTROLS = [
   { id: 'screen', name: 'Screen', at: 'screen', rows: [
     { how: 'At rest, above', says: 'One box for each loop. The letter tells the sound: D drums, B BASS, L LEAD, S STAB, P PAD. Green plays, yellow is muted, red records. The box fills as the loop runs. A red frame with a dot: SEQ REC takes this pad next. The second row of boxes comes when it is needed.' },
     { how: 'At rest, middle', says: 'The bar with its four beats, the sound in hand and the tempo. The colour of the bar tells where the keys go: amber for this keyboard, blue-green for the KO. The first beat stands for the 12 lowest keys, the others for the upper keys.' },
-    { how: 'At rest, below', says: 'A small picture for each button. Hold a button: its page has the same colour.' },
+    { how: 'At rest, below', says: 'A small picture for each button. Filled with colour: this button is on, as its own light shows. Hold a button: its page has the same colour.' },
     { how: 'While you turn or move', says: 'One large picture of what changes: the curve of a filter, echoes getting quieter, a level. The white dash tells which of the eight knobs or four faders it is. A number or a name stands there only where it helps. If the loops hold a recorded movement of it, that movement runs below.' },
     { how: 'While a button is held', says: 'The whole screen is for that button. The eight dots are K1 to K8 from left to right. K1, K3, K5 and K7 have their picture above the dots, K2, K4, K6 and K8 below. Dim pictures: these knobs keep their usual work. With some buttons, the 12 lowest keys are drawn at the bottom, each with what it does.' },
     { how: 'While a loop records', says: 'Red, with the number of the pad and the length so far in bars and beats.' }] },

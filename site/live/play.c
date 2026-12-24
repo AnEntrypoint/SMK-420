@@ -87,6 +87,8 @@ GIVES(see) void see(void)
     lights_pads(&in, &view, pad);
     for (uint32_t p = 0; p < PAD_COUNT; p++) { lights[3 * p] = pad[p].red; lights[3 * p + 1] = pad[p].green; lights[3 * p + 2] = pad[p].blue; }
     lights_buttons(&in, &view, lights + 3 * PAD_COUNT);
+    live.extra.bright = 0;
+    for (uint32_t b = 0; b < BUTTON_COUNT; b++) live.extra.bright |= (uint32_t)(lights[3 * PAD_COUNT + b] == BRIGHT) << b;
 }
 
 GIVES(run) void run(uint32_t blocks)

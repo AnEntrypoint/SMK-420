@@ -113,6 +113,12 @@ for (const button of ['', 0, 1, 6, 7, 8, 9, 10, 12, 13, 14, 15]) {
   looks.set(look, button);
   if (button !== '') await writeFile(to + '/hold-' + button + '.png', live.png());
 }
+e.start();
+live.run(3000);
+const paper = () => { live.settle(); const c = new Uint16Array(e.memory.buffer, e.at_dots(), 240 * 240)[132 * 240 + 139]; return (c >> 11) + (c >> 6 & 31) + (c & 31); }, dark = paper();
+live.tap(9);
+live.run(3000);
+must('a button that is on is seen on the screen', live.lights()[48 + 9] === 2 && paper() > 2 * dark, [live.lights()[48 + 9], dark, paper()]);
 must('FX held renames the knobs', holds[14].dials[0][0] === 'TAIL' && holds[''].dials[0][0] === 'REVERB', [holds[14].dials[0], holds[''].dials[0]]);
 await writeFile(to + '/holds.json', JSON.stringify(holds));
 e.start();
