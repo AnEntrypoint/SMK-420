@@ -166,7 +166,7 @@ knob K4 is moving
 light PAD1 green
 wait 800
 down PAD1
-wait 200
+wait 500
 knob K3 is 100
 up PAD1
 
@@ -212,7 +212,7 @@ knob K4 is moving
 light PAD1 green
 wait 800
 down PAD1
-wait 200
+wait 500
 knob K4 is 100
 up PAD1
 
@@ -266,7 +266,7 @@ up L11
 wait 1000
 down REP
 given hold
-dial K4 30
+dial K4 10
 up REP
 wait 300
 tap PAD1
@@ -283,6 +283,8 @@ open onsets 4 every 500
 played onsets 4 every 500
 loop onsets 4 every 500
 played length under open by 30
+loop same as played
+loop differs from open
 loop onsets 4 every 500
 
 case a-knob-turned-past-a-loop-of-half-a-beat-is-stored
@@ -624,3 +626,35 @@ wait 4000
 listen after 8000
 after has key U16
 after repeats like before within 0
+
+case a-hand-that-turns-past-the-end-of-its-take-is-kept
+covers k4:s lowest-12-keys:s pad,-empty pad,-recording
+in S
+given dry
+wait 500
+down PAD1
+wait 30
+up PAD1
+wait 10
+down L1
+down U13
+wait 30
+turn K4 2 over 30
+up L1
+up U13
+turn K4 13 over 260
+turn K4 -18 over 350
+down PAD1
+turn K4 -2 over 40
+up PAD1
+turn K4 20 over 390
+turn K4 -20 over 400
+turn K4 20 over 400
+turn K4 -13 over 250
+wait 2500
+knob K4 is moving
+light PAD1 green
+knob K4 is moving
+listen loop 4000
+loop has drum L1
+loop sound

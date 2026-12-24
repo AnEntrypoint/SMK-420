@@ -90,6 +90,15 @@ for control, hold, side, job, *_ in table:
         never = [name for name in right if name not in planted and not any(kind in EFFECT for kind in caught.get((name, setup), {}).values())]
         still = [part for part in parts or sorted({token for word, token in BUTTONS.items() if word in control.split(' ')}) if part not in noticed]
         sheet.append((row, setup, control, hold, side, job, right, state, why, mine, still, never))
+def one_fault(text):
+    kind, *who = text.split() if text.split()[0] in ('exchange', 'swallow') else ['still', *text.split()]
+    return kind, ' '.join(sorted(who))
+
+heard_by = {}
+for case, faults in caught.items():
+    if found[case][0] == 'right' and case[0] not in doubt:
+        for text, kind in faults.items(): heard_by.setdefault(one_fault(text), set()).add(kind)
+silent = sorted(fault for fault, kinds in heard_by.items() if not kinds & set(EFFECT))
 functions = []
 for row, setup, control, hold, side, job, right, state, why, mine, still, never in sheet:
     plays = state == 'proven'
@@ -104,6 +113,9 @@ count = {state: sum(one['state'] == state for one in functions) for state in ('p
 untested = sum(one['played'] and one['state'] != 'proven' for one in functions)
 if out: pathlib.Path(out).write_text(json.dumps({'instrument': 'SMK-420', 'note': NOTE, 'commit': commit, 'run': run, 'made': made, 'packages': [{'name': 'package.fwsc', 'sha256': package}], 'functions': functions}, indent=1) + '\n')
 print(f"package {package}\n{len(table)} rows, {len(functions)} with their setups: {count['proven']} proven, {count['unknown']} not known, {count['wrong']} wrong\n{untested} of the not known ones are right in every part and only want a planted fault\n{len(found)} runs read")
+for kind in ('still', 'exchange', 'swallow'):
+    tried = sum(fault[0] == kind for fault in heard_by)
+    if tried: print(f"{kind}: {tried} planted, caught by no right case: {', '.join(who for what, who in silent if what == kind) or 'none'}")
 for one in functions:
     if one['state'] != 'proven' and '--list' in sys.argv: print(one['state'], one['id'], one['why'][:160], sep='\t')
 if '--gate' in sys.argv: sys.exit(count['proven'] != len(functions))

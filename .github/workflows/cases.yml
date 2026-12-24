@@ -28,7 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
       - uses: AnEntrypoint/smk37-emulator/tool@main
-      - run: gh run download "$RUN" -n firmware -D "$RUNNER_TEMP/firmware"
+      - run: gh run download "$RUN" -n firmware -D "$RUNNER_TEMP/firmware" || gh run download "$RUN" -n package -D "$RUNNER_TEMP/firmware"
       - run: |
           IFS=, read -r -a wanted <<< "$CASES"
           mkdir -p "$RUNNER_TEMP/seen"

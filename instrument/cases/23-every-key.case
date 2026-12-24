@@ -1,0 +1,148 @@
+case every-upper-key-has-its-own-pitch
+covers upper-25-keys
+in S K
+given dry
+tap PATCH
+wait 40
+wait 60
+listen k1 700
+during k1 at 50 tap U1 450
+wait 500
+listen k2 700
+during k2 at 50 tap U2 450
+wait 500
+listen k3 700
+during k3 at 50 tap U3 450
+wait 500
+listen k4 700
+during k4 at 50 tap U4 450
+wait 500
+listen k5 700
+during k5 at 50 tap U5 450
+wait 500
+listen k6 700
+during k6 at 50 tap U6 450
+wait 500
+listen k7 700
+during k7 at 50 tap U7 450
+wait 500
+listen k8 700
+during k8 at 50 tap U8 450
+wait 500
+listen k9 700
+during k9 at 50 tap U9 450
+wait 500
+listen k10 700
+during k10 at 50 tap U10 450
+wait 500
+listen k11 700
+during k11 at 50 tap U11 450
+wait 500
+listen k12 700
+during k12 at 50 tap U12 450
+wait 500
+listen k13 700
+during k13 at 50 tap U13 450
+wait 500
+listen k14 700
+during k14 at 50 tap U14 450
+wait 500
+listen k15 700
+during k15 at 50 tap U15 450
+wait 500
+listen k16 700
+during k16 at 50 tap U16 450
+wait 500
+listen k17 700
+during k17 at 50 tap U17 450
+wait 500
+listen k18 700
+during k18 at 50 tap U18 450
+wait 500
+listen k19 700
+during k19 at 50 tap U19 450
+wait 500
+listen k20 700
+during k20 at 50 tap U20 450
+wait 500
+listen k21 700
+during k21 at 50 tap U21 450
+wait 500
+listen k22 700
+during k22 at 50 tap U22 450
+wait 500
+listen k23 700
+during k23 at 50 tap U23 450
+wait 500
+listen k24 700
+during k24 at 50 tap U24 450
+wait 500
+listen k25 700
+during k25 at 50 tap U25 450
+wait 500
+k1 pitch 65.4
+k2 pitch 69.3
+k3 pitch 73.4
+k4 pitch 77.8
+k5 pitch 82.4
+k6 pitch 87.3
+k7 pitch 92.5
+k8 pitch 98.0
+k9 pitch 103.8
+k10 pitch 110.0
+k11 pitch 116.5
+k12 pitch 123.5
+k13 pitch 130.8
+k14 pitch 138.6
+k15 pitch 146.8
+k16 pitch 155.6
+k17 pitch 164.8
+k18 pitch 174.6
+k19 pitch 185.0
+k20 pitch 196.0
+k21 pitch 207.7
+k22 pitch 220.0
+k23 pitch 233.1
+k24 pitch 246.9
+k25 pitch 261.6
+
+case every-low-key-has-its-own-drum
+covers lowest-12-keys:s
+in S K
+given dry
+listen d1 900
+during d1 at 100 tap L1 150
+listen d2 900
+during d2 at 100 tap L2 150
+listen d3 900
+during d3 at 100 tap L3 150
+listen d4 900
+during d4 at 100 tap L4 150
+listen d5 900
+during d5 at 100 tap L5 150
+listen d6 900
+during d6 at 100 tap L6 150
+listen d7 900
+during d7 at 100 tap L7 150
+listen d8 900
+during d8 at 100 tap L8 150
+listen d9 900
+during d9 at 100 tap L9 150
+listen d10 900
+during d10 at 100 tap L10 150
+listen d11 900
+during d11 at 100 tap L11 150
+listen d12 900
+during d12 at 100 tap L12 150
+d1 has drum L1
+d2 has drum L2
+d3 has drum L3
+d4 has drum L4
+d5 has drum L5
+d6 has drum L6
+d7 has drum L7
+d8 has drum L8
+d9 has drum L9
+d10 has drum L10
+d11 has drum L11
+d12 has drum L12
