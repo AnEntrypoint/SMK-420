@@ -21,6 +21,20 @@ jack starts 0
 jack notes none
 writes none
 
+case base-state-nothing-is-arranged-or-forced
+covers upper-25-keys
+in S K M A
+wait 2000
+screen has "BASS"
+light PAD1 red-faint
+light PAD2..PAD16 dark
+listen before 500
+before silent
+usb silent
+jack starts 0
+jack notes none
+writes none
+
 case first-key-sounds-in-two-seconds
 covers upper-25-keys
 in S K

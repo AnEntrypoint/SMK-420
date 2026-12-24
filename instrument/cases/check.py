@@ -83,5 +83,7 @@ bad += [f'no such row: {r}' for r in sorted(covered - rows)] + [f'no case for ro
 bad += [f'known-wrong.tsv: no such row: {line}' for line in (here / 'known-wrong.tsv').read_text().splitlines() if line.split('\t')[0] not in rows or line.count('\t') != 1]
 ready = here / 'ready.txt'
 bad += [f'ready.txt: no such case: {r}' for r in (ready.read_text().split() if ready.exists() else []) if r not in seen]
-print('\n'.join(bad) or f'{len(seen)} cases, {len(rows)} rows of the map, all covered')
+reach = runpy.run_path(str(here / 'reach.py'))
+bad += reach['check'](here)
+print('\n'.join(bad) or f'{len(seen)} cases, {len(rows)} rows of the map, all covered; {len(own_parameters := reach["own_parameters"](here))} engine parameters reachable or fixed')
 sys.exit(bool(bad))

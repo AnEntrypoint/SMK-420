@@ -1,0 +1,76 @@
+engine	parameter	way	fixed
+own	tone.sine	hold PARA, then low octave	
+own	tone.saw	hold PARA, then low octave	
+own	tone.pulse	hold PARA, then low octave	
+own	tone.duty	hold PARA, then low octave	
+own	tone.sub	hold PARA, then K6	
+own	tone.noise	hold PARA, then K6	
+own	tone.bite	hold PARA, then K5	
+own	tone.open	hold PARA, then K4	
+own	sine		fixed: no separate panel control; internal engine parameter named fixed
+own	saw		fixed: no separate panel control; internal engine parameter named fixed
+own	pulse		fixed: no separate panel control; internal engine parameter named fixed
+own	duty		fixed: no separate panel control; internal engine parameter named fixed
+own	sub		fixed: no separate panel control; internal engine parameter named fixed
+own	noise		fixed: no separate panel control; internal engine parameter named fixed
+own	bite		fixed: no separate panel control; internal engine parameter named fixed
+own	open		fixed: no separate panel control; internal engine parameter named fixed
+own	snd_tone_t		fixed: no separate panel control; internal engine parameter named fixed
+own	struct		fixed: no separate panel control; internal engine parameter named fixed
+own	cutoff	K4	
+own	resonance	K5	
+own	contour	hold PARA, then K4	
+own	track		fixed: the engine tracks the filter cutoff; no separate panel control
+own	attack	hold PARA, then F1-F4	
+own	decay	hold PARA, then F1-F4	
+own	sustain	hold PARA, then F1-F4	
+own	release	hold PARA, then F1-F4	
+own	open_attack		fixed: open-filter envelope shape is fixed in the engine; attack, decay and release are adjusted by hold PARA, then F1-F4
+own	open_decay		fixed: open-filter envelope shape is fixed in the engine; attack, decay and release are adjusted by hold PARA, then F1-F4
+own	open_sustain		fixed: open-filter envelope shape is fixed in the engine; sustain is adjusted by hold PARA, then F1-F4
+own	detune	hold PARA, then K7	
+own	interval	hold PARA, then K7	
+own	spread	hold PARA, then K1	
+own	motion	hold PARA, then K2	
+own	speed	hold PARA, then K3	
+own	motion_open	hold PARA, then low octave	
+own	motion_duty	hold PARA, then low octave	
+own	motion_pitch	hold PARA, then low octave	
+own	motion_shape	hold PARA, then low octave	
+own	motion_level	hold PARA, then low octave	
+own	motion_pan	hold PARA, then low octave	
+own	motion_bite	hold PARA, then low octave	
+own	motion_width	hold PARA, then low octave	
+own	ratio	hold PARA, then K7	
+own	glide	hold PARA, then K8	
+own	push	hold FX, then low white keys	
+own	level	F1	
+own	full	K6	
+own	press		fixed: key velocity and pressure map fixed in the engine
+own	strike		fixed: key strike shaping fixed in the engine
+own	puff		fixed: note damping fixed in the engine
+own	bend	pitch wheel	
+own	bend_time		fixed: pitch-wheel bend time fixed in the engine
+own	band		fixed: band limit fixed in the engine
+own	squelch		fixed: resonance squelch fixed in the engine
+own	squelch_time		fixed: resonance squelch time fixed in the engine
+own	vary		fixed: motion variation fixed in the engine
+own	wander		fixed: motion wander fixed in the engine
+own	wander_speed		fixed: motion wander speed fixed in the engine
+own	grow		fixed: motion growth fixed in the engine
+own	strum	hold CHORD, then low octave, K3 K7 K8	
+own	uneven		fixed: humanising spread fixed in the engine
+own	vowel		fixed: vowel formant fixed in the engine
+own	mouth[2]		fixed: vowel mouth shape fixed in the engine
+own	mouth_to[2]		fixed: vowel mouth target fixed in the engine
+own	mouth_time		fixed: vowel travel time fixed in the engine
+own	motion_mouth		fixed: motion mouth target fixed in the engine
+own	beats		fixed: engine beat coupling fixed in the engine
+own	dirt		fixed: engine dirt mix fixed in the engine
+own	kind	hold PATCH, then pad	
+own	width	hold PARA, then K1	
+own	mono	hold PARA, then K8	
+own	sync	hold PARA, then K5	
+own	restart		fixed: note restart policy fixed in the engine
+own	sub_down		fixed: sub oscillator shape fixed in the engine
+own	wave	hold PARA, then low octave	

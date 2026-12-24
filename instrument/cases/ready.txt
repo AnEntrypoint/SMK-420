@@ -1,5 +1,6 @@
 the-name-goes-at-the-first-touch
 start-is-ready-and-silent
+base-state-nothing-is-arranged-or-forced
 first-key-sounds-in-two-seconds
 twelve-drums-under-the-left-hand
 closed-driving-drum-cuts-the-open-one
