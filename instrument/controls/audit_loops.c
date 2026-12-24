@@ -330,11 +330,14 @@ static void mutes_and_changes(void)
         fresh();
         loop_t *p = made(0, 960, 10000);
         p->speed = 1; p->held = 1; p->before = 9700;
+        hit(0, 779, 36, DRUM_PART);
+        heards = 0;
         to = *p;
         if (!stays) { to.speed = 0; to.held = 0; }
         loop_change(&l, 0, to);
         loops_run(&l, 10479, 10480);
         EXPECT(!l.changes && l.loop[0].origin == (stays ? 10480u : 9700u));
+        EXPECT(stays ? !heards : heards == 1 && heard[0].note == 36 && heard[0].tick == 10479);
     }
 }
 

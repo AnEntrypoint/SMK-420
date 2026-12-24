@@ -27,7 +27,7 @@ static void the_base_state(void)
     EXPECT(f.sound_number == 127 && f.kit_number == 127);
     EXPECT(f.synth[K7] == 8192 && f.synth[K8] == 8192 && !f.synth[K1]);
     EXPECT(f.value[PAGE_FIXED][K4] == 8192 && f.value[PAGE_SHAPES][F4] == job_base(job_at(PAGE_SHAPES, SIDE_MC420, F4)));
-    EXPECT(FAR_PARTS == 128 && FAR_NUMBERS == 50 && sizeof f.number == 50 && sizeof f.dial == 12);
+    EXPECT(FAR_PARTS == 128 && FAR_NUMBERS == 50 && sizeof f.number == 50 && sizeof f.dial == 12 && sizeof f.not_there == 8 && sizeof f.moves_synth == 5);
     EXPECT(FAR_ANY_BEAT == 1 && FAR_IN1 == 2 && FAR_IN2 == 4);
     EXPECT(FAR_HOLDS_DRUMS == 1 && FAR_HOLDS_KEYS == 2 && FAR_HOLDS_INPUT == 4);
 }
