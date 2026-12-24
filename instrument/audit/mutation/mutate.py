@@ -320,6 +320,7 @@ def judge(m, blind, base, untouched):
                 continue
             ran = True
             if not blind and run([str(binary), *GIVEN.get(pathlib.Path(test).name, []), place], base[test]['took'] * 4 + 20)[0] != 0:
+                m['by'] = os.path.normpath(f'{group}/{test}')
                 return 'caught'
         if flat(whole) in equals(group, name, text):
             return 'equal'
