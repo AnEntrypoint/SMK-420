@@ -1,7 +1,7 @@
 BASE = dict(sine=0, saw=0, pulse=0, duty=0.5, sub=0.6, noise=0, bite=0, open=0, cutoff=66, resonance=0, contour=0, track=0.5, attack=0.002, decay=3, sustain=0, release=0.3,
             open_attack=0.001, open_decay=3, open_sustain=0, detune=0, interval=0, spread=0, motion=0, speed=0.3, motion_open=0, motion_duty=0, motion_pitch=0,
             motion_shape=0, motion_level=0, motion_pan=0, motion_bite=0, motion_width=0, ratio=1, glide=0, push=1, level=0.4193, full=0, press=0.9, strike=0, puff=0,
-            bend=0, bend_time=0.05, band=0, width=1, mono=1, sync=0, restart=0, sub_down=0, wave=0, squelch=0, squelch_time=0.1, vary=0.5, wander=0, wander_speed=0.3,
+            bend=0, bend_time=0.05, band=0, width=1, mono=0, sync=0, restart=1, sub_down=0, wave=0, squelch=0, squelch_time=0.1, vary=0.4, wander=0, wander_speed=0.3,
             grow=0, strum=0, uneven=0, vowel=0, mouth_low=0, mouth_high=0, mouth_to_low=0, mouth_to_high=0, mouth_time=0.1, motion_mouth=0, beats=0)
 
 SOUNDS = {
@@ -16,8 +16,8 @@ SOUNDS = {
         'thing': 'The vowel opens after the note has begun, from oo to ah, and a note held long starts to sing on the open vowel.',
         'wild': {'filter': [[0, 0.45], [14, 0.68]], 'resonance': [[6, 0.55], [15, 0.75]], 'length': [[0, 0.45], [8, 0.65]]},
         'patch': BASE | dict(saw=0.8, sub=0.5, resonance=0.1, contour=26, attack=0.008, decay=2.5, sustain=0.6, release=0.1, open_attack=0.12, open_sustain=0.7, motion=1, speed=4.6,
-                        motion_pitch=0.3, glide=0.05, vary=0.3, grow=0.8, vowel=0.6, mouth_low=62.4, mouth_high=77, mouth_to_low=77, mouth_to_high=85, mouth_time=1,
-                        motion_mouth=0.6)},
+                        motion_pitch=0.3, glide=0.05, mono=1, restart=0, vary=0.3, grow=0.8, vowel=0.6, mouth_low=62.4, mouth_high=77, mouth_to_low=77,
+                        mouth_to_high=85, mouth_time=1, motion_mouth=0.6)},
     'TWO FLOORS': {
         'kind': 'bass',
         'range': (40, 54),
@@ -29,7 +29,7 @@ SOUNDS = {
         'thing': 'The upper floor breathes in backwards, towards each beat, while the lower one does not move.',
         'wild': {'rate_of_motion': [[0, 0.79], [7, 0.79], [8, 0.915], [15, 0.915]], 'bite': [[0, 0.3], [14, 0.7]], 'filter': [[4, 0.5], [15, 0.7]]},
         'patch': BASE | dict(sine=0.55, sub=0.9, bite=0.24, cutoff=80, attack=0.004, sustain=0.7, release=0.08, open_decay=1.5, open_sustain=0.7, motion=0.8, speed=4, motion_bite=0.4,
-                        ratio=2, level=0.243, press=0.7, restart=1, sub_down=1, wave=2, wander=8, wander_speed=1.4)},
+                        ratio=2, level=0.243, press=0.7, mono=1, sub_down=1, wave=2, vary=0.5, wander=8, wander_speed=1.4)},
     'SKIN NOTE': {
         'kind': 'bass',
         'range': (36, 50),
@@ -40,8 +40,8 @@ SOUNDS = {
         'job': 'a low hand drum that plays the bass',
         'thing': 'The stroke lights a second tone above the skin that is gone before the note is; the harder the hand, the more of it.',
         'wild': {'resonance': [[0, 0.55], [14, 0.92]], 'filter': [[0, 0.42], [15, 0.6]], 'length': [[4, 0.4], [15, 0.7]]},
-        'patch': BASE | dict(noise=3, cutoff=63, resonance=0.7, track=1, decay=0.8, open_decay=0.05, level=0.7706, puff=1, bend=-2.4, bend_time=0.16, restart=1, squelch=0.3,
-                        squelch_time=0.4, vary=0.35)},
+        'patch': BASE | dict(noise=3, cutoff=63, resonance=0.7, track=1, decay=0.8, open_decay=0.05, level=0.7706, puff=1, bend=-2.4, bend_time=0.16, mono=1, squelch=0.3, squelch_time=0.4,
+                        vary=0.35)},
     'FAR HORN': {
         'kind': 'lead',
         'range': (43, 60),
@@ -55,7 +55,7 @@ SOUNDS = {
         'figure': [[0, 2.6, 0], [2.8, 1, 3], [4, 3.4, -2]],
         'patch': BASE | dict(saw=0.25, pulse=0.8, duty=0.16, sub=0.32, noise=0.05, cutoff=58, resonance=0.77, contour=27, track=0.15, attack=0.05, decay=4, sustain=0.8, release=0.35,
                         open_attack=0.25, open_decay=2.4, open_sustain=0.25, motion=0.14, speed=4.7, motion_pitch=1.1, glide=0.1, level=0.1539, press=0.6, bend=-1.4,
-                        bend_time=0.35, vary=0.4, wander=3, wander_speed=1, grow=1.3)},
+                        bend_time=0.35, mono=1, restart=0, wander=3, wander_speed=1, grow=1.3)},
     'WORN KEYS': {
         'kind': 'stab',
         'range': (48, 72),
@@ -67,7 +67,20 @@ SOUNDS = {
         'thing': 'Three strings that have not been tuned for years: the note stays, its upper tones come and go against each other.',
         'wild': {'bite': [[0, 0.35], [12, 0.85]], 'length': [[0, 0.45], [8, 0.68]], 'filter': [[4, 0.45], [15, 0.64]]},
         'patch': BASE | dict(sine=0.5, sub=0.7, noise=0.2, bite=0.5, cutoff=82, contour=12, track=0.65, open_decay=1.8, detune=4, interval=0.07, spread=0.25, level=0.2276, press=0.42,
-                        strike=0.6, puff=1, width=3, mono=0, restart=1, vary=0.4)},
+                        strike=0.6, puff=1, width=3)},
+    'SHORT PAIR': {
+        'kind': 'stab',
+        'range': (53, 69),
+        'note': 60,
+        'hold': 0.12,
+        'method': 'pulse pair, driven together',
+        'moves_by': 'ghost under the pair',
+        'job': 'two dark notes a third apart, gone at once, nearly dry',
+        'thing': 'Two short notes leave a third one below them that nobody played.',
+        'wild': {'length': [[0, 0.45], [12, 0.72]], 'filter': [[0, 0.42], [15, 0.6]], 'bite': [[6, 0], [15, 0.5]]},
+        'figure': [[0, 0.25, 0], [0.75, 0.25, 0], [2, 0.25, 0], [3.25, 0.25, 0], [3.5, 0.25, -2], [4.75, 0.25, 0], [6, 0.25, 3], [6.75, 0.25, 0]],
+        'patch': BASE | dict(pulse=0.8, duty=0.44, sub=0.105, cutoff=61, contour=32, track=0.6, attack=0.0015, decay=0.41, release=0.12, open_decay=0.22, interval=3.863, spread=0.06,
+                        speed=5.5, motion_open=16, push=3.4, level=0.7449, press=1, width=2, sub_down=1)},
     'WIDE STAB': {
         'kind': 'stab',
         'range': (58, 71),
@@ -80,7 +93,7 @@ SOUNDS = {
         'wild': {'width': [[0, 0.1], [10, 0.75]], 'length': [[0, 0.45], [14, 0.7]], 'filter': [[4, 0.45], [15, 0.62]]},
         'figure': [[0.5, 0.25, 0], [2.5, 0.25, 0], [3.75, 0.25, -2], [4.5, 0.25, 0], [6.5, 1.2, 3]],
         'patch': BASE | dict(pulse=0.8, duty=0.2, sub=0.25, cutoff=64, resonance=0.1, contour=27, attack=0.003, decay=0.72, release=0.25, open_decay=0.6, detune=10, spread=0.97, motion=1,
-                        speed=2.7, motion_width=0.65, level=0.5335, press=1, width=3, mono=0, restart=1, wave=2, vary=0.6)},
+                        speed=2.7, motion_width=0.65, level=0.5335, press=1, width=3, wave=2, vary=0.6)},
     'SOFT PLUCK': {
         'kind': 'stab',
         'range': (62, 79),
@@ -93,7 +106,7 @@ SOUNDS = {
         'wild': {'length': [[0, 0.42], [12, 0.66]], 'resonance': [[0, 0], [15, 0.55]], 'sub_noise': [[4, 0.5], [15, 0.75]]},
         'figure': [[0, 0.3, 0], [0.75, 0.2, 2], [1.5, 0.4, -2], [2.75, 0.2, 0], [3.5, 0.6, -5], [5, 0.3, 0], [5.75, 0.2, -2], [6.5, 1, -7]],
         'patch': BASE | dict(saw=0.45, noise=0.5, cutoff=67, contour=16, track=0.7, attack=0.0015, decay=0.72, release=0.34, open_attack=0.07, open_decay=0.32, level=0.3525, press=0.7,
-                        puff=1, mono=0, squelch=0.45, squelch_time=0.4)},
+                        puff=1, restart=0, squelch=0.45, squelch_time=0.4, vary=0.5)},
     'STRINGS': {
         'kind': 'pad',
         'range': (55, 79),
@@ -106,7 +119,7 @@ SOUNDS = {
         'wild': {'filter': [[0, 0.36], [15, 0.62]], 'width': [[0, 0.2], [12, 0.55]], 'motion': [[8, 0.3], [15, 0.7]]},
         'patch': BASE | dict(pulse=0.8, duty=0.24, sub=0.28, noise=0.08, cutoff=72, resonance=0.35, contour=15, attack=0.6, decay=4, sustain=0.9, release=2.2, open_attack=2.2, open_decay=5,
                         open_sustain=0.8, detune=14, spread=0.7, motion=0.1, speed=4.2, motion_pitch=1.2, push=0.8, level=0.1808, press=0.4, band=0.3, width=3,
-                        mono=0, vary=0.25, wander=9, wander_speed=0.35, grow=2.5)},
+                        restart=0, vary=0.25, wander=9, wander_speed=0.35, grow=2.5)},
 }
 
 HUSH = dict(note=60, drop=0, drop_time=0.05, snap=0, hold=0, decay=0.1, tone=1, push=1, click=0, ring=0, ratio=1, metal=0, noise=1, air=80, air_width=1, air_high=0,
@@ -114,7 +127,8 @@ HUSH = dict(note=60, drop=0, drop_time=0.05, snap=0, hold=0, decay=0.1, tone=1, 
 
 KITS = {
     'SPARSE': {
-        'echo': (10, 0, 12680), 'job': 'short kick, two or three high strokes a bar, room',
+        'echo': (10, 0, 12680),
+        'job': 'short kick, two or three high strokes a bar, room',
         'names': {'KICK': 'Short kick', 'KICK_SHORT': 'Floor answer', 'RIM': 'Empty room', 'SNARE': 'Curtain', 'CLAP': 'Door knuckle', 'LOW_PERC': 'Wood tongue', 'HIGH_PERC': 'Falling drop', 'TOM': 'Through wall', 'CLOSED_HAT': 'Grain', 'OPEN_HAT': 'Long hat', 'SHAKER': 'One shake', 'RIDE': 'Dark metal'},
         'stuff': {'KICK': 'LOW', 'KICK_SHORT': 'LOW', 'RIM': 'WOOD', 'SNARE': 'NOISE', 'CLAP': 'WOOD', 'LOW_PERC': 'WOOD', 'HIGH_PERC': 'WOOD', 'TOM': 'SKIN', 'CLOSED_HAT': 'NOISE', 'OPEN_HAT': 'NOISE', 'SHAKER': 'NOISE', 'RIDE': 'METAL'},
         'drums': {
