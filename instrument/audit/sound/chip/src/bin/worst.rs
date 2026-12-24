@@ -53,7 +53,11 @@ impl Chip<'_> {
     fn number(&mut self, name: &str) -> u32 { self.call(name, &[]); self.cpu.regs[0] }
 }
 
-fn block(c: &mut Chip, jobs: u32) -> (f64, f64) {
+const JOB: [&str; 18] = ["drums begin", "tracks begin", "drums end", "stab end", "pad end", "drums 1", "drums 2", "drums 3", "stab 1", "stab 2", "stab 3", "stab 4", "effects", "lead", "pad 1", "pad 2", "pad 3", "bass"];
+type Line = Vec<(u32, usize, f64, f64)>;
+
+fn block(c: &mut Chip, jobs: u32) -> (f64, f64, Line) {
+    let mut line: Line = vec![];
     let (mut clock, mut busy) = ([c.call("worst_begin", &[]); 2], 0.0);
     let mut open: Vec<(f64, u32, u32)> = vec![];
     let mut over = [false; 2];
@@ -66,15 +70,16 @@ fn block(c: &mut Chip, jobs: u32) -> (f64, f64) {
         if job > jobs { clock[core] = open.iter().map(|x| x.0).fold(f64::MAX, f64::min).max(clock[core]); continue; }
         let long = c.call("worst_job", &[job, core as u32]);
         busy += long;
+        line.push((job, core, clock[core], long));
         clock[core] += long + 0.35;
         open.push((clock[core], core as u32, job));
     }
     for (_, who, job) in open { c.call("worst_did", &[who, job]); }
-    (clock[0].max(clock[1]), busy)
+    (clock[0].max(clock[1]), busy, line)
 }
 
 #[derive(Clone, Default)]
-struct Found { goal: f64, seen: f64, state: u32, short: f64, short_long: f64, short_seen: f64, short_block: u32, long: f64, work: f64, mix: f64, block: u32, over: [u32; 3], genes: Vec<u16>, line: u64, fault: String }
+struct Found { goal: f64, seen: f64, state: u32, jobs: Line, short: f64, short_long: f64, short_seen: f64, short_block: u32, long: f64, work: f64, mix: f64, block: u32, over: [u32; 3], genes: Vec<u16>, line: u64, fault: String }
 
 fn tried(image: &[u8], names: &Names, genes: Vec<u16>, line: u64, short: bool) -> Found {
     let ran = catch_unwind(AssertUnwindSafe(|| {
@@ -90,11 +95,12 @@ fn tried(image: &[u8], names: &Names, genes: Vec<u16>, line: u64, short: bool) -
         let mut found = Found::default();
         for number in 0..blocks {
             c.call("worst_events", &[number]);
-            let (end, work) = block(&mut c, jobs);
+            let (end, work, line) = block(&mut c, jobs);
             let seen = c.number("worst_seen") as f64;
             let state = c.number("worst_state");
             let mix = c.call("worst_mix", &[]);
             for (i, limit) in [362.0, 600.0, 725.0].into_iter().enumerate() { found.over[i] += u32::from(end + mix > limit); }
+            if (if short { end + mix - seen > found.short || number == 0 } else { end + mix > found.long }) { found.jobs = line; }
             if end + mix > found.long { (found.long, found.work, found.mix, found.block, found.seen, found.state) = (end + mix, work, mix, number, seen, state); }
             if number == 0 || end + mix - seen > found.short { (found.short, found.short_long, found.short_seen, found.short_block) = (end + mix - seen, end + mix, seen, number); }
         }
@@ -104,6 +110,10 @@ fn tried(image: &[u8], names: &Names, genes: Vec<u16>, line: u64, short: bool) -
     let mut found = ran.unwrap_or_else(|e| Found { fault: e.downcast_ref::<String>().cloned().or(e.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or("a fault".into()), ..Default::default() });
     (found.genes, found.line) = (genes, line);
     found
+}
+
+fn when(line: &Line) -> String {
+    (0..2).map(|core| format!("    core {core}:{}\n", line.iter().filter(|l| l.1 == core).map(|l| format!(" {} {:.0}+{:.0},", JOB.get(l.0 as usize).unwrap_or(&"?"), l.2, l.3)).collect::<String>())).collect()
 }
 
 struct Dice(u64);
@@ -146,6 +156,7 @@ fn main() {
             let bad = !f.fault.is_empty() || f.goal > limit;
             wrong |= bad;
             println!("{} setting {i}: {}", if bad { "FAIL" } else { "ok  " }, if f.fault.is_empty() { said(f) } else { f.fault.clone() });
+            print!("{}", when(&f.jobs));
         }
         std::process::exit(wrong as i32);
     }

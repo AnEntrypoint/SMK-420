@@ -35,5 +35,5 @@ done
 cat "$work/worst.txt"
 longest=$(sed -n 's/^WORST \([0-9.]*\) us.*/\1/p' "$tree/said.txt" | head -1)
 echo "again, with a limit just over the longest and one just under it"
-run replay "$work/worst.txt" "$(awk "BEGIN {print $longest + 0.2}")" > "$tree/above.txt" && echo "ok   ten settings played again stay under $longest + 0.2" || { cat "$tree/above.txt"; exit 1; }
+run replay "$work/worst.txt" "$(awk "BEGIN {print $longest + 0.2}")" > "$tree/above.txt" && echo "ok   ten settings played again stay under $longest + 0.2; job, when it begins and how long it takes in the block meant:" && cat "$tree/above.txt" || { cat "$tree/above.txt"; exit 1; }
 if run replay "$work/worst.txt" "$(awk "BEGIN {print $longest - 0.2}")" > "$tree/below.txt"; then echo "NOT CAUGHT: the longest is over the limit"; exit 1; else echo "caught: $(grep -c FAIL "$tree/below.txt") over a limit of $longest - 0.2"; fi
