@@ -1,10 +1,13 @@
 name: audit-static
 on:
   workflow_dispatch:
+    inputs:
+      what: {description: the whole audit or only the chip, type: choice, options: [all, chip], default: all}
 concurrency: {group: 'audit-static-${{ github.ref }}', cancel-in-progress: true}
 permissions: {contents: read}
 jobs:
   source:
+    if: inputs.what != 'chip'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -41,8 +44,11 @@ jobs:
           python3 instrument/audit/static/image.py build || code=1
           cargo build --release -q --manifest-path instrument/audit/static/measure/Cargo.toml
           instrument/audit/static/measure/target/release/measure "$RUNNER_TEMP/out/package.fwsc" "$RUNNER_TEMP/out" build/stacks.txt || code=1
+          sh instrument/audit/static/offsets.sh "$PWD" > "$RUNNER_TEMP/out/offsets.txt"
+          timeout 1500 instrument/audit/static/measure/target/release/dear "$RUNNER_TEMP/out/package.fwsc" "$RUNNER_TEMP/out" || code=1
           exit $code
   breaks:
+    if: inputs.what != 'chip'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env: *chip
