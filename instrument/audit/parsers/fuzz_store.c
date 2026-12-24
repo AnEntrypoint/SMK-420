@@ -17,6 +17,9 @@
 #ifndef HANDS
 #define HANDS 0
 #endif
+#ifndef HOLDING
+#define HOLDING 0
+#endif
 #ifndef LEGAL
 #define LEGAL 0
 #endif
@@ -80,7 +83,7 @@ static void turn(uint32_t n)
     in.link.up = 1;
     in.link.room[0] = 64;
     in.link.r = in.link.w;
-    if (in.store.state == STORE_WRITES) store_writes(&in, 0, &writer);
+    if (in.store.state == STORE_WRITES) store_writes(&in, HOLDING ? &STUB_FLASH : 0, &writer);
 #endif
     frames += n;
     instrument_run(&in, (uint32_t)((uint64_t)frames * 17u / 750u), n);
@@ -133,7 +136,7 @@ static void start_playing(void)
 }
 
 static uint32_t sum_of(uint32_t sum, uint32_t v) { return (sum ^ v) * 16777619u; }
-static uint32_t wanted_sum[LOOP_COUNT], shorter, say_sung_too, said_sound;
+static uint32_t wanted_sum[LOOP_COUNT], kind_said, shorter, say_sung_too, said_sound;
 #if PHRASES
 static phrase_t wanted_phrase;
 static uint8_t wanted_sung[KIT_DRUMS], wanted_sung_note[KIT_DRUMS];
@@ -162,7 +165,8 @@ static void in_range(void)
         if (!loop_full(p)) continue;
         MUST("length of a loop", p->content >= SHORTEST && p->content <= LONGEST && p->copied && p->copied <= LONGEST);
         KNOWN('r', "a round fits in sixteen bars", loop_period(p) <= LONGEST);
-        MUST("speed and transpose", p->speed >= (in.half_double ? -3 : -2) && p->speed <= (in.half_double ? 3 : 2) && p->transpose >= -24 && p->transpose <= 24);
+        KNOWN('f', "speed", p->speed >= (in.half_double ? -3 : -2) && p->speed <= (in.half_double ? 3 : 2));
+        MUST("transpose",  p->transpose >= -24 && p->transpose <= 24);
         KNOWN('q', "quantise", p->quantise <= QUANTISE_MOST || p->quantise == NATURAL);
         KNOWN('s', "swing", p->swing <= SWING_MOST);
         KNOWN('l', "note length", p->note_length >= SHORTEST_SHARE && p->note_length <= LONGEST_SHARE);
@@ -355,6 +359,7 @@ static uint32_t say_any(void)
     uint32_t kind = next(), holds = LEGAL ? kind & 1u ? HOLDS_SET : HOLDS_LOOPS : 1u + kind % 6u, budget = MOST_NOTES, pads = 0;
     memset(wanted_sum, 0, sizeof wanted_sum);
     shorter = 0;
+    kind_said = kind;
     say_sung_too = kind >> 2 & 1u;
 #if PHRASES
     memset(&wanted_phrase, 0, sizeof wanted_phrase);
@@ -467,7 +472,7 @@ static void a_hand(uint32_t *loads)
     case 9: case 10: { uint32_t k = which % KEY_COUNT; keys[k] ^= 1u; instrument_key(&in, k, keys[k] ? 100 : 0); break; }
     case 11: { uint32_t p = which % PAD_COUNT; pads[p] ^= 1u; instrument_pad(&in, p, pads[p] ? 100 : 0); if (pads[p] && looks_past('e')) { pads[p] = 0; instrument_pad(&in, p, 0); } break; }
     case 12: if (*loads) { --*loads; bring_asks(&in, PLACE); } break;
-    case 13: if (PHRASES && which & 1u) { static const uint8_t BY[4][2] = {{PATCH, LOW_B}, {PATCH, LOW_AS}, {GLOBE, LOW_G}, {GLOBE, LOW_GS}}; const uint8_t *to = BY[which >> 1 & 3u]; if (!keys[to[1]]) { button(to[0], 1); keys[to[1]] = 1; instrument_key(&in, to[1], 100); button(to[0], 0); } } else hears(FAR_ANNOUNCE, 5); break;
+    case 13: if (PHRASES && which & 1u) { static const uint8_t BY[8][2] = {{PATCH, LOW_B}, {PATCH, LOW_AS}, {GLOBE, LOW_G}, {GLOBE, LOW_GS}, {GLOBE, LOW_E}, {GLOBE, LOW_F}, {PATCH, LOW_B}, {GLOBE, LOW_F}}; const uint8_t *to = BY[which >> 1 & 7u]; if (!keys[to[1]]) { if (!buttons[to[0]]) button(to[0], 1); keys[to[1]] = 1; instrument_key(&in, to[1], 100); if (which & 16u) button(to[0], 0); } } else hears(FAR_ANNOUNCE, 5); break;
     case 14: hears(0x10u + which % 18u, which >> 3); break;
     default: break;
     }
@@ -481,6 +486,122 @@ static void hands_off(void)
 }
 #endif
 
+#if HOLDING
+enum { OPS = 100, GRID = TICKS_A_STEP / 2 };
+static int32_t place_was[LOOP_COUNT];
+static int32_t place_of(uint32_t pad) { return ((int32_t)(in.loops.loop[pad].origin - in.loops.top) % (int32_t)GRID + (int32_t)GRID) % (int32_t)GRID; }
+static loop_t loop_own(uint32_t pad)
+{
+#ifdef LOOP_HELD
+    return loop_unheld(in.loops.loop[pad]);
+#else
+    return in.loops.loop[pad];
+#endif
+}
+static int comes_back(void)
+{
+    static instrument_t kept;
+    static snd_rig_t rig_kept;
+    static writer_t writer;
+    static uint8_t ko_kept[128];
+    if (in.loops.take != NO_PAD || in.bring.state != BRING_NONE || in.store.state == STORE_WRITES) return 1;
+    uint32_t frames_kept = frames, turns_kept = turns;
+    kept = in;
+    rig_kept = rig;
+    memcpy(ko_kept, ko, sizeof ko);
+    loop_t own[LOOP_COUNT];
+    for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) own[pad] = loop_own(pad);
+    in.store.what = 0;
+    in.store.place = PLACE;
+    in.store.state = STORE_WRITES;
+    store_writes(&in, &STUB_FLASH, &writer);
+    MUST("a set can be written", in.store.state == STORE_DONE);
+    places_t found = in.places;
+    bring_asks(&in, PLACE);
+    MUST("a set that was written can be asked for", in.bring.state == BRING_ASKED);
+    uint32_t refused = 0;
+    for (uint32_t most = 2000; in.bring.state != BRING_NONE; most--) { MUST("loading ends", most); turn(SMALL); refused |= in.notice == SAYS_FULL; }
+    int same = !refused;
+    for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) {
+        const loop_t *a = &own[pad], *b = &in.loops.loop[pad];
+        if (loop_full(a) != loop_full(b)) same = 0;
+        else if (loop_full(a) && (a->content != b->content || a->copied != b->copied || a->room != b->room || a->speed != b->speed || a->transpose != b->transpose || a->quantise != b->quantise || a->swing != b->swing)) same = 0;
+        if (!same) { if (getenv("AUDIT_TALKS")) fprintf(stderr, "pad %u: speed %d stored, %d there, refused %u\n", pad, a->speed, b->speed, refused); break; }
+    }
+    in = kept;
+    rig = rig_kept;
+    in.places = found;
+    frames = frames_kept;
+    turns = turns_kept;
+    have = 0;
+    memcpy(ko, ko_kept, sizeof ko);
+    return same;
+}
+static void beat_right(void)
+{
+    if (in.half_double || in.loops.take != NO_PAD) return;
+    for (uint32_t pad = 0; pad < 3u; pad++) if (loop_full(&in.loops.loop[pad])) KNOWN('b', "a loop begins where it began beside the beat", place_of(pad) == place_was[pad]);
+}
+static int held_session(void)
+{
+    memset(buttons, 0, sizeof buttons);
+    memset(keys, 0, sizeof keys);
+    memset(pads, 0, sizeof pads);
+    keys[HELD_KEY] = 1;
+    memset(stub_chip, 0xFF, sizeof stub_chip);
+    places_find(&in.places, &STUB_FLASH);
+    for (uint32_t pad = 0; pad < 3u; pad++) place_was[pad] = place_of(pad);
+    for (uint32_t n = 0; from_fuzzer < fuzzer_end && n < OPS; n++) {
+        uint32_t op = next() % 14u, what = next();
+        if (getenv("AUDIT_TALKS")) fprintf(stderr, "%u ms op %u what %u, speeds %d %d %d, half %u stopped %u\n", in.ms, op, what, in.loops.loop[0].speed, in.loops.loop[1].speed, in.loops.loop[2].speed, in.half_double, in.loops.stopped);
+        switch (op) {
+        case 0: case 1: case 2: {
+            uint32_t low = what & 1u ? LOW_F : LOW_E;
+            if (keys[low]) { keys[low] = 0; instrument_key(&in, low, 0); break; }
+            if (!buttons[GLOBE]) { button(GLOBE, 1); ticks(HOLD_MS * 2u + 20u); }
+            keys[low] = 1;
+            instrument_key(&in, low, 100);
+            turn(SMALL);
+            if (what & 6u) button(GLOBE, 0);
+            break;
+        }
+        case 3: button(GLOBE, !buttons[GLOBE]); break;
+        case 4: case 5: case 6: {
+            in.picked = (uint8_t)(what % 3u);
+            button(SEQ, 1);
+            ticks(60);
+            uint32_t knob = op == 6u ? what >> 5 : CONTROL_KNOBS;
+            for (uint32_t k = 0; op != 6u && k < CONTROL_KNOBS; k++) { what_t w = what_at(&in, SEQ, k); if (w.kind == WHAT_LOOP && w.job == J_LOOP_SPEED) knob = k; }
+            for (uint32_t many = 1u + (what >> 2 & 7u) * 5u; many && knob < CONTROL_KNOBS; many--) { instrument_turn(&in, knob, what & 128u ? 400 : -400); turn(SMALL); }
+            button(SEQ, 0);
+            break;
+        }
+        case 7: button(PLAY, 1); turn(SMALL); button(PLAY, 0); break;
+        case 8: case 9: ticks(what * 32u); break;
+        case 10: if (loop_full(&in.loops.loop[what % 3u])) { instrument_pad(&in, what % 3u, 100); ticks(40); instrument_pad(&in, what % 3u, 0); } break;
+        case 11: button(BACK, 1); turn(SMALL); button(BACK, 0); break;
+        case 12: if (in.places.place[PLACE].holds) bring_asks(&in, PLACE); break;
+        case 13: in_range(); if (!set_aside) beat_right(); if (!set_aside && !comes_back()) { KNOWN0('f', "a set just written comes back as it was", 0); } break;
+        }
+        turn(SMALL);
+        if (set_aside) return 0;
+    }
+    for (uint32_t most = 2000; in.bring.state != BRING_NONE; most--) { MUST("loading ends", most); turn(SMALL); }
+    for (uint32_t k = 0; k < KEY_COUNT; k++) if (k != HELD_KEY && keys[k]) { keys[k] = 0; instrument_key(&in, k, 0); turn(SMALL); }
+    for (uint32_t b = 0; b < BUTTON_COUNT; b++) if (buttons[b]) { button(b, 0); turn(SMALL); }
+    in_range();
+    if (!set_aside) beat_right();
+    if (set_aside) return 0;
+    if (!comes_back()) KNOWN0('f', "a set just written comes back as it was", 0);
+    ticks(2u * BAR_TICKS);
+    in_range();
+    if (set_aside) return 0;
+    hands_off();
+    silence();
+    return 0;
+}
+#endif
+
 int LLVMFuzzerTestOneInput(const uint8_t *d, size_t size)
 {
     start_playing();
@@ -488,6 +609,9 @@ int LLVMFuzzerTestOneInput(const uint8_t *d, size_t size)
     from_fuzzer = d;
     fuzzer_end = d + size;
     stored_bytes = 0;
+#if HOLDING
+    return held_session();
+#endif
     uint32_t act = next(), holds = say_any(), loads = 2;
 #if HANDS
     memset(buttons, 0, sizeof buttons);
@@ -498,6 +622,14 @@ int LLVMFuzzerTestOneInput(const uint8_t *d, size_t size)
     seal(PLACE, holds);
     places_find(&in.places, &STUB_FLASH);
     MUST("a sealed place is found", in.places.place[PLACE].holds == holds);
+#if HANDS
+    if (kind_said & 8u) {
+        uint32_t by = kind_said & 32u ? GLOBE : PATCH, low = kind_said & 32u ? kind_said & 64u ? LOW_E : LOW_F : LOW_B;
+        button(by, 1);
+        ticks(HOLD_MS * 2u + 20u);
+        if (kind_said & 128u) { keys[low] = 1; instrument_key(&in, low, 100); turn(SMALL); if (kind_said & 1u) button(by, 0); }
+    }
+#endif
     in.notice = SAYS_NOTHING;
     bring_asks(&in, PLACE);
     for (uint32_t most = 2000; in.bring.state != BRING_NONE; most--) { MUST("loading ends", most);

@@ -1,32 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 lanmower */
-#include <stdio.h>
-#include <stdlib.h>
-#include "../../controls/instrument.h"
-#include "store_stub.h"
-static instrument_t in;
-static snd_rig_t rig;
-static uint8_t tape[66400];
-static int16_t room[SND_REVERB_WORDS];
-static uint32_t frames, wrong;
-static writer_t writer;
-static void sent(void *self, uint32_t ports, uint32_t tick, uint8_t byte) { (void)self; (void)ports; (void)tick; (void)byte; }
-static void turn(void)
-{
-    frames += SND_BLOCK;
-    instrument_run(&in, (uint32_t)((uint64_t)frames * 17u / 750u), SND_BLOCK);
-    if (in.store.state == STORE_WRITES) store_writes(&in, &STUB_FLASH, &writer);
-    if (in.bring.state == BRING_ASKED) bring_reads(&in, &STUB_FLASH);
-}
-static void wait(uint32_t ms) { for (uint32_t n = ms * 44u / SND_BLOCK + 1u; n; n--) turn(); }
-static void power_on(void)
-{
-    frames = 0;
-    snd_rig_start(&rig, tape, sizeof tape, room);
-    instrument_begin(&in, &rig, sent, 0);
-    places_find(&in.places, &STUB_FLASH);
-    wait(50);
-}
+#include "hands.h"
 static void plays_phrase(uint32_t low, uint32_t notes)
 {
     instrument_button(&in, PATCH, 1);
@@ -35,15 +9,7 @@ static void plays_phrase(uint32_t low, uint32_t notes)
     for (uint32_t n = 0; n < notes; n++) { instrument_key(&in, low + 2u * n, 100); wait(80); instrument_key(&in, low + 2u * n, 0); wait(80); }
 }
 static void ends_phrase(void) { instrument_key(&in, LOW_B, 0); instrument_button(&in, PATCH, 0); wait(20); }
-static void stores(void)
-{
-    in.store.what = 0;
-    in.store.place = 1;
-    in.store.state = STORE_WRITES;
-    for (uint32_t n = 0; n < 4000u && in.store.state == STORE_WRITES; n++) turn();
-}
 static int same(const phrase_t *a, const phrase_t *b) { return a->count == b->count && a->sound == b->sound && !memcmp(a->note, b->note, a->count * sizeof *a->note); }
-static void told(const char *what, int right) { printf("%s HANDS: %s\n", right ? "ok    " : "OPEN  ", what); wrong += !right; }
 
 int main(void)
 {

@@ -13,15 +13,15 @@ BLE = "-DBLE_LINKS=2 -DBLE_CENTRAL=1 -Itests -Ifirmware/src "
 INCLUDE = "-Ifirmware/hal -Ifirmware/src "
 FUZZERS = {
     "loops_model": "", "loops_shift": "", "loops_once": "", "loops_once_over": "",
-    "fuzz_ways": "", "fuzz_store": "", "fuzz_store_legal": "", "fuzz_store_past": "", "fuzz_store_legal_past": "", "fuzz_store_hands": "", "fuzz_store_hands_past": "", "fuzz_link": "", "fuzz_link_past": "", "fuzz_link_voice": "",
+    "fuzz_ways": "", "fuzz_store": "", "fuzz_store_legal": "", "fuzz_store_past": "", "fuzz_store_legal_past": "", "fuzz_store_hands": "", "fuzz_store_hands_past": "", "fuzz_held": "", "fuzz_held_past": "", "fuzz_link": "", "fuzz_link_past": "", "fuzz_link_voice": "",
     "fuzz_usb": "-Itests -DBOARD_SMK37=1 " + INCLUDE,
     "fuzz_ota": INCLUDE, "fuzz_ble": BLE,
 }
-PLAIN = {"usb_lost": ASAN + "-Itests -DBOARD_SMK37=1 " + INCLUDE, "two_cores": CC + " -std=gnu11 -g -O1 -w -fsanitize=thread " + INCLUDE, "ring_overflow": ASAN + INCLUDE, "pulse_range": ASAN, "again_full": ASAN, "phrase_model": ASAN, "load_hands": ASAN, "flood": CC + " -std=gnu11 -O2 -w "}
+PLAIN = {"usb_lost": ASAN + "-Itests -DBOARD_SMK37=1 " + INCLUDE, "two_cores": CC + " -std=gnu11 -g -O1 -w -fsanitize=thread " + INCLUDE, "ring_overflow": ASAN + INCLUDE, "pulse_range": ASAN, "again_full": ASAN, "phrase_model": ASAN, "load_hands": ASAN, "held_speed": ASAN, "held_stop": ASAN, "voice_orders": ASAN, "flood": CC + " -std=gnu11 -O2 -w "}
 PROOFS = {"proof_shift": 4, "proof_length": 12, "proof_ring": 5, "proof_pulse": 4, "proof_apart": 3, "proof_scale": 14, "proof_chord": 8}
 FAULTS = re.findall(r'^    apart\("([^"]+)"', (root / here / "faults.c").read_text(), re.M)
 STARTS = 60
-RED_TODAY = ["usb_lost", "fuzz_store", "fuzz_store_legal", "flood", "fuzz_link", "fuzz_link_voice", "fuzz_store_hands", "load_hands"]
+RED_TODAY = ["usb_lost", "fuzz_store", "fuzz_store_legal", "flood", "fuzz_link", "fuzz_link_voice", "fuzz_store_hands", "load_hands", "fuzz_held", "held_speed", "held_stop", "voice_orders"]
 NO_START = r"ThreadSanitizer: (CHECK failed: tsan_platform_linux|unexpected memory mapping)"
 KEPT = pathlib.Path(os.environ.get("AUDIT_CORPUS", "/tmp/audit-corpus"))
 AT_COMMIT = os.environ.get("AUDIT_COMMIT")
@@ -45,6 +45,10 @@ def shell(command, tree, limit):
         return 124, "never ended " + str(late.stdout)[-500:]
 
 
+def newer(tree):
+    return " -DLOOP_HELD " if "loop_unheld" in (tree / "instrument/controls/loops.h").read_text() else " "
+
+
 def check(name, tree, first):
     if name in PROOFS:
         code, text = shell(f"cbmc --function {name} --unwind {PROOFS[name]} --unwinding-assertions --bounds-check --pointer-check --div-by-zero-check --signed-overflow-check --undefined-shift-check --slice-formula {here}proofs.c", tree, 900)
@@ -63,7 +67,7 @@ def check(name, tree, first):
             if not re.search(NO_START, text):
                 break
         return code, text
-    code, text = shell(f"{FUZZ}{FUZZERS[name]} -o {binary} {here}{name}.c {DRIVER}-lm", tree, 300)
+    code, text = shell(f"{FUZZ}{FUZZERS[name]}{newer(tree)}-o {binary} {here}{name}.c {DRIVER}-lm", tree, 300)
     if code:
         return 2, "DOES NOT BUILD\n" + text[-3000:]
     if not GUIDED:
@@ -77,7 +81,7 @@ def check(name, tree, first):
         fuzzer, given, _ = line.split("|", 2)
         if fuzzer == name:
             (corpus / f"found{number}").write_bytes(bytes.fromhex(given))
-    if name.startswith(("fuzz_store", "fuzz_link")):
+    if name.startswith(("fuzz_store", "fuzz_link", "fuzz_held")):
         for seed in range(24):
             (corpus / f"seed{seed}").write_bytes(random.Random(seed).randbytes(60 * (seed + 1)))
     where = corpus if first else tree / "corpus"
@@ -90,7 +94,7 @@ def check(name, tree, first):
             best = tree / "small"
             shutil.copy(best if best.exists() else crash, tree / "found")
             text = text[-5000:] + "\nINPUT " + (tree / "found").read_bytes().hex()
-            if name.startswith(("fuzz_link", "fuzz_store")):
+            if name.startswith(("fuzz_link", "fuzz_store", "fuzz_held")):
                 text += "\nTALKS\n" + shell(f"AUDIT_TALKS=1 {binary} {tree}/found", tree, 60)[1][-3500:]
     return code, text[-9000:] if code else "\n".join(text.splitlines()[-12:])
 
@@ -113,7 +117,7 @@ def whole_is_green(name, tree):
         return check(name, tree, False)[0] == 0
     if not (tree / "found").exists():
         return False
-    code, _ = shell(f"{FUZZ}{FUZZERS[name]} -o {tree}/whole.run {here}{name}.c {DRIVER}-lm", tree, 300)
+    code, _ = shell(f"{FUZZ}{FUZZERS[name]}{newer(tree)}-o {tree}/whole.run {here}{name}.c {DRIVER}-lm", tree, 300)
     return code == 0 and shell(f"{tree}/whole.run " + ("-timeout=20 " if GUIDED else "0 ") + f"{tree}/found", tree, 60)[0] == 0
 
 
@@ -161,7 +165,29 @@ def separate(tree, name):
     return apart
 
 
-if sys.argv[1] == "checks":
+def starts():
+    red = False
+    with tempfile.TemporaryDirectory() as folder:
+        tree = tree_copy(folder)
+        lines = [l.split("|", 2) for l in (root / here / "found.txt").read_text().splitlines()]
+        for name in dict.fromkeys(l[0] for l in lines if not only or l[0] in only):
+            code, text = shell(f"{FUZZ}{FUZZERS[name]}{newer(tree)}-o {tree}/{name}.run {here}{name}.c {DRIVER}-lm", tree, 300)
+            for _, given, what in [l for l in lines if l[0] == name]:
+                (tree / "found").write_bytes(bytes.fromhex(given))
+                if not code:
+                    red_now, said = shell(f"{tree}/{name}.run " + ("" if GUIDED else "0 ") + f"{tree}/found", tree, 120)
+                    reason = re.search(r"\b(LINK|STORE): .*|runtime error: .*|ERROR: AddressSanitizer: \S+", said)
+                    print(f"{'RED  ' if red_now else 'green'} {name} {given[:24]}: {what}" + (f"  ->  {reason.group(0)[:130]}" if reason else ""), flush=True)
+                    red |= red_now != 0
+                else:
+                    print("DOES NOT BUILD", name, text[-500:], flush=True)
+                    red = True
+    return red
+
+
+if sys.argv[1] == "starts":
+    failed = starts()
+elif sys.argv[1] == "checks":
     with tempfile.TemporaryDirectory() as folder:
         tree = tree_copy(folder)
         prepare(tree)

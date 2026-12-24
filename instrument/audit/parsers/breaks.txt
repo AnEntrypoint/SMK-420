@@ -57,3 +57,13 @@ fuzz_store_legal_past|instrument/controls/store.h|s->sung_note[d - 1u] = (uint8_
 fuzz_store_legal_past|instrument/controls/instrument.h|    sung_run(i, to);\n|
 fuzz_store_hands_past|instrument/controls/store.h|, comes = e->bars && e->age == LINE_COMING;|, comes = 1;
 fuzz_link_past|instrument/controls/far.h|    if (!told || !f->beats) return 0;|    if (!f->beats) return 0;
+fuzz_held_past|instrument/controls/store.h|kept = loop_unheld(l->loop[pad]), *p|kept = l->loop[pad], *p
+fuzz_held_past|instrument/controls/instrument.h|            i->loops.coming[pad] = loop_unheld(i->loops.coming[pad]);\n|
+fuzz_held_past|instrument/controls/instrument.h|i->loops.back[n].loop = loop_unheld(i->loops.back[n].loop);|i->loops.back[n].loop = i->loops.back[n].loop;
+fuzz_link|instrument/controls/link.h|    link_lets_go(l);\n|
+fuzz_link|instrument/controls/link.h|{ *owed |= bit; l->owes = 1; l->owes_to = l->port; return; }|{ l->lost++; return; }
+fuzz_link|instrument/controls/linked.h|        if (!down && link_down(l, MC, MC_REC)) { link_note(l, MC, MC_REC, 0); return 1; }\n|
+fuzz_link_voice|instrument/sound/voice.h|        snd_voice_held_by(p, v, p->holds[p->held - 1u]);\n|
+fuzz_store_hands|instrument/controls/loops.h|l->note[i].at ? now - p->origin - l->note[i].at : 1u)|l->note[i].at)
+load_hands|instrument/controls/instrument.h|    if (i->bring.state != BRING_NONE) { says(i, SAYS_NOT_THERE, NOBODY); return; }\n    swap_keep(i);\n    i->swapped = SWAPPED_PHRASE;|    swap_keep(i);\n    i->swapped = SWAPPED_PHRASE;
+load_hands|instrument/controls/store.h|kept = loop_unheld(l->loop[pad]), *p|kept = l->loop[pad], *p

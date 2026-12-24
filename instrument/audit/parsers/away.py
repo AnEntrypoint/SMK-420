@@ -3,7 +3,7 @@ import os, pathlib, subprocess, sys
 WORK = pathlib.Path('/kaggle/working')
 PLACE = pathlib.Path('/tmp/audit')
 HERE = 'instrument/audit/parsers/'
-ORDER = {'checks': f'python3 {HERE}run.py checks', 'breaks': f'python3 {HERE}run.py breaks', 'upstream': f'bash {HERE}upstream.sh - -', 'upstream_breaks': f'python3 {HERE}upstream_breaks.py - -'}
+ORDER = {'checks': f'python3 {HERE}run.py checks', 'breaks': f'python3 {HERE}run.py breaks', 'starts': f'python3 {HERE}run.py starts', 'bounds': 'rm -rf /tmp/audit/at /tmp/audit/bounds; mkdir /tmp/audit/at; git archive ${AUDIT_COMMIT:-HEAD} firmware instrument | tar -x -C /tmp/audit/at; python3 instrument/audit/static/bounds.py /tmp/audit/at /tmp/audit/bounds', 'upstream': f'bash {HERE}upstream.sh - -', 'upstream_breaks': f'python3 {HERE}upstream_breaks.py - -'}
 TRIAL = {
     'fuzzer': ('-fsanitize=fuzzer,address,undefined', '#include <stdint.h>\n#include <stddef.h>\nint LLVMFuzzerTestOneInput(const uint8_t *d, size_t n) { (void)d; (void)n; return 0; }\n', '-runs=100'),
     'thread': ('-fsanitize=thread', 'int main(void) { return 0; }\n', ''),
@@ -34,7 +34,7 @@ def starts(name, tries):
 def main():
     tree = PLACE / 'tree'
     tree.mkdir(parents=True)
-    print(must('apt-get update -q > /dev/null; apt-get install -y -q clang cbmc > /dev/null; nproc; clang --version | head -1; cbmc --version; gcc --version | head -1; cat /proc/sys/vm/mmap_rnd_bits'), flush=True)
+    print(must('apt-get update -q > /dev/null; apt-get install -y -q clang cbmc gcc-multilib > /dev/null; nproc; clang --version | head -1; cbmc --version; gcc --version | head -1; cat /proc/sys/vm/mmap_rnd_bits'), flush=True)
     if starts('fuzzer', 20) < 20:
         sys.exit('the address sanitizer does not start every time here')
     if not starts('thread', 100):

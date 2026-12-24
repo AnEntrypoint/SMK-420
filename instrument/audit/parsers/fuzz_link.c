@@ -1,6 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 lanmower */
 #include "link_far.h"
+#ifndef GLIDES
+#define GLIDES 0
+#endif
 static const uint8_t *at, *end;
 static uint32_t next(void) { return at < end ? *at++ : 0u; }
 static instrument_t in_ready;
@@ -62,7 +65,13 @@ int LLVMFuzzerTestOneInput(const uint8_t *d, size_t size)
         uint32_t op = next(), port = op >> 4 & 3u, what = next();
         port = port == 3u && in.link.port < LINK_PORTS ? in.link.port : port % LINK_PORTS;
         uint8_t body[32] = {0};
-        switch (op & 15u) {
+        if (GLIDES && ((op & 15u) == 4u || (op & 15u) == 5u)) {
+            uint32_t was = buttons[PARA];
+            if (!was) { instrument_button(&in, PARA, 1); turn(1); }
+            for (uint32_t k = 0; k < CONTROL_KNOBS; k++) if (what_at(&in, PARA, k).kind == WHAT_VALUE && what_at(&in, PARA, k).job == J_GLIDE) instrument_turn(&in, k, (what & 128u ? 1 : -1) * (int32_t)(what & 127u) * 130);
+            turn(1);
+            if (!was) instrument_button(&in, PARA, 0);
+        } else switch (op & 15u) {
         case 0: for (uint32_t n = what % 48u; n; n--) link_in_byte(&in.link_in[port], next()); break;
         case 1: case 2: {
             uint32_t count = next() % 33u;
@@ -80,7 +89,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *d, size_t size)
         case 11: instrument_fader(&in, what % CONTROL_FADERS, next() * 4u); break;
         case 12: if (what & 1u) instrument_pedal(&in, what >> 1 & 1u); else if (what & 2u) instrument_bend(&in, (int32_t)next() * 64); else instrument_wheel(&in, (int32_t)next() * 64); break;
         case 13: {
-            static const uint8_t BY[8][2] = {{GLOBE, LOW_GS}, {GLOBE, LOW_AS}, {GLOBE, LOW_G}, {PATCH, LOW_B}, {PATCH, LOW_AS}, {GLOBE, LOW_GS}, {GLOBE, LOW_AS}, {GLOBE, LOW_G}};
+            static const uint8_t BY[8][2] = {{GLOBE, LOW_GS}, {GLOBE, LOW_AS}, {GLOBE, LOW_G}, {PATCH, LOW_B}, {PATCH, LOW_AS}, {GLOBE, LOW_E}, {GLOBE, LOW_F}, {GLOBE, LOW_G}};
             const uint8_t *by = BY[what >> 1 & 7u];
             if (what < 192u) { far_talks = what & 1u; break; }
             if (what & 1u) { beats_far(port, 40000u + next() * 784u, next() * 257u); break; }
