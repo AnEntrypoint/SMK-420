@@ -18,7 +18,7 @@ static uint16_t gene[GENES];
 static uint32_t at;
 static struct { uint32_t period, offset, count, loop, live, low, step, sound_at, sound; } way[WAYS];
 static struct { uint32_t track, control, from, by; } moved[MOVED];
-static uint32_t drum_period, drum_offset, drum_mask, drum_hard, kit_at, kit, throw_at, throws, in_hand, moves_all;
+static uint32_t drum_period, drum_offset, drum_mask, drum_hard, kit_at, kit, throw_at, throws, in_hand, strike_at = ~0u;
 
 #ifdef HOST
 #include <stdio.h>
@@ -166,6 +166,12 @@ uint32_t worst_setup(void)
         if (what >> 15) moved[i].track = SND_TRACKS;
         else SAY(" %s %s from %u by %u a block,", TRACK[moved[i].track], which < COUNT(PART_KNOBS) ? PART_NAME[which] : TRACK_NAME[which - COUNT(PART_KNOBS)], moved[i].from, moved[i].by);
     }
+#ifdef NET
+    uint32_t spring = next(), struck = next();
+    if (spring & 1u) { snd_rig_shared(&rig, SND_SHARED_SPRING, 1); SAY(" spring"); }
+    strike_at = struck & 1u ? (struck >> 1) % BLOCKS : ~0u;
+    if (strike_at != ~0u) SAY(", struck at block %u", strike_at);
+#endif
     SAY("\n");
     return at;
 }
@@ -176,6 +182,9 @@ void worst_events(uint32_t block)
         uint32_t place = (moved[i].from + block * moved[i].by) & 32767u;
         snd_rig_set(&rig, moved[i].track, moved[i].control, (int32_t)(place < 16384u ? place : 32767u - place));
     }
+#ifdef NET
+    if (block == strike_at) snd_rig_shared(&rig, SND_SHARED_SPRING_STRIKE, SND_TOP);
+#endif
     if (block == kit_at) snd_rig_kit(&rig, kit);
     if (block == throw_at) for (uint32_t w = 0; w < SND_THROWS; w++) if (throws >> w & 1u) snd_rig_throw(&rig, w, in_hand, 1);
     for (uint32_t k = 0; k < WAYS; k++) {
@@ -191,6 +200,13 @@ void worst_events(uint32_t block)
     if (block >= drum_offset && !((block - drum_offset) % drum_period)) for (uint32_t d = 0; d < SND_DRUMS; d++) if (drum_mask >> d & 1u) snd_rig_hit(&rig, d, drum_hard);
 }
 
+#ifdef NET
+uint32_t worst_seen(void) { return rig.seen; }
+uint32_t worst_state(void) { uint32_t s = rig.shed << 16; for (uint32_t k = 0; k < SND_KINDS; k++) s |= (uint32_t)(rig.part[k].halved != 0) << k | (uint32_t)(rig.part[k].forced != 0) << (4u + k) | (uint32_t)(rig.part[k].slim != 0) << (8u + k); return s; }
+#else
+uint32_t worst_seen(void) { return 0; }
+uint32_t worst_state(void) { return 0; }
+#endif
 uint32_t worst_blocks(void) { return BLOCKS; }
 uint32_t worst_jobs(void) { return SND_JOBS; }
 void worst_begin(void) { snd_rig_crowd(&rig); snd_jobs_start(&jobs); own[0] = own[1] = (snd_own_t){0}; }

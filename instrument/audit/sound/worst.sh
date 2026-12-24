@@ -11,8 +11,10 @@ mkdir -p "$tree/source"
 git -C "$root" cat-file -e "$commit^{commit}" 2>/dev/null || git -C "$root" fetch -q --depth 1 origin "$commit"
 git -C "$root" archive "$commit" instrument/sound | tar -x --strip-components=2 -C "$tree/source"
 cp "$here/worst.c" "$tree/source/worst.c"
-gcc -std=gnu11 -O2 -w -DHOST -o "$tree/tell" "$tree/source/worst.c" -lm
-"$tools/pi32v2/bin/clang" -target pi32v2 -mcpu=r3 -mfprev1 -ffp-contract=off -O2 -fno-builtin -w -c "$tree/source/worst.c" -o "$tree/worst.o"
+net=()
+if grep -q "uint16_t seen, beside" "$tree/source/rig.h"; then net=(-DNET); fi
+gcc -std=gnu11 -O2 -w -DHOST "${net[@]}" -o "$tree/tell" "$tree/source/worst.c" -lm
+"$tools/pi32v2/bin/clang" -target pi32v2 -mcpu=r3 -mfprev1 -ffp-contract=off -O2 -fno-builtin -w "${net[@]}" -c "$tree/source/worst.c" -o "$tree/worst.o"
 sed 's/ENTRY(scene_start)/ENTRY(worst_setup)/' "$here/link.ld" > "$tree/link.ld"
 "$tools/pi32v2/bin/ld" -T "$tree/link.ld" "$tree/worst.o" -o "$tree/worst.elf"
 "$tools/common/bin/objcopy" -O binary -j .text "$tree/worst.elf" "$tree/worst.bin"
@@ -20,7 +22,7 @@ sed 's/ENTRY(scene_start)/ENTRY(worst_setup)/' "$here/link.ld" > "$tree/link.ld"
 export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$work/target}
 cargo build -j "${JOBS:-1}" --release -q --bin worst --manifest-path "$here/chip/Cargo.toml"
 run() { "$CARGO_TARGET_DIR/release/worst" "$tree/worst.bin" "$tree/worst.sym" "$@"; }
-echo "sound code of $commit"
+echo "sound code of $commit, looked for: ${GOAL:-longest block}"
 if [ "$what" = replay ]; then run replay "$@"; exit; fi
 run search "$@" | tee "$tree/said.txt" | cut -c1-300 | grep -v '^GENES' || true
 sed -n '/^WORST/{n;s/^GENES //p}' "$tree/said.txt" > "$work/worst.txt"

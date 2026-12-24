@@ -74,9 +74,9 @@ fn block(c: &mut Chip, jobs: u32) -> (f64, f64) {
 }
 
 #[derive(Clone, Default)]
-struct Found { long: f64, work: f64, mix: f64, block: u32, over: [u32; 3], genes: Vec<u16>, line: u64, fault: String }
+struct Found { goal: f64, seen: f64, state: u32, short: f64, short_long: f64, short_seen: f64, short_block: u32, long: f64, work: f64, mix: f64, block: u32, over: [u32; 3], genes: Vec<u16>, line: u64, fault: String }
 
-fn tried(image: &[u8], names: &Names, genes: Vec<u16>, line: u64) -> Found {
+fn tried(image: &[u8], names: &Names, genes: Vec<u16>, line: u64, short: bool) -> Found {
     let ran = catch_unwind(AssertUnwindSafe(|| {
         let mut ram = vec![0; SIZE];
         ram[..image.len()].copy_from_slice(image);
@@ -91,10 +91,14 @@ fn tried(image: &[u8], names: &Names, genes: Vec<u16>, line: u64) -> Found {
         for number in 0..blocks {
             c.call("worst_events", &[number]);
             let (end, work) = block(&mut c, jobs);
+            let seen = c.number("worst_seen") as f64;
+            let state = c.number("worst_state");
             let mix = c.call("worst_mix", &[]);
-            for (i, limit) in [362.0, 544.0, 725.0].into_iter().enumerate() { found.over[i] += u32::from(end + mix > limit); }
-            if end + mix > found.long { (found.long, found.work, found.mix, found.block) = (end + mix, work, mix, number); }
+            for (i, limit) in [362.0, 600.0, 725.0].into_iter().enumerate() { found.over[i] += u32::from(end + mix > limit); }
+            if end + mix > found.long { (found.long, found.work, found.mix, found.block, found.seen, found.state) = (end + mix, work, mix, number, seen, state); }
+            if number == 0 || end + mix - seen > found.short { (found.short, found.short_long, found.short_seen, found.short_block) = (end + mix - seen, end + mix, seen, number); }
         }
+        found.goal = if short { found.short } else { found.long };
         found
     }));
     let mut found = ran.unwrap_or_else(|e| Found { fault: e.downcast_ref::<String>().cloned().or(e.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or("a fault".into()), ..Default::default() });
@@ -108,20 +112,20 @@ impl Dice {
     fn below(&mut self, n: usize) -> usize { (self.next() >> 16) as usize % n }
 }
 
-fn all(image: &[u8], names: &Names, given: Vec<(Vec<u16>, u64)>, hands: usize) -> Vec<Found> {
+fn all(image: &[u8], names: &Names, given: Vec<(Vec<u16>, u64)>, hands: usize, short: bool) -> Vec<Found> {
     let next = std::sync::atomic::AtomicUsize::new(0);
     let done: Vec<std::sync::Mutex<Option<Found>>> = given.iter().map(|_| Default::default()).collect();
     std::thread::scope(|s| for _ in 0..hands { s.spawn(|| loop {
         let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         if i >= given.len() { break; }
-        let found = tried(image, names, given[i].0.clone(), given[i].1);
+        let found = tried(image, names, given[i].0.clone(), given[i].1, short);
         *done[i].lock().unwrap() = Some(found);
     }); });
     done.into_iter().map(|d| d.into_inner().unwrap().unwrap()).collect()
 }
 
 fn text(genes: &[u16]) -> String { genes.iter().map(|g| format!("{g:04x}")).collect() }
-fn said(f: &Found) -> String { format!("{:.1} us = pieces of both cores {:.0}, half of them {:.0}, mixing {:.0}, block {}, blocks over 362 / 544 / 725 us {} / {} / {}", f.long, f.work, f.work / 2.0, f.mix, f.block, f.over[0], f.over[1], f.over[2]) }
+fn said(f: &Found) -> String { format!("{:.1} us = pieces of both cores {:.0}, half of them {:.0}, mixing {:.0}, block {}, blocks over 362 / 600 / 725 us {} / {} / {}; the rule counted {:.0}, half rate / forced / thinned {:x} / {:x} / {:x}, let go {}; count furthest too low {:.0}: {:.0} us counted as {:.0} in block {}", f.long, f.work, f.work / 2.0, f.mix, f.block, f.over[0], f.over[1], f.over[2], f.seen, f.state & 15, f.state >> 4 & 15, f.state >> 8 & 15, f.state >> 16, f.short, f.short_long, f.short_seen, f.short_block) }
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();
@@ -131,14 +135,15 @@ fn main() {
         Some((w.last()?.to_string(), u32::from_str_radix(w.first()?, 16).ok()?))
     }).collect();
     let hands: usize = std::env::var("JOBS").ok().and_then(|x| x.parse().ok()).unwrap_or(1);
+    let short = std::env::var("GOAL").is_ok_and(|x| x == "count");
     std::panic::set_hook(Box::new(|_| ()));
     if a[3] == "replay" {
         let limit: f64 = a[5].parse().unwrap();
         let given: Vec<_> = std::fs::read_to_string(&a[4]).unwrap().lines().filter(|l| l.len() == 4 * GENES).map(|l| ((0..GENES).map(|i| u16::from_str_radix(&l[4 * i..4 * i + 4], 16).unwrap()).collect(), 0)).collect();
-        let found = all(&image, &names, given, hands);
+        let found = all(&image, &names, given, hands, short);
         let mut wrong = found.is_empty();
         for (i, f) in found.iter().enumerate() {
-            let bad = !f.fault.is_empty() || f.long > limit;
+            let bad = !f.fault.is_empty() || f.goal > limit;
             wrong |= bad;
             println!("{} setting {i}: {}", if bad { "FAIL" } else { "ok  " }, if f.fault.is_empty() { said(f) } else { f.fault.clone() });
         }
@@ -159,17 +164,17 @@ fn main() {
             for _ in 0..1 + dice.below(12) { let g = dice.below(GENES); genes[g] = if dice.below(2) == 0 { dice.next() as u16 } else { genes[g] ^ 1 << dice.below(16) }; }
             (genes, best[one].line)
         }).collect();
-        for (i, found) in all(&image, &names, children, hands).into_iter().enumerate() {
+        for (i, found) in all(&image, &names, children, hands, short).into_iter().enumerate() {
             tries += 1;
             if !found.fault.is_empty() { println!("FAULT {}\nGENES {}", found.fault, text(&found.genes)); continue; }
-            if i % 4 == 0 { random.push(found.long); }
+            if i % 4 == 0 { random.push(found.goal); }
             best.push(found);
         }
-        best.sort_by(|a, b| b.long.total_cmp(&a.long));
+        best.sort_by(|a, b| b.goal.total_cmp(&a.goal));
         let mut of: HashMap<u64, usize> = HashMap::new();
         best.retain(|f| { let n = of.entry(f.line).or_default(); *n += 1; *n <= OF_ONE_LINE });
         best.truncate(KEPT);
-        if round % 10 == 9 { println!("round {}: {} settings, longest {:.0} us, {:.0} s", round + 1, tries, best[0].long, begun.elapsed().as_secs_f64()); }
+        if round % 10 == 9 { println!("round {}: {} settings, furthest {:.0} us, {:.0} s", round + 1, tries, best[0].goal, begun.elapsed().as_secs_f64()); }
     }
     random.sort_by(f64::total_cmp);
     println!("seed {seed}: {tries} settings; the random ones among them: middle {:.0} us, one of a hundred over {:.0}, most {:.0}", random[random.len() / 2], random[random.len() * 99 / 100], random[random.len() - 1]);
@@ -177,6 +182,6 @@ fn main() {
     for f in &best {
         if told.contains(&f.line) || told.len() == 10 { continue; }
         told.push(f.line);
-        println!("WORST {}\nGENES {}", said(f), text(&f.genes));
+        println!("WORST {:.1} us; block of {}\nGENES {}", f.goal, said(f), text(&f.genes));
     }
 }
