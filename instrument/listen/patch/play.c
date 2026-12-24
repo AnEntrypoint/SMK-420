@@ -25,6 +25,7 @@ typedef struct { const char *name; uint16_t at; uint8_t whole; } field_t;
 #define TONE(x) {#x, offsetof(snd_patch_t, tone) + offsetof(snd_tone_t, x), 0}
 #define REAL(x) {#x, offsetof(snd_patch_t, x), 0}
 #define WHOLE(x) {#x, offsetof(snd_patch_t, x), 1}
+#define SHORT(x) {#x, offsetof(snd_patch_t, x), 2}
 #define PAIR(x, i, name) {name, offsetof(snd_patch_t, x) + (i) * sizeof(float), 0}
 #define JOB(x) {#x, offsetof(snd_drum_t, x), 1}
 #define BODY(x) {#x, offsetof(snd_drum_t, x), 0}
@@ -38,7 +39,7 @@ static const field_t PATCH[] = {
     REAL(squelch), REAL(squelch_time), REAL(vary), REAL(wander), REAL(wander_speed), REAL(grow), REAL(strum), REAL(uneven),
     REAL(vowel), PAIR(mouth, 0, "mouth_low"), PAIR(mouth, 1, "mouth_high"), PAIR(mouth_to, 0, "mouth_to_low"), PAIR(mouth_to, 1, "mouth_to_high"),
     REAL(mouth_time), REAL(motion_mouth), REAL(beats), REAL(dirt),
-    WHOLE(kind), WHOLE(width), WHOLE(mono), WHOLE(sync), WHOLE(restart), WHOLE(sub_down), WHOLE(wave)};
+    WHOLE(kind), WHOLE(width), WHOLE(mono), WHOLE(sync), WHOLE(restart), WHOLE(sub_down), WHOLE(wave), SHORT(delay)};
 static const field_t DRUM[] = {
     BODY(note), BODY(drop), BODY(drop_time), BODY(snap), BODY(hold), BODY(decay), BODY(tone), BODY(push), BODY(click), BODY(ring), BODY(ratio),
     BODY(metal), BODY(noise), BODY(air), BODY(air_width), BODY(air_high), BODY(air_decay), BODY(bursts), BODY(side), BODY(level),
@@ -47,7 +48,8 @@ static const field_t DRUM[] = {
 static void place(void *to, const field_t *all, size_t count, const char *name, float value)
 {
     for (size_t i = 0; i < count; i++) if (!strcmp(all[i].name, name)) {
-        if (all[i].whole) *((uint8_t *)to + all[i].at) = (uint8_t)value;
+        if (all[i].whole == 1) *((uint8_t *)to + all[i].at) = (uint8_t)value;
+        else if (all[i].whole == 2) { uint16_t short_value = (uint16_t)value; memcpy((char *)to + all[i].at, &short_value, sizeof short_value); }
         else memcpy((char *)to + all[i].at, &value, sizeof value);
         return;
     }
