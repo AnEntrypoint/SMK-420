@@ -24,6 +24,9 @@
 #ifndef MOVING
 #define MOVING 0
 #endif
+#ifndef WHOLE
+#define WHOLE 0
+#endif
 #ifndef ONE_FIELD
 #define ONE_FIELD 0
 #endif
@@ -31,8 +34,8 @@
 #define LEGAL 0
 #endif
 #define MUST(what, ok) do { if (!(ok)) { fprintf(stderr, "STORE: %s, line %d\n", what, __LINE__); abort(); } } while (0)
-#define KNOWN(letter, what, ok) do { if (!(ok)) { if (looks_past(letter)) { set_aside = 1; return; } fprintf(stderr, "STORE: [%c] %s, line %d\n", letter, what, __LINE__); abort(); } } while (0)
-#define KNOWN0(letter, what, ok) do { if (!(ok)) { if (looks_past(letter)) return 0; fprintf(stderr, "STORE: [%c] %s, line %d\n", letter, what, __LINE__); abort(); } } while (0)
+#define KNOWN(letter, what, ok) do { if (!(ok) && !WHOLE) { if (looks_past(letter)) { set_aside = 1; return; } fprintf(stderr, "STORE: [%c] %s, line %d\n", letter, what, __LINE__); abort(); } } while (0)
+#define KNOWN0(letter, what, ok) do { if (!(ok) && !WHOLE) { if (looks_past(letter)) return 0; fprintf(stderr, "STORE: [%c] %s, line %d\n", letter, what, __LINE__); abort(); } } while (0)
 static uint32_t fields, field_at, field_to, field_in_moves;
 static int32_t field_by;
 static uint32_t field(uint32_t v) { return ONE_FIELD && fields++ == field_at ? field_by ? v + (uint32_t)field_by : field_to : v; }
@@ -73,6 +76,7 @@ static void sent(void *self, uint32_t ports, uint32_t tick, uint8_t byte)
 
 static void lines_right(int free_too)
 {
+    if (WHOLE) return;
     const char *wrong = lines_are_sound(&in.lines, free_too);
     if (wrong && getenv("AUDIT_TALKS")) for (uint32_t n = 0; n < LINE_COUNT; n++) if (in.lines.line[n].state != LINE_FREE) line_talks(&in.lines, &in.lines.line[n]);
     if (wrong) { fprintf(stderr, "STORE: %s\n", wrong); abort(); }
@@ -595,6 +599,8 @@ static int moves_same(const instrument_t *was)
     return 1;
 }
 static int moves_back;
+static uint32_t accepted, room_refused;
+static uint32_t notes_of(uint32_t pad) { return loop_full(&in.loops.loop[pad]) ? in.loops.chain[in.loops.loop[pad].chain].count : 0u; }
 static int comes_back(void)
 {
     static instrument_t kept;
@@ -608,13 +614,15 @@ static int comes_back(void)
     rig_kept = rig;
     memcpy(ko_kept, ko, sizeof ko);
     loop_t own[LOOP_COUNT];
-    for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) own[pad] = unheld(pad);
+    uint32_t notes[LOOP_COUNT];
+    for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) { own[pad] = unheld(pad); notes[pad] = notes_of(pad); }
     in.store.what = 0;
     in.store.place = PLACE;
     in.store.state = STORE_WRITES;
     store_writes(&in, &STUB_FLASH, &writer);
-    if (in.store.state != STORE_DONE && in.store.full) { in = kept; return 1; }
+    if (in.store.state != STORE_DONE && in.store.full) { room_refused++; in = kept; return 1; }
     MUST("a set can be written", in.store.state == STORE_DONE);
+    accepted++;
     places_t found = in.places;
     bring_asks(&in, PLACE);
     MUST("a set that was written can be asked for", in.bring.state == BRING_ASKED);
@@ -623,7 +631,7 @@ static int comes_back(void)
     int same = !refused;
     for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) {
         const loop_t *a = &own[pad], *b = &in.loops.loop[pad];
-        if (loop_full(a) != loop_full(b)) same = 0;
+        if (loop_full(a) != loop_full(b) || (WHOLE && notes[pad] != notes_of(pad))) same = 0;
         else if (loop_full(a) && (a->content != b->content || a->copied != b->copied || a->room != b->room || a->speed != b->speed)) same = 0;
         for (uint32_t own = 0; loop_full(a) && loop_full(b) && own < OWN_COUNT; own++) if (own != OWN_SPEED && !lines_find(&kept.lines, own_key(pad, own)) && a->own[own] != b->own[own]) same = 0;
         if (!same) { if (getenv("AUDIT_TALKS")) fprintf(stderr, "pad %u: speed %d stored, %d there, refused %u\n", pad, a->speed, b->speed, refused); break; }
@@ -642,6 +650,14 @@ static void beat_right(void)
 {
     if (in.half_double || in.loops.take != NO_PAD) return;
     for (uint32_t pad = 0; pad < 3u; pad++) if (loop_full(&in.loops.loop[pad])) KNOWN('b', "a loop begins where it began beside the beat", place_of(pad) == place_was[pad]);
+}
+#endif
+#if WHOLE
+static void loads_whole(void)
+{
+    if (comes_back() && moves_back) return;
+    fprintf(stderr, "STORE: [S] a set that STORE accepts loads whole: %s\n", moves_back ? "loops, notes or values differ" : "a move is lost or another");
+    abort();
 }
 #endif
 #if HOLDING

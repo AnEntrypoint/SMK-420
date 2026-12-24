@@ -118,6 +118,29 @@ static void each_round_the_same(void)
     }
 }
 
+#if WHOLE
+static void a_take_thrown_and_back(uint32_t pad, uint32_t shape)
+{
+    if (in.loops.take != NO_PAD || in.loops.stopped || in.half_double) return;
+    loops_erase(&in.loops, pad, instrument_tick(&in));
+    loops_settle(&in, in.loops.step, 0, 0);
+    instrument_pad(&in, pad, 100); ticks(40); instrument_pad(&in, pad, 0);
+    instrument_key(&in, 30, 100); ticks(100); instrument_key(&in, 30, 0);
+    ticks(shape * 16u);
+    instrument_key(&in, 31, 100); ticks(60); instrument_key(&in, 31, 0);
+    ticks(next() * 4u);
+    undo(&in);
+    ticks(next() * 4u);
+    (void)pad_undo(&in, pad);
+}
+static void a_value_of_one_loop(uint32_t what, uint32_t flat)
+{
+    uint32_t pad = what & 15u, own = next() % OWN_COUNT, key = own_key(pad, own);
+    if (!loop_full(&in.loops.loop[pad])) return;
+    hand_moves(&in, key, (int32_t)(next_two() % (VALUE_TOP + 1u)), flat & 1u || !key_repeats(key), 0);
+}
+#endif
+
 static int moves_session(void)
 {
     memset(buttons, 0, sizeof buttons);
@@ -128,7 +151,7 @@ static int moves_session(void)
     places_find(&in.places, &STUB_FLASH);
     for (uint32_t n = 0; from_fuzzer < fuzzer_end && n < MOVES; n++) {
         static const uint8_t HOLD[4] = {NO_HOLD, PARA, SEQ, NO_HOLD};
-        uint32_t op = next() % 20u, what = next();
+        uint32_t op = next() % (WHOLE ? 22u : 20u), what = next();
         loops_t *l = &in.loops;
         if (getenv("AUDIT_TALKS")) fprintf(stderr, "%u ms op %u what %u, take %u stopped %u moves %u\n", in.ms, op, what, l->take, l->stopped, in.lines.used);
         switch (op) {
@@ -149,13 +172,24 @@ static int moves_session(void)
         case 15: { uint32_t k = what % KEY_COUNT; if (k != HELD_KEY) { keys[k] ^= 1u; instrument_key(&in, k, keys[k] ? 100 : 0); } break; }
         case 18: a_move_replaced_and_back(what, next()); break;
         case 19: a_take_with_a_touch(what & 15u, next()); break;
+#if WHOLE
+        case 16: case 17: loads_whole(); break;
+        case 20: a_take_thrown_and_back(what & 15u, next()); break;
+        case 21: a_value_of_one_loop(what, next()); break;
+#else
         case 16: each_round_the_same(); break;
         case 17: in_range(); if (!set_aside && !comes_back()) KNOWN0('f', "a set just written comes back as it was", 0); if (!set_aside && !moves_back) KNOWN0('m', "the moves of a set just written come back as they were", 0); break;
+#endif
         }
         turn(SMALL);
         if (set_aside) return 0;
     }
     if (in.half_double) speed_all(&in, 0);
+#if WHOLE
+    if (in.loops.take != NO_PAD) (void)take_ends(&in);
+    loads_whole();
+    return 0;
+#endif
     in_range();
     if (set_aside) return 0;
     moves_back = 1;

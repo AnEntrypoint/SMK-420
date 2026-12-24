@@ -54,8 +54,8 @@ fuzz_store_legal_past|instrument/controls/store.h|s->sung_note[d - 1u] = (uint8_
 fuzz_store_legal_past|instrument/controls/instrument.h|    sung_run(i, to);\n|
 fuzz_link_past|instrument/controls/far.h|    if (!told || !f->beats) return 0;|    if (!f->beats) return 0;
 fuzz_held_past|instrument/controls/store.h|loop_t kept = loop_unheld(loop_wanted(l, pad));|loop_t kept = loop_wanted(l, pad);
-fuzz_held_past|instrument/controls/instrument.h|if (!by) i->loops.coming[pad] = loop_unheld(i->loops.coming[pad]);|
-fuzz_held_past|instrument/controls/instrument.h|i->loops.back[n].loop = loop_unheld(i->loops.back[n].loop);|i->loops.back[n].loop = i->loops.back[n].loop;
+let_go|instrument/controls/instrument.h|if (!by) i->loops.coming[pad] = loop_unheld(i->loops.coming[pad]);|
+let_go|instrument/controls/instrument.h|i->loops.back[n].loop = loop_unheld(i->loops.back[n].loop);|i->loops.back[n].loop = i->loops.back[n].loop;
 fuzz_link|instrument/controls/link.h|    link_lets_go(l);\n|
 fuzz_link|instrument/controls/linked.h|        if (!down && link_down(l, MC, MC_REC)) { link_note(l, MC, MC_REC, 0); return 1; }\n|
 fuzz_link_voice|instrument/sound/voice.h|        snd_voice_held_by(p, v, p->holds[p->held - 1u]);\n|
@@ -80,7 +80,7 @@ fuzz_store_legal_past|instrument/controls/store.h|        b->value = (int16_t)va
 setups|instrument/controls/store.h|(b->at >= e->span || !line_adds(l, e, first ? by_place : (l->node[e->tail].at + by_place) % e->span, value))|!line_adds(l, e, first ? by_place : (l->node[e->tail].at + by_place) % e->span, value)
 fuzz_store_field|instrument/controls/store.h|(by_place >= e->span || (!first && !by_place))|(0)
 setups|instrument/controls/store.h| || come.at >= come.span || come.from >= come.span|
-fuzz_store_field_hands|instrument/controls/store.h|int there = e->state == LINE_COMING, first|int there = 1, first
+coming|instrument/controls/store.h|int there = e->state == LINE_COMING, first|int there = 1, first
 fuzz_store_hands_past|instrument/controls/lines.h|l->free = e->head; l->used = (uint16_t)(l->used - e->nodes);|l->free = e->head;
 fuzz_moves_past|instrument/controls/lines.h|        if (e->base == head) e->base = NO_NODE;\n|
 fuzz_moves_past|instrument/controls/lines.h|    e->reads = NO_NODE;\n    if (passed > most || e->leaps)|    if (passed > most || e->leaps)
@@ -102,7 +102,7 @@ early|instrument/controls/instrument.h|        if (r->length) (void)loops_note(&
 early|instrument/controls/instrument.h| || since >= now - i->taken_until|
 repaired|instrument/controls/loops.h|    l->headed = 0;\n|
 repaired|instrument/controls/store.h|loop_t kept = loop_unheld(loop_wanted(l, pad));|loop_t kept = loop_unheld(l->loop[pad]);
-repaired|instrument/controls/moves.h| || (resumes && (own == OWN_PITCH || own == OWN_START || (own >= OWN_SPEED && own < OWN_COUNT)))|
+repaired|instrument/controls/moves.h|if (l->stopped && line_of_notes(own)|if (0 && line_of_notes(own)
 repaired|instrument/controls/store.h|            for (uint32_t j = 1; j < J_COUNT; j++) if (JOB[j].scope == PER_SOUND) i->coming.value[0][j] = i->coming.value[kind][j];\n|
 repaired|instrument/controls/lines.h|    e->leaps = e->at >= length;\n|
 bad_key|instrument/controls/store.h|    if (!key_repeats(key)) return 0;\n|

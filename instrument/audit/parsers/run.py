@@ -13,15 +13,15 @@ BLE = "-DBLE_LINKS=2 -DBLE_CENTRAL=1 -Itests -Ifirmware/src "
 INCLUDE = "-Ifirmware/hal -Ifirmware/src "
 FUZZERS = {
     "loops_model": "", "loops_model_past": "", "loops_shift": "", "loops_once": "", "loops_once_over": "",
-    "fuzz_ways": "", "fuzz_store": "", "fuzz_store_legal": "", "fuzz_store_past": "", "fuzz_store_legal_past": "", "fuzz_store_hands": "", "fuzz_store_hands_past": "", "fuzz_store_field": "", "fuzz_store_field_hands": "", "fuzz_moves": "", "fuzz_moves_past": "", "fuzz_held": "", "fuzz_held_past": "", "fuzz_link": "", "fuzz_link_past": "", "fuzz_link_voice": "",
+    "fuzz_ways": "", "fuzz_store": "", "fuzz_store_legal": "", "fuzz_store_past": "", "fuzz_store_legal_past": "", "fuzz_store_hands": "", "fuzz_store_hands_past": "", "fuzz_store_whole": "", "fuzz_store_field": "", "fuzz_store_field_hands": "", "fuzz_moves": "", "fuzz_moves_past": "", "fuzz_held": "", "fuzz_held_past": "", "fuzz_link": "", "fuzz_link_past": "", "fuzz_link_voice": "",
     "fuzz_usb": "-Itests -DBOARD_SMK37=1 " + INCLUDE,
     "fuzz_ota": INCLUDE, "fuzz_ble": BLE,
 }
-PLAIN = {"usb_lost": ASAN + "-Itests -DBOARD_SMK37=1 " + INCLUDE, "two_cores": CC + " -std=gnu11 -g -O1 -w -fsanitize=thread " + INCLUDE, "ring_overflow": ASAN + INCLUDE, "pulse_range": ASAN, "again_full": ASAN, "phrase_model": ASAN, "load_hands": ASAN, "load_moves": ASAN, "load_moves_32": "gcc -m32 -std=gnu11 -g -O1 -w -fsanitize=address,undefined -fno-sanitize-recover=all ", "counts": ASAN, "held_flat": ASAN, "round_stored": ASAN, "setups": ASAN, "setups_open": ASAN, "thrown": ASAN, "together": ASAN, "repaired": ASAN, "undo_held": ASAN, "bad_key": ASAN, "flat_stored": ASAN, "early": ASAN, "stop_undo": ASAN, "held_speed": ASAN, "held_stop": ASAN, "voice_orders": ASAN, "flood": CC + " -std=gnu11 -O2 -w "}
+PLAIN = {"usb_lost": ASAN + "-Itests -DBOARD_SMK37=1 " + INCLUDE, "two_cores": CC + " -std=gnu11 -g -O1 -w -fsanitize=thread " + INCLUDE, "ring_overflow": ASAN + INCLUDE, "pulse_range": ASAN, "again_full": ASAN, "phrase_model": ASAN, "load_hands": ASAN, "load_moves": ASAN, "load_moves_32": "gcc -m32 -std=gnu11 -g -O1 -w -fsanitize=address,undefined -fno-sanitize-recover=all ", "counts": ASAN, "held_flat": ASAN, "round_stored": ASAN, "setups": ASAN, "setups_open": ASAN, "thrown": ASAN, "together": ASAN, "repaired": ASAN, "by_hand": ASAN, "let_go": ASAN, "coming": ASAN, "undo_held": ASAN, "bad_key": ASAN, "flat_stored": ASAN, "early": ASAN, "stop_undo": ASAN, "held_speed": ASAN, "held_stop": ASAN, "voice_orders": ASAN, "flood": CC + " -std=gnu11 -O2 -w "}
 PROOFS = {"proof_shift": 4, "proof_length": 12, "proof_ring": 5, "proof_pulse": 4, "proof_apart": 3, "proof_scale": 14, "proof_chord": 8}
 FAULTS = re.findall(r'^    apart\("([^"]+)"', (root / here / "faults.c").read_text(), re.M)
 STARTS = 60
-RED_TODAY = ["usb_lost", "loops_model", "fuzz_store", "fuzz_moves", "fuzz_store_legal", "fuzz_store_hands", "fuzz_held", "round_stored", "stop_undo", "setups_open", "thrown", "undo_held", "flat_stored", "flood"]
+RED_TODAY = ["usb_lost", "loops_model", "fuzz_store", "fuzz_moves", "fuzz_store_legal", "fuzz_store_hands", "fuzz_held", "round_stored", "stop_undo", "setups_open", "thrown", "undo_held", "by_hand", "fuzz_store_whole", "flat_stored", "flood"]
 NO_START = r"ThreadSanitizer: (CHECK failed: tsan_platform_linux|unexpected memory mapping)"
 KEPT = pathlib.Path(os.environ.get("AUDIT_CORPUS", "/tmp/audit-corpus"))
 AT_COMMIT = os.environ.get("AUDIT_COMMIT")
@@ -202,8 +202,8 @@ elif sys.argv[1] == "builds":
     with tempfile.TemporaryDirectory() as folder:
         tree = tree_copy(folder)
         prepare(tree)
-        for name in [n for n in names if n in PLAIN]:
-            code, text = shell(f"{PLAIN[name]} -o {tree}/{name}.run {here}{name}.c -lm -lpthread", tree, 300)
+        for name in [n for n in names if n in PLAIN or n in FUZZERS]:
+            code, text = shell(f"{PLAIN[name]} -o {tree}/{name}.run {here}{name}.c -lm -lpthread" if name in PLAIN else f"{FUZZ}{FUZZERS[name]}{newer(tree)}-o {tree}/{name}.run {here}{name}.c {DRIVER}-lm", tree, 300)
             print(f"{'DOES NOT BUILD' if code else 'builds, not run'} {name}\n{text[-3000:] if code else ''}", flush=True)
             failed |= code != 0
 elif sys.argv[1] == "checks":

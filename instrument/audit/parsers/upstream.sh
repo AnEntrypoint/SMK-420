@@ -33,7 +33,10 @@ one libc libc_word_test -O2 -fno-builtin
 one worker audio_worker_test
 one core_stop core1_stop_test
 one power power_test
-one boot_stub boot_stub_test -O2 -DBOARD_SMK37=1
+read -r elite _ < firmware/stub/stub_smk37-elite.lock
+[ "$(grep -c 'CHECK(STUB_VERSION == [0-9]*, "' tests/boot_stub_test.c)" = 1 ] || { echo 'the stub test no longer asks for its version in one place'; failed=1; }
+sed "s/CHECK(STUB_VERSION == [0-9]*, \"/CHECK(STUB_VERSION == $elite, \"the Elite's lock says $elite; /" tests/boot_stub_test.c > tests/gen_boot_stub_test.c
+one boot_stub gen_boot_stub_test -O2 -DBOARD_SMK37=1 '-DSMK_MODEL="SMK-37 Elite"'
 one usb_audio usb_audio_test
 one usb_driver usb_audio_driver_test
 if [ "$package" = - ]; then echo "NOT RUN  update, loader: no package here"; else
