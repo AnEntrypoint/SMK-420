@@ -23,6 +23,9 @@ static const field_t PATCH[] = {
     REAL(open_attack), REAL(open_decay), REAL(open_sustain), REAL(detune), REAL(interval), REAL(spread),
     REAL(motion), REAL(speed), REAL(motion_open), REAL(motion_duty), REAL(motion_pitch), REAL(motion_shape), REAL(motion_level),
     REAL(motion_pan), REAL(motion_bite), REAL(motion_width), REAL(ratio), REAL(glide), REAL(push), REAL(level), REAL(full),
+#ifdef SND_TRY
+    REAL(press), REAL(strike), REAL(puff), REAL(bend), REAL(bend_time), REAL(band),
+#endif
     WHOLE(kind), WHOLE(width), WHOLE(mono), WHOLE(sync), WHOLE(restart), WHOLE(sub_down), WHOLE(wave)};
 static const field_t DRUM[] = {
     BODY(note), BODY(drop), BODY(drop_time), BODY(snap), BODY(hold), BODY(decay), BODY(tone), BODY(push), BODY(click), BODY(ring), BODY(ratio),

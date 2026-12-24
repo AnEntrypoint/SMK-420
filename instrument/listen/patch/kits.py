@@ -1,0 +1,97 @@
+import importlib
+import itertools
+import sys
+
+import numpy as np
+
+import gate
+from bench import BASS, DRUM, RATE, Groove, apart, even, measured, print_of, render
+from gate import cut, level, loudest
+
+DRUM_NAMES = [n[4:] for n in DRUM if n != 'SND_DRUMS']
+QUIET = {'CLOSED_HAT', 'OPEN_HAT', 'SHAKER', 'RIDE'}
+
+
+def dressed(name, kit, bpm=120):
+    g = Groove('kit-' + name.replace(' ', '-'), bpm)
+    for drum, fields in kit['drums'].items():
+        g.body(drum, fields)
+    return g
+
+
+def struck(name, kit, drum, velocities=(100,), gap=2):
+    g = dressed(name, kit)
+    for i, v in enumerate(velocities):
+        g.tap(drum, i * gap + 0.5, v)
+    return render(g, len(velocities) * gap + 1, drum, tail=1)
+
+
+def judged(name, kit):
+    wrong, found, prints = [], {}, {}
+    missing = set(DRUM_NAMES) - set(kit['drums'])
+    if missing:
+        wrong.append('missing ' + ', '.join(sorted(missing)))
+    for drum in kit['drums']:
+        hits = struck(name, kit, drum, (40, 80, 120, 100, 100, 100))
+        parts = [cut(hits, i * 2 + 0.5, 1.9) for i in range(6)]
+        prints[drum] = print_of(parts[3])
+        found[drum] = {'level': round(loudest(parts[3], 0.05), 1), 'soft to hard': round(loudest(parts[2], 0.05) - loudest(parts[0], 0.05), 1),
+                       'tone soft to hard': apart(print_of(even(parts[0])), print_of(even(parts[2]))), 'equal hits apart': apart(print_of(parts[3]), print_of(parts[4]))}
+        if found[drum]['soft to hard'] < 6:
+            wrong.append(f'{drum} hardly answers to strength')
+        if found[drum]['equal hits apart'] < 0.3 and drum not in ('KICK', 'KICK_SHORT'):
+            wrong.append(f'{drum} is the same at every hit')
+    kick = found.get('KICK', {}).get('level', 0)
+    for drum, f in found.items():
+        under = kick - f['level']
+        if not (4 if drum in QUIET else -1) <= under <= 24:
+            wrong.append(f'{drum} lies {under:.1f} dB under the kick')
+    for a, b in itertools.combinations(prints, 2):
+        if apart(prints[a], prints[b]) < 4:
+            wrong.append(f'{a} and {b} are nearly one sound')
+    return wrong, found, prints
+
+
+def together(family, kits, sounds):
+    wrong = []
+    basses = {n: s for n, s in sounds.items() if s['kind'] == 'bass'}
+    for (k, kit), (b, bass) in itertools.product(kits.items(), basses.items()):
+        g = dressed(k, kit, kit.get('bpm', 120))
+        g.voice(BASS, bass['patch'])
+        low = bass.get('note', sum(bass['range']) // 2)
+        for i in range(16):
+            g.tap('KICK', i, 110)
+            g.notes(BASS, [(i + 0.5, 0.4, low, 100)])
+        both, drum, tone = render(g, 16), render(g, 16, 'KICK'), render(g, 16, 'bass')
+        gap = loudest(drum) - loudest(tone)
+        lost = level(both) - 10 * np.log10(10 ** (level(drum) / 10) + 10 ** (level(tone) / 10))
+        if not -2 <= gap <= 6 or lost < -1.5:
+            wrong.append(f'{family}: {k} with {b}: bass {gap:.1f} dB under the kick, {lost:.1f} dB lost together')
+    return wrong
+
+
+def main():
+    bad, all_prints = 0, {}
+    for family in gate.FAMILIES:
+        try:
+            module = importlib.import_module(family)
+        except ModuleNotFoundError:
+            continue
+        kits = getattr(module, 'KITS', {})
+        for name, kit in kits.items():
+            wrong, found, prints = judged(name, kit)
+            for (other, drum), p in all_prints.items():
+                if drum in prints and apart(p, prints[drum]) < 1.5 and drum not in kit.get('shared', ()):
+                    wrong.append(f'{drum} is a copy of the one in {other}')
+            all_prints |= {(name, d): p for d, p in prints.items()}
+            bad += bool(wrong)
+            print(f"{family} {name}: {'; '.join(wrong) or 'ok'}")
+            print('   ', found)
+        for line in together(family, kits, module.SOUNDS):
+            bad += 1
+            print(line)
+    return bad > 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

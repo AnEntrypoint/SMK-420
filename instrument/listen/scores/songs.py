@@ -27,7 +27,6 @@ def techno():
         'line': shaped(1, [(bar * 4 + b, 0.18, n + (12 if bar % 4 == 3 and b > 2 else 0), 96) for bar in range(2, 16) for b, n in line]),
         'hat': shaped(2, every(range(2, 16), SIXTEENTHS, 0.08, 42, 70)),
         'open': every(range(4, 16), [0.5, 1.5, 2.5, 3.5], 0.2, 46, 96),
-        'clap': every(range(4, 16), [1, 3], 0.2, 39, 100),
         'perc': shaped(3, every(range(8, 16), [0.75, 1.75, 2.25, 3.5], 0.1, 37, 72)),
         'chord': stab,
         'pad': [(32, 15.5, n, 70) for n in (53, 60, 63, 67)] + [(48, 15.5, n, 70) for n in (49, 56, 60, 65)]}}
@@ -44,7 +43,6 @@ def psytrance():
         'zap': [(bar * 4 + b, 0.3, n, 110) for bar in range(6, 16) for b, n in (((1.75, 76), (3.25, 64)) if bar % 2 else ((2.75, 71),))],
         'hat': shaped(5, every(range(2, 16), SIXTEENTHS, 0.06, 42, 64)),
         'open': every(range(2, 16), [0.5, 1.5, 2.5, 3.5], 0.15, 46, 100),
-        'clap': every(range(4, 16), [1, 3], 0.2, 39, 96),
         'pad': [(32, 15.5, n, 64) for n in (52, 59, 64, 67)] + [(48, 15.5, n, 64) for n in (53, 60, 64, 69)]}}
 
 

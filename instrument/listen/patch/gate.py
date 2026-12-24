@@ -10,7 +10,7 @@ sys.path[:0] = [str(here), str(here / 'families'), str(here.parent)]
 import check
 from bench import KNOB, MIDDLE, PART, RATE, TOP, Groove, apart, even, measured, print_of, render
 
-FAMILIES = ('psy', 'roots', 'deep', 'everywhere')
+FAMILIES = ('psy', 'psydub', 'roots', 'deep')
 KINDS = ('bass', 'lead', 'stab', 'pad')
 DIALS = ('filter', 'resonance', 'shape', 'length', 'width', 'motion', 'rate_of_motion', 'envelope', 'bite', 'sub_noise')
 AIR = {'bass': -30, 'lead': -12, 'stab': -14, 'pad': -14}

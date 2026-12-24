@@ -57,7 +57,7 @@ for i, name in enumerate(NAMES):
     score.notes(kind, riff)
     report[f'{role} {name}'] = (play(score, name.replace(' ', '-')), riff)
 for i, kit in enumerate(KIT_NAMES):
-    for role, hits in (('kick', songs.SINGLES['kick']), ('hat', songs.SINGLES['hat']), ('claps', [(b, 0.2, n, 110) for b, n in ((0, 39), (2, 38), (4, 45), (5, 50), (6, 70))])):
+    for role, hits in (('kick', songs.SINGLES['kick']), ('hat', songs.SINGLES['hat']), ('others', [(b, 0.2, n, 110) for b, n in ((0, 38), (2, 45), (4, 50), (6, 70))])):
         score = rig_score.Score(kit, songs.SINGLES_BPM, kit, kit)
         score.hits(hits)
         report[f'{role} {kit}'] = (play(score, f'{kit}-{role}'), hits)

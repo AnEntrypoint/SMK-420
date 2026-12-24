@@ -30,7 +30,7 @@ KNOB = {name[4:].lower(): value for name, value in PITCHED.items()} | {name[10:]
 BASS, LEAD, STAB, PAD, DRUMS = range(5)
 TIME = {'1/16': 4, '1/8': 7, '3/16': 9, '1/4': 10}
 MIDDLE, TOP = 8192, 16383
-ON_NOTE = {36: 'KICK', 37: 'RIM', 38: 'SNARE', 39: 'CLAP', 42: 'CLOSED_HAT', 46: 'OPEN_HAT', 45: 'LOW_PERC', 50: 'HIGH_PERC', 70: 'SHAKER', 51: 'RIDE'}
+ON_NOTE = {36: 'KICK', 37: 'RIM', 38: 'SNARE', 42: 'CLOSED_HAT', 46: 'OPEN_HAT', 45: 'LOW_PERC', 50: 'HIGH_PERC', 70: 'SHAKER', 51: 'RIDE'}
 
 
 class Score:
@@ -90,7 +90,7 @@ class Score:
 
 
 def drum_notes(parts, *extra):
-    return sorted([n for name in ('kick', 'snare', 'clap', 'hat', 'open', 'perc') for n in parts.get(name, [])] + [n for part in extra for n in part])
+    return sorted([n for name in ('kick', 'snare', 'hat', 'open', 'perc') for n in parts.get(name, [])] + [n for part in extra for n in part])
 
 
 def shakers(first, last, velocity=70):
