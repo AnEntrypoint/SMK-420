@@ -376,6 +376,7 @@ static void moves_resume(instrument_t *i)
     i->speeds = i->speeds_seen = 0;
     i->moves_at = 0;
     i->loops.paced = 0;
+    for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) i->loops.pace[pad] = 0;
     for (uint32_t n = 0; n < LINE_COUNT; n++) {
         line_t *e = &i->lines.line[n];
         if (e->state != LINE_ON) continue;

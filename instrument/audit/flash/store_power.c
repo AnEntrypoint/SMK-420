@@ -211,7 +211,9 @@ static const char *sets_differ(const set_t *a, const set_t *b, int sounding_only
 }
 static uint32_t loop_sum(const instrument_t *i, uint32_t pad)
 {
-    const loop_t p = loop_unheld(loop_wanted(&i->loops, pad));
+    loop_t p = loop_unheld(loop_wanted(&i->loops, pad));
+    p.origin = loop_unheld(i->loops.loop[pad]).origin;
+    p.state = i->loops.loop[pad].state;
     if (!loop_full(&p) || p.chain == NO_CHAIN) return 0;
     uint32_t age = (uint16_t)(i->loops.step - p.born), period = loop_ticks(&p, loop_period(&p)), sum;
     int64_t from = (int32_t)(p.origin - i->loops.top);
