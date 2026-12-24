@@ -177,7 +177,7 @@ static void a_held_button_owns_the_knobs_until_release(void)
     engine_t before = own;
     controls_button(&c, FX, 1, 1000);
     EXPECT("told at the press", own.holding[FX] == 1);
-    controls_knob(&c, 2, 100);
+    controls_knob_in(&c, controls_hold(&c), 2, 100);
     controls_button(&c, FX, 0, 1100);
     EXPECT("its knob moved", own.value[FX][2] != before.value[FX][2]);
     EXPECT("the knob under it did not", own.value[BUTTON_COUNT][2] == before.value[BUTTON_COUNT][2]);
@@ -210,10 +210,10 @@ static void holds_survive_everything(void)
     begin();
     controls_button(&c, FX, 1, 0);
     controls_button(&c, ARP, 1, 10);
-    controls_knob(&c, 0, 50);
+    controls_knob_in(&c, controls_hold(&c), 0, 50);
     int32_t fx = own.value[FX][0];
     controls_button(&c, ARP, 0, 20);
-    controls_knob(&c, 0, own.value[FX][0] > 8000 ? -50 : 50);
+    controls_knob_in(&c, controls_hold(&c), 0, own.value[FX][0] > 8000 ? -50 : 50);
     EXPECT("the other hold goes on", own.value[FX][0] != fx);
     controls_side(&c, 1);
     EXPECT("a hold moves over with the side", !own.holding[FX] && other.holding[FX] == 1);
@@ -225,7 +225,7 @@ static void holds_survive_everything(void)
     controls_button(&c, FX, 0, 60);
     EXPECT("a side switched while held is no tap", !own.taps[FX] && !other.taps[FX]);
     controls_button(&c, SEQ, 1, 100);
-    controls_knob(&c, 1, 10);
+    controls_knob_in(&c, controls_hold(&c), 1, 10);
     controls_side(&c, 0);
     controls_side(&c, 1);
     EXPECT("SEQ is the keyboard's on both sides", own.holding[SEQ] == 1 && !other.holding[SEQ]);
@@ -245,7 +245,7 @@ static void random_hands_never_jump_or_stick(void)
         now += (uint32_t)rand() % 20u;
         if (what < 20) { which = (uint32_t)rand() % BUTTON_COUNT; down ^= 1u << which; controls_button(&c, which, down >> which & 1u, now); }
         else if (what < 22) controls_side(&c, (uint32_t)rand() & 1u);
-        else if (what < 60) controls_knob(&c, (uint32_t)rand() % CONTROL_KNOBS, noise(224));
+        else if (what < 60) controls_knob_in(&c, controls_hold(&c), (uint32_t)rand() % CONTROL_KNOBS, noise(224));
         else {
             which = (uint32_t)rand() % CONTROL_FADERS;
             place[which] += noise(60);

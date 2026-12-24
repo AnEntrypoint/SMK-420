@@ -199,7 +199,7 @@ static void mel_ble_radio_start(const struct ble_rf_trims *trims)
     fm1_icfg_set(ie);
 }
 
-static uint16_t strip[240u * 24u] __attribute__((aligned(4)));
+static uint16_t strip[240u * 24u] __attribute__((section(".pool"), aligned(4)));
 
 static void say(const char *text, uint32_t row)
 {

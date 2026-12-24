@@ -117,7 +117,22 @@ static void screen_far(screen_far_t *s, const far_t *f, uint32_t hold, uint32_t 
     v->link = f->there ? SCR_LINK_THERE : SCR_LINK_LOST;
     if (!f->there) v->take = SCR_NOBODY;
     s->extra = v->extra ? *v->extra : (screen_extra_t){.loop = SCR_NOBODY};
-    if (v->side == SIDE_MC420) { s->extra.lanes = LANE_NONE; s->extra.automation = AUTOMATION_OFF; }
+    if (v->side == SIDE_MC420) { s->extra.lanes = LANE_NONE; s->extra.automation = AUTOMATION_OFF; s->extra.pad_held = 0; }
+    if (v->side == SIDE_MC420 && hold == FADER_BANK && s->extra.meant) {
+        uint32_t meant = 0;
+        while (!(s->extra.meant >> meant & 1u)) meant++;
+        s->extra.automation = AUTOMATION_HELD;
+        s->extra.loop = (uint8_t)meant;
+        v->missing &= (uint16_t)~255u;
+        for (uint32_t k = 0; k < SCREEN_VOLUMES; k++) {
+            uint32_t kept = PAGE_LOOPS, ours = f->ours_ms[kept][k];
+            int32_t now = ours && now_ms - ours < FAR_OURS_MS ? f->value[kept][k] : far_wide(f->dial[k]);
+            s->extra.volumes[meant][k] = (int16_t)(now * 1024 / VALUE_TOP);
+            v->value[k] = (int16_t)now;
+            v->base[k] = 0;
+            v->given[k] = 0;
+        }
+    }
     v->extra = &s->extra;
     if (v->side == SIDE_MC420) { v->family = f->family; v->sound = f->sound; v->filled = f->places; }
     v->limits = f->limits;

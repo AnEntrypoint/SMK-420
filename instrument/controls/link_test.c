@@ -104,6 +104,7 @@ static uint32_t count_of(uint32_t type, uint32_t channel, uint32_t one)
     return found;
 }
 static uint32_t on_channel(uint32_t channel) { return count_of(9, channel, 255) + count_of(8, channel, 255) + count_of(11, channel, 255) + count_of(14, channel, 255); }
+static int32_t value_sent(uint32_t channel, uint32_t cc) { for (uint32_t n = 0; n < heards && n < HEARD_MOST; n++) if (heard[n].type == 11u && heard[n].channel == channel && heard[n].one == cc) return heard[n].two; return -1; }
 static int32_t steps_of(uint32_t channel, uint32_t cc)
 {
     int32_t steps = 0;
@@ -360,11 +361,25 @@ static void one_click(void)
     }
     press(PATCH);
     wait(400);
-    for (uint32_t k = 0; k < 3u; k++) for (int32_t way = -1; way <= 1; way += 2) {
-        clear();
-        click(k == 2u ? K8 : k, way);
-        EXPECT("families, sounds and kits by one", steps_of(15, 112u + k) == way && on_channel(15) == 1u);
-    }
+    for (uint32_t knob = K1; knob <= K2; knob++) { clear(); click(knob, 1); EXPECT("the family stays here", !on_channel(15)); }
+    in.now.value[0][J_FAMILY] = 0;
+    set_t mine = in.now;
+    clear();
+    instrument_pad(&in, 5, 100); wait(20); instrument_pad(&in, 5, 0);
+    EXPECT("a pad asks the MC-420 for its sound", value_sent(15, 115) == (int32_t)patch_sound_at(1, 0, 1)->number && on_channel(15) == 1u);
+    for (uint32_t n = 0; n < FAMILY_EDGES * FAMILIES; n++) { instrument_turn(&in, K1, 32); wait(8); }
+    clear();
+    instrument_pad(&in, 1, 100); wait(20); instrument_pad(&in, 1, 0);
+    EXPECT("and for its kit", patch_page(&in) == PATCHES_KITS && value_sent(15, 116) == SND_KIT_NUMBER[patch_kit_at(0, 1)] && on_channel(15) == 1u);
+    if (patch_kit_at(3, 3) >= SND_KITS) { clear(); instrument_pad(&in, 15, 100); wait(20); instrument_pad(&in, 15, 0); EXPECT("an empty place asks nothing", !on_channel(15)); }
+    EXPECT("ours stays as it is", !memcmp(&mine.value[SOUND_LEAD], &in.now.value[SOUND_LEAD], sizeof mine.value[SOUND_LEAD]) && in.now.value[SOUND_BASS][J_SOUND] == mine.value[SOUND_BASS][J_SOUND] && in.now.value[0][J_KIT] == mine.value[0][J_KIT] && in.now.sound == mine.sound);
+    EXPECT("nothing told, nothing in hand", patch_number(&in) == FAR_NONE_OF_THESE);
+    uint8_t choice[2] = {31, 9};
+    tells(FAR_CHOICE, choice, 2);
+    wait(50);
+    EXPECT("its kit is told", patch_number(&in) == 9);
+    in.now.value[0][J_FAMILY] = 0;
+    EXPECT("its sound too", patch_number(&in) == 31);
     let(PATCH);
 }
 
@@ -876,6 +891,12 @@ static void automation_over_there(void)
         instrument_turn(&in, K2, 300);
         wait(40);
         EXPECT("the knob is its GATE", steps_of(16, 21) > 0);
+        uint8_t volumes[9] = {0, 99, 98, 97, 96, 95, 94, 93, 92};
+        int32_t reverb = far_value(&in.far, NO_HOLD, K1);
+        tells(FAR_VALUES, volumes, 9);
+        wait(700);
+        EXPECT("the loop's own values under the knobs", far_value(&in.far, FADER_BANK, K3) == far_wide(97));
+        EXPECT("REVERB is none of them", far_value(&in.far, NO_HOLD, K1) == reverb && reverb != far_wide(99));
         instrument_pad(&in, 2, 0);
         wait(500);
         EXPECT("touched, it stays in hand", held_notes[10][66]);

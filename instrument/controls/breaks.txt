@@ -179,3 +179,18 @@ linked.h|link_test.c|    mc_note_is(i, MC_BIG, big && !levels);|    mc_note_is(i
 linked.h|link_test.c|    mc_note_is(i, MC_FLAT, big && levels);|
 linked.h|link_test.c|    if (!levels) mc_means(i, i->far_means & i->far_touch);|    if (!levels) mc_means(i, 0);
 linked.h|link_test.c|{ if (!mc_there(i) \p\p !mc_side(i)) return 0; link_tap(|{ if (!mc_there(i)) return 0; link_tap(
+instrument.h|instrument_test.c|    if (velocity && hold == PATCH) {\n        i->pads |=|    if (velocity && hold == PATCH && i->ms - i->controls.since[PATCH] >= HOLD_MS) {\n        i->pads |=
+instrument.h|instrument_test.c|        i->pads_chose \p= (uint16_t)bit;\n        controls_touch|        controls_touch
+instrument.h|instrument_test.c|    i->was.sound = i->hand_was;\n|
+instrument.h|instrument_test.c|    if (i->tries && i->swapped == SWAPPED_CHOICE|    if (0 && i->swapped == SWAPPED_CHOICE
+instrument.h|instrument_test.c|FAMILY_EDGES = 13,|FAMILY_EDGES = 4,
+instrument.h|instrument_test.c|DRUMMING_MS = 2000,|DRUMMING_MS = 0,
+instrument.h|instrument_test.c|    set_fresh(&i->now, sound);\n    lines_rest_anew|    lines_rest_anew
+instrument.h|instrument_test.c|    i->phrase_from = i->recents - struck_together(i);|    i->phrase_from = i->recents;
+instrument.h|instrument_test.c|            uint32_t before = on ? struck_together(i) : 0u;|            uint32_t before = 0u;
+instrument.h|instrument_test.c|TOGETHER_MS = 30,|TOGETHER_MS = 400,
+instrument.h|instrument_test.c|    else if (i->knob_hold[knob] != (uint8_t)hold) {|    else if (0) {
+store.h|store_test.c|                uint32_t s = b->kind;\n|                uint32_t s = i->now.sound;\n
+instrument.h|store_test.c|holds == HOLDS_SOUND \p\p i->places|holds == HOLDS_SET \p\p i->places
+linked.h|link_test.c|MC_SOUND + (kit ? 1u : 0u)|MC_SOUND
+linked.h|link_test.c|    i->far.shapes = pads != 0;\n|

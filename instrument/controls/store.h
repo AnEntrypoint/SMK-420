@@ -84,21 +84,22 @@ static int take_phrase(reader_t *r, phrase_t *p)
 
 static void put_choice(writer_t *w, const set_t *s)
 {
-    put_two(w, kit_number(s));
-    for (uint32_t n = 0; n < SOUND_DRUMS; n++) put_two(w, sound_number(s, n));
+    choice_t37 c = set_choice(s);
+    put_two(w, c.kit);
+    for (uint32_t n = 0; n < SOUND_DRUMS; n++) put_two(w, c.sound[n]);
 }
 
 static uint32_t take_choice(reader_t *r, choice_t37 *c)
 {
-    uint32_t lost = !kit_where(take_two(r), &c->kit);
-    for (uint32_t n = 0; n < SOUND_DRUMS; n++) lost |= !sound_where(take_two(r), n, &c->family[n], &c->place[n]);
+    uint32_t lost = 0;
+    c->kit = (uint16_t)kit_or_first(take_two(r), &lost);
+    for (uint32_t n = 0; n < SOUND_DRUMS; n++) c->sound[n] = (uint16_t)sound_or_first(n, take_two(r), &lost);
     return lost;
 }
 
 static void set_plain(set_t *plain, const set_t *of)
 {
-    choice_t37 c = {.kit = (uint8_t)set_style(of)};
-    for (uint32_t n = 0; n < SOUND_DRUMS; n++) { c.family[n] = (uint8_t)job_place(J_FAMILY, of->value[n][J_FAMILY]); c.place[n] = (uint8_t)job_place(J_SOUND, of->value[n][J_SOUND]); }
+    choice_t37 c = set_choice(of);
     set_chosen(plain, &c);
 }
 
@@ -233,7 +234,8 @@ static void store_says(void *self, writer_t *w)
     uint32_t holds = STORES[i->store.what], s = i->now.sound;
     if (holds == HOLDS_SOUND) {
         writer_byte(w, PART_SOUND);
-        put_two(w, sound_number(&i->now, s));
+        writer_byte(w, s);
+        put_two(w, (uint32_t)i->now.value[s][J_SOUND]);
         set_plain(&i->coming, &i->now);
         put_words(w, &i->now, &i->coming, s * JOB_ROOM, (s + 1u) * JOB_ROOM);
         writer_byte(w, i->now.moves[s]);
@@ -242,7 +244,7 @@ static void store_says(void *self, writer_t *w)
     }
     if (holds == HOLDS_KIT) {
         writer_byte(w, PART_KIT);
-        put_two(w, kit_number(&i->now));
+        put_two(w, (uint32_t)i->now.value[0][J_KIT]);
         set_plain(&i->coming, &i->now);
         put_words(w, &i->now, &i->coming, KEY_DRUMS, KEY_LOOPS);
         put_sung(w, &i->now);
@@ -360,7 +362,8 @@ static void store_tells(const instrument_t *i, uint8_t tells[4])
     uint32_t tempo = i->beat.bpm / 100u;
     tells[0] = 0;
     for (uint32_t p = 0; p < LOOP_COUNT; p++) tells[0] = (uint8_t)(tells[0] + loop_full(&i->loops.loop[p]));
-    tells[1] = (uint8_t)set_style(&i->now);
+    tells[1] = (uint8_t)i->now.value[0][J_KIT];
+    if (STORES[i->store.what] == HOLDS_SOUND) { tells[0] = i->now.sound; tells[1] = (uint8_t)i->now.value[i->now.sound][J_SOUND]; }
     tells[2] = (uint8_t)tempo;
     tells[3] = (uint8_t)(tempo >> 8);
 }
@@ -414,17 +417,22 @@ static void bring_reads(instrument_t *i, const flash_t *f)
         else if (part == PART_NOW) { i->bring.lost |= (uint8_t)take_set(r, &i->coming); memset(i->aside, 0, sizeof i->aside); memset(&i->phrase_aside, 0, sizeof i->phrase_aside); }
         else if (part == PART_MOMENT) { uint32_t m = reader_byte(r); if (m >= MOMENTS) break; i->bring.lost |= (uint8_t)take_set(r, &i->aside[m]); }
         else if (part == PART_SOUND) {
-            choice_t37 c = {0};
-            i->bring.lost |= (uint8_t)!sound_where(take_two(r), i->now.sound, &c.family[0], &c.place[0]);
-            set_chosen(&i->coming, &c);
+            uint32_t kind = reader_byte(r) % SOUND_DRUMS, lost = 0;
+            i->bring.kind = (uint8_t)kind;
+            set_make(&i->coming, 0);
+            i->coming.value[0][J_SOUND] = (int16_t)sound_or_first(kind, take_two(r), &lost);
+            i->bring.lost |= (uint8_t)lost;
+            set_inside(&i->coming, 0);
             take_words(r, &i->coming, 0, JOB_ROOM);
             uint32_t moves = reader_byte(r), wave = reader_byte(r);
             i->coming.moves[0] = (uint8_t)(moves > SND_MOVED ? SND_MOVED : moves);
             i->coming.wave[0] = (uint8_t)(wave > SND_WAVES ? SND_WAVES : wave);
             i->coming.chord[0] = (uint8_t)(reader_byte(r) % CHORDS);
         } else if (part == PART_KIT) {
-            choice_t37 c = {0};
-            i->bring.lost |= (uint8_t)!kit_where(take_two(r), &c.kit);
+            uint32_t lost = 0;
+            choice_t37 c = set_choice(&i->moment[0]);
+            c.kit = (uint16_t)kit_or_first(take_two(r), &lost);
+            i->bring.lost |= (uint8_t)lost;
             set_chosen(&i->coming, &c);
             take_words(r, &i->coming, KEY_DRUMS, KEY_LOOPS);
             take_sung(r, &i->coming);
@@ -544,6 +552,7 @@ static void line_arrives(instrument_t *i, line_t *e)
 {
     lines_t *l = &i->lines;
     int asleep = (e->kept & KEPT_ASLEEP) != 0;
+    for (const line_t *o = l->line; asleep && o < l->line + LINE_COUNT; o++) if (o != e && o->key == e->key && (o->state == LINE_ON || o->state == LINE_ASLEEP) && line_kept(o) && o->kept & e->kept) e->kept &= (uint16_t)~(o->kept & ~KEPT_ASLEEP);
     if ((!asleep && lines_find(l, e->key)) || !loop_full(&i->loops.loop[e->pad])) { line_drop(l, e); return; }
     e->kept &= (uint16_t)~KEPT_ASLEEP;
     e->loop_born = i->loops.loop[e->pad].born;
@@ -578,13 +587,17 @@ static void bring_lines(instrument_t *i)
     }
 }
 
-static void moments_swap(instrument_t *i, int brings)
+static void lines_aside(instrument_t *i, int brings)
 {
     for (line_t *e = i->lines.line; e < i->lines.line + LINE_COUNT; e++) {
         if (e->state != LINE_ASLEEP && e->state != LINE_ON) continue;
         if (brings == ((e->kept & KEPT_ASIDE) != 0)) line_drop(&i->lines, e);
         else e->kept ^= KEPT_ASIDE;
     }
+}
+
+static void moments_swap(instrument_t *i)
+{
     uint8_t *a = (uint8_t *)i->moment, *b = (uint8_t *)i->aside, was[60];
     for (uint32_t n = 0, piece = sizeof was; n < sizeof i->moment; n += piece) {
         if (piece > sizeof i->moment - n) piece = sizeof i->moment - n;
@@ -624,20 +637,22 @@ static void bring_run(instrument_t *i)
     if (b->state == BRING_READY) {
         i->revision++;
         if (b->holds == HOLDS_SOUND || b->holds == HOLDS_KIT) {
-            swap_keep(i);
+            choice_keeps(i);
             if (b->holds == HOLDS_KIT) {
                 i->now.value[0][J_KIT] = i->coming.value[0][J_KIT];
+                i->now.value[0][J_GATE_PUMP] = (int16_t)set_base(&i->now, 0, J_GATE_PUMP);
                 memcpy(i->now.drum, i->coming.drum, sizeof i->now.drum);
-                for (line_t *e = i->lines.line; e < i->lines.line + LINE_COUNT; e++) if (e->state == LINE_ON && e->key >= KEY_DRUMS && e->key < KEY_LOOPS) line_sleeps(e, i->swapped_step);
                 memcpy(i->now.sung, i->coming.sung, sizeof i->now.sung);
                 memcpy(i->now.sung_note, i->coming.sung_note, sizeof i->now.sung_note);
+                lines_rest_anew(i, KEY_DRUMS, KEY_LOOPS, 0);
             } else {
-                uint32_t s = i->now.sound;
+                uint32_t s = b->kind;
                 for (uint32_t j = 0; j < J_COUNT; j++) if (JOB[j].scope == PER_SOUND) i->now.value[s][j] = i->coming.value[0][j];
-                for (line_t *e = i->lines.line; e < i->lines.line + LINE_COUNT; e++) if (e->state == LINE_ON && e->key / JOB_ROOM == s) line_sleeps(e, i->swapped_step);
                 i->now.moves[s] = i->coming.moves[0];
                 i->now.wave[s] = i->coming.wave[0];
                 i->now.chord[s] = i->coming.chord[0];
+                i->now.sound = i->route.sound = (uint8_t)s;
+                lines_rest_anew(i, s * JOB_ROOM, (s + 1u) * JOB_ROOM, 0);
             }
             instrument_everything(i);
             b->state = BRING_NONE;
@@ -661,13 +676,15 @@ static void bring_run(instrument_t *i)
     for (line_t *e = i->lines.line; e < i->lines.line + LINE_COUNT; e++) if (e->state == LINE_ON) line_sleeps(e, i->loops.step);
     loops_settle(i, i->loops.step, 0, 0);
     levels_out(i, &i->now);
+    lines_aside(i, 1);
     if (b->holds == HOLDS_SET) {
-        int16_t light = i->now.value[0][J_LIGHT], output = i->now.value[0][J_OUTPUT];
+        int16_t light = i->now.value[0][J_LIGHT], output = i->now.value[0][J_OUTPUT], page = i->now.value[0][J_FAMILY];
         i->was = i->now;
         i->now = i->coming;
         i->now.value[0][J_LIGHT] = light;
         i->now.value[0][J_OUTPUT] = output;
-        moments_swap(i, 1);
+        i->now.value[0][J_FAMILY] = page;
+        moments_swap(i);
         phrases_swap(i);
         i->route.sound = i->now.sound;
         instrument_everything(i);

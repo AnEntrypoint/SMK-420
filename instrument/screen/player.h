@@ -15,7 +15,8 @@ static const char SCR_WAY_NAME[5][8] = {"UP", "DOWN", "UP DOWN", "RANDOM", "PLAY
 static const char SCR_REPEAT_NAME[REPEAT_RATES][8] = {"NATURAL", "1/4", "1/4T", "1/8", "1/8T", "1/16", "1/16T", "1/32", "1/32T"};
 static const char SCR_SCALE_NAME[SCALES][12] = {"MINOR", "PHRYGIAN", "DORIAN", "HARMONIC", "PENTATONIC", "MAJOR", "BLUES", "WHOLE"};
 static const char SCR_SOUND_NAME[SOUND_COUNT][8] = {"BASS", "LEAD", "STAB", "PAD", "DRUMS"};
-static const char SCR_STYLE_NAME[STYLES][12] = {"TECHNO", "PSYTRANCE", "DUB", "BROKEN", "PERCUSSIVE", "PSYDUB"};
+static const char *scr_kit_name(uint32_t number) { uint32_t kit = snd_kit_numbered(number); return kit < SND_KITS ? SND_KIT_NAME[kit] : ""; }
+static const char *scr_sound_name(uint32_t number) { const snd_sound_t *sound = snd_sound_numbered(number); return sound ? sound->name : ""; }
 enum { SCR_GATES = 5 };
 static const char SCR_GATE_NAME[SCR_GATES][12] = {"OFF", "1/2 BEAT", "1/8", "DUCK", "SWELL"};
 static const char SCR_CHORD_NAME[CHORDS][12] = {"MINOR", "MAJOR", "MINOR 7", "MAJOR 7", "MINOR 9", "SUS 2", "SUS 4", "DIM", "FIFTH", "OCTAVES", "FOURTHS", "DUB MINOR"};
@@ -41,7 +42,7 @@ static void scr_tells(char to[3][12], uint32_t holds, const uint8_t tells[4])
     if (!holds) return;
     if (holds == HOLDS_SET || holds == HOLDS_LOOPS) { scr_say_number(to[0], sizeof to[0], tells[0]); scr_say(to[0], sizeof to[0], " LOOPS"); }
     else scr_say(to[0], sizeof to[0], SCR_HOLDS_NAME[holds % HOLDS]);
-    if (holds != HOLDS_LOOPS) scr_say(to[1], sizeof to[1], SCR_STYLE_NAME[tells[1] % STYLES]);
+    if (holds != HOLDS_LOOPS) scr_say(to[1], sizeof to[1], holds == HOLDS_SOUND ? scr_sound_name(tells[1]) : scr_kit_name(tells[1]));
     if (holds == HOLDS_SOUND || holds == HOLDS_KIT) return;
     scr_say_number(to[2], sizeof to[2], (int32_t)(tempo / 10u));
     scr_say(to[2], sizeof to[2], ".");
@@ -100,8 +101,7 @@ static const char *scr_given_at(screen_live_t *s, const instrument_t *i, const w
     case J_ARP_DIRECTION: return SCR_WAY_NAME[place];
     case J_REPEAT_RATE: return SCR_REPEAT_NAME[place];
     case J_SCALE_KIND: return SCR_SCALE_NAME[place];
-    case J_FAMILY: return SCR_SOUND_NAME[place];
-    case J_KIT: return SCR_STYLE_NAME[place];
+    case J_FAMILY: { static const char FAMILY_NAME[PATCHES_MINE + 1][8] = {"PSY", "PSYDUB", "ROOTS", "DEEP", "KITS", "MINE"}; return FAMILY_NAME[patch_page(i)]; }
     case J_ARP_GATE: s->gate[0] = 0; scr_say_number(s->gate, sizeof s->gate, 5 + value * 145 / VALUE_TOP); return s->gate;
     case J_SET: return scr_place_said(s->set, sizeof s->set, i, place + 1u);
     default: return 0;
@@ -134,10 +134,6 @@ static void scr_player_values(screen_live_t *s, const instrument_t *i, uint32_t 
         if (returns_now(i, hold, c, &rests)) { s->extra.returns |= (uint16_t)(1u << c); v->base[c] = (int16_t)rests; }
         v->given[c] = w.kind == WHAT_VALUE ? scr_given_at(s, i, &w, v->value[c]) : 0;
         v->moves |= (uint16_t)(scr_has_line(i, &w, c) << c);
-    }
-    for (uint32_t c = 0; c < CONTROL_COUNT; c++) {
-        what_t w = what_at(i, hold, c);
-        if (w.kind == WHAT_VALUE && w.job == J_SOUND) v->given[c] = snd_sound(job_place(J_FAMILY, i->now.value[w.sound][J_FAMILY]), job_place(J_SOUND, v->value[c]))->name;
     }
     uint32_t sound = i->now.sound % SOUND_COUNT;
     for (uint32_t n = 0; n < 4u; n++) v->envelope[n] = i->now.value[sound][J_ATTACK + n];
@@ -301,6 +297,7 @@ static void scr_player_volumes(screen_extra_t *to, const instrument_t *i, uint32
     to->automation = hold == FADER_BANK ? AUTOMATION_HELD : automation_now(i) == 2u ? AUTOMATION_LIVE : AUTOMATION_OFF;
     to->loop = hold == FADER_BANK && pad < LOOP_COUNT ? (uint8_t)pad : SCR_NOBODY;
     to->drum_held = hold == NO_HOLD && drum_in_hand(i) < LOW_KEYS;
+    to->meant = i->far_means;
     to->pad_held = 0;
 #ifdef SEEN_STRIP
     uint32_t strip = strip_now(i);
@@ -347,7 +344,7 @@ static void screen_player(screen_live_t *s, const instrument_t *i, uint32_t now_
     screen_patches(i, v);
     v->station = i->station;
     v->inputs = 0;
-    v->picks = drum < LOW_KEYS ? is_kick(drum) ? SCR_PICKS_KICK : SCR_PICKS_DRUM : i->picked_loop < LOOP_COUNT || i->picked_far ? SCR_PICKS_LOOP : SCR_PICKS_NOTHING;
+    v->picks = drum < LOW_KEYS ? is_kick(&i->now, drum) ? SCR_PICKS_KICK : SCR_PICKS_DRUM : i->picked_loop < LOOP_COUNT || i->picked_far ? SCR_PICKS_LOOP : SCR_PICKS_NOTHING;
     v->tempo = (uint16_t)((i->beat.follows ? i->beat.far_bpm : i->beat.bpm) / 100u);
     v->link = i->out.linked ? SCR_LINK_THERE : SCR_LINK_NONE;
     v->sound = set_sound(&i->now, sound)->name;

@@ -5,7 +5,7 @@
 #include "play.h"
 #include "../sound/rig.h"
 
-enum { STYLES = SND_STYLES, KIT_DRUMS = SND_DRUMS, LEVELS = 16, SPEED_PLACES = 13 };
+enum { FAMILIES = SND_FAMILIES, KIT_DRUMS = SND_DRUMS, LEVELS = 16, SPEED_PLACES = 13 };
 _Static_assert((int)SOUND_BASS == (int)SND_BASS && (int)SOUND_LEAD == (int)SND_LEAD && (int)SOUND_STAB == (int)SND_STAB && (int)SOUND_PAD == (int)SND_PAD && (int)SOUND_DRUMS == (int)SND_TRACK_DRUMS, "one order of sounds");
 
 typedef struct {
@@ -32,11 +32,14 @@ static const uint8_t DRUM_CONTROL[CONTROL_COUNT] = {
     [K7] = SND_DRUM_TUNE, [K8] = SND_DRUM_SHAPE, [F1] = SND_DRUM_CONTROLS, [F2] = SND_DRUM_CONTROLS, [F3] = SND_DRUM_LEVEL, [F4] = SND_DRUM_DECAY,
 };
 enum { RUMBLE_KNOB = K3 };
-static const struct { int16_t duck, duck_length, rumble; } STYLE_START[STYLES] = {
+typedef struct { int16_t duck, duck_length, rumble; } kit_start_t;
+static const kit_start_t FAMILY_START[FAMILIES] = {[SND_FAMILY_PSY] = {7400, 0, 0}, [SND_FAMILY_PSYDUB] = {6500, 8192, 3500}, [SND_FAMILY_ROOTS] = {8500, 6083, 5000}, [SND_FAMILY_DEEP] = {11500, 8192, 8500}};
+static const kit_start_t STYLE_START[SND_STYLES] = {
     [SND_TECHNO] = {11500, 8192, 8500}, [SND_PSYTRANCE] = {7400, 0, 0}, [SND_DUB] = {8500, 6083, 5000},
     [SND_BROKEN] = {9000, 6900, 0}, [SND_PERCUSSIVE] = {10000, 8192, 0}, [SND_PSYDUB] = {6500, 8192, 3500},
 };
 static const uint8_t INSIDE[] = {J_WIDTH, J_MOTION, J_SPEED, J_ENVELOPE, J_BITE, J_SUB_NOISE, J_INTERVAL, J_GLIDE, J_ATTACK, J_DECAY, J_SUSTAIN, J_RELEASE};
+static const uint8_t OUTSIDE[] = {J_REVERB, J_DELAY, J_FILTER, J_DRIVE, J_PITCH, J_SHAPE, J_LENGTH, J_PHASER, J_CRUSH};
 static const uint8_t BIG[] = {J_CLOUD, J_ROLL, J_RATE, J_ALL_FILTER, J_NOISE, J_SCATTER, J_SHIMMER, J_GATE_PUMP};
 static const uint8_t EFFECTS[] = {J_REVERB, J_DELAY, J_PHASER, J_CRUSH};
 
@@ -92,13 +95,29 @@ static int32_t sound_base(const snd_patch_t *p, uint32_t job)
     }
 }
 
+static uint32_t sound_first(uint32_t kind, uint32_t family)
+{
+    const snd_sound_t *at = snd_sound_at(kind, family, 0);
+    return (at ? at : snd_sound(kind, family))->number;
+}
+static uint32_t kit_first(uint32_t family) { uint32_t kit = snd_kit_at(family, 0); return SND_KIT_NUMBER[kit < SND_KITS ? kit : family % SND_KITS]; }
+static int sound_there(uint32_t kind, uint32_t number) { const snd_sound_t *at = snd_sound_numbered(number); return at && at->patch.kind == kind; }
+
 static const snd_sound_t *set_sound(const set_t *s, uint32_t sound)
 {
-    return snd_sound(job_place(J_FAMILY, s->value[sound][J_FAMILY]), job_place(J_SOUND, s->value[sound][J_SOUND]));
+    const snd_sound_t *at = snd_sound_numbered((uint32_t)s->value[sound][J_SOUND]);
+    return at ? at : snd_sound(sound, 0);
 }
 
-static uint32_t set_style(const set_t *s) { return job_place(J_KIT, s->value[0][J_KIT]); }
-static int32_t set_base(const set_t *s, uint32_t sound, uint32_t job) { return job == J_GATE_PUMP ? VALUE_MIDDLE + STYLE_START[set_style(s)].duck / 2 : sound < SOUND_DRUMS ? sound_base(&set_sound(s, sound)->patch, job) : job_base(job); }
+static uint32_t set_kit(const set_t *s) { uint32_t kit = snd_kit_numbered((uint32_t)s->value[0][J_KIT]); return kit < SND_KITS ? kit : 0u; }
+static kit_start_t set_start(const set_t *s)
+{
+    uint32_t kit = set_kit(s), home = SND_KIT_HOME[kit];
+    kit_start_t start = home ? FAMILY_START[(home - 1u) / SND_FAMILY_PLACES % FAMILIES] : STYLE_START[kit % SND_STYLES];
+    if (home) { start.rumble = (int16_t)SND_KIT_START[kit][0]; start.duck = (int16_t)SND_KIT_START[kit][1]; }
+    return start;
+}
+static int32_t set_base(const set_t *s, uint32_t sound, uint32_t job) { return job == J_GATE_PUMP ? VALUE_MIDDLE + set_start(s).duck / 2 : sound < SOUND_DRUMS ? sound_base(&set_sound(s, sound)->patch, job) : job_base(job); }
 
 static void set_inside(set_t *s, uint32_t sound)
 {
@@ -109,38 +128,53 @@ static void set_inside(set_t *s, uint32_t sound)
     s->wave[sound] = SND_WAVES;
 }
 
-static int is_kick(uint32_t drum) { return drum == SND_KICK || drum == SND_KICK_SHORT; }
-static int drum_turns(uint32_t drum, uint32_t control) { return DRUM_CONTROL[control] < SND_DRUM_CONTROLS || (control == RUMBLE_KNOB && is_kick(drum)); }
+static void set_fresh(set_t *s, uint32_t sound)
+{
+    set_inside(s, sound);
+    for (uint32_t i = 0; i < sizeof OUTSIDE; i++) s->value[sound][OUTSIDE[i]] = (int16_t)set_base(s, sound, OUTSIDE[i]);
+}
+
+static int is_kick(const set_t *s, uint32_t drum) { return (snd_drum_role(SND_KIT[set_kit(s)], drum) & SND_ROLE_KICK) != 0; }
+static int drum_turns(const set_t *s, uint32_t drum, uint32_t control) { return DRUM_CONTROL[control] < SND_DRUM_CONTROLS || (control == RUMBLE_KNOB && is_kick(s, drum)); }
 
 static int32_t drum_base(const set_t *s, uint32_t drum, uint32_t control)
 {
-    if (control == RUMBLE_KNOB && is_kick(drum)) return STYLE_START[set_style(s)].rumble;
-    if (control == K1) return drum == SND_CLAP ? 6345 : drum == SND_LOW_PERC || drum == SND_HIGH_PERC ? 7327 : 0;
+    uint32_t kit = set_kit(s);
+    const snd_drum_t *own = &SND_KIT[kit][drum];
+    if (control == RUMBLE_KNOB && is_kick(s, drum)) return set_start(s).rumble;
+    if (control == K1) return SND_KIT_HOME[kit] ? own->reverb : drum == SND_CLAP ? 6345 : drum == SND_LOW_PERC || drum == SND_HIGH_PERC ? 7327 : 0;
+    if (control == K2) return own->delay;
     if (control == K6) return drum == SND_KICK ? 2458 : 0;
-    if (control == K2 || control == K5) return 0;
+    if (control == K5) return 0;
     return control == F3 ? 12288 : VALUE_MIDDLE;
 }
 
-typedef struct { uint8_t kit, family[SOUND_DRUMS], place[SOUND_DRUMS]; } choice_t37;
+typedef struct { uint16_t kit, sound[SOUND_DRUMS]; } choice_t37;
 
-static uint32_t sound_number(const set_t *s, uint32_t sound) { return set_sound(s, sound)->number; }
-static uint32_t kit_number(const set_t *s) { return SND_KIT_NUMBER[set_style(s)]; }
-
-static int sound_where(uint32_t number, uint32_t kind, uint8_t *family, uint8_t *place)
+static choice_t37 set_choice(const set_t *s)
 {
-    uint32_t found = (uint32_t)(snd_sound_numbered(number) - SND_SOUND);
-    int there = SND_SOUND[found % SND_SOUNDS].number == number;
-    *family = (uint8_t)(there ? found / SND_STYLES : kind);
-    *place = (uint8_t)(there ? found % SND_STYLES : 0u);
-    return there;
+    choice_t37 c = {.kit = (uint16_t)s->value[0][J_KIT]};
+    for (uint32_t sound = 0; sound < SOUND_DRUMS; sound++) c.sound[sound] = (uint16_t)s->value[sound][J_SOUND];
+    return c;
 }
 
-static int kit_where(uint32_t number, uint8_t *kit)
+static uint32_t sound_or_first(uint32_t kind, uint32_t number, uint32_t *lost)
 {
-    uint32_t found = snd_kit_numbered(number);
-    int there = found < SND_KITS && SND_KIT_NUMBER[found] == number;
-    *kit = (uint8_t)(there ? found : 0u);
-    return there;
+    if (sound_there(kind, number)) return number;
+    *lost = 1;
+    return sound_first(kind, 0);
+}
+static uint32_t kit_or_first(uint32_t number, uint32_t *lost)
+{
+    if (snd_kit_numbered(number) < SND_KITS) return number;
+    *lost = 1;
+    return kit_first(0);
+}
+
+static void set_drums(set_t *s)
+{
+    s->value[0][J_GATE_PUMP] = (int16_t)set_base(s, 0, J_GATE_PUMP);
+    for (uint32_t d = 0; d < KIT_DRUMS; d++) for (uint32_t c = 0; c < CONTROL_COUNT; c++) s->drum[d][c] = (int16_t)drum_base(s, d, c);
 }
 
 static void set_chosen(set_t *s, const choice_t37 *c)
@@ -148,24 +182,22 @@ static void set_chosen(set_t *s, const choice_t37 *c)
     memset(s, 0, sizeof *s);
     for (uint32_t sound = 0; sound < SOUND_COUNT; sound++) for (uint32_t job = 0; job < J_COUNT; job++) s->value[sound][job] = (int16_t)job_base(job);
     for (uint32_t sound = 0; sound < SOUND_DRUMS; sound++) {
-        s->value[sound][J_FAMILY] = (int16_t)place_value(J_FAMILY, c->family[sound]);
-        s->value[sound][J_SOUND] = (int16_t)place_value(J_SOUND, c->place[sound]);
+        s->value[sound][J_SOUND] = (int16_t)c->sound[sound];
         set_inside(s, sound);
     }
     s->value[SOUND_BASS][J_ARP_RATE] = 0;
     s->value[SOUND_BASS][J_ARP_OCTAVES] = 0;
-    s->value[0][J_KIT] = (int16_t)place_value(J_KIT, c->kit);
-    s->value[0][J_GATE_PUMP] = (int16_t)set_base(s, 0, J_GATE_PUMP);
-    for (uint32_t d = 0; d < KIT_DRUMS; d++) for (uint32_t c = 0; c < CONTROL_COUNT; c++) s->drum[d][c] = (int16_t)drum_base(s, d, c);
+    s->value[0][J_KIT] = (int16_t)c->kit;
+    set_drums(s);
     memset(s->level, 96, sizeof s->level);
     s->playing = 0xFFFF;
     s->used = 1;
 }
 
-static void set_make(set_t *s, uint32_t style)
+static void set_make(set_t *s, uint32_t family)
 {
-    choice_t37 c = {.kit = (uint8_t)style};
-    for (uint32_t sound = 0; sound < SOUND_DRUMS; sound++) { c.family[sound] = (uint8_t)sound; c.place[sound] = (uint8_t)style; }
+    choice_t37 c = {.kit = (uint16_t)kit_first(family)};
+    for (uint32_t sound = 0; sound < SOUND_DRUMS; sound++) c.sound[sound] = (uint16_t)sound_first(sound, family);
     set_chosen(s, &c);
 }
 
@@ -179,7 +211,7 @@ static int32_t kick_ducks(const set_t *s) { int32_t pump = s->value[0][J_GATE_PU
 
 static int32_t pulse_value(const set_t *s)
 {
-    int32_t start = STYLE_START[set_style(s)].duck, ducks = kick_ducks(s);
+    int32_t start = set_start(s).duck, ducks = kick_ducks(s);
     return !ducks ? s->value[0][J_GATE_PUMP] : ducks <= start ? VALUE_MIDDLE : VALUE_MIDDLE + (ducks - start) * (VALUE_TOP - VALUE_MIDDLE) / (VALUE_TOP - start);
 }
 
@@ -192,7 +224,7 @@ static void rig_pulse(snd_rig_t *r, const set_t *s)
 static void rig_duck(snd_rig_t *r, const set_t *s)
 {
     snd_rig_shared(r, SND_SHARED_DUCK, kick_ducks(s));
-    snd_rig_shared(r, SND_SHARED_DUCK_LENGTH, STYLE_START[set_style(s)].duck_length);
+    snd_rig_shared(r, SND_SHARED_DUCK_LENGTH, set_start(s).duck_length);
 }
 
 static float gain_of(int32_t value) { float part = snd_part_of(value); return part * part * 1.7777778f; }
@@ -209,7 +241,7 @@ static void rig_apply(snd_rig_t *r, const set_t *s, uint32_t sound, uint32_t job
     case J_KEYS: for (uint32_t k = 0; k < SND_KINDS; k++) snd_part_level(&r->part[k], SND_LIVE, gain_of(value)); return;
     case J_LOOPS: for (uint32_t k = 0; k < SND_KINDS; k++) snd_part_level(&r->part[k], SND_LOOPS, gain_of(value)); return;
     case J_DRUMS: snd_rig_set(r, SND_TRACK_DRUMS, SND_TRACK_LEVEL, value); return;
-    case J_KIT: snd_rig_kit(r, job_place(job, value)); rig_duck(r, s); return;
+    case J_KIT: snd_rig_kit(r, set_kit(s)); rig_duck(r, s); return;
     case J_SPEED: if (sound < SOUND_DRUMS) snd_part_speed(&r->part[sound], 1.0f / (SPEED_BEATS[job_place(job, value)] * beat_seconds)); return;
     case J_PITCH:
         if (sound < SOUND_DRUMS) snd_part_pitch(&r->part[sound], (float)pitch_steps(s, job_place(job, value)));
@@ -229,6 +261,7 @@ static void rig_sound(snd_rig_t *r, const set_t *s, uint32_t sound)
 {
     if (sound >= SOUND_DRUMS) return;
     snd_part_sound(&r->part[sound], &set_sound(s, sound)->patch);
+    snd_part_tempo(&r->part[sound], r->beat);
     if (s->moves[sound] < SND_MOVED) snd_part_moves(&r->part[sound], s->moves[sound]);
     if (s->wave[sound] < SND_WAVES) snd_part_wave(&r->part[sound], s->wave[sound]);
 }

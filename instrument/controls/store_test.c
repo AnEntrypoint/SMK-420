@@ -722,7 +722,7 @@ static void hands_on_loops(void)
     for (uint32_t n = 0; n < 6; n++) { tap(BACK); wait(300); EXPECT("undo finds only loops with notes", loops_have_notes()); }
 }
 
-#define STORED_FORM 0x868e96eeu
+#define STORED_FORM 0xcc072b6eu
 static void hands_while_it_comes(void)
 {
     enum { TURNED, PLAYED, BACK_KNOB, BACK_SEQ, MOMENT, STEP_BACK, ACTS };
@@ -791,7 +791,7 @@ static void a_sound_that_is_gone(void)
 {
     memset(chip, 0xFF, sizeof chip);
     power_on();
-    in.now.value[SOUND_LEAD][J_SOUND] = (int16_t)place_value(J_SOUND, 4);
+    in.now.value[SOUND_LEAD][J_SOUND] = (int16_t)snd_sound(SOUND_LEAD, 4)->number;
     set_inside(&in.now, SOUND_LEAD);
     in.now.value[SOUND_LEAD][J_FILTER] = 3000;
     set_t was = in.now;
@@ -801,10 +801,8 @@ static void a_sound_that_is_gone(void)
     power_on();
     load(1);
     EXPECT("the same sound by its number", same_set(&in.now, &was) && in.notice == SAYS_LOADED);
-    uint32_t number = sound_number(&was, SOUND_LEAD);
-    uint8_t family, place;
-    EXPECT("each number finds its sound", sound_where(number, SOUND_LEAD, &family, &place) && family == SOUND_LEAD && place == 4);
-    EXPECT("a number that is gone gives the first of its kind", !sound_where(0xEEEE, SOUND_STAB, &family, &place) && family == SOUND_STAB && !place);
+    EXPECT("each number finds its sound", sound_there(SOUND_LEAD, (uint32_t)was.value[SOUND_LEAD][J_SOUND]));
+    EXPECT("a number that is gone, or of another kind, is not there", !sound_there(SOUND_STAB, 0xEEEE) && !sound_there(SOUND_STAB, (uint32_t)was.value[SOUND_LEAD][J_SOUND]));
     static uint8_t bytes[64];
     uint32_t n = 0;
     {
@@ -819,7 +817,49 @@ static void a_sound_that_is_gone(void)
     uint8_t tells[4] = {0};
     EXPECT("a set by hand", places_put(&in.places, &FLASH, &writer, 2, HOLDS_SET, tells, raw_says, &raw) == PUT_DONE);
     load(2);
-    EXPECT("it opens, says so, and the first stab plays", in.notice == SAYS_SOUND_GONE && job_place(J_KIT, in.now.value[0][J_KIT]) == 2 && job_place(J_SOUND, in.now.value[SOUND_STAB][J_SOUND]) == 0 && job_place(J_SOUND, in.now.value[SOUND_PAD][J_SOUND]) == 3);
+    EXPECT("it opens, says so, and the first stab plays", in.notice == SAYS_SOUND_GONE && in.now.value[0][J_KIT] == SND_KIT_NUMBER[2] && in.now.value[SOUND_STAB][J_SOUND] == (int16_t)sound_first(SOUND_STAB, 0) && in.now.value[SOUND_PAD][J_SOUND] == (int16_t)snd_sound(SOUND_PAD, 3)->number);
+}
+
+static void mine_by_pads(void)
+{
+    memset(chip, 0xFF, sizeof chip);
+    power_on();
+    press(PATCH);
+    EXPECT("nothing stored: no MINE", patch_pages(&in) == PATCHES_MINE);
+    let(PATCH);
+    in.now.sound = in.route.sound = SOUND_LEAD;
+    in.now.value[SOUND_LEAD][J_SOUND] = (int16_t)snd_sound(SOUND_LEAD, 2)->number;
+    set_fresh(&in.now, SOUND_LEAD);
+    in.now.value[SOUND_LEAD][J_FILTER] = 3000;
+    stored_what = 2; stored_place = 3;
+    EXPECT("a lead stored", stores_set() && in.places.place[3].tells[0] == SOUND_LEAD && in.places.place[3].tells[1] == snd_sound(SOUND_LEAD, 2)->number);
+    in.now.value[0][J_KIT] = (int16_t)SND_KIT_NUMBER[1];
+    set_drums(&in.now);
+    in.now.drum[2][K3] = 4321;
+    stored_what = 3; stored_place = 5;
+    EXPECT("a kit stored", stores_set() && in.places.place[5].tells[1] == SND_KIT_NUMBER[1]);
+    stored_what = 0; stored_place = 1;
+    EXPECT("and a set", stores_set());
+    power_on();
+    two_loops();
+    uint32_t lead = (uint32_t)in.now.value[SOUND_LEAD][J_SOUND], kit = set_kit(&in.now), sum = loops_sum(&in.loops);
+    int16_t bass[J_COUNT];
+    memcpy(bass, in.now.value[SOUND_BASS], sizeof bass);
+    press(PATCH);
+    EXPECT("MINE is there, the set stays dark in it", patch_pages(&in) == PATCHES_MINE + 1u && patch_mine(&in) == (1u << 2 | 1u << 4));
+    in.now.value[0][J_FAMILY] = VALUE_TOP;
+    bass[J_FAMILY] = VALUE_TOP;
+    EXPECT("K1 at its end", patch_page(&in) == PATCHES_MINE);
+    tap_pad(0); wait(200);
+    EXPECT("the set does nothing here", !in.swapped && loops_sum(&in.loops) == sum);
+    tap_pad(2); wait(200);
+    EXPECT("the lead goes to the leads and into the hand", in.now.sound == SOUND_LEAD && in.now.value[SOUND_LEAD][J_SOUND] == (int16_t)snd_sound(SOUND_LEAD, 2)->number && in.now.value[SOUND_LEAD][J_FILTER] == 3000);
+    EXPECT("the bass stays", !memcmp(bass, in.now.value[SOUND_BASS], sizeof bass));
+    tap_pad(4); wait(200);
+    EXPECT("the kit too, the loops play on", set_kit(&in.now) == 1u && in.now.drum[2][K3] == 4321 && in.now.sound == SOUND_LEAD && loops_sum(&in.loops) == sum);
+    let(PATCH);
+    tap(BACK);
+    EXPECT("one step brings back what was before the hold", in.now.sound == SOUND_BASS && (uint32_t)in.now.value[SOUND_LEAD][J_SOUND] == lead && set_kit(&in.now) == kit && loops_sum(&in.loops) == sum);
 }
 
 static void a_hold_ended_by_hand(void)
@@ -970,6 +1010,7 @@ static void a_place_is_emptied(void)
 
 int main(void)
 {
+    mine_by_pads();
     a_sound_that_is_gone();
     a_hold_ended_by_hand();
     hands_while_it_comes();

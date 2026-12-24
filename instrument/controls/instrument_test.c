@@ -284,17 +284,194 @@ static int near(float a, float b) { return a - b < 0.002f && b - a < 0.002f; }
 static float ducks(uint32_t style) { return (float)STYLE_START[style].duck / (float)VALUE_TOP; }
 static float rumbles(uint32_t style) { float part = (float)STYLE_START[style].rumble / (float)VALUE_TOP; return part * part; }
 
+static void turn_to_family(uint32_t page)
+{
+    instrument_turn(&in, K1, -20000); wait(20);
+    for (uint32_t n = 0; n < 400 && patch_page(&in) != page; n++) { instrument_turn(&in, K1, 32); wait(8); }
+}
+
+static int same_colour(colour_t a, colour_t b) { return a.red == b.red && a.green == b.green && a.blue == b.blue; }
+static int is_dark(colour_t c) { return !c.red && !c.green && !c.blue; }
+static int32_t is(uint32_t sound, uint32_t job);
+static uint32_t number_of(uint32_t kind) { return (uint32_t)in.now.value[kind][J_SOUND]; }
+static uint32_t at_pad(uint32_t family, uint32_t pad) { const snd_sound_t *at = patch_sound_at(pad / 4u, family, pad % 4u); return at ? at->number : 0u; }
+static void struck_drum(void) { key(1, 30); }
+
+static void sounds_by_pads(void)
+{
+    colour_t pad[PAD_COUNT];
+    uint8_t lit[BUTTON_COUNT];
+    fresh();
+    bass_loop(0);
+    wait(3000);
+    uint32_t bass = number_of(SOUND_BASS), lead = number_of(SOUND_LEAD);
+    own_set(&in, NO_HOLD, K4, 3000);
+    instrument_button(&in, PATCH, 1);
+    instrument_pad(&in, 0, 100); instrument_pad(&in, 0, 0);
+    EXPECT("the sound in hand again changes nothing", number_of(SOUND_BASS) == bass && is(SOUND_BASS, J_FILTER) == 3000 && state(0) == LOOP_PLAYING);
+    instrument_pad(&in, 1, 100); instrument_pad(&in, 1, 0);
+    EXPECT("at the press, without a wait", number_of(SOUND_BASS) == at_pad(0, 1) && number_of(SOUND_BASS) != bass);
+    EXPECT("with its own start values", is(SOUND_BASS, J_FILTER) == set_base(&in.now, SOUND_BASS, J_FILTER) && is(SOUND_BASS, J_DECAY) == set_base(&in.now, SOUND_BASS, J_DECAY));
+    EXPECT("and in the rig", rig.part[SOUND_BASS].patch.kind == SOUND_BASS && rig.part[SOUND_BASS].patch.decay == set_sound(&in.now, SOUND_BASS)->patch.decay);
+    instrument_pad(&in, 2, 100); wait(300);
+    colours(pad, lit);
+    EXPECT("bright what sounds, faint the others", same_colour(pad[2], SOUND_COLOUR[SOUND_BASS]) && !same_colour(pad[1], pad[2]) && !is_dark(pad[1]) && !is_dark(pad[4]));
+    instrument_pad(&in, 2, 0);
+    instrument_pad(&in, 6, 100);
+    EXPECT("a lead pad puts LEAD in hand", in.now.sound == SOUND_LEAD && in.route.sound == SOUND_LEAD && number_of(SOUND_LEAD) == at_pad(0, 6));
+    let(PATCH);
+    wait(200);
+    instrument_pad(&in, 6, 0);
+    wait(50);
+    EXPECT("a pad pressed as a sound stays one", state(6) == LOOP_EMPTY && in.loops.take == NO_PAD && state(0) == LOOP_PLAYING);
+    EXPECT("and the tap is taken back", in.now.sound == SOUND_LEAD);
+    tap(BACK);
+    EXPECT("one step brings all back", number_of(SOUND_BASS) == bass && number_of(SOUND_LEAD) == lead && in.now.sound == SOUND_BASS && is(SOUND_BASS, J_FILTER) == 3000 && loop_full(&in.loops.loop[0]));
+    press(PATCH); tap_pad(1); let(PATCH);
+    press(PATCH); tap_pad(2); let(PATCH);
+    tap(BACK);
+    EXPECT("each hold is a step", number_of(SOUND_BASS) == at_pad(0, 1));
+    tap_pad(5);
+    EXPECT("without PATCH a pad records", in.loops.take == 5);
+
+    fresh();
+    instrument_key(&in, 24, 100); wait(100);
+    uint32_t gates = 0;
+    press(PATCH); tap_pad(1); wait(100);
+    for (uint32_t v = 0; v < rig.part[SOUND_BASS].count; v++) gates += rig.part[SOUND_BASS].voices[v].gate;
+    EXPECT("a held note rings on", gates == 1);
+    let(PATCH);
+    instrument_key(&in, 24, 0);
+}
+
+static void families_by_knob(void)
+{
+    colour_t pad[PAD_COUNT];
+    uint8_t lit[BUTTON_COUNT];
+    fresh();
+    uint32_t bass = number_of(SOUND_BASS);
+    press(PATCH);
+    EXPECT("PSY at power-on, no MINE", patch_page(&in) == SND_FAMILY_PSY && patch_pages(&in) == PATCHES_MINE);
+    for (uint32_t page = 1; page <= PATCHES_KITS; page++) {
+        for (uint32_t n = 0; n < FAMILY_EDGES; n++) { instrument_turn(&in, K1, 32); wait(8); }
+        wait(CLICK_REST_MS + 50);
+        EXPECT("fifty degrees, one family", patch_page(&in) == page);
+    }
+    for (uint32_t n = 0; n < 60; n++) { instrument_turn(&in, K1, 32); wait(8); }
+    EXPECT("it stops at the end", patch_page(&in) == PATCHES_KITS && number_of(SOUND_BASS) == bass && !in.swapped);
+    wait(300);
+    colours(pad, lit);
+    EXPECT("kits are white, the empty ones dark", same_colour(pad[0], SOUND_COLOUR[SOUND_DRUMS]) && !is_dark(pad[1]) && (patch_kit_at(3, 3) < SND_KITS || is_dark(pad[15])));
+    if (patch_kit_at(3, 3) >= SND_KITS) { tap_pad(15); EXPECT("an empty place does nothing", !in.swapped && state(15) == LOOP_EMPTY && in.loops.take == NO_PAD); }
+    in.now.drum[0][K2] = 5000;
+    tap_pad(1);
+    EXPECT("a kit at the press", set_kit(&in.now) == patch_kit_at(0, 1) && in.now.drum[0][K2] == drum_base(&in.now, 0, K2) && in.now.sound == SOUND_BASS);
+    let(PATCH);
+    wait(500);
+    press(PATCH);
+    EXPECT("it stays where it was", patch_page(&in) == PATCHES_KITS);
+    let(PATCH);
+    tap(BACK);
+    EXPECT("the kit comes back, the page stays", set_kit(&in.now) == patch_kit_at(0, 0) && in.now.drum[0][K2] == 5000 && patch_page(&in) == PATCHES_KITS);
+}
+
+static void both_at_once(void)
+{
+    for (uint32_t low_first = 0; low_first < 2; low_first++) for (uint32_t apart = 0; apart <= 20; apart += 10) {
+        fresh();
+        wait(3000);
+        instrument_button(&in, PATCH, 1); wait(400);
+        instrument_key(&in, low_first ? (uint32_t)LOW_AS : LOW_KEYS + 5u, 100); wait(apart);
+        instrument_key(&in, low_first ? LOW_KEYS + 5u : (uint32_t)LOW_AS, 100); wait(60);
+        instrument_key(&in, LOW_KEYS + 5, 0); instrument_key(&in, LOW_AS, 0);
+        let(PATCH);
+        key(LOW_F, 60);
+        EXPECT("struck together: the drum is that note", in.now.sung[LOW_F] == SOUND_BASS + 1u && in.now.sung_note[LOW_F] == KEY_BASE + LOW_KEYS + 5u - BASS_LOWER);
+        fresh();
+        wait(3000);
+        instrument_button(&in, PATCH, 1); wait(400);
+        instrument_key(&in, low_first ? (uint32_t)LOW_B : LOW_KEYS + 5u, 100); wait(apart);
+        instrument_key(&in, low_first ? LOW_KEYS + 5u : (uint32_t)LOW_B, 100); wait(60);
+        instrument_key(&in, LOW_KEYS + 5, 0); wait(60);
+        key(LOW_KEYS + 7, 60); wait(60); key(LOW_KEYS + 9, 60);
+        instrument_key(&in, LOW_B, 0);
+        let(PATCH);
+        EXPECT("the phrase has all three", in.phrase.count == 3);
+    }
+    fresh();
+    wait(3000);
+    instrument_button(&in, PATCH, 1); wait(400);
+    key(LOW_KEYS + 5, 60); wait(200);
+    instrument_key(&in, LOW_AS, 100); wait(60); instrument_key(&in, LOW_AS, 0);
+    let(PATCH);
+    key(LOW_F, 60);
+    EXPECT("a note of before is none", !in.now.sung[LOW_F]);
+}
+
+static void keys_of_a_hold(void)
+{
+    fresh();
+    wait(3000);
+    instrument_button(&in, PATCH, 1);
+    key(6, 30);
+    EXPECT("a quiet hand: the key chooses at once", in.moment[6].used);
+    let(PATCH);
+    fresh();
+    wait(3000);
+    struck_drum();
+    uint32_t hits = in.recents;
+    instrument_button(&in, PATCH, 1);
+    key(6, 30);
+    EXPECT("after a drum it is one", !in.moment[6].used && in.recents == hits + 1u);
+    wait(400);
+    key(6, 30);
+    EXPECT("after a moment it chooses", in.moment[6].used);
+    let(PATCH);
+    fresh();
+    wait(3000);
+    struck_drum();
+    instrument_button(&in, PATCH, 1);
+    instrument_turn(&in, K4, 200);
+    key(6, 30);
+    EXPECT("a turned knob ends the doubt", in.moment[6].used);
+    let(PATCH);
+    fresh();
+    wait(3000);
+    press(PATCH); wait(400); key(6, 60); let(PATCH);
+    own_set(&in, NO_HOLD, K6, 9000);
+    instrument_button(&in, PATCH, 1);
+    instrument_key(&in, 6, 100); wait(20);
+    EXPECT("a full one is called at the press", is(SOUND_BASS, J_DRIVE) == 0);
+    wait(1100);
+    EXPECT("held on: taken back and emptied", is(SOUND_BASS, J_DRIVE) == 9000 && !in.moment[6].used);
+    instrument_key(&in, 6, 0);
+    let(PATCH);
+    fresh();
+    wait(3000);
+    instrument_turn(&in, K4, 400); wait(20);
+    int32_t before = is(SOUND_BASS, J_FILTER);
+    instrument_button(&in, KNOB_BANK, 1); wait(20);
+    for (uint32_t n = 0; n < 10; n++) { instrument_turn(&in, K4, -200); wait(20); }
+    EXPECT("a turning hand keeps what it turns", is(SOUND_BASS, J_FILTER) < before);
+    wait(KNOB_RESTS_MS + 50);
+    int32_t kept = is(SOUND_BASS, J_FILTER);
+    for (uint32_t n = 0; n < 10; n++) { instrument_turn(&in, K4, -200); wait(20); }
+    EXPECT("rested, it turns the button's", is(SOUND_BASS, J_FILTER) == kept);
+    let(KNOB_BANK);
+}
+
 static void styles_pump(void)
 {
     fresh();
     EXPECT("techno pumps and rumbles from the first loop", near(rig.duck.depth, ducks(SND_TECHNO)) && near(rig.drums.rumble.amount, rumbles(SND_TECHNO)) && rig.duck.depth > 0.5f && rig.drums.rumble.amount > 0.1f);
-    for (uint32_t style = 0; style < STYLES; style++) {
-        press(PATCH); wait(400); key(style, 60); let(PATCH); wait(300);
-        EXPECT("every style is one press", job_place(J_KIT, in.now.value[0][J_KIT]) == style && job_place(J_SOUND, in.now.value[SOUND_BASS][J_SOUND]) == style);
+    for (uint32_t family = 0; family < FAMILIES; family++) {
+        uint32_t kit = snd_kit_numbered(kit_first(family)), style = kit;
+        press(PATCH); wait(400); key(family, 60); let(PATCH); wait(900);
+        EXPECT("every family is one press", set_kit(&in.now) == kit && in.now.value[SOUND_BASS][J_SOUND] == (int16_t)sound_first(SOUND_BASS, family));
         EXPECT("with its own pumping", near(rig.duck.depth, ducks(style)));
         EXPECT("and its own rumble", near(rig.drums.rumble.amount, rumbles(style)));
     }
-    press(PATCH); turn_knob(K8, -16383, 100); let(PATCH); wait(20);
+    press(PATCH); turn_to_family(PATCHES_KITS); tap_pad(0); let(PATCH); wait(20);
     EXPECT("the kit alone brings them too", near(rig.duck.depth, ducks(SND_TECHNO)) && near(rig.drums.rumble.amount, rumbles(SND_TECHNO)));
     float length = rig.duck.length;
     tempo_set(&in, 60000);
@@ -329,6 +506,7 @@ static void one_click_one_place(void)
         for (uint32_t knob = K1; knob <= K8; knob++) {
             what_t w = what_at(&in, hold, knob);
             uint32_t places = JOB[w.job].places;
+            if (w.job == J_FAMILY) continue;
             if (w.kind != WHAT_VALUE || !places || w.job == J_TEMPO) continue;
             in.now.value[slot_of(w.job, w.sound)][w.job] = 0;
             press(hold);
@@ -431,7 +609,7 @@ static void pump_dial(void)
     EXPECT("the end is all of both", rig.duck.depth > 0.99f && pulse_value(&in.now) > VALUE_TOP - 4);
     tap(KNOB_BANK); wait(1300);
     EXPECT("the drop goes back to the style", in.now.value[0][J_GATE_PUMP] == start && !big_open(&in));
-    press(PATCH); click(K8, 1, TURN_SLOW); let(PATCH);
+    press(PATCH); turn_to_family(PATCHES_KITS); tap_pad(1); let(PATCH);
     EXPECT("another kit brings its own", in.now.value[0][J_GATE_PUMP] == VALUE_MIDDLE + STYLE_START[SND_PSYTRANCE].duck / 2 && near(rig.duck.depth, ducks(SND_PSYTRANCE)));
 }
 
@@ -625,7 +803,7 @@ static void three_from_the_low_keys(void)
 static void every_job_has_a_place(void)
 {
     for (uint32_t job = 1; job < J_COUNT; job++) {
-        uint32_t places = 0;
+        uint32_t places = job == J_SOUND || job == J_KIT;
         for (uint32_t page = 0; page < PAGE_COUNT; page++) for (uint32_t side = 0; side < 2; side++) for (uint32_t c = 0; c < CONTROL_COUNT; c++) places += MAP[page][side][c] == job;
         if (!places) printf("no place for %s\n", JOB[job].name);
         EXPECT("every job is on the panel", places);
@@ -738,6 +916,10 @@ int main(int count, char **words)
     to_the_top();
     keys_and_holds_end();
     styles_pump();
+    sounds_by_pads();
+    families_by_knob();
+    keys_of_a_hold();
+    both_at_once();
     one_click_one_place();
     fast_hands();
     pads_offered_and_stopped();

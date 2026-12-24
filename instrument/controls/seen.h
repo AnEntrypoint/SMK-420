@@ -49,3 +49,13 @@ static int returns_now(const instrument_t *i, uint32_t hold, uint32_t control, i
     for (uint32_t n = 0; w.kind == WHAT_VALUE && n < BRIEF_COUNT; n++) if (i->brief[n].key == key) { *rests = i->brief[n].was; return 1; }
     return 0;
 }
+
+#define SEEN_PATCHES 1
+static uint32_t patch_number(const instrument_t *i)
+{
+    int far = mc_there(i) && mc_side(i), kits = patch_page(i) == PATCHES_KITS;
+    if (far) return kits ? i->far.kit_number : i->far.sound_number;
+    return (uint32_t)(kits ? i->now.value[0][J_KIT] : i->now.value[i->now.sound % SOUND_DRUMS][J_SOUND]);
+}
+static uint32_t kit_now(const instrument_t *i) { return set_kit(&i->now); }
+static int patches_shown(const instrument_t *i) { return controls_hold(&i->controls) == PATCH && (i->ms - i->controls.since[PATCH] >= SHOWN_MS || (i->controls.used >> PATCH & 1u)); }

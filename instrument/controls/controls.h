@@ -92,10 +92,9 @@ static void controls_far(controls_t *c, uint32_t holds)
 
 static void controls_touch(controls_t *c, uint32_t hold) { if (hold != NO_HOLD) c->used |= 1u << hold; }
 
-static void controls_knob(controls_t *c, uint32_t knob, int32_t turn)
+static void controls_knob_in(controls_t *c, uint32_t hold, uint32_t knob, int32_t turn)
 {
     if (!turn) return;
-    uint32_t hold = controls_hold(c);
     const provider_t *p = c->provider[controls_side_of(c, hold)];
     int32_t value = p->get(p->self, hold, knob) + turn;
     controls_touch(c, hold);

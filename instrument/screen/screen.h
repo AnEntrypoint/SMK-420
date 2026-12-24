@@ -24,8 +24,8 @@ enum { TELLS_NOTHING, TELLS_VOLUMES, TELLS_CLEAN, TELLS_DROP, TELLS_TAP, TELLS_K
 static const char *const SCR_TELLS_WORD[TELLS_ALL] = {[TELLS_CLEAN] = "CLEAN", [TELLS_DROP] = "DROP", [TELLS_FLAT] = "FLAT"};
 typedef struct {
     int16_t volumes[17][SCREEN_VOLUMES], lane[SCREEN_LANE], own[SCREEN_VOLUMES];
-    uint16_t returns;
-    uint8_t automation, loop, lanes, lane_from, lane_written, lane_at, low_drums, pad_held, drum_held, tells, own_works, own_spare[3];
+    uint16_t returns, meant;
+    uint8_t automation, loop, lanes, lane_from, lane_written, lane_at, low_drums, pad_held, drum_held, tells, own_works, own_spare;
 } screen_extra_t;
 _Static_assert(sizeof(screen_extra_t) % 4u == 0, "what is shown is compared by words");
 

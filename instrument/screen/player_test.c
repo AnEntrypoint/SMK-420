@@ -257,6 +257,18 @@ int main(int count, char **words)
         checks++;
         if (live.extra.pad_held) { bad++; printf("the pad is let go and still shown\n"); }
     } else { bad++; printf("no loop to hold\n"); }
+#ifdef SEEN_PATCHES
+    instrument_button(&in, PATCH, 1); pass(400);
+    checks++;
+    if (!view.patch || view.families < 4u) { bad++; printf("PATCH shows no sounds: %u pages\n", view.families); }
+    for (uint32_t pad = 0; pad < 16u; pad++) {
+        const snd_sound_t *there = patch_sound_at(pad / 4u, patch_page(&in), pad % 4u);
+        checks++;
+        if (patch_page(&in) < SND_FAMILIES && strcmp(view.patch[pad].name, there ? there->name : "")) { bad++; printf("pad %u of PATCH: %s instead of %s\n", pad, view.patch[pad].name, there ? there->name : "nothing"); }
+    }
+    picture("PATCH-from-the-real-sounds");
+    instrument_button(&in, PATCH, 0); pass(1600);
+#endif
     uint32_t button = SCALE, free = 0;
     while (free < CONTROL_KNOBS && !brief_at(&in, button, free)) free++;
     checks++;

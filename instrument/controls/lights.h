@@ -50,8 +50,23 @@ static uint32_t loop_sound_of(const instrument_t *i, uint32_t pad)
     return best;
 }
 
+static colour_t light_patch(const instrument_t *i, uint32_t pad)
+{
+    uint32_t page = patch_page(i), number = patch_number(i), kit = page == PATCHES_KITS ? patch_kit_at(pad / 4u, pad % 4u) : (uint32_t)SND_KITS;
+    const snd_sound_t *at = page < PATCHES_KITS ? patch_sound_at(pad / 4u, page, pad % 4u) : 0;
+    colour_t c = at ? SOUND_COLOUR[pad / 4u] : SOUND_COLOUR[SOUND_DRUMS];
+    if (page == PATCHES_MINE) {
+        if (!(patch_mine(i) >> pad & 1u)) return NO_COLOUR;
+        const place_t *p = &i->places.place[pad + 1u];
+        return p->holds == HOLDS_SOUND ? SOUND_COLOUR[p->tells[0] % SOUND_DRUMS] : c;
+    }
+    if (!at && kit >= SND_KITS) return NO_COLOUR;
+    return (at ? at->number : SND_KIT_NUMBER[kit]) == number ? c : colour_to(c, 12);
+}
+
 static colour_t light_pad(const instrument_t *i, const screen_view_t *v, uint32_t pad)
 {
+    if (patches_shown(i)) return light_patch(i, pad);
     const loop_t *p = &i->loops.loop[pad];
     const scr_loop_t *l = &v->loop[pad];
     uint32_t hold = controls_hold(&i->controls);

@@ -181,7 +181,7 @@ static void live_controls(void)
     failures += v.held || v.page != PAGE_FIXED;
     screen_controls(&live, &c, 20 + SCR_HOLD_MS, &v);
     failures += !v.held || v.page != PAGE_FX || v.value[K2] != 1401;
-    controls_knob(&c, K2, 50);
+    controls_knob_in(&c, controls_hold(&c), K2, 50);
     screen_touch(&live, K2, 230);
     screen_controls(&live, &c, 230, &v);
     failures += v.touched != K2 || v.value[K2] != 1451;

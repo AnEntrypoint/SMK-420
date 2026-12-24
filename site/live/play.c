@@ -108,9 +108,9 @@ GIVES(run) void run(uint32_t blocks)
 GIVES(sound_choose) void sound_choose(uint32_t sound, uint32_t style)
 {
     in.now.sound = in.route.sound = (uint8_t)(sound % SOUND_DRUMS);
-    value_put(&in, in.now.sound, J_SOUND, place_value(J_SOUND, style % STYLES));
+    value_put(&in, in.now.sound, J_SOUND, (int32_t)snd_sound(sound % SOUND_DRUMS, style % SND_STYLES)->number);
 }
-GIVES(kit_choose) void kit_choose(uint32_t kit) { value_put(&in, 0, J_KIT, place_value(J_KIT, kit % STYLES)); }
+GIVES(kit_choose) void kit_choose(uint32_t kit) { value_put(&in, 0, J_KIT, (int32_t)SND_KIT_NUMBER[kit % SND_KITS]); }
 
 GIVES(at_dots) uint16_t *at_dots(void) { return dots; }
 GIVES(at_sound) float *at_sound(void) { return out[0]; }
@@ -184,7 +184,7 @@ GIVES(tell) const char *tell(void)
     fact("\"sounds\":[");
     for (uint32_t s = 0; s < SOUND_DRUMS; s++) {
         fact(s ? ",[" : "[");
-        for (uint32_t n = 0; n < STYLES; n++) { if (n) fact(","); fact_text(snd_sound(s, n)->name); }
+        for (uint32_t n = 0; n < SND_STYLES; n++) { if (n) fact(","); fact_text(snd_sound(s, n)->name); }
         fact("]");
     }
     fact("],\"notesOf\":[");

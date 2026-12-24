@@ -214,7 +214,7 @@ static void presses(uint32_t button, int down)
     hold = controls_hold(&instrument.controls);
 }
 
-static void turns(uint32_t knob, int32_t by) { controls_knob(&instrument.controls, knob, by); screen_touch(&live, knob, now_ms); }
+static void turns(uint32_t knob, int32_t by) { controls_knob_in(&instrument.controls, controls_hold(&instrument.controls), knob, by); screen_touch(&live, knob, now_ms); }
 
 static uint32_t signs(uint32_t held)
 {
@@ -276,6 +276,38 @@ static void moves_have_their_sign(void)
         same(0, "PITCH in whole semitones", atoi(text), wanted);
     }
     greets = 0;
+}
+
+static void volume_effects_of_its_loops(void)
+{
+    ARRIVES(FAR_ANNOUNCE, 0, 12, 1, 0, 0);
+    ARRIVES(FAR_STATES, 3 | 3 << 3, 3, 3, 0, 0, 0, 0, 0, 0, 0);
+    hold = FADER_BANK;
+    instrument.far_means = 1u << 4;
+    far.shapes = 1;
+    far_held(&far, FADER_BANK, now_ms);
+    ARRIVES(FAR_VALUES, 0, 0, 127, 0, 64, 0, 0, 0, 20);
+    waits(100);
+    draws();
+    same(0, "a loop of the MC-420 has its volume page", view.extra->automation, AUTOMATION_HELD);
+    same(0, "the loop meant", view.extra->loop, 4);
+    same(0, "PUMP is off", view.extra->volumes[4][0], 0);
+    same(0, "GATE is full", view.extra->volumes[4][1], 1024);
+    same(0, "DROPS as told", view.extra->volumes[4][7], far_wide(20) * 1024 / VALUE_TOP);
+    same(0, "K2 is GATE", scr_job(&view, K2), J_GATE);
+    far_turned(&far, FADER_BANK, K1, 9000, now_ms);
+    draws();
+    same(0, "PUMP follows the hand at once", view.value[K1], 9000);
+    waits(700);
+    draws();
+    same(0, "the MC-420 has the last word", view.value[K1], 0);
+    picture("its-loop-and-volume-effects");
+    instrument.far_means = 0;
+    far.shapes = 0;
+    draws();
+    same(0, "no loop held, no such page", view.extra->automation, AUTOMATION_OFF);
+    hold = NO_HOLD;
+    far_held(&far, NO_HOLD, now_ms);
 }
 
 static void scenes(void)
@@ -389,6 +421,8 @@ int main(int count, char **words)
     pages_keep_their_values();
     far_start(&far);
     moves_have_their_sign();
+    far_start(&far);
+    volume_effects_of_its_loops();
     far_start(&far);
     scenes();
     rubbish();

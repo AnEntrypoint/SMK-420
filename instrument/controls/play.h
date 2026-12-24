@@ -123,7 +123,7 @@ static void arp_run(arp_t *a, uint32_t top, uint32_t from, uint32_t to, strike_t
     }
 }
 
-typedef struct { uint16_t down, latched; uint8_t velocity[DRUM_KEYS], on, latch, rate, accent, swing; } repeat_t;
+typedef struct { uint16_t down, latched, steps[DRUM_KEYS]; uint8_t velocity[DRUM_KEYS], on, latch, rate, accent, swing; } repeat_t;
 
 static void repeat_press(repeat_t *r, uint32_t drum, uint32_t velocity)
 {
@@ -145,8 +145,8 @@ static void repeat_run(repeat_t *r, uint32_t top, uint32_t from, uint32_t to, st
         if ((int32_t)(tick - to) >= 0) break;
         if ((int32_t)(tick - from) < 0) continue;
         for (uint32_t d = 0; d < DRUM_KEYS; d++) if (playing >> d & 1u) {
-            uint32_t place = step & 15u, loud = r->rate ? !(step & 1u) : NATURAL_LOUD[d] >> place & 1u;
-            if (!r->rate && (!(NATURAL_STEPS[d] >> place & 1u) || (d == 6u && playing >> 10 & 1u && (place & 2u)))) continue;
+            uint32_t place = step & 15u, own = r->steps[d], loud = r->rate ? !(step & 1u) : (own ? 0x1111u : (uint32_t)NATURAL_LOUD[d]) >> place & 1u;
+            if (!r->rate && (!((own ? own : NATURAL_STEPS[d]) >> place & 1u) || (!own && d == 6u && playing >> 10 & 1u && (place & 2u)))) continue;
             uint32_t velocity = r->velocity[d] - (loud ? 0u : (uint32_t)r->velocity[d] * r->accent / 160u);
             strike(self, tick, d, velocity ? velocity : 1u);
         }

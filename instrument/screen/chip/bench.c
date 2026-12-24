@@ -92,7 +92,7 @@ void bench_start(uint32_t count)
 
 void bench_button(uint32_t button, uint32_t down, uint32_t ms) { controls_button(&controls, button, (int)down, ms); }
 void bench_side(uint32_t side) { controls_side(&controls, side); route_far(&route, (int)side); }
-void bench_knob(uint32_t knob, uint32_t turn, uint32_t ms) { controls_knob(&controls, knob, (int32_t)turn); screen_touch(&live, knob, ms); }
+void bench_knob(uint32_t knob, uint32_t turn, uint32_t ms) { controls_knob_in(&controls, controls_hold(&controls), knob, (int32_t)turn); screen_touch(&live, knob, ms); }
 void bench_lane(uint32_t on)
 {
     live.extra.lanes = on ? LANE_MOVE : LANE_NONE;

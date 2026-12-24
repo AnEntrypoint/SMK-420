@@ -7,8 +7,8 @@
 #include "draw.h"
 #include "sign_draw.h"
 
-static const char *const NAME[SIGN_KINDS] = {"dark", "level", "filter", "echo", "reverb", "pitch", "gate", "decay", "width", "drive", "repeats", "start", "length", "speed", "stop", "rate", "tone", "comb", "crush", "wobble", "cloud", "noise", "scatter", "shimmer", "pump", "peak", "time", "pan", "offbeat", "gallop", "tremolo", "shorten", "swell", "drops", "form", "choice", "swing", "accent", "attack", "sustain", "release", "glide", "latch", "tempo", "light", "quantise", "strum", "depth", "sub", "bars", "cross", "fetch", "keys", "family", "kit", "type", "low", "skin", "wood", "metal", "noise hit", "psy", "psydub", "roots", "deep", "flat"};
-static const int32_t RESTS[SIGN_KINDS] = {[SIGN_FILTER] = 512, [SIGN_PITCH] = 512, [SIGN_COMB] = 512, [SIGN_TONE] = 512, [SIGN_PAN] = 512, [SIGN_LENGTH] = 1024, [SIGN_DECAY] = 1024, [SIGN_LEVEL] = 768, [SIGN_GLIDE] = 512, [SIGN_SUB] = 512, [SIGN_ATTACK] = 100, [SIGN_RELEASE] = 256};
+static const char *const NAME[SIGN_KINDS] = {"dark", "level", "filter", "echo", "reverb", "pitch", "gate", "decay", "width", "drive", "repeats", "start", "length", "speed", "stop", "rate", "tone", "comb", "crush", "wobble", "cloud", "noise", "scatter", "shimmer", "pump", "peak", "time", "pan", "offbeat", "gallop", "tremolo", "shorten", "swell", "drops", "form", "choice", "swing", "accent", "attack", "sustain", "release", "glide", "latch", "tempo", "light", "quantise", "strum", "depth", "sub", "bars", "cross", "fetch", "keys", "family", "kit", "type", "low", "skin", "wood", "metal", "noise hit", "psy", "psydub", "roots", "deep", "flat", "struck", "places", "power", "computer"};
+static const int32_t RESTS[SIGN_KINDS] = {[SIGN_FILTER] = 512, [SIGN_PITCH] = 512, [SIGN_COMB] = 512, [SIGN_TONE] = 512, [SIGN_PAN] = 512, [SIGN_LENGTH] = 1024, [SIGN_DECAY] = 1024, [SIGN_LEVEL] = 768, [SIGN_GLIDE] = 512, [SIGN_SUB] = 512, [SIGN_ATTACK] = 100, [SIGN_RELEASE] = 256, [SIGN_STRUCK] = 512};
 static uint16_t dots[240 * 240];
 
 static void picture(const char *folder, const char *name, uint32_t w, uint32_t h)

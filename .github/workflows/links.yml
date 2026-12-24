@@ -1,0 +1,32 @@
+name: links
+on:
+  push:
+    branches: [main]
+    paths: ['firmware/**', 'tools/**', 'build.sh', 'instrument/ci/**', 'instrument/sound/*.h', 'instrument/controls/*.h', 'instrument/controls/*.py', 'instrument/controls/fixed.txt', 'instrument/screen/*.h', '.github/workflows/links.yml']
+concurrency: {group: 'links-${{ github.sha }}', cancel-in-progress: false}
+permissions: {contents: read}
+jobs:
+  link:
+    name: every commit links and fits
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
+      AC79_SDK: /home/runner/ac79-sdk
+      HALF_FRAMES: '32'
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - uses: AnEntrypoint/smk37-emulator@main
+      - id: maker
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            ~/.jieli
+            ~/ac79-sdk
+          key: jieli-${{ hashFiles('instrument/ci/maker.sh') }}
+      - if: steps.maker.outputs.cache-hit != 'true'
+        run: bash instrument/ci/maker.sh
+      - run: sudo apt-get install -y -q libraqm0 libfribidi0 && pip3 install --break-system-packages -q -r tools/requirements-build.txt numpy
+      - run: bash instrument/ci/build.sh "$RUNNER_TEMP/out"
+      - if: always()
+        run: grep -E "fast memory|RAM .data|stack audit|not fit|overlaps" "$RUNNER_TEMP/out/build.log" >> "$GITHUB_STEP_SUMMARY" || true

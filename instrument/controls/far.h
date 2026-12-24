@@ -8,7 +8,7 @@ enum { FAR_LOOPS = 20, FAR_NUMBERS = 50, FAR_DIALS = 12, FAR_GROUP = 32, FAR_PAR
 enum { FAR_SILENCE_MS = 3000, FAR_SETTLES_MS = 40, FAR_HOLD_MS = 80, FAR_OURS_MS = 500, FAR_REST = 9375, FAR_BEATS = 16, FAR_INPUT_MS = 200, FAR_NO_PAGE = 255 };
 enum {
     FAR_ANNOUNCE = 0x01, FAR_BYE = 0x0F, FAR_TIME = 0x10, FAR_LOOP = 0x11, FAR_NAME = 0x12, FAR_VALUES = 0x13, FAR_HOLD = 0x14, FAR_UNDO = 0x15, FAR_LIMITING = 0x16,
-    FAR_PLACES = 0x18, FAR_SYNTH = 0x19, FAR_SYNTH_TEXT = 0x1A, FAR_NOT_THERE = 0x1B, FAR_STATES = 0x1C, FAR_OUTLINE = 0x1D, FAR_HOLDS = 0x1E, FAR_PENDING = 0x1F, FAR_MODES = 0x21, FAR_MOVES = 0x22, FAR_TYPES
+    FAR_PLACES = 0x18, FAR_SYNTH = 0x19, FAR_SYNTH_TEXT = 0x1A, FAR_NOT_THERE = 0x1B, FAR_STATES = 0x1C, FAR_OUTLINE = 0x1D, FAR_HOLDS = 0x1E, FAR_PENDING = 0x1F, FAR_MODES = 0x21, FAR_MOVES = 0x22, FAR_CHOICE = 0x23, FAR_TYPES
 };
 enum { FAR_IS_EMPTY, FAR_RECORDS, FAR_FINISHING, FAR_PLAYS, FAR_MUTED };
 enum { FAR_HOLDS_DRUMS = 1, FAR_HOLDS_KEYS = 2, FAR_HOLDS_INPUT = 4 };
@@ -23,10 +23,11 @@ typedef struct {
     uint16_t moves_dials, ahead, aheads[FAR_BEATS], session, tempo, held, needed, places, missing_big, missing_fx, length[FAR_LOOPS];
     uint8_t state[FAR_LOOPS], volume[FAR_LOOPS], holds[FAR_LOOPS], groups[FAR_LOOPS], outline[FAR_LOOPS][FAR_GROUP * 2];
     uint8_t dial[FAR_DIALS], number[FAR_NUMBERS], not_there[(FAR_NUMBERS + 6) / 7], moves_synth[FAR_MOVING / 7];
-    uint8_t beats, beat_at, there, lost, frames, flags, save, hold, hold_loop, undo, undo_loop, limits, pending, pending_loop, gate, switches, text_of, page_told, page_held, fresh, picked, station, inputs;
+    uint8_t beats, beat_at, there, lost, frames, flags, save, hold, hold_loop, undo, undo_loop, limits, pending, pending_loop, gate, switches, shapes, sound_number, kit_number, text_of, page_told, page_held, fresh, picked, station, inputs;
     char name[FAR_TEXT], sound[FAR_TEXT], family[FAR_TEXT], text[FAR_TEXT];
 } far_t;
 
+enum { FAR_NONE_OF_THESE = 127 };
 static int32_t far_wide(uint32_t seven) { return seven < 64u ? (int32_t)seven * 128 : VALUE_MIDDLE + ((int32_t)(seven & 127u) - 64) * (VALUE_TOP - VALUE_MIDDLE) / 63; }
 static uint32_t far_two(const uint8_t *b) { return b[0] | (uint32_t)b[1] << 7; }
 static uint32_t far_page_of(uint32_t hold) { return hold == NO_HOLD || hold >= BUTTON_COUNT ? PAGE_FIXED : PAGE_OF[hold]; }
@@ -36,6 +37,7 @@ static void far_start(far_t *f)
 {
     memset(f, 0, sizeof *f);
     f->picked = f->text_of = FAR_NO_PAGE;
+    f->sound_number = f->kit_number = FAR_NONE_OF_THESE;
     f->page_told = f->page_held = PAGE_FIXED;
     for (uint32_t page = 0; page < PAGE_COUNT; page++) for (uint32_t c = 0; c < CONTROL_COUNT; c++) f->value[page][c] = (int16_t)job_base(job_at(page, SIDE_MC420, c));
     f->synth[K7] = f->synth[K8] = VALUE_MIDDLE;
@@ -119,7 +121,7 @@ static int far_message(far_t *f, const uint8_t *bytes, uint32_t length, uint32_t
     static const uint8_t HEAD[5] = {0xF0, 0x7D, 0x4D, 0x34, 0x01};
     static const uint8_t LEAST[FAR_TYPES] = {
         [FAR_ANNOUNCE] = 5, [FAR_TIME] = 7, [FAR_LOOP] = 7, [FAR_NAME] = 1, [FAR_VALUES] = 2, [FAR_HOLD] = 6, [FAR_UNDO] = 2, [FAR_LIMITING] = 1, [FAR_PLACES] = 2,
-        [FAR_SYNTH] = 2, [FAR_SYNTH_TEXT] = 1, [FAR_NOT_THERE] = 5, [FAR_STATES] = 10, [FAR_OUTLINE] = 18, [FAR_HOLDS] = 10, [FAR_PENDING] = 4, [FAR_MODES] = 2, [FAR_MOVES] = 7,
+        [FAR_SYNTH] = 2, [FAR_SYNTH_TEXT] = 1, [FAR_NOT_THERE] = 5, [FAR_STATES] = 10, [FAR_OUTLINE] = 18, [FAR_HOLDS] = 10, [FAR_PENDING] = 4, [FAR_MODES] = 2, [FAR_MOVES] = 7, [FAR_CHOICE] = 2,
     };
     if (length < FAR_HEAD + 1u || bytes[length - 1u] != 0xF7 || memcmp(bytes, HEAD, sizeof HEAD)) return 0;
     uint32_t type = bytes[5], count = length - FAR_HEAD - 1u;
@@ -190,6 +192,7 @@ static int far_message(far_t *f, const uint8_t *bytes, uint32_t length, uint32_t
     case FAR_PENDING: f->pending = b[0]; f->pending_loop = b[1]; f->pending_at = far_count(f, now_ms) + far_left(far_two(b + 2), far_passed(f, b + 4, count >= 6u, now_ms)); break;
     case FAR_MOVES: f->moves_dials = (uint16_t)far_two(b); memcpy(f->moves_synth, b + 2, sizeof f->moves_synth); break;
     case FAR_MODES: f->gate = b[0]; f->switches = b[1]; break;
+    case FAR_CHOICE: f->sound_number = b[0]; f->kit_number = b[1]; break;
     case FAR_OUTLINE: {
         uint32_t group = b[1] & 3u, groups = (b[1] >> 2 & 3u) + 1u;
         if (b[0] >= FAR_LOOPS || group >= groups) break;
@@ -221,7 +224,7 @@ static void far_turn(far_t *f, uint32_t now_ms)
     if (!f->fresh || (int32_t)(now_ms - f->due_ms) < 0) return;
     uint32_t page = f->page_held;
     int whole = 1;
-    if (page < PAGE_COUNT && page == f->page_told) for (uint32_t c = 0; c < CONTROL_KNOBS; c++) whole &= far_take_over(f, c == K1 && f->inputs ? (uint32_t)PAGE_GLOBE : page, c, f->dial[c], now_ms);
+    if (page < PAGE_COUNT && (page == f->page_told || f->shapes)) for (uint32_t c = 0; c < CONTROL_KNOBS; c++) whole &= far_take_over(f, c == K1 && f->inputs && !f->shapes ? (uint32_t)PAGE_GLOBE : page, c, f->dial[c], now_ms);
     for (uint32_t c = 0; c < CONTROL_COUNT; c++) whole &= far_take_over(f, PAGE_PARA, c, f->number[c], now_ms);
     for (uint32_t k = 0; k < CONTROL_KNOBS; k++) whole &= far_takes(f, &f->synth[k], &f->synth_ms[k], f->number[FAR_STATION[k]], now_ms);
     whole &= far_take_over(f, PAGE_FIXED, F1, f->number[FAR_NUMBER_LEVEL], now_ms);
@@ -234,7 +237,7 @@ static void far_turn(far_t *f, uint32_t now_ms)
 
 static void far_held(far_t *f, uint32_t hold, uint32_t now_ms)
 {
-    uint32_t page = far_page_of(hold), shows = page == PAGE_PATCH || page == PAGE_PARA ? FAR_NO_PAGE : page == PAGE_BIG || page == PAGE_FX ? page : PAGE_FIXED;
+    uint32_t page = far_page_of(hold), shows = f->shapes ? PAGE_LOOPS : page == PAGE_PATCH || page == PAGE_PARA ? FAR_NO_PAGE : page == PAGE_BIG || page == PAGE_FX ? page : PAGE_FIXED;
     if (shows == f->page_held) return;
     f->page_held = (uint8_t)shows;
     f->fresh = 1;
@@ -269,6 +272,8 @@ static int far_moves(const far_t *f, uint32_t hold, uint32_t control)
     return f->moves_dials >> control & 1u;
 }
 
+static uint32_t far_kept(const far_t *f, uint32_t page, uint32_t control) { return MAP[page][SIDE_MC420][control] || (page == PAGE_LOOPS && f->shapes) ? page : (uint32_t)PAGE_FIXED; }
+
 static int32_t far_value(const far_t *f, uint32_t hold, uint32_t control)
 {
     uint32_t page = far_page_of(hold), picked = f->picked;
@@ -277,7 +282,7 @@ static int32_t far_value(const far_t *f, uint32_t hold, uint32_t control)
     if (control >= CONTROL_COUNT) return 0;
     if (page == PAGE_LOOPS && control >= F1 && picked < 16u) return far_wide(f->volume[picked / 4u * 4u + control - F1]);
     if (page == PAGE_GLOBE && control == K3) { int32_t place = (int32_t)f->tempo - 400; return place <= 0 ? 0 : place >= 2000 ? VALUE_TOP : place * VALUE_TOP / 2000; }
-    return f->value[MAP[page][SIDE_MC420][control] ? page : PAGE_FIXED][control];
+    return f->value[far_kept(f, page, control)][control];
 }
 
 static void far_turned(far_t *f, uint32_t hold, uint32_t control, int32_t value, uint32_t now_ms)
@@ -288,7 +293,7 @@ static void far_turned(far_t *f, uint32_t hold, uint32_t control, int32_t value,
     if (control >= CONTROL_COUNT) return;
     f->revision++;
     if (page == PAGE_LOOPS && control >= F1 && picked < 16u) { f->volume[picked / 4u * 4u + control - F1] = (uint8_t)((value * 127 + VALUE_TOP / 2) / VALUE_TOP); return; }
-    if (!MAP[page][SIDE_MC420][control]) page = PAGE_FIXED;
+    page = far_kept(f, page, control);
     f->value[page][control] = (int16_t)value;
     f->ours_ms[page][control] = now_ms ? now_ms : 1u;
 }
