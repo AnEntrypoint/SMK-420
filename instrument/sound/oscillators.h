@@ -169,7 +169,7 @@ static void snd_sine_bent(float *mid, float *side, uint32_t n, uint32_t phase, u
     gain *= 1.0f / 32767.0f;
     turned *= 1.0f / 32767.0f;
     if (side) {
-        SND_EACH(i, n, SND_TWO) {
+        SND_EACH(i, n, ) {
             float x = (float)snd_sine_near(phase + (uint32_t)turn * (uint32_t)snd_sine_near((phase >> 8) * other));
             mid[i] += gain * x;
             side[i] += turned * x;
@@ -177,7 +177,7 @@ static void snd_sine_bent(float *mid, float *side, uint32_t n, uint32_t phase, u
             phase += step;
         }
     } else {
-        SND_EACH(i, n, SND_TWO) {
+        SND_EACH(i, n, ) {
             mid[i] += gain * (float)snd_sine_near(phase + (uint32_t)turn * (uint32_t)snd_sine_near((phase >> 8) * other));
             turn += up;
             phase += step;
