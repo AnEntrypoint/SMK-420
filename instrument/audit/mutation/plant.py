@@ -292,6 +292,8 @@ def missing():
     gone = sorted({r['check'] for r in rows} - set(every))
     print('\n'.join(f'no longer a check\t{c}' for c in gone)) if gone else None
     print(f'{len(every) - len(left)} of {len(every)} checks have been red')
+    proven = table(here / 'proven.tsv')
+    print(f"beside them {len({r['check'] for r in proven})} checks of the emulator prove themselves with {len(proven)} faults of its own model (proven.tsv)")
     sys.exit(bool(left))
 
 
