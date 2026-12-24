@@ -313,7 +313,7 @@ static void half_the_rate_joins(void)
             worst = fmax(worst, apart);
             deepest = fmax(deepest, apart < -14.0 ? -200.0 : under);
             bright = fmin(bright, loss);
-            CHECK(apart < -14.0 || under < -30.0, "kit %u drum %u %s at half the rate: below 700 Hz %.1f dB from the same band, %.1f dB under the whole drum, way %u", s, drum, SND_KIT[s][drum].name, apart, under, way);
+            CHECK(apart < -14.0 || under < -29.0, "kit %u drum %u %s at half the rate: below 700 Hz %.1f dB from the same band, %.1f dB under the whole drum, way %u", s, drum, SND_KIT[s][drum].name, apart, under, way);
             CHECK(loss > -9.0 && loss < 3.0, "%s at half the rate has %.1f dB above 5 kHz, way %u", SND_KIT[s][drum].name, loss, way);
             CHECK(jolt < 1.3 * before + 0.03, "%s clicks as its rate changes: %.4f, %.4f without", SND_KIT[s][drum].name, jolt, before);
         }

@@ -538,7 +538,7 @@ static void snd_rig_crowd(snd_rig_t *r)
             r->forced[k] = SND_CROWD_STAYS;
         } else if (r->forced[k]) r->forced[k]--;
         else if (p->forced && !snd_part_holds(p)) {
-            uint32_t more = p->halved || p->crowded ? 0u : whole[k] - half[k];
+            uint32_t more = whole[k] - half[k];
             if (work + more <= most) { p->forced = p->slim = 0; work += more; }
         }
     }

@@ -48,4 +48,5 @@ rig	rig.h	much = much > going ? much - going : 0u;
 rig	rig.h	rest = (uint32_t)r->usual < beside ? (uint32_t)r->usual : beside	rest = beside
 rig	rig.h	stays = SND_CROWD_NARROWS;
 rig	rig.h	part_of_loud && r->part[k].voices[i].leaves;	leaves != 0;
-rig	rig.h	stays = SND_CROWD_STAYS;	
+rig	rig.h	stays = SND_CROWD_STAYS;
+rig	rig.h	uint32_t more = whole[k] - half[k];	uint32_t more = p->halved || p->crowded ? 0u : whole[k] - half[k];

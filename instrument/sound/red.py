@@ -9,7 +9,7 @@ import tempfile
 
 here = pathlib.Path(__file__).resolve().parent
 rows = [line.split('\t') for line in (here / 'faults.tsv').read_text().splitlines()[1:]]
-rows = [[part.replace('\\n', '\n') for part in row] for row in rows]
+rows = [[part.replace('\\n', '\n') for part in (row + [''])[:4]] for row in rows]
 
 
 def outcome(test, name=None, old=None, new=None):

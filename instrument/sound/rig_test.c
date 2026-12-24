@@ -549,6 +549,39 @@ static void what_is_claimed_is_true(void)
     CHECK(mixed > 0, "no track was asked twice for half the rate");
 }
 
+static void freed_only_where_it_fits(void)
+{
+    static snd_rig_t ready;
+    uint32_t freed = 0, kept = 0;
+    begin();
+    snd_rig_sound(&rig, SND_PAD, SND_TECHNO);
+    rig.part[SND_PAD].patch.cutoff = 150.0f;
+    rig.part[SND_PAD].forced = 1;
+    rig.forced[SND_PAD] = 6000;
+    snd_rig_beside(&rig, 0);
+    for (uint32_t b = 0; b < 200; b++) {
+        if (b == 20) for (uint32_t i = 0; i < 5; i++) snd_part_on(&rig.part[SND_PAD], 48u + 5u * i, 110);
+        snd_rig_block(&rig, heard_left, heard_right, SND_BLOCK);
+    }
+    CHECK(rig.part[SND_PAD].halved, "a pad forced to half the rate is not at half the rate");
+    rig.forced[SND_PAD] = 0;
+    for (uint32_t i = 0; i < rig.part[SND_PAD].count; i++) rig.part[SND_PAD].voices[i].part_of_loud = 0;
+    for (uint32_t i = 0; i < 5; i++) snd_part_on(&rig.part[SND_PAD], 50u + 5u * i, 110);
+    ready = rig;
+    for (uint32_t beside = 0; beside < 500; beside += 5) {
+        rig = ready;
+        snd_rig_beside(&rig, beside);
+        snd_rig_crowd(&rig);
+        uint32_t half, whole = snd_rig_part_costs(&rig, SND_PAD, &half), most = 2u * (SND_CROWD_LONGEST - 22u - beside), claimed = rig.claimed;
+        snd_rig_track(&rig, SND_PAD, SND_BLOCK);
+        freed += !rig.part[SND_PAD].forced;
+        kept += rig.part[SND_PAD].forced;
+        if (rig.part[SND_PAD].halved) continue;
+        CHECK(claimed <= most && claimed >= whole, "beside %u us the pad is freed and played whole, which takes %u, %u counted, room for %u", beside, whole, claimed, most);
+    }
+    CHECK(freed && kept, "the pad is freed %u times, kept %u times", freed, kept);
+}
+
 static void thinning_comes_before_dull_drums(void)
 {
     static snd_rig_t ready;
@@ -732,6 +765,7 @@ int main(int count, char **given)
     loops_have_dials_of_their_own();
     rate_never_flutters();
     what_is_claimed_is_true();
+    freed_only_where_it_fits();
     thinning_comes_before_dull_drums();
     drums_do_not_flutter();
     no_more_tails_than_needed();
