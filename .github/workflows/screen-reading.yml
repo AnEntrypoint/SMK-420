@@ -5,10 +5,12 @@ on:
       seconds: {description: 'seconds of random play for each seed', default: '60'}
       seeds: {description: 'how many seeds', default: '8'}
       breaks: {description: '1: also plant every fault of the list', default: ''}
-concurrency: {group: 'screen-reading-${{ github.ref }}', cancel-in-progress: true}
+      changes: {description: '1: only deliberate changes in the screen, how many the tests notice', default: ''}
+concurrency: {group: 'screen-reading-${{ github.ref }}-${{ inputs.changes }}', cancel-in-progress: true}
 permissions: {contents: read}
 jobs:
   reading:
+    if: ${{ !inputs.changes }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -20,3 +22,20 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with: {name: reading, path: '${{ runner.temp }}/out', retention-days: 14}
+  changes:
+    if: ${{ inputs.changes }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 110
+    strategy:
+      fail-fast: false
+      matrix: {share: [0, 1, 2]}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with: {sparse-checkout: instrument}
+      - env: {MINUTES: '95', MOST: '45'}
+        run: |
+          python3 instrument/audit/mutation/mutate.py screen ${{ matrix.share }}/3 "$RUNNER_TEMP/out" | tee "$RUNNER_TEMP/said.txt"
+          python3 instrument/audit/mutation/tell.py "$RUNNER_TEMP/out" --part || true
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: {name: 'changes-${{ matrix.share }}', path: '${{ runner.temp }}/out', retention-days: 14}
