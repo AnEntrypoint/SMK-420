@@ -43,8 +43,8 @@ k4@knob-bank	K4	S K	FILTER	-100	100	0	-	lead	low brightness under rest by 1; hig
 k4@knob-bank	K4	M A	-	-	-	-	clear	message	radio turns 16 23	-	stays
 k5@knob-bank	K5	S K	NOISE	0	100	0	-	lead short	high level over rest by 6 from 900	KB on	stays
 k5@knob-bank	K5	M A	-	-	-	-	clear	message	radio turns 16 24	-	stays
-k6@knob-bank	K6	S K	SCATTER	0	100	0	down KB; given hold; dial K1 60; up KB	held	high movement over low by 1	KB on	stays
-k6@knob-bank	K6	M A	-	-	-	-	clear	message	radio turns 16 25	-	stays
+k6@knob-bank:s	K6	S K	DRIVE	0	100	0	-	bass	high brightness over rest by 0.3; high level like rest within 3	KB on	returns
+k6@knob-bank:m	K6	M A	-	-	-	-	clear	message	radio turns 16 25	-	stays
 k7@knob-bank	K7	S K	SHIMMER	0	100	0	down KB; given hold; dial K1 60; up KB	lead short	high level over low by 3 from 900	KB on	stays
 k7@knob-bank	K7	M A	-	-	-	-	clear	message	radio turns 16 26	-	stays
 k8@knob-bank	K8	S K	-	-100	100	-	-	held	low dips by 10 every 500; high dips by 10 every 500; high differs from low	KB on	stays
@@ -251,7 +251,7 @@ k1-k8@arp	K7	S K M A	TRANSPOSE	-24	24	0	tap PATCH; wait 100; tap ARP; wait 100	k
 k1-k8@arp	K8	S K M A	-	-	-	-	-	by hand	arp-goes-the-way-it-is-told	-	-
 k1-k3-k6@note-repeat	K1	S K M A	LATCH	"OFF"	"ON"	"OFF"	tap REP; wait 100	drum let go	high level over rest by 20	REP on	stays
 k1-k3-k6@note-repeat	K3	S K M A	RATE	"NATURAL"	"1/32T"	"NATURAL"	tap REP; wait 100	drum held	high repeats every 41.7	REP on	stays
-k1-k3-k6@note-repeat	K4	S K M A	GATE	0	100	50	tap REP; wait 100; down REP; given hold; tap U13; up REP; wait 100	open drum held	high level over low by 2	REP on	stays
+k1-k3-k6@note-repeat	K4	S K M A	GATE	0	100	100	tap REP; wait 100; down REP; given hold; tap U13; up REP; wait 100	open drum held	high level over low by 2	REP on	stays
 k1-k3-k6@note-repeat	K5	S K M A	ACCENT	0	100	30	tap REP; wait 100; down REP; given hold; tap U17; up REP; wait 100	drum held	high movement over low by 1	REP on	stays
 k1-k3-k6@note-repeat	K6	S K M A	SWING	50	75	50	tap REP; wait 100; down REP; given hold; tap U17; up REP; wait 100	drum held	high onsets at 0 188 250 438 500 688 750 938 1000 1188 1250 1438 1500 1688 1750 1938	REP on	stays
 rate-keys@note-repeat	U13	S K M A	-	-	-	-	-	drum held	high repeats every 500	REP on	stays

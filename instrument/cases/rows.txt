@@ -34,7 +34,7 @@ k2@knob-bank
 k3@knob-bank
 k4@knob-bank
 k5@knob-bank
-k6@knob-bank
+k6@knob-bank:m
 k7@knob-bank
 k8@knob-bank
 fader-bank@tap
@@ -120,6 +120,7 @@ f4@globe:s
 low-octave@globe
 highest-c@globe
 k2-k7-k8@note-repeat:s
+k6@knob-bank:s
 k1-k6-k8@scale:s
 k1-k2-k4-k6@chord:s
 k1-k2-k5-k7@globe:s

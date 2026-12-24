@@ -128,7 +128,7 @@ listen after 20000
 after quieter than long
 
 case knob-bank-and-the-drop
-covers k1@knob-bank k2@knob-bank k3@knob-bank k4@knob-bank k5@knob-bank k6@knob-bank k7@knob-bank k8@knob-bank knob-bank@tap
+covers k1@knob-bank k2@knob-bank k3@knob-bank k4@knob-bank k5@knob-bank k7@knob-bank k8@knob-bank knob-bank@tap
 in S
 given beat
 given bass
@@ -141,7 +141,6 @@ knob K3 named RATE
 knob K4 named FILTER
 screen has "MIX"
 knob K5 named NOISE
-knob K6 named SCATTER
 knob K7 named SHIMMER
 dial K4 100
 dial K2 "1/16"
