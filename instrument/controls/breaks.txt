@@ -113,7 +113,7 @@ lines.h|moves_test.c|        else e->state = LINE_ON;|        else line_drop(l, 
 moves.h|moves_test.c|if (e->slide) { value =|if (0) { value =
 moves.h|moves_test.c|    return best == NO_PAD ? take : best;|    return best == NO_PAD ? take : 0u;
 moves.h|moves_test.c|(int16_t)(p->born - l->loop[best].born) >= 0)) best = pad;|0)) best = pad;
-moves.h|moves_test.c|if (!top || top->key != key || top->step != i->loops.step) change_keep|if (!again) change_keep
+moves.h|moves_test.c|if (!top \p\p top->key != key \p\p top->step != i->loops.step) change_keep|if (!again) change_keep
 moves.h|moves_test.c|if (e->state == LINE_ON && i->loops.loop[e->pad].state == LOOP_EMPTY) line_leaves(i, e, step);|(void)e;
 moves.h|moves_test.c|loops.loop[e->pad])) value_to(i, e->key, e->before);|loops.loop[e->pad])) (void)0;
 moves.h|moves_test.c|    snd_rig_shape_hand(i->rig,|    if (0) snd_rig_shape_hand(i->rig,
@@ -179,7 +179,7 @@ linked.h|link_test.c|    mc_note_is(i, MC_BIG, big && !levels);|    mc_note_is(i
 linked.h|link_test.c|    mc_note_is(i, MC_FLAT, big && levels);|
 linked.h|link_test.c|    if (!levels) mc_means(i, i->far_means & i->far_touch);|    if (!levels) mc_means(i, 0);
 linked.h|link_test.c|{ if (!mc_there(i) \p\p !mc_side(i)) return 0; link_tap(|{ if (!mc_there(i)) return 0; link_tap(
-instrument.h|instrument_test.c|    if (velocity && hold == PATCH) {\n        i->pads |=|    if (velocity && hold == PATCH && i->ms - i->controls.since[PATCH] >= HOLD_MS) {\n        i->pads |=
+instrument.h|instrument_test.c|    if (velocity && hold == PATCH) {\n        i->pads \p=|    if (velocity && hold == PATCH && i->ms - i->controls.since[PATCH] >= HOLD_MS) {\n        i->pads \p=
 instrument.h|instrument_test.c|        i->pads_chose \p= (uint16_t)bit;\n        controls_touch|        controls_touch
 instrument.h|instrument_test.c|    i->was.sound = i->hand_was;\n|
 instrument.h|instrument_test.c|    if (i->tries && i->swapped == SWAPPED_CHOICE|    if (0 && i->swapped == SWAPPED_CHOICE
@@ -194,3 +194,10 @@ store.h|store_test.c|                uint32_t s = b->kind;\n|                uin
 instrument.h|store_test.c|holds == HOLDS_SOUND \p\p i->places|holds == HOLDS_SET \p\p i->places
 linked.h|link_test.c|MC_SOUND + (kit ? 1u : 0u)|MC_SOUND
 linked.h|link_test.c|    i->far.shapes = pads != 0;\n|
+instrument.h|instrument_test.c|    take_begins_before(i, instrument_tick(i));\n|
+instrument.h|instrument_test.c|EARLY_MS = 60,|EARLY_MS = 100,
+instrument.h|instrument_test.c| \p\p since >= now - i->taken_until) break;|) break;
+instrument.h|instrument_test.c|        uint32_t at = first ? r->tick : now;|        uint32_t at = now;
+instrument.h|instrument_test.c|        if (r->length) (void)loops_note(|        if (0) (void)loops_note(
+instrument.h|instrument_test.c|    if (down) key_with_button(i, button);\n|
+instrument.h|instrument_test.c| \p\p i->struck_ms - i->struck_was < DRUMMING_MS) return;|) return;

@@ -380,7 +380,11 @@ static void one_click(void)
     EXPECT("its kit is told", patch_number(&in) == 9);
     in.now.value[0][J_FAMILY] = 0;
     EXPECT("its sound too", patch_number(&in) == 31);
+    clear();
+    instrument_pad(&in, 6, 100); wait(20);
     let(PATCH);
+    instrument_pad(&in, 6, 0); wait(30);
+    EXPECT("a pad that chose is let go in silence", !on_channel(10));
 }
 
 static void comes_and_goes(void)

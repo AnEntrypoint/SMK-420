@@ -327,6 +327,11 @@ static void sounds_by_pads(void)
     EXPECT("and the tap is taken back", in.now.sound == SOUND_LEAD);
     tap(BACK);
     EXPECT("one step brings all back", number_of(SOUND_BASS) == bass && number_of(SOUND_LEAD) == lead && in.now.sound == SOUND_BASS && is(SOUND_BASS, J_FILTER) == 3000 && loop_full(&in.loops.loop[0]));
+    press(PATCH);
+    in.now.value[SOUND_LEAD][J_SOUND] = (int16_t)at_pad(0, 4);
+    tap_pad(4); tap_pad(9); let(PATCH);
+    tap(BACK);
+    EXPECT("the hand of before the hold", in.now.sound == SOUND_BASS);
     press(PATCH); tap_pad(1); let(PATCH);
     press(PATCH); tap_pad(2); let(PATCH);
     tap(BACK);
@@ -353,7 +358,7 @@ static void families_by_knob(void)
     press(PATCH);
     EXPECT("PSY at power-on, no MINE", patch_page(&in) == SND_FAMILY_PSY && patch_pages(&in) == PATCHES_MINE);
     for (uint32_t page = 1; page <= PATCHES_KITS; page++) {
-        for (uint32_t n = 0; n < FAMILY_EDGES; n++) { instrument_turn(&in, K1, 32); wait(8); }
+        for (uint32_t n = 0; n < 13u; n++) { instrument_turn(&in, K1, 32); wait(8); }
         wait(CLICK_REST_MS + 50);
         EXPECT("fifty degrees, one family", patch_page(&in) == page);
     }
@@ -406,6 +411,83 @@ static void both_at_once(void)
     let(PATCH);
     key(LOW_F, 60);
     EXPECT("a note of before is none", !in.now.sung[LOW_F]);
+}
+
+static uint32_t notes_in(uint32_t pad) { return loop_full(&in.loops.loop[pad]) ? in.loops.chain[in.loops.loop[pad].chain].count : 0u; }
+static const note_t *first_in(uint32_t pad) { return &in.loops.note[in.loops.chain[in.loops.loop[pad].chain].head]; }
+static void a_hit_before_the_pad(void)
+{
+    static const uint8_t EARLY[] = {0, 5, 20, 45, 55, 90, 150};
+    for (uint32_t second = 0; second < 2; second++) for (uint32_t n = 0; n < sizeof EARLY; n++) for (uint32_t upper = 0; upper < 2; upper++) {
+        fresh();
+        if (second) { bass_loop(0); wait(700); }
+        uint32_t k = upper ? LOW_KEYS + 5u : 1u, inside = EARLY[n] <= 60;
+        instrument_key(&in, k, 100); wait(EARLY[n]);
+        instrument_pad(&in, 7, 100);
+        if (inside && !second) EXPECT("the first take begins with it", in.loops.loop[7].state == LOOP_RECORDING && in.loops.loop[7].origin == in.recent[(in.recents - 1u) % RECENT_COUNT].tick);
+        wait(30); instrument_pad(&in, 7, 0);
+        wait(300);
+        instrument_key(&in, k, 0); wait(200);
+        uint32_t was = in.recents;
+        key(3, 60); wait(1400);
+        tap_pad(7); wait(100);
+        EXPECT("struck up to 60 ms before the pad it is in the take", notes_in(7) == 1u + inside && in.recents == was + 1u);
+        if (!inside) continue;
+        EXPECT("at its very beginning, as long as it was held", first_in(7)->at == 0 && first_in(7)->part == (upper ? (uint32_t)SOUND_BASS : (uint32_t)DRUM_PART) && first_in(7)->length > ticks_of(&in, 300) && first_in(7)->length < ticks_of(&in, 420));
+        tap(BACK);
+        EXPECT("one step takes it all away", state(7) == LOOP_EMPTY);
+    }
+    fresh();
+    tap_pad(2); key(1, 60); wait(440); key(1, 60); wait(400);
+    instrument_key(&in, 1, 100); wait(20);
+    tap_pad(3); instrument_key(&in, 1, 0); wait(300); key(3, 60); wait(300); tap_pad(3);
+    EXPECT("a hit of the take that ends stays in that one", notes_in(3) == 1u);
+}
+
+static void a_short_hit_before_the_pad(void)
+{
+    for (uint32_t second = 0; second < 2; second++) {
+        fresh();
+        if (second) { bass_loop(0); wait(700); }
+        key(1, 20); wait(20);
+        tap_pad(7); wait(200); key(3, 60); wait(1400);
+        tap_pad(7);
+        EXPECT("let go before the pad: as short as it was", notes_in(7) == 2u && !first_in(7)->at && first_in(7)->length >= ticks_of(&in, 15) && first_in(7)->length < ticks_of(&in, 40));
+    }
+}
+
+static void button_and_key_at_once(void)
+{
+    for (uint32_t busy = 0; busy < 2; busy++) {
+        fresh();
+        wait(3000);
+        if (busy) { key(3, 40); wait(300); }
+        instrument_key(&in, 2, 100); wait(10);
+        instrument_button(&in, FADER_BANK, 1);
+        EXPECT("FADER BANK with a drum takes it in hand, not while drumming", (in.picked_drum == 2) == !busy);
+        instrument_key(&in, 2, 0);
+        let(FADER_BANK);
+    }
+    static const uint8_t WITH[] = {SCALE, CHORD, GLOBE, PARA, PATCH};
+    for (uint32_t b = 0; b < sizeof WITH; b++) for (uint32_t apart = 0; apart <= 20; apart += 5) {
+        fresh();
+        wait(3000);
+        instrument_key(&in, 2, 100); wait(apart);
+        instrument_button(&in, WITH[b], 1);
+        EXPECT("pressed together, the key first: it chooses", in.choices == 1u << 2 && in.drum_held != 2);
+        wait(100);
+        instrument_key(&in, 2, 0); wait(30);
+        EXPECT("and is let go", !in.choices);
+        let(WITH[b]);
+        fresh();
+        wait(3000);
+        key(2, 40); wait(300);
+        instrument_key(&in, 2, 100); wait(apart);
+        instrument_button(&in, WITH[b], 1);
+        EXPECT("while drumming it stays a drum", !in.choices);
+        instrument_key(&in, 2, 0);
+        let(WITH[b]);
+    }
 }
 
 static void keys_of_a_hold(void)
@@ -920,6 +1002,9 @@ int main(int count, char **words)
     families_by_knob();
     keys_of_a_hold();
     both_at_once();
+    a_hit_before_the_pad();
+    a_short_hit_before_the_pad();
+    button_and_key_at_once();
     one_click_one_place();
     fast_hands();
     pads_offered_and_stopped();
