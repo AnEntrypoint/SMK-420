@@ -2,7 +2,7 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../.." && pwd)
-usage='usage: worst.sh WORK TOOLCHAIN COMMIT search SEED ROUNDS SECONDS | worst.sh WORK TOOLCHAIN COMMIT replay FILE LIMIT'
+usage='usage: worst.sh WORK TOOLCHAIN COMMIT search SEED ROUNDS SECONDS | worst.sh WORK TOOLCHAIN COMMIT replay FILE LIMIT | worst.sh WORK TOOLCHAIN COMMIT dials STYLE'
 work=${1:?$usage} tools=${2:?$usage} commit=$(git -C "$root" rev-parse "${3:?$usage}") what=${4:?$usage}
 shift 4
 tree=$work/worst-${commit:0:12}
@@ -13,6 +13,7 @@ git -C "$root" archive "$commit" instrument/sound | tar -x --strip-components=2 
 cp "$here/worst.c" "$tree/source/worst.c"
 net=()
 if grep -q "uint16_t seen, beside" "$tree/source/rig.h"; then net=(-DNET); fi
+[ -z "${DEAF:-}" ] || net+=(-DDEAF)
 gcc -std=gnu11 -O2 -w -DHOST "${net[@]}" -o "$tree/tell" "$tree/source/worst.c" -lm
 "$tools/pi32v2/bin/clang" -target pi32v2 -mcpu=r3 -mfprev1 -ffp-contract=off -O2 -fno-builtin -w "${net[@]}" -c "$tree/source/worst.c" -o "$tree/worst.o"
 sed 's/ENTRY(scene_start)/ENTRY(worst_setup)/' "$here/link.ld" > "$tree/link.ld"
@@ -23,7 +24,7 @@ export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$work/target}
 cargo build -j "${JOBS:-1}" --release -q --bin worst --manifest-path "$here/chip/Cargo.toml"
 run() { "$CARGO_TARGET_DIR/release/worst" "$tree/worst.bin" "$tree/worst.sym" "$@"; }
 echo "sound code of $commit, looked for: ${GOAL:-longest block}"
-if [ "$what" = replay ]; then run replay "$@"; exit; fi
+if [ "$what" != search ]; then run "$what" "$@"; exit; fi
 run search "$@" | tee "$tree/said.txt" | cut -c1-300 | grep -v '^GENES' || true
 sed -n '/^WORST/{n;s/^GENES //p}' "$tree/said.txt" > "$work/worst.txt"
 n=0

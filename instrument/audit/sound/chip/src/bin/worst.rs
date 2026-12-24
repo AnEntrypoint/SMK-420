@@ -6,7 +6,7 @@ const BASE: u32 = 0x01C0_0000;
 const SIZE: usize = 512 << 10;
 const BACK: u32 = 0x100;
 const TICKS_A_MICROSECOND: f64 = 8.0 * 240.0;
-const GENES: usize = 320;
+const GENES: usize = 384;
 const CHILDREN: usize = 64;
 const KEPT: usize = 48;
 const OF_ONE_LINE: usize = 6;
@@ -116,6 +116,60 @@ fn when(line: &Line) -> String {
     (0..2).map(|core| format!("    core {core}:{}\n", line.iter().filter(|l| l.1 == core).map(|l| format!(" {} {:.0}+{:.0},", JOB.get(l.0 as usize).unwrap_or(&"?"), l.2, l.3)).collect::<String>())).collect()
 }
 
+const WHAT: [&str; 16] = ["FILTER", "DELAY", "REVERB", "DECAY", "DRIVE", "PUMP", "GATE", "OFFBEAT", "GALLOP", "TREMOLO", "SHORTEN", "SWELL", "DROPS", "all five dials", "FILTER DECAY DRIVE PUMP TREMOLO SWELL", "nothing"];
+const HOW: [&str; 5] = ["at 3000", "at 12000", "at full", "moving 0 to full", "moving middle to full"];
+const PLACE: [usize; 18] = [0, 4, 0, 2, 3, 0, 0, 0, 2, 2, 2, 2, 5, 4, 3, 3, 3, 1];
+const PLACES: [&str; 7] = ["drums", "bass", "stab", "pad", "lead and opening", "effects", "mixing"];
+const BAR: u32 = 2760;
+
+fn dialled(image: &[u8], names: &Names, style: u32, what: u32, how: u32) -> [f64; 18] {
+    let mut ram = vec![0; SIZE];
+    ram[..image.len()].copy_from_slice(image);
+    let mut cpu = Cpu::new(BASE);
+    cpu.cost_model = true;
+    let mut c = Chip { cpu, memory: Memory { ram, ticks: 0 }, names };
+    let jobs = c.number("worst_jobs");
+    c.call("dials_setup", &[style, what, how]);
+    let mut told = [0.0f64; 18];
+    for number in 0..BAR + 345 {
+        c.call("dials_events", &[number]);
+        let (end, _, line) = block(&mut c, jobs);
+        let mix = c.call("worst_mix", &[]);
+        if number < 345 { continue; }
+        let mut took = [0.0; 7];
+        for l in line { took[PLACE[l.0 as usize]] += l.3; }
+        took[6] = mix;
+        for p in 0..7 { told[p] += took[p] / BAR as f64; told[7 + p] = told[7 + p].max(took[p]); }
+        told[14] = told[14].max(end + mix);
+        let sound = c.number("dials_sound");
+        for n in 0..3 { told[15 + n] += (sound >> (8 * n) & 255) as f64 / BAR as f64; }
+    }
+    told
+}
+
+fn dials(image: &[u8], names: &Names, style: u32, hands: usize) {
+    let mut cases = vec![(15, 0)];
+    for what in [0, 1, 2, 3, 4, 5, 9, 11, 13, 14] { for how in 0..5 { cases.push((what, how)); } }
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let done: Vec<std::sync::Mutex<[f64; 18]>> = cases.iter().map(|_| std::sync::Mutex::new([0.0; 18])).collect();
+    std::thread::scope(|s| for _ in 0..hands { s.spawn(|| loop {
+        let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        if i >= cases.len() { break; }
+        let told = dialled(image, names, style, cases[i].0, cases[i].1);
+        *done[i].lock().unwrap() = told;
+    }); });
+    let rest = *done[0].lock().unwrap();
+    println!("style {style}, 16 loops, the same notes every time; without a dial, mean / most in us:");
+    for p in 0..7 { println!("  {} {:.0} / {:.0}", PLACES[p], rest[p], rest[7 + p]); }
+    println!("  longest block {:.0}, sounding on the average: {:.1} drums, {:.1} voices of bass, lead and stab, {:.1} of the pad", rest[14], rest[15], rest[16], rest[17]);
+    println!("more than that with a dial on all 16 loops, mean / most: {}; longest block; drums, voices, pad voices that sound", PLACES.join(", "));
+    for (case, told) in cases.iter().zip(&done).skip(1) {
+        let t = *told.lock().unwrap();
+        let each: Vec<String> = (0..7).map(|p| format!("{:+.0}/{:+.0}", t[p] - rest[p], t[7 + p] - rest[7 + p])).collect();
+        println!("{} {}: {}; {:.0}; {:.1} {:.1} {:.1}", WHAT[case.0 as usize], HOW[case.1 as usize], each.join("  "), t[14], t[15], t[16], t[17]);
+    }
+}
+
 struct Dice(u64);
 impl Dice {
     fn next(&mut self) -> u64 { self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15); let mut z = self.0; z = (z ^ z >> 30).wrapping_mul(0xBF58_476D_1CE4_E5B9); z = (z ^ z >> 27).wrapping_mul(0x94D0_49BB_1331_11EB); z ^ z >> 31 }
@@ -147,6 +201,7 @@ fn main() {
     let hands: usize = std::env::var("JOBS").ok().and_then(|x| x.parse().ok()).unwrap_or(1);
     let short = std::env::var("GOAL").is_ok_and(|x| x == "count");
     std::panic::set_hook(Box::new(|_| ()));
+    if a[3] == "dials" { dials(&image, &names, a[4].parse().unwrap(), hands); return; }
     if a[3] == "replay" {
         let limit: f64 = a[5].parse().unwrap();
         let given: Vec<_> = std::fs::read_to_string(&a[4]).unwrap().lines().filter(|l| l.len() == 4 * GENES).map(|l| ((0..GENES).map(|i| u16::from_str_radix(&l[4 * i..4 * i + 4], 16).unwrap()).collect(), 0)).collect();

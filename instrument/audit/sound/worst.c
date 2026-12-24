@@ -7,7 +7,7 @@
 #endif
 #include "jobs.h"
 
-enum { TAPE = 66400, GENES = 320, BLOCKS = 160, DIALLED = 8, MOVED = 4, STRUCK = 5, DRUM_KNOBS = 12, WAYS = SND_KINDS };
+enum { TAPE = 66400, GENES = 384, BLOCKS = 160, DIALLED = 8, MOVED = 4, STRUCK = 5, DRUM_KNOBS = 12, WAYS = SND_KINDS };
 static snd_rig_t rig;
 static snd_jobs_t jobs;
 static snd_own_t own[2];
@@ -18,7 +18,8 @@ static uint16_t gene[GENES];
 static uint32_t at;
 static struct { uint32_t period, offset, count, loop, live, low, step, sound_at, sound; } way[WAYS];
 static struct { uint32_t track, control, from, by; } moved[MOVED];
-static uint32_t drum_period, drum_offset, drum_mask, drum_hard, kit_at, kit, throw_at, throws, in_hand, strike_at = ~0u;
+static struct { uint32_t loops, from, by, every; } dial[SND_OWN_COUNT], shape[SND_SHAPES];
+static uint32_t drums_loop, drum_period, drum_offset, drum_mask, drum_hard, kit_at, kit, throw_at, throws, in_hand, strike_at = ~0u;
 
 #ifdef HOST
 #include <stdio.h>
@@ -52,6 +53,8 @@ static const char *const TRACK_NAME[] = {"FILTER", "REVERB", "DELAY", "DRIVE", "
 static const char *const SHARED_NAME[] = {"TAIL", "TONE", "FEEDBACK", "WARBLE", "SPREAD", "DUCK", "DUCK LENGTH", "FILTER", "RUMBLE", "CLOUD", "SHIMMER", "NOISE", "GATE/PUMP"};
 static const char *const CHOICE_NAME[] = {"FREEZE", "FEEDBACK HELD", "LOW CUT", "SWEEP", "CHOP", "TAPE STOP"};
 static const char *const PLACE_NAME[] = {"TIME", "MOD RATE", "PULSE", "FIXED ECHO ms"};
+static const char *const OWN_NAME[] = {"own FILTER", "own DELAY", "own REVERB", "own DECAY", "own DRIVE"};
+static const char *const SHAPE_NAME[] = {"PUMP", "GATE", "OFFBEAT", "GALLOP", "TREMOLO", "SHORTEN", "SWELL", "DROPS"};
 #endif
 #define COUNT(x) (sizeof(x) / sizeof *(x))
 
@@ -166,6 +169,17 @@ uint32_t worst_setup(void)
         if (what >> 15) moved[i].track = SND_TRACKS;
         else SAY(" %s %s from %u by %u a block,", TRACK[moved[i].track], which < COUNT(PART_KNOBS) ? PART_NAME[which] : TRACK_NAME[which - COUNT(PART_KNOBS)], moved[i].from, moved[i].by);
     }
+    drums_loop = next();
+    SAY("\n    drums from %s;", drums_loop & 3u ? "loops" : "the pads");
+    for (uint32_t w = 0; w < SND_OWN_COUNT + SND_SHAPES; w++) {
+        uint32_t loops = next(), from = next() & 16383u, by = next() % 512u, every = next();
+        int moves = every & 1u, shaped = w >= SND_OWN_COUNT;
+        if (every & 2u) loops = shaped ? 0u : loops;
+        if (every & 4u) loops = 0xFFFFu * (loops & 1u);
+        if (shaped) { shape[w - SND_OWN_COUNT].loops = loops; shape[w - SND_OWN_COUNT].from = from; shape[w - SND_OWN_COUNT].by = moves ? by : 0u; }
+        else { dial[w].loops = every & 8u ? 0u : loops; dial[w].from = from; dial[w].by = moves ? by : 0u; loops = dial[w].loops; }
+        if (loops) SAY(" %s on loops %04x from %u by %u a block,", shaped ? SHAPE_NAME[w - SND_OWN_COUNT] : OWN_NAME[w], loops, from, moves ? by : 0u);
+    }
 #ifdef NET
     uint32_t spring = next(), struck = next();
     if (spring & 1u) { snd_rig_shared(&rig, SND_SHARED_SPRING, 1); SAY(" spring"); }
@@ -176,8 +190,64 @@ uint32_t worst_setup(void)
     return at;
 }
 
+static int32_t moved_to(uint32_t from, uint32_t by, uint32_t block)
+{
+    uint32_t place = (from + block * by) & 32767u;
+    return (int32_t)(place < 16384u ? place : 32767u - place);
+}
+
+static void loops_move(uint32_t block)
+{
+    for (uint32_t l = 0; l < SND_SHAPED_LOOPS; l++) {
+        for (uint32_t w = 0; w < SND_OWN_COUNT; w++) if ((dial[w].loops >> l & 1u) && (!block || (dial[w].by && ((block + w + l) & 3u) == 0u))) snd_rig_own(&rig, l, w, moved_to(dial[w].from, dial[w].by, block));
+        for (uint32_t k = 0; k < SND_SHAPES; k++) if ((shape[k].loops >> l & 1u) && (!block || (shape[k].by && ((block + k + l) & 3u) == 0u))) snd_rig_shape(&rig, l, k, moved_to(shape[k].from, shape[k].by, block));
+        snd_rig_shape_step(&rig, l, (float)(block * 1393u / 1000u % 3840u), 3840.0f, 1.393f);
+    }
+}
+
+void dials_setup(uint32_t style, uint32_t which, uint32_t how)
+{
+    static const uint16_t FROM[] = {3000, 12000, 16383, 0, 8192};
+    snd_rig_start(&rig, tape, TAPE, room);
+    for (uint32_t k = 0; k < SND_KINDS; k++) snd_rig_sound(&rig, k, style);
+    snd_rig_kit(&rig, style);
+    for (uint32_t w = 0; w < SND_OWN_COUNT + SND_SHAPES; w++) {
+        uint32_t s = w - SND_OWN_COUNT;
+        int on = w == which || (which == 13u && w < SND_OWN_COUNT) || (which == 14u && (w == SND_OWN_FILTER || w == SND_OWN_DECAY || w == SND_OWN_DRIVE || (w >= SND_OWN_COUNT && (s == SND_SHAPE_PUMP || s == SND_SHAPE_TREMOLO || s == SND_SHAPE_SWELL))));
+#ifdef DEAF
+        on = 0;
+#endif
+        uint32_t loops = on ? 0xFFFFu : 0u, by = how == 3u ? 12u : how == 4u ? 6u : 0u;
+        if (w < SND_OWN_COUNT) { dial[w].loops = loops; dial[w].from = FROM[how]; dial[w].by = by; }
+        else { shape[s].loops = loops; shape[s].from = FROM[how]; shape[s].by = by; }
+    }
+}
+
+void dials_events(uint32_t block)
+{
+    static const uint8_t NOTE[SND_KINDS][4] = {{36, 43}, {72, 79}, {60, 63, 67, 70}, {48, 55, 60, 64}};
+    static const uint16_t EVERY[SND_KINDS] = {345, 345, 690, 2760}, HOLD[SND_KINDS] = {170, 170, 170, 2700};
+    loops_move(block);
+    for (uint32_t k = 0, loop = 4; k < SND_KINDS; k++) for (uint32_t i = 0; i < 4u; i++) {
+        if (!NOTE[k][i]) continue;
+        uint32_t source = SND_LOOPS + loop++;
+        if (block % EVERY[k] == 0u) snd_part_on_from(&rig.part[k], NOTE[k][i], 110, source);
+        if (block % EVERY[k] == HOLD[k]) snd_part_off_from(&rig.part[k], NOTE[k][i], source);
+    }
+    for (uint32_t d = 0; d < SND_DRUMS; d++) if ((block + 172u * d) % (d % 4u ? 1035u : 690u) == 0u) snd_rig_hit_from(&rig, d, 100, SND_LOOPS + d % 4u);
+}
+
+uint32_t dials_sound(void)
+{
+    uint32_t drums = 0, voices = 0, pads = 0;
+    for (uint32_t d = 0; d < SND_DRUMS; d++) drums += rig.drums.voice[d].sounds != 0;
+    for (uint32_t k = 0; k < SND_KINDS; k++) for (uint32_t i = 0; i < rig.part[k].count; i++) if (rig.part[k].voices[i].part_of_loud) { voices += k != SND_PAD; pads += k == SND_PAD; }
+    return drums | voices << 8 | pads << 16;
+}
+
 void worst_events(uint32_t block)
 {
+    loops_move(block);
     for (uint32_t i = 0; i < MOVED; i++) if (moved[i].track < SND_TRACKS) {
         uint32_t place = (moved[i].from + block * moved[i].by) & 32767u;
         snd_rig_set(&rig, moved[i].track, moved[i].control, (int32_t)(place < 16384u ? place : 32767u - place));
@@ -197,7 +267,7 @@ void worst_events(uint32_t block)
             snd_part_on_from(&rig.part[k], note, 110, source);
         }
     }
-    if (block >= drum_offset && !((block - drum_offset) % drum_period)) for (uint32_t d = 0; d < SND_DRUMS; d++) if (drum_mask >> d & 1u) snd_rig_hit(&rig, d, drum_hard);
+    if (block >= drum_offset && !((block - drum_offset) % drum_period)) for (uint32_t d = 0; d < SND_DRUMS; d++) if (drum_mask >> d & 1u) snd_rig_hit_from(&rig, d, drum_hard, drums_loop & 3u ? SND_LOOPS + d % (1u + (drums_loop >> 2) % 16u) : SND_LIVE);
 }
 
 #ifdef NET
