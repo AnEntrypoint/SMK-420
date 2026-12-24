@@ -89,7 +89,7 @@ static int32_t read_line(const read_area_t *a, uint32_t style, int32_t foot, cha
     uint32_t many = 0;
     for (int32_t y = 0; y < a->h; y++) for (int32_t x = 0; x < a->w; x++) if (a->ink[y][x]) { if (x < first) first = x; if (x > last) last = x; }
     while (many + 1u < READ_ROOM && (pen < 0 ? first : pen + times) <= last) {
-        int32_t best = 1 << 30, best_pen = 0, best_ink = 0;
+        int32_t best = 1 << 20, best_pen = 0, best_ink = 0;
         char letter = 0;
         for (uint32_t code = f->first; code <= f->last; code++) {
             const scr_glyph_t *g = &f->glyphs[code - f->first];
@@ -216,12 +216,13 @@ static void read_tell(FILE *to, uint32_t ms, const screen_t *s, const uint16_t *
     }
     fprintf(to, "],\"loops\":[");
     comma = "";
-    for (uint32_t n = 0; n < s->items; n++) {
+    for (uint32_t n = 0, nth = 0; n < s->items; n++) {
         const stage_item_t *i = &s->item[n];
         if (i->kind != ITEM_PAD) continue;
+        nth++;
         read_pad_t p = read_pad(glass, i);
         if (p.state == READ_NO_LOOP) continue;
-        fprintf(to, "%s{\"pad\":%u,\"is\":\"%s\",\"letter\":\"%c\",\"bars\":%u,\"line\":%d,\"of\":%d}", comma, (uint32_t)i->x / 30u + (i->y ? 9u : 1u), READ_STATE[p.state], p.letter ? p.letter : ' ', p.bars, p.line < 0 ? -1 : p.line + 1 - i->align, i->h - i->align - (i->h >= 120 && p.bars ? 24 : 2));
+        fprintf(to, "%s{\"pad\":%u,\"is\":\"%s\",\"letter\":\"%c\",\"bars\":%u,\"line\":%d,\"of\":%d}", comma, nth, READ_STATE[p.state], p.letter ? p.letter : ' ', p.bars, p.line < 0 ? -1 : p.line + 1 - i->align, i->h - i->align - (i->h >= 120 && p.bars ? 24 : 2));
         comma = ",";
     }
     fprintf(to, "],\"pictures\":[");

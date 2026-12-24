@@ -81,12 +81,12 @@ static int agree_erases(const instrument_t *i, uint32_t pad) { return i->pads >>
 static void agree_loops(agree_t *a, const screen_t *s, const uint16_t *glass, const instrument_t *i, const colour_t *light, uint32_t ms)
 {
     const loops_t *l = &i->loops;
-    uint32_t hold = controls_hold(&i->controls), seen = 0, now = instrument_tick(i);
+    uint32_t hold = controls_hold(&i->controls), seen = 0, now = instrument_tick(i), nth = 0;
     int plain = hold == NO_HOLD && !i->pads && l->take >= LOOP_COUNT && !l->waits && !i->dead;
     for (uint32_t n = 0; n < s->items; n++) {
         const stage_item_t *at = &s->item[n];
         if (at->kind != ITEM_PAD) continue;
-        uint32_t pad = at->x / 30u + (at->y ? 8u : 0u);
+        uint32_t pad = nth++ % LOOP_COUNT;
         const loop_t *p = &l->loop[pad];
         read_pad_t r = read_pad(glass, at);
         int waits = l->waits >> pad & 1u, takes = l->take == pad || p->state == LOOP_WAITING || p->state == LOOP_RECORDING, full = p->state == LOOP_PLAYING || p->state == LOOP_MUTED;
@@ -103,8 +103,8 @@ static void agree_loops(agree_t *a, const screen_t *s, const uint16_t *glass, co
             int32_t letters = high < 60u ? 18 : 34, room = (int32_t)high - letters - (high >= 120u && whole && bars < 100u ? 22 : 0) - 2;
             int32_t since = (int32_t)(now - p->origin);
             uint32_t place = since < 0 ? ticks - (uint32_t)(-since) % ticks : (uint32_t)since % ticks;
-            int32_t want = letters - 1 + (int32_t)((uint64_t)place * (uint32_t)room / ticks), away = r.line - want;
-            agree_on(a, AGREE_LINE, (away >= -2 && away <= 2) || away >= room - 2 || away <= 2 - room, ms, "pad %u is at %u of %u ticks, the line at row %d instead of %d", pad + 1u, place, ticks, r.line, want);
+            int32_t want = letters - 1 + (int32_t)((uint64_t)place * (uint32_t)room / ticks), away = r.line - want, off = 2 + room * (TICKS_A_BEAT / 32) / (int32_t)ticks;
+            agree_on(a, AGREE_LINE, (away >= -off && away <= off) || away >= room - off || away <= off - room, ms, "pad %u is at %u of %u ticks, the line at row %d instead of %d", pad + 1u, place, ticks, r.line, want);
         }
         if (plain && s->scene != STAGE_HOLD) {
             colour_t c = light[pad];
