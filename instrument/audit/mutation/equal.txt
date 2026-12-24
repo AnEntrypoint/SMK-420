@@ -130,3 +130,8 @@ controls/loops.h	c.note = l->note[c.note].at < loop_lap_length(p, c.lap) ?	c.not
 controls/loops.h	? l->note[c->note].at : 0) < begin - LATEST)	? l->note[c->note].at : 1) < begin - LATEST)	a note outside its lap is skipped by the walk after it as well
 controls/loops.h	uint32_t done = 0, step = 0, found = 0;	uint32_t done = 0, step = 1, found = 0;	step is set when something is found and not read otherwise
 controls/loops.h	if ((int32_t)(p->origin - to) >= 0) continue;	if ((int32_t)(p->origin - to) > 0) continue;	at origin equal to the end the read is empty
+sound/drive.h	d->split = clean_below_hertz > 0.0f ?	d->split = clean_below_hertz >= 0.0f ?	at 0 Hz the formula gives 0 too
+sound/filter.h	float hertz = side < 0 ?	float hertz = side <= 0 ?	side is -1 or 1 here
+sound/filter.h	(r > 0.9f ? (r - 0.9f) * 1.0f : 0.0f)	(r >= 0.9f ? (r - 0.9f) * 1.0f : 0.0f)	at 0.9 both branches give 0
+sound/filter.h	if (room->cut > 0.0f) {	if (room->cut >= 0.0f) {	with a cut of 0 the filters subtract 0 and give what the plain path gives
+sound/reverb.h	float tail = r->tail > r->longer ? r->tail : r->longer; r->tone	float tail = r->tail >= r->longer ? r->tail : r->longer; r->tone	at equality both sides are the same value
