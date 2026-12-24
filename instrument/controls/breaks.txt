@@ -69,7 +69,7 @@ heard.h|heard_test.c|return any != 0;|return 0;
 instrument.h|instrument_test.c|    if (!away) return;\n    swap_keep(i);|    swap_keep(i);
 instrument.h|instrument_test.c|if (big_away(i)) swap_keep(i);|swap_keep(i);
 instrument.h|instrument_test.c|if (what == SWAPPED_MOMENT) { loops_become(i, i->now.playing);|if (what == SWAPPED_MOMENT) {
-instrument.h|instrument_test.c|value_put(i, 0, J_FEEDBACK, FALLS_TO);|(void)0;
+instrument.h|instrument_test.c|value_put(i, 0, J_FEEDBACK, FEEDBACK_FALLS_TO);|(void)0;
 instrument.h|instrument_test.c| while (to > 0 && to < places - 1 && pitch_steps(&i->now, (uint32_t)to) != to - 12);| while (0);
 lights.h|link_test.c| && lit[SEQ] != BRIGHT) lit[SEQ] = FAINT;|) lit[SEQ] = FAINT;
 ../screen/far.h|link_test.c|    if (picked >= LOOP_COUNT) picked = LOOP_COUNT - 1u;|
