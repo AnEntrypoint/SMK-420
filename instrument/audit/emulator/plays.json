@@ -28,5 +28,10 @@
     {"firmware":"ours","faults":"stream","turn":5},
     {"firmware":"ours","faults":"load","turn":6},
     {"firmware":"ours","faults":"store given_up","turn":7}
+  ],
+  "old": [
+    {"firmware":"waits","faults":"store given_up"},
+    {"firmware":"ours","faults":"loops"},
+    {"firmware":"ours","faults":"kick"}
   ]
 }

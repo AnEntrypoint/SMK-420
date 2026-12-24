@@ -1,0 +1,25 @@
+case sixteen-notes-heard-longer
+in S strict
+given beat
+given bass
+repeat 3
+tap PATCH
+wait 40
+end
+dial K1 60
+dial K2 60
+down U5
+down U8
+down U13
+down U20
+down U25
+wait 4000
+listen full 2600
+full has drum L1 at 0 500 1000 1500
+full has drum L1 at 0 2000
+audio never late
+up U5
+up U8
+up U13
+up U20
+up U25
