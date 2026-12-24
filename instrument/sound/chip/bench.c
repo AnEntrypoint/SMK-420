@@ -71,6 +71,7 @@ void bench_fields(uint32_t which)
     for (uint32_t k = 0; k < SND_KINDS; k++) {
         snd_patch_t *p = &rig.part[k].patch;
         if (which & 1u) { p->press = 0.6f; p->strike = 1.0f; p->puff = 0.8f; p->bend = -3.0f; p->bend_time = 0.05f; }
+        if (which & 64u) p->dirt = 0.6f;
         if (which & 2u) p->band = 0.6f;
         if (which & 4u) { p->squelch = 0.5f; p->squelch_time = 0.2f; }
         if (which & 8u) { p->vary = 0.5f; p->wander = 5.0f; p->wander_speed = 2.0f; p->grow = 0.5f; }
@@ -89,6 +90,7 @@ void bench_notes(uint32_t drums)
 
 void bench_kit(uint32_t style) { snd_rig_kit(&rig, style); }
 void bench_sounds(uint32_t style) { for (uint32_t k = 0; k < SND_KINDS; k++) bench_choose(k, style); }
+void bench_spring(uint32_t on) { snd_rig_shared(&rig, SND_SHARED_SPRING, (int32_t)on); }
 void bench_beside(uint32_t microseconds) { snd_rig_beside(&rig, microseconds); }
 
 void bench_track(uint32_t track) { snd_rig_track(&rig, track, SND_BLOCK); }
@@ -127,7 +129,7 @@ uint32_t bench_look(uint32_t track, uint32_t what)
     uint32_t sum = 0, past = 0, live = 0;
     if (what == 9u) return rig.seen;
     if (what == 10u) return rig.shed;
-    if (what == 11u) return rig.part[0].forced + 2u * rig.part[1].forced + 4u * rig.part[2].forced + 8u * rig.part[3].forced;
+    if (what == 11u) return rig.part[0].forced + 2u * rig.part[1].forced + 4u * rig.part[2].forced + 8u * rig.part[3].forced + 16u * (rig.part[1].slim + rig.part[2].slim + rig.part[3].slim);
     if (track == SND_TRACK_DRUMS) {
         for (uint32_t d = 0; d < SND_DRUMS; d++) { sum += rig.drums.voice[d].sounds; live += rig.drums.voice[d].sounds && !rig.drums.voice[d].looped; }
     } else for (uint32_t i = 0; i < p->count; i++) { sum += p->voices[i].part_of_loud != 0; past += p->voices[i].part_of_loud && p->voices[i].old != p->old; }

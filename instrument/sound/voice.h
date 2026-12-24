@@ -36,7 +36,7 @@ typedef struct {
     float ratio, glide, push, level, full;
     float press, strike, puff, bend, bend_time, band;
     float squelch, squelch_time, vary, wander, wander_speed, grow, strum, uneven;
-    float vowel, mouth[2], mouth_to[2], mouth_time, motion_mouth, beats;
+    float vowel, mouth[2], mouth_to[2], mouth_time, motion_mouth, beats, dirt;
     uint8_t kind, width, mono, sync, restart, sub_down, wave;
 } snd_patch_t;
 
@@ -71,6 +71,7 @@ typedef struct snd_part {
     const snd_dials_t *own;
     uint8_t count, old, held, live, keys[SND_KEYS], holds[SND_KEYS];
     struct snd_part *past;
+    float soiled;
 } snd_part_t;
 
 static const snd_tone_t SND_SHAPE_ENDS[SND_KINDS][2] = {
@@ -183,7 +184,7 @@ static void snd_part_heal(snd_part_t *p)
         if (!snd_sound_number(p->level[s])) p->level[s] = 1.0f;
         p->level_heard[s] = p->level[s];
     }
-    p->before[0] = p->before[1] = p->block_dc[0] = p->block_dc[1] = p->fall = 0.0f;
+    p->before[0] = p->before[1] = p->block_dc[0] = p->block_dc[1] = p->fall = p->soiled = 0.0f;
     for (uint32_t o = 0; o < SND_OSCILLATORS; o++) p->share[o] = 0.0f;
     for (uint32_t i = 0; i < SND_LATE; i++) p->low_was[0][i] = p->low_was[1][i] = p->full_was[0][i] = p->full_was[1][i] = 0.0f;
     p->stack = p->target[SND_WIDTH];
@@ -1209,9 +1210,23 @@ static void snd_part_voice(snd_part_t *p, uint32_t i, snd_desk_t *k, float *mid,
     else snd_part_plays(p, i, k, mid, side, n, steps);
 }
 
+static void snd_part_soils(snd_part_t *p, float *x, uint32_t steps)
+{
+    float dirt = p->patch.dirt, hot = 1.0f + 7.0f * dirt * dirt, lean = 0.4f * dirt, size = p->patch.level > 0.01f ? p->patch.level : 0.01f, into = hot / size, wet = snd_clamp(6.0f * dirt, 0.0f, 1.0f);
+    float still = snd_sat(lean), out = size / (snd_sat(hot + lean) - still), centre = p->soiled, slow = 0.004f * (float)(SND_BLOCK / steps);
+    for (uint32_t i = 0; i < steps; i++) {
+        float y = (snd_sat(x[i] * into + lean) - still) * out;
+        centre += slow * (y - centre);
+        x[i] += (y - centre - x[i]) * wet;
+    }
+    p->soiled = snd_quiet(centre);
+}
+
 static int snd_part_close(snd_part_t *p, float *left, float *right, float *side, uint32_t sided, uint32_t steps)
 {
     snd_part_level_out(p, 0, left, steps);
+    if (p->patch.dirt > 0.0f) snd_part_soils(p, left, steps);
+    else p->soiled = 0.0f;
     if (!sided && p->before[1] == 0.0f && p->block_dc[1] == 0.0f) return 0;
     snd_part_level_out(p, 1, side, steps);
     SND_FOUR

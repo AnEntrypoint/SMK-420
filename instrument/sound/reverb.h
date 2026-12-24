@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 lanmower */
 #pragma once
-#include "fast.h"
+#include "spring.h"
 
 enum { SND_LINES = 8, SND_SPREADERS = 4, SND_REVERB_WORDS = 8269 };
 static const uint16_t SND_LINE[SND_LINES] = {601, 691, 773, 863, 967, 1049, 1151, 1259};
@@ -14,8 +14,11 @@ typedef struct {
     float tail, tone_target, tone, feed[SND_LINES], damp[SND_LINES], low[SND_LINES], input, input_heard;
     float size, size_was, across, thinned[2], from[2], to[2], open, sway, spread, longer, filled, feed_up[SND_LINES];
     uint32_t drift, still;
-    uint8_t half, frozen, room;
+    uint8_t half, frozen, room, tank, tank_goal, turn;
+    snd_spring_t spring;
 } snd_reverb_t;
+
+enum { SND_TANK_LEAVES = 16 };
 
 static void snd_reverb_tail(snd_reverb_t *r, int32_t value)
 {
@@ -33,6 +36,8 @@ static void snd_reverb_choose_room(snd_reverb_t *r)
     r->across = 0.0f;
 }
 static void snd_reverb_tone(snd_reverb_t *r, int32_t value) { r->tone_target = snd_two_sided(value); }
+static void snd_reverb_tank(snd_reverb_t *r, uint32_t tank) { r->tank_goal = tank != 0; }
+static void snd_reverb_strike(snd_reverb_t *r, int32_t value) { if (r->tank && value > 0) { snd_spring_strike(&r->spring, value); r->still = 0; } }
 static void snd_reverb_freeze(snd_reverb_t *r, int on) { r->frozen = on != 0; }
 
 static void snd_reverb_start(snd_reverb_t *r, int16_t *memory)
@@ -40,6 +45,7 @@ static void snd_reverb_start(snd_reverb_t *r, int16_t *memory)
     *r = (snd_reverb_t){.memory = memory, .size = 0.8f, .size_was = 0.8f, .across = 1.0f, .room = SND_HALL, .open = 1.0f, .spread = 0.62f, .tone_target = -0.3f, .tone = -0.3f};
     for (uint32_t i = 0; i < SND_REVERB_WORDS; i++) memory[i] = 0;
     r->tail = 3.0f;
+    snd_spring_start(&r->spring);
 }
 
 static void snd_reverb_heal(snd_reverb_t *r)
@@ -54,6 +60,10 @@ static void snd_reverb_heal(snd_reverb_t *r)
     r->thinned[0] = r->thinned[1] = r->from[0] = r->from[1] = r->to[0] = r->to[1] = 0.0f;
     r->across = r->open = 1.0f;
     r->spread = 0.62f;
+    snd_spring_start(&r->spring);
+    if (!r->tank) return;
+    snd_coil_t *coils = snd_spring_memory(r->memory);
+    for (uint32_t i = 0; i < SND_SPRING_FLOATS; i++) if (!snd_sound_number(coils[i])) coils[i] = 0.0f;
 }
 
 static inline int16_t snd_word(float x)
@@ -220,9 +230,26 @@ static int snd_reverb_ready(snd_reverb_t *r, float fed, uint32_t n)
     return 0;
 }
 
+static float snd_reverb_turns(snd_reverb_t *r)
+{
+    if (r->tank == r->tank_goal && !r->turn) return 1.0f;
+    uint32_t turn = r->turn++;
+    if (turn < SND_TANK_LEAVES) return 1.0f - (float)(turn + 1u) * (1.0f / (float)SND_TANK_LEAVES);
+    uint32_t piece = turn - SND_TANK_LEAVES, each = SND_REVERB_WORDS / SND_TANK_LEAVES + 1u, from = piece * each, to = from + each < SND_REVERB_WORDS ? from + each : SND_REVERB_WORDS;
+    for (uint32_t i = from; i < to; i++) r->memory[i] = 0;
+    if (piece < SND_TANK_LEAVES - 1u) return 0.0f;
+    for (uint32_t i = 0; i < SND_LINES; i++) r->low[i] = 0.0f;
+    snd_spring_start(&r->spring);
+    r->tank = r->tank_goal;
+    r->filled = 0.0f;
+    r->turn = 0;
+    return 0.0f;
+}
+
 static void snd_reverb_low(snd_reverb_t *r, const float *sum, const float *difference, float *left, float *right, uint32_t steps)
 {
-    float fed = 0.0f, in[SND_HALF], wide[SND_HALF];
+    float fed = 0.0f, in[SND_HALF], wide[SND_HALF], open_was = r->turn && r->turn <= SND_TANK_LEAVES ? 1.0f - (float)r->turn * (1.0f / (float)SND_TANK_LEAVES) : r->turn ? 0.0f : 1.0f, open = snd_reverb_turns(r);
+    if (open <= 0.0f && open_was <= 0.0f) { for (uint32_t i = 0; i < steps; i++) left[i] = right[i] = 0.0f; return; }
     SND_TWO
     for (uint32_t i = 0; i < steps; i++) fed += snd_abs(sum[i]) + snd_abs(difference[i]);
     if (!snd_reverb_ready(r, fed, 2u * steps)) {
@@ -241,8 +268,13 @@ static void snd_reverb_low(snd_reverb_t *r, const float *sum, const float *diffe
     r->thinned[0] = snd_quiet(middle);
     r->thinned[1] = snd_quiet(side);
     r->input_heard = r->input;
-    snd_reverb_steps(r, in, wide, left, right, steps);
+    if (r->tank) snd_spring_steps(&r->spring, r->memory, in, wide, left, right, r->tail > r->longer ? r->tail : r->longer, snd_clamp(1.6f * r->damp[0], 0.05f, 0.9f), r->frozen, steps);
+    else snd_reverb_steps(r, in, wide, left, right, steps);
     for (uint32_t i = 0; i < SND_LINES; i++) r->low[i] = snd_quiet(r->low[i]);
+    if (r->tank) r->filled = r->spring.last[0] * r->spring.last[0] + r->spring.last[1] * r->spring.last[1] > 1e-10f ? 1e-6f : 0.0f;
+    if (open == 1.0f && open_was == 1.0f) return;
+    float loud = open_was, loud_up = (open - open_was) / (float)steps;
+    for (uint32_t i = 0; i < steps; i++) { loud += loud_up; left[i] *= loud; right[i] *= loud; }
 }
 
 static void snd_reverb_block(snd_reverb_t *r, const float *sum, const float *difference, float *left, float *right, uint32_t n)

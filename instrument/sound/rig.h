@@ -20,7 +20,7 @@ enum snd_shared_control {
     SND_SHARED_WARBLE, SND_SHARED_SPREAD, SND_SHARED_DUCK, SND_SHARED_DUCK_LENGTH, SND_SHARED_FILTER, SND_SHARED_RUMBLE,
     SND_SHARED_KICK_DUCKS, SND_SHARED_MOD_RATE, SND_SHARED_CLOUD, SND_SHARED_SHIMMER, SND_SHARED_NOISE, SND_SHARED_GATE_PUMP,
     SND_SHARED_PULSE, SND_SHARED_LOW_CUT, SND_SHARED_SWEEP, SND_SHARED_CHOP, SND_SHARED_TAPE_STOP,
-    SND_SHARED_ECHO_FIXED, SND_SHARED_ECHO_THIN, SND_SHARED_CONTROLS
+    SND_SHARED_ECHO_FIXED, SND_SHARED_ECHO_THIN, SND_SHARED_SPRING, SND_SHARED_SPRING_STRIKE, SND_SHARED_CONTROLS
 };
 enum snd_throw { SND_THROW_REVERB, SND_THROW_DELAY, SND_THROW_FREEZE, SND_THROWS };
 
@@ -103,6 +103,8 @@ SND_RARE static void snd_rig_shared(snd_rig_t *r, uint32_t control, int32_t valu
     case SND_SHARED_FREEZE: snd_reverb_freeze(&r->reverb, value != 0); break;
     case SND_SHARED_TONE: snd_reverb_tone(&r->reverb, value); snd_delay_set(&r->delay, SND_DELAY_TONE, value); break;
     case SND_SHARED_ECHO_FIXED: r->delay.fixed = snd_clamp((float)value * 0.001f, 0.0f, 2.0f); snd_delay_time(&r->delay, r->place, r->beat); break;
+    case SND_SHARED_SPRING: snd_reverb_tank(&r->reverb, value != 0); break;
+    case SND_SHARED_SPRING_STRIKE: snd_reverb_strike(&r->reverb, value); break;
     case SND_SHARED_ECHO_THIN: snd_delay_set(&r->delay, SND_DELAY_THIN, value); break;
     case SND_SHARED_TIME: r->place = (uint8_t)snd_clamp((float)value, 0.0f, SND_TIMES - 1); snd_delay_time(&r->delay, r->place, r->beat); break;
     case SND_SHARED_FEEDBACK: snd_delay_set(&r->delay, SND_DELAY_FEEDBACK, value); break;

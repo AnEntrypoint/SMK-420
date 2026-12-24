@@ -194,6 +194,69 @@ static void room_noise(uint32_t from, uint32_t frames, float level)
     for (uint32_t i = from; i < from + frames; i++) { in[i] = level * snd_noise(&seed); other[i] = level * snd_noise(&seed); }
 }
 
+static double spring_rms(uint32_t from, uint32_t frames) { return rms_of(heard_left + from, frames) + rms_of(heard_right + from, frames); }
+
+static void spring_run(uint32_t from, uint32_t steps, float level, uint32_t *seed)
+{
+    for (uint32_t at = from; at < from + steps; at += 16) {
+        float sum[16], difference[16];
+        for (uint32_t i = 0; i < 16; i++) { sum[i] = level * snd_noise(seed); difference[i] = 0.5f * level * snd_noise(seed); }
+        snd_reverb_low(&reverb, sum, difference, heard_left + at, heard_right + at, 16);
+    }
+}
+
+static double spring_band(uint32_t from, uint32_t frames, double hertz)
+{
+    double a = 0, b = 0;
+    for (uint32_t i = 0; i < frames; i++) { double w = 0.5 - 0.5 * cos(2.0 * M_PI * i / frames), turn = 2.0 * M_PI * hertz * i / 22050.0; a += w * (double)heard_left[from + i] * cos(turn); b += w * (double)heard_left[from + i] * sin(turn); }
+    return sqrt(a * a + b * b);
+}
+
+static void spring(void)
+{
+    uint32_t seed = 7;
+    double loud[2];
+    for (uint32_t i = 0; i < 8; i++) room[SND_REVERB_WORDS + i] = 0x55AA;
+    for (uint32_t tank = 0; tank < 2; tank++) {
+        snd_reverb_start(&reverb, room);
+        snd_reverb_tail(&reverb, 8000);
+        snd_reverb_tank(&reverb, tank);
+        spring_run(0, 22048, 0.0f, &seed);
+        CHECK(reverb.tank == tank && peak_of(heard_left, 22048) == 0.0, "tank %u sounds without input", tank);
+        spring_run(0, 44096, 0.3f, &seed);
+        loud[tank] = spring_rms(22048, 22048);
+    }
+    CHECK(fabs(decibels(loud[1] / loud[0])) < 6.0, "the spring is %.1f dB beside the room", decibels(loud[1] / loud[0]));
+    spring_run(0, 441000 / 16 * 16, 0.0f, &seed);
+    CHECK(peak_of(heard_left + 400000, 16000) < 1e-4, "the spring does not end: %g", peak_of(heard_left + 400000, 16000));
+    snd_reverb_strike(&reverb, SND_TOP);
+    spring_run(0, 176400, 0.0f, &seed);
+    double crash = peak_of(heard_left, 22048), later = rms_of(heard_left + 154000, 16000), early = rms_of(heard_left, 16000);
+    CHECK(crash > 0.15 && crash < 2.0, "a struck spring peaks at %.2f", crash);
+    CHECK(later < 0.1 * early, "a struck spring rings on: %.4f after %.4f", later, early);
+    double least[2] = {1e9, 1e9};
+    for (uint32_t high = 0; high < 2; high++) {
+        double best = 0;
+        for (uint32_t at = 600; at < 1500; at += 20) { double is = spring_band(at, 200, high ? 4200.0 : 700.0); if (is > best) { best = is; least[high] = at; } }
+    }
+    printf("spring: %.1f dB beside the room, struck %.2f, 700 Hz at %.1f ms, 4200 Hz at %.1f ms\n", decibels(loud[1] / loud[0]), crash, least[0] / 22.05, least[1] / 22.05);
+    CHECK(least[1] > least[0] + 20.0, "the spring does not bend: %.0f and %.0f", least[0], least[1]);
+    snd_reverb_tail(&reverb, SND_TOP);
+    double peak = 0, moving = 0;
+    for (uint32_t i = 0; i < 400; i++) {
+        snd_noise(&seed);
+        if (i % 7 == 0) snd_reverb_tone(&reverb, (int32_t)(seed >> 18));
+        if (i % 9 == 0) snd_reverb_freeze(&reverb, (int)(seed >> 31));
+        if (i % 11 == 0) snd_reverb_strike(&reverb, (int32_t)(seed >> 18));
+        if (i % 40 == 39) snd_reverb_tank(&reverb, i / 40 & 1u);
+        spring_run(0, 1600, 0.5f, &seed);
+        peak = fmax(peak, fmax(peak_of(heard_left, 1600), peak_of(heard_right, 1600)));
+        for (uint32_t s = 1; s < 1600; s++) moving = fmax(moving, fabs((double)heard_left[s] - (double)heard_left[s - 1]));
+    }
+    CHECK(peak < 4.0 && moving < 4.0, "the tank breaks up: %.2f, %.2f", peak, moving);
+    for (uint32_t i = 0; i < 8; i++) CHECK(room[SND_REVERB_WORDS + i] == 0x55AA, "the spring writes past its memory");
+}
+
 static void reverberation(void)
 {
     for (uint32_t i = 0; i < 8; i++) room[SND_REVERB_WORDS + i] = 0x55AA;
@@ -304,5 +367,6 @@ int main(int count, char **given)
     ducking();
     sending();
     reverberation();
+    spring();
     return finish("chain");
 }
