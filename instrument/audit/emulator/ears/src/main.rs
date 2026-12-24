@@ -33,9 +33,9 @@ impl Places {
 struct Seen { frame: usize, loop_state: u8, loop_note: Option<u32>, struck: bool, loud: f32, velocity: f32, level: f32, duck: f32, healed: u32, missed: u64 }
 
 #[derive(Clone, Copy, Default)]
-struct Steps { bass: bool, patches: u32, first_dial: bool, second_dial: bool, held: usize, dry: bool }
+struct Steps { bass: bool, patches: u32, first_dial: bool, second_dial: bool, held: usize, dry: bool, apart: bool }
 
-const WHOLE_CASE: Steps = Steps { bass: true, patches: 3, first_dial: true, second_dial: true, held: 5, dry: true };
+const WHOLE_CASE: Steps = Steps { bass: true, patches: 3, first_dial: true, second_dial: true, held: 5, dry: true, apart: false };
 
 impl Player {
     fn new(package: &[u8], shown: u32, strict: bool, places: &Places) -> Player { let mut p = Player { k: Keyboard::on(package, None, Setup::strict(strict)).expect("it starts"), shown, seen: vec![], marks: vec![], places: places.clone() }; p.k.wait(2000); p }
@@ -83,30 +83,40 @@ impl Player {
         self.k.button(FADER_BANK, false);
         self.wait(700);
     }
-    fn take(&mut self, pad: u8, key: u8, held: u64, rest: u64) {
+    fn take(&mut self, pad: u8, key: u8, held: u64, rest: u64, then_muted: bool) {
         self.tap_pad(pad);
         self.wait(440 - 250 * pad as u64);
         for _ in 0..4 { self.tap_key(key, held); self.wait(rest); }
         self.tap_pad(pad);
-        self.wait(440);
+        self.wait(200);
+        if then_muted { self.tap_pad(pad); } else { self.wait(TAP_MS); }
+        self.wait(240 - TAP_MS);
+    }
+    fn bass_only(package: &[u8], shown: u32, places: &Places) -> Take {
+        let mut p = Player::new(package, shown, true, places);
+        p.take(1, UPPER, 200, 300, false);
+        for _ in 0..3 { p.k.button(PATCH, true); p.wait(TAP_MS); p.k.button(PATCH, false); p.wait(40); }
+        p.dial(0, 60);
+        p.dial(1, 60);
+        for key in HELD { p.key(UPPER + key - 1, true); }
+        p.wait(4000);
+        let tail = p.k.m.soc.periph.audio.len() & !1;
+        p.wait(HEARD_MS);
+        Take { audio: p.k.m.soc.periph.audio.clone(), tail, seen: p.seen, marks: p.marks, pads: p.k.pads()[..2].to_vec() }
     }
     fn scene(package: &[u8], shown: u32, places: &Places, steps: Steps, kicks: bool, strict: bool) -> Take {
         let mut p = Player::new(package, shown, strict, places);
-        p.wait(400);
         if steps.dry { p.mark("drum L1 dry"); p.dry(); }
         p.mark("the beat is played");
-        p.take(0, 0, TAP_MS, 440);
+        p.take(0, 0, TAP_MS, 440, !kicks);
         p.mark("the beat loops");
-        p.wait(1000);
-        if !kicks { p.tap_pad(0); } else { p.wait(TAP_MS); }
-        p.wait(1940);
-        if steps.bass { p.mark("the bass is played"); p.take(1, UPPER, 200, 300); }
+        if steps.bass { p.mark("the bass is played"); p.take(1, UPPER, 200, 300, false); }
         for n in 0..steps.patches { p.mark(&format!("PATCH {}", n + 1)); p.k.button(PATCH, true); p.wait(TAP_MS); p.k.button(PATCH, false); p.wait(40); }
         if steps.first_dial { p.mark("K1 to 60"); p.dial(0, 60); }
         if steps.second_dial { p.mark("K2 to 60"); p.dial(1, 60); }
-        for key in HELD.iter().take(steps.held) { p.mark(&format!("U{key} held")); p.key(UPPER + key - 1, true); p.wait(HELD_APART_MS); }
+        for key in HELD.iter().take(steps.held) { p.mark(&format!("U{key} held")); p.key(UPPER + key - 1, true); if steps.apart { p.wait(HELD_APART_MS); } }
         p.mark("nothing more is done");
-        p.wait(1500);
+        p.wait(4000);
         let tail = p.k.m.soc.periph.audio.len() & !1;
         p.wait(HEARD_MS);
         Take { audio: p.k.m.soc.periph.audio.clone(), tail, seen: p.seen, marks: p.marks, pads: p.k.pads()[..2].to_vec() }
@@ -143,12 +153,13 @@ fn by_half_seconds(with: &Take, without: &Take) {
 
 fn shortest_steps(package: &[u8], shown: u32, places: &Places) {
     let beat = Steps { dry: true, ..Steps::default() };
-    let tried: [(&str, Steps); 12] = [
+    let tried: [(&str, Steps); 13] = [
         ("beat alone", beat), ("beat, drum not made dry", Steps { dry: false, ..beat }), ("beat, bass", Steps { bass: true, ..beat }),
         ("beat, PATCH three times", Steps { patches: 3, ..beat }), ("beat, K1", Steps { first_dial: true, ..beat }), ("beat, K2", Steps { second_dial: true, ..beat }),
         ("beat, five keys held", Steps { held: 5, ..beat }), ("beat, PATCH three times, five keys held", Steps { patches: 3, held: 5, ..beat }),
         ("beat, bass, PATCH three times, five keys held", Steps { bass: true, patches: 3, held: 5, ..beat }), ("all but K1", Steps { first_dial: false, ..WHOLE_CASE }),
         ("all but K2", Steps { second_dial: false, ..WHOLE_CASE }), ("all with one key held", Steps { held: 1, ..WHOLE_CASE }),
+        ("all, the keys one second apart", Steps { apart: true, ..WHOLE_CASE }),
     ];
     println!("  what the kick loop adds below 150 Hz in each of the last eight half seconds:");
     for some in tried.chunks(2) {
@@ -195,6 +206,25 @@ fn old_rule(found: &[f32]) -> bool {
 
 fn near(list: &[f32], at: f32, within: f32) -> Option<f32> { list.iter().cloned().filter(|f| (f - at).abs() <= within).min_by(|a, b| (a - at).abs().total_cmp(&(b - at).abs())) }
 
+fn bass_heard_as_a_kick(package: &[u8], shown: u32, places: &Places, kick: &Sound, alone: &[i16], folder: &str) {
+    let none = Player::bass_only(package, shown, places);
+    let bass = &none.audio[none.tail..];
+    let heard = Sound::stereo(bass).onsets_like(kick);
+    println!("  the case without its beat, no kick was ever played: the ear hears kicks at {heard:.0?} ms");
+    for at in heard {
+        for margin in [300.0, 450.0, 600.0, 900.0] {
+            if at < margin || ms_at(at + margin) > bass.len() { continue; }
+            let piece = &bass[ms_at(at - margin)..ms_at(at + margin)];
+            if near(&Sound::stereo(piece).onsets_like(kick), margin, 45.0).is_none() { continue; }
+            std::fs::create_dir_all(format!("{folder}/piece")).expect("a folder");
+            std::fs::write(format!("{folder}/piece/bass-heard-as-a-kick.wav"), wav::file(piece, 2, 44118)).expect("a file");
+            std::fs::write(format!("{folder}/piece/kick-alone.wav"), wav::file(alone, 2, 44118)).expect("a file");
+            println!("  cut out: {margin:.0} ms on both sides of {at:.0} ms, heard as a kick where only the bass plays");
+            return;
+        }
+    }
+}
+
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let (package, folder) = (std::fs::read(format!("{}/package.fwsc", a[1])).expect("package"), &a[1]);
@@ -216,6 +246,7 @@ fn main() {
     println!("  pads 1 and 2 at the end: {:x?}, with the kick loop muted {:x?}", whole.pads, muted.pads);
     by_half_seconds(&whole, &muted);
     let (with, without) = (whole.audio[whole.tail..].to_vec(), muted.audio[muted.tail..].to_vec());
+    bass_heard_as_a_kick(&package, shown, &places, &kick, &alone, folder);
     let there = added(&with, &without);
     println!("  over the last eight seconds the kick loop adds at most {there:.0}, the kick alone reaches {:.0}", low(&alone).into_iter().fold(0.0, f32::max));
     shortest_steps(&package, shown, &places);
