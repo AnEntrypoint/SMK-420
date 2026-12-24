@@ -8,8 +8,8 @@
 #include "lines_sound.h"
 #include "stored_form.h"
 enum { PADS = 3, SETUPS = 3, KEYS = 7, MOST_OPS = 9, DEEP = 16, SPAN = 3840 };
-enum { TOUCH, KEEP, FREE, CALL, ERASE, RECORD, STORE_SET, STORE_LOOPS, LOAD, BACK, OPS };
-static const char *const OP[OPS] = {"touch", "keep", "empty", "call", "erase", "record", "store set", "store loops", "load", "undo"};
+enum { DO_TOUCH, DO_KEEP, DO_FREE, DO_CALL, DO_ERASE, DO_RECORD, STORE_SET, STORE_LOOPS, DO_LOAD, STEP_BACK, ACTS };
+static const char *const OP[ACTS] = {"touch", "keep", "empty", "call", "erase", "record", "store set", "store loops", "load", "undo"};
 typedef struct { uint32_t shape; uint8_t on, pad, loop; } move_t;
 typedef struct { move_t run[KEYS]; uint8_t loop[PADS]; } world_t;
 typedef struct { move_t run[KEYS]; uint8_t used; } setup_t;
@@ -63,30 +63,30 @@ static int does(act_t a, uint32_t n)
 {
     uint32_t k = a.which % KEYS, s = a.which % SETUPS, pad = a.which % PADS;
     switch (a.op) {
-    case TOUCH: {
+    case DO_TOUCH: {
         if (of_loop(control_key[k]) && !world.loop[(control_key[k] - KEY_LOOPS) / OWN_ROOM]) return 0;
         keeps_past(0, 0);
         turns_a_knob(control_key[k], n * 7u + a.which);
         const line_t *e = lines_find(&in.lines, control_key[k]);
         world.run[k] = e && line_runs(e) ? (move_t){shape_of(e), 1, e->pad, world.loop[e->pad]} : (move_t){0};
         return 1; }
-    case KEEP: if (setup[s].used) return 0; a_setup_key(s, 60); setup[s].used = 1; memcpy(setup[s].run, world.run, sizeof world.run); return 1;
-    case FREE: if (!setup[s].used) return 0; a_setup_key(s, 1200); memset(&setup[s], 0, sizeof setup[s]); return 1;
-    case CALL:
+    case DO_KEEP: if (setup[s].used) return 0; a_setup_key(s, 60); setup[s].used = 1; memcpy(setup[s].run, world.run, sizeof world.run); return 1;
+    case DO_FREE: if (!setup[s].used) return 0; a_setup_key(s, 1200); memset(&setup[s], 0, sizeof setup[s]); return 1;
+    case DO_CALL:
         if (!setup[s].used) return 0;
         keeps_past(1, 0);
         a_setup_key(s, 60);
         calls++;
         for (k = 0; k < KEYS; k++) if (in_setup(k)) { move_t m = setup[s].run[k]; world.run[k] = m.on && m.loop && m.loop == world.loop[m.pad] ? m : (move_t){0}; wakes += world.run[k].on; }
         return 1;
-    case ERASE:
+    case DO_ERASE:
         if (!world.loop[pad]) return 0;
         keeps_past(0, 0);
         erases(pad);
         world.loop[pad] = 0;
         for (k = 0; k < KEYS; k++) if (world.run[k].on && world.run[k].pad == pad) world.run[k] = (move_t){0};
         return 1;
-    case RECORD: if (world.loop[pad] || loop_full(&in.loops.loop[pad])) return 0; keeps_past(0, 0); takes(pad); if (!loop_full(&in.loops.loop[pad])) { snprintf(why, sizeof why, "the take on pad %u is not there", pad); return -1; } world.loop[pad] = (uint8_t)++loops_made; return 1;
+    case DO_RECORD: if (world.loop[pad] || loop_full(&in.loops.loop[pad])) return 0; keeps_past(0, 0); takes(pad); if (!loop_full(&in.loops.loop[pad])) { snprintf(why, sizeof why, "the take on pad %u is not there", pad); return -1; } world.loop[pad] = (uint8_t)++loops_made; return 1;
     case STORE_SET: case STORE_LOOPS:
         if (a.op == STORE_LOOPS && !OPEN_ONES) return 0;
         writes(a.op == STORE_LOOPS);
@@ -94,7 +94,7 @@ static int does(act_t a, uint32_t n)
         stored_world = world;
         memcpy(stored_setup, setup, sizeof setup);
         return 1;
-    case LOAD: {
+    case DO_LOAD: {
         if (!stored_holds) return 0;
         keeps_past(1, stored_holds == HOLDS_SET);
         loads();
@@ -104,7 +104,7 @@ static int does(act_t a, uint32_t n)
         for (k = 0; k < KEYS; k++) world.run[k] = moved_to(stored_world.run[k], &stored_world);
         if (stored_holds == HOLDS_SET) for (s = 0; s < SETUPS; s++) { setup[s].used = stored_setup[s].used; for (k = 0; k < KEYS; k++) setup[s].run[k] = in_setup(k) ? moved_to(stored_setup[s].run[k], &stored_world) : (move_t){0}; }
         return 1; }
-    case BACK:
+    case STEP_BACK:
         if (!pasts) return 0;
         undo(&in);
         wait(100);
@@ -147,7 +147,7 @@ static uint32_t dice = 1;
 static uint32_t rolls(uint32_t n) { dice = dice * 1103515245u + 12345u; return (dice >> 16) % n; }
 static void model(uint32_t many)
 {
-    static const uint8_t OFTEN[] = {TOUCH, TOUCH, TOUCH, TOUCH, KEEP, KEEP, KEEP, FREE, CALL, CALL, CALL, CALL, ERASE, RECORD, RECORD, STORE_SET, STORE_SET, STORE_LOOPS, STORE_LOOPS, LOAD, LOAD, LOAD, BACK, BACK, BACK, BACK};
+    static const uint8_t OFTEN[] = {DO_TOUCH, DO_TOUCH, DO_TOUCH, DO_TOUCH, DO_KEEP, DO_KEEP, DO_KEEP, DO_FREE, DO_CALL, DO_CALL, DO_CALL, DO_CALL, DO_ERASE, DO_RECORD, DO_RECORD, STORE_SET, STORE_SET, STORE_LOOPS, STORE_LOOPS, DO_LOAD, DO_LOAD, DO_LOAD, STEP_BACK, STEP_BACK, STEP_BACK, STEP_BACK};
     act_t best[MOST_OPS];
     uint32_t fails = 0, shortest = MOST_OPS + 1u;
     for (uint32_t run = 0; run < many; run++) {
@@ -164,7 +164,7 @@ static void model(uint32_t many)
     if (fails) {
         (void)plays_right(best, shortest);
         printf("shortest:");
-        for (uint32_t n = 0; n < shortest; n++) { printf(" %s %u%s", OP[best[n].op], best[n].op == TOUCH ? best[n].which % KEYS : best[n].op == STORE_SET || best[n].op == STORE_LOOPS || best[n].op == LOAD || best[n].op == BACK ? 0u : best[n].which % 3u, n + 1u < shortest ? "," : ""); }
+        for (uint32_t n = 0; n < shortest; n++) { printf(" %s %u%s", OP[best[n].op], best[n].op == DO_TOUCH ? best[n].which % KEYS : best[n].op == STORE_SET || best[n].op == STORE_LOOPS || best[n].op == DO_LOAD || best[n].op == STEP_BACK ? 0u : best[n].which % 3u, n + 1u < shortest ? "," : ""); }
         printf(" -> %s\n", why);
     }
     told("store, load, undo and setups give the moves of a plain model", !fails && wakes > many / 20u);
