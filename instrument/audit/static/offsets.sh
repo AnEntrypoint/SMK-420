@@ -9,6 +9,9 @@ char told_lines[1 + offsetof(instrument_t, lines.line)];
 char told_line[1 + sizeof(line_t)];
 char told_state[1 + offsetof(line_t, state)];
 char told_kept[1 + offsetof(line_t, kept)];
+char told_loops[1 + offsetof(instrument_t, loops.loop)];
+char told_loop[1 + sizeof(loop_t)];
+char told_playing[1 + offsetof(loop_t, state)];
 END
 "$JIELI_TOOLCHAIN/pi32v2/bin/clang" -target pi32v2 -mcpu=r3 -mfprev1 -Os -fno-builtin -fno-common -w -DINSTRUMENT_ON_KEYBOARD -I"$1" -I"$1/firmware/hal" -I"$1/firmware/src" -c "$work/told.c" -o "$work/told.o"
 "$JIELI_TOOLCHAIN/common/bin/objdump" -t "$work/told.o" | awk '$NF ~ /^told_/ { print $(NF-1), substr($NF, 6) }' | while read -r size name; do echo "$name $((0x$size - 1))"; done

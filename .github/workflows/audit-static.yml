@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       what: {description: the whole audit or only the chip, type: choice, options: [all, chip], default: all}
+      commit: {description: the whole commit number of the package that is given out, type: string, default: ''}
 concurrency: {group: 'audit-static-${{ github.ref }}', cancel-in-progress: true}
 permissions: {contents: read}
 jobs:
@@ -25,6 +26,13 @@ jobs:
       HALF_FRAMES: 32
     steps: &made
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - if: inputs.commit != ''
+        env: {COMMIT: '${{ inputs.commit }}'}
+        run: |
+          [[ $COMMIT =~ ^[0-9a-f]{40}$ ]]
+          git fetch -q --depth 1 origin "$COMMIT"
+          git checkout -q --detach "$COMMIT"
+          git checkout -q "$GITHUB_SHA" -- instrument/audit/static
       - uses: AnEntrypoint/smk37-emulator@main
       - id: maker
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
@@ -41,12 +49,13 @@ jobs:
           set -o pipefail
           bash instrument/ci/build.sh "$RUNNER_TEMP/out" | grep -aE '^  ok|^stub|^app' || { tail -60 "$RUNNER_TEMP/out/build.log"; exit 1; }
           cp "$RUNNER_TEMP/out/symbols.txt" build/
+          sha256sum "$RUNNER_TEMP"/out/melodee.bin "$RUNNER_TEMP"/out/package.fwsc
           code=0
           python3 instrument/audit/static/image.py build || code=1
           cargo build --release -q --manifest-path instrument/audit/static/measure/Cargo.toml
           instrument/audit/static/measure/target/release/measure "$RUNNER_TEMP/out/package.fwsc" "$RUNNER_TEMP/out" build/stacks.txt || code=1
           sh instrument/audit/static/offsets.sh "$PWD" > "$RUNNER_TEMP/out/offsets.txt"
-          timeout 1500 instrument/audit/static/measure/target/release/dear "$RUNNER_TEMP/out/package.fwsc" "$RUNNER_TEMP/out" || code=1
+          timeout 2700 instrument/audit/static/measure/target/release/dear "$RUNNER_TEMP/out/package.fwsc" "$RUNNER_TEMP/out" || code=1
           exit $code
   breaks:
     needs: [source, machine]

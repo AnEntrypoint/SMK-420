@@ -28,16 +28,21 @@ shutil.copytree(TREE / 'instrument', WORK / 'instrument')
 store = (CONTROLS / 'store.h').read_text()
 bar = 'e->chunk[bar] = (uint8_t)c;'
 slot = 'b->line = (uint8_t)(slot - l->line);'
-store = replaced(store, bar, 'if (bar >= LINE_BARS) { outside++; last_bar = (int32_t)bar; } if (!e->bars || e->key != asked_key) elsewhere++; ' + bar)
-store = replaced(store, slot, slot + ' asked_key = (uint8_t)key;')
-(CONTROLS / 'store.h').write_text(store)
-hands = (CONTROLS / 'instrument.h').read_text()
-hit = 'if (part == KO_PART) { ko_note(i, tick, note, velocity); return; }'
-hands = replaced(hands, hit, 'struck += velocity != 0; ' + hit)
-(CONTROLS / 'instrument.h').write_text(hands.replace('enum {', 'static uint32_t outside, elsewhere, asked_key, struck; static int32_t last_bar;\nenum {', 1))
-test = (CONTROLS / 'store_test.c').read_text()
-(CONTROLS / 'bounds.c').write_text('#include <stddef.h>\n' + test[:test.index('int main(void)')] + (HERE / 'bounds.c').read_text())
-red = runs('bounds', CONTROLS / 'bounds.c', ['-m32', *(['-DHAS_PHRASE'] if 'static void phrase_closes(' in hands else [])])
+whole = bar in store
+red = 0
+if whole:
+    store = replaced(store, bar, 'if (bar >= LINE_BARS) { outside++; last_bar = (int32_t)bar; } if (!e->bars || e->key != asked_key) elsewhere++; ' + bar)
+    store = replaced(store, slot, slot + ' asked_key = (uint8_t)key;')
+    (CONTROLS / 'store.h').write_text(store)
+    hands = (CONTROLS / 'instrument.h').read_text()
+    hit = 'if (part == KO_PART) { ko_note(i, tick, note, velocity); return; }'
+    hands = replaced(hands, hit, 'struck += velocity != 0; ' + hit)
+    (CONTROLS / 'instrument.h').write_text(hands.replace('enum {', 'static uint32_t outside, elsewhere, asked_key, struck; static int32_t last_bar;\nenum {', 1))
+    test = (CONTROLS / 'store_test.c').read_text()
+    (CONTROLS / 'bounds.c').write_text('#include <stddef.h>\n' + test[:test.index('int main(void)')] + (HERE / 'bounds.c').read_text())
+    red = runs('bounds', CONTROLS / 'bounds.c', ['-m32', *(['-DHAS_PHRASE'] if 'static void phrase_closes(' in hands else [])])
+else:
+    print('moves of bars are not in this source: moves.py looks at the moves')
 pays = re.search(r'^static void link_pays\(void\)\n.*?^}\n', (TREE / 'firmware/src/instrument.c').read_text(), re.M | re.S)[0]
 stall = replaced((HERE / 'stall.c').read_text(), 'PAYS\n', pays)
 cases = {'stall': pays, 'stall-red-rest-of-a-message': replaced(pays, 'if (kind >= 4u && kind <= 7u && leaves_out) continue;', '')}

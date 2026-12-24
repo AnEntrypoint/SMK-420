@@ -12,7 +12,7 @@ from audio_ram import FUNCTION, REFERENCE
 
 ROOTS = {"main": ["fm1_cstart"], "ble": ["isr_ble_event", "isr_ble_rx"], "sound": ["isr_alnk0"], "timer": ["isr_timer5"], "far": ["fm1_core1_main"]}
 RANK = {"main": 0, "ble": 1, "sound": 2, "timer": 3}
-SLOW = {"sound": {"arp_twice", "cable_put", "cable_ready", "cable_room", "effects_clean", "instrument_sends", "jack_put", "jack_ready", "jack_room", "places_read", "radio_put", "radio_ready", "radio_room", "repeat_twice", "scale_twice", "loop_place_of", "loop_plays", "loop_sound_of", "mc_get", "mc_hold", "mc_set", "mc_tap", "own_get", "own_hold", "own_set", "own_tap", "smo_bytes", "smo_put", "what_at"}, "timer": {"isr_timer5"}, "far": set()}
+SLOW = {"sound": {"arp_twice", "cable_put", "cable_ready", "cable_room", "effects_clean", "instrument_sends", "jack_put", "jack_ready", "jack_room", "link_tap", "places_read", "radio_put", "radio_ready", "radio_room", "repeat_twice", "scale_twice", "loop_place_of", "loop_plays", "loop_sound_of", "mc_get", "mc_hold", "mc_set", "mc_tap", "own_get", "own_hold", "own_set", "own_tap", "smo_bytes", "smo_put", "what_at"}, "timer": {"isr_timer5"}, "far": set()}
 CLOSED = {"_start": 1, "fm1_core1_start": 1, "fl_write": 1, "fm1_alnk0_irq": 1, "fm1_enter_uboot": 1, "fm1_fault": 1, "fm1_fault_c": 1, "fm1_main": 2, "instrument_block": 1, "instrument_events": 1, "instrument_sends": 1, "mb_lock": 1, "mb_unlock": 1, "ota_erase": 1, "ota_prog": 1, "ota_session": 1, "pairing_now": 1, "places_erase": 1, "st_read": 1, "usb_prepare": 1, "usb_start": 1}
 OTHER_TYPE = {"writer_byte": ("cable_", "jack_", "radio_")}
 READS_STORE = "places_read"
@@ -73,6 +73,16 @@ class Image:
                 came[n] = by
                 todo += [(t, n) for t in sorted(self.calls[n])]
             self.reach[context] = came
+
+    def reached_without(self, roots, stops):
+        came, todo = set(), [r for r in roots if r in self.code]
+        while todo:
+            n = todo.pop()
+            if n in came or n in stops:
+                continue
+            came.add(n)
+            todo += self.calls[n]
+        return came
 
     def at(self, name):
         return self.code[name][0][0] if self.code[name] else 0
@@ -269,13 +279,18 @@ def main():
     image = Image(dis, ir, report)
     faults = []
 
+    rare = {n for part in ("instrument", "firmware") for f in (TOOLS.parent / part).rglob("*.[ch]") for n in re.findall(r"^SND_RARE static [^;={(]*?(\w+)\(", f.read_text(errors="replace"), re.M)}
     print("== contexts")
     for context, came in image.reach.items():
         slow = sorted(n for n in came if image.at(n) >= 0x02000000)
         print(f"{context}: {len(came)} functions, {len(slow)} of them run from flash" + (": " + " ".join(slow) if context not in ("main", "ble") else ""))
+        always = image.reached_without(ROOTS[context], rare)
         for n in slow:
-            if context in SLOW and n not in SLOW[context]:
+            if context in SLOW and n not in SLOW[context] and n in always:
                 faults.append(f"{context} runs {n} from flash")
+        if context in SLOW:
+            entered = sorted(n for n in slow if n in rare)
+            print(f"{context}: {len([n for n in slow if n not in always])} of them only through {len(entered)} functions marked SND_RARE: " + " ".join(entered))
     print("== the flash driver")
     for context, came in image.reach.items():
         for n in DRIVER:

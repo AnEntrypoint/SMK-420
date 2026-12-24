@@ -69,6 +69,7 @@ snd_tape_level|far main sound
 snd_turns|far main sound
 so_r|main timer
 so_w|main timer
+sound_heard|main sound
 sound_out|main sound
 sound_runs|sound timer
 sx_busy|main timer
