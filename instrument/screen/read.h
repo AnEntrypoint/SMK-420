@@ -195,7 +195,7 @@ static void read_tell_text(FILE *to, const char *text)
     fputc('"', to);
 }
 
-static void read_tell(FILE *to, uint32_t ms, const screen_t *s, const uint16_t *glass)
+static void read_tell_open(FILE *to, uint32_t ms, const screen_t *s, const uint16_t *glass)
 {
     int32_t x = 0, y = 0;
     uint32_t unlike = read_again(s, glass, &x, &y);
@@ -250,5 +250,7 @@ static void read_tell(FILE *to, uint32_t ms, const screen_t *s, const uint16_t *
         for (uint32_t k = 0; k < SCREEN_LANE; k++) fprintf(to, "%s%d", k ? "," : "", s->extra->lane[k]);
         fprintf(to, "]}");
     }
-    fprintf(to, "}\n");
+    fprintf(to, "}");
 }
+
+static void read_tell(FILE *to, uint32_t ms, const screen_t *s, const uint16_t *glass) { read_tell_open(to, ms, s, glass); fputc('\n', to); }
