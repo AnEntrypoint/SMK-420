@@ -406,3 +406,363 @@ knob K4 is -50
 listen low 600
 during low tap U13 300
 low sound
+
+case globe-held-soon-after-tapping-keeps-the-tempo
+covers globe@tap
+in S
+repeat 4
+tap GLOBE
+wait 340
+end
+screen has "1"
+wait 1000
+down GLOBE
+given hold
+knob K3 is 150
+up GLOBE
+wait 500
+down GLOBE
+given hold
+knob K3 is 150
+up GLOBE
+
+case globe-held-later-after-tapping-keeps-the-tempo
+covers globe@tap
+in S
+repeat 4
+tap GLOBE
+wait 340
+end
+screen has "1"
+wait 1200
+down GLOBE
+given hold
+knob K3 is 150
+up GLOBE
+wait 500
+down GLOBE
+given hold
+knob K3 is 150
+up GLOBE
+
+case globe-and-a-low-key-after-tapping-keep-the-tempo
+covers globe@tap low-octave@globe
+in S
+repeat 4
+tap GLOBE
+wait 340
+end
+screen has "1"
+wait 300
+down GLOBE
+given hold
+knob K3 is 150
+tap L2
+wait 200
+up GLOBE
+wait 500
+down GLOBE
+given hold
+knob K3 is 150
+up GLOBE
+
+case quick-hand-after-patch-counts-every-click
+covers k4:s
+in S
+knobs noted
+turn K4 -3 over 300
+wait 700
+tap PATCH 600
+wait 5
+turn K4 3 over 300
+wait 500
+knobs K4-K4 as noted
+listen bare 600
+during bare tap U13 300
+bare sound
+
+case quick-hand-after-para-counts-every-click
+covers k4:s
+in S
+knobs noted
+turn K4 -3 over 300
+wait 700
+tap PARA 600
+wait 5
+turn K4 3 over 300
+wait 500
+knobs K4-K4 as noted
+listen bare 600
+during bare tap U13 300
+bare sound
+
+case quick-hand-after-fx-counts-every-click
+covers k4:s
+in S
+knobs noted
+turn K4 -3 over 300
+wait 700
+tap FX 600
+wait 5
+turn K4 3 over 300
+wait 500
+knobs K4-K4 as noted
+listen bare 600
+during bare tap U13 300
+bare sound
+
+case quick-hand-after-scale-counts-every-click
+covers k4:s
+in S
+knobs noted
+turn K4 -3 over 300
+wait 700
+tap SCALE 600
+wait 5
+turn K4 3 over 300
+wait 500
+knobs K4-K4 as noted
+listen bare 600
+during bare tap U13 300
+bare sound
+
+case quick-hand-after-chord-counts-every-click
+covers k4:s
+in S
+knobs noted
+turn K4 -3 over 300
+wait 700
+tap CHORD 600
+wait 5
+turn K4 3 over 300
+wait 500
+knobs K4-K4 as noted
+listen bare 600
+during bare tap U13 300
+bare sound
+
+case quick-hand-after-globe-counts-every-click
+covers k4:s
+in S
+knobs noted
+turn K4 -3 over 300
+wait 700
+tap GLOBE 600
+wait 5
+turn K4 3 over 300
+wait 500
+knobs K4-K4 as noted
+listen bare 600
+during bare tap U13 300
+bare sound
+
+case quick-hand-after-seq-counts-every-click
+covers k4:s
+in S
+knobs noted
+turn K4 -3 over 300
+wait 700
+tap SEQ 600
+wait 5
+turn K4 3 over 300
+wait 500
+knobs K4-K4 as noted
+listen bare 600
+during bare tap U13 300
+bare sound
+
+case quick-hand-after-arp-counts-every-click
+covers k4:s
+in S
+knobs noted
+turn K4 -3 over 300
+wait 700
+tap ARP 600
+wait 5
+turn K4 3 over 300
+wait 500
+knobs K4-K4 as noted
+listen bare 600
+during bare tap U13 300
+bare sound
+
+case quick-hand-after-rep-counts-every-click
+covers k4:s
+in S
+knobs noted
+turn K4 -3 over 300
+wait 700
+tap REP 600
+wait 5
+turn K4 3 over 300
+wait 500
+knobs K4-K4 as noted
+listen bare 600
+during bare tap U13 300
+bare sound
+
+case quick-hand-after-kb-counts-every-click
+covers k4:s
+in S
+knobs noted
+turn K4 -3 over 300
+wait 700
+tap KB 600
+wait 5
+turn K4 3 over 300
+wait 500
+knobs K4-K4 as noted
+listen bare 600
+during bare tap U13 300
+bare sound
+
+case quick-hand-after-fb-counts-every-click
+covers k4:s
+in S
+knobs noted
+turn K4 -3 over 300
+wait 700
+tap FB 600
+wait 5
+turn K4 3 over 300
+wait 500
+knobs K4-K4 as noted
+listen bare 600
+during bare tap U13 300
+bare sound
+
+case quick-hand-over-the-release-of-kb
+covers k4:s
+in S
+down KB
+wait 400
+turn K4 -4 over 200
+up KB
+turn K4 -3 over 150
+wait 700
+knob K4 is 0
+turn K4 -200 over 1600
+wait 300
+knob K4 is -100
+listen bare 600
+during bare tap U13 300
+bare sound
+
+case quick-hand-over-the-release-of-fx
+covers k4:s
+in S
+down FX
+wait 400
+turn K4 -4 over 200
+up FX
+turn K4 -3 over 150
+wait 700
+knob K4 is 0
+turn K4 -200 over 1600
+wait 300
+knob K4 is -100
+listen bare 600
+during bare tap U13 300
+bare sound
+
+case quick-hand-over-the-release-of-para
+covers k4:s
+in S
+down PARA
+wait 400
+turn K4 -4 over 200
+up PARA
+turn K4 -3 over 150
+wait 700
+knob K4 is 0
+turn K4 -200 over 1600
+wait 300
+knob K4 is -100
+listen bare 600
+during bare tap U13 300
+bare sound
+
+case quick-hand-over-the-release-of-arp
+covers k4:s
+in S
+down ARP
+wait 400
+turn K4 -4 over 200
+up ARP
+turn K4 -3 over 150
+wait 700
+knob K4 is 0
+turn K4 -200 over 1600
+wait 300
+knob K4 is -100
+listen bare 600
+during bare tap U13 300
+bare sound
+
+case quick-hand-over-the-release-of-rep
+covers k4:s
+in S
+down REP
+wait 400
+turn K4 -4 over 200
+up REP
+turn K4 -3 over 150
+wait 700
+knob K4 is 0
+turn K4 -200 over 1600
+wait 300
+knob K4 is -100
+listen bare 600
+during bare tap U13 300
+bare sound
+
+case quick-hand-over-the-release-of-patch
+covers k4:s
+in S
+down PATCH
+wait 400
+turn K4 -4 over 200
+up PATCH
+turn K4 -3 over 150
+wait 700
+knob K4 is 0
+turn K4 -200 over 1600
+wait 300
+knob K4 is -100
+listen bare 600
+during bare tap U13 300
+bare sound
+
+case quick-hand-over-the-release-of-scale
+covers k4:s
+in S
+down SCALE
+wait 400
+turn K4 -4 over 200
+up SCALE
+turn K4 -3 over 150
+wait 700
+knob K4 is 0
+turn K4 -200 over 1600
+wait 300
+knob K4 is -100
+listen bare 600
+during bare tap U13 300
+bare sound
+
+case quick-hand-over-the-release-of-chord
+covers k4:s
+in S
+down CHORD
+wait 400
+turn K4 -4 over 200
+up CHORD
+turn K4 -3 over 150
+wait 700
+knob K4 is 0
+turn K4 -200 over 1600
+wait 300
+knob K4 is -100
+listen bare 600
+during bare tap U13 300
+bare sound

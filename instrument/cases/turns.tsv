@@ -43,9 +43,9 @@ k4@knob-bank	K4	S K	FILTER	-100	100	0	-	lead	low brightness under rest by 1; hig
 k4@knob-bank	K4	M A	-	-	-	-	clear	message	radio turns 16 23	-	stays
 k5@knob-bank	K5	S K	NOISE	0	100	0	-	lead short	high level over rest by 6 from 900	KB on	stays
 k5@knob-bank	K5	M A	-	-	-	-	clear	message	radio turns 16 24	-	stays
-k6@knob-bank	K6	S K	SCATTER	0	100	0	-	held	high movement over rest by 1	KB on	stays
+k6@knob-bank	K6	S K	SCATTER	0	100	0	down KB; given hold; dial K1 60; up KB	held	high movement over low by 1	KB on	stays
 k6@knob-bank	K6	M A	-	-	-	-	clear	message	radio turns 16 25	-	stays
-k7@knob-bank	K7	S K	SHIMMER	0	100	0	-	lead short	high level over rest by 6 from 900	KB on	stays
+k7@knob-bank	K7	S K	SHIMMER	0	100	0	down KB; given hold; dial K1 60; up KB	lead short	high level over low by 3 from 900	KB on	stays
 k7@knob-bank	K7	M A	-	-	-	-	clear	message	radio turns 16 26	-	stays
 k8@knob-bank	K8	S K	-	-100	100	-	-	held	low dips by 10 every 500; high dips by 10 every 500; high differs from low	KB on	stays
 k8@knob-bank	K8	M A	-	-	-	-	clear	message	radio turns 16 27	-	stays

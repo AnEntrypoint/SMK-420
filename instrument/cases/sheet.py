@@ -55,6 +55,7 @@ turns = runpy.run_path(str(here / 'turns.py'))
 cases, given = blocks()
 found = verdicts()
 doubt = dict(line.split('\t')[:2] for line in (here / 'not-known.tsv').read_text().splitlines()) if (here / 'not-known.tsv').exists() else {}
+broken = dict(line.split('\t') for line in (here / 'known-wrong.tsv').read_text().splitlines())
 caught_by = here.parent / 'audit/mutation/planted.tsv'
 marks = [line.split('\t') for line in caught_by.read_text().splitlines()] if caught_by.exists() else [['check', 'fault', 'commit', 'run', 'result']]
 assert marks[0][:5] == ['check', 'fault', 'commit', 'run', 'result'], 'planted.tsv: check, fault, commit, run, result'
@@ -84,6 +85,7 @@ for control, hold, side, job, *_ in table:
         elif not mine: state, why = 'unknown', 'no case played in this setup'
         elif missing: state, why = 'unknown', 'never worked by a right case of its own: ' + ' '.join(missing)
         else: state, why = 'proven', ''
+        if row in broken and state != 'wrong' and (missing or not mine): state, why = 'wrong', broken[row]
         noticed = {part for name in right for part, kind in caught.get((name, setup), {}).items() if kind in EFFECT}
         never = [name for name in right if name not in planted and not any(kind in EFFECT for kind in caught.get((name, setup), {}).values())]
         still = [part for part in parts or sorted({token for word, token in BUTTONS.items() if word in control.split(' ')}) if part not in noticed]

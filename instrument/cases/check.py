@@ -78,6 +78,7 @@ for file, text in texts:
 bad += untested
 bad += [f'map.tsv has twice: {r}' for r in sorted({r for r in names if names.count(r) > 1})] + [f'rows.txt is not map.tsv: {r}' for r in sorted(rows ^ set(names))]
 bad += [f'no such row: {r}' for r in sorted(covered - rows)] + [f'no case for row: {r}' for r in sorted(rows - covered)] + [f'no such given: {g}' for g in sorted(used - given)]
+bad += [f'known-wrong.tsv: no such row: {line}' for line in (here / 'known-wrong.tsv').read_text().splitlines() if line.split('\t')[0] not in rows or line.count('\t') != 1]
 ready = here / 'ready.txt'
 bad += [f'ready.txt: no such case: {r}' for r in (ready.read_text().split() if ready.exists() else []) if r not in seen]
 print('\n'.join(bad) or f'{len(seen)} cases, {len(rows)} rows of the map, all covered')

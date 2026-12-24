@@ -54,6 +54,7 @@ must pass (`smk37 run ready`). What a run saw is kept a week as `seen-0` and so 
 - `played`: every key, knob and fader of the row was worked by its own case of `turns.tsv`, with the row's button down, and none ended wrong.
 - `proven`: played, every one of those cases was seen to turn red by a planted fault, and each control was noticed when it was held still, by sound, message, light or memory; a name or value on the screen does not count. Faults are the tool's (`--plant`) or those of the source: in `instrument/audit/mutation/planted.tsv` (check, fault, commit, run, result) a line counts with a run's number and `red`.
 - `wrong`: a case of the row ended wrong. `unknown`: all else, with the reason. `not-known.tsv` names cases whose check cannot be trusted yet.
+- `known-wrong.tsv`: a row and a fault confirmed in the source. The row is wrong until every control of it has its own right case.
 
 ## One case for every control
 

@@ -1,0 +1,3 @@
+k6@knob-bank	SCATTER: nothing in the sound reads its value (A69)
+k1-k3-k6@note-repeat	GATE: nothing reads its value (A69)
+k6@globe	GROOVE reaches ARP and REPEAT, not the loops (A69)
