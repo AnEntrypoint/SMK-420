@@ -22,10 +22,11 @@ put('fn now(&self) -> u64 { self.k.microseconds() / 1000 }', '''fn now(&self) ->
 put('            self.k.wait(1);\n', '            if self.frozen { self.skew += 1000; } else { self.k.wait(1); }\n')
 text = text.replace('self.k.m.soc.read8(at + i)', 'self.seen(at + i)').replace('i16::from_le_bytes([self.k.m.soc.read8(at), self.k.m.soc.read8(at + 1)])', 'i16::from_le_bytes([self.seen(at), self.seen(at + 1)])')
 assert text.count('self.k.m.soc.read8(') == 1 and text.count('self.seen(') == 3
-put('        let mut writes = 0;\n        let mut at = 0;\n', '        self.frozen = self.dead == "frozen";\n        if self.dead == "stale" { for at in self.known.shown..self.known.shown + 696 { let b = self.k.m.soc.read8(at); self.stale.insert(at, b); } }\n        let mut writes = 0;\n        let mut at = 0;\n')
-put('        let heard = Sound::after(before, heard);\n',
-    '        let nothing = vec![Default::default(); (ms as f32 * RATE / 1000.0) as usize * 2];\n        let heard = if self.dead == "mute" || self.dead == "frozen" { Sound::after(&[], &nothing) } else { Sound::after(before, heard) };\n')
-put('case.strict, order.partners)?;\n', 'case.strict, order.partners)?;\n        p.dead = std::env::var("DEAD").unwrap_or_default();\n')
+put('        let mut writes = 0;\n        let mut at = 0;\n', '        self.dead = std::env::var("DEAD").unwrap_or_default();\n        self.frozen = self.dead == "frozen";\n        if self.dead == "stale" { for at in self.known.shown..self.known.shown + 696 { let b = self.k.m.soc.read8(at); self.stale.insert(at, b); } }\n        let mut writes = 0;\n        let mut at = 0;\n')
+put('        let sound = Sound::after(before, heard);\n',
+    '        let hush = if self.dead == "mute" || self.dead == "frozen" { vec![0i16; (ms as f32 * RATE / 1000.0) as usize * 2] } else { vec![] };\n        let sound = if hush.is_empty() { Sound::after(before, heard) } else { Sound::after(&[], &hush) };\n')
+put('            self.around.insert(name.into(), Around::new(before, heard, &after, during.is_empty(), calm_before));\n',
+    '            let (before, heard, after) = if hush.is_empty() { (before.to_vec(), heard.to_vec(), after) } else { (hush.clone(), hush.clone(), hush.clone()) };\n            self.around.insert(name.into(), Around::new(&before, &heard, &after, during.is_empty(), calm_before));\n')
 put('self.looks.push(Look { at, pads: self.k.pads(), lamps });', '''let mut pads = self.k.pads();
                 if self.dead == "bright" { pads[15] = 49; }
                 self.looks.push(Look { at, pads, lamps });''')

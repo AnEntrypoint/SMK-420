@@ -23,6 +23,7 @@ for dead in "$@"; do
     passes=$(sed -n 's/^ok *\([^ ]*\).*/\1/p' "$said" | sort -u)
     [ "$dead" != stale ] || passes=$(for name in $passes; do awk -v name="$name" '$1 == "case" {here = $2 == name} here && /^(screen|knob|dial) / {print name; exit}' "$cases"/*.case; done)
     [ -z "$passes" ] || printf "PASSES ON $dead KEYBOARD: %s\n" $passes
+    [ "$dead" != alive ] || CASES=$passes
     [ "$dead" = alive ] || [ -z "$passes" ] || result=1
 done
 exit $result

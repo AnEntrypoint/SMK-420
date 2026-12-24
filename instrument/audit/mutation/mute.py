@@ -4,8 +4,8 @@ how, place = sys.argv[1], pathlib.Path(sys.argv[2])
 LINE = re.compile(r'^\w+ (?:(?:has|lacks) drum L\d+|dips by \S+ after drum L\d+|onsets .*|repeats every .*)')
 BREAKS = {
     'right': [],
-    'kick': [('instrument/sound/rig.h', '    snd_drum_hit(&r->drums, drum, velocity);', '    if (drum != SND_KICK && drum != SND_KICK_SHORT) snd_drum_hit(&r->drums, drum, velocity);')],
-    'bass': [('instrument/controls/instrument.h', '    if (velocity) snd_part_on_from(&i->rig->part[part], note, velocity, source);', '    if (velocity && part != SOUND_BASS) snd_part_on_from(&i->rig->part[part], note, velocity, source);')],
+    'kick': [('instrument/sound/rig.h', '    snd_drum_hit_from(&r->drums, drum, velocity,', '    if (!(r->drums.kicks >> drum % SND_DRUMS & 1u)) snd_drum_hit_from(&r->drums, drum, velocity,')],
+    'bass': [('instrument/controls/instrument.h', '    if (velocity) snd_part_on_later(&i->rig->part[part],', '    if (velocity && part != SOUND_BASS) snd_part_on_later(&i->rig->part[part],')],
 }
 
 

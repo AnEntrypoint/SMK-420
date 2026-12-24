@@ -1,9 +1,9 @@
 import pathlib, shutil, subprocess, sys, tempfile
 
 MISS = '(s - at).abs() > off'
-WHOLE = 'if !self.running || (count as f32 * gap - self.length_ms).abs() > ROUND_IS_WHOLE_MS {'
+WHOLE = 'if !self.is_rounds_of(count, gap) {'
 KEPT = '.filter(|at| (-reach..self.length_ms + reach).contains(at)).collect()'
-RANGE = '.filter(|at| (self.from_ms..self.to_ms).contains(at)).filter(|at| {'
+RANGE = 'self.sure(strays).into_iter().filter(|at| {'
 BEFORE = 'if known(before) && calm_before { -LOOKED_AROUND_MS } else { 0.0 }'
 AFTER = 'if known(after) { LOOKED_AROUND_MS } else { 0.0 }'
 BOTH = 'if self.running { let all: Vec<f32> = strikes.iter().cloned().filter(|at| (self.from_ms..self.to_ms).contains(at)).collect(); return if RIGHT { Ok(()) } else { Err(String::new()) }; }\n        ' + WHOLE
@@ -19,6 +19,11 @@ HEAR = {
     'a real double becomes one': [(KEPT, '.filter(|at| (-reach..self.length_ms + reach).contains(at)).fold(vec![], |mut kept: Vec<f32>, at| { if kept.last().map_or(true, |last| at - last > 100.0) { kept.push(at); } kept })')],
     'a real double is dropped at the edges only': [(RANGE, RANGE.replace('.filter(|at| {', '.filter(|at| *at > 120.0 && *at < self.length_ms - 120.0).filter(|at| {'))],
     'extra is never told': [('if extra.is_empty() && missing.is_empty()', 'if missing.is_empty()')],
+    'strikes out of place are never found': [('.map(|(_, strays)| strays).unwrap_or_default()', '.map(|_| vec![]).unwrap_or_default()')],
+    'every strike grows louder': [('.loudness() > A_STRIKE_ADDS_DB', '.loudness() > -1000.0')],
+    'no strike grows louder': [('.loudness() > A_STRIKE_ADDS_DB', '.loudness() > 1000.0')],
+    'whatever strikes is the drum': [('fn is_it(&self, size: f32, alike: f32) -> bool { alike >= SAME_WAVE || ', 'fn is_it(&self, size: f32, alike: f32) -> bool { size > -1000.0 || alike >= SAME_WAVE || ')],
+    'what is not the drum counts as it': [('let no = if as_it_stands && !drum.turned { Certainty::No } else { Certainty::Unsure };', 'let no = Certainty::Yes;')],
     'missing is never told': [('if extra.is_empty() && missing.is_empty()', 'if extra.is_empty()')],
     'calm_before always true': [('known(before) && calm_before', 'known(before)')],
     'calm_before always false': [('known(before) && calm_before', 'known(before) && false')],
@@ -32,13 +37,16 @@ CASES = {
     'player: calm_before always false': [(CALM, 'let calm_before = false;')],
     'player: a recording with presses counts as running': [(AROUND, 'Around::new(before, heard, &after, true, calm_before)')],
     'player: onsets are not asked of the strikes': [(ASKS, 'word(1) == "repeats"')],
-    'player: a place may lie anywhere': [('a.length(), 14.0)', 'a.length(), 1400.0)')],
+    'player: a strike out of place is not told': [('if strays.is_empty() { Ok(()) }', 'if strays.len() < 1000 { Ok(()) }')],
+    'player: what may be the drum surely is': [('(self.judge_strikes(w, true), self.judge_strikes(w, false))', '(self.judge_strikes(w, false), self.judge_strikes(w, false))')],
+    'player: a place may lie anywhere': [('a.in_places(&found, &zeros, &places, a.length(), 14.0)', 'a.in_places(&found, &zeros, &places, a.length(), 1400.0)')],
 }
 PROBES = '''
     #[test]
-    fn shown_places_let_extra_strikes_pass() {
+    fn places_tell_extra_strikes() {
         let a = cut(&kicks_at((0..24).map(|i| 250.0 * i as f32)), 2100.0, 2000.0);
-        assert!(at_four_places(&a).is_err(), "places 0 500 1000 1500 are right with strikes at {:.0?}", a.strikes_like(&kick()));
+        let found = a.strikes_like(&kick());
+        assert_eq!(a.out_of_place(&found, &a.inside(&found), &[0.0, 500.0, 1000.0, 1500.0], 2000.0, 14.0).len(), 4, "{found:.0?}");
     }
     #[test]
     fn steady_tells_the_same_extra_strikes() {
@@ -88,10 +96,9 @@ def main():
             right = bool(red) == bool(swaps)
             missed += not right
             print('right' if right else 'WRONG', name, '|', ', '.join(red) or 'all tests green', flush=True)
-        red, said = reds(crate, [], PROBES)
+        red, _ = reds(crate, [], PROBES)
         print('probes red:', red)
-        print('\n'.join(l for l in said.splitlines() if 'are right with strikes' in l))
-        sys.exit(missed > 0)
+        sys.exit(missed + len(red) > 0)
 
 
 main()
