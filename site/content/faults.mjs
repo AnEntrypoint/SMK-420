@@ -54,6 +54,8 @@ export const PLAIN = {
   A53: 'Some sounds make a small click when the firmware changes the precision it computes them with, for example high notes that are held.',
   A54: 'With several large sets stored, there may be no room to replace one of them. The old set stays.',
   A55: 'Setting the speed of a loop by hand while GLOBE and low E or F are held can leave it beside the beat for good.',
+  A56: 'Emptying a stored place looked like storing on the screen, so a set could be deleted by mistake.',
+  A57: 'Making a drum from a sound gives a wrong pitch when the drum key and the note are pressed in the same instant.',
 };
 export function stateOf(text) {
   if (/^closed|^clock closed/.test(text)) return 'closed';

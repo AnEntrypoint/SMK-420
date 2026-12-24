@@ -1,7 +1,7 @@
 import { readFile, writeFile, mkdir, cp, readdir, stat } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { CONTROLS, JOB_SAYS, JOB_LATER, LOW_SAYS, LOW_PLAIN } from './content/controls.mjs';
+import { CONTROLS, FAMILIES, JOB_COMING, JOB_SAYS, JOB_LATER, LOW_SAYS, LOW_PLAIN } from './content/controls.mjs';
 import { DEMOS } from './content/demos.mjs';
 import { rescue } from './content/rescue.mjs';
 import { pages, sheet } from './content/pages.mjs';
@@ -25,7 +25,7 @@ const analysis = {
 };
 
 const valueOf = j => {
-  if (j.id === 'SOUND') return j.places + ' in each family';
+  if (j.id === 'FAMILY') return FAMILIES.join(', ');
   if (j.id === 'START') return 'Any sixteenth';
   if (j.id === 'SET') return '1 to ' + j.places;
   if (j.names.length && j.names.length <= 6) return j.names.join(', ');
@@ -36,7 +36,7 @@ const valueOf = j => {
   return least + ' to ' + j.most;
 };
 const KNOB = i => i < 8 ? 'K' + (i + 1) : 'FADER' + (i - 7), KEYS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-const fill = s => s.replace('{drums}', facts.drums.map(d => d.toLowerCase()).join(', ')).replace('{undo}', facts.undo).replace('{kits}', facts.kits.join(', ')).replace('{rates}', facts.rates.join(', ')).replace('{notes}', 'Notes at once: ' + ['BASS', 'LEAD', 'STAB', 'PAD'].map((n, i) => n + ' ' + facts.notesOf[i]).join(', ') + '.');
+const fill = s => s.replace('{drums}', facts.drums.map(d => d.toLowerCase()).join(', ')).replace('{undo}', facts.undo).replace('{kits}', facts.kits.slice(0, 4).join(', ')).replace('{erase}', facts.eraseMs / 1000).replace('{rates}', facts.rates.join(', ')).replace('{notes}', 'Notes at once: ' + ['BASS', 'LEAD', 'STAB', 'PAD'].map((n, i) => n + ' ' + facts.notesOf[i]).join(', ') + '.');
 const say = id => { if (!JOB_SAYS[id]) throw new Error('no text for ' + id); return JOB_SAYS[id]; };
 const lowNames = { PATCH: LOW_PLAIN.PATCH, PARA: facts.inside, FX: facts.fx, SCALE: KEYS, CHORD: facts.chords, GLOBE: LOW_PLAIN.GLOBE, 'FADER BANK': facts.drums };
 const PAGE_NAME = { 2: 'FADER BANK', 3: 'PATCH', 4: 'PARA', 5: 'FX', 9: 'SCALE', 10: 'CHORD', 11: 'GLOBE' };
@@ -45,10 +45,11 @@ const lowOf = p => { const name = PAGE_NAME[p], later = LOW_SAYS[name].later ?? 
 const COMING = '<strong class="mark">Coming.</strong> ';
 const row = ({ how, says, setup, state }) => `<div class="row${setup ? ' only-' + setup : ''}"><dt>${esc(how)}</dt><dd>${state === 'later' || setup === 'mc' ? '<strong class="mark">Not there yet.</strong> ' : state === 'coming' ? COMING : ''}${fill(says)}</dd></div>`;
 const holds = JSON.parse(await read(live + '/holds.json')), HOLD_OF = ['', 0, 1, 12, 13, 14, 15, 6, 7, 8, 9, 10];
+const markOf = (page, i, id) => page === 12 && !(facts.ownWorks >> i & 1) ? '<strong class="mark">Not there yet.</strong> ' : JOB_COMING.includes(id) || page > 11 ? COMING : '';
 const jobRow = (i, id, side, page = 0) => {
   const j = facts.jobs[id];
-  const shown = side ? '' : holds[HOLD_OF[page]]?.dials[i][1] ?? '', start = !shown || shown === '0' || /^(FAR_|SOUND$|SET$|TEMPO$)/.test(j.id) || /FILTER$/.test(j.id) ? '' : /\ds$/.test(j.most) && /^[\d.]+$/.test(shown) ? shown + ' ms' : shown.replace(/^(\d+\/\d+)\.$/, '$1 dotted');
-  return `<div class="row${side === undefined ? '' : side ? ' only-mc' : ' not-mc'}"><dt>${KNOB(i)}: ${esc(j.name)}</dt><dd>${side ? '<strong class="mark">Not there yet.</strong> ' : ''}${say(j.id)}${JOB_LATER[j.id] ? ` <strong class="mark">Not there yet.</strong> ${JOB_LATER[j.id]}` : ''} <span>${esc(valueOf(j))}${start ? '. At switch-on: ' + esc(start) : ''}${start.endsWith('.') ? '' : '.'}</span></dd></div>`;
+  const shown = side ? '' : holds[HOLD_OF[page]]?.dials[i][1] ?? '', start = !shown || shown === '0' || /^(FAR_|FAMILY$|SET$|TEMPO$)/.test(j.id) || /FILTER$/.test(j.id) ? '' : /\ds$/.test(j.most) && /^[\d.]+$/.test(shown) ? shown + ' ms' : shown.replace(/^(\d+\/\d+)\.$/, '$1 dotted');
+  return `<div class="row${side === undefined ? '' : side ? ' only-mc' : ' not-mc'}"><dt>${KNOB(i)}: ${esc(j.name)}</dt><dd>${side ? '<strong class="mark">Not there yet.</strong> ' : page > 11 && facts.ownWorks >> i & 1 || page === 13 ? '' : markOf(page, i, j.id)}${say(j.id)}${JOB_LATER[j.id] ? ` <strong class="mark">Not there yet.</strong> ${JOB_LATER[j.id]}` : ''} <span>${esc(valueOf(j))}${start ? '. At switch-on: ' + esc(start) : ''}${start.endsWith('.') ? '' : '.'}</span></dd></div>`;
 };
 const knobRows = page => facts.pages[page].map[0].map((id, i) => { const far = facts.pages[page].map[1][i]; return (id ? jobRow(i, id, far && far !== id ? 0 : undefined, page) : '') + (far && far !== id ? jobRow(i, far, 1, page) : ''); }).join('');
 
@@ -58,15 +59,15 @@ for (const c of CONTROLS) {
   if (c.page) {
     const title = c.plain || c.name;
     html += `<h3>Hold ${title} and turn</h3><p>${c.holds}</p><img class="glass" src="hold-${HOLD_OF[c.page]}.png" width="240" height="240" loading="lazy" alt="The screen while ${title} is held."><dl>${knobRows(c.page)}</dl>`;
-    if (c.also) html += `<h3>${c.also.title}</h3><p>${COMING}After a tap: on the sound in hand. With a pad held too: on this loop.</p><dl>${facts.pages[c.also.page].map[0].slice(0, 8).map((id, i) => jobRow(i, id, undefined, c.also.page)).join('')}</dl>`;
     const low = LOW_SAYS[title];
     if (low) html += `<h3>Hold ${title} and press a low key</h3><p>${fill(low.says)}</p><dl class="low">${lowOf(c.page).map((n, i) => `<div class="row"><dt>${KEYS[i]}</dt><dd>${n.startsWith('<i>') ? n + ' (not there yet)' : n}</dd></div>`).join('')}</dl>`;
   }
+  if (c.also) html += `<h3>${c.also.title}</h3><p>${COMING}${c.also.says}</p><dl>${facts.pages[c.also.page].map[0].slice(0, 8).map((id, i) => jobRow(i, id, undefined, c.also.page)).join('')}</dl>`;
   parts[c.id] = html;
 }
 for (let i = 0; i < 12; i++) {
   const list = [];
-  for (let p = 1; p < facts.pages.length; p++) { const id = facts.pages[p].map[0][i]; if (id) { const holder = CONTROLS.find(c => c.page === p), after = CONTROLS.find(c => c.also?.page === p && i < 8); if (holder || after) list.push(`<div class="row"><dt>${after ? 'After a tap on ' + after.name : 'With ' + holder.name + ' held'}</dt><dd>${after ? COMING : ''}<a href="controls.html#${(holder ?? after).id}">${esc(facts.jobs[id].name)}</a>. ${say(facts.jobs[id].id)}</dd></div>`); } }
+  for (let p = 1; p < facts.pages.length; p++) { const id = facts.pages[p].map[0][i]; if (id) { const holder = CONTROLS.find(c => c.page === p), after = CONTROLS.find(c => c.also?.page === p && i < 8); if (holder || after) list.push(`<div class="row"><dt>${after ? after.also.how : 'With ' + holder.name + ' held'}</dt><dd>${markOf(p, i, facts.jobs[id].id)}<a href="controls.html#${(holder ?? after).id}">${esc(facts.jobs[id].name)}</a>. ${say(facts.jobs[id].id)}</dd></div>`); } }
   const id = facts.pages[0].map[0][i], far = facts.pages[0].map[1][i];
   parts[(i < 8 ? 'k' : 'f') + (i < 8 ? i + 1 : i - 7)] = `<h2 id="${(i < 8 ? 'k' : 'f') + (i < 8 ? i + 1 : i - 7)}">${KNOB(i)}</h2><dl>${jobRow(i, id, far !== id ? 0 : undefined).replace(/<dt>[^<]*<\/dt>/, `<dt>${i < 8 ? 'Turn' : 'Move'}: ${esc(facts.jobs[id].name)}</dt>`)}${far !== id ? jobRow(i, far, 1) : ''}${list.join('')}</dl>`;
 }
@@ -123,7 +124,7 @@ index.push(['Stuck note: all notes off', 'Hold < and press SEQ PLAY.', 'controls
 index.push(['Tempo', 'Tap GLOBE four times, or hold GLOBE and turn K3.', 'controls.html#globe', 'bpm speed tap']);
 for (const c of CONTROLS) index.push([strip(c.name), strip(fill(c.rows[0].how + ': ' + c.rows[0].says)), 'controls.html#' + c.id, '']);
 for (const c of CONTROLS) if (c.page) facts.pages[c.page].map[0].forEach((j, i) => { if (j) index.push([facts.jobs[j].name, 'Hold ' + strip(c.name) + ', turn ' + KNOB(i) + '. ' + say(facts.jobs[j].id), 'controls.html#' + c.id, '']); });
-for (const c of CONTROLS) if (c.also) facts.pages[c.also.page].map[0].slice(0, 8).forEach((j, i) => index.push([facts.jobs[j].name, 'Tap ' + strip(c.name) + ', turn ' + KNOB(i) + '. ' + say(facts.jobs[j].id), 'controls.html#' + c.id, 'volume effect']));
+for (const c of CONTROLS) if (c.also) facts.pages[c.also.page].map[0].slice(0, 8).forEach((j, i) => index.push([facts.jobs[j].name, strip(c.also.how) + ', turn ' + KNOB(i) + '. ' + say(facts.jobs[j].id), 'controls.html#' + c.id, c.also.title]));
 facts.pages[0].map[0].forEach((j, i) => index.push([facts.jobs[j].name, KNOB(i) + '. ' + say(facts.jobs[j].id), 'controls.html#' + (i < 8 ? 'k' + (i + 1) : 'f' + (i - 7)), '']));
 facts.fx.forEach((n, i) => index.push([n, 'Hold FX, hold low ' + KEYS[i] + '.', 'controls.html#fx', { 0: 'reverb', 2: 'delay echo', 5: 'bass', 9: 'gate stutter', 11: 'brake' }[i] || '']));
 for (const p of all) for (const m of p.body.matchAll(/<(?:h[23]|tr) id="([^"]+)"[^>]*>(?:<th[^>]*>)?(.*?)<\/(?:h[23]|th)>(?:<td>(.*?)<\/td>)?/g)) if (p.path !== 'controls.html') index.push([strip(m[2]), strip(m[3] || '') || p.title, p.path + '#' + m[1], '']);

@@ -80,11 +80,11 @@ ${dock('Touch a control on the panel, or read on.')}
 <h2>Rules that hold everywhere</h2>
 <ul class="text"><li>On this page: ${hold}</li>
 <li>A tap is shorter than ${facts.tapMs / 1000} seconds. A tap switches; a hold lasts as long as your finger.</li>
-<li>To choose with a low key, hold the button for ${facts.holdMs / 1000} seconds first. Before that, the key plays as usual. With FX it is quicker.</li>
+<li>Hold a button and press a low key: it chooses. If you played drums in the last ${facts.drummingMs / 1000} seconds, hold the button for ${facts.holdMs / 1000} seconds first; before that, the key is still a drum. With FX it is quicker.</li>
 <li>Hold a button and the knobs change their work. Let go, and they are back.</li>
 <li>"At switch-on" gives the value with the first sound, ${facts.sounds[0][0]}. Other sounds start with other values.</li>
 <li>Knobs move from the value they have. Nothing jumps. Turn fast for more.</li>
-<li>"Coming" means: the panel on this page does it already, but no whole build with it has been played yet.</li>
+<li>"Coming" means: the panel on this page does it already, but no finished version for the keyboard has it yet.</li>
 <li>While a loop plays, the movement of most knobs repeats, exactly as long as the loop. Turn the knob again to replace it. Movements made with KNOB BANK do not repeat.</li>
 <li>Held a pad or a button by mistake? &lt; takes back the last ${facts.undo} changes of the loops.</li></ul>
 ${partsHtml}` },
@@ -153,7 +153,7 @@ ${analysis.load ? `<h2 id="load">Time to compute the sound</h2>
 ${[['Usual playing', analysis.load.usual], ['Everything at once, with 12 drums', analysis.load.drums], ['From a change of kit on', analysis.load.kit], ['Everything at once, filter and phaser turned up', analysis.load.full]].map(([n, [a, b]]) => `<tr><th scope="row">${n}</th><td>${a} µs</td><td>${Math.round(a / 7.25)} %</td><td>${b} µs, ${Math.round(b / 7.25)} %</td></tr>`).join('')}</tbody></table>
 <p class="text">No block was missed. The aim: the longest block of the heaviest set takes 30 to 50 % of its time, on both processors. Time from key to sound: not measured yet.</p>` : ''}
 <h2 id="not-yet">Not there yet</h2>
-<ul class="text"><li>GLOBE with the low keys F#, G# and A#: resample, input 1, input 2. While G# or A# is held, K1 will set the level of that input.</li><li>SCATTER, K6 with KNOB BANK, on its own.</li><li>New work for some buttons, decided but in no version yet: eight knobs for a pad while it is held, knobs that go back when a button is let go, sounds on the pads while PATCH is held. The <a href="controls.html">controls page</a> tells what is there now.</li><li>What is marked "Coming" on the controls page. The panel here does it. No whole build with it has been played yet.</li><li>Playing together with an MC-420. The link has not come up in the emulator yet.</li><li>Storing is new. It works in this build, and faults A27 to A29, A37 and A40 below are about it.</li><li>A keyboard that runs it.</li></ul>
+<ul class="text"><li>GLOBE with the low keys F#, G# and A#: resample, input 1, input 2. While G# or A# is held, K1 will set the level of that input.</li><li>SCATTER, K6 with KNOB BANK, on its own.</li><li>What is marked "Coming" on the <a href="controls.html">controls page</a>. The panel here does it. A trial build with some of it was played in the emulator, and these were right: movements that repeat with the loop, a flat value for the whole loop, the volume effects, clearing all loops. The rest has not been played yet.</li><li>Playing together with an MC-420. The link has not come up in the emulator yet.</li><li>Storing is new. It works in this build, and faults A27 to A29, A37 and A40 below are about it.</li><li>A keyboard that runs it.</li></ul>
 <h2 id="faults">Faults our audit found</h2>
 <p class="text">In plain words. The exact text is in <a href="${repo}/blob/${commit}/ANALYSIS.md">ANALYSIS.md</a>. "Changed, not yet shown to work" means: the source was corrected, but no test has proved it.</p>
 <table class="stack"><thead><tr><th>No.</th><th>Fault</th><th>State</th></tr></thead><tbody>
@@ -191,9 +191,9 @@ ${[0, 13, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(p => `<tr><th scope="row">${p ? na
 ${[['nothing', facts.drums.map(d => d.toLowerCase())], ...[3, 4, 5, 9, 10, 11].map(p => [names[p], lowOf(p)])].map(([name, list]) => `<tr><th scope="row">${name}</th>${list.map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}
 </tbody></table>
 <div class="cols"><div><h2>Tap</h2><p><b>PATCH</b> next sound · <b>FX</b> effects clean · <b>KNOB BANK</b> drop · <b>SEQ</b> all loops out, in · <b>FADER BANK</b> knobs are volume effects · <b>PARA</b> knobs on the inside · <b>ARP, NOTE REPEAT, SCALE, CHORD</b> on, off · <b>GLOBE</b> four times: tempo · <b>&lt;</b> undo · <b>&gt;</b> low keys play the KO · <b>OCTAVE</b> upper keys</p><h2>Tap twice</h2><p><b>ARP, NOTE REPEAT</b> stays on when you let go, one tap ends it · <b>SCALE</b> next scale</p></div>
-<div><h2>Pads</h2><p><b>empty</b> record · <b>red</b> close the loop · <b>green</b> mute · <b>yellow</b> play · <b>held 1 s</b> erase · with <b>&lt;</b> this pad's last change · with <b>SEQ</b> empty: keep what you played, full: pick · with <b>FADER BANK</b> pick, for the knobs and levels</p><h2>Clear</h2><p>Hold <b>GLOBE</b>, press the highest key: all loops gone. <b>&lt;</b> brings them back.</p></div>
+<div><h2>Pads</h2><p><b>empty</b> record · <b>red</b> close the loop · <b>green</b> mute · <b>yellow</b> play · <b>held ${facts.eraseMs / 1000} s</b> erase · with <b>&lt;</b> this pad's last change · with <b>SEQ</b> empty: keep what you played, full: pick · with <b>FADER BANK</b> pick, for the knobs and levels · with <b>PATCH</b> choose a sound: 1–4 BASS, 5–8 LEAD, 9–12 STAB, 13–16 PAD</p><h2>Clear</h2><p>Hold <b>GLOBE</b>, press the highest key: all loops gone. <b>&lt;</b> brings them back.</p></div>
 <div><h2>Faders</h2><p><b>1</b> keys · <b>2</b> loops · <b>3</b> drums · <b>4</b> length. With <b>PARA</b>: attack, decay, sustain, release. With <b>FADER BANK</b>: levels of four loops. With <b>GLOBE</b>: 4 is the output.</p>
 <h2>Store</h2><p>Stop the loops. Hold both <b>OCTAVE</b> 1 s: K1 what, K8 place, <b>OCTAVE +</b> stores, <b>OCTAVE −</b> leaves. Load: hold <b>GLOBE</b>, K8 place, low A.</p>
 <h2>When it hangs</h2><p>Hold <b>&lt;</b>, press <b>SEQ PLAY</b>: all notes off.</p></div></div>
-<p class="foot">In grey: not there yet. FADER BANK tapped, drums on, off and Clear: coming. Not ready to install. Source ${commit.slice(0, 7)}, ${date}. anentrypoint.github.io/SMK-420</p>`;
+<p class="foot">In grey: not there yet. FADER BANK tapped, START, PATCH with pads, drums on, off and Clear: coming. Not ready to install. Source ${commit.slice(0, 7)}, ${date}. anentrypoint.github.io/SMK-420</p>`;
 };

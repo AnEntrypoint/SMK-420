@@ -45,7 +45,7 @@ export const DEMOS = [
   { id: 'mute', title: 'Mute a loop and bring it back', short: 'Press the pad of a playing loop. Press it again.', before: script(loop).events,
     ...script(s => s.say('Press the green pad. It turns yellow and is silent.').pad(0).wait(2000).say('Press it again. It plays on in place.').pad(0).wait(2500)), ends: { plays: [0], sounds: true } },
   { id: 'undo', title: 'Undo', short: 'Tap <.', before: script(loop).events,
-    ...script(s => s.say('Hold the pad for a second. The loop is erased.').hold(0, 1250).wait(2200).say('Tap <. It is back.').tap(B.BACK).wait(2200)), ends: { plays: [0], sounds: true } },
+    ...script(s => s.say('Hold the pad for two seconds. The loop is erased.').hold(0, 2250).wait(2200).say('Tap <. It is back.').tap(B.BACK).wait(2200)), ends: { plays: [0], sounds: true } },
   { id: 'drop', title: 'Take everything away and drop', short: 'Hold KNOB BANK and turn K4 forward. Tap KNOB BANK for the drop.', before: script(loop).events,
     ...script(s => s.say('Hold KNOB BANK and turn K4. The low end goes away.').down(B.KNOB_BANK).wait(500).turn(3, 6200, 3200).wait(200).up(B.KNOB_BANK).wait(900).say('Tap KNOB BANK. Everything is back at once.').tap(B.KNOB_BANK).wait(3200)), ends: { plays: [0], sounds: true } },
   { id: 'keep', title: 'Keep what you just played', short: 'Nothing was recording? Hold SEQ and press an empty pad.', before: script(loop).events,
