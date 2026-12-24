@@ -17,6 +17,7 @@ jobs:
             instrument/screen
             instrument/controls
             instrument/sound
+            instrument/cases
             assets/fonts
       - run: |
           mkdir -p "$RUNNER_TEMP/pictures"

@@ -45,7 +45,7 @@ static void hold(void *self, uint32_t button, int on) { (void)self; (void)button
 static void tap(void *self, uint32_t button) { (void)self; (void)button; }
 static const provider_t BOTH[2] = {{kept[0], get, set, hold, tap}, {kept[1], get, set, hold, tap}};
 
-static uint32_t ticks_at(uint32_t ms) { return ms * (64u * TICKS_A_BEAT / 32u) / (BENCH_MS_OF_64_BEATS / 32u); }
+static uint32_t bench_ticks(uint32_t ms) { return ms * (64u * TICKS_A_BEAT / 32u) / (BENCH_MS_OF_64_BEATS / 32u); }
 
 static void loop_made(uint32_t pad, uint32_t beats, uint32_t part, uint32_t notes, uint32_t *now)
 {
@@ -106,18 +106,18 @@ void bench_volumes(uint32_t automation, uint32_t loop)
     live.extra.loop = (uint8_t)loop;
     for (uint32_t i = 0; i < 17u; i++) for (uint32_t k = 0; k < SIGN_VOLUMES; k++) live.extra.volumes[i][k] = (int16_t)((i + k) % 3u ? 0u : 300u + i * 41u);
 }
-void bench_take(uint32_t ms) { loops_record(&loops, loops_free_pad(&loops, 0), ticks_at(ms), 0); loops_note(&loops, 0, 48, 100, ticks_at(ms)); }
+void bench_take(uint32_t ms) { loops_record(&loops, loops_free_pad(&loops, 0), bench_ticks(ms), 0); loops_note(&loops, 0, 48, 100, bench_ticks(ms)); }
 
 void bench_loops(uint32_t ms)
 {
-    uint32_t now = ticks_at(ms);
+    uint32_t now = bench_ticks(ms);
     if (now != ran) loops_run(&loops, ran, now);
     ran = now;
 }
 
 void bench_view(uint32_t ms)
 {
-    screen_loops(&live, &loops, ticks_at(ms), ms, 1, volume, &view);
+    screen_loops(&live, &loops, bench_ticks(ms), ms, 1, volume, &view);
     screen_controls(&live, &controls, ms, &view);
     live.extra.lane_at = (uint8_t)(ms / 16u % 238u);
     screen_route(&route, &view);

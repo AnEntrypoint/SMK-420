@@ -31,7 +31,7 @@ typedef struct { char text[16], small[16]; } scr_words_t;
 static void scr_say_touched(const screen_view_t *v, scr_words_t *name, scr_words_t *value)
 {
     uint32_t control = v->touched, job = scr_job(v, control), shows = scr_shows(v, job), places = scr_places(job);
-    scr_say(name->text, sizeof name->text, scr_name_at(v, control, v->value[control]));
+    scr_say(name->text, sizeof name->text, scr_name_at(v, control, job == J_FILTER || job == J_ALL_FILTER ? VALUE_MIDDLE : v->value[control]));
     if (v->missing >> control & 1u) { scr_say(value->text, sizeof value->text, "-"); return; }
     scr_say_value(value->text, sizeof value->text, shows, places, v->value[control], v->given[control]);
     int32_t away = v->value[control] - v->base[control];

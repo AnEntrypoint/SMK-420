@@ -166,16 +166,19 @@ static uint32_t stage_rows(const screen_view_t *v)
     return two ? 2u : 1u;
 }
 
-static void stage_pads(screen_t *s, const screen_view_t *v, int32_t y, int32_t h, uint32_t rows)
+static void stage_pads(screen_t *s, const screen_view_t *v, int32_t y, int32_t h, uint32_t rows, int32_t second)
 {
+    int32_t first = h;
     for (uint32_t pad = 0; pad < rows * 8u; pad++) {
         const scr_loop_t *l = &v->loop[pad];
-        stage_item_t *i = stage_put(s, ITEM_PAD, (int32_t)(pad % 8u) * 30, y + (int32_t)(pad / 8u) * (h + 4), 28, h, SCR_SHADE);
+        stage_item_t *i = stage_put(s, ITEM_PAD, (int32_t)(pad % 8u) * 30, pad < 8u ? y : y + first + 4, 28, pad < 8u ? first : second, SCR_SHADE);
+        h = pad < 8u ? first : second;
         if (l->state == SCR_EMPTY) { i->lit = 0; continue; }
         uint32_t state = l->coming != l->state && scr_blink(v) ? l->coming : l->state, bars = l->length / SCR_BAR;
         uint16_t ink = stage_loop_ink(l->sign);
         i->lit = 1;
         i->text[0] = l->sign;
+        i->style = state == SCR_MUTED;
         i->ink = state == SCR_RECORDS ? SCR_RED : state == SCR_MUTED ? stage_dim(ink, 11) : ink;
         i->paper = state == SCR_RECORDS ? SCR_RED : stage_dim(ink, state == SCR_MUTED ? 5 : 10);
         i->count = (uint8_t)(bars > 1u && bars <= 16u ? bars : 0u);
@@ -216,13 +219,16 @@ static void stage_rest(screen_t *s, const screen_view_t *v, uint32_t scene)
         char taken[12] = "";
         int ends = v->loop[v->take].coming == SCR_PLAYS;
         scr_say_taken(v, taken, sizeof taken);
-        stage_pads(s, v, 0, rows == 2u ? 46 : 96, rows);
+        stage_pads(s, v, 0, rows == 2u ? 46 : 96, rows, 46);
         stage_put(s, ITEM_BOX, 0, 100, 240, 140, ends ? SCR_GREEN : SCR_RED);
         stage_word(s, 0, 100, 240, 140, taken, SCR_FACE_HUGE, 1, ends ? SCR_GROUND : SCR_INK);
         return;
     }
     if (stage_no_loops(v) && scene != STAGE_NOTICE) { stage_foot(s, v, 0, 240); return; }
-    stage_pads(s, v, 0, rows == 2u ? 92 : 188, rows);
+    uint32_t below = 0;
+    for (uint32_t pad = 8; pad < 16u; pad++) below += v->loop[pad].state != SCR_EMPTY;
+    int32_t second = below > 4u ? 92 : below ? 48 : 20;
+    stage_pads(s, v, 0, rows == 2u ? 184 - second : 188, rows, second);
     if (scene != STAGE_NOTICE) { stage_foot(s, v, 192, 48); return; }
     uint16_t ink = v->alarm ? SCR_RED : SCR_INK;
     if (v->notice_value) {
@@ -234,6 +240,24 @@ static void stage_rest(screen_t *s, const screen_view_t *v, uint32_t scene)
     stage_word(s, 0, 192, 240, 48, v->notice, scr_wide_of(SCR_FACE_HERO, v->notice) > 238 ? SCR_FACE_VALUE : SCR_FACE_HERO, 1, ink);
 }
 
+static int stage_level(const char *words, int32_t room)
+{
+    char one[16];
+    while (*words) {
+        uint32_t n = 0;
+        while (n < 15u && *words && *words != ' ') one[n++] = *words++;
+        one[n] = 0;
+        if (scr_wide_of(SCR_FACE_LABEL, one) > room) return 0;
+        while (*words == ' ') words++;
+    }
+    return 1;
+}
+
+static void stage_name(screen_t *s, int32_t y, int32_t h, const char *name, uint16_t ink)
+{
+    stage_word(s, 0, y, 240, h, name, scr_wide_of(SCR_FACE_HERO, name) <= 238 ? SCR_FACE_HERO : scr_wide_of(SCR_FACE_VALUE, name) <= 238 ? SCR_FACE_VALUE : SCR_FACE_TEXT, 1, ink);
+}
+
 static void stage_keys(screen_t *s, const screen_view_t *v, uint32_t page, int32_t y, int32_t h, uint16_t ink)
 {
     static const uint8_t AT[12] = {0, 1, 1, 2, 2, 3, 4, 4, 5, 5, 6, 6};
@@ -243,15 +267,16 @@ static void stage_keys(screen_t *s, const screen_view_t *v, uint32_t page, int32
         int32_t deep = words ? h / 2 : h * 5 / 9;
         const stage_key_t *key = &STAGE_KEYS[page][k];
         if (black != pass) continue;
-        stage_item_t *i = black ? stage_put(s, ITEM_KEYS, 1 + AT[k] * step - step * 2 / 5, y, step * 4 / 5, deep, ink) : stage_put(s, ITEM_KEYS, 1 + AT[k] * step, y, step - 1, h, ink);
+        stage_item_t *i = black ? stage_put(s, ITEM_KEYS, 1 + AT[k] * step - (words ? 15 : step * 2 / 5), y, words ? 30 : step * 4 / 5, deep, ink) : stage_put(s, ITEM_KEYS, 1 + AT[k] * step, y, step - 1, h, ink);
         i->sign = key->sign;
         i->v = key->v;
         i->lit = v->choices >> k & 1u;
         i->count = (uint8_t)(black ? 1 : deep + 2);
         i->paper = i->lit ? ink : stage_dim(ink, page == PAGE_GLOBE && k == 11u ? 2 : black ? 14 : 7);
+        if (page == PAGE_PATCH && k < 10u && !i->lit) { i->lit = v->filled >> k & 1u; i->paper = i->lit ? stage_dim(ink, 11) : SCR_GROUND; }
         scr_say(i->text, sizeof i->text, key->word);
         i->style = (uint8_t)(drums ? 3u : words);
-        if (drums) { i->text[0] = 0; scr_say(i->text, sizeof i->text, v->drum[k].name); i->sign = (uint8_t)(SIGN_LOW_HIT + v->drum[k].kind % HIT_KINDS); i->v = (int16_t)(v->drum[k].lasts * 4); }
+        if (drums) { i->text[0] = 0; if (stage_level(v->drum[k].name, i->w - 1)) scr_say(i->text, sizeof i->text, v->drum[k].name); i->sign = (uint8_t)(SIGN_LOW_HIT + v->drum[k].kind % HIT_KINDS); i->v = (int16_t)(v->drum[k].lasts * 4); }
         if (page != PAGE_GLOBE) continue;
         if (k == 3u && !v->side) { i->sign = SIGN_SKIN; i->v = 300; if (s->extra && s->extra->low_drums) { i->lit = 1; i->paper = ink; } }
         for (uint32_t mode = 0; mode < SCR_MODES; mode++) if (SCR_MODE_KEY[mode] == k && scr_mode_on(v, mode)) { i->lit = 1; i->paper = ink; }
@@ -296,8 +321,8 @@ static uint32_t stage_own_faders(screen_t *s, const screen_view_t *v, uint16_t i
 static void stage_drum(screen_t *s, const screen_view_t *v)
 {
     uint16_t ink = stage_loop_ink('D');
-    stage_word(s, 0, 0, 170, 26, v->state, SCR_FACE_TEXT, 0, ink);
-    stage_eight(s, v, 30, 98, ink);
+    stage_name(s, 0, 56, v->state, ink);
+    stage_eight(s, v, 60, 83, ink);
 }
 
 static void stage_shapes(screen_t *s, const screen_view_t *v, uint32_t scene)
@@ -343,7 +368,7 @@ static void stage_shapes(screen_t *s, const screen_view_t *v, uint32_t scene)
     stage_volume_signs(s, which, 130, 0, 48, 48, ink);
 }
 
-enum { STAGE_DRUM_WORD = 54, STAGE_PATCH_HIGH = 97, STAGE_PATCH_WORD = 78 };
+enum { STAGE_PATCH_HIGH = 64 };
 static void stage_patches(screen_t *s, const screen_view_t *v)
 {
     static const uint16_t FAMILY_INK[6] = {SCR_RGB(176, 255, 64), SCR_RGB(40, 224, 160), SCR_RGB(255, 212, 64), SCR_RGB(244, 124, 88), SCR_RGB(255, 236, 224), SCR_INK};
@@ -357,23 +382,25 @@ static void stage_patches(screen_t *s, const screen_view_t *v)
     for (uint32_t p = 0; p < SCREEN_PATCHES; p++) {
         int32_t x = (int32_t)(p % 8u) * 29 + (int32_t)(p % 8u / 4u) * 9, y = 23 + (int32_t)(p / 8u) * (STAGE_PATCH_HIGH + 1);
         if (p >= v->patches || !v->patch[p].name[0]) { stage_put(s, ITEM_FRAME, x, y, 28, STAGE_PATCH_HIGH, SCR_SHADE)->count = 1; continue; }
-        stage_item_t *i = stage_put(s, ITEM_PATCH, x, y, 28, STAGE_PATCH_HIGH, stage_loop_ink((char)v->patch[p].sign));
+        stage_item_t *i = stage_put(s, ITEM_PATCH, x, y, 28, STAGE_PATCH_HIGH, v->patch[p].sign == 'D' ? FAMILY_INK[p / 4u] : stage_loop_ink((char)v->patch[p].sign));
         i->lit = p == v->patch_now;
         i->v = (int16_t)(v->patch[p].bright * 4);
         i->rest = (int16_t)(v->patch[p].lasts * 4);
         i->count = v->patch[p].moves;
-        scr_say(i->text, sizeof i->text, v->patch[p].name);
+        if (stage_level(v->patch[p].name, 27)) scr_say(i->text, sizeof i->text, v->patch[p].name);
     }
+    if (v->patch_now < v->patches && v->patch_now < SCREEN_PATCHES) stage_name(s, 154, 44, v->patch[v->patch_now].name, SCR_INK);
     for (uint32_t k = 0; k < 12u; k++) {
         const stage_key_t *key = &STAGE_KEYS[PAGE_PATCH][k];
         int lit = v->choices >> k & 1u, full = k >= 10u || v->filled >> k & 1u;
-        stage_item_t *i = stage_put(s, ITEM_KEYS, (int32_t)k * 20 + 1, 220, 18, 20, STAGE_ORANGE);
+        stage_item_t *i = stage_put(s, ITEM_KEYS, (int32_t)k * 20, 200, 19, 40, STAGE_ORANGE);
         i->count = 1;
         i->style = 2;
         i->sign = key->sign;
         i->v = key->v;
         i->lit = (uint8_t)lit;
-        i->paper = lit ? STAGE_ORANGE : stage_dim(STAGE_ORANGE, full ? 12 : 3);
+        i->paper = lit ? SCR_INK : full ? k < 10u ? STAGE_ORANGE : stage_dim(STAGE_ORANGE, 7) : SCR_GROUND;
+        if (k < 10u && full) i->lit = 1;
         scr_say(i->text, sizeof i->text, key->word);
     }
 }
@@ -385,6 +412,12 @@ static void stage_hold(screen_t *s, const screen_view_t *v)
     const char *state = v->page == PAGE_CHORD && v->touched != SCR_NOBODY && v->touched >= SCR_LOW_KEY && v->chosen ? v->chosen : v->state;
     int off = !state || !*state || (state[0] == 'O' && state[1] == 'F' && state[2] == 'F'), unlike = v->page == PAGE_BIG || v->page == PAGE_LOOPS;
     const char *word = v->page == PAGE_SEQ ? "" : !off ? state : unlike ? SCR_PAGE[v->page].title : "";
+    if (v->page == PAGE_LOOPS && v->picks) {
+        stage_name(s, 0, 44, state, ink);
+        stage_eight(s, v, 46, 34, ink);
+        stage_keys(s, v, PAGE_LOOPS, 132, 108, ink);
+        return;
+    }
     uint32_t faders = stage_own_faders(s, v, ink);
     int32_t top = *word || faders ? 26 : 0, deep = top ? 49 : 62;
     if (*word) stage_word(s, 0, 0, faders ? 116 : 240, 24, word, SCR_FACE_TEXT, 0, ink);
@@ -392,7 +425,7 @@ static void stage_hold(screen_t *s, const screen_view_t *v)
     if (v->page == PAGE_BIG || v->page == PAGE_ARP || v->page == PAGE_REPEAT) { stage_eight(s, v, top + 2, top ? 98 : 110, ink); return; }
     if (v->page == PAGE_LOOPS) { stage_eight(s, v, 25, 28, ink); stage_keys(s, v, PAGE_LOOPS, 96, 144, ink); return; }
     stage_eight(s, v, top + 1, deep, ink);
-    if (v->page == PAGE_SEQ) { stage_pads(s, v, 146, 45, 2); return; }
+    if (v->page == PAGE_SEQ) { stage_pads(s, v, 146, 45, 2, 45); return; }
     stage_keys(s, v, v->page, 144, 96, ink);
 }
 

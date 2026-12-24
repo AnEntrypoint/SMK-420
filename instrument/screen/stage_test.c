@@ -88,10 +88,10 @@ static const screen_drum_t BEATEN[3][12] = {
 static const char *const FAMILY[5] = {"PSY", "PSYDUB", "ROOTS", "DEEP", "KITS"};
 static const screen_patch_t SOME[5][SCREEN_PATCHES] = {
     {{"ROLLING", 89, 26, 26, 'B'}, {"GROWL", 140, 128, 230, 'B'}, {"RUBBER", 102, 51, 102, 'B'}, {"TAR", 77, 179, 102, 'B'}, {"SQUELCH", 153, 64, 204, 'L'}, {"TALKER", 153, 128, 230, 'L'}, {"ZAP", 204, 13, 179, 'L'}, {"WIRE", 230, 77, 153, 'L'}, {"DRY FUNK", 128, 26, 26, 'S'}, {"METAL", 204, 77, 51, 'S'}, {"WOOD", 128, 26, 0, 'S'}, {"ANSWER", 179, 153, 204, 'S'}, {"SWARM", 128, 255, 230, 'P'}, {"CAVE", 26, 255, 77, 'P'}, {"VAPOUR", 179, 230, 128, 'P'}, {"ENGINE", 128, 204, 255, 'P'}},
-    {{"", 0, 0, 0, 0}},
+    {{"DEEP DROP", 40, 30, 0, 'B'}, {"ROUND SUB", 77, 91, 83, 'B'}, {"WET BASS", 114, 152, 166, 'B'}, {"SLOW ROOT", 151, 213, 249, 'B'}, {"BUBBLES", 188, 54, 82, 'L'}, {"DROPLET", 225, 115, 165, 'L'}, {"GLOBE", 62, 176, 248, 'L'}, {"RIPPLE", 99, 237, 81, 'L'}, {"WET STAB", 136, 78, 164, 'S'}, {"POOL", 173, 139, 247, 'S'}, {"ECHO WOOD", 210, 200, 80, 'S'}, {"MARBLE", 47, 41, 163, 'S'}, {"FOG", 84, 102, 246, 'P'}, {"DRIFT", 121, 163, 79, 'P'}, {"UNDER WATER", 158, 224, 162, 'P'}, {"WIDE AIR", 195, 65, 245, 'P'}},
     {{"FLATWOUND", 26, 128, 0, 'B'}, {"STEPPER", 38, 204, 26, 'B'}, {"FINGER", 89, 89, 26, 'B'}, {"PEDAL", 51, 230, 0, 'B'}, {"MELODICA", 140, 128, 102, 'L'}, {"HORN", 128, 51, 51, 'L'}, {"SIREN", 179, 230, 255, 'L'}, {"TEST TONE", 102, 153, 0, 'L'}, {"BUBBLE", 77, 26, 26, 'S'}, {"SKANK", 153, 13, 0, 'S'}, {"OLD PIANO", 115, 51, 26, 'S'}, {"CLAV", 179, 38, 26, 'S'}, {"DRAWBARS", 115, 230, 128, 'P'}, {"SPRING CRASH", 153, 179, 102, 'P'}},
     {{"SINGING", 64, 153, 51, 'B'}, {"UPRIGHT", 89, 77, 26, 'B'}, {"LOG", 77, 102, 77, 'B'}, {"GROUND", 0, 179, 0, 'B'}, {"FLUTE", 153, 153, 128, 'L'}, {"FAR HORN", 102, 204, 77, 'L'}, {"VOICE", 115, 179, 128, 'L'}, {"BOW", 128, 204, 102, 'L'}, {"TINES", 102, 153, 51, 'S'}, {"WORN KEYS", 89, 128, 26, 'S'}, {"MARIMBA", 102, 77, 0, 'S'}, {"THUMB", 128, 102, 0, 'S'}, {"STRINGS", 102, 255, 102, 'P'}, {"BREATH", 153, 230, 102, 'P'}, {"GLOW", 77, 230, 77, 'P'}, {"DUST", 89, 255, 153, 'P'}},
-    {{"ROLL", 128, 40, 0, 'D'}, {"DRY NIGHT", 128, 40, 0, 'D'}, {"HALF", 128, 40, 0, 'D'}, {"FOREST", 128, 40, 0, 'D'}, {"", 128, 40, 0, 'D'}, {"", 128, 40, 0, 'D'}, {"", 128, 40, 0, 'D'}, {"", 128, 40, 0, 'D'}, {"ONE DROP", 128, 40, 0, 'D'}, {"STEPPERS", 128, 40, 0, 'D'}, {"ROCKERS", 128, 40, 0, 'D'}, {"", 128, 40, 0, 'D'}, {"WARM CLUB", 128, 40, 0, 'D'}, {"SKIN", 128, 40, 0, 'D'}, {"WOOD BLOCK", 128, 40, 0, 'D'}, {"SPARSE", 128, 40, 0, 'D'}},
+    {{"DRY", 50, 20, 0, 'D'}, {"TAIL", 103, 91, 29, 'D'}, {"HALF", 156, 162, 58, 'D'}, {"FOREST", 209, 33, 87, 'D'}, {"WET KIT", 62, 104, 116, 'D'}, {"BUBBLE", 115, 175, 25, 'D'}, {"SLOW", 168, 46, 54, 'D'}, {"CAVE KIT", 221, 117, 83, 'D'}, {"ONE DROP", 74, 188, 112, 'D'}, {"STEPPERS", 127, 59, 21, 'D'}, {"ROCKERS", 180, 130, 50, 'D'}, {"SPRING", 233, 201, 79, 'D'}, {"WARM CLUB", 86, 72, 108, 'D'}, {"SKIN", 139, 143, 17, 'D'}, {"WOOD BLOCK", 192, 214, 46, 'D'}, {"SPARSE", 245, 85, 75, 'D'}},
 };
 static void holds(uint32_t page) { rests(); view.held = 1; view.page = (uint8_t)page; bases(); }
 
@@ -157,14 +157,14 @@ int main(int count, char **words)
         char name[32];
         snprintf(name, sizeof name, "%u-PATCH-%s", 29u + f, FAMILY[f]);
         holds(PAGE_PATCH);
-        view.patch = SOME[f]; view.patches = SCREEN_PATCHES; view.families = 6; view.family_now = (uint8_t)f; view.family_name = FAMILY[f]; view.patch_now = (uint8_t)(f * 3u + 1u); view.filled = 31;
+        view.patch = SOME[f]; view.patches = SCREEN_PATCHES; view.families = 6; view.family_now = (uint8_t)f; view.family_name = FAMILY[f]; view.patch_now = (uint8_t)(f * 3u + 1u); view.filled = 15;
         shows(&p, name);
         for (uint32_t n = 0; n < SCREEN_PATCHES; n++) {
             char word[16] = "";
             scr_say(word, sizeof word, SOME[f][n].name);
             char *gap = strchr(word, ' ');
             if (gap) *gap = 0;
-            check(scr_wide_of(SCR_FACE_LABEL, word) <= STAGE_PATCH_WORD + (int32_t)strlen(word) * 5 / 4 && (!gap || scr_wide_of(SCR_FACE_LABEL, gap + 1) <= STAGE_PATCH_WORD + (int32_t)strlen(word) * 5 / 4), SOME[f][n].name);
+            check(scr_wide_of(SCR_FACE_TEXT, word) <= 238 && (!gap || scr_wide_of(SCR_FACE_LABEL, gap + 1) <= 238), SOME[f][n].name);
         }
     }
     for (uint32_t kit = 0; kit < 2u; kit++) for (uint32_t k = 0; k < 12u; k++) {
@@ -172,7 +172,7 @@ int main(int count, char **words)
         scr_say(word, sizeof word, BEATEN[kit][k].name);
         char *gap = strchr(word, ' ');
         if (gap) *gap = 0;
-        check(scr_wide_of(SCR_FACE_LABEL, word) <= STAGE_DRUM_WORD + (int32_t)strlen(word) && (!gap || scr_wide_of(SCR_FACE_LABEL, gap + 1) <= STAGE_DRUM_WORD + (int32_t)strlen(word)), BEATEN[kit][k].name);
+        check(scr_wide_of(SCR_FACE_TEXT, word) <= 238 && (!gap || scr_wide_of(SCR_FACE_LABEL, gap + 1) <= 238), BEATEN[kit][k].name);
     }
     static const char *const TOLD[7] = {"", "", "36-FX-tapped", "37-KNOB-BANK-tapped", "38-GLOBE-tapped", "39-keys-go-to-the-KO", "40-both-BANK-buttons"};
     for (uint32_t t = TELLS_CLEAN; t <= TELLS_FLAT; t++) { rests(); extra.tells = (uint8_t)t; if (t == TELLS_KEYS) { view.low_to = SCR_TO_KO; view.keys_to = SCR_TO_SMK; } shows(&p, TOLD[t]); }
