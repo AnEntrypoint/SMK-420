@@ -62,6 +62,7 @@ fn play(package: &[u8], folder: &str, pictures: &str, notes_of: [&[u8]; 5], drum
     let hands = (0..HANDS.len() as u32).map(|i| (k.word(hands_at + 4 * (HANDS.len() as u32 + i)) as f64 / 24.0 / blocks.max(1) as f64, k.word(hands_at + 4 * i) as f64 / 24.0)).collect();
     let worst = (0..HANDS.len() as u32).map(|i| k.word(hands_at + 4 * (2 * HANDS.len() as u32 + i)) as f64 / 24.0).collect();
     let shown = symbol(folder, "shown_cost").map_or(0.0, |at| k.word(at + 4) as f64 / 24.0);
+    let bar = |k: &mut Keyboard, loud: u8| for (part, notes) in notes_of.iter().enumerate() { for &note in if part == 4 { &notes[..drums] } else { notes } { if part < 4 { k.send(&[0x80 | part as u8, note, 0]); } k.send(&[0x90 | part as u8, note, loud]); } };
     let moves = symbol(folder, "moves_running").map_or(0, |at| k.word(at));
     let whole = NAMES.iter().position(|n| *n == "hands").unwrap() as u32;
     let mut acts = vec![];
@@ -71,6 +72,19 @@ fn play(package: &[u8], folder: &str, pictures: &str, notes_of: [&[u8]; 5], drum
         for (name, buttons) in steps {
             for b in 0..4 { k.m.soc.write8(cost + 4 + whole * 4 + b, 0); }
             for &(button, down) in buttons { if button >= LOW { k.key(button - LOW, down); } else { k.button(button, down); } k.wait(if button == PATCH && down { 400 } else { 20 }); }
+            k.wait(400);
+            acts.push((name, k.word(cost + 4 + whole * 4) as f64 / 24.0));
+        }
+        let struck: [(&'static str, u8, u64); 6] = [("96 moves to sleep, every note 1 ms later", 0, 1), ("96 moves woken, every note 1 ms later", 5, 1), ("< of that, every note 1 ms later", BACK, 1), ("96 moves to sleep, every note 2 ms later", 0, 2), ("96 moves woken, every note 2 ms later", 5, 2), ("< of that, every note 2 ms later", BACK, 2)];
+        for (name, what, ms) in struck {
+            let back = name.starts_with('<');
+            if !back { k.button(PATCH, true); k.wait(400); }
+            for b in 0..4 { k.m.soc.write8(cost + 4 + whole * 4 + b, 0); }
+            if back { k.button(BACK, true); k.wait(20); k.button(BACK, false); } else { k.key(what, true); }
+            k.wait(ms);
+            bar(&mut k, 101 + ms as u8);
+            k.wait(60);
+            if !back { k.key(what, false); k.button(PATCH, false); }
             k.wait(400);
             acts.push((name, k.word(cost + 4 + whole * 4) as f64 / 24.0));
         }
