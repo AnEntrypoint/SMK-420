@@ -509,6 +509,74 @@ static double sharpest(const float *x, uint32_t frames)
     return most;
 }
 
+static void what_is_claimed_is_true(void)
+{
+    static const uint8_t CHORD[SND_KINDS][5] = {{36}, {67}, {60, 63, 67, 70}, {48, 55, 60, 63, 67}};
+    uint32_t mixed = 0;
+    for (uint32_t s = 0; s < SND_STYLES; s++) {
+        begin();
+        for (uint32_t k = 0; k < SND_KINDS; k++) { snd_rig_sound(&rig, k, s); rig.part[k].patch.release = 2.0f; }
+        uint32_t luck = s * 7919u + 3u;
+        for (uint32_t b = 0; b < 3000; b++) {
+            luck = luck * 1664525u + 1013904223u;
+            if (b % 60 == 0) for (uint32_t k = 0; k < SND_KINDS; k++) for (uint32_t i = 0; i < 5; i++) if (CHORD[k][i]) { if (luck >> (8u + k) & 1u) snd_part_on(&rig.part[k], CHORD[k][i], 100); else snd_part_off(&rig.part[k], CHORD[k][i]); }
+            if (b % 90 == 0) for (uint32_t d = 0; d < SND_DRUMS; d++) snd_rig_hit(&rig, d, 100);
+            if (b % 200 == 0) for (uint32_t t = 0; t < SND_TRACKS; t++) snd_rig_set(&rig, t, SND_TRACK_DRIVE, luck >> (12u + t) & 1u ? 9000 : 0);
+            snd_rig_beside(&rig, b % 100 < 50 ? 60u : 60u + (luck >> 20) % 400u);
+            uint8_t hurried = rig.drums.hurried, slim[SND_KINDS];
+            for (uint32_t k = 0; k < SND_KINDS; k++) slim[k] = rig.part[k].slim;
+            snd_rig_crowd(&rig);
+            uint8_t hurries = rig.drums.hurried;
+            rig.drums.hurried = hurried;
+            uint32_t less, want = snd_rig_drums_cost(&rig, &less) + snd_rig_shared_cost(&rig), half;
+            rig.drums.hurried = hurries;
+            if (rig.drums.dull) want -= less;
+            for (uint32_t k = 0; k < SND_KINDS; k++) {
+                snd_part_t *p = &rig.part[k];
+                uint8_t slims = p->slim;
+                p->slim = slim[k];
+                uint32_t whole = snd_rig_part_costs(&rig, k, &half);
+                p->slim = slims;
+                int thin = p->halved || p->forced || (p->crowded && !snd_part_holds(p));
+                mixed += p->forced && p->crowded && !p->halved;
+                want += thin ? half : whole;
+            }
+            CHECK(rig.claimed == want, "style %u, block %u: the rule counts %u, its own steps leave %u", s, b, rig.claimed, want);
+            for (uint32_t t = 0; t < SND_TRACKS; t++) snd_rig_track(&rig, t, SND_BLOCK);
+            snd_rig_mix(&rig, heard_left, heard_right, SND_BLOCK);
+        }
+    }
+    CHECK(mixed > 0, "no track was asked twice for half the rate");
+}
+
+static void no_more_tails_than_needed(void)
+{
+    for (uint32_t press = 0; press < 2; press++) {
+        uint32_t most_going = 0, first = 0;
+        begin();
+        for (uint32_t k = SND_LEAD; k < SND_KINDS; k++) { snd_rig_sound(&rig, k, SND_TECHNO); rig.part[k].patch.release = 4.0f; rig.part[k].patch.sustain = 1.0f; }
+        for (uint32_t i = 0; i < 5; i++) for (uint32_t k = SND_STAB; k < SND_KINDS; k++) if (i < rig.part[k].count) { snd_part_on(&rig.part[k], 48u + 5u * i, i ? 12 : 127); snd_part_off(&rig.part[k], 48u + 5u * i); }
+        for (uint32_t b = 0; b < 400; b++) {
+            snd_rig_beside(&rig, 60);
+            snd_rig_block(&rig, heard_left, heard_right, SND_BLOCK);
+        }
+        uint32_t work = 2u * (rig.seen - 22u), room = 2u * (SND_CROWD_LONGEST - 22u) - work, needed = 30u;
+        uint32_t beside = (room - 2u * SND_CROWD_EARLY + needed) / 2u;
+        uint32_t before = rig.shed;
+        for (uint32_t b = 0; b < 12; b++) {
+            if (!press) rig.usual = (float)beside;
+            snd_rig_beside(&rig, !press || !b ? beside : 60);
+            snd_rig_block(&rig, heard_left, heard_right, SND_BLOCK);
+            if (!b) first = rig.shed - before;
+            uint32_t going = snd_rig_going(&rig);
+            if (going > most_going) most_going = going;
+        }
+        printf("tails let go for 30 units too many, %s: %u at first, %u in all\n", press ? "one long block" : "for good", first, rig.shed - before);
+        if (press) CHECK(rig.shed == before, "one long block of the controls lets %u tails go, which cannot help it", rig.shed - before);
+        else CHECK(first > 0 && first < 4 && most_going <= first + 1u, "30 units too many let %u tails go at first and %u at once", first, most_going);
+    }
+}
+
 static void crowded_blocks_give_way(void)
 {
     static const uint8_t CHORD[SND_KINDS][5] = {{36}, {67}, {60, 63, 67, 70}, {48, 55, 60, 63, 67}};
@@ -584,6 +652,8 @@ int main(int count, char **given)
     nothing_broken_goes_out();
     loops_have_dials_of_their_own();
     rate_never_flutters();
+    what_is_claimed_is_true();
+    no_more_tails_than_needed();
     crowded_blocks_give_way();
     broken_states_mend();
     shapes();

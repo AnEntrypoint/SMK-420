@@ -112,7 +112,7 @@ jobs:
           case ${{ matrix.part }} in
           table) "$source/target/release/chip" bench.bin bench.sym bench.dis profile.txt ;;
           *) pip install -q --break-system-packages numpy
-             "$source/target/release/chip" bench.bin bench.sym bench.dis profile.txt random $((1000 * ${PART#random-})) 80
+             "$source/target/release/chip" bench.bin bench.sym bench.dis profile.txt random $((1000 * ${PART#random-})) 120
              python3 "$source/net.py" profile.txt ;;
           esac
       - if: always()

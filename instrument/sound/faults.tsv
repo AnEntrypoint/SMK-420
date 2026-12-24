@@ -42,3 +42,6 @@ chain	reverb.h	if (strike == r->struck) return;	return;
 drums	drums.h	to[2u * i] += 0.5f * (was + x);	to[2u * i] += 0.5f * x;
 drums	drums.h	high *= 2.0f - high;	high *= 0.25f;
 jobs	rig.h	r->cloud_goal = r->cloud;	r->cloud_goal = r->cloud_heard;
+rig	rig.h	 && !(p->crowded && !snd_part_holds(p))) work -=	) work -=
+rig	rig.h	much = much > going ? much - going : 0u;	
+rig	rig.h	rest = (uint32_t)r->usual < beside ? (uint32_t)r->usual : beside	rest = beside

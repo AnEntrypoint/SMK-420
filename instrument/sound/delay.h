@@ -62,6 +62,13 @@ static void snd_delay_hold(snd_delay_t *d, int held)
     if (!held && d->target[SND_DELAY_FEEDBACK] > 0.95f) d->target[SND_DELAY_FEEDBACK] = 0.95f;
 }
 
+static void snd_delay_listen(snd_delay_t *d)
+{
+    d->seconds_now = d->seconds;
+    d->held_now = d->held;
+    for (uint32_t c = 0; c < SND_DELAY_CONTROLS; c++) d->goal[c] = d->target[c];
+}
+
 static void snd_delay_start(snd_delay_t *d, uint8_t *memory, uint32_t bytes, uint32_t thin)
 {
     *d = (snd_delay_t){.tape = memory, .size = bytes, .thin = thin};
@@ -154,13 +161,6 @@ static void snd_delay_steps(snd_delay_t *d, const float *in, float *mid, float *
     d->low = snd_quiet(low);
     d->dark[0] = snd_quiet(dark0);
     d->dark[1] = snd_quiet(dark1);
-}
-
-static void snd_delay_listen(snd_delay_t *d)
-{
-    d->seconds_now = d->seconds;
-    d->held_now = d->held;
-    for (uint32_t c = 0; c < SND_DELAY_CONTROLS; c++) d->goal[c] = d->target[c];
 }
 
 static void snd_delay_ready(snd_delay_t *d, uint32_t frames)

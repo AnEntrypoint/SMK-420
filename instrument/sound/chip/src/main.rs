@@ -83,7 +83,8 @@ const JUMPS: u32 = 8;
 const HANDS_REST: u32 = 116;
 const HANDS_MOVE: u32 = 195;
 const HANDS_PRESS: u32 = 381;
-const MOVING_SETS: u32 = 20;
+const SCENES: [(u32, u32, u32); 9] = [(0, HANDS_REST, HANDS_REST), (2, 80, 80), (2, 126, 126), (2, 80, 275), (2, HANDS_MOVE, HANDS_MOVE), (1, 80, 80), (1, 126, 126), (1, 80, 275), (1, HANDS_MOVE, HANDS_MOVE)];
+const SCENE_SETS: u32 = 10;
 const WHEN: [&str; 9] = [" just chosen", "", " changing", " held first", " held first, bright", " bright", " 96 moves, every note, every shared effect", " 96 moves, loops alone", " 16 loops to rest and back in one block"];
 
 fn sounds(c: &mut Chip, style: u32, block: u32, drums: u32, way: u32) {
@@ -177,14 +178,15 @@ fn shared(c: &mut Chip, style: u32, busy: u32, drums: u32, way: u32) -> Timed {
     t
 }
 
-fn random(c: &mut Chip, seed: u32, moving: u32, out: &mut String) -> (f64, f64) {
+fn random(c: &mut Chip, seed: u32, scene: u32, out: &mut String) -> (f64, f64) {
+    let (moving, usual, press) = SCENES[scene as usize];
     let (mut each, mut most, mut under) = ([0.0; JOBS], 0.0f64, 0.0f64);
     let cell = BASE + SIZE as u32 - (8 << 10);
     c.memory.write32(cell, seed);
-    let beside = if moving > 0 { HANDS_MOVE } else { HANDS_REST };
     for number in 0..700u32 {
         c.call("bench_random", &[cell, u32::from(number == 0), moving, number]);
-        if number == 0 { c.call("bench_beside", &[beside]); }
+        let beside = if number % 100 == 50 { press } else { usual };
+        c.call("bench_beside", &[beside]);
         let (end, _) = block(c, &mut each);
         let mut look = |t: u32, w: u32| { c.call("bench_look", &[t, w]); c.cpu.regs[0] };
         let seen = look(0, 9);
@@ -194,7 +196,7 @@ fn random(c: &mut Chip, seed: u32, moving: u32, out: &mut String) -> (f64, f64) 
         let mut took = [0.0; 7];
         for job in 0..JOBS { took[TRACK_OF[job]] += each[job]; }
         took[6] = mix;
-        *out += &format!("{seen} {:.1} {beside} {moving} | {} | {}\n", end + mix, took.iter().map(|x| format!("{x:.1}")).collect::<Vec<_>>().join(" "), rows.join(" | "));
+        *out += &format!("{seen} {:.1} {beside} {scene} | {} | {}\n", end + mix, took.iter().map(|x| format!("{x:.1}")).collect::<Vec<_>>().join(" "), rows.join(" | "));
         most = most.max(end + mix);
         under = under.max(end + mix - f64::from(seen));
     }
@@ -280,7 +282,9 @@ fn main() {
             let seed = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             if seed >= sets { break; }
             let mut out = String::new();
-            let r = random(&mut chip(&image, &names), 1000 + 7919 * (first + seed), if seed + MOVING_SETS >= sets { 1 } else if seed + 2 * MOVING_SETS >= sets { 2 } else { 0 }, &mut out);
+            let scene = (seed + 9 * SCENE_SETS).saturating_sub(sets) / SCENE_SETS;
+            let set = if scene > 0 { sets - 8 * SCENE_SETS + seed % SCENE_SETS } else { seed };
+            let r = random(&mut chip(&image, &names), 1000 + 7919 * (first + set), scene, &mut out);
             kept.lock().unwrap().push((r, out));
         }); });
         let all = kept.into_inner().unwrap();

@@ -270,37 +270,51 @@ static void dull_hit(uint32_t block, uint32_t drum)
 
 static void half_the_rate_joins(void)
 {
-    enum { MADE = 4000, HEARD = 1200 };
-    static float full[HEARD * SND_BLOCK], half[HEARD * SND_BLOCK];
-    double worst = -200.0;
-    for (uint32_t s = 0; s < SND_KITS; s += 5) for (uint32_t drum = 0; drum < SND_DRUMS; drum++) for (uint32_t way = 0; way < 2; way++) {
-        for (uint32_t twin = 0; twin < 2; twin++) {
-            float *to = twin ? half : full;
-            snd_drums_start(&drums, SND_KIT[s], 5);
-            for (uint32_t block = 0; block < MADE; block++) run(0, SND_BLOCK);
-            snd_drum_set(&drums, drum, SND_DRUM_DRIVE, way ? 6000 : 0);
-            snd_drum_set(&drums, drum, SND_DRUM_COLOUR, 5200);
-            for (uint32_t block = 0; block < HEARD; block++) {
-                dull_hit(block, drum);
-                drums.dull = twin && block / 37 % 2u ? 9 : 0;
-                run(0, SND_BLOCK);
-                memcpy(to + block * SND_BLOCK, heard_left, SND_BLOCK * 4);
+    enum { MADE = 1500, HEARD = 900 };
+    static float played[3][HEARD * SND_BLOCK];
+    static snd_drums_t ready;
+    double worst = -200.0, bright = 0.0;
+    for (uint32_t s = 0; s < SND_KITS; s++) {
+        snd_drums_start(&drums, SND_KIT[s], 5);
+        for (uint32_t block = 0; block < MADE; block++) run(0, SND_BLOCK);
+        ready = drums;
+        for (uint32_t drum = 0; drum < SND_DRUMS; drum++) for (uint32_t way = 0; way < 2; way++) {
+            for (uint32_t twin = 0; twin < 3; twin++) {
+                drums = ready;
+                snd_drum_set(&drums, drum, SND_DRUM_DRIVE, way ? 6000 : 0);
+                snd_drum_set(&drums, drum, SND_DRUM_COLOUR, way ? 7000 : 9500);
+                for (uint32_t block = 0; block < HEARD; block++) {
+                    dull_hit(block, drum);
+                    drums.dull = twin == 2 || (twin && block / 37 % 2u) ? 9 : 0;
+                    run(0, SND_BLOCK);
+                    memcpy(played[twin] + block * SND_BLOCK, heard_left, SND_BLOCK * 4);
+                }
             }
+            double jolt = jolt_of(played[1], HEARD * SND_BLOCK), before = fmax(jolt_of(played[0], HEARD * SND_BLOCK), jolt_of(played[2], HEARD * SND_BLOCK)), low[2] = {0}, power[2] = {0}, high[2][2] = {{0}}, band[2] = {0};
+            for (uint32_t i = 0; i < HEARD * SND_BLOCK; i++) {
+                low[0] += 0.1 * ((double)played[1][i] - (double)played[0][i] - low[0]);
+                low[1] += 0.1 * ((double)played[0][i] - low[1]);
+                power[0] += low[0] * low[0];
+                power[1] += low[1] * low[1];
+                for (uint32_t w = 0; w < 2; w++) {
+                    double x = (double)played[2u * w][i];
+                    high[w][0] += 0.45 * (x - high[w][0]);
+                    x -= high[w][0];
+                    high[w][1] += 0.45 * (x - high[w][1]);
+                    x -= high[w][1];
+                    band[w] += x * x;
+                }
+            }
+            if (power[1] <= 1e-9) continue;
+            double apart = 10.0 * log10(power[0] / power[1] + 1e-12), loss = 10.0 * log10(band[1] / (band[0] + 1e-12) + 1e-12);
+            worst = fmax(worst, apart);
+            bright = fmin(bright, loss);
+            CHECK(apart < -14.0, "%s at half the rate is %.1f dB from the whole, way %u", SND_KIT[s][drum].name, apart, way);
+            CHECK(loss > -9.0 && loss < 3.0, "%s at half the rate has %.1f dB above 5 kHz, way %u", SND_KIT[s][drum].name, loss, way);
+            CHECK(jolt < 1.3 * before + 0.03, "%s clicks as its rate changes: %.4f, %.4f without", SND_KIT[s][drum].name, jolt, before);
         }
-        double jolt = jolt_of(half, HEARD * SND_BLOCK), before = jolt_of(full, HEARD * SND_BLOCK), low[2] = {0}, power[2] = {0};
-        for (uint32_t i = 0; i < HEARD * SND_BLOCK; i++) {
-            low[0] += 0.1 * ((double)half[i] - (double)full[i] - low[0]);
-            low[1] += 0.1 * ((double)full[i] - low[1]);
-            power[0] += low[0] * low[0];
-            power[1] += low[1] * low[1];
-        }
-        if (power[1] <= 0.0) continue;
-        double apart = 10.0 * log10(power[0] / power[1] + 1e-12);
-        worst = fmax(worst, apart);
-        CHECK(apart < -14.0, "%s at half the rate is %.1f dB from the whole, way %u", SND_KIT[s][drum].name, apart, way);
-        CHECK(jolt < 1.3 * before + 0.03, "%s clicks as its rate changes: %.4f, %.4f without", SND_KIT[s][drum].name, jolt, before);
     }
-    printf("drums at half the rate and back every 27 ms: at most %.1f dB from the whole below 700 Hz\n", worst);
+    printf("drums at half the rate: at most %.1f dB from the whole below 700 Hz, %.1f dB above 5 kHz\n", worst, bright);
 }
 
 static void dials_arrive_in_time(void)
