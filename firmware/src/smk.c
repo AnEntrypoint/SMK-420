@@ -204,10 +204,9 @@ static uint16_t strip[240u * 24u] __attribute__((section(".pool"), aligned(4)));
 static void say(const char *text, uint32_t row)
 {
     scr_canvas_t to = {strip, 0, 0, 240, 24};
-    scr_cell_t cell = {.w = 240, .h = 24};
     lcd_sync();
     scr_fill(&to, 0, 0, 240, 24, SCR_GROUND);
-    scr_write_text(&to, &cell, text, SCR_FACE_TEXT, 1, 12, 4, SCR_INK);
+    scr_write_text(&to, 240, text, SCR_FACE_TEXT, 1, 12, SCR_INK);
     lcd_blit(0, row, 240, 24, strip);
     lcd_sync();
 }
