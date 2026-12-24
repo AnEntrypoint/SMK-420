@@ -75,7 +75,7 @@ static void snd_delay_start(snd_delay_t *d, uint8_t *memory, uint32_t bytes, uin
     for (uint32_t c = 0; c < SND_DELAY_CONTROLS; c++) d->heard[c] = d->target[c];
 }
 
-static void snd_delay_heal(snd_delay_t *d)
+SND_RARE static void snd_delay_heal(snd_delay_t *d)
 {
     static const float usual[SND_DELAY_CONTROLS] = {0.45f, -0.3f, 0.0625f, 0.5f, 0.0f};
     if (!(d->fixed > 0.0f && d->fixed < 60.0f)) d->fixed = 0.0f;

@@ -19,7 +19,7 @@ static inline float snd_turns_at(float note)
     return snd_turns[whole] * (1.0f + x * (1.0f + x * (0.5f + x * 0.16666667f)));
 }
 
-static void snd_sines_start(void)
+SND_RARE static void snd_sines_start(void)
 {
     if (snd_sines[1]) return;
     for (uint32_t i = 0; i <= 1u << SND_SINE_BITS; i++) snd_sines[i] = (int16_t)(int32_t)(snd_sine(i << (32 - SND_SINE_BITS)) * 32767.0f);

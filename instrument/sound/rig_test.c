@@ -471,7 +471,7 @@ static void broken_states_mend(void)
 {
     static float whole[2][44800];
     const float BROKEN[3] = {0.0f / 0.0f, 1.0f / 0.0f, -1e30f};
-    for (uint32_t place = 0; place < 4; place++) for (uint32_t kind = 0; kind < 3; kind++) {
+    for (uint32_t place = 0; place < 6; place++) for (uint32_t kind = 0; kind < 3; kind++) {
         for (uint32_t twin = 0; twin < 2; twin++) {
             begin();
             snd_rig_shared(&rig, SND_SHARED_SHIMMER, 12000);
@@ -480,6 +480,8 @@ static void broken_states_mend(void)
             rig.part[SND_STAB].patch.sustain = rig.part[SND_LEAD].patch.sustain = 1.0f;
             snd_part_on(&rig.part[SND_STAB], 60, 100);
             snd_part_on(&rig.part[SND_LEAD], 67, 100);
+            if (place > 3) { rig.part[SND_PAD].patch.sustain = 1.0f; snd_part_on(&rig.part[SND_PAD], 60, 100); }
+            if (place == 4) snd_rig_set(&rig, SND_PAD, SND_TRACK_COLOUR, 2000);
             run(0, 22400);
             if (twin) {
                 float x = BROKEN[kind];
@@ -487,7 +489,9 @@ static void broken_states_mend(void)
                 if (place == 1) rig.delay.near_in[0] = rig.delay.near_in[1] = x;
                 if (place == 2) rig.octave.low = x;
                 if (place == 3) rig.octave.deep[0] = rig.octave.deep[1] = x;
+                if (place > 3) rig.colour[SND_PAD].back[0] = rig.colour[SND_PAD].stage[0][0] = rig.colour[SND_PAD].stage[1][0] = x;
             }
+            if (place == 5) { run(0, 3200); snd_rig_set(&rig, SND_PAD, SND_TRACK_COLOUR, 2000); }
             run(0, 44800);
             run(0, 44800);
             for (uint32_t i = 0; i < 44800; i++) whole[twin][i] = heard_left[i];
@@ -501,7 +505,7 @@ static void broken_states_mend(void)
 static double sharpest(const float *x, uint32_t frames)
 {
     double most = 0;
-    for (uint32_t i = 3; i < frames; i++) most = fmax(most, fabs((double)x[i] - 3.0 * x[i - 1] + 3.0 * x[i - 2] - x[i - 3]));
+    for (uint32_t i = 3; i < frames; i++) most = fmax(most, fabs((double)x[i] - 3.0 * (double)x[i - 1] + 3.0 * (double)x[i - 2] - (double)x[i - 3]));
     return most;
 }
 
@@ -535,15 +539,15 @@ static void crowded_blocks_give_way(void)
                 for (uint32_t i = 0; i < rig.part[k].count; i++) if (rig.part[k].voices[i].leaves && !left[k][i]) {
                     wrong += rig.part[k].voices[i].gate || k == SND_BASS;
                     let_go++;
-                    nearest = fmax(nearest, 20.0 * log10(level[k][i] / sqrt(power) + 1e-9));
-                    farthest = fmin(farthest, 20.0 * log10(level[k][i] / sqrt(power) + 1e-9));
+                    nearest = fmax(nearest, 20.0 * log10((double)level[k][i] / sqrt((double)power) + 1e-9));
+                    farthest = fmin(farthest, 20.0 * log10((double)level[k][i] / sqrt((double)power) + 1e-9));
                 }
             }
             for (uint32_t d = 0; d < SND_DRUMS; d++) if (rig.drums.voice[d].leaves && !gone[d]) {
                 wrong += rig.drums.kicks >> d & 1u;
                 let_go++;
-                nearest = fmax(nearest, 20.0 * log10(drum[d] / sqrt(power) + 1e-9));
-                farthest = fmin(farthest, 20.0 * log10(drum[d] / sqrt(power) + 1e-9));
+                nearest = fmax(nearest, 20.0 * log10((double)drum[d] / sqrt((double)power) + 1e-9));
+                farthest = fmin(farthest, 20.0 * log10((double)drum[d] / sqrt((double)power) + 1e-9));
             }
             for (uint32_t i = 0; i < SND_KINDS; i++) for (uint32_t v = 0; v < rig.part[i].count; v++) wrong += rig.part[i].voices[v].gate && !rig.part[i].voices[v].part_of_loud && rig.part[i].patch.sustain >= 1.0f;
         }

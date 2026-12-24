@@ -40,7 +40,7 @@ static void snd_reverb_tank(snd_reverb_t *r, uint32_t tank) { r->tank_goal = tan
 static void snd_reverb_strike(snd_reverb_t *r, int32_t value) { if (r->tank && value > 0) { snd_spring_strike(&r->spring, value); r->still = 0; } }
 static void snd_reverb_freeze(snd_reverb_t *r, int on) { r->frozen = on != 0; }
 
-static void snd_reverb_start(snd_reverb_t *r, int16_t *memory)
+SND_RARE static void snd_reverb_start(snd_reverb_t *r, int16_t *memory)
 {
     *r = (snd_reverb_t){.memory = memory, .size = 0.8f, .size_was = 0.8f, .across = 1.0f, .room = SND_HALL, .open = 1.0f, .spread = 0.62f, .tone_target = -0.3f, .tone = -0.3f};
     for (uint32_t i = 0; i < SND_REVERB_WORDS; i++) memory[i] = 0;
@@ -48,7 +48,7 @@ static void snd_reverb_start(snd_reverb_t *r, int16_t *memory)
     snd_spring_start(&r->spring);
 }
 
-static void snd_reverb_heal(snd_reverb_t *r)
+SND_RARE static void snd_reverb_heal(snd_reverb_t *r)
 {
     static const float sizes[3] = {0.42f, 0.8f, 1.0f};
     for (uint32_t i = 0; i < SND_LINES; i++) r->low[i] = r->feed[i] = 0.0f;
@@ -230,9 +230,8 @@ static int snd_reverb_ready(snd_reverb_t *r, float fed, uint32_t n)
     return 0;
 }
 
-static float snd_reverb_turns(snd_reverb_t *r)
+SND_RARE static float snd_reverb_turns(snd_reverb_t *r)
 {
-    if (r->tank == r->tank_goal && !r->turn) return 1.0f;
     uint32_t turn = r->turn++;
     if (turn < SND_TANK_LEAVES) return 1.0f - (float)(turn + 1u) * (1.0f / (float)SND_TANK_LEAVES);
     uint32_t piece = turn - SND_TANK_LEAVES, each = SND_REVERB_WORDS / SND_TANK_LEAVES + 1u, from = piece * each, to = from + each < SND_REVERB_WORDS ? from + each : SND_REVERB_WORDS;
@@ -248,7 +247,7 @@ static float snd_reverb_turns(snd_reverb_t *r)
 
 static void snd_reverb_low(snd_reverb_t *r, const float *sum, const float *difference, float *left, float *right, uint32_t steps)
 {
-    float fed = 0.0f, in[SND_HALF], wide[SND_HALF], open_was = r->turn && r->turn <= SND_TANK_LEAVES ? 1.0f - (float)r->turn * (1.0f / (float)SND_TANK_LEAVES) : r->turn ? 0.0f : 1.0f, open = snd_reverb_turns(r);
+    float fed = 0.0f, in[SND_HALF], wide[SND_HALF], open_was = r->turn && r->turn <= SND_TANK_LEAVES ? 1.0f - (float)r->turn * (1.0f / (float)SND_TANK_LEAVES) : r->turn ? 0.0f : 1.0f, open = r->tank == r->tank_goal && !r->turn ? 1.0f : snd_reverb_turns(r);
     if (open <= 0.0f && open_was <= 0.0f) { for (uint32_t i = 0; i < steps; i++) left[i] = right[i] = 0.0f; return; }
     SND_TWO
     for (uint32_t i = 0; i < steps; i++) fed += snd_abs(sum[i]) + snd_abs(difference[i]);
