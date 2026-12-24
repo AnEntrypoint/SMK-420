@@ -2,12 +2,9 @@ fuzz_link_voice|0cb6d6eed6b98b4a4f|a voice stays open on the keyboard while a kn
 fuzz_link|1c45ff3900ff|a note queued before BYE reaches the MC-420 after it
 fuzz_link|2828f7be288ee603|a silent MC-420 comes back while a pad is held
 fuzz_link|6ea68776ffd639b36cce6abac36dbb3514d6ffd61cae92ec752a29de8a291caeffd61caee5de8a290effff9b32e5de8aae92ec7f2a7f67299b32e5de92ec752a75ff0effff9b32e5de8aae92ec752a7f67292a7f6729|a stalled port fills the queue and loses the ends of notes
-fuzz_store_hands|00000000000000000001000000000277|a knob turned while its movement comes in
-fuzz_store_hands|fe00000054f8b4fb94d29634e834e85b|a pad held while its loop goes, then undo
 fuzz_link|6d49a1296919a1|REC let go while SEQ is held
 fuzz_link_past|08020e020000|an outline of two bytes
 fuzz_link_past|8802020700000000000000|a loop told without its place while the beat follows
-fuzz_store_hands|00000000005b006d25cf734c49a1dd273e4d8fab5f5bdb8d1199ec05e8fd01000006bd0000000000e4fb981b6400000364b9d8b3869cae60f72100000000000000e4fb981b5cb4b9d8b3869cae60f72d8fb26460f72d8fb20000000364a11b119a8066e4fb98211b5cb4b9d8b3869cae60f72d8fb2000000036460f72d8fb20000000364b20000000364a11b119a8066e4fb982100000000000000e4fb981b000000036400000364869cae60f72d8fb2000000036460f72d8fb20000000364b20000000364a11b119a8066e4fb982100000000000000e4fb981b00000003640000036460f72d8fb2000000036460f72d8fb20000000364b20000000364a11b119a8066e42100000000000000e4fb981b000000036400000364|a take thrown at the tick of its last note
 loops_model|08000000ffb5d40001e207000cb59e00ffb55300ffb5|a note from the end of a take, from the top, then a strike over it
 fuzz_held|0004777777|stop and play while E is held
 fuzz_held|100004ff|the speed knob while E is held

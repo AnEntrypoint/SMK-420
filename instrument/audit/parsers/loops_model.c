@@ -10,7 +10,11 @@ typedef struct { int state; uint32_t origin, content, count; model_note_t note[N
 typedef struct { uint32_t step, pad; model_pad_t before; } model_back_t;
 typedef struct { uint32_t tick, what, just_struck; } event_t;
 
+#ifndef PAST
+#define PAST 0
+#endif
 static loops_t real;
+static uint32_t struck_last;
 static model_pad_t pads[LOOP_COUNT];
 static model_back_t back[PUSHES + LOOP_COUNT];
 static event_t got[EVENTS], wanted[EVENTS];
@@ -136,6 +140,7 @@ static void note(uint32_t part, uint32_t key, uint32_t velocity)
     uint32_t at = full(take) ? (now - p->origin) % p->content : now - p->origin;
     if (velocity) {
         uint32_t i = p->count++;
+        struck_last = now;
         while (i && p->note[i - 1].at > at) { p->note[i] = p->note[i - 1]; i--; }
         p->note[i] = (model_note_t){at, 0, now, (uint8_t)key, (uint8_t)velocity, (uint8_t)part, 1};
         notes_made++;
@@ -173,10 +178,10 @@ static void run(uint32_t ticks)
         for (uint32_t i = 0; i < wanteds; i++) fprintf(stderr, "  wanted at %u: %08x%s\n", wanted[i].tick, wanted[i].what, wanted[i].just_struck ? " or not, just struck" : "");
     }
     for (uint32_t i = 0; i < gots; i++, k++) {
-        while (k < wanteds && wanted[k].just_struck && (got[i].tick != wanted[k].tick || got[i].what != wanted[k].what)) k++;
+        while (k < wanteds && (wanted[k].just_struck || (PAST && wanted[k].tick - struck_last <= 240u)) && (got[i].tick != wanted[k].tick || got[i].what != wanted[k].what)) k++;
         MUST("which note sounds when", k < wanteds && got[i].tick == wanted[k].tick && got[i].what == wanted[k].what);
     }
-    for (; k < wanteds; k++) MUST("a note is missing", wanted[k].just_struck);
+    for (; k < wanteds; k++) MUST("a note is missing", wanted[k].just_struck || (PAST && wanted[k].tick - struck_last <= 240u));
 }
 
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)

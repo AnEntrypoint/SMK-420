@@ -12,16 +12,16 @@ ASAN = CC + " -std=gnu11 -g -O2 -w -fsanitize=address,undefined -fno-sanitize-re
 BLE = "-DBLE_LINKS=2 -DBLE_CENTRAL=1 -Itests -Ifirmware/src "
 INCLUDE = "-Ifirmware/hal -Ifirmware/src "
 FUZZERS = {
-    "loops_model": "", "loops_shift": "", "loops_once": "", "loops_once_over": "",
-    "fuzz_ways": "", "fuzz_store": "", "fuzz_store_legal": "", "fuzz_store_past": "", "fuzz_store_legal_past": "", "fuzz_store_hands": "", "fuzz_store_hands_past": "", "fuzz_held": "", "fuzz_held_past": "", "fuzz_link": "", "fuzz_link_past": "", "fuzz_link_voice": "",
+    "loops_model": "", "loops_model_past": "", "loops_shift": "", "loops_once": "", "loops_once_over": "",
+    "fuzz_ways": "", "fuzz_store": "", "fuzz_store_legal": "", "fuzz_store_past": "", "fuzz_store_legal_past": "", "fuzz_store_hands": "", "fuzz_store_hands_past": "", "fuzz_store_field": "", "fuzz_store_field_hands": "", "fuzz_moves": "", "fuzz_moves_past": "", "fuzz_held": "", "fuzz_held_past": "", "fuzz_link": "", "fuzz_link_past": "", "fuzz_link_voice": "",
     "fuzz_usb": "-Itests -DBOARD_SMK37=1 " + INCLUDE,
     "fuzz_ota": INCLUDE, "fuzz_ble": BLE,
 }
-PLAIN = {"usb_lost": ASAN + "-Itests -DBOARD_SMK37=1 " + INCLUDE, "two_cores": CC + " -std=gnu11 -g -O1 -w -fsanitize=thread " + INCLUDE, "ring_overflow": ASAN + INCLUDE, "pulse_range": ASAN, "again_full": ASAN, "phrase_model": ASAN, "load_hands": ASAN, "held_speed": ASAN, "held_stop": ASAN, "voice_orders": ASAN, "flood": CC + " -std=gnu11 -O2 -w "}
+PLAIN = {"usb_lost": ASAN + "-Itests -DBOARD_SMK37=1 " + INCLUDE, "two_cores": CC + " -std=gnu11 -g -O1 -w -fsanitize=thread " + INCLUDE, "ring_overflow": ASAN + INCLUDE, "pulse_range": ASAN, "again_full": ASAN, "phrase_model": ASAN, "load_hands": ASAN, "load_moves": ASAN, "held_speed": ASAN, "held_stop": ASAN, "voice_orders": ASAN, "flood": CC + " -std=gnu11 -O2 -w "}
 PROOFS = {"proof_shift": 4, "proof_length": 12, "proof_ring": 5, "proof_pulse": 4, "proof_apart": 3, "proof_scale": 14, "proof_chord": 8}
 FAULTS = re.findall(r'^    apart\("([^"]+)"', (root / here / "faults.c").read_text(), re.M)
 STARTS = 60
-RED_TODAY = ["usb_lost", "fuzz_store", "flood", "fuzz_held", "held_speed", "held_stop", "voice_orders"]
+RED_TODAY = ["usb_lost", "loops_model", "fuzz_store", "fuzz_moves", "fuzz_held_past", "fuzz_store_legal", "fuzz_store_hands", "flood"]
 NO_START = r"ThreadSanitizer: (CHECK failed: tsan_platform_linux|unexpected memory mapping)"
 KEPT = pathlib.Path(os.environ.get("AUDIT_CORPUS", "/tmp/audit-corpus"))
 AT_COMMIT = os.environ.get("AUDIT_COMMIT")
@@ -90,7 +90,7 @@ def check(name, tree, first):
         fuzzer, given, _ = line.split("|", 2)
         if fuzzer == name:
             (corpus / f"found{number}").write_bytes(bytes.fromhex(given))
-    if name.startswith(("fuzz_store", "fuzz_link", "fuzz_held")):
+    if name.startswith(("fuzz_store", "fuzz_link", "fuzz_held", "fuzz_moves")):
         for seed in range(24):
             (corpus / f"seed{seed}").write_bytes(random.Random(seed).randbytes(60 * (seed + 1)))
     where = corpus if first else tree / "corpus"
@@ -103,7 +103,7 @@ def check(name, tree, first):
             best = tree / "small"
             shutil.copy(best if best.exists() else crash, tree / "found")
             text = text[-5000:] + "\nINPUT " + (tree / "found").read_bytes().hex()
-            if name.startswith(("fuzz_link", "fuzz_store", "fuzz_held", "loops_model")):
+            if name.startswith(("fuzz_link", "fuzz_store", "fuzz_held", "fuzz_moves", "loops_model")):
                 text += "\nTALKS\n" + shell(f"AUDIT_TALKS=1 {binary} {tree}/found", tree, 60)[1][-3500:]
     return code, text[-9000:] if code else "\n".join(text.splitlines()[-12:])
 

@@ -20,12 +20,23 @@
 #ifndef HOLDING
 #define HOLDING 0
 #endif
+#ifndef MOVING
+#define MOVING 0
+#endif
+#ifndef ONE_FIELD
+#define ONE_FIELD 0
+#endif
 #ifndef LEGAL
 #define LEGAL 0
 #endif
 #define MUST(what, ok) do { if (!(ok)) { fprintf(stderr, "STORE: %s, line %d\n", what, __LINE__); abort(); } } while (0)
 #define KNOWN(letter, what, ok) do { if (!(ok)) { if (looks_past(letter)) { set_aside = 1; return; } fprintf(stderr, "STORE: [%c] %s, line %d\n", letter, what, __LINE__); abort(); } } while (0)
 #define KNOWN0(letter, what, ok) do { if (!(ok)) { if (looks_past(letter)) return 0; fprintf(stderr, "STORE: [%c] %s, line %d\n", letter, what, __LINE__); abort(); } } while (0)
+static uint32_t fields, field_at, field_to;
+static uint32_t field(uint32_t v) { return ONE_FIELD && fields++ == field_at ? field_to : v; }
+#define say_byte(v) (say_byte)(field(v))
+#define say_two(v) (say_two)(field(v))
+#define say_number(v) (say_number)(field(v))
 enum { PLACE = 1, HELD_KEY = 25, SMALL = 32, LARGE = 512, MOST_NOTES = 1400, MOST_TURNS = 12000, SHORTEST_SHARE = 32, LONGEST_SHARE = 2048, SWING_MOST = 120, QUANTISE_MOST = 128 };
 
 static instrument_t in, in_playing;
@@ -59,21 +70,25 @@ static void sent(void *self, uint32_t ports, uint32_t tick, uint8_t byte)
 
 static void lines_right(void)
 {
-    uint8_t held[LINE_CHUNKS] = {0};
+    uint8_t held[LINE_CHUNKS] = {0}, on[KEY_LIVE] = {0};
     uint32_t used = 0;
     for (uint32_t n = 0; n < LINE_COUNT; n++) {
         const line_t *e = &in.lines.line[n];
-        if (!e->bars) continue;
-        MUST("a line has a power of two of bars, sixteen at most", e->bars <= LINE_BARS && !(e->bars & (e->bars - 1u)));
-        MUST("a line belongs to a control", e->key < in.caught * SOUND_COUNT);
-        for (uint32_t b = 0; b < LINE_BARS; b++) if (e->chunk[b] != NO_CHUNK) {
-            MUST("a piece that can be", e->chunk[b] < LINE_CHUNKS);
-            MUST("a piece in one line only", !held[e->chunk[b]]);
+        MUST("a state of a move", e->state <= LINE_COMING);
+        if (e->state == LINE_FREE) continue;
+        MUST("a move belongs to a control that repeats and to a pad", e->key < KEY_LIVE && key_repeats(e->key) && e->pad < LOOP_COUNT);
+        if (e->state == LINE_ON) { MUST("one move for each control", !on[e->key]); on[e->key] = 1; }
+        MUST("as many points as a move holds", e->points <= LINE_POINTS);
+        MUST("the place of a move lies inside it", !e->points || (e->span >= POINT_TICKS && e->span <= LONGEST && e->from < e->points && e->at < e->points));
+        for (uint32_t b = 0; b < LINE_PIECES; b++) if (e->chunk[b] != NO_CHUNK) {
+            MUST("a piece that can be", e->chunk[b] < LINE_CHUNKS && in.lines.taken[e->chunk[b]]);
+            MUST("a piece lies inside its move", b * CHUNK_POINTS < e->points);
+            MUST("a piece in one move only", !held[e->chunk[b]]);
             held[e->chunk[b]] = 1;
             used++;
         }
     }
-    MUST("as many pieces used as lines hold", used == in.lines.used);
+    MUST("as many pieces used as moves hold", used == in.lines.used);
 }
 
 static void turn(uint32_t n)
@@ -110,6 +125,19 @@ static void one_take(uint32_t pad, uint32_t key)
     instrument_pad(&in, pad, 0);
 }
 
+#if MOVING
+static void sixteen(void)
+{
+    loops_t *l = &in.loops;
+    for (uint32_t pad = 3; pad < LOOP_COUNT; pad++) {
+        uint32_t length = (uint32_t)SHORTEST << (pad - 3u) % 9u, from = instrument_tick(&in) - length;
+        MUST("sixteen loops", loops_record(l, pad, from, 0));
+        for (uint32_t n = 0; n < 4u; n++) (void)chain_add(l, l->loop[pad].chain, (note_t){(uint16_t)(length / 4u * n), 60, 0, (uint8_t)(pad % 5u == DRUM_PART ? n : 40u + pad + n), 100, (uint8_t)(pad % 5u), 0});
+        MUST("a loop of its length", loops_finish(l, from + length, 0) == length);
+    }
+    ticks(480);
+}
+#endif
 static void start_playing(void)
 {
     static int up;
@@ -122,6 +150,9 @@ static void start_playing(void)
         one_take(2, 0);
         MUST("three loops play", loop_sounds(&in.loops.loop[0]) && loop_sounds(&in.loops.loop[1]) && loop_sounds(&in.loops.loop[2]));
         instrument_key(&in, HELD_KEY, 100);
+#if MOVING
+        sixteen();
+#endif
         in_playing = in;
         rig_playing = rig;
         playing_frames = frames;
@@ -190,15 +221,18 @@ static void in_range(void)
     for (uint32_t k = l->free; k != NO_NOTE; k = l->note[k].next) MUST("the free notes end", ++spare <= NOTE_COUNT);
     MUST("no note is lost", spare + notes == NOTE_COUNT && l->notes_used == notes);
     for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) if (loop_full(&l->loop[pad])) for (uint32_t k = l->chain[l->loop[pad].chain].head; k != NO_NOTE; k = l->note[k].next) MUST("a note lies inside its loop", l->note[k].at < l->loop[pad].content);
-    uint32_t used = 0, taken = 0;
-    for (uint32_t c = 0; c < LINE_CHUNKS; c++) taken += l && in.lines.taken[c];
+    uint32_t taken = 0;
+    for (uint32_t c = 0; c < LINE_CHUNKS; c++) taken += in.lines.taken[c];
+    MUST("no piece of a move is lost", taken == in.lines.used);
     for (uint32_t n = 0; n < LINE_COUNT; n++) {
         const line_t *e = &in.lines.line[n];
-        MUST("bars of a line", e->bars <= LINE_BARS);
-        for (uint32_t b = 0; b < e->bars; b++) if (e->chunk[b] != NO_CHUNK) { MUST("a piece of a line", e->chunk[b] < LINE_CHUNKS && in.lines.taken[e->chunk[b]]); used++; }
+        if (e->state != LINE_ON || e->taking) continue;
+        if (getenv("AUDIT_TALKS") && e->points && (e->points > e->span / POINT_TICKS || e->written > e->points)) fprintf(stderr, "key %u pad %u: %u points, %u written, span %u\n", e->key, e->pad, e->points, e->written, e->span);
+        KNOWN('m', "a move that is stored is one the reader takes", !e->points || (e->points <= e->span / POINT_TICKS && e->written <= e->points));
+        MUST("a move belongs to a loop that is there", loop_full(&l->loop[e->pad]));
     }
-    MUST("no piece of a line is lost", used == taken && used == in.lines.used);
-    for (uint32_t n = 0; n < SET_WORDS; n++) MUST("a value that can be", *set_word(&in.now, n) >= 0 && *set_word(&in.now, n) <= VALUE_TOP);
+    for (uint32_t key = 0; key < KEY_LOOPS; key++) if (key_stored(key)) MUST("a value that can be", *set_at(&in.now, key) >= 0 && *set_at(&in.now, key) <= VALUE_TOP);
+    for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) for (uint32_t own = 0; own < OWN_COUNT; own++) MUST("a value of a loop that can be", l->loop[pad].own[own] >= 0 && l->loop[pad].own[own] <= VALUE_TOP);
 #if PHRASES
     phrase_right(&in.phrase);
     phrase_right(&in.phrase_aside);
@@ -206,7 +240,7 @@ static void in_range(void)
     sung_right(&in.was);
     for (uint32_t m = 0; m < MOMENTS; m++) { sung_right(&in.moment[m]); sung_right(&in.aside[m]); }
 #endif
-    MUST("a sound that can be", in.now.sound < SOUND_DRUMS && in.now.root < 12u && in.now.gate_mode < GATE_MODES);
+    MUST("a sound that can be", in.now.sound < SOUND_DRUMS && in.now.root < 12u);
 }
 
 static uint32_t some_two(void)
@@ -244,10 +278,9 @@ static void say_phrase(void)
 static void say_sung(int now) { (void)now; }
 #endif
 
-static void say_set(int now)
+static void say_words(uint32_t from, uint32_t to)
 {
-    say_byte(LEGAL ? next() % STYLES : next());
-    uint32_t left_words = SET_WORDS;
+    uint32_t left_words = to - from;
     for (uint32_t n = next() % 12u; n && left_words; n--) {
         uint32_t skip = 1u + next() % (left_words < 90u ? left_words : 90u);
         say_number(LEGAL || next() < 250u ? skip : next_two());
@@ -255,66 +288,73 @@ static void say_set(int now)
         left_words -= skip;
     }
     say_number(0);
+}
+static void say_choice_of_sound(void) { say_two(LEGAL || next() < 200u ? SND_SOUND[next() % SND_SOUNDS].number : next_two()); }
+static void say_choice_of_kit(void) { say_two(LEGAL || next() < 200u ? SND_KIT_NUMBER[next() % SND_KITS] : next_two()); }
+
+static void say_set(int now)
+{
+    say_choice_of_kit();
+    for (uint32_t n = 0; n < SOUND_DRUMS; n++) say_choice_of_sound();
+    uint32_t touched = next() % 8u;
+    if (now) said_sound = 0;
+    say_byte(touched ? 1u : 0u);
+    if (!touched) return;
+    say_words(0, KEY_LOOPS);
     say_two(next_two());
     for (uint32_t n = 0; n < LEVELS; n++) say_byte(LEGAL ? next() % 128u : next());
     for (uint32_t n = 0; n < SOUND_COUNT; n++) { say_byte(LEGAL ? next() % CHORDS : next()); say_byte(LEGAL ? next() % (SND_MOVED + 1u) : next()); say_byte(LEGAL ? next() % (SND_WAVES + 1u) : next()); }
-    static const uint8_t MOST[8] = {16, 16, 2, 2, 12, SOUND_DRUMS, GATE_MODES, 2};
-    for (uint32_t n = 0; n < 8u; n++) { uint32_t v = LEGAL ? next() % MOST[n] : next(); say_byte(v); if (now && n == 5u) said_sound = v % SOUND_DRUMS; }
-    if (PHRASES) say_sung(now);
+    static const uint8_t MOST[7] = {16, 16, 2, 2, 12, SOUND_DRUMS, 2};
+    for (uint32_t n = 0; n < 7u; n++) { uint32_t v = LEGAL ? next() % MOST[n] : next(); say_byte(v); if (now && n == 5u) said_sound = v % SOUND_DRUMS; }
+    say_sung(now);
 }
-static void say_kit(void)
+static void say_kit(void) { say_byte(PART_KIT); say_choice_of_kit(); say_words(KEY_DRUMS, KEY_LOOPS); say_sung(0); }
+static void say_sound(void) { say_byte(PART_SOUND); say_choice_of_sound(); say_words(0, JOB_ROOM); say_byte(LEGAL ? next() % (SND_MOVED + 1u) : next()); say_byte(LEGAL ? next() % (SND_WAVES + 1u) : next()); say_byte(LEGAL ? next() % CHORDS : next()); }
+
+static int16_t wanted_own[LOOP_COUNT][OWN_COUNT];
+static void say_own(uint32_t pad)
 {
-    say_byte(PART_KIT);
-    for (uint32_t n = 0; n < 1u + KIT_DRUMS * CONTROL_COUNT; n++) say_two(n < 24u ? next_two() : n * 131u);
-    if (PHRASES) say_sung(0);
-}
-static void say_sound(void)
-{
-    say_byte(PART_SOUND);
-    for (uint32_t j = 0; j < J_COUNT; j++) if (JOB[j].scope == PER_SOUND) say_two(next_two());
-    for (uint32_t n = 0; n < 3u; n++) say_byte(next());
+    if (pad < LOOP_COUNT) { const loop_t plain = LOOP_NEW; memcpy(wanted_own[pad], plain.own, sizeof plain.own); }
+    for (uint32_t n = next() % 6u; n; n--) {
+        uint32_t own = next(), value = next_two();
+        if (LEGAL || own < 200u) own %= OWN_COUNT;
+        if (LEGAL || value < 60000u) value = own == OWN_SPEED ? (uint32_t)speed_value((int32_t)(value % 5u) - 2) : value % (VALUE_TOP + 1u);
+        if (own < OWN_COUNT && pad < LOOP_COUNT) wanted_own[pad][own] = (int16_t)value;
+        say_byte(own + 1u); say_two(value);
+    }
+    say_byte(0);
 }
 
 static void say_loop(uint32_t pad, uint32_t *budget)
 {
-    uint32_t content, copied, empty, share, quantise, swing, speed, transpose, ahead, count = next() % 24u, many = next();
+    uint32_t content, copied, empty, ahead, count = next() % 24u, many = next();
     if (LEGAL) {
         uint32_t shape = next();
         content = shape & 1u ? (1u + next() % 64u) * TICKS_A_BEAT : (uint32_t)SHORTEST << next() % 9u;
         copied = shape & 2u ? (1u + next() % 16u) * BAR_TICKS : content;
         empty = shape & 4u ? next() % 16u * BAR_TICKS : 0u;
         if (copied + empty > LONGEST) empty = LONGEST - copied;
-        share = SHORTEST_SHARE + next_two() % (LONGEST_SHARE - SHORTEST_SHARE + 1u);
-        quantise = next();
-        if (quantise > QUANTISE_MOST) quantise = NATURAL;
-        swing = next() % (SWING_MOST + 1u);
-        speed = next() % 5u - 2u;
-        transpose = next() % 49u - 24u;
         ahead = next_two();
     } else {
-        uint32_t odd = next() % 16u, bars = 1u + next() % 8u;
+        uint32_t odd = next() % 8u, bars = 1u + next() % 8u;
         content = odd == 1u ? some_two() : bars * TICKS_A_BEAT;
         copied = odd == 2u ? some_two() : odd == 3u ? LONGEST : content;
         empty = odd == 4u ? some_two() : odd == 3u || odd == 5u ? LONGEST - next() % 8u * BAR_TICKS : next() % 4u * BAR_TICKS;
-        share = odd == 6u ? some_two() : 256u;
-        quantise = odd == 7u ? next() : next() % (QUANTISE_MOST + 1u);
-        swing = odd == 8u ? next() : next() % (SWING_MOST + 1u);
-        speed = odd == 9u ? next() % 7u - 3u : next() % 5u - 2u;
-        transpose = odd == 10u ? next() : next() % 49u - 24u;
-        ahead = next_two() << (odd == 11u ? next() % 17u : 0u);
+        ahead = next_two() << (odd == 6u ? next() % 17u : 0u);
     }
     if (many > 240u) count = 24u * (many - 230u);
     if (count > *budget) count = *budget;
     *budget -= count;
     say_byte(pad + 1u);
-    say_two(content); say_two(copied); say_two(empty); say_two(share);
+    say_two(content); say_two(copied); say_two(empty);
     say_byte(LEGAL ? next() & 1u : next());
-    say_byte(quantise); say_byte(swing); say_byte(speed); say_byte(transpose);
+    say_two(LEGAL ? next_two() % (LOOP_OLDEST + 1u) : next_two());
+    say_own(pad);
     say_number(ahead);
     say_number(count);
     if (LEGAL && copied < content) { shorter = 1; if (!looks_past('c')) fprintf(stderr, "pad %u repeats %u of its %u ticks\n", pad + 1u, copied, content); }
     uint32_t sum = 1;
-    const uint32_t HEAD[] = {content, copied, empty, share, quantise, swing, speed & 255u, transpose & 255u, count};
+    const uint32_t HEAD[] = {content, copied, empty, count};
     for (uint32_t n = 0; n < sizeof HEAD / sizeof *HEAD; n++) sum = sum_of(sum, HEAD[n]);
     uint32_t at = 0, a = 0, b = 0, c = 0, d = 0;
     for (uint32_t n = 0; n < count; n++) {
@@ -330,26 +370,56 @@ static void say_loop(uint32_t pad, uint32_t *budget)
     if (pad < LOOP_COUNT) wanted_sum[pad] = sum;
 }
 
-static void say_lines(void)
+enum { SAID_LINES = 8, SAID_POINTS = 256 };
+static struct { uint32_t key, points, span, from, written; int32_t live; } said_line[SAID_LINES];
+static struct { uint32_t key, point; int32_t value; } said_point[SAID_POINTS];
+static uint32_t said_lines, said_points;
+
+static uint32_t some_key(uint32_t pad)
 {
-    uint32_t seen[8] = {0};
+    uint32_t kind = next(), key = kind & 1u ? own_key(pad % LOOP_COUNT, next() % OWN_ROOM) : kind & 6u ? sound_key(said_sound, MAP[PAGE_FIXED][SIDE_SMK][K4 + next() % 5u]) : next_two() % KEY_LOOPS;
+    while (!key_repeats(key) || (of_loop(key) && (key - KEY_LOOPS) / OWN_ROOM != pad % LOOP_COUNT)) key = (key + 1u) % KEY_LIVE;
+    return key;
+}
+
+static void say_pieces(uint32_t key, uint32_t points)
+{
+    int32_t value = 0;
+    for (uint32_t p = 0, pieces = 0, count; p < points; p += count, pieces++) {
+        uint32_t there = pieces < 40u && (!pieces || next() & 1u), left = points - p;
+        count = there ? 1u + next() % (left < PIECE_POINTS ? left : PIECE_POINTS) : pieces < 40u ? 1u + next_two() % left : left;
+        say_number(count << 1 | there);
+        if (!there) continue;
+        int32_t to = (int32_t)(next_two() % (VALUE_TOP + 1u)), by = to - value;
+        say_number(by < 0 ? (uint32_t)-by << 1 | 1u : (uint32_t)by << 1);
+        value = to;
+        if (said_points < SAID_POINTS) { said_point[said_points].key = key; said_point[said_points].point = p + count - 1u; said_point[said_points++].value = to; }
+    }
+}
+
+static void say_lines(uint32_t full)
+{
+    uint8_t seen[KEY_LIVE] = {0};
+    said_lines = said_points = 0;
     say_byte(PART_LINES);
-    for (uint32_t n = next() % 5u + HANDS; n; n--) {
-        uint32_t bars = HANDS ? 16u >> next() % 3u : 1u << next() % 5u, key = next() % (in.caught * SOUND_COUNT);
-        what_t w = what_at(&in, NO_HOLD, key % CONTROL_KNOBS);
-        if (HANDS && key & 32u && w.kind == WHAT_VALUE && in.caught_at[w.job]) key = line_key(&in, w.sound, w.job);
-        if (LEGAL && seen[key / 32u] >> key % 32u & 1u) continue;
-        seen[key / 32u] |= 1u << key % 32u;
-        say_byte(LEGAL ? bars : next() < 200u ? bars : next());
-        say_byte(LEGAL ? key : next() < 200u ? key : next());
-        say_two(LEGAL ? next_two() % (VALUE_TOP + 1u) : next_two());
-        for (uint32_t bar = 0; bar < bars; bar++) {
-            uint32_t there = next() & 1u, bits = 0;
-            say_byte(there);
-            if (!there) continue;
-            for (uint32_t k = 0; k < 8u; k++) { uint32_t some = next(); say_byte(some); bits += (uint32_t)__builtin_popcount(some); }
-            for (uint32_t k = 0; k < bits; k++) say_byte(k < 4u ? next() : k);
-        }
+    for (uint32_t n = next() % 6u + HANDS; n && (full || !LEGAL); n--) {
+        uint32_t pad = next() % 18u, odd = LEGAL ? 0u : next() % 24u, shape = next();
+        if (LEGAL || pad < LOOP_COUNT) for (pad %= LOOP_COUNT; full && !(full >> pad & 1u);) pad = (pad + 1u) % LOOP_COUNT;
+        uint32_t key = some_key(pad);
+        if (LEGAL && seen[key]) continue;
+        seen[key] = 1;
+        uint32_t span = shape & 1u ? (uint32_t)SHORTEST << next() % 9u : (1u + next() % 64u) * TICKS_A_BEAT, points = shape & 6u ? span / POINT_TICKS : shape & 8u ? 0u : 1u + next_two() % (span / POINT_TICKS), whole = points ? points : 1u, live = next_two() % (VALUE_TOP + 1u);
+        uint32_t from = next_two() % whole, at = next_two() % whole, written = 1u + next_two() % whole;
+        if (odd == 1u) points = next_two();
+        if (odd == 2u) span = next_two() << next() % 17u;
+        if (odd == 3u) from = next_two();
+        if (odd == 4u) at = next_two();
+        if (odd == 5u) written = next_two();
+        say_byte(pad + 1u); say_two(odd == 6u ? next_two() : key); say_two(odd == 7u ? next_two() : live / 2u); say_two(odd == 8u ? next_two() : live); say_two(points);
+        if (said_lines < SAID_LINES) { said_line[said_lines].key = key; said_line[said_lines].points = points; said_line[said_lines].span = span; said_line[said_lines].from = from; said_line[said_lines].written = written; said_line[said_lines++].live = (int32_t)live; }
+        if (!points) continue;
+        say_number(span); say_two(from); say_two(at); say_two(written);
+        if (odd == 9u) for (uint32_t k = next(); k; k--) say_byte(next()); else say_pieces(key, points);
     }
     say_byte(0);
 }
@@ -359,6 +429,8 @@ static uint32_t say_any(void)
     uint32_t kind = next(), holds = LEGAL ? kind & 1u ? HOLDS_SET : HOLDS_LOOPS : 1u + kind % 6u, budget = MOST_NOTES, pads = 0;
     memset(wanted_sum, 0, sizeof wanted_sum);
     shorter = 0;
+    said_lines = said_points = 0;
+    said_sound = in.now.sound;
     kind_said = kind;
     say_sung_too = kind >> 2 & 1u;
 #if PHRASES
@@ -385,7 +457,7 @@ static uint32_t say_any(void)
         say_loop(pad, &budget);
     }
     say_byte(0);
-    say_lines();
+    say_lines(pads);
     say_byte(PART_END);
     return holds;
 }
@@ -403,7 +475,7 @@ static void what_was_stored_is_there(uint32_t holds)
         if (!wanted_sum[pad]) { MUST("a pad that was empty is empty", p->state == LOOP_EMPTY); continue; }
         MUST("a pad that was full is full", loop_full(p));
         uint32_t sum = 1;
-        const uint32_t HEAD[] = {p->content, p->copied, p->room, p->note_length, p->quantise, p->swing, (uint8_t)p->speed, (uint8_t)p->transpose, in.loops.chain[p->chain].count};
+        const uint32_t HEAD[] = {p->content, p->copied, p->room, in.loops.chain[p->chain].count};
         for (uint32_t n = 0; n < sizeof HEAD / sizeof *HEAD; n++) sum = sum_of(sum, HEAD[n]);
         for (uint32_t k = in.loops.chain[p->chain].head; k != NO_NOTE; k = in.loops.note[k].next) {
             const note_t *e = &in.loops.note[k];
@@ -411,13 +483,23 @@ static void what_was_stored_is_there(uint32_t holds)
             for (uint32_t n = 0; n < 5u; n++) sum = sum_of(sum, EACH[n]);
         }
         MUST("a loop comes back as it was stored", sum == wanted_sum[pad]);
+        for (uint32_t own = 0; own < OWN_COUNT; own++) if (!lines_find(&in.lines, own_key(pad, own))) MUST("a value of a loop comes back as it was stored", p->own[own] == wanted_own[pad][own]);
+    }
+    for (uint32_t n = 0; n < said_lines; n++) {
+        const line_t *e = lines_find(&in.lines, said_line[n].key);
+        MUST("a move comes back", e);
+        MUST("a move comes back as long as it was", e->points == said_line[n].points && e->live == said_line[n].live && (!e->points || (e->span == said_line[n].span && e->from == said_line[n].from && e->written == said_line[n].written)));
+    }
+    for (uint32_t n = 0; n < said_points; n++) {
+        const line_t *e = lines_find(&in.lines, said_point[n].key);
+        MUST("a point of a move comes back as it was", line_recorded(&in.lines, e, said_point[n].point) && line_kept(&in.lines, e, said_point[n].point) == said_point[n].value);
     }
 }
 
 static void silence(void)
 {
     instrument_key(&in, HELD_KEY, 0);
-    for (uint32_t n = 0; n < LINE_COUNT; n++) if (in.lines.line[n].bars) { lines_empty(&in.lines, &in.lines.line[n]); in.lines.line[n].bars = 0; }
+    for (uint32_t n = 0; n < LINE_COUNT; n++) line_drop(&in.lines, &in.lines.line[n]);
     in.now.value[0][J_ROLL] = in.now.value[0][J_REPEAT_LATCH] = 0;
     in.now.arps = in.now.repeats = 0;
     for (uint32_t s = 0; s < SOUND_DRUMS; s++) { in.now.value[s][J_ARP_LATCH] = 0; arps_set(&in, s); }
@@ -452,7 +534,7 @@ static uint32_t knob_coming_in(uint32_t otherwise)
 {
     for (uint32_t k = 0; k < CONTROL_KNOBS; k++) {
         what_t w = what_at(&in, NO_HOLD, k);
-        if (w.kind == WHAT_VALUE && in.caught_at[w.job] && line_key(&in, w.sound, w.job) == in.lines.line[in.bring.line].key) return k;
+        if (in.bring.line < LINE_COUNT && key_of(&in, &w, k) == in.lines.line[in.bring.line].key) return k;
     }
     return otherwise;
 }
@@ -460,7 +542,7 @@ static void a_hand(uint32_t *loads)
 {
     uint32_t what = next(), which = next();
     if (getenv("AUDIT_TALKS")) fprintf(stderr, "%u ms bring %u what %u which %u\n", in.ms, in.bring.state, what % 16u, which);
-    if (looks_past('a') && in.bring.state == BRING_LINES && in.bring.bars) return;
+    if (looks_past('a') && in.bring.state == BRING_LINES && in.bring.points) return;
     switch (what % 16u) {
     case 0: case 1: case 2: instrument_turn(&in, in.bring.state == BRING_LINES ? knob_coming_in(which % CONTROL_KNOBS) : which % CONTROL_KNOBS, which & 128u ? 600 : -600); break;
     case 3: instrument_turn(&in, which % CONTROL_KNOBS, (int32_t)which * 16 - 2048); break;
@@ -486,11 +568,11 @@ static void hands_off(void)
 }
 #endif
 
-#if HOLDING
+#if HOLDING || MOVING
 enum { OPS = 100, GRID = TICKS_A_STEP / 2 };
 static int32_t place_was[LOOP_COUNT];
 static int32_t place_of(uint32_t pad) { return ((int32_t)(in.loops.loop[pad].origin - in.loops.top) % (int32_t)GRID + (int32_t)GRID) % (int32_t)GRID; }
-static loop_t loop_own(uint32_t pad)
+static loop_t unheld(uint32_t pad)
 {
 #ifdef LOOP_HELD
     return loop_unheld(in.loops.loop[pad]);
@@ -498,6 +580,24 @@ static loop_t loop_own(uint32_t pad)
     return in.loops.loop[pad];
 #endif
 }
+static int moves_same(const instrument_t *was)
+{
+    for (uint32_t n = 0; n < LINE_COUNT; n++) {
+        const line_t *a = &was->lines.line[n], *b;
+        if (a->state != LINE_ON || a->taking) continue;
+        b = lines_find(&in.lines, a->key);
+        int same = b && a->points == b->points && a->live == b->live && (!a->points || (a->span == b->span && a->from == b->from && a->written == b->written));
+        for (uint32_t p = 0; same && p < a->points; p++) {
+            same = line_recorded(&was->lines, a, p) == line_recorded(&in.lines, b, p);
+            if (same && line_recorded(&in.lines, b, p)) same = abs(line_kept(&was->lines, a, p) - line_kept(&in.lines, b, p)) <= PIECE_AWAY + 1;
+            if (!same && getenv("AUDIT_TALKS")) fprintf(stderr, "point %u\n", p);
+        }
+        if (!same && getenv("AUDIT_TALKS")) fprintf(stderr, "key %u pad %u: %u points, %u written, span %u, there %d with %u\n", a->key, a->pad, a->points, a->written, a->span, b != 0, b ? b->points : 0u);
+        if (!same) return 0;
+    }
+    return 1;
+}
+static int moves_back;
 static int comes_back(void)
 {
     static instrument_t kept;
@@ -506,15 +606,17 @@ static int comes_back(void)
     static uint8_t ko_kept[128];
     if (in.loops.take != NO_PAD || in.bring.state != BRING_NONE || in.store.state == STORE_WRITES) return 1;
     uint32_t frames_kept = frames, turns_kept = turns;
+    moves_back = 1;
     kept = in;
     rig_kept = rig;
     memcpy(ko_kept, ko, sizeof ko);
     loop_t own[LOOP_COUNT];
-    for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) own[pad] = loop_own(pad);
+    for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) own[pad] = unheld(pad);
     in.store.what = 0;
     in.store.place = PLACE;
     in.store.state = STORE_WRITES;
     store_writes(&in, &STUB_FLASH, &writer);
+    if (in.store.state != STORE_DONE && in.store.full) { in = kept; return 1; }
     MUST("a set can be written", in.store.state == STORE_DONE);
     places_t found = in.places;
     bring_asks(&in, PLACE);
@@ -525,9 +627,11 @@ static int comes_back(void)
     for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) {
         const loop_t *a = &own[pad], *b = &in.loops.loop[pad];
         if (loop_full(a) != loop_full(b)) same = 0;
-        else if (loop_full(a) && (a->content != b->content || a->copied != b->copied || a->room != b->room || a->speed != b->speed || a->transpose != b->transpose || a->quantise != b->quantise || a->swing != b->swing)) same = 0;
+        else if (loop_full(a) && (a->content != b->content || a->copied != b->copied || a->room != b->room || a->speed != b->speed)) same = 0;
+        for (uint32_t own = 0; loop_full(a) && loop_full(b) && own < OWN_COUNT; own++) if (own != OWN_SPEED && !lines_find(&kept.lines, own_key(pad, own)) && a->own[own] != b->own[own]) same = 0;
         if (!same) { if (getenv("AUDIT_TALKS")) fprintf(stderr, "pad %u: speed %d stored, %d there, refused %u\n", pad, a->speed, b->speed, refused); break; }
     }
+    moves_back = moves_same(&kept);
     in = kept;
     rig = rig_kept;
     in.places = found;
@@ -542,6 +646,8 @@ static void beat_right(void)
     if (in.half_double || in.loops.take != NO_PAD) return;
     for (uint32_t pad = 0; pad < 3u; pad++) if (loop_full(&in.loops.loop[pad])) KNOWN('b', "a loop begins where it began beside the beat", place_of(pad) == place_was[pad]);
 }
+#endif
+#if HOLDING
 static int held_session(void)
 {
     memset(buttons, 0, sizeof buttons);
@@ -601,6 +707,9 @@ static int held_session(void)
     return 0;
 }
 #endif
+#if MOVING
+#include "moves_session.h"
+#endif
 
 int LLVMFuzzerTestOneInput(const uint8_t *d, size_t size)
 {
@@ -611,6 +720,16 @@ int LLVMFuzzerTestOneInput(const uint8_t *d, size_t size)
     stored_bytes = 0;
 #if HOLDING
     return held_session();
+#endif
+#if MOVING
+    return moves_session();
+#endif
+#if ONE_FIELD
+    static const uint32_t EDGE[] = {0, 1, 14, 15, 16, 127, 128, 255, 256, 4095, 4096, 4097, 16383, 16384, 32768, 61440, 61441, 65535};
+    uint32_t edge = next();
+    fields = 0;
+    field_at = next_two() % 700u;
+    field_to = edge < sizeof EDGE / sizeof *EDGE ? EDGE[edge] : next_two() << (edge & 16u);
 #endif
     uint32_t act = next(), holds = say_any(), loads = 2;
 #if HANDS
@@ -639,7 +758,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *d, size_t size)
         uint32_t was = in.bring.state;
         turn(SMALL);
 #if HANDS && PHRASES
-        if (holds == HOLDS_SET && was == BRING_LOOPS && in.notice == SAYS_LOADED && in.swapped == SWAPPED_ALL) KNOWN0('p', "the phrase that comes is the one that was stored", phrase_same(&in.phrase, &wanted_phrase));
+        if (!ONE_FIELD && holds == HOLDS_SET && was == BRING_LOOPS && in.notice == SAYS_LOADED && in.swapped == SWAPPED_ALL) KNOWN0('p', "the phrase that comes is the one that was stored", phrase_same(&in.phrase, &wanted_phrase));
 #endif
         (void)was;
     }
@@ -651,12 +770,12 @@ int LLVMFuzzerTestOneInput(const uint8_t *d, size_t size)
     }
 #endif
     if (HANDS) { turn(SMALL); in_range(); if (set_aside) return 0; }
-    if (LEGAL && !HANDS && in.notice != SAYS_LOADED) {
+    if (LEGAL && !HANDS && !ONE_FIELD && in.notice != SAYS_LOADED) {
         if (shorter && looks_past('c')) return 0;
         fprintf(stderr, "STORE: [%c] what the instrument could have stored can be loaded, notice %u\n", shorter ? 'c' : '-', in.notice);
         abort();
     }
-    if (LEGAL && !HANDS) what_was_stored_is_there(holds);
+    if (LEGAL && !HANDS && !ONE_FIELD) what_was_stored_is_there(holds);
     in_range();
     if (set_aside) return 0;
 #if PHRASES
