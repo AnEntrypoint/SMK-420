@@ -327,10 +327,11 @@ uint32_t worst_dull(void) { return rig.drums.dull != 0; }
 #ifdef USUAL
 uint32_t worst_spared(void)
 {
-    if (rig.drums.dull != SND_CROWD_DULL) return 0;
+    if (!rig.drums.dull) return 0;
     uint32_t less, beside = rig.beside < 500u ? rig.beside : 500u, effects = SND_CROWD_EFFECTS + (rig.shines ? 16u : 0u), saved = 0;
     uint32_t most = 2u * (SND_CROWD_LONGEST - 22u - beside) + (effects < beside ? effects : beside);
     snd_rig_drums_cost(&rig, &less);
+    if (rig.claimed + less <= most) return 0;
     for (uint32_t k = 0; k < SND_KINDS; k++) {
         snd_part_t *p = &rig.part[k];
         uint8_t slim = p->slim, stacked = p->stacked;

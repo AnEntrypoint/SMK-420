@@ -47,7 +47,7 @@ if run replay "$work/worst.txt" "$(awk "BEGIN {print $longest - 0.2}")" > "$tree
 if [ -n "$ordered" ]; then
     if EFFECTS=late run replay "$work/worst.txt" "$(awk "BEGIN {print $longest + 0.2}")" > "$tree/order.txt"; then echo "NOT CAUGHT: effects that wait for the word like the rest"; exit 1; else echo "caught: effects that wait for the word like the rest, $(grep -c FAIL "$tree/order.txt") over $longest + 0.2, $(head -1 "$tree/order.txt" | cut -c1-90)"; fi
 fi
-if [ -n "$usual" ] && [ -z "${GOAL:-}" ]; then run rise "$work/worst.txt" 7 240; fi
+if [ -n "$usual" ] && [ -z "${GOAL:-}" ]; then run rise "$work/worst.txt" 7 160; fi
 grep '^late:' "$tree/said.txt"
 grep -q '^late: 0 of [1-9][0-9]* settings with a block over 725 us, 0 with' "$tree/said.txt" || { echo "FAIL a block comes late"; exit 1; }
 echo "ok   no late block"
