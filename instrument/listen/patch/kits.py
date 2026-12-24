@@ -12,6 +12,9 @@ DRUM_NAMES = [n[4:] for n in DRUM if n != 'SND_DRUMS']
 QUIET = {'CLOSED_HAT', 'OPEN_HAT', 'SHAKER', 'RIDE'}
 
 
+NOISY = 0.15
+
+
 def dressed(name, kit, bpm=120):
     g = Groove('kit-' + name.replace(' ', '-'), bpm)
     for drum, fields in kit['drums'].items():
@@ -26,6 +29,38 @@ def struck(name, kit, drum, velocities=(100,), gap=2):
     return render(g, len(velocities) * gap + 1, drum, tail=1)
 
 
+def noisy(head):
+    spectrum = np.abs(np.fft.rfft(head * np.hanning(len(head)))) ** 2 + 1e-15
+    at = np.fft.rfftfreq(len(head), 1 / RATE)
+    middle = spectrum[(at > 700) & (at < 5000)]
+    return float(np.exp(np.log(middle).mean()) / middle.mean())
+
+
+def bursts(sound):
+    mono = np.asarray(sound, float)
+    mono = mono.mean(axis=int(np.argmin(mono.shape))) if mono.ndim > 1 else mono
+    n = int(0.08 * RATE)
+    head = mono[:n]
+    if noisy(head) < NOISY:
+        return 0
+    spectrum = np.fft.rfft(head)
+    spectrum[np.fft.rfftfreq(len(head), 1 / RATE) < 500] = 0
+    window = np.hanning(int(0.004 * RATE))
+    curve = 10 * np.log10(np.convolve(np.fft.irfft(spectrum, len(head)) ** 2, window / window.sum(), 'same') + 1e-12)
+    curve = curve[::max(1, RATE // 2000)]
+    count, top, bottom, rising, limit = 0, -120.0, -120.0, True, curve.max() - 15
+    for v in curve:
+        if rising:
+            top = max(top, v)
+            if v < top - 5:
+                count, rising, bottom = count + (top > limit), False, v
+        else:
+            bottom = min(bottom, v)
+            if v > bottom + 5:
+                rising, top = True, v
+    return count + (rising and top > limit)
+
+
 def judged(name, kit):
     wrong, found, prints = [], {}, {}
     missing = set(DRUM_NAMES) - set(kit['drums'])
@@ -37,6 +72,9 @@ def judged(name, kit):
         prints[drum] = print_of(parts[3])
         found[drum] = {'level': round(loudest(parts[3], 0.05), 1), 'soft to hard': round(loudest(parts[2], 0.05) - loudest(parts[0], 0.05), 1),
                        'tone soft to hard': apart(print_of(even(parts[0])), print_of(even(parts[2]))), 'equal hits apart': apart(print_of(parts[3]), print_of(parts[4]))}
+        found[drum]['bursts'] = min(bursts(parts[i]) for i in (2, 3, 4, 5))
+        if found[drum]['bursts'] >= 3:
+            wrong.append(f'{drum} has {found[drum]["bursts"]} bursts and reads as a hand clap')
         if found[drum]['soft to hard'] < 6:
             wrong.append(f'{drum} hardly answers to strength')
         if found[drum]['equal hits apart'] < 0.3 and drum not in ('KICK', 'KICK_SHORT'):

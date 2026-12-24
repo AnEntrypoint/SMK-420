@@ -58,5 +58,7 @@ Mix and match is a test of its own: every bass of a family with every kit, chord
 to try what it cannot do yet. Work files go to /data/workspace/tmp/hyperagent/bench.
 
 `gate.py` tests sounds by number, `kits.py` drums, kits, and each bass of a family with each of its kits. Both read `families/{psy,psydub,roots,deep}.py`, or the folder named in `PATCHES` for drafts. A family file holds
+
+`kits.py` also refuses a drum that reads as a hand clap: three or more bursts within the first 80 ms that fall and rise by 5 dB each, in a sound that is noise between 700 and 5000 Hz (flatness 0.15 or more). Beating tones reach the same number of bursts with a flatness under 0.1 and pass.
 `SOUNDS` (kind, range, patch, job, method, moves_by, thing, wild) and `KITS` (job, drums, names). `python3 page.py FOLDER [family...]` builds the wall for the user: every patch played softly, firmly and with the dials in `wild`
 moving from still to wild, every drum alone and then from soft to hard, all at equal loudness, with marks that become one line to copy. Only what has passed goes on that page.
