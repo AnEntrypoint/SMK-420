@@ -1269,6 +1269,31 @@ static void a_setup_keeps_away_from_many_notes(void)
     EXPECT("a second press finishes the first", in.acting == ACT_UNDO && in.swapped == SWAPPED_MOMENT);
 }
 
+static void a_chosen_wave_lights_and_goes_back(void)
+{
+    static screen_view_t shown;
+    uint8_t lit[BUTTON_COUNT];
+    fresh();
+    instrument_button(&in, PARA, 1);
+    wait(400);
+    instrument_key(&in, 1, 100);
+    wait(30);
+    instrument_key(&in, 1, 0);
+    instrument_button(&in, PARA, 0);
+    wait(50);
+    lights_buttons(&in, &shown, lit);
+    EXPECT("a wave chosen under PARA leaves its light faint", inside_chosen(&in.now, in.now.sound) && lit[PARA] == FAINT);
+    instrument_button(&in, BACK, 1);
+    wait(30);
+    instrument_button(&in, PARA, 1);
+    wait(30);
+    instrument_button(&in, PARA, 0);
+    instrument_button(&in, BACK, 0);
+    wait(50);
+    lights_buttons(&in, &shown, lit);
+    EXPECT("UNDO and PARA give the patch its own wave back", !inside_chosen(&in.now, in.now.sound) && lit[PARA] == DARK);
+}
+
 static void feedback_never_stays_above(void)
 {
     for (uint32_t last = 0; last < 300u; last += 30u) {
@@ -1346,6 +1371,7 @@ int main(int count, char **words)
     a_setup_comes_in_two_steps();
     a_setup_keeps_away_from_many_notes();
     feedback_never_stays_above();
+    a_chosen_wave_lights_and_goes_back();
     a_drum_s_send_lights_fx();
     a_patch_gets_its_own_number_back();
     a_number_that_is_gone_is_a_passed_one();

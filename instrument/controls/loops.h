@@ -614,7 +614,6 @@ static void loops_run(loops_t *l, uint32_t from, uint32_t to)
                 *p = next;
                 l->cursor[pad].ready = 0;
                 l->changes &= (uint16_t)~(1u << pad);
-                if ((int32_t)(p->origin - from) > 0) continue;
             }
         }
         if ((int32_t)(p->origin - from) > 0) { if ((int32_t)(p->origin - to) >= 0) continue; }

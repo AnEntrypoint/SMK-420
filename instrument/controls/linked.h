@@ -141,8 +141,8 @@ static void mc_beat(instrument_t *i, const uint8_t *b)
     beat_heard(&i->beat, bpm, place, free);
     far_beat(&i->far, bpm, place, i->ms);
     if (free) {
-        uint32_t since = beat_now(&i->beat) - i->beat.bar;
-        i->loops.top = i->beat.bar + since / BAR_TICKS * BAR_TICKS;
+        int32_t since = (int32_t)(beat_now(&i->beat) - i->beat.bar);
+        i->loops.top = i->beat.bar + (uint32_t)(since < 0 ? -((BAR_TICKS - 1 - since) / BAR_TICKS) : since / BAR_TICKS) * BAR_TICKS;
         i->out.top = i->loops.top;
     }
     uint32_t moved = bpm > was ? bpm - was : was - bpm;

@@ -1401,7 +1401,7 @@ static int sound_away(instrument_t *i)
 {
     uint32_t s = i->now.sound;
     for (uint32_t j = J_REVERB; j < J_COUNT; j++) if (JOB[j].scope == PER_SOUND && j != J_SOUND && value_away(i, s, j)) return 1;
-    return s < SOUND_DRUMS && (i->now.moves[s] != SND_MOVED || i->now.wave[s] != SND_WAVES);
+    return inside_chosen(&i->now, s);
 }
 
 SND_RARE static void arp_twice(instrument_t *i)
@@ -1435,6 +1435,18 @@ SND_RARE static int tapped_twice(instrument_t *i, uint32_t button)
     return 0;
 }
 
+SND_RARE static void inside_back(instrument_t *i)
+{
+    uint32_t s = i->now.sound;
+    int chosen = inside_chosen(&i->now, s);
+    if (chosen || jobs_away(i, INSIDE, sizeof INSIDE, 0)) swap_keep(i);
+    jobs_back(i, INSIDE, sizeof INSIDE, 0);
+    if (!chosen) return;
+    i->now.moves[s] = SND_MOVED;
+    i->now.wave[s] = SND_WAVES;
+    i->anew |= (uint8_t)(1u << s);
+}
+
 SND_RARE static void own_hold(void *self, uint32_t button, int on)
 {
     instrument_t *i = self;
@@ -1444,7 +1456,7 @@ SND_RARE static void own_hold(void *self, uint32_t button, int on)
     if (on && under == BACK) {
         switch (button) {
         case PATCH: if (sound_away(i)) swap_keep(i); for (uint32_t j = J_REVERB; j < J_COUNT; j++) if (JOB[j].scope == PER_SOUND && j != J_SOUND) value_back(i, i->now.sound, j); set_inside(&i->now, i->now.sound); instrument_everything(i); break;
-        case PARA: if (jobs_away(i, INSIDE, sizeof INSIDE, 0)) swap_keep(i); jobs_back(i, INSIDE, sizeof INSIDE, 0); break;
+        case PARA: inside_back(i); break;
         case FX: effects_clean(i); break;
         case KNOB_BANK: drop(i); break;
         case SEQ: lines_stop_coming(i); swap_keep(i); lines_leave(i, i->swapped_step, KEY_LIVE); break;

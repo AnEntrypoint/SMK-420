@@ -138,6 +138,8 @@ enum { ECHO_PLACE, ECHO_MS, ECHO_THIN };
 static int32_t set_echo(const set_t *s) { uint32_t place = KIT_ECHO[set_kit(s)][ECHO_PLACE]; return place ? place_value(J_TIME, place - 1u) : job_base(J_TIME); }
 static int32_t set_base(const set_t *s, uint32_t sound, uint32_t job) { return job == J_TIME ? set_echo(s) : job == J_GATE_PUMP ? VALUE_MIDDLE + set_start(s).duck / 2 : sound < SOUND_DRUMS ? sound_base(&set_sound(s, sound)->patch, job) : job_base(job); }
 
+static int inside_chosen(const set_t *s, uint32_t sound) { return sound < SOUND_DRUMS && (s->moves[sound] != SND_MOVED || s->wave[sound] != SND_WAVES); }
+
 static void set_inside(set_t *s, uint32_t sound)
 {
     if (sound >= SOUND_DRUMS) return;

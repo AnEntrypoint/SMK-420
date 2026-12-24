@@ -113,6 +113,7 @@ static int effects_open(const instrument_t *i)
 }
 static int inside_open(const instrument_t *i)
 {
+    if (inside_chosen(&i->now, i->now.sound)) return 1;
     for (uint32_t n = 0; n < sizeof INSIDE; n++) if (i->now.value[i->now.sound][INSIDE[n]] != set_base(&i->now, i->now.sound, INSIDE[n])) return 1;
     return 0;
 }
