@@ -81,7 +81,11 @@ static colour_t light_pad(const instrument_t *i, const screen_view_t *v, uint32_
         }
         return NO_COLOUR;
     }
-    if (l->state == SCR_RECORDS) return p->state == LOOP_WAITING || light_turn(i) ? RED : NO_COLOUR;
+    if (l->state == SCR_RECORDS) {
+        uint32_t tick = instrument_tick(i);
+        int opens = pad == i->loops.take && p->state == LOOP_RECORDING && tick - p->origin < TICKS_A_BEAT - (p->origin - i->loops.top) % TICKS_A_BEAT;
+        return p->state == LOOP_WAITING || light_turn(i) || opens ? RED : NO_COLOUR;
+    }
     if (hold == FADER_BANK || hold == SEQ) {
         uint32_t picked = hold == FADER_BANK ? i->picked_loop : i->picked;
         if (l->state == SCR_EMPTY) return hold == SEQ && pad == v->next_free && i->recents ? colour_to(GREEN, 10) : NO_COLOUR;

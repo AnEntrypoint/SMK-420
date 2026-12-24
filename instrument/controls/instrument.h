@@ -642,8 +642,10 @@ static uint32_t take_ends(instrument_t *i)
     uint32_t pad = l->take, now = instrument_tick(i);
     if (pad == NO_PAD) return NO_PAD;
     i->taken_until = now;
-    int fresh = !loop_full(&l->loop[pad]), first = first_take(i), sets = first && !i->tempo_set && !i->beat.follows;
-    uint32_t since = now - l->loop[pad].origin, length = loops_finish(l, now, (uint32_t)sets);
+    int fresh = !loop_full(&l->loop[pad]), first = first_take(i);
+    uint32_t since = now - l->loop[pad].origin;
+    int sets = first && !i->tempo_set && !i->beat.follows && since >= SHORTEST * 71u / 100u;
+    uint32_t length = loops_finish(l, now, (uint32_t)sets);
     if (length && fresh) loops_settle(i, l->step, since, sets);
     if (!length || !fresh) return pad;
     if (sets) tempo_set(i, (uint32_t)long_divided((uint64_t)i->beat.bpm * length, since));
