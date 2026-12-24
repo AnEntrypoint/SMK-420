@@ -50,3 +50,4 @@ rig	rig.h	stays = SND_CROWD_NARROWS;
 rig	rig.h	part_of_loud && r->part[k].voices[i].leaves;	leaves != 0;
 rig	rig.h	stays = SND_CROWD_STAYS;
 rig	rig.h	uint32_t more = whole[k] - half[k];	uint32_t more = p->halved || p->crowded ? 0u : whole[k] - half[k];
+voice	voice.h	1.0f + 1.0f / (1.0f + (float)(p->clock - v->age) * 0.001f)	2.0f - (float)(p->clock - v->age) * 0.001f

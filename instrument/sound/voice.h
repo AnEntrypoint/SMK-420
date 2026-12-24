@@ -251,7 +251,7 @@ static void snd_part_on_later(snd_part_t *p, uint32_t note, uint32_t velocity, u
         for (uint32_t i = 0; i < p->count && i < SND_VOICES; i++) {
             snd_voice_t *v = &p->voices[i];
             float worth = !v->part_of_loud ? -2.0f : v->key == note && v->source == source ? -3.0f
-                        : v->gate ? 2.0f - (float)(p->clock - v->age) * 0.001f : v->loud;
+                        : v->gate ? 1.0f + 1.0f / (1.0f + (float)(p->clock - v->age) * 0.001f) : v->loud;
             if (worth < least) { least = worth; best = v; }
         }
     }

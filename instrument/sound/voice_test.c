@@ -292,6 +292,22 @@ static void width(void)
 
 static double height_at(double seconds) { return peak_of(heard_left + (uint32_t)(seconds * 44100.0), 64); }
 
+static void held_note_stays_taken_from_no_one(void)
+{
+    uint32_t sound = 0;
+    while (sound + 1u < SND_SOUNDS && SND_SOUND[sound].patch.mono) sound++;
+    begin(&SND_SOUND[sound].patch);
+    snd_part_on(&part, 48, 100);
+    for (uint32_t i = 0; i < 5000u; i++) {
+        snd_part_on(&part, 60u + i % 5u, 100);
+        snd_part_off(&part, 60u + i % 5u);
+    }
+    snd_part_on(&part, 80, 100);
+    uint32_t held = 0;
+    for (uint32_t i = 0; i < 8u; i++) held += voices[i].key == 48 && voices[i].gate;
+    CHECK(held == 1u, "a held note was taken from %s with voices free", SND_SOUND[sound].name);
+}
+
 static void envelope(void)
 {
     static const int32_t at[6] = {0, 3000, 7000, 9000, 10500, 14000};
@@ -368,6 +384,7 @@ int main(int count, char **given)
     glide();
     width();
     envelope();
+    held_note_stays_taken_from_no_one();
     only_whole_blocks();
     extremes();
     return finish("voice");
