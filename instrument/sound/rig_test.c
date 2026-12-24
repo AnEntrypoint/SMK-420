@@ -517,7 +517,7 @@ static void crowded_blocks_give_way(void)
     uint32_t let_go = 0;
     for (uint32_t s = 0; s < SND_STYLES; s++) for (uint32_t heavy = 0; heavy < 3; heavy++) {
         begin();
-        snd_rig_beside(&rig, heavy == 2 ? 0 : 116);
+        snd_rig_beside(&rig, heavy == 2 ? 0 : heavy ? 250 : 116);
         for (uint32_t k = 0; k < SND_KINDS; k++) {
             snd_rig_sound(&rig, k, s);
             if (heavy) { rig.part[k].patch.cutoff += 36.0f; rig.part[k].patch.sustain = 1.0f; }
@@ -558,7 +558,8 @@ static void crowded_blocks_give_way(void)
         CHECK(peak_of(heard_left, BLOCKS * SND_BLOCK) < 1.0, "style %u breaks up under load", s);
     }
     printf("crowded blocks: %u tails let go, %.1f to %.1f dB under the sum; sharpest bend %.3f, with room to spare %.3f\n", let_go, farthest, nearest, jolt[0], jolt[1]);
-    CHECK(let_go == 0 || nearest < -20.0, "a tail only %.1f dB under the sum is let go", nearest);
+    CHECK(let_go > 0, "no crowded block let a tail go");
+    CHECK(nearest < -20.0, "a tail only %.1f dB under the sum is let go", nearest);
     CHECK(jolt[0] < 1.3 * jolt[1], "giving way clicks: %.3f, %.3f without", jolt[0], jolt[1]);
 }
 

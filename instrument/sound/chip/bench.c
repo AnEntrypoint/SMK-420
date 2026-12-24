@@ -12,6 +12,9 @@ static snd_own_t own[2];
 static uint8_t tape[TAPE];
 static int16_t room[SND_REVERB_WORDS];
 static float left[SND_BLOCK], right[SND_BLOCK];
+void bench_moves(uint32_t at);
+void bench_shared(uint32_t which);
+void bench_loops_play(uint32_t drums);
 static const uint8_t CHORD[SND_KINDS][5] = {[SND_BASS] = {36}, [SND_LEAD] = {67}, [SND_STAB] = {60, 63, 67, 70}, [SND_PAD] = {48, 55, 60, 63, 67}};
 
 void *memset(void *to, int value, unsigned long bytes)
@@ -103,12 +106,17 @@ void bench_did(uint32_t core, uint32_t job) { snd_jobs_did(&jobs, &own[core], co
 void bench_shape(uint32_t slots, uint32_t each) { for (uint32_t s = 0; s < slots; s++) for (uint32_t k = 0; k < SND_SHAPES; k++) snd_rig_shape(&rig, s, k, (each > 255u ? s % SND_SHAPES == k : each >> k & 1u) ? 9000 : 0); }
 void bench_shapes(uint32_t slots, uint32_t at) { for (uint32_t s = 0; s < slots; s++) snd_rig_shape_step(&rig, s, (float)(at * 7u % 15360u), 15360.0f, 1.3932f); }
 static uint32_t dice(uint32_t *seed, uint32_t below) { *seed = *seed * 1664525u + 1013904223u; return (*seed >> 16) % below; }
-void bench_random(uint32_t *seed, uint32_t first)
+void bench_random(uint32_t *seed, uint32_t first, uint32_t moving, uint32_t at)
 {
     if (first) {
         bench_setup(dice(seed, SND_KITS), 0);
         for (uint32_t k = 0; k < SND_KINDS; k++) { bench_choose(k, dice(seed, 60)); if (dice(seed, 2)) { rig.part[k].patch.cutoff += (float)dice(seed, 40); rig.part[k].patch.sustain = 1.0f; } }
     }
+    if (moving) {
+        bench_moves(at);
+        if (at % 40u == 0) bench_loops_play(SND_DRUMS);
+    }
+    if (dice(seed, 80) == 0) bench_shared(dice(seed, 128));
     if (first || !dice(seed, 60)) for (uint32_t t = 0; t < SND_TRACKS; t++) {
         snd_rig_set(&rig, t, SND_TRACK_DRIVE, dice(seed, 3) ? 0 : (int32_t)dice(seed, SND_TOP));
         snd_rig_set(&rig, t, SND_FILTER, dice(seed, 2) ? SND_MIDDLE : (int32_t)dice(seed, SND_TOP));
@@ -154,5 +162,33 @@ uint32_t bench_look(uint32_t track, uint32_t what)
     case 19: { uint32_t kinds = 0; for (uint32_t d = 0; track == SND_TRACK_DRUMS && d < SND_DRUMS; d++) { const snd_drum_voice_t *v = &rig.drums.voice[d]; const snd_drum_t *k = snd_drum_of(&rig.drums, d); if (v->sounds) kinds += (k->tone > 0.0f) + 16u * (v->loud > 0.0f && v->ramp[SND_RAMP_INDEX] > 0.0f) + 256u * (v->looped != 0) + 4096u * (k->metal > 0.0f && !v->looped) + 65536u * (v->plan.goal[SND_RAMP_LOW] < 1.0f || v->plan.goal[SND_RAMP_HIGH] > 0.0f); } return kinds; }
     default: return 0;
     }
+}
+void bench_move(uint32_t at, uint32_t which)
+{
+    for (uint32_t loop = 0; loop < SND_SHAPED_LOOPS; loop++) for (uint32_t w = 0; w < SND_OWN_COUNT; w++) {
+        uint32_t turn = (at * (31u + 6u * w) + loop * 2111u + w * 4801u) & 32767u;
+        if (which == w || which == SND_OWN_COUNT) snd_rig_own(&rig, loop, w, (int32_t)(turn < 16384u ? turn : 32767u - turn));
+    }
+}
+void bench_moves(uint32_t at)
+{
+    bench_move(at, SND_OWN_COUNT);
+    for (uint32_t loop = 0; loop < SND_SHAPED_LOOPS; loop++) snd_rig_shape(&rig, loop, loop % SND_SHAPES, (int32_t)((at * 37u + loop * 997u) & 8191u));
+    bench_shapes(SND_SHAPED_LOOPS, at);
+}
+void bench_shared(uint32_t which)
+{
+    snd_rig_shared(&rig, SND_SHARED_SHIMMER, which & 1u ? SND_TOP : 0);
+    snd_rig_shared(&rig, SND_SHARED_NOISE, which & 2u ? SND_TOP : 0);
+    snd_rig_shared(&rig, SND_SHARED_FILTER, which & 4u ? 11000 : SND_MIDDLE);
+    snd_rig_shared(&rig, SND_SHARED_LOW_CUT, (which & 8u) != 0);
+    snd_rig_shared(&rig, SND_SHARED_GATE_PUMP, which & 16u ? SND_TOP : SND_MIDDLE);
+    snd_rig_shared(&rig, SND_SHARED_CHOP, (which & 32u) != 0);
+    snd_rig_shared(&rig, SND_SHARED_CLOUD, which & 64u ? SND_TOP : 0);
+}
+void bench_loops_play(uint32_t drums)
+{
+    for (uint32_t k = 0; k < SND_KINDS; k++) for (uint32_t i = 0; i < 5; i++) if (CHORD[k][i]) { snd_part_off_from(&rig.part[k], CHORD[k][i], SND_LOOPS + k); snd_part_on_from(&rig.part[k], CHORD[k][i], 110, SND_LOOPS + k); }
+    for (uint32_t d = 0; d < drums; d++) snd_rig_hit_from(&rig, d, 110, SND_LOOPS + 4u + d);
 }
 uint32_t bench_size(void) { return sizeof rig; }

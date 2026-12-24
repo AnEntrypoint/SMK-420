@@ -77,10 +77,21 @@ const CHANGING: u32 = 2;
 const HELD: u32 = 3;
 const HELD_BRIGHT: u32 = 4;
 const BRIGHT: u32 = 5;
-const WHEN: [&str; 6] = [" just chosen", "", " changing", " held first", " held first, bright", " bright"];
+const MOVING: u32 = 6;
+const MOVING_ALONE: u32 = 7;
+const HANDS_REST: u32 = 116;
+const HANDS_MOVE: u32 = 195;
+const MOVING_SETS: u32 = 20;
+const WHEN: [&str; 8] = [" just chosen", "", " changing", " held first", " held first, bright", " bright", " 96 moves, every note, every shared effect", " 96 moves, loops alone"];
 
 fn sounds(c: &mut Chip, style: u32, block: u32, drums: u32, way: u32) {
     let changes = way == CHANGING;
+    if way == MOVING || way == MOVING_ALONE {
+        if block % 60 == 0 { c.call("bench_loops_play", &[drums]); }
+        if way == MOVING && block % 120 == 30 { c.call("bench_notes", &[drums]); }
+        c.call("bench_moves", &[block]);
+        return;
+    }
     if way == HELD || way == HELD_BRIGHT {
         if block % 120 == 0 { if block > 0 { c.call("bench_strike", &[block / 120 - 1]); } c.call("bench_drums", &[drums]); }
         return;
@@ -119,6 +130,8 @@ fn shared(c: &mut Chip, style: u32, busy: u32, drums: u32, way: u32) -> Timed {
     let first = way == HELD || way == HELD_BRIGHT;
     c.call("bench_setup", &[style, if first { 0 } else { busy }]);
     if way == HELD_BRIGHT || way == BRIGHT { c.call("bench_brighter", &[]); }
+    if way == MOVING || way == MOVING_ALONE { c.call("bench_beside", &[HANDS_MOVE]); }
+    if way == MOVING { c.call("bench_shared", &[127]); }
     let mut each = [0.0; JOBS];
     if way != CHOSEN {
         c.call("bench_notes", &[0]);
@@ -147,12 +160,14 @@ fn shared(c: &mut Chip, style: u32, busy: u32, drums: u32, way: u32) -> Timed {
     t
 }
 
-fn random(c: &mut Chip, seed: u32, out: &mut String) -> (f64, f64) {
+fn random(c: &mut Chip, seed: u32, moving: bool, out: &mut String) -> (f64, f64) {
     let (mut each, mut most, mut under) = ([0.0; JOBS], 0.0f64, 0.0f64);
     let cell = BASE + SIZE as u32 - (8 << 10);
     c.memory.write32(cell, seed);
+    let beside = if moving { HANDS_MOVE } else { HANDS_REST };
     for number in 0..700u32 {
-        c.call("bench_random", &[cell, u32::from(number == 0)]);
+        c.call("bench_random", &[cell, u32::from(number == 0), u32::from(moving), number]);
+        if number == 0 { c.call("bench_beside", &[beside]); }
         let (end, _) = block(c, &mut each);
         let mut look = |t: u32, w: u32| { c.call("bench_look", &[t, w]); c.cpu.regs[0] };
         let seen = look(0, 9);
@@ -162,7 +177,7 @@ fn random(c: &mut Chip, seed: u32, out: &mut String) -> (f64, f64) {
         let mut took = [0.0; 7];
         for job in 0..JOBS { took[TRACK_OF[job]] += each[job]; }
         took[6] = mix;
-        *out += &format!("{seen} {:.1} | {} | {}\n", end + mix, took.iter().map(|x| format!("{x:.1}")).collect::<Vec<_>>().join(" "), rows.join(" | "));
+        *out += &format!("{seen} {:.1} {beside} | {} | {}\n", end + mix, took.iter().map(|x| format!("{x:.1}")).collect::<Vec<_>>().join(" "), rows.join(" | "));
         most = most.max(end + mix);
         under = under.max(end + mix - f64::from(seen));
     }
@@ -224,7 +239,7 @@ fn main() {
             let seed = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             if seed >= sets { break; }
             let mut out = String::new();
-            let r = random(&mut chip(&image, &names), 1000 + 7919 * (first + seed), &mut out);
+            let r = random(&mut chip(&image, &names), 1000 + 7919 * (first + seed), seed + MOVING_SETS >= sets, &mut out);
             kept.lock().unwrap().push((r, out));
         }); });
         let all = kept.into_inner().unwrap();
@@ -237,7 +252,7 @@ fn main() {
     let given: Vec<f64> = a.iter().skip(5).map(|x| x.parse().unwrap()).collect();
     let look = (given.len() == 5).then(|| Look { part: given[3] as usize, over: given[4] });
     let jobs: Vec<(u32, u32, u32, u32)> = if look.is_some() { vec![(given[0] as u32, given[1] as u32, given[2] as u32, SETTLED)] } else {
-        (0..STYLES).map(|s| (s, 1, 4, SETTLED)).chain((0..6).map(|s| (s, 1, 12, SETTLED))).chain([(0, 0, 0, SETTLED)]).chain((0..6).map(|s| (s, 2, 12, SETTLED))).chain((0..6).map(|s| (s, 1, 4, CHOSEN))).chain((0..6).map(|s| (s, 2, 12, CHANGING))).chain((0..STYLES).map(|s| (s, 2, 12, HELD))).chain((0..STYLES).map(|s| (s, 1, 4, HELD))).chain((0..STYLES).map(|s| (s, 2, 12, HELD_BRIGHT))).chain((0..STYLES).map(|s| (s, 2, 12, BRIGHT))).chain((0..STYLES).map(|s| (s, 1, 4, BRIGHT))).collect()
+        (0..STYLES).map(|s| (s, 1, 4, SETTLED)).chain((0..6).map(|s| (s, 1, 12, SETTLED))).chain([(0, 0, 0, SETTLED)]).chain((0..6).map(|s| (s, 2, 12, SETTLED))).chain((0..6).map(|s| (s, 1, 4, CHOSEN))).chain((0..6).map(|s| (s, 2, 12, CHANGING))).chain((0..STYLES).map(|s| (s, 2, 12, HELD))).chain((0..STYLES).map(|s| (s, 1, 4, HELD))).chain((0..STYLES).map(|s| (s, 2, 12, HELD_BRIGHT))).chain((0..STYLES).map(|s| (s, 2, 12, BRIGHT))).chain((0..STYLES).map(|s| (s, 1, 4, BRIGHT))).chain((0..STYLES).map(|s| (s, 1, 12, MOVING_ALONE))).chain((0..STYLES).map(|s| (s, 1, 12, MOVING))).collect()
     };
     for (name, slots, each) in [("no loop shaped", 0u32, 0u32), ("16 loops, GATE each", 16, 2), ("16 loops, one effect each, all kinds", 16, 256), ("16 loops, three effects each", 16, 0b1000011), ("16 loops and 5 live, all eight each", 21, 255)] {
         let mut c = chip(&image, &names);
@@ -255,6 +270,29 @@ fn main() {
         let mut took = [0.0f64; 4];
         for _ in 0..300 { for part in 0..4 { took[part as usize] += c.call("bench_track", &[part]) / 300.0; } }
         println!("fields, {name}: bass {:.1} lead {:.1} stab {:.1} pad {:.1} us, one, one, four and five voices", took[0], took[1], took[2], took[3]);
+    }
+    for (name, which) in [("none", 0u32), ("shimmer", 1), ("noise", 2), ("filter over all", 4), ("low cut", 8), ("pump", 16), ("chop", 32), ("cloud", 64), ("all", 127)] {
+        let mut c = chip(&image, &names);
+        c.call("bench_setup", &[2, 1]);
+        c.call("bench_shared", &[which]);
+        c.call("bench_notes", &[4]);
+        let (mut effects, mut mix) = (0.0, 0.0);
+        for number in 0..300 { for part in 0..5 { c.call("bench_track", &[part]); } let long = c.call("bench_effects", &[]); let end = c.call("bench_mix", &[]); if number >= 100 { effects += long / 200.0; mix += end / 200.0; } }
+        println!("shared, {name}: effects {effects:.1} us, mix {mix:.1} us");
+    }
+    for (name, which) in [("nothing", 32u32), ("filter", 0), ("delay", 1), ("reverb", 2), ("decay", 3), ("drive", 4), ("all five", 5)] {
+        let mut c = chip(&image, &names);
+        c.call("bench_setup", &[0, 0]);
+        c.call("bench_loops_play", &[12]);
+        let mut took = [0.0f64; 5];
+        for at in 0..360 {
+            if at % 60 == 0 { c.call("bench_loops_play", &[12]); }
+            c.call("bench_move", &[at, which]);
+            for part in 0..5 { took[part as usize] += c.call("bench_track", &[part]) / 360.0; }
+            c.call("bench_effects", &[]);
+            c.call("bench_mix", &[]);
+        }
+        println!("moving on 16 loops, {name}: bass {:.1} lead {:.1} stab {:.1} pad {:.1} drums {:.1} us", took[0], took[1], took[2], took[3], took[4]);
     }
     for (name, on) in [("room", 0u32), ("spring", 1)] {
         let mut c = chip(&image, &names);
@@ -289,7 +327,7 @@ fn main() {
         println!("jobs {}", t.jobs.iter().map(|x| format!("{x:.0}")).collect::<Vec<_>>().join(" "));
     }
     println!("chip worst {:.0} us with 4 drums, {:.0} with 12, {:.0} just chosen, {:.0} as kit and sounds change, aim 362", worst.get(&(SETTLED, false)).unwrap_or(&0.0), worst.get(&(SETTLED, true)).unwrap_or(&0.0), worst.get(&(CHOSEN, false)).unwrap_or(&0.0), worst.get(&(CHANGING, true)).unwrap_or(&0.0));
-    for (way, many, name) in [(HELD, false, "chords held first, then all on, 4 drums"), (HELD, true, "chords held first, then all on, 12 drums"), (HELD_BRIGHT, true, "the same with bright sounds"), (BRIGHT, false, "bright sounds, 4 drums"), (BRIGHT, true, "bright sounds, 12 drums")] { if let Some(t) = worst.get(&(way, many)) { println!("chip worst {t:.0} us {name}"); } }
+    for (way, many, name) in [(HELD, false, "chords held first, then all on, 4 drums"), (HELD, true, "chords held first, then all on, 12 drums"), (HELD_BRIGHT, true, "the same with bright sounds"), (BRIGHT, false, "bright sounds, 4 drums"), (BRIGHT, true, "bright sounds, 12 drums"), (MOVING_ALONE, true, "16 loops with 96 moves, 12 drums, before 195 of the controls"), (MOVING, true, "the same with every note and every shared effect")] { if let Some(t) = worst.get(&(way, many)) { println!("chip worst {t:.0} us {name}"); } }
     let (spent, times) = (&done[0].1, &done[0].2);
     let all: u64 = spent.iter().sum();
     let mut out = String::new();

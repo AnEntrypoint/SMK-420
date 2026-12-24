@@ -23,8 +23,8 @@ static void snd_spring_start(snd_spring_t *s) { *s = (snd_spring_t){.seed = 1234
 static void snd_spring_strike(snd_spring_t *s, int32_t value)
 {
     float hard = snd_part_of(value);
-    s->crash = 0.7f * hard * hard + 0.2f * hard;
-    s->thud = 0.9f * hard;
+    s->crash = 0.45f * hard * hard + 0.12f * hard;
+    s->thud = 0.55f * hard;
     s->crash_fall = 0.93f + 0.05f * hard;
 }
 
@@ -91,7 +91,7 @@ static void snd_spring_steps(snd_spring_t *s, int16_t *memory, const float *in, 
     s->at = (s->at + STEPS) & (SND_SPRING_LINE - 1u);
     float was0 = s->last[0], was1 = s->last[1];
     for (uint32_t i = 0; i < STEPS; i++) {
-        float a = out[0][i] + 0.35f * out[1][i], b = out[1][i] + 0.35f * out[0][i];
+        float a = 1.7f * out[0][i] + 0.6f * out[1][i], b = 1.7f * out[1][i] + 0.6f * out[0][i];
         left[2u * i] = 0.5f * (was0 + a);
         left[2u * i + 1u] = a;
         right[2u * i] = 0.5f * (was1 + b);

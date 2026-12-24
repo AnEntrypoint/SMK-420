@@ -379,7 +379,7 @@ static uint32_t snd_rig_part_costs(snd_rig_t *r, uint32_t k, uint32_t *half)
     if (tone->noise > 0.0f) sources += 5u;
     if (p->patch.sync) sources += 6u;
     if (p->patch.vowel > 0.0f) sources += 8u;
-    if (p->own) sources += 2u;
+    if (p->own) sources += 5u;
     uint32_t chain = 16u + snd_rig_chain_costs(r, k, (int)wide), turns = snd_part_turns(p) ? 5u * voices : 0u;
     *half = chain / 2u + turns + voices * (12u + sources / 2u + (stack * (bent ? 4u : 5u) + 1u) / 2u + (bent ? stack * 3u / 2u : 0u));
     return chain + turns + turns / 2u + voices * (12u + sources + stack * (bent ? 6u : 3u));
@@ -393,7 +393,7 @@ static uint32_t snd_rig_drums_cost(snd_rig_t *r)
         if (!v->sounds) continue;
         const snd_drum_t *k = snd_drum_of(&r->drums, d);
         sounding++;
-        cost += 9u + (v->looped ? 0u : k->metal > 0.0f ? 12u : 5u) + (k->tone > 0.0f ? 4u : 0u) + (v->moving || v->turned ? 6u : 0u);
+        cost += 9u + (v->looped ? 0u : k->metal > 0.0f ? 12u : 5u) + (k->tone > 0.0f ? 4u : 0u) + (v->moving || v->turned ? 6u : 0u) + (v->plan.goal[SND_RAMP_WET] > 0.0f ? 7u : 0u) + (v->plan.goal[SND_RAMP_LOW] < 1.0f || v->plan.goal[SND_RAMP_HIGH] > 0.0f ? 6u : 0u);
     }
     if (r->drums.kit[next].noise > 0.0f && r->drums.voice[next].hiss.made < r->drums.hiss_length[next] + (uint32_t)SND_HISS_TRIED) cost += r->drums.hurried ? 4u : sounding > 3u ? 16u : 46u;
     return cost + snd_rig_chain_costs(r, SND_TRACK_DRUMS, 1);
@@ -453,10 +453,22 @@ static void snd_rig_leave(snd_rig_t *r)
     }
 }
 
+static uint32_t snd_rig_shared_cost(const snd_rig_t *r)
+{
+    uint32_t cost = SND_CROWD_SHARED;
+    if (r->shimmer > 0.0f || r->shimmer_heard > 0.0f) cost += 16u;
+    if (r->noise > 0.0f || r->noise_heard > 0.0f) cost += 12u;
+    if (r->all.position != 0.0f || r->all.wet > 0.0f) cost += 36u;
+    if (r->sweeping || r->low_cut || r->cut.wet > 0.0f) cost += 36u;
+    if (r->pulse.pump > 0.0f || r->pulse.pump_heard < 1.0f) cost += 6u;
+    if (r->pulse.gate > 0.0f || r->pulse.chop > 0.0f || r->pulse.gate_heard < 1.0f) cost += 6u;
+    return cost;
+}
+
 static void snd_rig_crowd(snd_rig_t *r)
 {
     static const uint8_t FIRST[SND_KINDS] = {SND_PAD, SND_STAB, SND_LEAD, SND_BASS};
-    uint32_t whole[SND_KINDS], half[SND_KINDS], drums = snd_rig_drums_cost(r), all = SND_CROWD_SHARED + drums, work;
+    uint32_t whole[SND_KINDS], half[SND_KINDS], drums = snd_rig_drums_cost(r), shared = snd_rig_shared_cost(r), all = shared + drums, work;
     r->now++;
     r->drums.now = r->now;
     for (uint32_t k = 0; k < SND_KINDS; k++) { r->part[k].blocks = r->now; whole[k] = snd_rig_part_costs(r, k, &half[k]); all += whole[k]; }
@@ -469,7 +481,7 @@ static void snd_rig_crowd(snd_rig_t *r)
         if (r->crowded[t]) all -= whole[t] - half[t];
         r->part[t].crowded = r->crowded[t] != 0;
     }
-    work = SND_CROWD_SHARED + drums;
+    work = shared + drums;
     for (uint32_t k = 0; k < SND_KINDS; k++) work += r->part[k].halved || (r->part[k].crowded && !snd_part_holds(&r->part[k])) ? half[k] : whole[k];
     r->seen = (uint16_t)(22u + work / 2u);
     uint32_t most = 2u * (SND_CROWD_LONGEST - 22u - (r->beside < 500u ? r->beside : 500u));

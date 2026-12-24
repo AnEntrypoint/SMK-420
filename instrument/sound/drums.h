@@ -214,7 +214,7 @@ static void snd_drum_settle(snd_drums_t *d, uint32_t drum)
     if (!v->turned) return;
     for (uint32_t c = 0; c < SND_DRUM_CONTROLS; c++) {
         float goal = snd_drum_goal(d, drum, c);
-        if (v->heard[c] != goal && c < SND_DRUM_LEVEL) v->planned = 0;
+        if (v->heard[c] != goal && c < SND_DRUM_LEVEL) v->planned &= (uint8_t)~(1u << c);
         v->heard[c] = goal;
     }
     v->turned = 0;
@@ -292,23 +292,15 @@ static inline float snd_drum_fall(const snd_drum_plan_t *p, uint32_t which, uint
     return n == 32u ? p->falls[which][2] : n == 16u ? p->falls[which][1] : n == 8u ? p->falls[which][0] : snd_power(p->each[which], n);
 }
 
+enum { SND_PLAN_DECAY = 1u << SND_DRUM_DECAY, SND_PLAN_COLOUR = 1u << SND_DRUM_COLOUR, SND_PLAN_DRIVE = 1u << SND_DRUM_DRIVE, SND_PLANNED = (1u << SND_DRUM_LEVEL) - 1u, SND_PLAN_BODY = SND_PLANNED & ~(SND_PLAN_DECAY | SND_PLAN_COLOUR | SND_PLAN_DRIVE) };
 enum { SND_RAMP_BASE, SND_RAMP_PUSH, SND_RAMP_HELD, SND_RAMP_INDEX, SND_RAMP_LOW, SND_RAMP_HIGH, SND_RAMP_WET, SND_RAMP_HOT, SND_RAMP_HOT_HELD, SND_RAMP_FOLD };
 
-SND_RARE static void snd_drum_plan(snd_drum_voice_t *v, const snd_drum_t *k, float moved)
+static __attribute__((noinline)) void snd_drum_plan_decay(snd_drum_voice_t *v, const snd_drum_t *k)
 {
-    static const float metal_note[6] = {0.0f, 6.82f, 10.18f, 16.18f, 16.75f, 23.55f};
     snd_drum_plan_t *s = &v->plan;
-    float shape = v->heard[SND_DRUM_SHAPE], hard = shape > 0.0f ? shape : 0.0f, soft = shape < 0.0f ? -shape : 0.0f;
-    float ring = v->heard[SND_DRUM_RING], tune = v->heard[SND_DRUM_TUNE] + moved, longer = snd_pow2(v->heard[SND_DRUM_DECAY]);
-    float drive = v->heard[SND_DRUM_DRIVE], colour = v->heard[SND_DRUM_COLOUR], hot = snd_pow2(4.0f * drive), push = k->push * (1.0f + 5.0f * hard) * (1.0f - 0.5f * soft);
+    float longer = snd_pow2(v->heard[SND_DRUM_DECAY]);
     int open = v->choke > 0.5f;
-    float was[8] = {s->a[0], s->a[1], s->a[2], s->out[0], s->out[1], s->metal, s->white, k->metal > 0.0f ? s->tune + s->note : 0.0f};
-    s->kit = k;
-    s->tune = moved;
-    s->note = k->note + tune - moved;
     s->choke = v->choke;
-    s->drop = k->drop * (1.0f - 0.6f * soft);
-    s->snap = k->snap * (1.0f + hard) * (1.0f - soft);
     s->each[SND_FALL_LOUD] = snd_fall(open ? k->decay * longer : 0.02f, 1);
     s->each[SND_FALL_AIR] = snd_fall(open ? k->air_decay * longer : 0.02f, 1);
     s->each[SND_FALL_DROP] = snd_fall(k->drop_time * (longer < 1.0f ? longer : 1.0f), 1);
@@ -317,7 +309,6 @@ SND_RARE static void snd_drum_plan(snd_drum_voice_t *v, const snd_drum_t *k, flo
         s->each[SND_FALL_OTHER + SND_FALL_LOUD] = snd_fall(open ? k->decay * longer * k->other_decay : 0.02f, 1);
         s->each[SND_FALL_OTHER + SND_FALL_AIR] = snd_fall(open ? k->air_decay * longer * k->other_decay : 0.02f, 1);
     }
-    s->swell = k->air_attack > 0.0f ? 1.0f / (k->air_attack * SND_RATE) : 0.0f;
     for (uint32_t i = 0; i < (k->other_decay > 0.0f ? (uint32_t)SND_FALLS : (uint32_t)SND_FALL_OTHER); i++) {
         float x = s->each[i] * s->each[i];
         x *= x;
@@ -325,6 +316,36 @@ SND_RARE static void snd_drum_plan(snd_drum_voice_t *v, const snd_drum_t *k, flo
         s->falls[i][1] = s->falls[i][0] * s->falls[i][0];
         s->falls[i][2] = s->falls[i][1] * s->falls[i][1];
     }
+}
+
+static __attribute__((noinline)) void snd_drum_plan_colour(snd_drum_voice_t *v)
+{
+    float colour = v->heard[SND_DRUM_COLOUR], *goal = v->plan.goal;
+    goal[SND_RAMP_LOW] = colour < 0.0f ? 1.0f - snd_pow2(-9.0647f * snd_clamp(0.45f * snd_pow2(9.0f * colour), 0.0f, 0.45f)) : 1.0f;
+    goal[SND_RAMP_HIGH] = colour > 0.0f ? 1.0f - snd_pow2(-9.0647f * snd_clamp(0.0002f * snd_pow2(9.0f * colour), 0.0f, 0.2f)) : 0.0f;
+}
+
+static __attribute__((noinline)) void snd_drum_plan_drive(snd_drum_voice_t *v)
+{
+    float drive = v->heard[SND_DRUM_DRIVE], hot = snd_pow2(4.0f * drive), *goal = v->plan.goal;
+    goal[SND_RAMP_WET] = snd_clamp(drive * 12.0f, 0.0f, 1.0f);
+    goal[SND_RAMP_HOT] = hot;
+    goal[SND_RAMP_HOT_HELD] = 1.0f / (snd_sat(0.6f * hot) * 1.4f);
+    goal[SND_RAMP_FOLD] = snd_clamp((drive - 0.6f) * 2.5f, 0.0f, 1.0f);
+}
+
+SND_RARE static void snd_drum_plan_body(snd_drum_voice_t *v, const snd_drum_t *k, float moved)
+{
+    static const float metal_note[6] = {0.0f, 6.82f, 10.18f, 16.18f, 16.75f, 23.55f};
+    snd_drum_plan_t *s = &v->plan;
+    float shape = v->heard[SND_DRUM_SHAPE], hard = shape > 0.0f ? shape : 0.0f, soft = shape < 0.0f ? -shape : 0.0f;
+    float ring = v->heard[SND_DRUM_RING], tune = v->heard[SND_DRUM_TUNE] + moved, push = k->push * (1.0f + 5.0f * hard) * (1.0f - 0.5f * soft);
+    float was[8] = {s->a[0], s->a[1], s->a[2], s->out[0], s->out[1], s->metal, s->white, k->metal > 0.0f ? s->tune + s->note : 0.0f};
+    s->tune = moved;
+    s->note = k->note + tune - moved;
+    s->drop = k->drop * (1.0f - 0.6f * soft);
+    s->snap = k->snap * (1.0f + hard) * (1.0f - soft);
+    s->swell = k->air_attack > 0.0f ? 1.0f / (k->air_attack * SND_RATE) : 0.0f;
     s->noise = k->noise * (1.0f + 0.8f * hard) * (1.0f - 0.4f * soft);
     s->click = (k->click + 0.6f * hard) * (1.0f - soft) * 0.5f;
     s->metal = k->metal * (0.166667f + 0.1f * ring) * 3.0f;
@@ -339,16 +360,22 @@ SND_RARE static void snd_drum_plan(snd_drum_voice_t *v, const snd_drum_t *k, flo
     s->goal[SND_RAMP_PUSH] = push;
     s->goal[SND_RAMP_HELD] = k->tone / snd_sat(push < 1.6f ? push : 1.6f);
     s->goal[SND_RAMP_INDEX] = (k->ring + 1.6f * ring * ring) * 20861.4f;
-    s->goal[SND_RAMP_LOW] = colour < 0.0f ? 1.0f - snd_pow2(-9.0647f * snd_clamp(0.45f * snd_pow2(9.0f * colour), 0.0f, 0.45f)) : 1.0f;
-    s->goal[SND_RAMP_HIGH] = colour > 0.0f ? 1.0f - snd_pow2(-9.0647f * snd_clamp(0.0002f * snd_pow2(9.0f * colour), 0.0f, 0.2f)) : 0.0f;
-    s->goal[SND_RAMP_WET] = snd_clamp(drive * 12.0f, 0.0f, 1.0f);
-    s->goal[SND_RAMP_HOT] = hot;
-    s->goal[SND_RAMP_HOT_HELD] = 1.0f / (snd_sat(0.6f * hot) * 1.4f);
-    s->goal[SND_RAMP_FOLD] = snd_clamp((drive - 0.6f) * 2.5f, 0.0f, 1.0f);
     if (k->metal > 0.0f) for (uint32_t m = 0; m < 6; m++) s->metal_step[m] = snd_step(snd_note_turns(k->note + tune + metal_note[m]));
     const float now[8] = {s->a[0], s->a[1], s->a[2], s->out[0], s->out[1], s->metal, s->white, k->metal > 0.0f ? s->tune + s->note : 0.0f};
     for (uint32_t i = 0; i < 8; i++) if (now[i] != was[i]) v->hiss.made = 0;
-    v->planned = 1;
+}
+
+static void snd_drum_plan(snd_drum_voice_t *v, const snd_drum_t *k, float moved)
+{
+    if (v->plan.kit != k) v->planned = 0;
+    if (v->plan.tune != moved) v->planned &= (uint8_t)~SND_PLAN_BODY;
+    if (v->plan.choke != v->choke) v->planned &= (uint8_t)~SND_PLAN_DECAY;
+    if ((v->planned & SND_PLAN_BODY) != SND_PLAN_BODY) snd_drum_plan_body(v, k, moved);
+    if (!(v->planned & SND_PLAN_DECAY)) snd_drum_plan_decay(v, k);
+    if (!(v->planned & SND_PLAN_COLOUR)) snd_drum_plan_colour(v);
+    if (!(v->planned & SND_PLAN_DRIVE)) snd_drum_plan_drive(v);
+    v->plan.kit = k;
+    v->planned = SND_PLANNED;
 }
 
 typedef struct { float push, push_up, amp, amp_up, last; uint32_t phase, step, bend, ring, ring_step, ring_bend, turn, turn_up; } snd_strike_t;
@@ -632,9 +659,9 @@ static void snd_drums_ahead(snd_drums_t *d, uint32_t sounding)
     const snd_drum_t *k = snd_drum_of(d, drum);
     if (!v->sounds) {
         snd_drum_settle(d, drum);
-        if (!v->planned || v->plan.kit != k || v->plan.tune != d->fall || v->plan.choke != 1.0f) { v->choke = 1.0f; snd_drum_plan(v, k, d->fall); return; }
+        if (v->planned != SND_PLANNED || v->plan.kit != k || v->plan.tune != d->fall || v->plan.choke != 1.0f) { v->choke = 1.0f; snd_drum_plan(v, k, d->fall); return; }
     }
-    if (k == &d->kit[drum] && k->noise > 0.0f && d->hiss_length[drum] && v->planned && v->plan.kit == k && v->hiss.made < d->hiss_length[drum] + (uint32_t)SND_HISS_TRIED) {
+    if (k == &d->kit[drum] && k->noise > 0.0f && d->hiss_length[drum] && v->planned == SND_PLANNED && v->plan.kit == k && v->hiss.made < d->hiss_length[drum] + (uint32_t)SND_HISS_TRIED) {
         if (sounding < 7u || !(d->waits++ & 3u)) snd_drum_make(d, drum, d->hurried ? 8u : sounding > 3u ? 32u : 96u);
     } else d->making = (drum + 1u) % SND_DRUMS;
 }
@@ -696,10 +723,10 @@ static void snd_drum_ready(snd_drums_t *d, uint32_t drum, uint32_t n)
             if (was == goal) continue;
             v->heard[c] = snd_near(was, goal, 0.0045f * (float)n);
             v->turned = 1;
-            if (c < SND_DRUM_LEVEL) v->planned = 0;
+            if (c < SND_DRUM_LEVEL) v->planned &= (uint8_t)~(1u << c);
         }
     }
-    if (!v->planned || v->plan.kit != k || v->plan.tune != d->fall || v->plan.choke != v->choke) {
+    if (v->planned != SND_PLANNED || v->plan.kit != k || v->plan.tune != d->fall || v->plan.choke != v->choke) {
         snd_drum_plan(v, k, d->fall);
         v->moving = 1;
     }
