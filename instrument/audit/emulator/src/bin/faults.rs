@@ -1420,7 +1420,6 @@ fn chords(s: &Stage, r: &mut Report) {
 }
 
 const HELD: [&[u8]; 4] = [&[], &[67], &[60, 63, 67, 70], &[48, 55, 60, 63, 67]];
-const HELD_WITH_BASS: [&[u8]; 4] = [&[36], &[67], &[60, 63, 67, 70], &[48, 55, 60, 63, 67]];
 
 fn up(k: &mut Keyboard, hold: Option<u8>, knobs: &[u8]) {
     if let Some(hold) = hold { k.button(hold, true); k.wait(400); }
@@ -1472,18 +1471,62 @@ fn values(s: &Stage, k: &mut Keyboard) -> Vec<Vec<u16>> {
     all
 }
 
-fn crowded(s: &Stage, r: &mut Report, loops: bool) {
+#[derive(Clone, Copy, PartialEq)]
+enum Under { Nothing, Loops, MovingLoops }
+
+fn eight_volume_effects_on_twelve_loops(k: &mut Keyboard) {
+    for pad in 0..12 {
+        k.button(smk37::keyboard::FADER_BANK, true);
+        k.wait(400);
+        press(k, pad, true);
+        there_and_back(k, &[0, 1, 2, 3, 4, 5, 6, 7]);
+        press(k, pad, false);
+        k.button(smk37::keyboard::FADER_BANK, false);
+        k.wait(200);
+    }
+    k.wait(2500);
+}
+
+fn piece_kept(s: &Stage, k: &Keyboard, name: &str, from: usize) {
+    let sound = &k.m.soc.periph.audio[from..];
+    let bytes = 2 * sound.len() as u32;
+    let mut wav = b"RIFF".to_vec();
+    wav.extend((36 + bytes).to_le_bytes());
+    wav.extend(b"WAVEfmt ");
+    for (value, size) in [(16u32, 4), (1, 2), (2, 2), (44100, 4), (176400, 4), (4, 2), (16, 2)] { wav.extend(&value.to_le_bytes()[..size]); }
+    wav.extend(b"data");
+    wav.extend(bytes.to_le_bytes());
+    for v in sound { wav.extend(v.to_le_bytes()); }
+    std::fs::create_dir_all(format!("{}/piece", s.folder)).expect("a place for the piece");
+    std::fs::write(format!("{}/piece/{name}.wav", s.folder), wav).expect("a place for the piece");
+}
+
+fn crowded(s: &Stage, r: &mut Report, under: Under) {
     let cost = cost_of(s);
-    let mut k = strictly(s, if loops { "crowd with loops" } else { "crowd" });
+    let (label, with) = match under { Under::Nothing => ("crowd", "no loop"), Under::Loops => ("crowd-loops", "16 loops"), Under::MovingLoops => ("crowd-moving", "16 loops, 12 with 8 moving volume effects each") };
+    let loops = under != Under::Nothing;
+    let mut heard = false;
+    let mut k = strictly(s, label);
     k.wait(2500);
     if loops { sixteen_loops(&mut k); all_there(&mut k, r, "crowd"); }
-    let with = if loops { "16 loops" } else { "no loop" };
+    if under == Under::MovingLoops { eight_volume_effects_on_twelve_loops(&mut k); }
+    let run = if loops { Lines::of(s).run(&mut k) } else { 0 };
+    r.expect(&format!("{with}: {run} moves run"), if under == Under::MovingLoops { run >= 90 } else { run == 0 });
     for (setting, knobs) in [("knobs as they are", None), ("FILTER of the four sounds to the top", Some((None, [3u8].as_slice()))), ("the same with REVERB, DELAY and DRIVE of each", Some((None, [0, 1, 5].as_slice()))), ("the same with PHASER and CRUSH of each, CLOUD, NOISE, SCATTER and SHIMMER", Some((Some(smk37::keyboard::FX), [4, 5].as_slice())))] {
+        let turns = knobs.is_some();
+        if loops && turns { k.tap(smk37::keyboard::PLAY); k.wait(300); }
         if let Some((hold, knobs)) = knobs { for _ in 0..4 { up(&mut k, hold, knobs); next_sound(&mut k); } }
         if setting.contains("CLOUD") { up(&mut k, Some(smk37::keyboard::KNOB_BANK), &[0, 4, 5, 6]); }
+        if loops && turns { k.tap(smk37::keyboard::PLAY); }
         k.wait(1000);
+        if loops {
+            k.forget();
+            k.wait(1500);
+            let (still, loud) = (Lines::of(s).run(&mut k), k.loudest());
+            r.expect(&format!("{with}, {setting}: the loops sound, {loud}, and {still} moves run as before"), loud > 1000 && still == run);
+        }
         println!("  {with}, {setting}: FILTER, REVERB, DELAY, DRIVE, PHASER, CRUSH of the four sounds, then CLOUD, NOISE, SCATTER, SHIMMER, of 16383: {:?}", values(s, &mut k));
-        for (name, notes, held) in [("LEAD, STAB and PAD held a second, then 12 drums", HELD, 1000), ("the same with BASS", HELD_WITH_BASS, 1000), ("LEAD, STAB, PAD and 12 drums at once", HELD, 0)] {
+        for (name, notes, held) in [("LEAD, STAB and PAD held a second, then 12 drums", HELD, 1000), ("13 notes on the four sounds held a second, then 12 drums", CHORDS, 1000), ("LEAD, STAB, PAD and 12 drums at once", HELD, 0)] {
             let what = format!("{with}, {setting}, {name}");
             let told = measured(&mut k, &cost, &what, |k, found| {
                 struck(k, &notes, true);
@@ -1493,6 +1536,7 @@ fn crowded(s: &Stage, r: &mut Report, loops: bool) {
                 found.pass(k, &cost, 900);
             });
             heard_when_missed(&k, &what, &told);
+            if told.late > 0 && !heard { heard = true; piece_kept(s, &k, &format!("missed-{label}"), told.from); println!("    kept as missed-{label}.wav"); }
             judged(&mut k, r, &what, &told);
         }
     }
@@ -1504,7 +1548,7 @@ fn crowd_proof(s: &Stage, r: &mut Report) {
     let mut k = strictly(s, "crowd proof");
     k.wait(2500);
     let calm: [&[u8]; 4] = [&[], &[67], &[], &[]];
-    for (what, stopped, notes, how_many) in [("one note, both cores", false, &calm, 0), ("the second core stopped, everything turned up, chords and 12 drums", true, &HELD_WITH_BASS, 12)] {
+    for (what, stopped, notes, how_many) in [("one note, both cores", false, &calm, 0), ("the second core stopped, everything turned up, chords and 12 drums", true, &CHORDS, 12)] {
         if stopped {
             for (hold, knobs) in [(None, [3u8].as_slice()), (None, [0, 1, 5].as_slice()), (Some(smk37::keyboard::FX), [4, 5].as_slice())] { for _ in 0..4 { up(&mut k, hold, knobs); next_sound(&mut k); } }
             hold_core(&mut k, 1, true);
@@ -1528,8 +1572,9 @@ fn crowd_proof(s: &Stage, r: &mut Report) {
     }
 }
 
-fn crowd(s: &Stage, r: &mut Report) { crowded(s, r, false); }
-fn crowd_loops(s: &Stage, r: &mut Report) { crowded(s, r, true); }
+fn crowd(s: &Stage, r: &mut Report) { crowded(s, r, Under::Nothing); }
+fn crowd_loops(s: &Stage, r: &mut Report) { crowded(s, r, Under::Loops); }
+fn crowd_moving(s: &Stage, r: &mut Report) { crowded(s, r, Under::MovingLoops); }
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();
@@ -1537,7 +1582,7 @@ fn main() {
     let mut r = Report::default();
     let play: fn(&Stage, &mut Report) = match a[3].as_str() {
         "same" => same, "memory" => memory, "flicker" => flicker, "calibration" => calibration, "second_core" => second_core, "worn" => worn,
-        "link" => link, "cable" => cable, "flood" => flood, "orders" => orders, "clocks" => clocks, "battery" => battery, "plugs" => plugs, "replug" => replug, "unpaid" => unpaid, "unplugged" => unplugged, "wakes" => wakes, "given_up" => given_up, "store" => store, "pieces" => pieces, "scene" => scene, "stored_loops" => stored_loops, "speeds" => speeds, "stream" => stream, "long" => long, "moving" => moving, "resting" => resting, "recall" => recall, "chords" => chords, "crowd" => crowd, "crowd_proof" => crowd_proof, "crowd_loops" => crowd_loops,
+        "link" => link, "cable" => cable, "flood" => flood, "orders" => orders, "clocks" => clocks, "battery" => battery, "plugs" => plugs, "replug" => replug, "unpaid" => unpaid, "unplugged" => unplugged, "wakes" => wakes, "given_up" => given_up, "store" => store, "pieces" => pieces, "scene" => scene, "stored_loops" => stored_loops, "speeds" => speeds, "stream" => stream, "long" => long, "moving" => moving, "resting" => resting, "recall" => recall, "chords" => chords, "crowd" => crowd, "crowd_proof" => crowd_proof, "crowd_loops" => crowd_loops, "crowd_moving" => crowd_moving,
         other => panic!("no fault called {other}"),
     };
     play(&s, &mut r);

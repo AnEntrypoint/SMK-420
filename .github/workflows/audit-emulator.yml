@@ -78,6 +78,9 @@ jobs:
       - if: matrix.faults == 'ears'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with: {name: missed-kick, path: '${{ runner.temp }}/out/piece', if-no-files-found: ignore, retention-days: 7}
+      - if: always() && contains(matrix.faults, 'crowd')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: {name: 'missed-blocks-${{ strategy.job-index }}', path: '${{ runner.temp }}/out/piece', if-no-files-found: ignore, retention-days: 7}
       - if: matrix.faults == 'load'
         run: cargo build --release --locked -p smk37-live --manifest-path ../smk37-emulator/Cargo.toml --target-dir "$RUNNER_TEMP/target"
       - if: matrix.faults == 'load'
