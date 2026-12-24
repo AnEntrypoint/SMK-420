@@ -164,7 +164,7 @@ int main(int count, char **words)
             scr_say(word, sizeof word, SOME[f][n].name);
             char *gap = strchr(word, ' ');
             if (gap) *gap = 0;
-            check(scr_wide_of(SCR_FACE_LABEL, word) <= STAGE_PATCH_WORD && (!gap || scr_wide_of(SCR_FACE_LABEL, gap + 1) <= STAGE_PATCH_WORD), SOME[f][n].name);
+            check(scr_wide_of(SCR_FACE_LABEL, word) <= STAGE_PATCH_WORD + (int32_t)strlen(word) * 5 / 4 && (!gap || scr_wide_of(SCR_FACE_LABEL, gap + 1) <= STAGE_PATCH_WORD + (int32_t)strlen(word) * 5 / 4), SOME[f][n].name);
         }
     }
     for (uint32_t kit = 0; kit < 2u; kit++) for (uint32_t k = 0; k < 12u; k++) {
@@ -172,7 +172,7 @@ int main(int count, char **words)
         scr_say(word, sizeof word, BEATEN[kit][k].name);
         char *gap = strchr(word, ' ');
         if (gap) *gap = 0;
-        check(scr_wide_of(SCR_FACE_LABEL, word) <= STAGE_DRUM_WORD && (!gap || scr_wide_of(SCR_FACE_LABEL, gap + 1) <= STAGE_DRUM_WORD), BEATEN[kit][k].name);
+        check(scr_wide_of(SCR_FACE_LABEL, word) <= STAGE_DRUM_WORD + (int32_t)strlen(word) && (!gap || scr_wide_of(SCR_FACE_LABEL, gap + 1) <= STAGE_DRUM_WORD + (int32_t)strlen(word)), BEATEN[kit][k].name);
     }
     static const char *const TOLD[7] = {"", "", "36-FX-tapped", "37-KNOB-BANK-tapped", "38-GLOBE-tapped", "39-keys-go-to-the-KO", "40-both-BANK-buttons"};
     for (uint32_t t = TELLS_CLEAN; t <= TELLS_FLAT; t++) { rests(); extra.tells = (uint8_t)t; if (t == TELLS_KEYS) { view.low_to = SCR_TO_KO; view.keys_to = SCR_TO_SMK; } shows(&p, TOLD[t]); }

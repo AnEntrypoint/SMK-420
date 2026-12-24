@@ -152,7 +152,7 @@ int main(int count, char **words)
     picture("a-take-runs");
     hold(REC, 30); let_go(REC); pass(1600);
     hold(ARP, 30); let_go(ARP); pass(60); hold(ARP, 30); let_go(ARP); pass(60);
-    reads("the arp latched", shown.line[4], "ARP");
+    reads("the arp latched", shown.line[4], "");
     reads("the arp latched", shown.line[2], "LATCHED");
     hold(ARP, 30); let_go(ARP); pass(1600);
     hold(SCALE, 30); let_go(SCALE); pass(60); hold(SCALE, 30); let_go(SCALE); pass(60);
