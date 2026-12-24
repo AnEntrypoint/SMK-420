@@ -40,7 +40,8 @@ DEEP: WARM CLUB (deep kick, wide quiet claps), SKIN (congas and bongos in front)
 
 The MC-420 gets the same families and names with its own engines, 16 a family, and up to ten kits.
 
-The sounds that were there before stay playable on the bench (`Score.sound` and the old tables at commit c11d2a2), and stand beside the new ones wherever the user listens. Old school dub comes first in ROOTS; TAPE CHORD and NIGHT
+Nothing old is kept or shown beside the new, on either instrument (START on the MC-420 included). The measure is the best records and instruments of the style. The first sentence of every sound is what nobody forgets
+about it: whoever calls it up wants to record it at once. A sound that is only correct is not done; weight, character, movement and nerve, not loudness, harshness or piled up effects. Old school dub comes first in ROOTS; TAPE CHORD and NIGHT
 are the bridge to dub techno. No drum is a copy between two kits, unless it is written here why it is the best in both.
 
 ## The bar
@@ -54,6 +55,9 @@ A patch that misses one of the five does not go in. Numbers are tests, words are
 | nuanced | at strengths 40, 80 and 120 the tone differs, not only the level; eight equal notes are not eight equal sounds; even loudness over the range of its job, within 4 dB | does soft playing invite soft playing |
 | diverse | distance to the nearest sound of its kind at least 5, of its family at least 4 | is there a job only this one does |
 | music ready | level within 1.5 dB of its kind in its own groove; every dial from end to end without a click, silence or a jump over 6 dB; ends in silence | call it up and play: is anything in the way |
+
+The unforgettable thing: the maker writes one sentence about each sound (`thing` in the family file) and does not show it. The judge, who did not make the sound, writes a sentence of their own after
+playing and measuring it. If the judge finds none, or one that means something else, the sound goes back.
 
 Mix and match is a test of its own: every bass of a family with every kit, chord and lead, low end and loudness measured, the outliers heard as a groove.
 
