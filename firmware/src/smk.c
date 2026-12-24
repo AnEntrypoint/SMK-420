@@ -380,7 +380,7 @@ static void view_start(void)
     screen_shown(&view, &shown);
 }
 
-static screen_live_t live __attribute__((section(".pool")));
+static screen_live_t live;
 static screen_far_t far_shown __attribute__((section(".pool")));
 
 static void lights_turn(void)

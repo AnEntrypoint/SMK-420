@@ -63,7 +63,7 @@ static void clock_sends(uint32_t ports, uint32_t packet)
 }
 
 enum { WAY_JACK, WAY_USB, WAY_RADIO, WAYS = WAY_RADIO + BLE_LINKS };
-static way_t way[WAYS] __attribute__((section(".pool"), aligned(4)));
+static way_t way[WAYS] __attribute__((aligned(4)));
 
 static int jack_ready(void *self) { (void)self; return trs_out && !smo.dead; }
 static uint32_t jack_room(void *self) { (void)self; return (SMO_RING - (smo.w - smo.r)) / 3u; }
