@@ -376,6 +376,7 @@ fn install_cut(f: &Files, r: &mut Report) {
     println!("  of {} states tried: {} hand over to the staged loader, {} start the application, {} go to download mode, {} stop, {} say nothing", seen.len(), count('L'), count('A'), count('U'), count('X'), count('D'));
     let lost: Vec<_> = seen.iter().filter(|s| "UXD".contains(s.2)).map(|s| format!("{}:{:x}:{}", s.0, s.1, s.2)).collect();
     println!("  not rescued by the keyboard itself: {lost:?}");
+    println!("  every state tried, of {}, as number:sector:end: {}", steps.len(), seen.iter().map(|s| format!("{}:{:x}:{}", s.0, s.1, s.2)).collect::<Vec<_>>().join(" "));
     let first = steps.iter().position(|s| s.0 != 0x4000 && s.0 != 0x91000).unwrap_or(0);
     r.expect(&format!("D8 every cut after the first sector is rescued without a computer in download mode (first sector done at state {first})"), seen.iter().filter(|s| s.0 >= first).all(|s| "LA".contains(s.2)));
     r.expect("D8 no half written application is started", seen.iter().filter(|s| s.2 == 'A').all(|s| s.0 + 40 > steps.len()));
