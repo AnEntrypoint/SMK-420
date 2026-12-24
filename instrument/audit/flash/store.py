@@ -1,7 +1,8 @@
+import collections
 import concurrent.futures, os, pathlib, re, shutil, subprocess, sys, tempfile
 from prove import body, number, root, here
 
-PLACES = {"places": "instrument/controls/places.h", "store": "instrument/controls/store.h", "player": "instrument/screen/player.h", "smk": "firmware/src/smk.c", "sound": "firmware/src/instrument.c", "driver": "firmware/hal/fm1_flash.h", "map": "firmware/hal/fm1_flash_map.h"}
+PLACES = {"hands": "instrument/controls/instrument.h", "places": "instrument/controls/places.h", "store": "instrument/controls/store.h", "player": "instrument/screen/player.h", "smk": "firmware/src/smk.c", "sound": "firmware/src/instrument.c", "driver": "firmware/hal/fm1_flash.h", "map": "firmware/hal/fm1_flash_map.h"}
 LAST_PAGE = "    if (w->at % PAGE_BYTES) writer_page(w);\n    if (w->failed) return;\n"
 SEALED = "    w->head.part++;\n    w->at = 0;\n"
 HEADS_FIRST = [("places", LAST_PAGE, ""), ("places", SEALED, "    if (w->at % PAGE_BYTES) writer_page(w);\n" + SEALED)]
@@ -9,6 +10,7 @@ NO_DATA_CHECK = [("places", "return check == h->check;", "return 1;")]
 NO_HEAD_CHECK = [("places", " || h->head_check != check_of(0, h, sizeof *h - 4u)", "")]
 MENDS = [("store", "come.steps = JOB[job_of_key(key)].places != 0;", "come.steps = key_repeats(key) && JOB[job_of_key(key)].places != 0;")]
 BREAKS = [
+    ("a hit just before the pad is not taken", "S36", [("hands", "EARLY_MS = 60,", "EARLY_MS = 20,")]),
     ("the first page before the last one, and the data not checked", "S1", HEADS_FIRST + NO_DATA_CHECK),
     ("the first page before the last one", "other net", HEADS_FIRST),
     ("the data not checked", "S1", NO_DATA_CHECK),
@@ -62,7 +64,7 @@ BREAKS = [
 ]
 
 
-SHORT = [a for a in sys.argv[1:] if a in ("short", "S31")][:1]
+SHORT = [a for a in sys.argv[1:] if re.fullmatch(r"short|S\d+", a)]
 LONG_CHECKS = ("S0", "S1", "S2", "S4", "S5", "S6", "S9", "S13", "S14", "S15", "S16", "S30", "other net")
 
 
@@ -78,6 +80,7 @@ def build(folder, texts):
     (folder / "controls/places.h").write_text(texts["places"])
     (folder / "controls/store.h").write_text(texts["store"])
     (folder / "screen/player.h").write_text(texts["player"])
+    (folder / "controls/instrument.h").write_text(texts["hands"])
     (folder / "fm1_flash_map.h").write_text(texts["map"])
     shutil.copy(root / "firmware/hal/fm1_cc.h", folder)
     for name in ("store_chip.h", "store_power.c", "store_cover.c"):
@@ -125,14 +128,16 @@ def main():
     if verdict == "stopped":
         verdict, said = run([])
         print("\n".join(l for l in said.splitlines() if "S27" in l or "error" in l or "wrong" in l), "\n with the known reading behind a table mended:", verdict, flush=True)
+    known = collections.Counter(l.strip() for l in said.splitlines() if l.strip().startswith("FAIL "))
     if "alone" in sys.argv[1:]:
         sys.exit(wrong)
-    chosen = [b for b in BREAKS if not SHORT or b[1] not in LONG_CHECKS]
+    chosen = [b for b in BREAKS if not SHORT or (b[1] not in LONG_CHECKS if SHORT == ["short"] else b[1] in SHORT)]
     with concurrent.futures.ThreadPoolExecutor(int(os.environ.get("AUDIT_JOBS", "1"))) as pool:
         for (name, wanted, _), (verdict, said) in zip(chosen, pool.map(lambda b: run(b[2]), chosen)):
-            fails = [l.strip() for l in said.splitlines() if "FAIL" in l]
+            fails = list((collections.Counter(l.strip() for l in said.splitlines() if l.strip().startswith("FAIL ")) - known).elements())
             red = sorted({m for l in fails for m in re.findall(r"\bS\d+\b", l[:12])})
             open_net = wanted == "other net"
+            verdict = "green" if verdict == "red" and not fails else verdict
             good = verdict in ("red", "green", "stopped") if open_net else verdict in ("red", "stopped") and wanted in red
             wrong |= not good
             first = next((l for l in fails if l.startswith("FAIL " + wanted + " ")), said[-900:] if verdict not in ("green", "red") else "")

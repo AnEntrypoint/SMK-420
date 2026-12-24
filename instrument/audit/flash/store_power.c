@@ -396,9 +396,15 @@ static void cuts(const char *check, const char *what, uint32_t place, void (*doe
                 judged(check, place, &old, &fresh, &olds, &news);
             }
             does();
+            store_t tells = instrument.store;
+            uint32_t parts = instrument.places.place[place].parts, holds = instrument.places.place[place].holds, newest = instrument.places.newest;
             power_on();
             uint32_t was_old = 0, is_new = 0;
             judged(check, place, &old, &fresh, &was_old, &is_new);
+            if (!is_new && told < 40u) {
+                printf("  %s cut %u, way %u: the next one ends in state %u, full %u, wants %u, frees %u; place holds %u, %u sectors, newest %u, notice %u\n", check, at, way, tells.state, tells.full, tells.wants, tells.frees, holds, parts, newest, instrument.notice);
+                for (uint32_t s = 0; s < PLACE_SECTORS; s++) { sector_head_t h; int good = sector_good(&STORE_FLASH, s, &h); printf("    sector %u: %s place %u, serial %u, part %u of %u, holds %u\n", s, good ? "good" : "not good", h.place, h.serial, h.part + 1u, h.parts, h.holds); }
+            }
             expect(is_new, check, "after a cut the next one is not stored");
         }
     }
@@ -1246,7 +1252,7 @@ static void fills_up(void) { for (uint32_t p = 1; p <= PLACE_LAST; p++) if (!ins
 static void empties_one(void) { stores(HOLDS_NOTHING, 1); }
 static void emptied(void) { old_twice(); fills_up(); power_on(); empties_one(); expect(instrument.store.state == STORE_DONE && !instrument.places.place[1].holds, "S30", "a place is not emptied"); }
 static void small_over(void) { set_of(0, 0, 9); stores(HOLDS_SOUND, 1); }
-static void over_itself_again(void) { brings(1); instrument.now.level[2] ^= 5u; stores(HOLDS_SET, 1); }
+static void over_itself_again(void) { brings(1); instrument.now.level[2] = 77u; stores(HOLDS_SET, 1); }
 static void emptying(void)
 {
     puts("begins S30");
@@ -1439,7 +1445,7 @@ static void happens(uint32_t kind, uint32_t with)
     case 2: instrument_key(&instrument, 10u + with % 20u, with & 64u ? 100 : 0); break;
     case 3: loops_erase(&instrument.loops, pad, instrument_tick(&instrument)); break;
     case 4: (void)loops_undo(&instrument.loops, NO_PAD, instrument_tick(&instrument)); break;
-    case 5: hand(own_key(pad, with % OWN_COUNT), (int32_t)(with * 37u % 16000u)); break;
+    case 5: if (loop_full(&instrument.loops.loop[pad])) hand(own_key(pad, with % OWN_COUNT), (int32_t)(with * 37u % 16000u)); break;
     case 6: instrument_button(&instrument, PLAY, (int)(with & 1u)); break;
     case 7: speed_all(&instrument, (int32_t)(with % 3u) - 1); break;
     case 8: { loops_t *l = &instrument.loops; loops_erase(l, pad, instrument_tick(&instrument)); loop_t p = loop_of(pad, 4u * TICKS_A_BEAT, with); for (uint32_t n = 0; n < 40u; n++) (void)chain_add(l, p.chain, (note_t){(uint16_t)(n * 90u), 60, NO_NOTE, (uint8_t)(40u + n), 90, 1, 0}); loop_put(l, pad, p, instrument_tick(&instrument)); chain_drop(l, p.chain); break; }
@@ -1544,6 +1550,7 @@ static void weighing(void)
         memcpy(&instrument.coming, &twin.coming, sizeof twin.coming);
         expect(!memcmp(&instrument, &twin, sizeof twin), "S31", "weighing changes what plays");
         in_range();
+        speed_all(&instrument, 0);
         if (plays(&instrument)) presses(PLAY);
         runs(700);
         if (something_sounds(&instrument)) { for (uint32_t k = 0; k < KEY_COUNT; k++) instrument_key(&instrument, k, 0); for (uint32_t p = 0; p < PAD_COUNT; p++) instrument_pad(&instrument, p, 0); runs(3500); }
@@ -1568,7 +1575,10 @@ int main(int count, char **given)
     store_may_at_power_on = store_may;
     for (uint32_t n = 0; n < sizeof first_chip; n++) first_chip[n] = (uint8_t)(n * 37u >> 3 ^ n >> 12);
     memset(first_chip + PLACES_FROM, 0xFF, PLACE_SECTORS * SECTOR_BYTES);
-    if (count > 1 && !strcmp(given[1], "S31")) { every_fill(); weighing(); return bad != 0; }
+    static const struct { const char *name; void (*does)(void); } ALONE[] = {{"S30", emptying}, {"S31", weighing}, {"S33", every_fill}, {"S34", bad_emptying}, {"S28", kinds}, {"S36", early_hits}, {"S24", what_plays}};
+    int alone = 0;
+    for (int n = 1; n < count; n++) for (uint32_t k = 0; k < sizeof ALONE / sizeof *ALONE; k++) if (!strcmp(given[n], ALONE[k].name)) { ALONE[k].does(); alone = 1; }
+    if (alone) { printf("STORE on the chip model: %u checks, %u wrong\n", checks, bad); return bad != 0; }
     wild();
     if (whole) {
         wear();
