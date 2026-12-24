@@ -58,6 +58,7 @@ static void result(const char *check, const char *what, uint32_t wrong_before) {
 typedef struct { uint32_t holds, length, sum; uint8_t tells[4]; } kept_t;
 typedef struct { kept_t place[PLACES]; } seen_t;
 static void sent(void *self, uint32_t ports, uint32_t tick, uint8_t byte) { (void)self; (void)ports; (void)tick; (void)byte; }
+static instrument_t clean;
 static void power_on(void)
 {
     chip.cs = chip.wel = chip.busy = 0;
@@ -75,6 +76,7 @@ static void power_on(void)
     snd_rig_start(&rig, tape, sizeof tape, room);
     instrument_begin(&instrument, &rig, sent, 0);
     instrument.places = kept;
+    memcpy(&clean, &instrument, sizeof clean);
     start_brings(&instrument, &STORE_FLASH);
     for (uint32_t n = 0; n < 3; n++) store_turn();
     expect(chip.acts == acts, "S5", "a start without a change writes");
@@ -149,6 +151,7 @@ static void line_of(uint32_t key, uint32_t pad, uint32_t points, uint32_t salt, 
     lines_t *l = &instrument.lines;
     line_t *e = lines_begin(l, key, pad, 9000, 8000, instrument.loops.step);
     int32_t value = (int32_t)(salt * 911u % 9000u) + 2000;
+    uint32_t drawn = salt * 7919u + key;
     if (!e) return;
     e->touched = 0;
     e->span = points * POINT_TICKS;
@@ -157,7 +160,7 @@ static void line_of(uint32_t key, uint32_t pad, uint32_t points, uint32_t salt, 
     e->at = (uint16_t)((e->from + points - 1u) % points);
     for (uint32_t p = 0; p < points; p++) {
         if (salt % 3u == 1u && p > points / 4u && p < points / 2u) continue;
-        if (shaky) value = value_fit(value + (int32_t)chance(2u * shaky + 1u) - (int32_t)shaky);
+        if (shaky) { drawn = drawn * 1664525u + 1013904223u; value = value_fit(value + (int32_t)((drawn >> 8) % (2u * shaky + 1u)) - (int32_t)shaky); }
         else value = (int32_t)(p % (points / 2u) * 14000u / (points / 2u)) + 1000;
         (void)line_writes(l, e, p, value);
     }
@@ -199,11 +202,12 @@ static uint32_t loop_sum(const instrument_t *i, uint32_t pad)
     if (!loop_full(&p) || p.chain == NO_CHAIN) return 0;
     uint32_t age = (uint16_t)(i->loops.step - p.born), period = loop_ticks(&p, loop_period(&p)), sum;
     int64_t from = (int32_t)(p.origin - i->loops.top);
-    const uint32_t about[] = {pad, p.content, p.copied, p.room, p.note_length, p.state, p.quantise, p.swing, p.start, (uint8_t)p.speed, (uint8_t)p.transpose, age > 4095u ? 4095u : age, (uint32_t)((from % period + period) % period)};
+    uint32_t moved_all = 0;
+    for (uint32_t n = 0; n < LINE_COUNT; n++) if (i->lines.line[n].state == LINE_ON && of_loop(i->lines.line[n].key) && (i->lines.line[n].key - KEY_LOOPS) / OWN_ROOM == pad) moved_all |= 1u << (i->lines.line[n].key - KEY_LOOPS) % OWN_ROOM;
+    const uint32_t about[] = {pad, p.content, p.copied, p.room, moved_all >> OWN_NOTE_LENGTH & 1u ? 0u : p.note_length, p.state, moved_all >> OWN_QUANTISE & 1u ? 0u : p.quantise, moved_all >> OWN_SWING & 1u ? 0u : p.swing, moved_all >> OWN_START & 1u ? 0u : p.start, (uint8_t)p.speed, moved_all >> OWN_PITCH & 1u ? 0u : (uint8_t)p.transpose, age > 4095u ? 4095u : age, (uint32_t)((from % period + period) % period)};
     sum = check_of(1, about, sizeof about);
     for (uint32_t own = 0; own < OWN_COUNT; own++) {
-        int moved = 0;
-        for (uint32_t n = 0; n < LINE_COUNT; n++) moved |= i->lines.line[n].state == LINE_ON && i->lines.line[n].key == own_key(pad, own);
+        int moved = moved_all >> own & 1u;
         const int32_t one = moved ? -1 : own == OWN_SPEED ? (int32_t)job_place(J_LOOP_SPEED, p.own[own]) : p.own[own];
         sum = check_of(sum, &one, sizeof one);
     }
@@ -245,7 +249,7 @@ static const char *differs(const instrument_t *was, const instrument_t *is, uint
     int loops = holds == HOLDS_SET || holds == HOLDS_LOOPS;
     if (loops) what = loops_differ(was, is);
     if (!what && loops) what = lines_differ(was, is, holds == HOLDS_SET);
-    if (!what) what = sets_differ(&was->now, &is->now, holds != HOLDS_START, !loops || holds == HOLDS_SET);
+    if (!what) what = sets_differ(&was->now, &is->now, holds != HOLDS_START, holds == HOLDS_START || holds == HOLDS_SET);
     if (!what && holds == HOLDS_SET && (was->phrase.count != is->phrase.count || (was->phrase.count && memcmp(&was->phrase, &is->phrase, sizeof was->phrase)))) what = "the phrase";
     for (uint32_t m = 0; !what && holds == HOLDS_SET && m < MOMENTS; m++) {
         if (was->moment[m].used != is->moment[m].used) what = "a moment is there or not";
@@ -267,7 +271,10 @@ static uint32_t loads(uint32_t holds, uint32_t place)
 {
     memcpy(&aside, &instrument, sizeof aside);
     if (holds == HOLDS_START) { start_brings(&instrument, &STORE_FLASH); instrument.notice = SAYS_LOADED; }
-    else brings(place);
+    else {
+        if (holds == HOLDS_SET) { memcpy(&instrument, &clean, sizeof clean); instrument.places = aside.places; }
+        brings(place);
+    }
     const char *what = instrument.bring.state != BRING_NONE ? "it never ends" : instrument.notice != SAYS_LOADED ? "it is refused" : differs(&aside, &instrument, holds);
     if (what && told < 12u) printf("  not the same after loading: %s (notice %u, kind %u)\n", what, instrument.notice, holds);
     memcpy(&instrument, &aside, sizeof aside);
@@ -653,7 +660,7 @@ static void way_out(void)
         expect(sound && with_sound == with_set + parts - 1u, "S22", "a sound over a set does not free its sectors");
         stores(HOLDS_SET, 2);
         int again = instrument.store.state == STORE_DONE;
-        expect(again, "S22", "the set does not fit into the room that became free");
+        expect(again == (with_sound > parts), "S22", "the set goes or not into the room that became free, against the rule of one spare sector");
         printf("  S22 a set of %u sectors, %u free: replacing it %s; a sound over it %s, %u free before and %u after; the set then goes into place 2: %s\n", parts, before, replaced ? "goes" : "is refused", sound ? "goes" : "is refused", with_set, with_sound, again ? "yes" : "no");
     }
     expect(sizes_seen >> 4 & 1u && sizes_seen & (sizes_seen - 1u), "S22", "no set of four sectors, or only one size");
@@ -772,11 +779,13 @@ static void plays_into(heard_t *to)
 static void same_heard(const char *what)
 {
     heard_t *a = &heard[0], *b = &heard[1];
+    uint32_t of_pad[LOOP_COUNT] = {0};
+    int32_t last = 0;
     uint32_t lost = 0, extra = 0, values = 0, first = ~0u, first_turn = 0, sounded = 0;
     for (uint32_t n = 0; n < a->notes; n++) {
         uint32_t m = 0;
         while (m < b->notes && (b->note[m].found || b->note[m].part != a->note[n].part || b->note[m].note != a->note[n].note || b->note[m].velocity != a->note[n].velocity || b->note[m].pad != a->note[n].pad || abs(b->note[m].at - a->note[n].at) > 30)) m++;
-        if (m == b->notes) { if (!lost++) printf("  S24 %s: missing after loading: tick %d, pad %u, part %u, note %u, velocity %u\n", what, a->note[n].at, a->note[n].pad + 1u, a->note[n].part, a->note[n].note, a->note[n].velocity); }
+        if (m == b->notes) { of_pad[a->note[n].pad % LOOP_COUNT]++; last = a->note[n].at; if (!lost++) printf("  S24 %s: missing after loading: tick %d, pad %u, part %u, note %u, velocity %u\n", what, a->note[n].at, a->note[n].pad + 1u, a->note[n].part, a->note[n].note, a->note[n].velocity); }
         else b->note[m].found = 1;
         sounded += a->note[n].velocity != 0;
     }
@@ -789,6 +798,7 @@ static void same_heard(const char *what)
         if (first == ~0u) { first = k; first_turn = n; printf("  S24 %s: key %u of pad %u is %d, after loading %d, turn %u\n", what, k % OWN_COUNT, k / OWN_COUNT + 1u, is, b->value[n][k], n); }
         values++;
     }
+    if (lost) printf("  S24 %s: missing by pad %u %u %u %u, the last at tick %d\n", what, of_pad[0], of_pad[1], of_pad[2], of_pad[3], last);
     printf("  S24 %s: %u notes on, %u events; %u missing, %u too many, %u of %u values apart\n", what, sounded, a->notes, lost, extra, values, turns * SEEN_KEYS);
     expect(sounded > 40u && turns > 7000u, "S24", "too little was played");
     expect(!lost && !extra, "S24", "other notes play after loading");
@@ -811,7 +821,7 @@ static void hand(uint32_t key, int32_t value) { if (key_repeats(key)) hand_turns
 static void moves_one(uint32_t key, uint32_t way)
 {
     static const int32_t GOES[3][6] = {{2000, 5000, 9000, 14000, 11000, 6000}, {8192, 8300, 8420, 8540, 8650, 8192}, {0, 16383, 0, 16383, 4000, 4100}};
-    for (uint32_t n = 0; n < 24u; n++) { hand(key, GOES[way][n / 4u] + (int32_t)(n % 4u) * (way == 1u ? 25 : 130)); runs(35); }
+    for (uint32_t n = 0; n < 24u; n++) { hand(key, GOES[way][n / 4u] + (int32_t)(n % 4u) * (way == 1u ? 25 : GOES[way][n / 4u] < 16000 ? 130 : -130)); runs(35); }
     runs(600);
 }
 static void stops_and_compares(const char *what, uint32_t rest)
@@ -890,6 +900,21 @@ static void what_plays(void)
     result("S24", "after storing, a power cut and loading the same plays: every value of a loop moved, set flat, stopped under the hand", wrong);
 }
 
+static void over_itself(void)
+{
+    uint32_t most = 0, least_refused = ~0u;
+    for (uint32_t notes = 16; notes <= 128u; notes += 16u) {
+        empty_keyboard();
+        large(16, notes, 0, 0, 0, 0, 0);
+        stores(HOLDS_SET, 1);
+        if (instrument.store.state != STORE_DONE) continue;
+        brings(1);
+        if (instrument.notice == SAYS_LOADED) most = 16u * notes;
+        else if (least_refused == ~0u) least_refused = 16u * notes;
+    }
+    printf("  S29 a set loaded over itself: goes with %u notes, says FULL with %u\n", most, least_refused == ~0u ? 0u : least_refused);
+}
+
 static void kinds(void)
 {
     uint32_t wrong = bad;
@@ -903,7 +928,7 @@ static void kinds(void)
         instrument.now.sung[2] = 2;
         instrument.now.sung_note[2] = 61;
         instrument.now.chord[s] = 3;
-        beat_tempo(&instrument.beat, 133500);
+        tempo_set(&instrument, 133500);
         stores(STORES[n], STORES[n] == HOLDS_START ? 0 : 3);
         expect(instrument.store.state == STORE_DONE, "S28", "one of the five kinds is not stored");
     }
@@ -1120,6 +1145,7 @@ int main(void)
     speeds();
     way_out();
     half_loops();
+    over_itself();
     kinds();
     old_layouts();
     unknown_numbers();
