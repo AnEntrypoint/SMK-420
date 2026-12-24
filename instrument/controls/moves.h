@@ -366,7 +366,7 @@ static void line_reads(instrument_t *i, line_t *e, uint32_t ticks, uint32_t bloc
 SND_RARE static void moves_wake(instrument_t *i)
 {
     i->moves_bpm = i->beat.bpm;
-    for (uint32_t n = 0; n < LINE_COUNT; n++) i->lines.line[n].due = (uint8_t)i->moves_turn;
+    for (uint32_t n = 0; n < LINE_COUNT; n++) i->lines.line[n].due = (uint16_t)i->moves_turn;
 }
 
 static void moves_begin(instrument_t *i, uint32_t ticks)
@@ -389,7 +389,7 @@ static int line_of_notes(uint32_t own) { return own == OWN_PITCH || own == OWN_S
 static void line_sleeps_on(const instrument_t *i, line_t *e, uint32_t inside, int32_t speed, uint32_t ticks)
 {
     uint32_t blocks = ticks_at(speed, inside) / (ticks + 1u);
-    e->due = (uint8_t)(i->moves_turn + (blocks < MOVES_REST ? blocks : (uint32_t)MOVES_REST));
+    e->due = (uint16_t)(i->moves_turn + (blocks < MOVES_REST ? blocks : (uint32_t)MOVES_REST));
 }
 
 static uint32_t moves_read(instrument_t *i, uint32_t from, uint32_t to, uint32_t room)
@@ -405,12 +405,12 @@ static uint32_t moves_read(instrument_t *i, uint32_t from, uint32_t to, uint32_t
         uint32_t own = of_loop(e->key) ? ((uint32_t)e->key - KEY_LOOPS) % OWN_ROOM : (uint32_t)OWN_COUNT;
         const loop_t *p = &l->loop[e->pad];
         if (own == OWN_SPEED) { i->speeds_seen |= (uint16_t)(1u << e->pad); i->speeds |= (uint16_t)(1u << e->pad); }
-        if (!e->touched && (int8_t)((uint8_t)i->moves_turn - e->due) < 0) continue;
+        if (!e->touched && (uint16_t)(e->due - i->moves_turn - 1u) < MOVES_REST) continue;
         turns--;
         int goes = !l->stopped && (e->taking || loop_full(p)) && (int32_t)(p->origin - to) <= 0;
         if (e->touched) e->touched = i->ms - e->touched_ms >= TOUCH_MS ? HAND_OFF : i->ms - e->touched_ms >= HAND_MS ? HAND_RESTS : HAND_WRITES;
         if (l->stopped && line_of_notes(own) && loop_full(p) && !e->taking && e->touched != HAND_WRITES) { room -= MOVE_COSTS; line_reads(i, e, loop_position_from_top(l, p), to - from); continue; }
-        if (!goes) { e->due = (uint8_t)(i->moves_turn + 1u); continue; }
+        if (!goes) { e->due = (uint16_t)(i->moves_turn + 1u); continue; }
         if (!e->taking && !(known >> e->pad & 1u)) { known |= 1u << e->pad; place[e->pad] = line_place(i, e, to); }
         uint32_t ticks = e->taking ? line_place(i, e, to) : place[e->pad];
         if (line_rests(i, e, ticks)) { room -= REST_COSTS; line_sleeps_on(i, e, line_runs(e) ? e->rests - line_since(e, ticks, e->read_at) : LONGEST, p->speed, to - from); continue; }

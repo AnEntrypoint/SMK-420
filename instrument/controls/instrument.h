@@ -996,12 +996,13 @@ static void act_goes_on(instrument_t *i)
     act_step(i);
 }
 
-static void feedback_held(instrument_t *i)
+enum { FEEDBACK_RUNS_AWAY = VALUE_TOP * 100 / 110, FEEDBACK_FALLS_TO = (VALUE_TOP * 95 + 55) / 110 };
+
+static void feedback_held(instrument_t *i, int32_t may_stay)
 {
-    enum { RUNS_AWAY = VALUE_TOP * 100 / 110, FALLS_TO = (VALUE_TOP * 95 + 55) / 110 };
     int held = (i->controls.held >> FX & 1u) || i->echo_thrown;
     snd_rig_shared(i->rig, SND_SHARED_FEEDBACK_HELD, held);
-    if (!held && i->now.value[0][J_FEEDBACK] > RUNS_AWAY) value_put(i, 0, J_FEEDBACK, FALLS_TO);
+    if (!held && i->now.value[0][J_FEEDBACK] > may_stay) value_put(i, 0, J_FEEDBACK, FEEDBACK_FALLS_TO);
 }
 
 SND_RARE static void again_begins(instrument_t *i, uint32_t length)
@@ -1049,7 +1050,7 @@ static void fx_choice(instrument_t *i, uint32_t key, int on)
     }
     switch (key) {
     case LOW_C: snd_rig_throw(i->rig, SND_THROW_REVERB, i->now.sound, on); return;
-    case LOW_D: i->echo_thrown = on != 0; snd_rig_throw(i->rig, SND_THROW_DELAY, i->now.sound, on); feedback_held(i); return;
+    case LOW_D: i->echo_thrown = on != 0; snd_rig_throw(i->rig, SND_THROW_DELAY, i->now.sound, on); feedback_held(i, FEEDBACK_RUNS_AWAY); return;
     case LOW_E: snd_rig_throw(i->rig, SND_THROW_FREEZE, i->now.sound, on); return;
     case LOW_F: snd_rig_shared(i->rig, SND_SHARED_LOW_CUT, on); return;
     case LOW_G: snd_rig_shared(i->rig, SND_SHARED_SWEEP, on); return;
@@ -1453,7 +1454,7 @@ SND_RARE static void own_hold(void *self, uint32_t button, int on)
     }
     if (!on) briefs_go(i, button);
     if (on && under == NO_HOLD && tapped_twice(i, button)) i->controls.used |= 1u << button;
-    if (button == FX) feedback_held(i);
+    if (button == FX) feedback_held(i, FEEDBACK_RUNS_AWAY);
     if (button == FADER_BANK && on) { i->picked_drum = i->picked_loop = NOBODY; i->picked_far = 0; }
     if (button == SEQ && !on) {
         if (i->loops.take != NO_PAD && loop_full(&i->loops.loop[i->loops.take])) loops_overdub_end(&i->loops, now);
@@ -1628,7 +1629,7 @@ static void instrument_turn(instrument_t *i, uint32_t knob, int32_t by)
     if (hold == NO_HOLD && what_at(i, hold, knob).kind == WHAT_PADS) pads_shape(i);
     uint32_t used = i->controls.used;
     if (!turn_places(i, hold, knob, by)) controls_knob_in(&i->controls, hold, knob, by);
-    if (hold == FX) feedback_held(i);
+    if (hold == FX) feedback_held(i, FEEDBACK_FALLS_TO);
     if (!brief_at(i, hold, knob) || used >> hold & 1u) return;
     i->slip_ms = i->ms;
     i->slips = (uint8_t)(hold + 1u);
