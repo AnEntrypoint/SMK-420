@@ -21,4 +21,5 @@ hiss|sound/drums.h|h->size = h->peak * (1.0f / 127.0f);|h->size = h->peak * (1.0
 cores|sound/jobs.h|    if (sure && !(claimed >> job & 1u)) {|    if (1) {
 cores|sound/jobs.h|    if (!(SND_JOB_PAD_PARTS & ~done)) ready|    if (1) ready
 apart|sound/jobs.h|    if (!(SND_JOB_STAB_PARTS & ~done)) ready|    if (1) ready
-hiss|sound/drums.h|            if (strays) {|            if (0) {
+?hiss|sound/drums.h|            if (strays) {|            if (0) {
+?hiss|sound/drums.h|                uint32_t dice = v->shot = v->shot * 1664525u + 1013904223u, half = length >> 1;|                uint32_t dice = 0, half = length >> 1;

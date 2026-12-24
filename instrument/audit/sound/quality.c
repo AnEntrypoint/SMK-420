@@ -202,6 +202,9 @@ static void healing(void)
                 double heard = peak(left, at_frame);
                 int bad = !isfinite(heard) || heard < 0.01;
                 each_drum(now);
+                for (uint32_t d = 0; d < SND_DRUMS; d++) if (!(now[d] > 0.25 * usual[d] && now[d] < 4.0 * usual[d])) printf("    byte %u after %s, %g made %s: drum %u at %.4f in the first round of hits, usually %.4f\n", 4u * word - places[p].from, places[p].name, (double)value, i & 1u ? "2e38" : "not a number", d, now[d], usual[d]);
+                run(4000);
+                each_drum(now);
                 if (bad) printf("    byte %u after %s, %g made %s: notes and kick at %.4f\n", 4u * word - places[p].from, places[p].name, (double)value, i & 1u ? "2e38" : "not a number", heard);
                 for (uint32_t d = 0; d < SND_DRUMS; d++) if (!(now[d] > 0.25 * usual[d] && now[d] < 4.0 * usual[d])) {
                     printf("    byte %u after %s, %g made %s: drum %u at %.4f, usually %.4f\n", 4u * word - places[p].from, places[p].name, (double)value, i & 1u ? "2e38" : "not a number", d, now[d], usual[d]);
