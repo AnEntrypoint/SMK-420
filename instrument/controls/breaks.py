@@ -2,6 +2,12 @@ import concurrent.futures, pathlib, subprocess, sys, tempfile
 
 here = pathlib.Path(sys.argv[1])
 tree = {(part, f.name): f.read_text() for part in ("controls", "sound", "screen") for f in (here.resolve().parent / part).glob("*.[ch]")}
+recorded = here.resolve().parent / "screen" / "messages.txt"
+
+
+def given(folder):
+    if recorded.exists():
+        (pathlib.Path(folder) / recorded.name).write_text(recorded.read_text())
 
 
 def caught(line):
@@ -17,11 +23,12 @@ def caught(line):
             return "NOT ONE PLACE", source, old
         broken.write_text(text.replace(old, new))
         binary = folder + "/run"
+        given(folder)
         built = subprocess.run(["gcc", "-std=gnu11", "-O2", "-w", "-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-o", binary, folder + f"/{here.resolve().name}/" + test, "-lm"], capture_output=True)
         if built.returncode:
             return "DOES NOT BUILD", source, old
         try:
-            code = subprocess.run([binary], capture_output=True, timeout=240).returncode
+            code = subprocess.run([binary], cwd=folder, capture_output=True, timeout=240).returncode
         except subprocess.TimeoutExpired:
             return "caught, never ended", source, old
     return "caught" if code else "NOT CAUGHT", source, old
@@ -37,8 +44,9 @@ missed = 0
 def sound(test):
     with tempfile.TemporaryDirectory() as folder:
         binary = folder + "/run"
-        built = subprocess.run(["gcc", "-std=gnu11", "-O2", "-w", "-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-o", binary, str(here / test), "-lm"])
-        return test, not built.returncode and not subprocess.run([binary], stdout=subprocess.DEVNULL, timeout=900).returncode
+        given(folder)
+        built = subprocess.run(["gcc", "-std=gnu11", "-O2", "-w", "-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-o", binary, str(here.resolve() / test), "-lm"])
+        return test, not built.returncode and not subprocess.run([binary], cwd=folder, stdout=subprocess.DEVNULL, timeout=900).returncode
 
 
 with concurrent.futures.ThreadPoolExecutor(4) as pool:
