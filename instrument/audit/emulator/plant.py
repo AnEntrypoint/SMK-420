@@ -12,6 +12,11 @@ def into(name, anchor, before, inside):
     path.write_text(text.replace(anchor, before + anchor + inside))
 
 
+if sys.argv[2:] == ["feeds"]:
+    into("smk.c", "    fm1_timer5_ack();\n", "", "    fm1_wdt_feed();\n")
+    print("planted: the timer feeds the watchdog")
+    sys.exit()
+
 into("instrument.c", "static void rig_job(uint32_t t)\n{\n", """
 volatile uint32_t planted_shared;
 volatile uint8_t planted_small[5];

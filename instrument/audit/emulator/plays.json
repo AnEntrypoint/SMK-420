@@ -41,10 +41,15 @@
     {"firmware":"ours","faults":"ears"}
   ],
   "pass": [
-    {"firmware":"ours","faults":"load"},
     {"firmware":"ours","faults":"resting moving"},
     {"firmware":"ours","faults":"crowd_proof crowd_moving"},
     {"firmware":"ours","faults":"crowd crowd_loops"},
+    {"firmware":"ours","faults":"only_filter only_decay only_drive only_pitch"},
+    {"firmware":"ours","faults":"only_volume many_2 many_4 many_8"},
+    {"firmware":"ours","faults":"many_2_of_16 many_4_of_16 many_8_of_16"},
+    {"firmware":"ours","faults":"hangs"},
+    {"firmware":"feeds","faults":"hangs"},
+    {"firmware":"ours","faults":"load"},
     {"firmware":"ours","faults":"recall"},
     {"firmware":"ours","faults":"chords"},
     {"firmware":"ours","faults":"loops"},
@@ -66,5 +71,17 @@
   "behind": [
     {"firmware":"ours","faults":"ears"},
     {"firmware":"waits","faults":"store given_up"}
+  ],
+  "heavy": [
+    {"firmware":"ours","faults":"resting moving"},
+    {"firmware":"ours","faults":"crowd_proof crowd_moving"},
+    {"firmware":"ours","faults":"crowd crowd_loops"},
+    {"firmware":"ours","faults":"only_filter only_decay only_drive only_pitch"},
+    {"firmware":"ours","faults":"only_volume many_2 many_4 many_8"},
+    {"firmware":"ours","faults":"many_2_of_16 many_4_of_16 many_8_of_16"}
+  ],
+  "hangs": [
+    {"firmware":"ours","faults":"hangs"},
+    {"firmware":"feeds","faults":"hangs"}
   ]
 }

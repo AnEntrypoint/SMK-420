@@ -40,7 +40,7 @@ jobs:
         env: {ASKED: '${{ inputs.commit }}'}
         run: |
           pinned=$(awk '$1 == "${{ matrix.firmware }}" {print $2}' instrument/audit/emulator/commits.txt)
-          case "${{ matrix.firmware }}" in ours|planted) pinned=${ASKED:-$pinned};; esac
+          case "${{ matrix.firmware }}" in ours|planted|feeds) pinned=${ASKED:-$pinned};; esac
           echo "sha=$pinned" | tee -a "$GITHUB_OUTPUT"
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with: {ref: '${{ steps.commit.outputs.sha }}', path: tree}
@@ -55,6 +55,8 @@ jobs:
         run: bash instrument/ci/maker.sh
       - run: sudo apt-get install -y -q libraqm0 libfribidi0 && pip3 install --break-system-packages -q -r tools/requirements-build.txt numpy
       - run: cargo build --release --manifest-path instrument/audit/emulator/Cargo.toml
+      - if: matrix.firmware == 'feeds'
+        run: python3 instrument/audit/emulator/plant.py tree feeds
       - if: matrix.firmware == 'planted'
         run: python3 instrument/audit/emulator/plant.py tree
       - name: the old source whose own stack check is red is packed all the same, for the emulator only
@@ -63,7 +65,7 @@ jobs:
           sed -i 's/raise SystemExit("build: checks failed")/print("build: packed though checks failed")/' tree/tools/build.py
           grep -q 'packed though checks failed' tree/tools/build.py
       - run: bash tree/instrument/ci/build.sh "$RUNNER_TEMP/out"
-      - if: contains(matrix.faults, 'moving') || contains(matrix.faults, 'recall') || contains(matrix.faults, 'crowd')
+      - if: contains(matrix.faults, 'moving') || contains(matrix.faults, 'recall') || contains(matrix.faults, 'crowd') || contains(matrix.faults, 'only') || contains(matrix.faults, 'many')
         run: bash instrument/audit/emulator/ears/places.sh tree "$RUNNER_TEMP/out" lines
       - if: matrix.faults != 'load' && matrix.faults != 'loops' && matrix.faults != 'ears'
         run: bash instrument/audit/emulator/run.sh "$RUNNER_TEMP/out" ${{ matrix.firmware }} ${{ matrix.faults }}
@@ -78,7 +80,7 @@ jobs:
       - if: matrix.faults == 'ears'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with: {name: missed-kick, path: '${{ runner.temp }}/out/piece', if-no-files-found: ignore, retention-days: 7}
-      - if: always() && contains(matrix.faults, 'crowd')
+      - if: always() && (contains(matrix.faults, 'crowd') || contains(matrix.faults, 'moving') || contains(matrix.faults, 'only') || contains(matrix.faults, 'many'))
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with: {name: 'missed-blocks-${{ strategy.job-index }}', path: '${{ runner.temp }}/out/piece', if-no-files-found: ignore, retention-days: 7}
       - if: matrix.faults == 'load'

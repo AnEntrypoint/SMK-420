@@ -1211,11 +1211,13 @@ fn call(k: &mut Keyboard, key: u8) {
 }
 fn called(k: &mut Keyboard, key: u8) { k.act(Action::Key { id: key, down: false }); k.wait(60); k.button(smk37::keyboard::PATCH, false); k.wait(300); }
 
-fn sixteen_loops(k: &mut Keyboard) {
+fn sixteen_loops(k: &mut Keyboard) { loops_played_in(k, LOOPS); }
+
+fn loops_played_in(k: &mut Keyboard, count: u8) {
     k.wait(2500);
     for channel in 0..5u8 { for control in [91, 93, 71, 75] { k.send(&[0xB0 | channel, control, 90]); } }
     k.act(Action::Vel { us: 6000 });
-    for pad in 0..LOOPS {
+    for pad in 0..count {
         touch(k, pad);
         k.wait(440);
         for beat in 0..4 {
@@ -1305,25 +1307,91 @@ fn beats(k: &mut Keyboard, cost: &Listed, found: &mut Longest, notes: &[&[u8]; 4
 const FULL: [(&str, [&[u8]; 4], u8); 2] = [("loops alone", NOTHING, 0), ("with every note and 12 drums", CHORDS, 12)];
 
 fn loops_measured(s: &Stage, r: &mut Report, moved: bool) -> Vec<Told> {
-    let (cost, lines) = (cost_of(s), Lines::of(s));
     let mut k = strictly(s, if moved { "moving" } else { "resting" });
     sixteen_loops(&mut k);
     if moved { six_moves_on_each_loop(&mut k); } else { k.wait(3000); }
     let what = if moved { "16 loops, six moves on each" } else { "16 loops at rest" };
     all_there(&mut k, r, what);
-    let run = lines.run(&mut k);
-    r.expect(&format!("{what}: {run} of 96 moves run"), if moved { run >= 90 } else { run == 0 });
+    loops_heard(s, r, &mut k, what, if moved { "moving" } else { "resting" }, if moved { 90..=96 } else { 0..=0 })
+}
+
+fn loops_heard(s: &Stage, r: &mut Report, k: &mut Keyboard, what: &str, label: &str, wanted: std::ops::RangeInclusive<usize>) -> Vec<Told> {
+    let (cost, lines) = (cost_of(s), Lines::of(s));
+    let run = lines.run(k);
+    r.expect(&format!("{what}: {run} moves run, wanted {wanted:?}"), wanted.contains(&run));
     let told = FULL.iter().map(|(name, notes, how_many)| {
         let what = format!("{what}, {name}");
-        let told = measured(&mut k, &cost, &what, |k, found| beats(k, &cost, found, notes, *how_many));
-        judged(&mut k, r, &what, &told);
+        let told = measured(k, &cost, &what, |k, found| beats(k, &cost, found, notes, *how_many));
+        heard_when_missed(k, &what, &told);
+        if told.late > 0 { piece_kept(s, k, &format!("missed-{label}-{}", if *how_many == 0 { "alone" } else { "with-notes" }), told.from); }
+        judged(k, r, &what, &told);
         told
     }).collect();
-    pieces_counted(s, &mut k, r, what);
-    let still = lines.run(&mut k);
+    pieces_counted(s, k, r, what);
+    let still = lines.run(k);
     r.expect(&format!("{what}: {still} moves run at the end as at the start"), still == run);
     told
 }
+
+fn strip_moves(k: &mut Keyboard, pad: u8, knobs: &[u8]) { press(k, pad, true); there_and_back(k, knobs); press(k, pad, false); k.wait(500); }
+
+fn held_moves(k: &mut Keyboard, hold: u8, pad: Option<u8>, knobs: &[u8]) {
+    k.button(hold, true);
+    k.wait(400);
+    if let Some(pad) = pad { press(k, pad, true); }
+    there_and_back(k, knobs);
+    if let Some(pad) = pad { press(k, pad, false); }
+    k.button(hold, false);
+    k.wait(500);
+}
+
+fn one_move_on_each(s: &Stage, r: &mut Report, name: &str, label: &str, turn: fn(&mut Keyboard, u8)) {
+    let mut k = strictly(s, label);
+    sixteen_loops(&mut k);
+    for pad in 0..LOOPS { turn(&mut k, pad); }
+    k.wait(2500);
+    let what = format!("16 loops, one move on each, {name}");
+    all_there(&mut k, r, &what);
+    loops_heard(s, r, &mut k, &what, label, 16..=16);
+}
+
+fn only_filter(s: &Stage, r: &mut Report) { one_move_on_each(s, r, "FILTER", "only-filter", |k, pad| strip_moves(k, pad, &[1])); }
+fn only_pitch(s: &Stage, r: &mut Report) { one_move_on_each(s, r, "TRANSPOSE", "only-pitch", |k, pad| strip_moves(k, pad, &[4])); }
+fn only_decay(s: &Stage, r: &mut Report) { one_move_on_each(s, r, "DECAY", "only-decay", |k, pad| strip_moves(k, pad, &[5])); }
+fn only_drive(s: &Stage, r: &mut Report) { one_move_on_each(s, r, "DRIVE", "only-drive", |k, pad| strip_moves(k, pad, &[6])); }
+fn only_volume(s: &Stage, r: &mut Report) { one_move_on_each(s, r, "a volume effect, each of the eight on two loops", "only-volume", |k, pad| held_moves(k, smk37::keyboard::FADER_BANK, Some(pad), &[pad % 8])); }
+
+fn many_moves(s: &Stage, r: &mut Report, moving: u8, playing: u8) {
+    let label = format!("many-{moving}-of-{playing}");
+    let lines = Lines::of(s);
+    let mut k = strictly(s, &label);
+    loops_played_in(&mut k, playing);
+    for pad in 0..moving {
+        strip_moves(&mut k, pad, if moving == 8 { &[1, 4, 5, 6] } else { &[0, 1, 4, 5, 6, 7] });
+        held_moves(&mut k, smk37::keyboard::FADER_BANK, Some(pad), &[0, 1, 2, 3, 4, 5, 6, 7]);
+        if moving < 8 { held_moves(&mut k, smk37::keyboard::SEQ, None, &[2, 3, 4, 5]); }
+    }
+    if playing == moving {
+        for _ in 0..4 {
+            if lines.run(&mut k) < LINES as usize { there_and_back(&mut k, &[3, 4, 5, 6, 7]); k.wait(500); }
+            if lines.run(&mut k) < LINES as usize { held_moves(&mut k, smk37::keyboard::PARA, None, &[0, 1, 2, 3, 4, 5, 6, 7]); }
+            next_sound(&mut k);
+        }
+    }
+    k.wait(2500);
+    let what = format!("{playing} loops, moves on {moving} of them");
+    let pads = k.pads();
+    r.expect(&format!("{what}: the loops are there, pads {pads:?}"), pads[..playing as usize].iter().all(|&p| p != 0));
+    let most = if moving == 8 || playing == moving { LINES as usize } else { 18 * moving as usize };
+    loops_heard(s, r, &mut k, &what, &label, most * 2 / 3..=most);
+}
+
+fn many_2(s: &Stage, r: &mut Report) { many_moves(s, r, 2, 2); }
+fn many_4(s: &Stage, r: &mut Report) { many_moves(s, r, 4, 4); }
+fn many_8(s: &Stage, r: &mut Report) { many_moves(s, r, 8, 8); }
+fn many_2_of_16(s: &Stage, r: &mut Report) { many_moves(s, r, 2, LOOPS); }
+fn many_4_of_16(s: &Stage, r: &mut Report) { many_moves(s, r, 4, LOOPS); }
+fn many_8_of_16(s: &Stage, r: &mut Report) { many_moves(s, r, 8, LOOPS); }
 
 fn numbers(t: &Told) -> String { [&t.found.whole[..], &[t.found.near, t.found.far, t.hands.0, t.hands.1]].concat().iter().map(f64::to_string).collect::<Vec<_>>().join(" ") }
 
@@ -1386,10 +1454,10 @@ fn recall(s: &Stage, r: &mut Report) {
 
 fn turned_up_everywhere(k: &mut Keyboard, filter: i32) {
     for _ in 0..4 {
-        for _ in 0..40 { k.act(Action::Enc { enc: 3, clicks: filter }); k.act(Action::Enc { enc: 4, clicks: 1 }); k.wait(8); }
+        for _ in 0..40 { k.act(Action::Enc { enc: 3, clicks: filter }); k.act(Action::Enc { enc: 4, clicks: 1 }); k.wait(17); }
         k.button(smk37::keyboard::FX, true);
         k.wait(400);
-        for _ in 0..40 { k.act(Action::Enc { enc: 4, clicks: 1 }); k.wait(8); }
+        for _ in 0..40 { k.act(Action::Enc { enc: 4, clicks: 1 }); k.wait(17); }
         k.button(smk37::keyboard::FX, false);
         k.wait(300);
         next_sound(k);
@@ -1423,7 +1491,7 @@ const HELD: [&[u8]; 4] = [&[], &[67], &[60, 63, 67, 70], &[48, 55, 60, 63, 67]];
 
 fn up(k: &mut Keyboard, hold: Option<u8>, knobs: &[u8]) {
     if let Some(hold) = hold { k.button(hold, true); k.wait(400); }
-    for _ in 0..60 { for &enc in knobs { k.act(Action::Enc { enc, clicks: 2 }); } k.wait(8); }
+    for _ in 0..60 { for &enc in knobs { k.act(Action::Enc { enc, clicks: 2 }); } k.wait(34); }
     if let Some(hold) = hold { k.button(hold, false); }
     k.wait(300);
 }
@@ -1514,9 +1582,9 @@ fn crowded(s: &Stage, r: &mut Report, under: Under) {
     r.expect(&format!("{with}: {run} moves run"), if under == Under::MovingLoops { run >= 90 } else { run == 0 });
     for (setting, knobs) in [("knobs as they are", None), ("FILTER of the four sounds to the top", Some((None, [3u8].as_slice()))), ("the same with REVERB, DELAY and DRIVE of each", Some((None, [0, 1, 5].as_slice()))), ("the same with PHASER and CRUSH of each, CLOUD, NOISE, SCATTER and SHIMMER", Some((Some(smk37::keyboard::FX), [4, 5].as_slice())))] {
         let turns = knobs.is_some();
-        if loops && turns { k.tap(smk37::keyboard::PLAY); k.wait(300); }
+        if loops && turns { k.tap(smk37::keyboard::PLAY); k.wait(2500); }
         if let Some((hold, knobs)) = knobs { for _ in 0..4 { up(&mut k, hold, knobs); next_sound(&mut k); } }
-        if setting.contains("CLOUD") { up(&mut k, Some(smk37::keyboard::KNOB_BANK), &[0, 4, 5, 6]); }
+        if setting.contains("CLOUD") { k.wait(1500); up(&mut k, Some(smk37::keyboard::KNOB_BANK), &[0, 4, 5, 6]); }
         if loops && turns { k.tap(smk37::keyboard::PLAY); }
         k.wait(1000);
         if loops {
@@ -1576,13 +1644,108 @@ fn crowd(s: &Stage, r: &mut Report) { crowded(s, r, Under::Nothing); }
 fn crowd_loops(s: &Stage, r: &mut Report) { crowded(s, r, Under::Loops); }
 fn crowd_moving(s: &Stage, r: &mut Report) { crowded(s, r, Under::MovingLoops); }
 
+const WATCHDOG_MS: u64 = 8000;
+const A_TURN_MS: u64 = 300;
+const LONGEST_LOOK_MS: u64 = 12_000;
+const LET_GO_AFTER_MS: u64 = 1000;
+const TRUSTED_AFTER_MS: u64 = 31_000;
+const FOR_EVER: [u8; 2] = [0xF7, 0x9F];
+
+fn endless_loop(s: &Stage, k: &mut Keyboard) -> u32 {
+    let start = s.all.iter().find(|x| x.name == "fm1_cstart").expect("fm1_cstart");
+    (start.at..start.at + start.length).step_by(2).filter(|&at| [byte(k, at), byte(k, at + 1)] == FOR_EVER).last().expect("the loop behind fm1_main")
+}
+
+fn hang_main_loop(s: &Stage, k: &mut Keyboard) -> u32 {
+    let place = endless_loop(s, k);
+    let from_interrupt = |k: &Keyboard| !k.m.cpu.irq_levels.is_empty() || !k.m.cpu.pred_skips.is_empty() || !k.m.cpu.irq_ready(1);
+    for _ in 0..2_000_000 {
+        if !from_interrupt(k) { k.m.cpu.pc = place; return place; }
+        k.m.run(1).expect("the firmware goes on");
+    }
+    panic!("the main loop is never seen with its interrupts open");
+}
+
+fn still_on(notes: &[Vec<u8>]) -> Vec<(u8, u8)> {
+    let mut on = std::collections::BTreeSet::new();
+    for n in notes.iter().filter(|n| n.len() > 2) {
+        match n[0] & 0xF0 { 0x90 if n[2] > 0 => { on.insert((n[0] & 15, n[1])); } 0x80 | 0x90 => { on.remove(&(n[0] & 15, n[1])); } _ => {} }
+    }
+    on.into_iter().collect()
+}
+
+fn hangs(s: &Stage, r: &mut Report) {
+    let (start, guard, given_up) = (s.symbol("smk_start"), s.symbol("bootguard"), s.symbol("audio_worker") + 20);
+    for (n, (what, main, second, after_ms)) in [("the main loop hangs", true, false, 5000), ("the main loop hangs after half a minute", true, false, TRUSTED_AFTER_MS), ("both cores hang", true, true, 5000), ("the second core hangs", false, true, 5000)].into_iter().enumerate() {
+        let mut k = s.on("hangs", None);
+        k.wait(after_ms);
+        k.act(Action::Vel { us: 6000 });
+        k.forget();
+        for note in CHORD { k.send(&note); }
+        k.act(Action::Key { id: 20, down: true });
+        k.wait(700);
+        let (loud, late, resets) = (k.loudest(), k.starved(), k.m.soc.resets);
+        let place = if main { hang_main_loop(s, &mut k) } else { 0 };
+        if second { hold_core(&mut k, 1, true); }
+        let began = k.microseconds();
+        let since = |k: &Keyboard| (k.microseconds() - began) / 1000;
+        let (mut heard, mut from, mut let_go, mut inside, mut looked) = (vec![], k.m.soc.periph.audio.len(), false, 0, 0);
+        while since(&k) < LONGEST_LOOK_MS && k.m.soc.resets == resets {
+            k.wait(1);
+            if k.m.soc.resets != resets { break; }
+            if main && k.m.cpu.irq_levels.is_empty() { looked += 1; inside += (k.m.cpu.pc == place) as u32; }
+            if !let_go && since(&k) >= LET_GO_AFTER_MS {
+                for note in CHORD { k.send(&[note[0] & 0x8F, note[1], 0]); }
+                k.act(Action::Key { id: 20, down: false });
+                let_go = true;
+            }
+            if since(&k) >= 500 * (heard.len() as u64 + 1) {
+                heard.push(k.m.soc.periph.audio[from..].iter().map(|v| v.unsigned_abs() as u32).max().unwrap_or(0));
+                from = k.m.soc.periph.audio.len();
+            }
+        }
+        let (took, restarted) = (since(&k), k.m.soc.resets - resets);
+        let (late, alone, sent) = (k.starved() - late, if restarted == 0 { k.word(given_up) } else { 0 }, still_on(&k.notes()));
+        println!("  {what}, {after_ms} ms after the start: {}, {late} blocks late, given up {alone}, loudest before {loud}, then in each half second {heard:?}", if restarted > 0 { format!("restart after {took} ms") } else { format!("no restart in {took} ms") });
+        println!("    notes the computer still has on: {sent:?}");
+        let quiet_at_last = heard.iter().skip(12).take(3).all(|&v| v < QUIET) && heard.len() >= 15;
+        r.expect(&format!("{what}: the notes sounded before, {loud}, and are let go meanwhile, silent from the sixth second on"), loud > 300 && quiet_at_last);
+        r.expect(&format!("{what}: the computer has no note left on"), sent.is_empty());
+        r.expect(&format!("{what}: {late} blocks late until then"), late <= if second { BLOCKS_UNTIL_THE_LIST_GIVES_UP } else { 0 });
+        if !main {
+            r.expect(&format!("{what}: no restart, the first core plays alone"), restarted == 0 && alone == 1);
+            continue;
+        }
+        r.expect(&format!("{what}: core 0 stays in one place, {inside} of {looked} looks"), looked > 100 && inside == looked);
+        r.expect(&format!("{what}: the watchdog restarts the keyboard after {WATCHDOG_MS} ms, {restarted} restarts at {took} ms"), restarted == 1 && took + A_TURN_MS >= WATCHDOG_MS && took <= WATCHDOG_MS + A_TURN_MS);
+        if restarted == 0 { continue; }
+        let from = k.m.soc.periph.audio.len();
+        let back = k.microseconds();
+        k.wait(6000);
+        let after = &k.m.soc.periph.audio[from..];
+        let last = after.iter().rposition(|v| v.unsigned_abs() as u32 >= QUIET).map(|at| at as f64 / 2.0 / 44.1);
+        println!("    after the restart: {} ms of sound came out in {} ms, the last loud sample {last:?} ms into it", after.len() / 2 * 10 / 441, (k.microseconds() - back) / 1000);
+        r.expect(&format!("{what}: silence after the restart"), last.is_none() && after.len() > 44_100);
+        k.picture(&format!("hangs-{n}"));
+        let told: Vec<u32> = (0..3).map(|i| k.word(start + 4 * i)).collect();
+        let counted: Vec<u32> = (1..3).map(|i| k.word(guard + 4 * i)).collect();
+        println!("    it says: calibrated {}, watchdog runs {}, set left out {}; failed starts {}, start on trial {}", told[0], told[1], told[2], counted[0], counted[1]);
+        let expected = (after_ms < TRUSTED_AFTER_MS) as u32;
+        r.expect(&format!("{what}: it says that the set is left out only after a hang in the first half minute"), told[2] == expected && counted[0] == expected && told[1] == 1);
+        let peaks: Vec<u32> = [(0, 48), (1, 60), (2, 60), (3, 60), (4, 36)].iter().map(|&(c, note)| sounds(&mut k, c, note)).collect();
+        r.expect(&format!("{what}: it plays again, peaks {peaks:?}"), peaks.iter().all(|&p| p >= QUIET));
+        r.expect(&format!("{what}: one restart, not the download mode"), k.m.soc.resets == resets + 1);
+    }
+}
+
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let s = Stage { package: std::fs::read(&a[1]).expect("package"), folder: a[2].clone(), all: symbols(&a[2]) };
     let mut r = Report::default();
     let play: fn(&Stage, &mut Report) = match a[3].as_str() {
         "same" => same, "memory" => memory, "flicker" => flicker, "calibration" => calibration, "second_core" => second_core, "worn" => worn,
-        "link" => link, "cable" => cable, "flood" => flood, "orders" => orders, "clocks" => clocks, "battery" => battery, "plugs" => plugs, "replug" => replug, "unpaid" => unpaid, "unplugged" => unplugged, "wakes" => wakes, "given_up" => given_up, "store" => store, "pieces" => pieces, "scene" => scene, "stored_loops" => stored_loops, "speeds" => speeds, "stream" => stream, "long" => long, "moving" => moving, "resting" => resting, "recall" => recall, "chords" => chords, "crowd" => crowd, "crowd_proof" => crowd_proof, "crowd_loops" => crowd_loops, "crowd_moving" => crowd_moving,
+        "link" => link, "cable" => cable, "flood" => flood, "orders" => orders, "clocks" => clocks, "battery" => battery, "plugs" => plugs, "replug" => replug, "unpaid" => unpaid, "unplugged" => unplugged, "wakes" => wakes, "given_up" => given_up, "store" => store, "pieces" => pieces, "scene" => scene, "stored_loops" => stored_loops, "speeds" => speeds, "stream" => stream, "long" => long, "moving" => moving, "hangs" => hangs, "only_filter" => only_filter, "only_pitch" => only_pitch, "only_decay" => only_decay, "only_drive" => only_drive, "only_volume" => only_volume,
+        "many_2" => many_2, "many_4" => many_4, "many_8" => many_8, "many_2_of_16" => many_2_of_16, "many_4_of_16" => many_4_of_16, "many_8_of_16" => many_8_of_16, "resting" => resting, "recall" => recall, "chords" => chords, "crowd" => crowd, "crowd_proof" => crowd_proof, "crowd_loops" => crowd_loops, "crowd_moving" => crowd_moving,
         other => panic!("no fault called {other}"),
     };
     play(&s, &mut r);

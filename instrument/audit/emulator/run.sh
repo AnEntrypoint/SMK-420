@@ -28,6 +28,7 @@ if [ "$planted" != ours ]; then
         case $name in
             store) seen='FAIL the sound interrupt stops during STORE: STORE was over before the sound came back';;
             given_up) seen='FAIL the block of a lost core';;
+            hangs) seen='FAIL .*the watchdog restarts the keyboard';;
             unpaid) seen='FAIL cable out';;
             *) seen=FAIL;;
         esac
