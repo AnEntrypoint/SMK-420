@@ -3,6 +3,7 @@
 #pragma once
 #include <math.h>
 #include <pthread.h>
+#include <sched.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -41,6 +42,10 @@ static uint8_t uart_last;
 #include "../../../firmware/src/smk_midi_out.h"
 static uint32_t fm1_ticks(void) { return stub_ticks; }
 static uint32_t fm1_icfg(void) { return 0; }
+#define FM1_TICKS_PER_US 24u
+static struct { volatile uint32_t count; } fm1_core1_fault;
+static void fm1_aw_fence(void) { __atomic_thread_fence(__ATOMIC_SEQ_CST); }
+static void fm1_aw_relax(void) { sched_yield(); }
 static void fm1_irq_off(void) {}
 static void fm1_icfg_set(uint32_t was) { (void)was; }
 #define AW_WORD uint32_t

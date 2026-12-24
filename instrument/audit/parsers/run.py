@@ -31,10 +31,19 @@ AT_ONCE = int(os.environ.get("AUDIT_JOBS", "1"))
 def prepare(tree):
     text = (tree / "tests/usb_audio_driver_test.c").read_text()
     assert text.count("#define MELODEE_OTA 0") == 1
+    as_one_core_sees_the_other(tree)
     found = re.findall(r"^static void links_lost\(void\)\n\{\n.*?^\}\n", (tree / "firmware/src/instrument.c").read_text(), re.M | re.S)
     assert len(found) == 1
     (tree / "tests/gen_links.h").write_text(found[0])
     (tree / "tests/gen_usb.c").write_text(text.replace("#define MELODEE_OTA 0", "#define MELODEE_OTA 1"))
+
+
+def as_one_core_sees_the_other(tree):
+    source = tree / "firmware/src/instrument.c"
+    text = source.read_text()
+    for plain, whole in (("#define SND_LOAD(at) (*(at))", "#define SND_LOAD(at) __atomic_load_n(at, __ATOMIC_ACQUIRE)"), ("#define SND_STORE(at, value) (*(at) = (value))", "#define SND_STORE(at, value) __atomic_store_n(at, value, __ATOMIC_RELEASE)")):
+        text = text.replace(plain, whole)
+    source.write_text(text)
 
 
 def shell(command, tree, limit):
