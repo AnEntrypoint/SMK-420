@@ -95,6 +95,7 @@ static void extremes(void)
             if (!(step & 1u)) snd_rig_shared(&rig, (seed >> 9 & 31u) % SND_SHARED_CONTROLS, seed >> 31 ? (int32_t)(seed >> 18 & 15u) : (int32_t)(seed >> 18));
             if (seed >> 27 == 6 || seed >> 27 == 7) snd_rig_throw(&rig, seed >> 9 & 3u, seed >> 12 & 3u, seed >> 27 == 6);
             if (seed >> 27 == 8) { snd_part_moves(&rig.part[seed >> 9 & 3u], (seed >> 12 & 7u) % SND_MOVED); snd_part_wave(&rig.part[seed >> 9 & 3u], seed >> 15 & 7u); }
+            if (seed >> 27 == 9 || seed >> 27 == 10) snd_rig_own(&rig, seed >> 9 & 15u, (seed >> 13 & 7u) % SND_OWN_COUNT, (int32_t)(seed >> 11 & 16383u));
             if (seed >> 27 == 3) snd_rig_tempo(&rig, 0.2f + (float)(seed >> 10 & 255u) * 0.005f);
             if (seed >> 27 == 4) snd_rig_sound(&rig, seed >> 9 & 3u, (seed >> 12 & 7u) % SND_STYLES);
             if (seed >> 27 == 5) snd_rig_kit(&rig, (seed >> 12 & 7u) % SND_KITS);
@@ -393,6 +394,51 @@ static void cost(void)
     printf("size rig %zu, tape %u, room %zu, sounds %zu, kits %zu bytes\n", sizeof rig, TAPE, sizeof room, sizeof SND_SOUND, sizeof SND_KIT);
 }
 
+static double heard_with(uint32_t what, int32_t value, uint32_t from, uint32_t drums, double *bright, double *late, double *back)
+{
+    begin();
+    run(0, 160000);
+    if (what < SND_OWN_COUNT) snd_rig_own(&rig, 2, what, value);
+    if (drums) { snd_rig_hit_from(&rig, SND_SNARE, 110, from); snd_rig_hit_from(&rig, SND_TOM, 110, from); }
+    else { snd_part_on_from(&rig.part[SND_STAB], 50, 100, from); snd_part_on_from(&rig.part[SND_BASS], 38, 100, from); }
+    run(0, 8000);
+    snd_part_off_from(&rig.part[SND_STAB], 50, from);
+    snd_part_off_from(&rig.part[SND_BASS], 38, from);
+    run(8000, 80000);
+    double steps = 0, all = 1e-12;
+    for (uint32_t i = 1; i < 6000; i++) { double d = (double)heard_left[i] - (double)heard_left[i - 1]; steps += d * d; all += (double)heard_left[i] * (double)heard_left[i]; }
+    *bright = sqrt(steps / all);
+    *late = rms_of(heard_left + 10000, 8000);
+    *back = rms_of(heard_left + 40000, 40000);
+    return sqrt(all / 6000);
+}
+
+static void loops_have_dials_of_their_own(void)
+{
+    static float plain[88000];
+    static const struct { const char *name; uint32_t what; int32_t value; } CASE[] = {{"filter down", SND_OWN_FILTER, 2000}, {"filter up", SND_OWN_FILTER, 13000}, {"delay", SND_OWN_DELAY, SND_TOP}, {"reverb", SND_OWN_REVERB, SND_TOP}, {"longer", SND_OWN_DECAY, 13000}, {"shorter", SND_OWN_DECAY, 3000}, {"drive", SND_OWN_DRIVE, SND_TOP}};
+    for (uint32_t drums = 0; drums < 2; drums++) {
+        double bright, late, back;
+        double loud = heard_with(SND_OWN_COUNT, 0, SND_LOOPS + 2u, drums, &bright, &late, &back);
+        for (uint32_t i = 0; i < 88000; i++) plain[i] = heard_left[i];
+        for (uint32_t c = 0; c < sizeof CASE / sizeof *CASE; c++) {
+            double other_bright, other_late, other_back, other = heard_with(CASE[c].what, CASE[c].value, SND_LOOPS + 2u, drums, &other_bright, &other_late, &other_back);
+            double is[] = {bright / other_bright, other_bright / bright, other_back / back, other_back / back, other_late / late, late / other_late, 1.2};
+            double least[] = {1.2, 1.1, 2.0, 2.0, 1.15, 1.15, 1.1}, moved = 0;
+            for (uint32_t i = 0; i < 88000; i++) moved += fabs((double)heard_left[i] - (double)plain[i]);
+            printf("%s of one loop, %s: %.2f, level %+.1f dB\n", CASE[c].name, drums ? "drums" : "stab and bass", is[c], 20.0 * log10(other / loud));
+            CHECK(is[c] > least[c] && moved > 1.0, "%s does too little to %s: %.2f", CASE[c].name, drums ? "drums" : "voices", is[c]);
+            CHECK(peak_of(heard_left, 88000) < 1.0, "%s breaks up", CASE[c].name);
+            (void)heard_with(CASE[c].what, CASE[c].value, SND_LOOPS + 3u, drums, &other_bright, &other_late, &other_back);
+            double apart = 0;
+            for (uint32_t i = 0; i < 88000; i++) apart = fmax(apart, fabs((double)heard_left[i] - (double)plain[i]));
+            CHECK(apart == 0.0, "%s of one loop moves another by %g", CASE[c].name, apart);
+        }
+    }
+    snd_rig_own(&rig, 99, 0, 5);
+    snd_rig_own(&rig, 0, 99, 5);
+}
+
 int main(int count, char **given)
 {
     if (count > 1 && !strcmp(given[1], "cost")) { cost(); return 0; }
@@ -407,6 +453,7 @@ int main(int count, char **given)
     sources();
     nothing_hangs();
     nothing_broken_goes_out();
+    loops_have_dials_of_their_own();
     shapes();
     motions();
     extremes();

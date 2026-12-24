@@ -58,6 +58,7 @@ void bench_fields(uint32_t which)
         if (which & 2u) p->band = 0.6f;
         if (which & 4u) { p->squelch = 0.5f; p->squelch_time = 0.2f; }
         if (which & 8u) { p->vary = 0.5f; p->wander = 5.0f; p->wander_speed = 2.0f; p->grow = 0.5f; }
+        if (which & 32u) for (uint32_t w = 0; w < SND_OWN_COUNT; w++) snd_rig_own(&rig, 1, w, 11000);
         if (which & 16u) { p->vowel = 1.0f; p->mouth[0] = 76.5f; p->mouth[1] = 90.2f; p->mouth_to[0] = 72.9f; p->mouth_to[1] = 86.1f; p->mouth_time = 0.3f; }
     }
 }
@@ -66,7 +67,7 @@ void bench_drums(uint32_t drums) { for (uint32_t d = 0; d < drums; d++) snd_rig_
 
 void bench_notes(uint32_t drums)
 {
-    for (uint32_t k = 0; k < SND_KINDS; k++) for (uint32_t i = 0; i < 5; i++) if (CHORD[k][i]) { snd_part_off(&rig.part[k], CHORD[k][i]); snd_part_on(&rig.part[k], CHORD[k][i], 110); }
+    for (uint32_t k = 0; k < SND_KINDS; k++) for (uint32_t i = 0; i < 5; i++) if (CHORD[k][i]) { snd_part_off_from(&rig.part[k], CHORD[k][i], SND_LOOPS + 1u); snd_part_on_from(&rig.part[k], CHORD[k][i], 110, SND_LOOPS + 1u); }
     bench_drums(drums);
 }
 

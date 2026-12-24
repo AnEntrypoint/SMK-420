@@ -29,7 +29,7 @@ static const float SND_THIN_TO[SND_TRACKS] = {160.0f, 6000.0f, 6000.0f, 2500.0f,
 static const float SND_DUCK_SHARE[SND_KINDS] = {1.0f, 0.55f, 0.7f, 0.85f};
 
 typedef struct { float left[SND_BLOCK], right[SND_BLOCK]; } snd_pair_t;
-typedef struct { snd_pair_t bus[SND_TRACKS]; float drum_wet[SND_BLOCK], drum_echo[SND_BLOCK]; uint8_t thin[SND_TRACKS], wide[SND_TRACKS]; } snd_page_t;
+typedef struct { snd_pair_t bus[SND_TRACKS]; float drum_wet[SND_BLOCK], drum_echo[SND_BLOCK], sent[SND_KINDS][2]; uint8_t thin[SND_TRACKS], wide[SND_TRACKS]; } snd_page_t;
 enum { SND_LOW = SND_BLOCK / 2, SND_SPLIT = 2 };
 typedef struct { snd_desk_t desk; float heap[SND_SPLIT][2][SND_BLOCK]; uint8_t used[SND_SPLIT], sided[SND_SPLIT]; } snd_bench_t;
 
@@ -46,6 +46,7 @@ typedef struct {
     snd_reverb_t reverb;
     snd_limiter_t limiter;
     snd_shapes_t shapes;
+    snd_dials_t own[SND_SHAPED_LOOPS];
     snd_colour_t colour[SND_TRACKS];
     snd_bench_t bench[2];
     uint32_t steps[SND_SPLIT];
@@ -121,6 +122,16 @@ SND_RARE static void snd_rig_shared(snd_rig_t *r, uint32_t control, int32_t valu
     }
 }
 
+SND_RARE static void snd_rig_own(snd_rig_t *r, uint32_t loop, uint32_t what, int32_t value)
+{
+    if (loop >= SND_SHAPED_LOOPS || what >= SND_OWN_COUNT) return;
+    r->own[loop].of[what] = snd_own_value(what, value);
+    uint32_t used = 0;
+    for (uint32_t l = 0; l < SND_SHAPED_LOOPS; l++) for (uint32_t w = 0; w < SND_OWN_COUNT; w++) used |= r->own[l].of[w] != 0.0f;
+    for (uint32_t k = 0; k < SND_KINDS; k++) r->part[k].own = used ? r->own : 0;
+    for (uint32_t d = 0; d < SND_DRUMS; d++) if (r->drums.voice[d].shaped == loop) r->drums.voice[d].turned = 1;
+}
+
 static void snd_rig_clock(snd_rig_t *r, float beats) { r->position = snd_clamp(beats, 0.0f, 4096.0f); }
 
 SND_RARE static void snd_rig_throw(snd_rig_t *r, uint32_t what, uint32_t in_hand, int on)
@@ -189,6 +200,7 @@ static void snd_rig_start(snd_rig_t *r, uint8_t *tape, uint32_t tape_bytes, int1
     snd_pulse_start(&r->pulse);
     snd_drums_start(&r->drums, SND_KIT[SND_TECHNO], 9);
     r->drums.shapes = r->shapes.gain;
+    r->drums.own = r->own;
     snd_drum_set(&r->drums, SND_CLAP, SND_DRUM_REVERB, 6345);
     snd_drum_set(&r->drums, SND_LOW_PERC, SND_DRUM_REVERB, 7327);
     snd_drum_set(&r->drums, SND_HIGH_PERC, SND_DRUM_REVERB, 7327);
@@ -246,6 +258,7 @@ SND_RARE static void snd_rig_heal_track(snd_rig_t *r, uint32_t t, uint32_t n)
     snd_drive_heal(&r->drive[t]);
     snd_filter_heal(&r->filter[t]);
     snd_colour_heal(&r->colour[t]);
+    for (uint32_t l = 0; l < SND_SHAPED_LOOPS; l++) for (uint32_t w = 0; w < SND_OWN_COUNT; w++) if (!(r->own[l].of[w] >= -1.0f && r->own[l].of[w] <= 1.0f)) r->own[l].of[w] = 0.0f;
     if (!snd_sound_number(r->level[t])) r->level[t] = 1.0f;
     r->level_heard[t] = r->level[t];
     for (uint32_t i = 0; i < n; i++) {
@@ -300,6 +313,7 @@ static void snd_rig_chain(snd_rig_t *r, uint32_t t, int wide, uint32_t thin, uin
     snd_colour_t *colour = &r->colour[t];
     float *left = page->bus[t].left, *right = page->bus[t].right;
     uint32_t steps = n / thin;
+    if (t < SND_KINDS) for (uint32_t i = 0; i < 2; i++) page->sent[t][i] = r->part[t].sent[i];
     if (!snd_sound_number(left[steps - 1u]) || (wide && !snd_sound_number(right[steps - 1u]))) { snd_rig_heal_track(r, t, n); return; }
     if (colour->crush != 0.0f || colour->crush_heard != 0.0f) {
         if (!wide) for (uint32_t i = 0; i < steps; i++) right[i] = left[i];
@@ -450,6 +464,8 @@ static void snd_rig_send(snd_rig_t *r, const snd_page_t *page)
             left = even[0];
             right = even[sides - 1u];
         }
+        r->to_reverb[t].own = page->sent[t][0];
+        r->to_delay[t].own = page->sent[t][1];
         snd_send_steps(&r->to_reverb[t], &r->to_delay[t], t == SND_BASS ? 0.0f : cloud, t == SND_BASS ? 0.0f : thicker, left, right, wet, wet_side, echo, SND_LOW, 2);
     }
 }

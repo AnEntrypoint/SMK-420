@@ -148,6 +148,10 @@ None of these costs measurable time: the values are worked out at the hit.
 
 `snd_part_sound` copies the part as it was into `past` when a voice still sounds, and marks those voices `old`: they keep patch, dials of the patch and envelope times, while pitch, bend, wheel, filter, shape, length and level go on following the hand. A third sound chosen before any note of the second leaves that copy alone. If notes of the second sound too, the copy becomes the second sound and what still rings of the first goes on in it. A drum that sounds keeps the row it was struck with (`snd_drum_of`); where its recorded noise has to make room, the two loudest go on with live noise and the noise of further ones ends. `snd_part_voice` chooses between part and copy outside of the voice, because choosing inside cost 1 us a voice.
 
+## Dials of one loop
+
+`snd_rig_own(r, pad, what, value)` turns FILTER, DELAY, REVERB, DECAY or DRIVE for the notes and hits of one loop only (`own.h`; FILTER and DECAY rest at 8192, the others at 0). While no dial of any loop is moved it costs nothing; then about 1 us a voice. FILTER upwards may cost the half rate. FILTER, DECAY and DRIVE belong to the voice: DRIVE pushes it into its own ladder and opens it by up to an octave. DELAY and REVERB are not kept apart by voice, since that would need another bus and another raise per track: the send of the track rises by the dials of the loops that sound in it, weighed by loudness. It is exact as long as one loop of a sound sounds at a time; where two overlap, the other one gets a share. Drums have each dial for themselves.
+
 ## Echo
 
 `SND_SHARED_ECHO_FIXED` sets the time in ms whatever the tempo, 0 follows the tempo. `SND_SHARED_ECHO_THIN` moves the low cut inside the loop from 70 to 560 Hz, so every repeat is thinner than the last; tone does the same for the top and warble makes them unsteady. Neither costs time per sample. `SND_KIT_ECHO` holds the start values of a kit: place + 1, ms, thin; 0 leaves a value as it is.

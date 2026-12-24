@@ -2,6 +2,7 @@
  * Copyright (C) 2026 lanmower
  * The rumble is modelled on DUB-1's (github.com/sbegueria/fm1-dub), GPL-3.0-only */
 #pragma once
+#include "own.h"
 #include "shapes.h"
 #include "sine.h"
 
@@ -58,6 +59,7 @@ typedef struct { float wet, echo, apart; int kicks; } snd_drum_group_t;
 typedef struct {
     const snd_drum_t *kit;
     const float *shapes;
+    const snd_dials_t *own;
     snd_drum_voice_t voice[SND_DRUMS];
     snd_rumble_t rumble;
     float fall, rest[4];
@@ -193,7 +195,15 @@ SND_RARE static void snd_drums_heal(snd_drums_t *d)
 
 static float snd_drum_goal(const snd_drums_t *d, uint32_t drum, uint32_t control)
 {
-    return control >= SND_DRUM_REVERB && d->thrown[control - SND_DRUM_REVERB] >> drum & 1u ? 1.0f : d->voice[drum].target[control];
+    const snd_drum_voice_t *v = &d->voice[drum];
+    if (control >= SND_DRUM_REVERB && d->thrown[control - SND_DRUM_REVERB] >> drum & 1u) return 1.0f;
+    float goal = v->target[control];
+    if (!d->own || v->shaped >= SND_SHAPED_LOOPS) return goal;
+    static const uint8_t own_of[SND_DRUM_CONTROLS] = {[SND_DRUM_DECAY] = SND_OWN_DECAY + 1, [SND_DRUM_COLOUR] = SND_OWN_FILTER + 1, [SND_DRUM_DRIVE] = SND_OWN_DRIVE + 1, [SND_DRUM_REVERB] = SND_OWN_REVERB + 1, [SND_DRUM_DELAY] = SND_OWN_DELAY + 1};
+    if (!own_of[control]) return goal;
+    float own = d->own[v->shaped].of[own_of[control] - 1u];
+    if (own == 0.0f) return goal;
+    return control == SND_DRUM_DECAY ? snd_clamp(goal + 3.0f * own, -3.0f, 3.0f) : snd_clamp(goal + own, control == SND_DRUM_COLOUR ? -1.0f : 0.0f, 1.0f);
 }
 
 static void snd_drum_settle(snd_drums_t *d, uint32_t drum)
@@ -244,6 +254,7 @@ static void snd_drum_hit_from(snd_drums_t *d, uint32_t drum, uint32_t velocity, 
     drum %= SND_DRUMS;
     snd_drum_voice_t *v = &d->voice[drum];
     const snd_drum_t *k = &d->kit[drum];
+    if (v->shaped != shaped) { v->shaped = (uint8_t)shaped; v->turned = 1; }
     if (!v->sounds) snd_drum_settle(d, drum);
     d->rest[0] += v->last;
     d->rest[1] += v->last * snd_drum_of(d, drum)->side;
@@ -261,7 +272,6 @@ static void snd_drum_hit_from(snd_drums_t *d, uint32_t drum, uint32_t velocity, 
     v->burst_left = (uint32_t)k->bursts;
     v->burst_wait = snd_drum_gap(v, k);
     v->velocity = 0.2f + 0.8f * (float)velocity * (float)velocity * (1.0f / 16129.0f);
-    v->shaped = (uint8_t)shaped;
     v->gain = v->velocity * v->heard[SND_DRUM_LEVEL] * k->level * d->shapes[shaped];
     v->sounds = v->fresh = 1;
     if (d->closes >> drum & 1u) for (uint32_t i = 0; i < SND_DRUMS; i++) if (d->closed >> i & 1u && i != drum) d->voice[i].choke = 0.0f;
