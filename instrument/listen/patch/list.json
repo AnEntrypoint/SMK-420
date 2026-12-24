@@ -32,9 +32,13 @@
   {"number":78,"family":"DEEP","place":5,"kind":"lead","place_in_kind":1,"name":"OCTAVES","job":"one note repeated over several octaves, its colour changes","look":{"bright":0.5,"long":0.25,"moving":0.7},"state":"planned"},
   {"number":79,"family":"DEEP","place":6,"kind":"lead","place_in_kind":2,"name":"VOICE","job":"a low chant with an open vowel","look":{"bright":0.4,"long":0.7,"moving":0.5},"state":"planned"},
   {"number":81,"family":"DEEP","place":8,"kind":"stab","place_in_kind":0,"name":"WORN KEYS","job":"dark old piano, the main voice; strength opens it","look":{"bright":0.35,"long":0.5,"moving":0.1},"state":"planned"},
+  {"number":82,"family":"DEEP","place":9,"kind":"stab","place_in_kind":1,"name":"SHORT PAIR","job":"two dark notes a third apart, gone at once, nearly dry","look":{"bright":0.3,"long":0.1,"moving":0.1},"state":"planned"},
+  {"number":83,"family":"DEEP","place":10,"kind":"stab","place_in_kind":2,"name":"WIDE STAB","job":"one rich note off the beat, wide","look":{"bright":0.5,"long":0.2,"moving":0.2},"state":"planned"},
+  {"number":84,"family":"DEEP","place":11,"kind":"stab","place_in_kind":3,"name":"SOFT PLUCK","job":"muted string, may carry the tune","look":{"bright":0.4,"long":0.2,"moving":0.1},"state":"planned"},
   {"number":85,"family":"DEEP","place":12,"kind":"pad","place_in_kind":0,"name":"STRINGS","job":"slow and mournful, open over many bars","look":{"bright":0.4,"long":1,"moving":0.4},"state":"planned"},
   {"number":86,"family":"DEEP","place":13,"kind":"pad","place_in_kind":1,"name":"LOW ORGAN","job":"still, breathing under fixed drums","look":{"bright":0.3,"long":1,"moving":0.2},"state":"planned"},
-  {"number":87,"family":"DEEP","place":14,"kind":"pad","place_in_kind":2,"name":"DUST","job":"far voices, worn, almost gone","look":{"bright":0.35,"long":1,"moving":0.6},"state":"planned"}
+  {"number":87,"family":"DEEP","place":14,"kind":"pad","place_in_kind":2,"name":"DUST","job":"far voices, worn, almost gone","look":{"bright":0.35,"long":1,"moving":0.6},"state":"planned"},
+  {"number":88,"family":"DEEP","place":15,"kind":"pad","place_in_kind":3,"name":"SLOW BUILD","job":"comes up under everything over many bars","look":{"bright":0.45,"long":1,"moving":0.6},"state":"planned"}
  ],
  "kits":[
   {"number":7,"family":"PSY","place":0,"name":"DRY","job":"kick level for 120 ms and then cut, one hat off the grid of the beat, no room","state":"planned"},
