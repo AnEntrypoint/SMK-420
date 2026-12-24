@@ -170,7 +170,7 @@ instrument.h|moves_test.c|if (e->state == LINE_ASLEEP && line_runs_in(i, e, plac
 instrument.h|moves_test.c| && i->loops.loop[e->pad].born == e->loop_born; }|; }
 instrument.h|moves_test.c|        lines_keep(i, key, 0);\n|
 lines.h|moves_test.c|if (line_kept(e)) line_sleeps(e, step); else line_drop(l, e);|line_drop(l, e);
-lines.h|moves_test.c|{ line_sleeps(e, e->slept); e->woke = e->slept; }|{ }
+lines.h|moves_test.c|{ line_sleeps(e, e->slept); e->woke = e->slept; continue; }|{ }
 store.h|store_test.c|    if (asleep) { line_sleeps(e, e->born); return; }|    if (asleep) { line_drop(l, e); return; }
 store.h|store_test.c|        if (kept) put_two(w, kept);|        if (kept) put_two(w, 0);
 linked.h|link_test.c|    mc_note_is(i, MC_BIG, big && !levels);|    mc_note_is(i, MC_BIG, big);

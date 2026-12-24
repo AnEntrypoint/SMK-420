@@ -11,13 +11,14 @@ const CHORDS: [&[u8]; 5] = [&[36, 43], &[60, 67], &[60, 63, 67, 70], &[48, 55, 6
 
 const NORMAL: [&[u8]; 5] = [&[36], &[], &[60, 63, 67], &[], &[36, 42, 46]];
 
-struct Run { blocks: u32, most: Vec<f64>, mean: Vec<f64>, hands: Vec<(f64, f64)>, starved: u64, late: u32, loudest: u32, shown: f64, moves: u32, acts: Vec<(&'static str, f64)>, worst: Vec<f64> }
+struct Run { blocks: u32, most: Vec<f64>, mean: Vec<f64>, hands: Vec<(f64, f64)>, starved: u64, late: u32, loudest: u32, shown: f64, moves: u32, acts: Vec<(String, f64, f64)>, worst: Vec<f64> }
 
 fn move_everything(k: &mut Keyboard) {
     for pad in 0..16u8 {
+        if pad > 0 && pad % 4 == 0 { k.button(PATCH, true); k.wait(40); k.button(PATCH, false); k.wait(500); }
         k.pad(pad, 3000);
         k.pad(pad, 0);
-        for key in [0u8, 6, 24, 0] { k.key(key, true); k.key(key, false); }
+        for key in [pad * 3 % 12, (pad * 3 + 1) % 12, 24, (pad * 3 + 2) % 12] { k.key(key, true); k.key(key, false); }
     }
     k.pad(15, 3000);
     k.pad(15, 0);
@@ -65,28 +66,52 @@ fn play(package: &[u8], folder: &str, pictures: &str, notes_of: [&[u8]; 5], drum
     let bar = |k: &mut Keyboard, loud: u8| for (part, notes) in notes_of.iter().enumerate() { for &note in if part == 4 { &notes[..drums] } else { notes } { if part < 4 { k.send(&[0x80 | part as u8, note, 0]); } k.send(&[0x90 | part as u8, note, loud]); } };
     let moves = symbol(folder, "moves_running").map_or(0, |at| k.word(at));
     let whole = NAMES.iter().position(|n| *n == "hands").unwrap() as u32;
+    let block = NAMES.iter().position(|n| *n == "whole").unwrap() as u32;
     let mut acts = vec![];
     if moves > 0 {
         const LOW: u8 = 100;
         let steps: [(&'static str, &[(u8, bool)]); 9] = [("PATCH and a free key, which keeps", &[(PATCH, true), (LOW + 5, true), (LOW + 5, false), (PATCH, false)]), ("PATCH and a key, 96 moves to sleep", &[(PATCH, true), (LOW, true), (LOW, false), (PATCH, false)]), ("PATCH and a key, 96 moves woken", &[(PATCH, true), (LOW + 5, true), (LOW + 5, false), (PATCH, false)]), ("< of that", &[(BACK, true), (BACK, false)]), ("PLAY stops", &[(PLAY, true), (PLAY, false)]), ("PLAY begins", &[(PLAY, true), (PLAY, false)]), ("<", &[(BACK, true), (BACK, false)]), ("< again", &[(BACK, true), (BACK, false)]), ("AUTOMATION", &[(FADER_BANK, true), (FADER_BANK, false)])];
         for (name, buttons) in steps {
-            for b in 0..4 { k.m.soc.write8(cost + 4 + whole * 4 + b, 0); }
+            for b in 0..4 { k.m.soc.write8(cost + 4 + whole * 4 + b, 0); k.m.soc.write8(cost + 4 + block * 4 + b, 0); }
             for &(button, down) in buttons { if button >= LOW { k.key(button - LOW, down); } else { k.button(button, down); } k.wait(if button == PATCH && down { 400 } else { 20 }); }
             k.wait(400);
-            acts.push((name, k.word(cost + 4 + whole * 4) as f64 / 24.0));
+            acts.push((name.to_string(), k.word(cost + 4 + whole * 4) as f64 / 24.0, k.word(cost + 4 + block * 4) as f64 / 24.0));
         }
         let struck: [(&'static str, u8, u64); 6] = [("96 moves to sleep, every note 1 ms later", 0, 1), ("96 moves woken, every note 1 ms later", 5, 1), ("< of that, every note 1 ms later", BACK, 1), ("96 moves to sleep, every note 2 ms later", 0, 2), ("96 moves woken, every note 2 ms later", 5, 2), ("< of that, every note 2 ms later", BACK, 2)];
         for (name, what, ms) in struck {
             let back = name.starts_with('<');
             if !back { k.button(PATCH, true); k.wait(400); }
-            for b in 0..4 { k.m.soc.write8(cost + 4 + whole * 4 + b, 0); }
+            for b in 0..4 { k.m.soc.write8(cost + 4 + whole * 4 + b, 0); k.m.soc.write8(cost + 4 + block * 4 + b, 0); }
             if back { k.button(BACK, true); k.wait(20); k.button(BACK, false); } else { k.key(what, true); }
             k.wait(ms);
             bar(&mut k, 101 + ms as u8);
             k.wait(60);
             if !back { k.key(what, false); k.button(PATCH, false); }
             k.wait(400);
-            acts.push((name, k.word(cost + 4 + whole * 4) as f64 / 24.0));
+            acts.push((name.to_string(), k.word(cost + 4 + whole * 4) as f64 / 24.0, k.word(cost + 4 + block * 4) as f64 / 24.0));
+        }
+    }
+    if moves > 0 {
+        for (name, what) in [("96 moves to sleep", 0u8), ("96 moves woken", 5), ("< of that", BACK)] {
+            let (mut most, mut long) = (0f64, 0f64);
+            for early in 0..15u64 {
+                let back = what == BACK;
+                k.button(PLAY, true); k.wait(20); k.button(PLAY, false); k.wait(300);
+                k.button(PLAY, true); k.wait(20); k.button(PLAY, false);
+                k.wait(500);
+                if !back { k.button(PATCH, true); }
+                k.wait(460 - early);
+                if back { k.button(BACK, true); }
+                for at in [whole, block] { for b in 0..4 { k.m.soc.write8(cost + 4 + at * 4 + b, 0); } }
+                k.wait(20);
+                if back { k.button(BACK, false); } else { k.key(what, true); }
+                k.wait(30);
+                most = most.max(k.word(cost + 4 + whole * 4) as f64 / 24.0);
+                long = long.max(k.word(cost + 4 + block * 4) as f64 / 24.0);
+                if !back { k.key(what, false); k.button(PATCH, false); }
+                k.wait(300);
+            }
+            acts.push((format!("{name}, 0 to 14 ms before the loops strike on a bar"), most, long));
         }
     }
     Run { worst, acts, blocks, most, mean, hands, shown, moves, starved, late: k.word(sound + 4) - late, loudest: k.loudest() }
@@ -110,7 +135,7 @@ fn main() {
         for i in 0..NAMES.len() { println!("    {:8} mean {:6.1} us, most {:6.1} us", NAMES[i], run.mean[i], run.most[i]); }
         println!("    of the hands, mean and most in us: {}", HANDS.iter().zip(&run.hands).map(|(name, (mean, most))| format!("{name} {mean:.1} {most:.1}")).collect::<Vec<_>>().join(", "));
         println!("    the hands' longest block: {}", HANDS.iter().zip(&run.worst).map(|(name, us)| format!("{name} {us:.1}")).collect::<Vec<_>>().join(", "));
-        for (name, most) in &run.acts { println!("    the controls at {name}: {most:.1} us at most"); }
+        for (name, most, whole) in &run.acts { println!("    the controls at {name}: {most:.1} us at most, the first core {whole:.1}"); }
         r.expect(&format!("{set}: no block missed"), run.blocks > 3000 && run.starved == 0 && run.late == 0);
         for (core, at) in [("first", 7), ("second", 10)] {
             println!("    the {core} core: {:.1} us at most, {:.0} % of a block; the aim is 30 to 50 %", run.most[at], run.most[at] / 7.256);
