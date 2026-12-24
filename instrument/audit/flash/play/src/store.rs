@@ -175,9 +175,55 @@ pub fn store_cut_full(f: &Files, base: &[u8], r: &mut Report) {
     let old = stored_by_ours(f, base);
     let full = filled(&old);
     println!("  a full keyboard: places {:?} on {} sectors", kept(&full).keys(), full[PLACES_AT].chunks(SECTOR).filter(|s| word(s, 0) == MAGIC).count());
-    let (acts, left) = stores_again(f, &full, 5, None);
-    r.expect(&format!("S18 on a full keyboard a set that needs more room than is free is refused: {acts} acts, nothing changed"), acts == 0 && left[PLACES_AT] == full[PLACES_AT]);
     cut_everywhere(f, "on a full keyboard", &full, 3, r);
+}
+
+pub fn refused(f: &Files, base: &[u8], r: &mut Report) {
+    let full = &filled(&stored_by_ours(f, base));
+    let mut k = Keyboard::on(&f.ours, "refused", &f.out, false, Some(full));
+    k.wait(5000);
+    let before = k.m.soc.flash.ops;
+    fills_moments(f, &mut k, 5, 60);
+    k.both(OCTAVE_DOWN, OCTAVE_UP, 1300);
+    k.knob(7, 20);
+    k.knob(7, -20);
+    k.tap(OCTAVE_UP);
+    k.wait(600);
+    k.picture("a set too large");
+    let told = k.screen();
+    k.wait(4000);
+    k.picture("a set too large, 4 s later");
+    let gone = k.screen() != told;
+    let acts = k.m.soc.flash.ops - before;
+    r.expect(&format!("S18 a set that needs more room than is free is refused: {acts} acts, the nine sectors as before"), acts == 0 && k.flash()[PLACES_AT] == full[PLACES_AT]);
+    r.expect("S18 the screen tells something and goes back by itself (read its picture)", gone);
+    k.forget();
+    k.key(20, true);
+    k.wait(300);
+    k.key(20, false);
+    r.expect("S18 a key sounds afterwards", k.loudest() > 200);
+    let value = symbol(&f.symbols, "instrument").unwrap() + 4;
+    let stood = memory(&mut k, value, 1100);
+    k.knob(0, 60);
+    k.wait(300);
+    r.expect("S18 a knob changes a value afterwards", memory(&mut k, value, 1100) != stood);
+    let Ok(sizes) = std::fs::read_to_string(format!("{}/sizes.txt", f.symbols)) else { return };
+    let sizes: Vec<usize> = sizes.split_whitespace().map(|n| n.parse().unwrap()).collect();
+    let first = symbol(&f.symbols, "instrument").unwrap() as usize + (4 + 3 * sizes[0] + 3) / 4 * 4;
+    let moments = |k: &mut Keyboard| -> Vec<Option<i16>> { (0..5).map(|m| { let at = (first + m * sizes[0]) as u32; (k.m.soc.read8(at + sizes[2] as u32) == 1).then(|| i16::from_le_bytes([k.m.soc.read8(at), k.m.soc.read8(at + 1)])) }).collect() };
+    let made = |salt: usize, count: usize| -> Vec<Option<i16>> { (0..5).map(|m| (m < count).then(|| ((salt * 131 + m * 17) % 16000) as i16)).collect() };
+    let large = moments(&mut k);
+    k.wait(3000);
+    k.button(GLOBE, true);
+    k.wait(500);
+    k.key(9, true);
+    k.wait(60);
+    k.key(9, false);
+    k.button(GLOBE, false);
+    k.wait(2500);
+    k.picture("the old set loaded");
+    let old = moments(&mut k);
+    r.expect(&format!("S18 the old set still loads: moments {large:?} before, {old:?} after"), large == made(60, 5) && old[..3] == made(5, 3)[..3] && old[3..] != large[3..]);
 }
 
 fn stores_again(f: &Files, old: &[u8], moments: usize, cut: Option<u32>) -> (u32, Vec<u8>) {

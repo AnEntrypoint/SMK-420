@@ -22,7 +22,7 @@ gcc -std=gnu11 -w -I"$root/instrument/controls" -o "$out/sizes" "$here/sizes.c" 
 "$out/sizes" > "$out/sizes.txt"
 cargo build --release -q --manifest-path "$here/play/Cargo.toml"
 case $kind in
-    now) groups="alone,alone-download,pressed,gesture failed-starts,restarts,slow-erase,dead-chip,refused,wear,ours-leaves,signs,mapping noise,driver-application,driver-loader staging-cut install-cut data-of-others there-and-back,way-back restore stages store-left,store-cut store-cut-full buttons" ;;
+    now) groups="alone,alone-download,pressed,gesture failed-starts,restarts,slow-erase,dead-chip,refused,wear,ours-leaves,signs,mapping noise,driver-application,driver-loader staging-cut install-cut data-of-others there-and-back,way-back restore stages store-left,store-cut store-cut-full,store-refused buttons" ;;
     before) groups="alone,alone-download,way-back failed-starts,slow-erase,refused" ;;
     edges) groups="driver-application" ;;
     broken) groups="driver-application,driver-loader ours-leaves" ;;
