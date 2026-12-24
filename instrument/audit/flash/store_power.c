@@ -895,7 +895,7 @@ static void same_heard(const char *what)
     uint32_t lost = 0, extra = 0, values = 0, first = ~0u, first_turn = 0, sounded = 0;
     for (uint32_t n = 0; n < a->notes; n++) {
         uint32_t m = 0;
-        while (m < b->notes && (b->note[m].found || b->note[m].part != a->note[n].part || b->note[m].note != a->note[n].note || b->note[m].velocity != a->note[n].velocity || (a->note[n].velocity && b->note[m].pad != a->note[n].pad) || abs(b->note[m].at - a->note[n].at) > 30)) m++;
+        while (m < b->notes && (b->note[m].found || b->note[m].part != a->note[n].part || b->note[m].note != a->note[n].note || b->note[m].velocity != a->note[n].velocity || b->note[m].pad != a->note[n].pad || abs(b->note[m].at - a->note[n].at) > 30)) m++;
         if (m == b->notes) { of_pad[a->note[n].pad % LOOP_COUNT]++; last = a->note[n].at; if (!lost++) printf("  S24 %s: missing after loading: tick %d, pad %u, part %u, note %u, velocity %u\n", what, a->note[n].at, a->note[n].pad + 1u, a->note[n].part, a->note[n].note, a->note[n].velocity); }
         else b->note[m].found = 1;
         sounded += a->note[n].velocity != 0;
