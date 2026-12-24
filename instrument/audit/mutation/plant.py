@@ -138,6 +138,8 @@ def seen(top, out, names):
     def bench(name):
         tool = [str(root / 'instrument/emu/target/release' / name[4:]), str(package), str(out / 'pictures'), str(out)]
         if name.startswith('scene/'):
+            if not (SCENES / 'target/release/faults').exists():
+                return name, 'not known', 'the scenes do not build'
             tool = [str(SCENES / 'target/release/faults'), str(package), str(out), name[6:]]
         try:
             done = subprocess.run(tool, capture_output=True, text=True, timeout=1500)
@@ -190,6 +192,9 @@ def judged(fault, one, found, right):
             rows.append((check, fault, result))
         if red and check in CASE_NAMES and verb(red[0]):
             rows.append((verb(red[0]), fault, 'red'))
+    if len({row[0] for row in rows} & one['checks']) < len(one['checks']) and not any(row[2] == 'red' for row in rows):
+        print(f'NOT KNOWN, a check of it is not judged and none is red: {fault}', flush=True)
+        return []
     return rows
 
 
@@ -206,7 +211,9 @@ def build(share, out):
     names = {c for unit in mine for one in unit.values() for c in one['checks']} | CONTROLS
     subprocess.run(['bash', str(root / 'instrument/emu/run.sh'), str(work / 'right')], capture_output=True)
     if any(n.startswith('scene/') for n in names):
-        subprocess.run(['cargo', 'build', '--release', '-q', '--bin', 'faults', '--manifest-path', str(SCENES / 'Cargo.toml')], check=True)
+        made = subprocess.run(['cargo', 'build', '--release', '-q', '--bin', 'faults', '--manifest-path', str(SCENES / 'Cargo.toml')], capture_output=True, text=True)
+        if made.returncode:
+            print('THE SCENES DO NOT BUILD, none is judged:', made.stderr[-3000:], flush=True)
     right = seen(top, work / 'right', names)
     for key, (result, why) in sorted(right.items()):
         print('without a fault', result, *key, why[:200], flush=True)

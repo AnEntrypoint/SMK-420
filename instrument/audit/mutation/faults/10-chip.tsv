@@ -1,6 +1,6 @@
 fault	checks	file	old	new
 the update may write outside its own area	emu/install emu/chip	firmware/src/smk.c	{ return FL_IN(from, n, OTA_AREA, OTA_AREA + OTA_AREA_LEN); }	{ (void)from; (void)n; return 1; }
-the timer feeds the watchdog, so a hanging main loop is never ended	emu/base scene/store	firmware/src/smk.c	    fm1_timer5_ack();\n    fm1_input_tick();	    fm1_timer5_ack();\n    fm1_wdt_feed();\n    fm1_input_tick();
+the timer feeds the watchdog, so a hanging main loop is never ended	scene/hangs emu/base scene/store	firmware/src/smk.c	    fm1_timer5_ack();\n    fm1_input_tick();	    fm1_timer5_ack();\n    fm1_wdt_feed();\n    fm1_input_tick();
 the tracks of a lost second core are not healed	start-is-ready-and-silent first-key-sounds-in-two-seconds scene/given_up scene/second_core	firmware/src/instrument.c	if (lost >> t & 1u) snd_rig_heal_track(&rig, t, n);	(void)n;
 the shared effects of a lost second core are not healed	first-key-sounds-in-two-seconds scene/given_up scene/second_core	firmware/src/instrument.c	    if (lost >> SND_TRACKS & 1u) snd_rig_heal_shared(&rig);\n	
 STORE writes one sector too low	store-writes-once-and-comes-back-after-power-off power-lost-while-storing	firmware/src/smk.c	? fl_write(to, from, n) : -8; }\nstatic int places_rest	? fl_write(to - 0x1000u, from, n) : -8; }\nstatic int places_rest
