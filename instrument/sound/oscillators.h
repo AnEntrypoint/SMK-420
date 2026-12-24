@@ -228,11 +228,17 @@ static void snd_voice_waves(const snd_pitches_t *w, const snd_gains_t *g, float 
                 else if (w->fine) snd_saw_fine(&k, n, phase, step, gain, gain * sign);
                 else snd_saw(&k, n, phase, step, gain, gain * sign);
         }
-        snd_stack_heard(&k, 0, mid, n);
-        if (sides > 1u) snd_stack_heard(&k, 1, side, n);
+        uint32_t left = sides;
+        for (uint32_t s = 0;; s++) {
+            left = SND_SEEN(left);
+            if (left > 2u) left = 2u;
+            if (!left) break;
+            snd_stack_heard(&k, s, s ? side : mid, n);
+            left--;
+        }
     } else {
-        SND_EACH(i, n, SND_FOUR) mid[i] = 0.0f;
-        if (sides > 1u) SND_EACH(i, n, SND_FOUR) side[i] = 0.0f;
+        SND_EACH(i, n, ) mid[i] = 0.0f;
+        if (sides > 1u) SND_EACH(i, n, ) side[i] = 0.0f;
     }
     if (g->sine <= 1e-4f) return;
     if (w->index >= 1e-4f || w->index_was >= 1e-4f) {

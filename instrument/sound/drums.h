@@ -839,10 +839,10 @@ static void snd_drum_block(snd_drums_t *d, uint32_t drum, float *to, uint32_t n)
     int apart = driven || live || coloured, ticks = p->click > 0.0f && v->snap > 1e-4f;
     float own = apart ? 1.0f : gain, own_up = apart ? 0.0f : up, whole[SND_BLOCK];
     uint32_t dull = apart && d->dull && n == SND_BLOCK, steps = dull ? n / 2u : n;
-    if (apart) { out = one; SND_EACH(i, steps, SND_FOUR) one[i] = 0.0f; }
+    if (apart) { out = one; SND_EACH(i, steps, SND_TWO) one[i] = 0.0f; }
     if (k->tone > 0.0f) last = snd_drum_body(v, k, out, n, own, own_up, (int)dull);
     else v->loud = 0.0f;
-    if (dull && (live || v->looped || ticks)) { out = whole; SND_EACH(i, n, SND_FOUR) whole[i] = 0.0f; }
+    if (dull && (live || v->looped || ticks)) { out = whole; SND_EACH(i, n, SND_TWO) whole[i] = 0.0f; }
     if (live) {
         float flips[SND_BLOCK + 1];
         int rising = v->swell < 1.0f;
@@ -962,13 +962,13 @@ static void snd_drum_alone(snd_drums_t *d, uint32_t drum, uint32_t core, uint32_
     snd_drum_voice_t *v = &d->voice[drum];
     float (*line)[SND_BLOCK] = d->line[core], *mid = line[SND_LINE_MID], *side = line[SND_LINE_SIDE], *kick = line[SND_LINE_KICK], *room = line[SND_LINE_ROOM], *tape = line[SND_LINE_TAPE];
     if (snd_drums_first_use(d, core, SND_DRUM_GROUPS)) {
-        SND_EACH(i, n, SND_FOUR) mid[i] = side[i] = kick[i] = room[i] = tape[i] = 0.0f;
+        SND_EACH(i, n, SND_TWO) mid[i] = side[i] = kick[i] = room[i] = tape[i] = 0.0f;
     }
     float one[SND_BLOCK], over = 1.0f / (float)n, wet = v->wet_was, echo = v->echo_was, apart = snd_drum_of(d, drum)->side;
     float wet_up = (v->heard[SND_DRUM_REVERB] - wet) * over, echo_up = (v->heard[SND_DRUM_DELAY] - echo) * over;
-    SND_EACH(i, n, SND_FOUR) one[i] = 0.0f;
+    SND_EACH(i, n, SND_TWO) one[i] = 0.0f;
     snd_drum_block(d, drum, one, n);
-    if (d->kicks >> drum & 1u) SND_EACH(i, n, SND_FOUR) kick[i] += one[i];
+    if (d->kicks >> drum & 1u) SND_EACH(i, n, SND_TWO) kick[i] += one[i];
     SND_EACH(i, n, SND_TWO) {
         float x = one[i];
         mid[i] += x;
