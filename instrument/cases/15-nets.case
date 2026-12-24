@@ -294,11 +294,14 @@ on sound
 case moves-come-back-with-a-moment
 covers k4:s low-c..a@patch
 in S
-given pad-loop
+given bass-alone
 turn K4 -60 over 700
 wait 2500
 knob K4 is moving
 listen before 2000
+wait 4000
+listen rested 2000
+rested same as before
 down PATCH
 wait 400
 tap L7
@@ -325,7 +328,7 @@ light PAD1 yellow
 case moves-come-back-with-a-stored-set
 covers k4:s k8,-low-a@globe octave---and-+@held-1-s
 in S
-given pad-loop
+given bass-alone
 turn K4 -60 over 700
 down FB
 wait 100
@@ -340,6 +343,9 @@ up FB
 wait 300
 wait 2000
 listen before 2000
+wait 4000
+listen rested 2000
+rested same as before
 tap PLAY
 wait 1500
 down OCT-
@@ -368,7 +374,7 @@ back same as before
 case a-hand-on-the-knob-while-a-moment-comes
 covers k4:s low-c..a@patch
 in S
-given pad-loop
+given bass-alone
 turn K4 -60 over 700
 wait 2500
 down PATCH

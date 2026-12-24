@@ -30,7 +30,27 @@ jobs:
       - run: gh run download "$RUN" -n firmware -D "$RUNNER_TEMP/firmware"
       - run: |
           IFS=, read -r -a wanted <<< "$CASES"
-          smk37 "$(find "$RUNNER_TEMP/firmware" -name package.fwsc)" run "${wanted[@]}" --share "$SHARE" --cases instrument/cases --out "$RUNNER_TEMP/seen"
+          mkdir -p "$RUNNER_TEMP/seen"
+          package=$(find "$RUNNER_TEMP/firmware" -name package.fwsc)
+          sha256sum "$package" | cut -d' ' -f1 > "$RUNNER_TEMP/seen/package.sum"
+          set -o pipefail
+          smk37 "$package" run "${wanted[@]}" --share "$SHARE" --cases instrument/cases --out "$RUNNER_TEMP/seen" | tee "$RUNNER_TEMP/seen/played.txt"
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with: {name: 'seen-${{ matrix.share }}', path: '${{ runner.temp }}/seen', retention-days: 7}
+  sheet:
+    if: ${{ !cancelled() && inputs.run && inputs.cases == 'all' }}
+    needs: play
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env: {GH_TOKEN: '${{ github.token }}', RUN: '${{ inputs.run }}'}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - run: |
+          for share in 0 1 2 3; do gh run download "$GITHUB_RUN_ID" -n "seen-$share" -D "$RUNNER_TEMP/seen/$share"; done
+          test "$(cat "$RUNNER_TEMP"/seen/*/package.sum | sort -u | wc -l)" = 1
+          built=$(gh run view "$RUN" --json headSha --jq .headSha)
+          python3 -I instrument/cases/sheet.py "$RUNNER_TEMP/seen" "$(cat "$RUNNER_TEMP/seen/0/package.sum")" "$RUNNER_TEMP/proofs.json" "$built" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --list | tee "$RUNNER_TEMP/proofs.txt"
+          head -5 "$RUNNER_TEMP/proofs.txt" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: {name: proofs, path: '${{ runner.temp }}/proofs.*', retention-days: 90}

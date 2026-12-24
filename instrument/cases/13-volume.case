@@ -291,8 +291,11 @@ up U13
 case live-effects-leave-the-loops-alone
 covers k1-k8@after-a-fader-bank-tap k1-k8@fader-bank-+-pad-held
 in S
-given pad-loop
+given bass-alone
 listen before 2000
+wait 1000
+listen rested 2000
+rested same as before
 tap FB
 wait 100
 dial K2 100

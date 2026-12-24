@@ -82,7 +82,6 @@ up U1
 case resonance
 covers k5
 in S
-knob K5 is 25
 dial K4 -60
 down U1
 wait 200

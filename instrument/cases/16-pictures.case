@@ -223,5 +223,5 @@ wait 400
 turn K4 -40 over 300
 screen changes
 up SCALE
-wait 1500
+wait 3000
 screen as noted

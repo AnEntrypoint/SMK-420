@@ -47,6 +47,13 @@ The tool `smk37` of AnEntrypoint/smk37-emulator plays them: `smk37 <run> run <pa
 `cases` workflow, started by hand with the number of a firmware run, plays that run's package on four machines without building it. `ready.txt`, one name a line, lists the cases that
 must pass (`smk37 run ready`). What a run saw is kept a week as `seen-0` to `seen-3`.
 
+## The proof sheet
+
+`sheet.py <folder of a run> <sum of the package> <proofs.json> <commit> <run>` turns what a run printed into one entry for each row of `map.tsv` and setup. The `cases` workflow does it after every playing of all cases, also a red one, as artifact `proofs`.
+- `played`: every key, knob and fader of the row was worked by a case that ended right, with the row's button down, and none ended wrong.
+- `proven`: played, and one of those cases stands in `instrument/audit/mutation/planted.tsv`, so it was seen to turn red.
+- `wrong`: a case of the row ended wrong. `unknown`: all else, with the reason. `not-known.tsv` names cases whose check cannot be trusted yet.
+
 ## Writing one
 
 A case that only checks that nothing happens must first show that the machine is alive (a sound, a Start, a clock), or it passes on a dead one. `check.py` refuses a case that checks nothing, one whose checks all hold on a dead keyboard, a recording that was never made and a name in `ready.txt` without a case.

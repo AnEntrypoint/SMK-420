@@ -6,6 +6,9 @@ wait 100
 down U1
 wait 200
 listen before 500
+wait 1300
+listen rested 500
+rested same as before
 down SCALE
 given hold
 dial K4 -90
@@ -40,6 +43,7 @@ light CHORD off
 case moment-under-patch
 covers k2-k8@patch:s
 in S
+wait 1500
 screen has "BASS"
 down PATCH
 given hold

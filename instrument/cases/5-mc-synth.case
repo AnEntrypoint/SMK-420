@@ -192,6 +192,8 @@ case automation-tapped-on-the-mc-side
 covers k1-k8@after-a-fader-bank-tap fader-bank@tap
 in M A
 wait 1000
+tap BT
+wait 100
 clear
 tap FB
 wait 100

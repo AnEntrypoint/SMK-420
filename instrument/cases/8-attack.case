@@ -102,7 +102,7 @@ covers patch@tap
 in S
 down PATCH
 tap U5 60
-tap L1 60
+tap U8 60
 up PATCH
 screen has "LEAD"
 

@@ -102,7 +102,7 @@ given beat
 listen before 2000
 down PAD1
 wait 100
-dial K5 12
+turn K5 60 over 600
 up PAD1
 wait 2500
 listen after 2000

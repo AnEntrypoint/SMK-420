@@ -64,7 +64,7 @@ down OCT+
 wait 1200
 up OCT+
 up OCT-
-screen has "PLAY FIRST"
+screen has "STOP FIRST"
 tap OCT+
 wait 1000
 writes none
@@ -357,7 +357,10 @@ up GLOBE
 wait 330
 end
 wait 300
-screen has "150"
+down GLOBE
+given hold
+knob K3 is 150
+up GLOBE
 
 case a-quick-pad-under-seq-is-the-own-loop
 covers pad@seq seq@tap
