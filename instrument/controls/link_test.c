@@ -737,6 +737,7 @@ static void a_beat_before_the_bar_keeps_the_top_on_a_bar(void)
     fresh(1);
     in.beat.bar = beat_now(&in.beat) + 960u;
     beats_at(3072);
+    wait(5);
     EXPECT("the top is a bar top also when the clock is short of the bar", (int32_t)(in.loops.top - in.beat.bar) % BAR_TICKS == 0 && (int32_t)(beat_now(&in.beat) - in.loops.top) >= 0);
 }
 

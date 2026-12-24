@@ -402,6 +402,7 @@ static void a_change_that_lands_keeps_the_downbeat(void)
     uint32_t started = 0;
     for (uint32_t i = 0; i < heards; i++) started += heard[i].velocity != 0;
     EXPECT("a change that lands inside a block keeps the first note", started == 1);
+    if (started != 1) printf("FAIL detail: started %u, next %u, origin %u, period %u, first at %u, heard %u at %u\n", started, next, l.loop[0].origin, period, l.note[l.chain[l.loop[0].chain].head].at, heards, heards ? heard[0].tick : 0u);
 }
 
 int main(void)
