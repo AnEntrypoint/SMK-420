@@ -25,7 +25,7 @@ static void fresh(void)
 }
 static void press(uint32_t button) { instrument_button(&in, button, 1); wait(40); }
 static void let(uint32_t button) { instrument_button(&in, button, 0); wait(10); }
-static void tap(uint32_t button) { press(button); let(button); }
+static void tap(uint32_t button) { press(button); let(button); if (button == BACK) wait(6); }
 static void tap_pad(uint32_t pad) { instrument_pad(&in, pad, 100); wait(30); instrument_pad(&in, pad, 0); }
 static void key(uint32_t k, uint32_t held) { instrument_key(&in, k, 100); wait(held); instrument_key(&in, k, 0); }
 static void choose(uint32_t k) { press(GLOBE); wait(400); key(k, 30); let(GLOBE); }

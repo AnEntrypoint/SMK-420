@@ -13,6 +13,53 @@ const NORMAL: [&[u8]; 5] = [&[36], &[], &[60, 63, 67], &[], &[36, 42, 46]];
 
 struct Run { blocks: u32, most: Vec<f64>, mean: Vec<f64>, hands: Vec<(f64, f64)>, starved: u64, late: u32, loudest: u32, shown: f64, moves: u32, acts: Vec<(String, f64, f64)>, worst: Vec<f64> }
 
+struct Code { places: Vec<(u32, u32, String)> }
+
+impl Code {
+    fn read(folder: &str) -> Code {
+        let text = std::fs::read_to_string(format!("{folder}/symbols.txt")).unwrap();
+        let mut places: Vec<_> = text.lines().filter_map(|l| {
+            let w: Vec<_> = l.split_whitespace().collect();
+            let from = u32::from_str_radix(w.first()?, 16).ok()?;
+            let long = u32::from_str_radix(w.get(w.len().checked_sub(2)?)?, 16).ok()?;
+            (l.contains(" F ") && long > 0).then(|| (from, long, w[w.len() - 1].to_string()))
+        }).collect();
+        places.sort();
+        Code { places }
+    }
+    fn at(&self, pc: u32) -> usize {
+        let n = self.places.partition_point(|p| p.0 <= pc);
+        if n > 0 && pc < self.places[n - 1].0 + self.places[n - 1].1 { n - 1 } else { self.places.len() }
+    }
+}
+
+fn where_it_goes(k: &mut Keyboard, code: &Code, name: &str, mut press: impl FnMut(&mut Keyboard)) {
+    let hz = k.m.soc.periph.hz as f64;
+    let block = (hz * 32.0 / 44100.0) as u64;
+    let began = k.m.soc.periph.cycles;
+    let mut spent = vec![vec![0u64; code.places.len() + 1]; 48];
+    let mut pressed = false;
+    loop {
+        let was = k.m.soc.periph.cycles;
+        let n = ((was - began) / block) as usize;
+        if n >= spent.len() { break; }
+        if n >= 8 && !pressed { press(k); pressed = true; }
+        let place = code.at(k.m.cpu.pc);
+        if let Err(why) = k.m.run(6) { panic!("{name}: the firmware halted: {why}"); }
+        spent[n][place] += k.m.soc.periph.cycles - was;
+    }
+    let usual: Vec<f64> = (0..=code.places.len()).map(|p| (0..8).map(|n| spent[n][p] as f64).sum::<f64>() / 8.0).collect();
+    let more = |n: usize| -> Vec<(f64, usize)> {
+        let mut m: Vec<_> = (0..code.places.len()).map(|p| (spent[n][p] as f64 - usual[p], p)).filter(|m| m.0 > hz * 1.5e-6 && !code.places[m.1].2.starts_with("main")).collect();
+        m.sort_by(|a, b| b.0.total_cmp(&a.0));
+        m
+    };
+    let strange = |n: usize| -> f64 { more(n).iter().filter(|m| usual[m.1] < hz * 0.5e-6).map(|m| m.0).sum() };
+    let worst = (8..spent.len()).max_by(|&a, &b| strange(a).total_cmp(&strange(b))).unwrap();
+    let list = more(worst).iter().take(24).map(|m| format!("{} {:.1}", code.places[m.1].2, m.0 * 1e6 / hz)).collect::<Vec<_>>().join(", ");
+    println!("    where {name} goes, us more than before in block {}: {list}", worst - 8);
+}
+
 fn move_everything(k: &mut Keyboard) {
     for pad in 0..16u8 {
         if pad > 0 && pad % 4 == 0 { k.button(PATCH, true); k.wait(40); k.button(PATCH, false); k.wait(500); }
@@ -116,6 +163,25 @@ fn play(package: &[u8], folder: &str, pictures: &str, notes_of: [&[u8]; 5], drum
         }
         ready(&mut k, KEPT); k.wait(400); act(&mut k, KEPT); k.wait(30); ends(&mut k, KEPT);
         k.button(PLAY, true); k.wait(20); k.button(PLAY, false); k.wait(300);
+        let code = Code::read(folder);
+        use fm1_soc::{smk, Action};
+        let press = |which: u8, button: bool, down: bool| move |k: &mut Keyboard| { k.act(Action::Key { id: if button { smk::BTN0 + which } else { which }, down }); };
+        ready(&mut k, KEPT);
+        k.wait(400);
+        where_it_goes(&mut k, &code, "PATCH and a key, moves woken", press(KEPT, false, true));
+        ends(&mut k, KEPT);
+        k.button(BACK, true);
+        where_it_goes(&mut k, &code, "< of that", press(BACK, true, false));
+        k.wait(300);
+        where_it_goes(&mut k, &code, "PLAY", press(PLAY, true, true));
+        k.button(PLAY, false);
+        k.wait(300);
+        where_it_goes(&mut k, &code, "PLAY again", press(PLAY, true, true));
+        k.button(PLAY, false);
+        k.wait(300);
+        where_it_goes(&mut k, &code, "AUTOMATION", press(FADER_BANK, true, true));
+        k.button(FADER_BANK, false);
+        k.wait(300);
         println!("    the loops strike {strikes} ms after PLAY; the presses count after {takes:?} ms");
         for early in 0..4u64 {
             for (n, (name, what)) in [("96 moves to sleep", 0u8), ("96 moves woken", KEPT), ("< of that", BACK), ("", KEPT)].into_iter().enumerate() {

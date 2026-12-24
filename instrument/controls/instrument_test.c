@@ -48,7 +48,7 @@ static void fresh(void)
 static void tap_pad(uint32_t pad) { instrument_pad(&in, pad, 100); wait(30); instrument_pad(&in, pad, 0); }
 static void press(uint32_t button) { instrument_button(&in, button, 1); wait(40); }
 static void let(uint32_t button) { instrument_button(&in, button, 0); wait(10); }
-static void tap(uint32_t button) { press(button); let(button); }
+static void tap(uint32_t button) { press(button); let(button); if (button == BACK) wait(6); }
 static void key(uint32_t k, uint32_t held) { instrument_key(&in, k, 100); wait(held); instrument_key(&in, k, 0); }
 static void turn_knob(uint32_t knob, int32_t by, uint32_t ms) { for (uint32_t n = 0; n < 16; n++) { instrument_turn(&in, knob, by / 16); wait(ms / 16); } }
 static uint32_t state(uint32_t pad) { return in.loops.loop[pad].state; }
@@ -1214,11 +1214,12 @@ static int32_t setup_and_back(uint32_t blocks, uint32_t phase)
     in.moment[1] = in.now;
     in.moment[1].used = 1;
     in.moment[1].value[SOUND_BASS][J_FILTER] = 12000;
-    moment_call(&in, 1);
-    EXPECT("the setup's own value stands at once", in.now.value[SOUND_BASS][J_FILTER] == 12000);
+    act_asked(&in, ACT_CALL, 1);
+    for (uint32_t n = 0; n < 3u; n++) { int32_t was = in.now.value[SOUND_BASS][J_FILTER]; turn(); EXPECT("until it turns the old setup stands whole", n == 2u || (was != 12000 && in.now.value[SOUND_BASS][J_FILTER] != 12000)); }
+    EXPECT("the setup's own value stands after two blocks", in.now.value[SOUND_BASS][J_FILTER] == 12000);
     for (uint32_t n = 0; n < blocks; n++) { turn(); EXPECT("no move of the old setup writes into the new one", in.now.value[SOUND_BASS][J_FILTER] == 12000); }
     instrument_button(&in, BACK, 1); wait(30); instrument_button(&in, BACK, 0);
-    for (uint32_t n = 0; n < 3u; n++) turn();
+    wait(6);
     EXPECT("taken back, the move runs again", e->state == LINE_ON && line_runs(e) && !in.acting);
     wait(400);
     return in.now.value[SOUND_BASS][J_FILTER];
@@ -1237,14 +1238,35 @@ static void a_setup_comes_in_two_steps(void)
     moment_call(&in, 2);
     undo(&in);
     EXPECT("two at once are two steps", in.now.value[SOUND_BASS][J_FILTER] == 12000 && was != 12000);
-    for (uint32_t hand = 0; hand < 3u; hand++) {
+    for (uint32_t hand = 0; hand < 5u; hand++) {
         moment_call(&in, 1 + hand % 2u);
         if (hand == 0) instrument_turn(&in, 0, 2);
         if (hand == 1) instrument_pad(&in, 0, 90);
         if (hand == 2) instrument_fader(&in, 0, 700);
+        if (hand == 3) instrument_button(&in, SEQ, 1);
+        if (hand == 4) instrument_button(&in, SEQ, 0);
         EXPECT("a hand after a setup finds it finished", !in.acting);
         wait(50);
     }
+}
+
+static void a_setup_keeps_away_from_many_notes(void)
+{
+    fresh();
+    in.moment[1] = in.now;
+    in.moment[1].used = 1;
+    in.moment[1].value[SOUND_BASS][J_FILTER] = 12000;
+    act_asked(&in, ACT_CALL, 1);
+    turn();
+    uint32_t blocks = 0;
+    for (; in.now.value[SOUND_BASS][J_FILTER] != 12000 && blocks < 40u; blocks++) { in.hits = 8; turn(); }
+    EXPECT("beside many notes a step waits, three blocks at most", blocks == 8u);
+    wait(20);
+    act_asked(&in, ACT_CALL, 1);
+    instrument_key(&in, 30, 100);
+    EXPECT("a note does not wait for it", in.acting == ACT_CALL);
+    act_asked(&in, ACT_UNDO, 0);
+    EXPECT("a second press finishes the first", in.acting == ACT_UNDO && in.swapped == SWAPPED_MOMENT);
 }
 
 static void feedback_never_stays_above(void)
@@ -1322,6 +1344,7 @@ int main(int count, char **words)
     second_press_latches_held_or_not();
     a_note_right_after_a_setup_has_its_sound();
     a_setup_comes_in_two_steps();
+    a_setup_keeps_away_from_many_notes();
     feedback_never_stays_above();
     a_drum_s_send_lights_fx();
     a_patch_gets_its_own_number_back();

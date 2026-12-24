@@ -261,3 +261,5 @@ instrument.h|instrument_test.c|ACT_HITS = 25|ACT_HITS = 0
 instrument.h|instrument_test.c|static void instrument_turn(instrument_t *i, uint32_t knob, int32_t by)\n{\n    if (i->acting) act_ends(i);|static void instrument_turn(instrument_t *i, uint32_t knob, int32_t by)\n{
 instrument.h|instrument_test.c|    if (hold == FX) feedback_held(i);\n|
 lights.h|instrument_test.c|if (i->now.drum[d][c] != drum_base(&i->now, d, c)) return 1;|if (0) return 1;
+instrument.h|instrument_test.c|ACT_BUSY_HITS = 2|ACT_BUSY_HITS = 200
+instrument.h|instrument_test.c|SND_RARE static void instrument_button(instrument_t *i, uint32_t button, int down)\n{\n    if (i->acting) act_ends(i);|SND_RARE static void instrument_button(instrument_t *i, uint32_t button, int down)\n{
