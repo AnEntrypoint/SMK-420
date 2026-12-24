@@ -243,8 +243,11 @@ instrument.h|link_test.c|(began == BACK \p\p brief_at(i, began, knob))|brief_at(
 moves.h|moves_test.c|\p\p faster > i->moves_bpm / 16u|
 moves.h|moves_test.c|if (!goes) { e->due = (uint8_t)(i->moves_turn + 1u); continue; }|if (!goes) { e->due = (uint8_t)(i->moves_turn + 90u); continue; }
 instrument.h|instrument_test.c|i->repeat_offs &= (uint16_t)~(1u << drum); i->drum_by[drum]|i->drum_by[drum]
-instrument.h|instrument_test.c|loops_gated(&i->loops, drum); }|}
+instrument.h|instrument_test.c|loops_gated(&i->loops, drum); if (i->recents)|if (i->recents)
 instrument.h|instrument_test.c|if (note < DRUM_KEYS && i->drum_by[note] == SND_LOOPS + pad) drum_gated(i, note); return; }|return; }
 moves.h|moves_test.c|value == e->out ? 0u : SLIDE_BLOCKS|SLIDE_BLOCKS
 instrument.h|instrument_test.c|(uint8_t)(r->source == RECENT_GATED ? BY_GATE : 0)|0
 moves.h|instrument_test.c|    if (own == OWN_LEVEL) snd_rig_level(i->rig, pad, value);|
+instrument.h|instrument_test.c|    if (on && under == NO_HOLD && tapped_twice(i, button)) i->controls.used \p= 1u << button;|
+instrument.h|instrument_test.c|(job == J_INTERVAL \p\p job == J_SPEED) &&|0 &&
+values.h|instrument_test.c|return kit < SND_KITS ? kit : snd_kit_numbered(kit_first(0));|return kit < SND_KITS ? kit : 0u;

@@ -346,6 +346,16 @@ SND_RARE static int store_knob(instrument_t *i, uint32_t knob, int32_t by)
     return 1;
 }
 
+SND_RARE static void store_waits(instrument_t *i)
+{
+    store_t *s = &i->store;
+    if (s->empties_ms && !store_offers(i)) s->empties_ms = 0;
+    if (s->empties_ms && i->ms - s->empties_ms >= STORE_HOLD_MS) { s->empties_ms = 0; store_goes(i); return; }
+    if ((s->state == STORE_DONE || s->state == STORE_FAILED) && !s->told) { s->told = 1; s->touched_ms = i->ms; }
+    if (s->state == STORE_OPEN && i->ms - s->touched_ms >= STORE_LEFT_MS) { store_closes(i); says(i, SAYS_DROPPED, NOBODY); }
+    if ((s->state == STORE_DONE && i->ms - s->touched_ms >= STORE_TOLD_MS) || (s->state == STORE_FAILED && i->ms - s->touched_ms >= STORE_FAILED_MS)) store_closes(i);
+}
+
 static void store_run(instrument_t *i)
 {
     store_t *s = &i->store;
@@ -356,11 +366,7 @@ static void store_run(instrument_t *i)
         if (i->ms - s->both_ms >= STORE_HOLD_MS) store_opens(i);
         return;
     }
-    if (s->empties_ms && !store_offers(i)) s->empties_ms = 0;
-    if (s->empties_ms && i->ms - s->empties_ms >= STORE_HOLD_MS) { s->empties_ms = 0; store_goes(i); return; }
-    if ((s->state == STORE_DONE || s->state == STORE_FAILED) && !s->told) { s->told = 1; s->touched_ms = i->ms; }
-    if (s->state == STORE_OPEN && i->ms - s->touched_ms >= STORE_LEFT_MS) { store_closes(i); says(i, SAYS_DROPPED, NOBODY); }
-    if ((s->state == STORE_DONE && i->ms - s->touched_ms >= STORE_TOLD_MS) || (s->state == STORE_FAILED && i->ms - s->touched_ms >= STORE_FAILED_MS)) store_closes(i);
+    store_waits(i);
 }
 
 static void store_tells(const instrument_t *i, uint8_t tells[4])
@@ -641,7 +647,7 @@ SND_RARE static void bring_loops_in(instrument_t *i)
     if (silent) l->stopped = 1;
 }
 
-static void bring_run(instrument_t *i)
+SND_RARE static void bring_run(instrument_t *i)
 {
     bring_t *b = &i->bring;
     if (b->state == BRING_LINES) { bring_lines(i); return; }

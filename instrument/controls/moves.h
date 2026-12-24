@@ -402,9 +402,11 @@ static uint32_t moves_read(instrument_t *i, uint32_t from, uint32_t to, uint32_t
         on++;
         uint32_t own = of_loop(e->key) ? ((uint32_t)e->key - KEY_LOOPS) % OWN_ROOM : (uint32_t)OWN_COUNT;
         const loop_t *p = &l->loop[e->pad];
+        int waits = !turns || room < MOVE_COSTS || (!e->touched && (int8_t)((uint8_t)i->moves_turn - e->due) < 0);
+        if (waits && own != OWN_SPEED) continue;
         int goes = !l->stopped && (e->taking || loop_full(p)) && (int32_t)(p->origin - to) <= 0;
         if (own == OWN_SPEED && goes) paced |= 1u << e->pad;
-        if (!turns || room < MOVE_COSTS || (!e->touched && (int8_t)((uint8_t)i->moves_turn - e->due) < 0)) continue;
+        if (waits) continue;
         turns--;
         i->moves_at = (uint8_t)(n + 1u);
         if (e->touched) e->touched = i->ms - e->touched_ms >= TOUCH_MS ? HAND_OFF : i->ms - e->touched_ms >= HAND_MS ? HAND_RESTS : HAND_WRITES;

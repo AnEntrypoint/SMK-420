@@ -1094,7 +1094,7 @@ static void a_gate_cuts_its_own_strike(void)
     while (!in.repeat_offs) turn();
     uint32_t drum = (uint32_t)__builtin_ctz(in.repeat_offs), off = in.repeat_off[drum];
     loop_plays(&in, instrument_tick(&in), DRUM_PART, drum, 100, 5);
-    while ((int32_t)(instrument_tick(&in) - off) < 0 && !in.repeat_offs) turn();
+    while ((int32_t)(instrument_tick(&in) - off) < 4) turn();
     EXPECT("a loop's hit on the same drum rings through the gate", rig.drums.voice[drum].choke > 0.5f);
     wait(1900);
     instrument_key(&in, LOW_AS, 0);
@@ -1107,6 +1107,13 @@ static void a_gate_cuts_its_own_strike(void)
     repeat_set(&in);
     recent_t *last = &in.recent[(in.recents - 1u) % RECENT_COUNT];
     EXPECT("and so does what was just played", last->part == DRUM_PART && last->source == RECENT_GATED);
+    in.loops.any_beat = 1;
+    just_played(&in, 5);
+    uint32_t kept = 0, cut = 0;
+    if (loop_full(&in.loops.loop[5])) for (uint32_t n = in.loops.chain[in.loops.loop[5].chain].head; n != NO_NOTE; n = in.loops.note[n].next) { kept++; cut += (in.loops.note[n].by_hand & BY_GATE) != 0; }
+    if (!kept || kept != cut) printf("%u kept, %u cut\n", kept, cut);
+    EXPECT("and the loop made of it", kept && kept == cut);
+    loop_empty(&in.loops, 5, instrument_tick(&in));
     uint32_t cuts = 0, was = 0;
     for (uint32_t n = 0; n < 4000u; n++) { turn(); uint32_t open = rig.drums.voice[drum].choke > 0.5f; cuts += was && !open; was = open; }
     EXPECT("and the loop cuts there too", cuts > 3u);
@@ -1129,6 +1136,51 @@ static void a_loops_level_is_a_level(void)
     int right = whole > 0.01f && half < 0.35f * whole && half > 0.15f * whole && nearly < 0.04f * whole && off < 0.001f;
     if (!right) printf("levels %g %g %g %g\n", (double)whole, (double)half, (double)nearly, (double)off);
     EXPECT("half the way is a quarter of the loudness, almost shut is almost nothing", right);
+}
+
+static void second_press_latches_held_or_not(void)
+{
+    for (uint32_t held = 40; held < 1200u; held += 380u) {
+        fresh();
+        tap(NOTE_REPEAT); wait(60);
+        press(NOTE_REPEAT);
+        EXPECT("latched at the second press", in.now.repeats && in.repeat.latch);
+        wait(held); let(NOTE_REPEAT);
+        EXPECT("and after it", in.now.repeats && in.repeat.latch);
+        wait(600); tap(NOTE_REPEAT);
+        EXPECT("the next tap ends it", !in.now.repeats && !in.repeat.latch);
+    }
+}
+
+static void a_patch_gets_its_own_number_back(void)
+{
+    uint32_t tried = 0;
+    for (uint32_t family = 0; family < SND_FAMILIES; family++) for (uint32_t place = 0; place < SND_FAMILY_PLACES; place++) for (uint32_t kind = 0; kind < SOUND_DRUMS; kind++) {
+        const snd_sound_t *at = SOUND_AT(kind, family, place);
+        if (!at) continue;
+        fresh();
+        value_put(&in, kind, J_SOUND, (int32_t)at->number);
+        wait(200);
+        float interval = rig.part[kind].target[SND_INTERVAL], speed = rig.part[kind].patch.speed;
+        for (uint32_t job = 0; job < 2u; job++) {
+            uint32_t j = job ? J_SPEED : J_INTERVAL;
+            int32_t was = in.now.value[kind][j];
+            value_put(&in, kind, j, was > VALUE_MIDDLE ? 0 : VALUE_TOP);
+            EXPECT("turned away", job ? rig.part[kind].patch.speed != speed : rig.part[kind].target[SND_INTERVAL] != interval);
+            value_put(&in, kind, j, was);
+        }
+        EXPECT("and back, the patch has its own numbers", rig.part[kind].target[SND_INTERVAL] == interval && rig.part[kind].patch.speed == speed);
+        tried++;
+    }
+    EXPECT("some sounds were tried", tried);
+}
+
+static void a_number_that_is_gone_is_a_passed_one(void)
+{
+    fresh();
+    in.now.value[0][J_KIT] = 9999;
+    EXPECT("a kit", SND_KIT_NUMBER[set_kit(&in.now)] == kit_first(0));
+    for (uint32_t kind = 0; kind < SOUND_DRUMS; kind++) { in.now.value[kind][J_SOUND] = 9999; EXPECT("a sound", set_sound(&in.now, kind)->number == sound_first(kind, 0)); }
 }
 
 static void small_rules_of_sound(void)
@@ -1172,6 +1224,9 @@ int main(int count, char **words)
     the_gate_of_repeat();
     a_gate_cuts_its_own_strike();
     a_loops_level_is_a_level();
+    second_press_latches_held_or_not();
+    a_patch_gets_its_own_number_back();
+    a_number_that_is_gone_is_a_passed_one();
     keys_of_a_hold();
     both_at_once();
     echo_of_a_kit();

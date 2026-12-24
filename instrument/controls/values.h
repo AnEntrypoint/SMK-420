@@ -120,10 +120,10 @@ static int sound_there(uint32_t kind, uint32_t number) { const snd_sound_t *at =
 static const snd_sound_t *set_sound(const set_t *s, uint32_t sound)
 {
     const snd_sound_t *at = snd_sound_numbered((uint32_t)s->value[sound][J_SOUND]);
-    return at ? at : snd_sound(sound, 0);
+    return at ? at : snd_sound_numbered(sound_first(sound, 0));
 }
 
-static uint32_t set_kit(const set_t *s) { uint32_t kit = snd_kit_numbered((uint32_t)s->value[0][J_KIT]); return kit < SND_KITS ? kit : 0u; }
+static uint32_t set_kit(const set_t *s) { uint32_t kit = snd_kit_numbered((uint32_t)s->value[0][J_KIT]); return kit < SND_KITS ? kit : snd_kit_numbered(kit_first(0)); }
 static kit_start_t set_start(const set_t *s)
 {
     uint32_t kit = set_kit(s), home = SND_KIT_HOME[kit];
