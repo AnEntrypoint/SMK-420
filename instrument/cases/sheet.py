@@ -96,7 +96,7 @@ for row, setup, control, hold, side, job, right, state, why, mine, still, never 
         elif never: state, why = 'unknown', 'no planted fault yet: ' + ' '.join(never)
     functions.append({'id': f'{row}/{setup}', 'group': WORDS[setup], 'name': (hold and hold + ' + ') + control + ': ' + job, 'played': plays, 'state': state, 'off': False, 'why': why,
         'checks': [{'name': name, 'result': {'right': 'passed', 'wrong': 'failed'}.get('not known' if name in doubt and verdict == 'right' else verdict, 'not known'),
-            'fault': 'caught' if name in planted or any(kind in EFFECT for kind in caught.get((name, setup), {}).values()) else 'missed' if (name, setup) in caught else 'none', 'at': made} for name, (verdict, _) in mine.items()]})
+            'fault': 'caught' if name in planted or any(kind in EFFECT for kind in caught.get((name, setup), {}).values()) else 'missed' if (name, setup) in caught else 'none', 'by': ' and '.join(['the tool'] * any(kind in EFFECT for kind in caught.get((name, setup), {}).values()) + ['the source'] * (name in planted)), 'at': made} for name, (verdict, _) in mine.items()]})
 functions.sort(key=lambda one: ('wrong', 'unknown', 'proven').index(one['state']))
 count = {state: sum(one['state'] == state for one in functions) for state in ('proven', 'unknown', 'wrong')}
 untested = sum(one['played'] and one['state'] != 'proven' for one in functions)

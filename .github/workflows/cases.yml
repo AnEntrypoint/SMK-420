@@ -7,7 +7,7 @@ on:
     inputs:
       run: {description: 'number of a firmware run whose package is played'}
       cases: {description: 'all, or parts of names with commas', default: all}
-concurrency: {group: 'cases-${{ github.ref }}-${{ inputs.run }}-${{ inputs.cases }}', cancel-in-progress: true}
+concurrency: {group: "cases-${{ github.ref }}-${{ inputs.run }}-${{ (inputs.cases == 'all' || !inputs.run) && 'all' || github.run_id }}", cancel-in-progress: true}
 permissions: {contents: read, actions: read}
 jobs:
   read:
@@ -19,11 +19,12 @@ jobs:
   play:
     if: inputs.run
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 120
     strategy:
       fail-fast: false
-      matrix: {share: [0, 1, 2, 3]}
-    env: {GH_TOKEN: '${{ github.token }}', CASES: '${{ inputs.cases }}', SHARE: '${{ matrix.share }}/4', RUN: '${{ inputs.run }}'}
+      max-parallel: 4
+      matrix: {share: "${{ fromJSON(inputs.cases == 'all' && '[0, 1, 2, 3, 4, 5, 6, 7]' || '[0, 1]') }}"}
+    env: {GH_TOKEN: '${{ github.token }}', CASES: '${{ inputs.cases }}', SHARE: "${{ matrix.share }}/${{ inputs.cases == 'all' && 8 || 2 }}", RUN: '${{ inputs.run }}'}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
       - uses: AnEntrypoint/smk37-emulator/tool@main
@@ -34,7 +35,9 @@ jobs:
           package=$(find "$RUNNER_TEMP/firmware" -name package.fwsc)
           sha256sum "$package" | cut -d' ' -f1 > "$RUNNER_TEMP/seen/package.sum"
           set -o pipefail
-          smk37 "$package" run "${wanted[@]}" --share "$SHARE" --cases instrument/cases --out "$RUNNER_TEMP/seen" | tee "$RUNNER_TEMP/seen/played.txt"
+          planted=()
+          if smk37 --help 2>&1 | grep -c -e '--plant' > /dev/null; then python3 -I instrument/cases/check.py instrument/cases --write; planted=(--plant still); fi
+          smk37 "$package" run "${wanted[@]}" "${planted[@]}" --share "$SHARE" --cases instrument/cases --out "$RUNNER_TEMP/seen" | tee "$RUNNER_TEMP/seen/played.txt"
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with: {name: 'seen-${{ matrix.share }}', path: '${{ runner.temp }}/seen', retention-days: 7}
@@ -47,7 +50,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
       - run: |
-          for share in 0 1 2 3; do gh run download "$GITHUB_RUN_ID" -n "seen-$share" -D "$RUNNER_TEMP/seen/$share"; done
+          for share in 0 1 2 3 4 5 6 7; do gh run download "$GITHUB_RUN_ID" -n "seen-$share" -D "$RUNNER_TEMP/seen/$share"; done
           test "$(cat "$RUNNER_TEMP"/seen/*/package.sum | sort -u | wc -l)" = 1
           built=$(gh run view "$RUN" --json headSha --jq .headSha)
           python3 -I instrument/cases/sheet.py "$RUNNER_TEMP/seen" "$(cat "$RUNNER_TEMP/seen/0/package.sum")" "$RUNNER_TEMP/proofs.json" "$built" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --list | tee "$RUNNER_TEMP/proofs.txt"

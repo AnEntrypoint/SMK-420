@@ -44,8 +44,8 @@ The lines of text; K1 to K8 and F1 to F4 as drawn, value in tenths of the table'
 ## Playing them
 
 The tool `smk37` of AnEntrypoint/smk37-emulator plays them: `smk37 <run> run <parts of names> --cases instrument/cases`. Here only a few at a time. All of them in Actions: the
-`cases` workflow, started by hand with the number of a firmware run, plays that run's package on four machines without building it. `ready.txt`, one name a line, lists the cases that
-must pass (`smk37 run ready`). What a run saw is kept a week as `seen-0` to `seen-3`.
+`cases` workflow, started by hand with the number of a firmware run, plays that run's package on at most four machines at once without building it. `ready.txt`, one name a line, lists the cases that
+must pass (`smk37 run ready`). What a run saw is kept a week as `seen-0` and so on.
 
 ## The proof sheet
 
