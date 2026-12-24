@@ -45,6 +45,22 @@ def hardly_told(line, old, new):
     return {old, new} in ({'<', '<='}, {'>', '>='}) and bool(re.search(r'\d\.\d|[A-Z]_(MS|DB)\b', line))
 
 
+def asked_again():
+    rows = [line.split('\t') for line in (pathlib.Path(mutate.__file__).with_name('again.tsv')).read_text().splitlines()[1:]]
+    asked, played = [], {}
+    for name, old, new, by in rows:
+        whole = (source / name).read_text()
+        if name not in FILES:
+            continue
+        if whole.count(old) != 1:
+            say(f'to be tried again, but no longer in one place: {name} {old}')
+        elif by:
+            played[name, whole.replace(old, new)] = by
+        else:
+            asked.append((name, whole, whole.index(old), old, new))
+    return asked, played
+
+
 def main():
     if subprocess.run(['git', '-C', str(root), 'cat-file', '-e', since + '^{commit}'], capture_output=True).returncode:
         since_known = 'HEAD~1'
@@ -56,7 +72,8 @@ def main():
         text = re.split(r'^#\[cfg\(test\)\]\nmod ', whole, flags=re.M)[0]
         touched = mutate.lines_since(since_known, source / name)
         todo += [(name, whole, at, old, new) for at, old, new, _ in mutate.mutants(text, rust=True) if text.count('\n', 0, at) + 1 in touched and may_compile(text, at, old)]
-    if not todo:
+    asked, played = asked_again()
+    if not todo and not asked:
         return say('no change can be made in the lines just pushed')
     if cargo('--no-run', limit=600) is None:
         return say(f'{len(todo)} changes possible, none tried: the build took all the time; the next push finds it ready')
@@ -65,18 +82,25 @@ def main():
         return say(f'the tests are {before} without a change, so nothing can be told')
     random.Random(since).shuffle(todo)
     todo.sort(key=lambda one: hardly_told(one[1].splitlines()[one[1].count('\n', 0, one[2])], one[3], one[4]))
+    todo = asked + todo
     count = {}
     for name, whole, at, old, new in todo:
         if time.time() >= end:
             break
-        (source / name).write_text(whole[:at] + new + whole[at + len(old):])
+        changed = whole[:at] + new + whole[at + len(old):]
+        (source / name).write_text(changed)
         verdict = judged()
         (source / name).write_text(whole)
-        count[verdict] = count.get(verdict, 0) + 1
         line = whole.count('\n', 0, at) + 1
+        if verdict == 'LEFT' and (name, changed) in played:
+            verdict = 'played'
+            say(f'seen by the played check {played[name, changed]}, not by a unit test: {name}:{line} {old!r} -> {new!r}')
+        count[verdict] = count.get(verdict, 0) + 1
+        if (name, whole, at, old, new) in asked:
+            say(f'tried again, {verdict}: {name}:{line} {old} -> {new}')
         if verdict == 'LEFT':
             say(f"no test sees it: {name}:{line} {' '.join(old.split())[:60]!r} -> {new!r} | {whole.splitlines()[line - 1].strip()[:140]}")
-    say(f"{count.get('caught', 0)} caught, {count.get('LEFT', 0)} left, {count.get('does not compile', 0)} do not compile, {len(todo) - sum(count.values()) + count.get('not run', 0)} of {len(todo)} not tried")
+    say(f"{count.get('caught', 0)} caught, {count.get('LEFT', 0)} left, {count.get('played', 0)} seen by a played check only, {count.get('does not compile', 0)} do not compile, {len(todo) - sum(count.values()) + count.get('not run', 0)} of {len(todo)} not tried")
 
 
 main()
