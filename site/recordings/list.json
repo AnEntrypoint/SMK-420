@@ -8,27 +8,6 @@
    "build": "9900747"
   },
   {
-   "file": "demo-techno",
-   "title": "TECHNO",
-   "bpm": 130,
-   "length": "Six bars",
-   "build": "9900747"
-  },
-  {
-   "file": "demo-psytrance",
-   "title": "PSYTRANCE",
-   "bpm": 145,
-   "length": "Six bars",
-   "build": "9900747"
-  },
-  {
-   "file": "demo-psydub",
-   "title": "PSYDUB",
-   "bpm": 100,
-   "length": "Six bars",
-   "build": "9900747"
-  },
-  {
    "file": "demo-broken",
    "title": "BROKEN",
    "bpm": 133,
@@ -43,29 +22,15 @@
    "build": "9900747"
   },
   {
-   "file": "techno",
-   "title": "TECHNO, longer",
-   "bpm": 135,
-   "length": "Sixteen bars",
-   "build": "9900747"
-  },
-  {
    "file": "dub-techno",
-   "title": "DUB TECHNO, longer",
+   "title": "DUB TECHNO",
    "bpm": 122,
    "length": "Sixteen bars",
    "build": "9900747"
   },
   {
-   "file": "psytrance",
-   "title": "PSYTRANCE, longer",
-   "bpm": 145,
-   "length": "Sixteen bars",
-   "build": "8dfd575"
-  },
-  {
    "file": "psydub",
-   "title": "PSYDUB, longer",
+   "title": "PSYDUB",
    "bpm": 95,
    "length": "Sixteen bars",
    "build": "9900747"

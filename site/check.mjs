@@ -1,5 +1,6 @@
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { CONTROLS, MC_ROWS, DECIDED_NOT_BUILT, PLANNED, LEAVING, LOW_SAYS } from './content/controls.mjs';
+import { DEMOS } from './content/demos.mjs';
 import { PLAIN, stateOf } from './content/faults.mjs';
 
 const [out, live] = process.argv.slice(2), here = new URL('.', import.meta.url).pathname, wrong = [];
@@ -35,6 +36,8 @@ for (const f of html) {
   if (/lanmower@|@gmail|\/home\/|192\.168\./.test(page)) no(f, 'private text');
 }
 const audit = await readFile(here + '../ANALYSIS.md', 'utf8'), signed = /^Signed: [0-9a-f]{64}$/m.test(audit);
+const clap = facts.drums.findIndex(d => /clap|snap/i.test(d));
+for (const d of DEMOS) if (clap >= 0 && [...d.events, ...(d.before ?? [])].some(([, what, key, v]) => what === 2 && key === clap && v)) no('demos', d.id + ' strikes a clap');
 if (!signed) for (const f of files) {
   if (/\.(fwsc|fwpk|ufw|bin)$/.test(f)) no(f, 'a package on the site before the analysis is signed');
   if (text[f] && /download=|\.fwsc|requestMIDIAccess/.test(text[f])) no(f, 'an install or download before the analysis is signed');

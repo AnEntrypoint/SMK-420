@@ -1,5 +1,5 @@
 const B = { KNOB_BANK: 0, FADER_BANK: 1, BACK: 2, OUT: 3, OCTAVE_DOWN: 4, OCTAVE_UP: 5, ARP: 6, REPEAT: 7, SCALE: 8, CHORD: 9, GLOBE: 10, BT: 11, PATCH: 12, PARA: 13, FX: 14, SEQ: 15, PLAY: 16, REC: 17 };
-const BUTTON = 0, PAD = 1, KEY = 2, KNOB = 3, KICK = 0, CLAP = 3, HAT = 6, OPEN = 10;
+const BUTTON = 0, PAD = 1, KEY = 2, KNOB = 3, KICK = 0, HAT = 6;
 
 function script(write) {
   const events = [], says = [];
@@ -26,7 +26,7 @@ const BEAT = 500, DUB_BEAT = 492;
 const four = [0, 1, 2, 3].map(b => [b, KICK, 0.2, 118]);
 const offs = [0.5, 1.5, 2.5, 3.5].map(b => [b, HAT, 0.1, 84]);
 const loop = s => s.say('Press an empty pad. It turns red.').pad(0).wait(1300)
-  .say('Play. The recording begins with your first note.').bar(BEAT, [...four, ...offs, [1, CLAP, 0.2], [3, CLAP, 0.2]]).wait(4 * BEAT)
+  .say('Play. The recording begins with your first note.').bar(BEAT, [...four, ...offs]).wait(4 * BEAT)
   .say('Press the pad again, on the beat. It turns green and the loop plays.').pad(0).wait(4 * BEAT);
 const stab = s => s.tap(B.PATCH).tap(B.PATCH);
 const dub = s => s.say('Hold PATCH and press low D: the dub kit and its sounds.').down(B.PATCH).wait(600).key(2, 120).wait(300).up(B.PATCH).wait(500)
