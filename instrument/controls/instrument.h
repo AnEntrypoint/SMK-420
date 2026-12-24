@@ -340,7 +340,8 @@ static void levels_out(const instrument_t *i, set_t *to) { for (uint32_t pad = 0
 static void levels_in(instrument_t *i) { for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) if (loop_full(&i->loops.loop[pad])) { i->loops.loop[pad].own[OWN_LEVEL] = (int16_t)(i->now.level[pad] << 7); snd_rig_level(i->rig, pad, i->now.level[pad] << 7); } }
 static void briefs_settle(instrument_t *i);
 SND_RARE static void act_ends(instrument_t *i);
-static void swap_keep(instrument_t *i) { if (i->acting) act_ends(i); i->hits += ACT_HITS; briefs_settle(i); levels_out(i, &i->now); i->was = i->now; i->swapped = SWAPPED_SET; i->swapped_step = ++i->loops.step; }
+static void swap_keeps(instrument_t *i) { i->hits += ACT_HITS; briefs_settle(i); levels_out(i, &i->now); i->was = i->now; i->swapped = SWAPPED_SET; i->swapped_step = ++i->loops.step; }
+static void swap_keep(instrument_t *i) { if (i->acting) act_ends(i); swap_keeps(i); }
 
 static uint32_t drum_in_hand(const instrument_t *i) { return i->drum_held < KIT_DRUMS && !i->now.repeats && i->ms - i->drum_held_ms >= HOLD_MS ? i->drum_held : (uint32_t)NOBODY; }
 static uint32_t held_pads(const instrument_t *i) { uint32_t pads = 0; for (uint32_t pad = 0; pad < PAD_COUNT; pad++) pads |= (uint32_t)(((uint32_t)(i->pads & ~i->pads_chose) >> pad & 1u) && loop_full(&i->loops.loop[pad])) << pad; return pads; }
@@ -788,9 +789,8 @@ static void sets_change_places(set_t *a, set_t *b)
     for (uint32_t n = 0; n < sizeof(set_t) / 2u; n++) { uint16_t was = x[n]; x[n] = y[n]; y[n] = was; }
 }
 
-SND_RARE static void swap_back(instrument_t *i)
+SND_RARE static void swap_returns(instrument_t *i)
 {
-    if (i->acting) act_ends(i);
     briefs_settle(i);
     uint32_t what = i->swapped;
     if (what == SWAPPED_LOOPS) { int16_t tempo = i->was.value[0][J_TEMPO]; i->was = i->now; i->now.value[0][J_TEMPO] = tempo; }
@@ -807,6 +807,8 @@ SND_RARE static void swap_back(instrument_t *i)
     instrument_everything(i);
     act_later(i, ACT_TAKEN_BACK, 0);
 }
+
+static void swap_back(instrument_t *i) { if (i->acting) act_ends(i); swap_returns(i); }
 
 SND_RARE static void lines_taken_back(instrument_t *i)
 {
@@ -826,7 +828,7 @@ SND_RARE static void undo(instrument_t *i)
     if (l->take != NO_PAD && !loop_full(&l->loop[l->take])) { uint32_t pad = l->take; loops_throw(l, now); loops_settle(i, l->step, 0, 0); i->picked = (uint8_t)pad; says(i, SAYS_THROWN, pad); return; }
     for (uint32_t n = l->backs; n-- && back;) if (!l->back[n].thrown) { newest = l->back[n].step; break; } else if (!n) back = 0;
     if (i->swapped && (!back || nearer(i->swapped_step, newest)) && (!turned || nearer(i->swapped_step, step))) {
-        swap_back(i);
+        swap_returns(i);
         says(i, SAYS_BACK, NOBODY);
         return;
     }
@@ -920,7 +922,7 @@ SND_RARE static void lines_keep(instrument_t *i, uint32_t place, int keeps)
 
 SND_RARE static void moment_opens(instrument_t *i)
 {
-    swap_keep(i);
+    swap_keeps(i);
     i->swapped = SWAPPED_MOMENT;
     i->was.playing = (uint16_t)loops_heard_next(i);
     lines_stop_coming(i);
