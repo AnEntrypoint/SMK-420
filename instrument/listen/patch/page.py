@@ -63,10 +63,21 @@ def card(key, name, job, buttons):
     return f'<article><h4>{html.escape(name)}</h4><p>{html.escape(job)}</p><div class="plays">{buttons}</div>{marks(key)}</article>'
 
 
+def passed():
+    file = gate.FOLDER.parent / 'list.json'
+    if not file.exists():
+        file = pathlib.Path(__file__).parent / 'list.json'
+    listed = json.loads(file.read_text())
+    sounds = {f: {e['name'] for e in listed['sounds'] if e['family'].lower() == f and e['state'] == 'passed'} for f in FAMILIES}
+    kits = {f: {e['name'] for e in listed['kits'] if e['family'].lower() == f and e['state'] == 'passed'} for f in FAMILIES}
+    return sounds, kits
+
+
 def main():
     out, asked = pathlib.Path(sys.argv[1]), sys.argv[2:] or FAMILIES
     out.mkdir(parents=True, exist_ok=True)
     blocks, links = [], []
+    passed_sounds, passed_kits = passed()
     for family in FAMILIES:
         if family not in asked or not (gate.FOLDER / f'{family}.py').exists():
             continue
@@ -76,7 +87,7 @@ def main():
         for kind in KINDS:
             cards = []
             for name, sound in module.SOUNDS.items():
-                if sound['kind'] != kind:
+                if sound['kind'] != kind or name not in passed_sounds[family]:
                     continue
                 buttons = ''
                 for way, label in (('soft', 'Soft'), ('hard', 'Hard'), ('dials', 'Dials')):
@@ -88,6 +99,8 @@ def main():
                 parts.append(f'<h3>{KIND_TITLES[kind]}</h3><div class="wall">{"".join(cards)}</div>')
         cards = []
         for name, kit in getattr(module, 'KITS', {}).items():
+            if name not in passed_kits[family]:
+                continue
             buttons = ''
             for drum in (d for d in kit['drums'] if 'SND_' + d in DRUM):
                 label = kit.get('names', {}).get(drum, drum.replace('_', ' ').capitalize())
