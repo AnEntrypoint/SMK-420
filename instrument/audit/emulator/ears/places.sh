@@ -5,7 +5,7 @@ out=$2
 what=${3:-places}
 case $what in
     places) names=(loops state soundings sounding sounding_size kick sounds loud velocity level duck healed);;
-    lines) names=(first size state kept on);;
+    lines) names=(first size state kept on value row filter reverb delay drive phaser crush cloud noise scatter shimmer);;
 esac
 here=$(cd "$(dirname "$0")" && pwd)
 cp "$here/$what.c" "$tree/firmware/src/audit_$what.c"

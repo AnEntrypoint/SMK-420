@@ -1263,7 +1263,7 @@ fn moves_an_a_key_keeps(k: &mut Keyboard) {
     k.wait(2500);
 }
 
-struct Told { found: Longest, late: u64, hands: (f64, f64), turn: u64 }
+struct Told { found: Longest, late: u64, hands: (f64, f64), turn: u64, from: usize }
 
 fn measured(k: &mut Keyboard, cost: &Listed, what: &str, mut play: impl FnMut(&mut Keyboard, &mut Longest)) -> Told {
     let kinds = PART_NAMES.len() as u32;
@@ -1271,12 +1271,13 @@ fn measured(k: &mut Keyboard, cost: &Listed, what: &str, mut play: impl FnMut(&m
     let late = k.starved();
     k.m.soc.turns.forget();
     k.forget();
+    let from = k.m.soc.periph.audio.len();
     let mut found = Longest::default();
     play(k, &mut found);
     let blocks = k.word(cost.at).max(1);
     let most: Vec<f64> = (0..kinds).map(|i| (k.word(cost.at + 4 + 4 * i) as f64 / TICKS_A_US).round()).collect();
     let mean: Vec<f64> = (0..kinds).map(|i| (k.word(cost.at + 4 + 4 * (kinds + i)) as f64 / TICKS_A_US / blocks as f64).round()).collect();
-    let told = Told { late: k.starved() - late, hands: (most[8], mean[8]), turn: us(k, k.m.soc.turns.longest), found };
+    let told = Told { late: k.starved() - late, hands: (most[8], mean[8]), turn: us(k, k.m.soc.turns.longest), from, found };
     println!("  {what}: {blocks} blocks, {} late, loudest {}, longest in us: whole {}, core 0 without waiting {}, core 1 {}, hands {} and {} on average, turn of the main loop {}", told.late, k.loudest(), most[WHOLE], told.found.near, told.found.far, most[8], mean[8], told.turn);
     println!("    the longest block by part: {}; mean by part {mean:?}; {} of {} blocks over {AIM_US} us, by their largest part {:?}", told.found.parts(), told.found.over.values().sum::<u32>(), told.found.seen, told.found.over);
     told
@@ -1347,22 +1348,25 @@ fn moving(s: &Stage, r: &mut Report) {
     }
 }
 
+const PLAIN_KEY: u8 = 9;
+const KEEPING_KEY: u8 = 8;
+
 fn recall(s: &Stage, r: &mut Report) {
     let (cost, lines) = (cost_of(s), Lines::of(s));
     let mut k = strictly(s, "recall");
     sixteen_loops(&mut k);
-    call(&mut k, 0);
+    call(&mut k, PLAIN_KEY);
     k.wait(60);
-    called(&mut k, 0);
+    called(&mut k, PLAIN_KEY);
     moves_an_a_key_keeps(&mut k);
     all_there(&mut k, r, "before the keys");
-    call(&mut k, 2);
+    call(&mut k, KEEPING_KEY);
     k.wait(60);
-    called(&mut k, 2);
-    let (run, kept, plain) = (lines.run(&mut k), lines.kept_by(&mut k, 2), lines.kept_by(&mut k, 0));
+    called(&mut k, KEEPING_KEY);
+    let (run, kept, plain) = (lines.run(&mut k), lines.kept_by(&mut k, KEEPING_KEY as u32), lines.kept_by(&mut k, PLAIN_KEY as u32));
     r.expect(&format!("{run} moves run, the second key keeps {kept}, the first {plain}"), kept >= 90 && plain == 0);
     for (name, notes, how_many) in FULL {
-        for (key, wakes) in [(0u8, false), (2, true), (0, false), (2, true)] {
+        for (key, wakes) in [(PLAIN_KEY, false), (KEEPING_KEY, true), (PLAIN_KEY, false), (KEEPING_KEY, true)] {
             let what = format!("{name}, a key that {} {kept} moves", if wakes { "wakes" } else { "puts to sleep" });
             let before = measured(&mut k, &cost, &format!("{what}: the second before"), |k, found| { struck(k, &notes, false); struck(k, &notes, true); drums(k, how_many); found.pass(k, &cost, 1000); });
             k.button(smk37::keyboard::PATCH, true);
@@ -1415,13 +1419,96 @@ fn chords(s: &Stage, r: &mut Report) {
     }
 }
 
+const HELD: [&[u8]; 4] = [&[], &[67], &[60, 63, 67, 70], &[48, 55, 60, 63, 67]];
+const HELD_WITH_BASS: [&[u8]; 4] = [&[36], &[67], &[60, 63, 67, 70], &[48, 55, 60, 63, 67]];
+
+fn up(k: &mut Keyboard, hold: Option<u8>, knobs: &[u8]) {
+    if let Some(hold) = hold { k.button(hold, true); k.wait(400); }
+    for _ in 0..60 { for &enc in knobs { k.act(Action::Enc { enc, clicks: 2 }); } k.wait(8); }
+    if let Some(hold) = hold { k.button(hold, false); }
+    k.wait(300);
+}
+
+struct Missed { at_ms: f64, again: bool, step_in: i32, step_out: i32 }
+
+fn missed_blocks(k: &Keyboard, from: usize) -> (Vec<Missed>, i32) {
+    let audio = &k.m.soc.periph.audio;
+    let size = 2 * FRAMES;
+    let first = from.div_ceil(size).max(2);
+    let step = |at: usize| (0..2).map(|side| (audio[at + side] as i32 - audio[at + side - 2] as i32).abs()).max().unwrap_or(0);
+    let same = |half: usize| {
+        let (now, before) = (&audio[half * size..(half + 1) * size], &audio[(half - 2) * size..(half - 1) * size]);
+        now == before && now.iter().any(|v| v.abs() > 4)
+    };
+    let mut found = vec![];
+    let mut usual = 0;
+    for half in first..audio.len() / size - 1 {
+        if same(half) {
+            found.push(Missed { at_ms: (half * size - from) as f64 / 2.0 / 44.1, again: half > first && same(half - 1), step_in: step(half * size), step_out: step((half + 1) * size) });
+        } else if !same(half - 1) { usual = usual.max(step(half * size)); }
+    }
+    (found, usual)
+}
+
+fn heard_when_missed(k: &Keyboard, what: &str, told: &Told) {
+    let (missed, usual) = missed_blocks(k, told.from);
+    if missed.is_empty() { println!("    {what}: no block is played twice"); return; }
+    let mut longest = 0;
+    let mut row = 0;
+    for m in &missed { row = if m.again { row + 1 } else { 1 }; longest = longest.max(row); }
+    let step = missed.iter().map(|m| m.step_in.max(m.step_out)).max().unwrap_or(0);
+    println!("    {what}: {} blocks are the one from two blocks before once more, {longest} in a row at most, the first {:.1} ms after the chord; the largest step at their edges {step} of 32767, at the edges of the others {usual}", missed.len(), missed[0].at_ms);
+    println!("    at ms {:?}", missed.iter().take(24).map(|m| (m.at_ms * 10.0).round() / 10.0).collect::<Vec<_>>());
+}
+
+fn values(s: &Stage, k: &mut Keyboard) -> Vec<Vec<u16>> {
+    let told = std::fs::read_to_string(format!("{}/lines.txt", s.folder)).expect("lines.txt from places.sh");
+    let get = |name: &str| told.lines().find_map(|l| l.strip_prefix(name)?.strip_prefix(' ')?.parse::<u32>().ok()).unwrap_or_else(|| panic!("no place {name}"));
+    let first = s.symbol("instrument") + get("value");
+    let row = get("row");
+    let mut read = |sound: u32, jobs: &[&str]| jobs.iter().map(|job| k.word(first + sound * row + 2 * get(job)) as u16).collect::<Vec<_>>();
+    let mut all: Vec<Vec<u16>> = (0..4).map(|sound| read(sound, &["filter", "reverb", "delay", "drive", "phaser", "crush"])).collect();
+    all.push(read(0, &["cloud", "noise", "scatter", "shimmer"]));
+    all
+}
+
+fn crowded(s: &Stage, r: &mut Report, loops: bool) {
+    let cost = cost_of(s);
+    let mut k = strictly(s, if loops { "crowd with loops" } else { "crowd" });
+    k.wait(2500);
+    if loops { sixteen_loops(&mut k); all_there(&mut k, r, "crowd"); }
+    let with = if loops { "16 loops" } else { "no loop" };
+    for (setting, knobs) in [("knobs as they are", None), ("FILTER of the four sounds to the top", Some((None, [3u8].as_slice()))), ("the same with REVERB, DELAY and DRIVE of each", Some((None, [0, 1, 5].as_slice()))), ("the same with PHASER and CRUSH of each, CLOUD, NOISE, SCATTER and SHIMMER", Some((Some(smk37::keyboard::FX), [4, 5].as_slice())))] {
+        if let Some((hold, knobs)) = knobs { for _ in 0..4 { up(&mut k, hold, knobs); next_sound(&mut k); } }
+        if setting.contains("CLOUD") { up(&mut k, Some(smk37::keyboard::KNOB_BANK), &[0, 4, 5, 6]); }
+        k.wait(1000);
+        println!("  {with}, {setting}: FILTER, REVERB, DELAY, DRIVE, PHASER, CRUSH of the four sounds, then CLOUD, NOISE, SCATTER, SHIMMER, of 16383: {:?}", values(s, &mut k));
+        for (name, notes, held) in [("LEAD, STAB and PAD held a second, then 12 drums", HELD, 1000), ("the same with BASS", HELD_WITH_BASS, 1000), ("LEAD, STAB, PAD and 12 drums at once", HELD, 0)] {
+            let what = format!("{with}, {setting}, {name}");
+            let told = measured(&mut k, &cost, &what, |k, found| {
+                struck(k, &notes, true);
+                if held > 0 { found.pass(k, &cost, held); }
+                for _ in 0..6 { drums(k, 12); found.pass(k, &cost, 180); }
+                struck(k, &notes, false);
+                found.pass(k, &cost, 900);
+            });
+            heard_when_missed(&k, &what, &told);
+            judged(&mut k, r, &what, &told);
+        }
+    }
+    pieces_counted(s, &mut k, r, with);
+}
+
+fn crowd(s: &Stage, r: &mut Report) { crowded(s, r, false); }
+fn crowd_loops(s: &Stage, r: &mut Report) { crowded(s, r, true); }
+
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let s = Stage { package: std::fs::read(&a[1]).expect("package"), folder: a[2].clone(), all: symbols(&a[2]) };
     let mut r = Report::default();
     let play: fn(&Stage, &mut Report) = match a[3].as_str() {
         "same" => same, "memory" => memory, "flicker" => flicker, "calibration" => calibration, "second_core" => second_core, "worn" => worn,
-        "link" => link, "cable" => cable, "flood" => flood, "orders" => orders, "clocks" => clocks, "battery" => battery, "plugs" => plugs, "replug" => replug, "unpaid" => unpaid, "unplugged" => unplugged, "wakes" => wakes, "given_up" => given_up, "store" => store, "pieces" => pieces, "scene" => scene, "stored_loops" => stored_loops, "speeds" => speeds, "stream" => stream, "long" => long, "moving" => moving, "resting" => resting, "recall" => recall, "chords" => chords,
+        "link" => link, "cable" => cable, "flood" => flood, "orders" => orders, "clocks" => clocks, "battery" => battery, "plugs" => plugs, "replug" => replug, "unpaid" => unpaid, "unplugged" => unplugged, "wakes" => wakes, "given_up" => given_up, "store" => store, "pieces" => pieces, "scene" => scene, "stored_loops" => stored_loops, "speeds" => speeds, "stream" => stream, "long" => long, "moving" => moving, "resting" => resting, "recall" => recall, "chords" => chords, "crowd" => crowd, "crowd_loops" => crowd_loops,
         other => panic!("no fault called {other}"),
     };
     play(&s, &mut r);

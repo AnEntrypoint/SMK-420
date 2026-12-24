@@ -42,6 +42,7 @@
   ],
   "pass": [
     {"firmware":"ours","faults":"load"},
+    {"firmware":"ours","faults":"crowd crowd_loops"},
     {"firmware":"ours","faults":"resting moving"},
     {"firmware":"ours","faults":"recall"},
     {"firmware":"ours","faults":"chords"},
@@ -55,5 +56,9 @@
     {"firmware":"ours","faults":"same memory flicker"},
     {"firmware":"ours","faults":"long"},
     {"firmware":"ours","faults":"pieces speeds"}
+  ],
+  "crowd": [
+    {"firmware":"ours","faults":"crowd crowd_loops"},
+    {"firmware":"ours","faults":"recall"}
   ]
 }
