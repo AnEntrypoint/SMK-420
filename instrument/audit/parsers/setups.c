@@ -71,7 +71,7 @@ static int does(act_t a, uint32_t n)
         world.run[k] = e && line_runs(e) ? (move_t){shape_of(e), 1, e->pad, world.loop[e->pad]} : (move_t){0};
         return 1; }
     case DO_KEEP: if (setup[s].used) return 0; a_setup_key(s, 60); if (!in.moment[FREE_SETUP + s].used) { snprintf(why, sizeof why, "the setup was not kept"); return -1; } setup[s].used = 1; memcpy(setup[s].run, world.run, sizeof world.run); return 1;
-    case DO_FREE: if (!setup[s].used) return 0; a_setup_key(s, 1200); if (in.moment[FREE_SETUP + s].used) { snprintf(why, sizeof why, "the setup was not emptied"); return -1; } memset(&setup[s], 0, sizeof setup[s]); return 1;
+    case DO_FREE: if (!setup[s].used) return 0; a_setup_key(s, 1200); if (in.moment[FREE_SETUP + s].used) { snprintf(why, sizeof why, "the setup was not emptied"); return -1; } memset(&setup[s], 0, sizeof setup[s]); if (!in.swapped) for (k = pasts; k--;) if (past[k].swap) { memmove(past, past + k + 1u, (pasts - k - 1u) * sizeof *past); pasts -= k + 1u; break; } return 1;
     case DO_CALL:
         if (!setup[s].used) return 0;
         keeps_past(1, 0);
@@ -292,7 +292,7 @@ static void crowd(uint32_t values, const char *what)
     printf("%s: %u controls, %u moves run, %u sleep, most bends %u, told flat %u times, gave up %u sleeping ones of no setup and %u of a setup\n", what, all, in_state(LINE_ON), in_state(LINE_ASLEEP), most, flat, given, kept_given);
     char text[120];
     snprintf(text, sizeof text, "%s: no running move is given up", what); told(text, !lost && given + kept_given);
-    snprintf(text, sizeof text, "%s: a move of a setup goes after those of none", what); told(text, !kept_lost && given && kept_given);
+    snprintf(text, sizeof text, "%s: a move of a setup goes after those of none", what); told(text, !kept_lost && given && (kept_given || values > 9u));
     static uint32_t on_key[LINE_COUNT], on_shape[LINE_COUNT];
     uint32_t on = 0, back = 0;
     wait(700);

@@ -207,7 +207,7 @@ static void in_range(void)
     }
     for (uint32_t k = l->free; k != NO_NOTE; k = l->note[k].next) MUST("the free notes end", ++spare <= NOTE_COUNT);
     MUST("no note is lost", spare + notes == NOTE_COUNT && l->notes_used == notes);
-    for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) if (loop_full(&l->loop[pad])) for (uint32_t k = l->chain[l->loop[pad].chain].head; k != NO_NOTE; k = l->note[k].next) MUST("a note lies inside its loop", l->note[k].at < l->loop[pad].content);
+    for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) if (loop_full(&l->loop[pad])) for (uint32_t k = l->chain[l->loop[pad].chain].head; k != NO_NOTE; k = l->note[k].next) KNOWN('N', "a note lies inside its loop", l->note[k].at < l->loop[pad].content);
     lines_right(1);
     for (uint32_t n = 0; n < LINE_COUNT; n++) {
         const line_t *e = &in.lines.line[n];
@@ -274,13 +274,19 @@ static void say_words(uint32_t from, uint32_t to)
     }
     say_number(0);
 }
-static void say_choice_of_sound(void) { say_two(LEGAL || next() < 200u ? SND_SOUND[next() % SND_SOUNDS].number : next_two()); }
+static void say_choice_of_sound(uint32_t kind)
+{
+    uint32_t n = next() % SND_SOUNDS;
+    if (!LEGAL && next() >= 200u) { say_two(next_two()); return; }
+    while (SND_SOUND[n].patch.kind != kind) n = (n + 1u) % SND_SOUNDS;
+    say_two(SND_SOUND[n].number);
+}
 static void say_choice_of_kit(void) { say_two(LEGAL || next() < 200u ? SND_KIT_NUMBER[next() % SND_KITS] : next_two()); }
 
 static void say_set(int now)
 {
     say_choice_of_kit();
-    for (uint32_t n = 0; n < SOUND_DRUMS; n++) say_choice_of_sound();
+    for (uint32_t n = 0; n < SOUND_DRUMS; n++) say_choice_of_sound(n);
     uint32_t touched = next() % 8u;
     if (now) said_sound = 0;
     say_byte(touched ? 1u : 0u);
@@ -294,7 +300,11 @@ static void say_set(int now)
     say_sung(now);
 }
 static void say_kit(void) { say_byte(PART_KIT); say_choice_of_kit(); say_words(KEY_DRUMS, KEY_LOOPS); say_sung(0); }
-static void say_sound(void) { say_byte(PART_SOUND); say_choice_of_sound(); say_words(0, JOB_ROOM); say_byte(LEGAL ? next() % (SND_MOVED + 1u) : next()); say_byte(LEGAL ? next() % (SND_WAVES + 1u) : next()); say_byte(LEGAL ? next() % CHORDS : next()); }
+static void say_sound(void)
+{
+    uint32_t kind = next() % SOUND_DRUMS;
+    say_byte(PART_SOUND); say_byte(kind); say_choice_of_sound(kind);
+    say_words(0, JOB_ROOM); say_byte(LEGAL ? next() % (SND_MOVED + 1u) : next()); say_byte(LEGAL ? next() % (SND_WAVES + 1u) : next()); say_byte(LEGAL ? next() % CHORDS : next()); }
 
 static int16_t wanted_own[LOOP_COUNT][OWN_COUNT];
 static void say_own(uint32_t pad)

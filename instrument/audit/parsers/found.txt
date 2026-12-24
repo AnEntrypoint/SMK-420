@@ -10,3 +10,4 @@ fuzz_held|0004777777|stop and play while E is held
 fuzz_held|100004ff|the speed knob while E is held
 fuzz_held|07446710646c0738f9c6|one step back after stop and play
 fuzz_moves|007031|a control turned longer than its loop
+fuzz_moves|5b572666ae81c78b283592edff775d406ed34777|a take thrown and brought back holds a note past its end
