@@ -17,4 +17,4 @@ import json, sys
 owner, name = sys.argv[1:]
 print(json.dumps(dict(id=f'{owner}/{name}', title=name, code_file='run.py', language='python', kernel_type='script', is_private=True, enable_gpu=False, enable_internet=True, dataset_sources=[], competition_sources=[], kernel_sources=[])))
 END
-kaggle kernels push -p "$folder" | sed "s/$owner/OWNER/g"
+echo "$folder"
