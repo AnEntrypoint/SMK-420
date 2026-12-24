@@ -251,6 +251,37 @@ static void spans(void)
     told("a span, a distance or a count past 16 bits is refused, not cut", !odd);
 }
 
+static void ranges(void)
+{
+    static const uint32_t PLACES[] = {0, SPAN - 1, SPAN, SPAN + 1, 65535};
+    uint32_t odd = 0;
+    for (uint32_t f = 0; f < 5u; f++) for (uint32_t a = 0; a < 5u; a++) {
+        head_of_a_set(LOOP_COUNT);
+        form_line(0, 0, 0, own_key(0, OWN_LEVEL), 100, 200, 2);
+        form_round(SPAN, PLACES[f], PLACES[a], 0);
+        form_node(0, 500);
+        form_node(60, 700);
+        brings();
+        int on = lines_find(&in.lines, own_key(0, OWN_LEVEL)) != 0;
+        if (on != (PLACES[f] < SPAN && PLACES[a] < SPAN) && odd++ < 4u) printf("begun at %u, written at %u of %u: %s\n", PLACES[f], PLACES[a], (uint32_t)SPAN, on ? "taken" : "refused");
+    }
+    for (uint32_t more = 0; more < 3u; more++) {
+        head_of_a_set(LOOP_COUNT);
+        form_line(0, 0, 0, own_key(0, OWN_LEVEL), 100, 200, 3);
+        form_round(SPAN, 0, 0, 0);
+        form_node(0, 500);
+        form_node(SPAN / 2, 700);
+        form_node(SPAN / 2 - 1u + more, 900);
+        brings();
+        int on = lines_find(&in.lines, own_key(0, OWN_LEVEL)) != 0;
+        if (on != (more == 0) && odd++ < 8u) printf("bends over %u of %u ticks: %s\n", (uint32_t)SPAN - 1u + more, (uint32_t)SPAN, on ? "taken" : "refused");
+    }
+    head_of_a_set(LOOP_COUNT + 1u);
+    brings();
+    if (loop_full(&in.loops.loop[0]) || in.notice != SAYS_FULL) { odd++; printf("a set with a seventeenth loop is taken\n"); }
+    told("places past the end of a move and a seventeenth loop are refused", !odd);
+}
+
 static uint32_t keys_there(uint32_t *to, int of_setups)
 {
     uint32_t count = 0;
@@ -269,7 +300,7 @@ static void crowd(uint32_t values, const char *what)
         wait(700);
         for (uint32_t k = 0; k < all && k < (round < 3u ? 50u : 130u); k++) {
             uint32_t unkept_gone = 0, kept_gone = 0, unkept_left = 0;
-            for (uint32_t n = 0; n < LINE_COUNT; n++) { const line_t *e = &in.lines.line[n]; was[n] = e->state == LINE_ON && line_runs(e) ? e->key : NO_KEY; shape[n] = was[n] == NO_KEY ? 0u : shape_of(e); slept[n] = e->state == LINE_ASLEEP ? e->key : NO_KEY; slept_born[n] = e->born; slept_kept[n] = (uint8_t)line_kept(e); }
+            for (uint32_t n = 0; n < LINE_COUNT; n++) { const line_t *e = &in.lines.line[n]; was[n] = e->state == LINE_ON && line_runs(e) ? e->key : NO_KEY; shape[n] = was[n] == NO_KEY ? 0u : shape_of(e); slept[n] = e->state == LINE_ASLEEP || (e->state == LINE_ON && e->key == key[k]) ? e->key : NO_KEY; slept_born[n] = e->born; slept_kept[n] = (uint8_t)line_kept(e); }
             in.notice = SAYS_NOTHING;
             for (uint32_t v = 0; v < values; v++) { hand_turns(&in, key[k], (int32_t)((v & 1u ? 12000u : 1000u) + (v * 37u + k) % 900u)); turn(); turn(); turn(); turn(); }
             flat += in.notice == SAYS_FLAT;
@@ -379,7 +410,7 @@ int main(int argc, char **argv)
 {
     uint32_t many = argc > 1 ? (uint32_t)atoi(argv[1]) : 500u;
     first_of_all();
-    if (!OPEN_ONES) { wrong_loop(); first_bytes(); first_of_all(); spans(); crowd(3, "more than 96 moves"); crowd(60, "more than 3072 bends"); first_of_all(); }
+    if (!OPEN_ONES) { wrong_loop(); first_bytes(); first_of_all(); spans(); ranges(); crowd(3, "more than 96 moves"); crowd(60, "more than 3072 bends"); first_of_all(); }
     else { first_bytes(); first_of_all(); back_past_a_setup(); return wrong != 0; }
     model(many);
     return wrong != 0;

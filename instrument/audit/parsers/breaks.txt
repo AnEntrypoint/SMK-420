@@ -68,7 +68,7 @@ held_stop|instrument/controls/loops.h|        if (p->held) { uint32_t own = |   
 fuzz_held_past|instrument/controls/loops.h|        if (p->held) { uint32_t own = |        if (0) { uint32_t own = 
 fuzz_store_legal_past|instrument/controls/store.h|if (own <= OWN_COUNT) p->own[own - 1u] = (int16_t)value;|if (own < OWN_COUNT) p->own[own - 1u] = (int16_t)value;
 fuzz_store_field_hands|instrument/controls/store.h|if ((!asleep && lines_find(l, e->key)) || !loop_full(|if (!loop_full(
-fuzz_store_field|instrument/controls/store.h|if (--pad >= LOOP_COUNT || |if (--pad > LOOP_COUNT || 
+setups|instrument/controls/store.h|if (--pad >= LOOP_COUNT || |if (--pad > LOOP_COUNT || 
 load_moves|instrument/controls/instrument.h|if (i->lines.line[n].state == LINE_COMING) line_drop(&i->lines, &i->lines.line[n]);|if (i->lines.line[n].state == LINE_COMING) i->lines.line[n].state = LINE_FREE;
 fuzz_link|instrument/controls/link.h|bit; l->owes = 1; l->owes_to = l->port; return; }|bit; return; }
 counts|instrument/controls/instrument.h|    uint32_t keys_step, recents, agains, phrase_from;|    uint32_t keys_step; uint16_t recents, agains; uint32_t phrase_from;
@@ -77,10 +77,9 @@ load_moves|instrument/controls/instrument.h|        if (!loop_full(p)) continue;
 held_flat|instrument/controls/loops.h|                if (p->held && !next.held) next.origin -= (next.origin - p->before) % ticks_at(p->speed - p->held, period);\n|
 fuzz_held_past|instrument/controls/loops.h|                if (p->held && !next.held) next.origin -= (next.origin - p->before) % ticks_at(p->speed - p->held, period);\n|
 fuzz_store_legal_past|instrument/controls/store.h|        b->value = (int16_t)value;\n        if (--b->nodes) continue;|        b->value = 0;\n        if (--b->nodes) continue;
-fuzz_store_past|instrument/controls/store.h| || come.at >= come.span || come.from >= come.span|
-fuzz_store_past|instrument/controls/store.h|(b->at >= e->span || !line_adds(l, e, first ? by_place : (l->node[e->tail].at + by_place) % e->span, value))|!line_adds(l, e, first ? by_place : (l->node[e->tail].at + by_place) % e->span, value)
+setups|instrument/controls/store.h|(b->at >= e->span || !line_adds(l, e, first ? by_place : (l->node[e->tail].at + by_place) % e->span, value))|!line_adds(l, e, first ? by_place : (l->node[e->tail].at + by_place) % e->span, value)
 fuzz_store_field|instrument/controls/store.h|(by_place >= e->span || (!first && !by_place))|(0)
-fuzz_store_field|instrument/controls/store.h| || come.at >= come.span || come.from >= come.span|
+setups|instrument/controls/store.h| || come.at >= come.span || come.from >= come.span|
 fuzz_store_field_hands|instrument/controls/store.h|int there = e->state == LINE_COMING, first|int there = 1, first
 fuzz_store_hands_past|instrument/controls/lines.h|l->free = e->head; l->used = (uint16_t)(l->used - e->nodes);|l->free = e->head;
 fuzz_moves_past|instrument/controls/lines.h|        if (e->base == head) e->base = NO_NODE;\n|
@@ -107,3 +106,4 @@ repaired|instrument/controls/moves.h| || (resumes && (own == OWN_PITCH || own ==
 repaired|instrument/controls/store.h|            for (uint32_t j = 1; j < J_COUNT; j++) if (JOB[j].scope == PER_SOUND) i->coming.value[0][j] = i->coming.value[kind][j];\n|
 repaired|instrument/controls/lines.h|    e->leaps = e->at >= length;\n|
 bad_key|instrument/controls/store.h|    if (!key_repeats(key)) return 0;\n|
+undo_held|instrument/controls/linked.h|i->link.undo_down = 0; if (mc_there(i))|if (mc_there(i))
