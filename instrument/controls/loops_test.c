@@ -262,6 +262,7 @@ static void a_paced_loop_begins_at_play(void)
 {
     fresh();
     take(0, 3840, 4);
+    loops_finish(&l, now, 0);
     l.paced = 1;
     l.pace[0] = 1;
     l.top = l.loop[0].origin;
@@ -273,6 +274,7 @@ static void a_paced_loop_begins_at_play(void)
     EXPECT("after PLAY a loop whose speed moves begins at its beginning", l.head[0] == 64u);
     fresh();
     take(0, 3840, 4);
+    loops_finish(&l, now, 0);
     uint32_t first = l.note[l.chain[l.loop[0].chain].head].note, laps = 0;
     l.paced = 1;
     l.pace[0] = -1;

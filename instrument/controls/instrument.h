@@ -19,7 +19,7 @@ enum {
 enum {
     KNOB_RESTS_MS = 400, JOB_ROOM = 128, OWN_ROOM = 32, KEY_DRUMS = SOUND_COUNT * JOB_ROOM, KEY_LOOPS = KEY_DRUMS + KIT_DRUMS * CONTROL_COUNT, KEY_LIVE = KEY_LOOPS + LOOP_COUNT * OWN_ROOM, KEY_AUTOMATION = KEY_LIVE + SND_SHAPES,
     NO_KEY = 0xFFFF, CHANGE_COUNT = 64, BRIEF_COUNT = 24, SLIDE_BLOCKS = 7,
-    HANDS_ROOM = 420, HIT_COSTS = 17, MOVE_COSTS = 10, SHAPE_COSTS = 4, CURVE_COSTS = 3, SHAPES_AT_ONCE = 6
+    HANDS_ROOM = 340, HIT_COSTS = 24, MOVE_COSTS = 13, SHAPE_COSTS = 8, CURVE_COSTS = 4, PRESS_HITS = 6, UNDO_HITS = 12, REFRESH_COSTS = 68, SHAPES_AT_ONCE = 6
 };
 enum { LOW_C, LOW_CS, LOW_D, LOW_DS, LOW_E, LOW_F, LOW_FS, LOW_G, LOW_GS, LOW_A, LOW_AS, LOW_B, RESET, CHOICES, FIRST_RATE_KEY = 24, RESET_KEY = 36 };
 enum { SAYS_NOTHING, SAYS_FULL, SAYS_ALONE, SAYS_CLEAN, SAYS_DROP, SAYS_STOP, SAYS_PLAY, SAYS_BACK, SAYS_THROWN, SAYS_STORED, SAYS_CALLED, SAYS_EMPTIED, SAYS_KEPT, SAYS_NOT_THERE, SAYS_CLEARED, SAYS_DROPPED, SAYS_LOADED, SAYS_ARP_LATCHED, SAYS_REPEAT_LATCHED, SAYS_SCALE, SAYS_PADS, SAYS_DRUM, SAYS_PHRASE, SAYS_PHRASE_OFF, SAYS_FLAT, SAYS_AUTOMATION, SAYS_SOUND_GONE };
@@ -750,6 +750,7 @@ SND_RARE static void swap_back(instrument_t *i)
 
 SND_RARE static void undo(instrument_t *i)
 {
+    i->hits += UNDO_HITS;
     loops_t *l = &i->loops;
     uint32_t now = instrument_tick(i), step = 0, newest = 0, back = l->backs != 0, turned = changes_newest(i, NO_PAD, &step);
     if (l->take != NO_PAD && !loop_full(&l->loop[l->take])) { uint32_t pad = l->take; loops_throw(l, now); loops_settle(i, l->step, 0, 0); i->picked = (uint8_t)pad; says(i, SAYS_THROWN, pad); return; }
@@ -1400,6 +1401,7 @@ SND_RARE static void key_with_button(instrument_t *i, uint32_t button)
 SND_RARE static void instrument_button(instrument_t *i, uint32_t button, int down)
 {
     if (button >= BUTTON_COUNT) return;
+    i->hits += PRESS_HITS;
     touched(i);
     if (store_button(i, button, down)) return;
     if ((button == PLAY || button == REC) && mc_transport(i, button, down)) return;
@@ -1606,11 +1608,12 @@ static void instrument_run(instrument_t *i, uint32_t now_ms, uint32_t frames)
     HANDS_TOOK(HANDS_PLAYERS);
     uint32_t hits = i->hits * HIT_COSTS, room = hits < HANDS_ROOM ? HANDS_ROOM - hits : 0u;
     i->hits = 0;
+    if (i->refreshing) room = room > REFRESH_COSTS ? room - REFRESH_COSTS : 0u;
     room = shapes_go(i, from, to, room);
     HANDS_TOOK(HANDS_SHAPES);
     (void)moves_read(i, to, room);
     HANDS_TOOK(HANDS_MOVES);
-    instrument_refresh(i);
+    if (hits < HANDS_ROOM - REFRESH_COSTS) instrument_refresh(i);
     HANDS_TOOK(HANDS_REFRESH);
 }
 

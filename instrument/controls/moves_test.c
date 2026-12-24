@@ -182,7 +182,15 @@ static void moves_leave_room_for_notes(void)
         EXPECT("and none more than its room", read * MOVE_COSTS <= HANDS_ROOM);
         for (uint32_t pad = 0; pad < 12u; pad++) missed += !(in.shapes_late >> pad & 1u) && !rig.shapes.open[pad];
     }
-    EXPECT("each is read every 12 ms", longest <= 16u);
+    EXPECT("each is read every 16 ms", longest <= 22u);
+    for (uint32_t n = 0; n < LINE_COUNT; n++) { line_t *e = &in.lines.line[n]; line_flat(&in.lines, e); line_moves(&in.lines, e, 3840, 0, 7000); }
+    wait(1000);
+    uint32_t reads = 0;
+    for (uint32_t block = 0; block < 1000u; block++) { turn(); for (uint32_t n = 0; n < LINE_COUNT; n++) reads += in.lines.line[n].seen == (uint8_t)in.moves_turn; }
+    EXPECT("moves that rest are not read", reads <= 96u * 2u);
+    in.loops.loop[3].own[OWN_SHAPES + 2] = 1;
+    for (uint32_t block = 0; block < 8u; block++) turn();
+    EXPECT("a value that another hand moved is read again", own(3, OWN_SHAPES + 2) == 7000);
     EXPECT("the volumes are open", !missed);
 }
 

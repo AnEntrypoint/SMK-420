@@ -311,14 +311,35 @@ static void hand_turns(instrument_t *i, uint32_t key, int32_t value)
     i->hand_step = i->loops.step;
 }
 
+static uint32_t line_same_for(const lines_t *l, const line_t *e, uint32_t n, uint32_t place)
+{
+    uint32_t b = l->node[n].next, left = line_since(e, e->from, place);
+    if (!left) left = e->span;
+    if (b >= LINE_NODES) return left;
+    uint32_t until = line_since(e, l->node[b].at, place), wide = line_since(e, l->node[b].at, l->node[n].at);
+    int32_t by = l->node[b].value - l->node[n].value;
+    if (by < 0) by = -by;
+    if (!e->steps && by) { uint32_t same = LINE_FINE * wide / (uint32_t)by; if (same < until) until = same; }
+    return until < left ? until : left;
+}
+
+static int line_rests(const instrument_t *i, const line_t *e, uint32_t ticks)
+{
+    if (!line_runs(e)) return !e->touched && value_at(i, e->key) == e->live;
+    return !e->touched && !e->slide && !e->taking && e->rests && ticks < e->span && line_since(e, ticks, e->read_at) < e->rests && value_at(i, e->key) == e->out;
+}
+
 static void line_reads(instrument_t *i, line_t *e, uint32_t ticks)
 {
+    e->rests = 0;
     int32_t value = e->live;
     uint32_t place = !line_runs(e) || ticks < e->span ? ticks : ticks % e->span;
     if (line_runs(e)) {
         uint32_t n = line_node_at(&i->lines, e, place);
         e->reads = (uint16_t)n;
         value = line_between(&i->lines, e, n, i->lines.node[n].next, place);
+        e->rests = (uint16_t)line_same_for(&i->lines, e, n, place);
+        e->read_at = (uint16_t)place;
     }
     if (line_runs(e) && !e->steps) {
         uint32_t passed = line_since(e, place, e->from);
@@ -354,7 +375,7 @@ static uint32_t moves_read(instrument_t *i, uint32_t to, uint32_t room)
         line_t *e = &i->lines.line[n];
         if (e->state != LINE_ON) continue;
         on++;
-        uint32_t own = of_loop(e->key) ? (e->key - KEY_LOOPS) % OWN_ROOM : (uint32_t)OWN_COUNT;
+        uint32_t own = of_loop(e->key) ? ((uint32_t)e->key - KEY_LOOPS) % OWN_ROOM : (uint32_t)OWN_COUNT;
         const loop_t *p = &l->loop[e->pad];
         int goes = !l->stopped && (e->taking || loop_full(p)) && (int32_t)(p->origin - to) <= 0;
         if (own == OWN_SPEED && goes) paced |= 1u << e->pad;
@@ -364,9 +385,10 @@ static uint32_t moves_read(instrument_t *i, uint32_t to, uint32_t room)
         if (e->touched) e->touched = i->ms - e->touched_ms >= TOUCH_MS ? HAND_OFF : i->ms - e->touched_ms >= HAND_MS ? HAND_RESTS : HAND_WRITES;
         if (l->stopped && line_of_notes(own) && loop_full(p) && !e->taking && e->touched != HAND_WRITES) { room -= MOVE_COSTS; line_reads(i, e, loop_position_from_top(l, p)); continue; }
         if (!goes) continue;
-        room -= MOVE_COSTS;
         if (!e->taking && !(known >> e->pad & 1u)) { known |= 1u << e->pad; place[e->pad] = line_place(i, e, to); }
         uint32_t ticks = e->taking ? line_place(i, e, to) : place[e->pad];
+        if (line_rests(i, e, ticks)) { room--; continue; }
+        room -= MOVE_COSTS;
         if (e->touched == HAND_WRITES) {
             if (!line_goes_on(&i->lines, e, ticks)) says(i, SAYS_FLAT, e->pad);
             e->out = e->live;

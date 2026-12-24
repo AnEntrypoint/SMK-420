@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include "loops.h"
 
-enum { LINE_COUNT = 96, LINE_NODES = 3072, NO_NODE = 0xFFFF, HAND_MS = 120, TOUCH_MS = 500, JUMP = 1024, SMALL_STEP = 256, REST_TICKS = 48, LONG_REST_TICKS = 240, LINE_AWAY = 24, CONE = 4096, SEAM_TICKS = 15, LINE_KEYS = 1344 };
+enum { LINE_COUNT = 96, LINE_NODES = 3072, NO_NODE = 0xFFFF, HAND_MS = 120, TOUCH_MS = 500, JUMP = 1024, SMALL_STEP = 256, REST_TICKS = 48, LONG_REST_TICKS = 240, LINE_AWAY = 24, CONE = 4096, SEAM_TICKS = 15, LINE_KEYS = 1344, LINE_FINE = 6 };
 enum { KEPT_ASIDE = 1u << 15, KEPT_ASLEEP = 1u << 14 };
 enum { LINE_FREE, LINE_ON, LINE_ASLEEP, LINE_COMING };
 enum { HAND_OFF, HAND_RESTS, HAND_WRITES };
@@ -13,7 +13,7 @@ typedef struct { uint16_t at; int16_t value; uint16_t next; } node_t;
 typedef struct {
     uint32_t touched_ms;
     int32_t low, high;
-    uint16_t key, born, gone, woke, slept, kept, loop_born, span, head, tail, base, reads, from, at, nodes, passed;
+    uint16_t key, born, gone, woke, slept, kept, loop_born, span, head, tail, base, reads, from, at, nodes, passed, read_at, rests;
     int16_t live, before, out;
     uint8_t state, touched, pad, slide, seen, taking : 1, steps : 1, full : 1, leaps : 1;
 } line_t;

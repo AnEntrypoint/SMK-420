@@ -26,7 +26,7 @@ static void the_map_is_whole(void)
 }
 
 enum { STORED_JOBS = J_DROPS + 1 };
-#define JOBS_IN_ORDER 0xE41BA886u
+#define JOBS_IN_ORDER 0x82ECF485u
 static lines_t l;
 static int32_t reads(uint32_t ticks) { const line_t *e = lines_find(&l, 7); return e ? line_value(&l, e, ticks) : -1; }
 

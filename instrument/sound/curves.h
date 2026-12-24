@@ -87,6 +87,6 @@ static __attribute__((noinline)) float snd_curve(uint32_t shape, float x, const 
 static float snd_curves(const float x[SND_SHAPES], uint32_t open, const snd_spot_t *at, float edge)
 {
     float level = 1.0f;
-    for (; open; open &= open - 1u) { uint32_t shape = (uint32_t)__builtin_ctz(open); level *= snd_curve(shape, x[shape], at, edge); }
+    for (; open && level > 0.0f; open &= open - 1u) { uint32_t shape = (uint32_t)__builtin_ctz(open); level *= snd_curve(shape, x[shape], at, edge); }
     return level;
 }

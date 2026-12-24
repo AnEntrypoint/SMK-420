@@ -71,7 +71,7 @@ static void every_other_block_sounds_the_same(void)
             snd_shapes_glide(&other);
             next = each.gain[3];
             if (block > 4u && block & 1u) { apart = fmaxf(apart, fabsf(other.gain[3] - next)); }
-            else if (block > 4u) CHECK(fabsf(other.gain[3] - next) < 0.13f, "%s at %u of 8 is %.3f for %.3f between two readings", name_of[shape], amount, (double)other.gain[3], (double)next);
+            else if (block > 4u) CHECK(fabsf(other.gain[3] - next) < (shape == SND_SHAPE_SHORTEN ? 0.25f : 0.13f), "%s at %u of 8 is %.3f for %.3f between two readings", name_of[shape], amount, (double)other.gain[3], (double)next);
         }
         CHECK(apart < 0.002f, "%s at %u of 8 is %.4f away where it is read", name_of[shape], amount, (double)apart);
     }

@@ -225,3 +225,8 @@ moves.h|moves_test.c|if (l->stopped && line_of_notes(own)|if (0 && line_of_notes
 moves.h|moves_test.c|if (!turns \p\p room < MOVE_COSTS) continue;|if (!turns) continue;
 moves.h|moves_test.c|        i->moves_at = (uint8_t)(n + 1u);|
 moves.h|moves_test.c|if (went < e->slide) {|if (0) {
+moves.h|moves_test.c| < e->rests && value_at(i, e->key) == e->out;| < e->rests;
+moves.h|moves_test.c|if (line_rests(i, e, ticks)) { room--; continue; }|
+moves.h|moves_test.c|LINE_FINE * wide|4000u * wide
+lines.h|moves_test.c|    if (passed > most \p\p e->leaps) {|    if (passed > most) {
+instrument.h|moves_test.c|i->hits * HIT_COSTS|0u * HIT_COSTS
