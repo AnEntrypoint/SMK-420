@@ -4,7 +4,7 @@
 #include "level.h"
 #include "../controls/route.h"
 
-enum { SCR_FINE = TICKS_A_BEAT / SCR_BEAT, SCR_TOUCH_MS = 1500, SCR_START_MS = 1500, SCR_HOLD_MS = 200 };
+enum { SCR_FINE = TICKS_A_BEAT / SCR_BEAT, SCR_TOUCH_MS = 1500, SCR_START_MS = 1500, SCR_HOLD_MS = 200, SCR_LOW_MS = 1500, SCR_WARN_MS = 5000 };
 typedef struct {
     uint8_t outline[LOOP_COUNT][SCR_PARTS_MOST];
     uint32_t shape[LOOP_COUNT], turned_ms;
@@ -75,6 +75,8 @@ static void screen_loops(screen_live_t *s, const loops_t *l, uint32_t now, uint3
         if (p->state == LOOP_WAITING) v->loop[take].start = v->beat;
     }
     v->extra = &s->extra;
+    v->notes = (const uint8_t (*)[SCREEN_PARTS])s->outline;
+    v->shapes = s->shape;
 }
 
 static void screen_touch(screen_live_t *s, uint32_t control, uint32_t now_ms)
@@ -97,6 +99,7 @@ static void screen_controls(screen_live_t *s, const controls_t *c, uint32_t now_
     v->page = (uint8_t)page;
     v->side = c->side;
     v->held = page != PAGE_FIXED;
+    v->lower = (page == PAGE_PARA || page == PAGE_FX || page == PAGE_GLOBE) && now_ms - s->hold_ms >= SCR_HOLD_MS + SCR_LOW_MS;
     v->touched = s->touched ? (uint8_t)(s->touched - 1u) : SCR_NOBODY;
     for (uint32_t i = 0; i < CONTROL_COUNT; i++) {
         v->value[i] = held->get(held->self, hold, i);

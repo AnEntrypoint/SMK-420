@@ -7,7 +7,8 @@
 enum { STAGE_ITEMS = 64, STAGE_ROWS = 10, STAGE_COLUMNS = 30, STAGE_BAND = 24, STAGE_COLUMN = 8, STAGE_WIDE = 15, STAGE_FULL = 0x3FFFFFFF, STAGE_GLIDES_MS = 180, STAGE_GLIDE_STEPS = 16 };
 enum { STAGE_REST, STAGE_TAKE, STAGE_HOLD, STAGE_LOOP, STAGE_MOVED, STAGE_GLIDES, STAGE_SHAPES, STAGE_SHAPED, STAGE_LIVE, STAGE_STORE, STAGE_ERASE, STAGE_NOTICE, STAGE_DRUM, STAGE_TELLS, STAGE_SCENES };
 enum { STAGE_MARK = 2 };
-enum { ITEM_BOX, ITEM_TEXT, ITEM_SIGN, ITEM_PAD, ITEM_BEATS, ITEM_SHAPE, ITEM_LANE, ITEM_KNOBS, ITEM_DASHES, ITEM_FRAME, ITEM_KEYS, ITEM_BACK, ITEM_PATCH, ITEM_RATE };
+enum { PAD_RUNS, PAD_STILL, PAD_TAKES };
+enum { ITEM_BOX, ITEM_TEXT, ITEM_SIGN, ITEM_PAD, ITEM_BEATS, ITEM_SHAPE, ITEM_LANE, ITEM_KNOBS, ITEM_DASHES, ITEM_FRAME, ITEM_KEYS, ITEM_BACK, ITEM_PATCH };
 
 typedef struct {
     uint8_t kind, x, y, w, h, sign, style, align, lit, count;
@@ -27,6 +28,7 @@ typedef struct {
     int16_t last, home;
     uint8_t items, many, row, touched, glides, returns;
     const screen_extra_t *extra;
+    const uint8_t (*notes)[SCREEN_PARTS];
 } screen_t;
 
 #define STAGE_VIOLET SCR_RGB(178, 112, 255)
@@ -168,22 +170,26 @@ static uint32_t stage_rows(const screen_view_t *v)
 
 static void stage_pads(screen_t *s, const screen_view_t *v, int32_t y, int32_t h, uint32_t rows, int32_t second)
 {
-    int32_t first = h;
     for (uint32_t pad = 0; pad < rows * 8u; pad++) {
         const scr_loop_t *l = &v->loop[pad];
-        stage_item_t *i = stage_put(s, ITEM_PAD, (int32_t)(pad % 8u) * 30, pad < 8u ? y : y + first + 4, 28, pad < 8u ? first : second, SCR_SHADE);
-        h = pad < 8u ? first : second;
-        if (l->state == SCR_EMPTY) { i->lit = 0; continue; }
+        int32_t high = pad < 8u ? h : second, letter = high < 60 ? 18 : 34;
+        stage_item_t *i = stage_put(s, ITEM_PAD, (int32_t)(pad % 8u) * 30, pad < 8u ? y : y + h + 4, 28, high, SCR_SHADE);
+        if (l->state == SCR_EMPTY) continue;
         uint32_t state = l->coming != l->state && scr_blink(v) ? l->coming : l->state, bars = l->length / SCR_BAR;
         uint16_t ink = stage_loop_ink(l->sign);
         i->lit = 1;
         i->text[0] = l->sign;
-        i->style = state == SCR_MUTED;
-        i->ink = state == SCR_RECORDS ? SCR_RED : state == SCR_MUTED ? stage_dim(ink, 11) : ink;
-        i->paper = state == SCR_RECORDS ? SCR_RED : stage_dim(ink, state == SCR_MUTED ? 5 : 10);
+        i->sign = (uint8_t)pad;
+        i->align = (uint8_t)letter;
+        i->style = state == SCR_MUTED ? PAD_STILL : state == SCR_RECORDS ? PAD_TAKES : PAD_RUNS;
+        i->ink = state == SCR_MUTED ? stage_dim(ink, 12) : ink;
+        i->paper = state == SCR_RECORDS ? SCR_RED : stage_dim(ink, state == SCR_MUTED ? 3 : 6);
         i->count = (uint8_t)(bars > 1u && bars <= 16u ? bars : 0u);
-        i->at = l->length && l->state != SCR_RECORDS ? (int16_t)((v->beat - l->start) % l->length * (uint32_t)h / l->length) : (int16_t)h;
-        if (v->erases == pad || v->erases == 16u) { i->ink = SCR_RED; i->paper = SCR_GROUND; i->count = 0; i->at = (int16_t)(h - v->progress * h / 100); }
+        i->rest = (int16_t)high;
+        i->v = (int16_t)(l->length ? SCREEN_PARTS / 4u * (l->length > 16u * SCR_BEAT ? 4u : l->length > 8u * SCR_BEAT ? 2u : 1u) : 0u);
+        i->extra = v->shapes ? v->shapes[pad] : 0;
+        if (l->length && state != SCR_RECORDS) i->at = (int16_t)(letter + (int32_t)((v->beat - l->start) % l->length * (uint32_t)(high - letter - 2) / l->length));
+        if (v->erases == pad || v->erases == 16u) { i->ink = SCR_RED; i->paper = SCR_GROUND; i->count = 0; i->style = PAD_TAKES; i->at = 0; i->rest = (int16_t)(high - v->progress * (high - letter) / 100); }
     }
 }
 
@@ -290,17 +296,23 @@ static void stage_keys(screen_t *s, const screen_view_t *v, uint32_t page, int32
     i->paper = stage_dim(SCR_RED, 12);
 }
 
-static void stage_rates(screen_t *s, const screen_view_t *v, int32_t y, int32_t h, uint16_t ink)
+static void stage_low(screen_t *s, const screen_view_t *v, uint32_t page, uint16_t ink)
 {
-    static const uint8_t AT[8] = {0, 1, 1, 2, 2, 3, 3, 4};
-    (void)v;
-    for (uint32_t pass = 0; pass < 2u; pass++) for (uint32_t k = 0; k < 8u; k++) {
-        uint32_t black = 0x4Au >> k & 1u;
-        if (black != pass) continue;
-        stage_item_t *i = black ? stage_put(s, ITEM_RATE, AT[k] * 48 - 18, y, 36, h / 2, ink) : stage_put(s, ITEM_RATE, AT[k] * 48, y, 47, h, ink);
-        i->lit = s->extra && s->extra->bead_now == k;
-        i->count = s->extra ? s->extra->beads[k] : 0;
-        i->style = (uint8_t)black;
+    static const uint8_t AT[12] = {0, 12, 1, 52, 2, 3, 112, 4, 152, 5, 192, 6};
+    int32_t many = page == PAGE_GLOBE ? 8 : 7, wide = 240 / many;
+    for (uint32_t k = 0; k < 12u + (many == 8); k++) {
+        uint32_t black = k < 12u && (0x54Au >> k & 1u), reset = k == 12u;
+        const stage_key_t *key = &STAGE_KEYS[page][k % 12u];
+        stage_item_t *i = black ? stage_put(s, ITEM_KEYS, AT[k] * (many == 8 ? 7 : 8) / 8, 48, many == 8 ? 34 : 38, 92, ink) : stage_put(s, ITEM_KEYS, (reset ? 7 : AT[k]) * wide, 144, wide - 1, 96, reset ? SCR_RED : ink);
+        i->sign = reset ? SIGN_CROSS : key->sign;
+        i->v = reset ? SIGN_ONE : key->v;
+        i->lit = !reset && (v->choices >> k & 1u);
+        i->count = 1;
+        i->style = 4;
+        if (!reset) scr_say(i->text, sizeof i->text, key->word);
+        if (page == PAGE_GLOBE && k == 3u && !v->side) { i->sign = SIGN_SKIN; i->v = 300; if (s->extra && s->extra->low_drums) i->lit = 1; }
+        for (uint32_t mode = 0; mode < SCR_MODES && page == PAGE_GLOBE; mode++) if (SCR_MODE_KEY[mode] == k && scr_mode_on(v, mode)) i->lit = 1;
+        i->paper = i->lit ? ink : stage_dim(i->ink, page == PAGE_GLOBE && k == 11u ? 2 : reset ? 12 : black ? 14 : 7);
     }
 }
 
@@ -315,7 +327,7 @@ static void stage_eight(screen_t *s, const screen_view_t *v, int32_t y, int32_t 
 static uint32_t stage_own_faders(screen_t *s, const screen_view_t *v, uint16_t ink)
 {
     uint32_t shown = 0;
-    for (uint32_t f = 0; f < CONTROL_FADERS; f++) if (scr_of_hold(v, F1 + f) && scr_job(v, F1 + f)) { stage_sign(s, v, F1 + f, 120 + (int32_t)f * 31, 0, 27, 23, ink); shown++; }
+    for (uint32_t f = 0; f < CONTROL_FADERS; f++) if (scr_of_hold(v, F1 + f) && scr_job(v, F1 + f)) { stage_sign(s, v, F1 + f, (int32_t)f * 61 + 1, 0, 54, 36, ink); shown |= 1u << f; }
     return shown;
 }
 
@@ -328,7 +340,6 @@ static void stage_drum(screen_t *s, const screen_view_t *v)
 
 static __attribute__((noinline)) void stage_shapes(screen_t *s, const screen_view_t *v, uint32_t scene)
 {
-    static const uint8_t KEEPS = 4;
     const screen_extra_t *e = s->extra;
     uint32_t which = scene == STAGE_LIVE ? 16u : e->loop & 15u;
     uint16_t ink = scene == STAGE_LIVE ? STAGE_ORANGE : stage_loop_ink(v->loop[which].sign);
@@ -350,18 +361,15 @@ static __attribute__((noinline)) void stage_shapes(screen_t *s, const screen_vie
         stage_keys(s, v, PAGE_LOOPS, 96, 144, STAGE_BLUE);
         return;
     }
-    int32_t left = scene == STAGE_LIVE ? 12 : 0, wide = 240 - 2 * left;
-    stage_item_t *i = stage_put(s, ITEM_SHAPE, left, scene == STAGE_LIVE ? 12 : 30, wide, scene == STAGE_LIVE ? 100 : 94, ink);
+    int32_t wide = 240;
+    stage_item_t *i = stage_put(s, ITEM_SHAPE, 0, scene == STAGE_LIVE ? 46 : 30, wide, scene == STAGE_LIVE ? 88 : 94, ink);
     i->sign = (uint8_t)which;
     i->extra = scr_summed(which, e->volumes[which], SIGN_VOLUMES / 2u);
     i->at = (int16_t)(v->beat % SCR_BAR * (uint32_t)(wide - 2) / SCR_BAR);
     if (scene == STAGE_LIVE) {
-        stage_put(s, ITEM_FRAME, 0, 0, 240, 240, ink)->count = KEEPS;
-        stage_word(s, 14, 186, 100, 44, "LIVE", SCR_FACE_HERO, 0, ink);
-        stage_item_t *keys = stage_put(s, ITEM_SIGN, 120, 186, 106, 44, ink);
-        keys->sign = SIGN_KEYS;
-        keys->v = 0;
-        stage_volume_signs(s, which, 128, 14, 24, 44, ink);
+        int32_t open = sign_volumes_at(e->volumes[which], (int32_t)(v->beat % SCR_BAR) * SIGN_BAR / SCR_BAR), high = 16 + open * 84 / SIGN_ONE / 6 * 6;
+        stage_word(s, 0, 0, 240, 44, "YOU PLAY", SCR_FACE_HERO, 1, ink);
+        for (int32_t k = 0; k < 7; k++) stage_put(s, ITEM_BOX, k * 34 + 1, 240 - high, 32, high, ink);
         return;
     }
     stage_title(s, v, which, ink);
@@ -419,15 +427,16 @@ static __attribute__((noinline)) void stage_hold(screen_t *s, const screen_view_
         stage_keys(s, v, PAGE_LOOPS, 132, 108, ink);
         return;
     }
-    uint32_t faders = stage_own_faders(s, v, ink);
-    int32_t top = *word || faders ? 26 : 0, deep = top ? 49 : 62;
-    if (*word) stage_word(s, 0, 0, faders ? 116 : 240, 24, word, SCR_FACE_TEXT, 0, ink);
-    if (v->page == PAGE_REPEAT && !v->side) { stage_eight(s, v, top + 1, deep, ink); stage_rates(s, v, 144, 96, ink); return; }
-    if (v->page == PAGE_BIG || v->page == PAGE_ARP || v->page == PAGE_REPEAT) { stage_eight(s, v, top + 2, top ? 98 : 110, ink); return; }
-    if (v->page == PAGE_LOOPS) { stage_eight(s, v, 25, 28, ink); stage_keys(s, v, PAGE_LOOPS, 96, 144, ink); return; }
-    stage_eight(s, v, top + 1, deep, ink);
-    if (v->page == PAGE_SEQ) { stage_pads(s, v, 146, 45, 2, 45); return; }
-    stage_keys(s, v, v->page, 144, 96, ink);
+    if (v->page == PAGE_GLOBE && v->warning) { word = v->warning; ink = SCR_RED; }
+    if (v->lower) { stage_name(s, 0, 44, v->chosen ? v->chosen : word, ink); stage_low(s, v, v->page, STAGE_DOOR_INK[STAGE_BUTTON_OF[v->page]]); return; }
+    if (v->page == PAGE_PARA) word = "";
+    uint32_t faders = v->page == PAGE_GLOBE && v->warning ? 0u : stage_own_faders(s, v, ink);
+    int32_t top = *word || faders ? 42 : 0, room = faders ? __builtin_ctz(faders) * 61 : 240;
+    if (*word && room > 60) stage_word(s, 0, 0, room, 40, word, scr_wide_of(SCR_FACE_HERO, word) <= room ? SCR_FACE_HERO : scr_wide_of(SCR_FACE_VALUE, word) <= room ? SCR_FACE_VALUE : SCR_FACE_TEXT, 0, ink);
+    if (v->page == PAGE_LOOPS) { stage_eight(s, v, 42, 20, ink); stage_keys(s, v, PAGE_LOOPS, 100, 140, ink); return; }
+    if (v->page == PAGE_SCALE || v->page == PAGE_CHORD || v->page == PAGE_PATCH) { stage_eight(s, v, top + 1, top ? 42 : 62, ink); stage_keys(s, v, v->page, 144, 96, ink); return; }
+    if (v->page == PAGE_SEQ) { stage_eight(s, v, 1, 62, ink); stage_pads(s, v, 146, 45, 2, 45); return; }
+    stage_eight(s, v, top + 2, top ? 90 : 110, STAGE_DOOR_INK[STAGE_BUTTON_OF[v->page]]);
 }
 
 static void stage_tells(screen_t *s, const screen_view_t *v)
@@ -477,6 +486,10 @@ static void stage_glides(screen_t *s)
     stage_item_t *i = &s->item[s->items++];
     *i = s->moved;
     i->v = (int16_t)(s->last + (s->home - s->last) * s->glides / STAGE_GLIDE_STEPS);
+    int16_t now = i->v;
+    i = stage_put(s, ITEM_BACK, 0, 210, 240, 30, s->moved.ink);
+    i->v = now;
+    i->rest = s->home;
 }
 
 static void stage_moved(screen_t *s, const screen_view_t *v)
@@ -484,12 +497,18 @@ static void stage_moved(screen_t *s, const screen_view_t *v)
     uint32_t c = v->touched, job = scr_job(v, c), shows = scr_shows(v, job), own = stage_pad_held(s) && c < CONTROL_KNOBS, lanes = s->extra ? s->extra->lanes : LANE_NONE;
     uint16_t ink = v->held && scr_of_hold(v, c) ? STAGE_DOOR_INK[STAGE_BUTTON_OF[v->page]] : s->extra && s->extra->loop < 16u ? stage_loop_ink(v->loop[s->extra->loop].sign) : scr_side_ink(v);
     int back = stage_returns(s, v, c);
-    int32_t tall = lanes ? 118 : back ? 146 : 154, foot = tall + 8;
+    int32_t tall = lanes ? 118 : back ? 136 : 154, foot = tall + 8;
     stage_item_t *i = stage_sign(s, v, c, 0, 0, 240, tall, ink);
     if (own) { i->sign = STAGE_OWN[c]; i->v = s->extra->own[c]; i->count = 0; }
     if (stage_returns(s, v, c)) i->rest = (int16_t)stage_v(v->base[c]);
     s->moved = *i;
-    if (back && !lanes) { stage_item_t *b = stage_put(s, ITEM_BACK, 0, 222, 240, 18, ink); b->v = i->v; b->rest = i->rest; }
+    if (back && !lanes) {
+        stage_item_t *b = stage_put(s, ITEM_BACK, 0, 210, 240, 30, ink);
+        b->v = i->v;
+        b->rest = i->rest;
+    }
+    uint32_t meter = job == J_KEYS ? 0u : job == J_LOOPS ? 1u : job == J_DRUMS ? 2u : 3u;
+    if (meter < 3u && v->loud[meter] != SCR_NOBODY) { stage_put(s, ITEM_BOX, 0, tall, 240, 8, SCR_SHADE); if (v->loud[meter]) stage_put(s, ITEM_BOX, 0, tall, v->loud[meter] * 240 / 127, 8, SCR_GREEN); }
     char text[16] = "";
     const char *name = own ? scr_name(MAP[PAGE_STRIP][0][c], s->extra->own[c] * 16) : scr_name_at(v, c, v->value[c]);
     int32_t room = lanes ? 32 : back ? 64 : 76, wide = scr_wide_of(SCR_FACE_VALUE, name), under = foot;

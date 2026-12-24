@@ -34,6 +34,11 @@ section seven loops play
 use plays 2000
 picture 01-seven-loops-play
 call bench_knob 3 200 $ms aside
+section a knob touched, the first changed part
+call bench_loops $ms as loops
+call bench_view $ms as view
+call bench_piece as drawn
+send rect pixels
 section a knob touched
 use drawn
 picture 02-the-filter-turned

@@ -226,6 +226,7 @@ static void scr_player_notice(screen_live_t *s, const instrument_t *i, screen_vi
     if (!s->starts) { s->starts = 1; s->began_ms = v->now_ms; s->began = i->revision; }
     if (s->starts == 1 && (v->now_ms - s->began_ms >= SCR_START_MS || s->began != i->revision || s->touched)) s->starts = 2;
     if (s->starts == 1) v->notice = "SMK-420";
+    if (s->starts == 2 && v->warning && !s->touched && v->now_ms - s->began_ms < SCR_WARN_MS) { v->notice = v->warning; v->alarm = 1; }
     if (scr_in_take(i)) { v->notice = "SMK IN TAKE"; v->alarm = 1; }
     if (!says || says >= sizeof SAID / sizeof SAID[0] || i->ms - i->notice_ms >= NOTICE_MS) return;
     if (s->touched && (int32_t)(s->touched_ms - i->notice_ms) > 0) return;
@@ -289,12 +290,9 @@ static void scr_player_volumes(screen_extra_t *to, const instrument_t *i, uint32
     to->tells = says == SAYS_AUTOMATION ? TELLS_VOLUMES : says == SAYS_CLEAN ? TELLS_CLEAN : says == SAYS_DROP ? TELLS_DROP : TELLS_NOTHING;
     if (i->tapped && i->ms - i->taps_ms[(i->tapped - 1u) & 3u] < 1500u) to->tells = TELLS_TAP;
     if (controls_pair(&i->controls)) to->tells = TELLS_FLAT;
-    to->bead_now = SCR_NOBODY;
-    for (uint32_t k = 0; k < RATE_KEYS; k++) {
-        to->beads[k] = (uint8_t)(2u * PLAY_BEAT / REPEAT_TICKS[RATE_OF_KEY[k]]);
-        if (i->now.repeats && job_place(J_REPEAT_RATE, i->now.value[0][J_REPEAT_RATE]) == RATE_OF_KEY[k]) to->bead_now = (uint8_t)k;
-    }
 }
+
+#include "patches.h"
 
 static void screen_player(screen_live_t *s, const instrument_t *i, uint32_t now_ms, screen_view_t *v)
 {
@@ -320,6 +318,7 @@ static void screen_player(screen_live_t *s, const instrument_t *i, uint32_t now_
     v->extra = &s->extra;
     uint32_t drum = s->extra.drum_held ? drum_in_hand(i) : i->picked_drum;
     scr_player_values(s, i, hold, v);
+    screen_patches(i, v);
     v->station = i->station;
     v->inputs = 0;
     v->picks = drum < LOW_KEYS ? is_kick(drum) ? SCR_PICKS_KICK : SCR_PICKS_DRUM : i->picked_loop < LOOP_COUNT || i->picked_far ? SCR_PICKS_LOOP : SCR_PICKS_NOTHING;
@@ -338,6 +337,7 @@ static void screen_player(screen_live_t *s, const instrument_t *i, uint32_t now_
     if (v->held && i->chosen < LOW_KEYS && v->touched == SCR_NOBODY && SCR_PAGE[v->page].low[0][0]) {
         v->touched = (uint8_t)(SCR_LOW_KEY + i->chosen);
         v->chosen = scr_player_chosen(i, v);
+        v->lower = v->page == PAGE_PARA || v->page == PAGE_FX || v->page == PAGE_GLOBE;
     }
     scr_player_flags(s, i, v);
     scr_player_notice(s, i, v);

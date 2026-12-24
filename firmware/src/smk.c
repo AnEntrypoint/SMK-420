@@ -278,6 +278,7 @@ static int sound_rests(void)
 static void store_turn(void)
 {
     if (instrument.bring.state == BRING_ASKED) bring_reads(&instrument, &STORE_FLASH);
+    store_weighs(&instrument, &store_writer);
     int stores = instrument.store.state == STORE_WRITES, pairs = !stores && pairing_waits();
     if (!stores && !pairs) return;
     if (stores) for (uint32_t since = fm1_ms; fm1_ms - since < 60u;) screen_turn(view_turn());
@@ -370,7 +371,8 @@ static void view_start(void)
     view.take = view.touched = view.erases = SCR_NOBODY;
     view.sound = "ROUND";
     view.family = "BASS";
-    view.flags = !smk_trim_ok ? "NOT CALIBRATED" : !smk_start.watchdog ? "NO WATCHDOG" : "";
+    view.flags = "";
+    view.warning = !smk_trim_ok ? "PADS UNTUNED" : !smk_start.watchdog ? "NO WATCHDOG" : 0;
     view.page = PAGE_FIXED;
     memcpy(view.value, VALUES, sizeof VALUES);
     memcpy(view.base, VALUES, sizeof VALUES);
@@ -407,9 +409,7 @@ static int view_turn(void)
     if (turned != turns) { turns = turned; screen_touch(&live, instrument.turned, fm1_ms); }
     screen_player(&live, &instrument, fm1_ms, &view);
     screen_far(&far_shown, &instrument.far, view.held ? controls_hold(&instrument.controls) : NO_HOLD, fm1_ms, &view);
-    if (!smk_trim_ok) view.flags = "NOT CALIBRATED";
-    else if (!smk_start.watchdog) view.flags = "NO WATCHDOG";
-    else if (bootguard.failed) view.flags = "START LEFT OUT";
+    view.warning = !smk_trim_ok ? "PADS UNTUNED" : !smk_start.watchdog ? "NO WATCHDOG" : bootguard.failed ? "SETUP SKIPPED" : 0;
     return 1;
 }
 

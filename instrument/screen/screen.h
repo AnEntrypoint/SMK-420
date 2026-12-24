@@ -13,7 +13,7 @@ enum { SCR_STORE_CLOSED, SCR_STORE_OPENING, SCR_STORE_EMPTY_PLACE, SCR_STORE_REP
 
 enum { SCR_MODE_GATE, SCR_MODE_LENGTHS, SCR_MODE_IN1, SCR_MODE_IN2, SCR_MODES };
 typedef struct { uint32_t start; uint16_t length; uint8_t state, coming, level, loud; char sign; } scr_loop_t;
-enum { SCREEN_VOLUMES = 8, SCREEN_LANE = 32, SCREEN_PATCHES = 16 };
+enum { SCREEN_VOLUMES = 8, SCREEN_LANE = 32, SCREEN_PATCHES = 16, SCREEN_PARTS = 128 };
 typedef struct { char name[16]; uint8_t bright, lasts, moves, sign; } screen_patch_t;
 enum { HIT_LOW, HIT_SKIN, HIT_WOOD, HIT_METAL, HIT_NOISE, HIT_KINDS };
 typedef struct { char name[14]; uint8_t kind, lasts; } screen_drum_t;
@@ -23,7 +23,7 @@ enum { TELLS_NOTHING, TELLS_VOLUMES, TELLS_CLEAN, TELLS_DROP, TELLS_TAP, TELLS_K
 typedef struct {
     int16_t volumes[17][SCREEN_VOLUMES], lane[SCREEN_LANE], own[SCREEN_VOLUMES];
     uint16_t returns;
-    uint8_t automation, loop, lanes, lane_from, lane_written, lane_at, low_drums, pad_held, drum_held, tells, beads[8], bead_now, spare[3];
+    uint8_t automation, loop, lanes, lane_from, lane_written, lane_at, low_drums, pad_held, drum_held, tells;
 } screen_extra_t;
 _Static_assert(sizeof(screen_extra_t) % 4u == 0, "what is shown is compared by words");
 
@@ -32,13 +32,15 @@ typedef struct {
     int32_t value[CONTROL_COUNT], base[CONTROL_COUNT], cutoff, resonance, envelope[4];
     scr_loop_t loop[16];
     const screen_extra_t *extra;
+    const uint8_t (*notes)[SCREEN_PARTS];
+    const uint32_t *shapes;
     const screen_patch_t *patch;
     const screen_drum_t *drum;
-    const char *family_name;
+    const char *family_name, *warning;
     const char *given[CONTROL_COUNT], *sound, *family, *flags, *state, *chosen, *notice, *notice_small, *notice_value;
     const char *store_what, *store_where, *store_now[3], *store_there[3], *modes[SCR_MODES];
     uint16_t tempo, choices, filled, moves, missing, take_length;
-    uint8_t filters, loud[3], runs, link, side, keys_to, low_to, take, picked, next_free, page, held, touched, erases, progress, store, station, alarm, limits, bars_at, bars_of, picks, inputs, patches, patch_now, family_now, families;
+    uint8_t filters, loud[3], runs, link, side, keys_to, low_to, take, picked, next_free, page, held, touched, erases, progress, store, station, alarm, limits, bars_at, bars_of, picks, inputs, patches, patch_now, family_now, families, lower;
 } screen_view_t;
 
 enum { SCR_FACE_LABEL, SCR_FACE_TEXT, SCR_FACE_VALUE, SCR_FACE_HERO, SCR_FACE_GIANT, SCR_FACE_HUGE };
@@ -301,10 +303,13 @@ static uint32_t scr_mixed_text(uint32_t sum, const char *text)
 static uint32_t scr_seen(const screen_view_t *v)
 {
     uint32_t beat = v->beat, blink = v->runs ? 0u : v->now_ms >> 8 & 1u;
-    const char *const words[] = {v->sound, v->family, v->flags, v->state, v->chosen, v->notice, v->notice_small, v->notice_value, v->store_what, v->store_where};
+    const char *const words[] = {v->sound, v->family, v->flags, v->state, v->chosen, v->notice, v->notice_small, v->notice_value, v->store_what, v->store_where, v->warning};
     uint32_t sum = scr_summed(beat * 2u + blink, v->value, (uint32_t)(sizeof *v - __builtin_offsetof(screen_view_t, value)) / 4u);
     if (v->extra) sum = scr_summed(sum, v->extra, sizeof *v->extra / 4u);
     sum = (sum ^ (uint32_t)(uintptr_t)v->drum) * 16777619u ^ (uint32_t)(uintptr_t)v->patch;
+    if (v->shapes) sum = scr_summed(sum, v->shapes, 16);
+    if (v->patch) sum = scr_summed(sum, v->patch, sizeof(screen_patch_t) * SCREEN_PATCHES / 4u);
+    if (v->drum) sum = scr_summed(sum, v->drum, sizeof(screen_drum_t) * 12u / 4u);
     for (uint32_t i = 0; i < CONTROL_COUNT; i++) if (v->given[i]) sum = scr_mixed_text(sum, v->given[i]);
     for (uint32_t i = 0; i < sizeof words / sizeof words[0]; i++) if (words[i]) sum = scr_mixed_text(sum, words[i]);
     for (uint32_t i = 0; i < SCR_MODES && v->held; i++) sum = scr_mixed_text(sum, v->modes[i]);

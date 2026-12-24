@@ -48,6 +48,26 @@ static screen_extra_t extra;
 
 static void bases(void) { for (uint32_t c = 0; c < CONTROL_COUNT; c++) view.value[c] = view.base[c] = job_base(job_at(view.page, view.side, c)); }
 
+static uint8_t beaten[16][SCREEN_PARTS];
+static uint32_t shapes[16];
+static void plays(uint32_t pad, uint32_t from, uint32_t many, uint32_t loud) { for (uint32_t n = 0; n < many; n++) beaten[pad][(from + n) % SCREEN_PARTS] = (uint8_t)loud; }
+
+static void plays_all(void)
+{
+    static const uint8_t SUNG[8][3] = {{0, 10, 6}, {12, 3, 4}, {20, 8, 5}, {36, 14, 7}, {56, 2, 3}, {64, 12, 6}, {84, 6, 4}, {100, 20, 6}};
+    memset(beaten, 0, sizeof beaten);
+    for (uint32_t pad = 0; pad < 10u; pad += 5u) {
+        for (uint32_t n = 0; n < 32u; n += 4u) plays(pad, n, 1, n % 8u ? 3 : 7);
+        for (uint32_t n = 0; n < 32u; n++) plays(pad + 1u, n, 1, n % 4u ? 5 : 0);
+        for (uint32_t n = 0; n < 64u; n += 8u) plays(pad + 2u, n + 4u, 2, n % 32u ? 6 : 4);
+        for (uint32_t n = 0; n < 8u; n++) plays(pad + 3u, SUNG[n][0] / 2u, SUNG[n][1] / 2u, SUNG[n][2]);
+        for (uint32_t n = 0; n < 128u; n++) plays(pad + 4u, n, 1, n < 60u ? 2u + n / 12u : n < 66u ? 0u : 6u - (n - 66u) / 14u);
+    }
+    for (uint32_t pad = 0; pad < 16u; pad++) shapes[pad] = scr_summed(pad, beaten[pad], SCREEN_PARTS / 4u);
+    view.notes = (const uint8_t (*)[SCREEN_PARTS])beaten;
+    view.shapes = shapes;
+}
+
 static void rests(void)
 {
     static const struct { uint8_t state, bars; char sign; } LOOPS[16] = {{SCR_PLAYS, 1, 'D'}, {SCR_PLAYS, 2, 'B'}, {SCR_PLAYS, 4, 'S'}, {SCR_MUTED, 4, 'L'}, {SCR_PLAYS, 8, 'P'}};
@@ -69,8 +89,10 @@ static void rests(void)
     view.flags = view.state = "";
     for (uint32_t m = 0; m < SCR_MODES; m++) view.modes[m] = "";
     for (uint32_t l = 0; l < 16u; l++) { view.loop[l].state = view.loop[l].coming = LOOPS[l].state; view.loop[l].length = (uint16_t)(LOOPS[l].bars * SCR_BAR); view.loop[l].sign = LOOPS[l].sign; }
+    plays_all();
     extra.loop = SCR_NOBODY;
     extra.low_drums = 1;
+    for (uint32_t m = 0; m < 3u; m++) view.loud[m] = SCR_NOBODY;
     memcpy(extra.volumes[1], PUMPED, sizeof PUMPED);
     extra.volumes[2][2] = 1000;
     extra.volumes[4][4] = 500;
@@ -176,8 +198,13 @@ int main(int count, char **words)
     }
     static const char *const TOLD[7] = {"", "", "36-FX-tapped", "37-KNOB-BANK-tapped", "38-GLOBE-tapped", "39-keys-go-to-the-KO", "40-both-BANK-buttons"};
     for (uint32_t t = TELLS_CLEAN; t <= TELLS_FLAT; t++) { rests(); extra.tells = (uint8_t)t; if (t == TELLS_KEYS) { view.low_to = SCR_TO_KO; view.keys_to = SCR_TO_SMK; } shows(&p, TOLD[t]); }
-    static const uint8_t BEADS[8] = {2, 3, 4, 6, 8, 12, 16, 24};
-    holds(PAGE_REPEAT); memcpy(extra.beads, BEADS, 8); extra.bead_now = 4; shows(&p, "41-hold-REPEAT-rates");
+    holds(PAGE_REPEAT); view.state = "1/8T"; shows(&p, "41-hold-REPEAT-on");
+    static const uint32_t LOWER[3] = {PAGE_PARA, PAGE_FX, PAGE_GLOBE};
+    static const char *const KEYED[3] = {"46-PARA-keys", "47-FX-keys", "48-GLOBE-keys"}, *const SAID[3] = {"SQUARE", "ECHO THROW", "124.0"};
+    for (uint32_t n = 0; n < 3u; n++) { holds(LOWER[n]); view.lower = 1; view.choices = n == 2u ? 0 : n ? 4 : 256; view.state = SAID[n]; shows(&p, KEYED[n]); }
+    holds(PAGE_GLOBE); view.warning = "PADS UNTUNED"; shows(&p, "49-GLOBE-warns");
+    rests(); view.notice = "SETUP SKIPPED"; view.alarm = 1; shows(&p, "50-start-warns");
+    rests(); view.touched = F1; view.loud[0] = 90; shows(&p, "51-KEYS-with-meter");
     rests(); for (uint32_t n = 0; n < 16u; n++) view.loop[n].state = view.loop[n].coming = SCR_EMPTY; view.next_free = 0; shows(&p, "42-no-loops");
     static screen_drum_t gaps[12];
     memcpy(gaps, BEATEN[1], sizeof gaps);
@@ -194,10 +221,10 @@ int main(int count, char **words)
     holds(PAGE_LOOPS); view.drum = BEATEN[0]; view.picks = SCR_PICKS_DRUM; view.state = "RIM"; shows(&p, "35-FADER-BANK-first-kit");
     rests(); extra.automation = AUTOMATION_HELD; view.drum = BEATEN[0]; shows(&p, "15-automation");
     extra.loop = 1; shows(&p, "16-automation-loop-2");
-    rests(); extra.automation = AUTOMATION_LIVE; extra.tells = 1; shows(&p, "17-automation-live");
+    rests(); extra.automation = AUTOMATION_LIVE; extra.tells = 1; for (view.beat = 640; view.beat < 704u; view.beat += 10u) { snprintf(name, sizeof name, "17-automation-live-%u", view.beat); shows(&p, name); }
     rests(); view.touched = K4; view.value[K4] = 5200; extra.lanes = LANE_MOVE; extra.loop = 1; shows(&p, "18-filter-moved");
     holds(PAGE_FX); view.touched = K2; view.value[K2] = 9000; shows(&p, "19-FX-K2-stays");
-    holds(PAGE_FX); view.touched = F2; view.value[F2] = 5000; extra.returns = 1u << F2; shows(&p, "20-moment-returns");
+    holds(PAGE_FX); view.touched = F2; view.value[F2] = 5000; extra.returns = 1u << F2; shows(&p, "20-moment-returns"); view.touched = SCR_NOBODY; view.now_ms = 1000; settles(&p, &view); view.now_ms = 1090; for (uint32_t n = 0; n < 60u; n++) settles(&p, &view); picture(&p, "20-returns-released");
     rests(); view.touched = K7; view.value[K7] = 11000; extra.lanes = LANE_MOVE; extra.loop = 1; shows(&p, "21-pitch-moved");
     rests(); extra.pad_held = 1; extra.loop = 1; extra.lanes = LANE_MOVE; shows(&p, "26-pad-2-held");
     view.touched = K2; shows(&p, "27-pad-2-held-filter");

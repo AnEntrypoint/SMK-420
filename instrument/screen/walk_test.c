@@ -69,10 +69,12 @@ static int shows_control(uint32_t c)
 
 static int shows_key(uint32_t key)
 {
+    view.lower = 1;
     draws(0);
     view.choices = (uint16_t)(1u << key);
     uint32_t other = differs();
     view.choices = 0;
+    view.lower = 0;
     return other > 50u;
 }
 

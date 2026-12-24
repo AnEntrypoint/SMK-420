@@ -23,6 +23,8 @@ static void scr_far_loops(screen_far_t *s, const far_t *f, uint32_t count, uint3
     v->take_length = 0;
     for (uint32_t i = 0; i < LOOP_COUNT; i++) {
         scr_loop_t *to = &v->loop[i];
+        v->notes = 0;
+        v->shapes = 0;
         uint32_t told = *(const volatile uint8_t *)&f->state[i] & 7u, length = *(const volatile uint16_t *)&f->length[i], start = f->start[i], volume = f->volume[i], groups = *(const volatile uint8_t *)&f->groups[i], holds = f->holds[i];
         uint32_t parts = groups * FAR_GROUP <= FAR_PARTS ? groups : 0u;
         to->state = STATE[told];
