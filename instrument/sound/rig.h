@@ -355,14 +355,14 @@ static void snd_rig_chain(snd_rig_t *r, uint32_t t, int wide, uint32_t thin, uin
     if (t < SND_KINDS) for (uint32_t i = 0; i < 2; i++) page->sent[t][i] = r->part[t].sent[i];
     if (!snd_sound_number(left[steps - 1u]) || (wide && !snd_sound_number(right[steps - 1u]))) { snd_rig_heal_track(r, t, n); return; }
     if (colour->crush != 0.0f || colour->crush_heard != 0.0f) {
-        if (!wide) for (uint32_t i = 0; i < steps; i++) right[i] = left[i];
+        if (!wide) SND_EACH(i, steps, ) right[i] = left[i];
         wide = 1;
         snd_crush_block(colour, left, right, steps);
     } else colour->count = 1.0f;
     snd_drive_steps(&r->drive[t], left, wide ? right : 0, steps, thin);
     snd_filter_steps(&r->filter[t], left, wide ? right : 0, steps, thin);
     if (!snd_colour_rests(colour)) {
-        if (!wide) for (uint32_t i = 0; i < steps; i++) right[i] = left[i];
+        if (!wide) SND_EACH(i, steps, ) right[i] = left[i];
         wide = 1;
     }
     if (wide) snd_colour_steps(colour, left, right, 1.0f / (SND_MOD_BEATS[r->mod] * r->beat), steps, thin);
@@ -374,8 +374,7 @@ static void snd_rig_chain(snd_rig_t *r, uint32_t t, int wide, uint32_t thin, uin
     if (gain == 1.0f && now == 1.0f) return;
     for (uint32_t s = 0; s < (wide ? 2u : 1u); s++) {
         float *io = s ? right : left, g = gain;
-        SND_FOUR
-        for (uint32_t i = 0; i < steps; i++) { g += up; io[i] *= g; }
+        SND_EACH(i, steps, SND_FOUR) { g += up; io[i] *= g; }
     }
 }
 
@@ -392,7 +391,7 @@ static uint32_t snd_rig_part_costs(snd_rig_t *r, uint32_t k, uint32_t *half)
     snd_part_t *p = &r->part[k];
     const snd_tone_t *tone = p->anew || p->blocks <= 1u ? &p->patch.tone : &p->now;
     uint32_t voices = 0, sources = 5u;
-    for (uint32_t i = 0; i < p->count; i++) voices += p->voices[i].part_of_loud != 0;
+    for (uint32_t i = 0; i < p->count && i < SND_VOICES; i++) voices += p->voices[i].part_of_loud != 0;
     float stacks = p->heard[SND_WIDTH] > p->target[SND_WIDTH] ? p->heard[SND_WIDTH] : p->target[SND_WIDTH];
     uint32_t stack = p->slim || p->stacked > (uint32_t)(stacks + 0.999f) ? p->stacked : (uint32_t)(stacks + 0.999f), bent = tone->bite > 0.0f && !p->patch.sync && tone->sine > 0.0f, wide = stack > 1u || snd_rig_front(r)->wide[k];
     if (!voices) { *half = p->halved ? 5u + snd_rig_chain_costs(r, k, (int)wide) / 2u : 5u + snd_rig_chain_costs(r, k, (int)wide); return *half; }
@@ -589,6 +588,12 @@ static void snd_rig_track_on(snd_rig_t *r, uint32_t t, uint32_t core, uint32_t n
 
 static void snd_rig_track(snd_rig_t *r, uint32_t t, uint32_t n) { snd_rig_track_on(r, t, 0, n); }
 
+static inline uint32_t snd_rig_steps(const snd_rig_t *r, uint32_t split)
+{
+    uint32_t steps = r->steps[split];
+    return steps == SND_BLOCK || steps == SND_LOW ? steps : 0u;
+}
+
 static void snd_rig_open(snd_rig_t *r, uint32_t t)
 {
     uint32_t split = t - SND_STAB;
@@ -601,37 +606,34 @@ static void snd_rig_voices(snd_rig_t *r, uint32_t t, uint32_t first, uint32_t pi
 {
     snd_part_t *p = &r->part[t];
     snd_bench_t *b = &r->bench[core];
-    uint32_t split = t - SND_STAB, steps = r->steps[split];
+    uint32_t split = t - SND_STAB, steps = snd_rig_steps(r, split);
     if (!steps) return;
     uint32_t i = first;
-    while (i < p->count && !snd_voice_sounds(&p->voices[i])) i += pieces;
-    if (i >= p->count) return;
+    while (i < p->count && i < SND_VOICES && !snd_voice_sounds(&p->voices[i])) i += pieces;
+    if (i >= p->count || i >= SND_VOICES) return;
     float *mid = b->heap[split][0], *side = b->heap[split][1];
     if (!b->used[split]) {
         b->used[split] = 1;
-        SND_FOUR
-        for (uint32_t k = 0; k < steps; k++) mid[k] = side[k] = 0.0f;
+        SND_EACH(k, steps, SND_FOUR) mid[k] = side[k] = 0.0f;
     }
     b->desk.sided = 0;
-    for (; i < p->count; i += pieces) snd_part_voice(p, i, &b->desk, mid, side, SND_BLOCK, steps);
+    for (; i < p->count && i < SND_VOICES; i += pieces) snd_part_voice(p, i, &b->desk, mid, side, SND_BLOCK, steps);
     b->sided[split] |= (uint8_t)b->desk.sided;
 }
 
 static void snd_rig_close(snd_rig_t *r, uint32_t t)
 {
-    uint32_t split = t - SND_STAB, steps = r->steps[split];
+    uint32_t split = t - SND_STAB, steps = snd_rig_steps(r, split);
     snd_pair_t *bus = &snd_rig_front(r)->bus[t];
     const snd_bench_t *a = &r->bench[0], *b = &r->bench[1];
     float *left = bus->left, side[SND_BLOCK];
     if (a->used[split] && b->used[split]) {
         const float *m = a->heap[split][0], *o = b->heap[split][0], *s = a->heap[split][1], *e = b->heap[split][1];
-        SND_FOUR
-        for (uint32_t i = 0; i < steps; i++) { left[i] = m[i] + o[i]; side[i] = s[i] + e[i]; }
+        SND_EACH(i, steps, SND_FOUR) { left[i] = m[i] + o[i]; side[i] = s[i] + e[i]; }
     } else if (a->used[split] || b->used[split]) {
         const snd_bench_t *one = a->used[split] ? a : b;
         const float *m = one->heap[split][0], *s = one->heap[split][1];
-        SND_FOUR
-        for (uint32_t i = 0; i < steps; i++) { left[i] = m[i]; side[i] = s[i]; }
+        SND_EACH(i, steps, SND_FOUR) { left[i] = m[i]; side[i] = s[i]; }
     } else {
         SND_FOUR
         for (uint32_t i = 0; i < SND_BLOCK; i++) left[i] = side[i] = 0.0f;
@@ -774,7 +776,7 @@ static void snd_rig_raise(snd_rig_t *r, const float *low, const float *full, flo
 {
     float *was = r->full_was[s], late = 0.0f;
     for (uint32_t i = 0; i < SND_LATE; i++) late += snd_abs(was[i]);
-    snd_part_raise(r->low_was[s], low, to, SND_LOW);
+    snd_part_raise(r->low_was[s], low, to);
     if (late > 0.0f) for (uint32_t i = 0; i < SND_LATE; i++) to[i] += was[i];
     if (full) {
         SND_FOUR

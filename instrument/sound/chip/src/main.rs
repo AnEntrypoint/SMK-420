@@ -80,10 +80,10 @@ const BRIGHT: u32 = 5;
 const MOVING: u32 = 6;
 const MOVING_ALONE: u32 = 7;
 const JUMPS: u32 = 8;
-const HANDS_REST: u32 = 116;
+const HANDS_IDLE: u32 = 35;
 const HANDS_MOVE: u32 = 195;
 const HANDS_PRESS: u32 = 381;
-const SCENES: [(u32, u32, u32); 9] = [(0, HANDS_REST, HANDS_REST), (2, 80, 80), (2, 126, 126), (2, 80, 275), (2, HANDS_MOVE, HANDS_MOVE), (1, 80, 80), (1, 126, 126), (1, 80, 275), (1, HANDS_MOVE, HANDS_MOVE)];
+const SCENES: [(u32, u32, u32); 9] = [(0, HANDS_IDLE, HANDS_IDLE), (3, HANDS_IDLE, HANDS_IDLE), (2, 80, 80), (2, 126, 126), (2, 80, 275), (1, 80, 80), (1, 126, 126), (1, 80, 275), (1, HANDS_MOVE, HANDS_MOVE)];
 const SCENE_SETS: u32 = 10;
 const WHEN: [&str; 9] = [" just chosen", "", " changing", " held first", " held first, bright", " bright", " 96 moves, every note, every shared effect", " 96 moves, loops alone", " 16 loops to rest and back in one block"];
 
@@ -183,7 +183,7 @@ fn random(c: &mut Chip, seed: u32, scene: u32, out: &mut String) -> (f64, f64) {
     let (mut each, mut most, mut under) = ([0.0; JOBS], 0.0f64, 0.0f64);
     let cell = BASE + SIZE as u32 - (8 << 10);
     c.memory.write32(cell, seed);
-    for number in 0..700u32 {
+    for number in 0..(if moving == 3 { 2100 } else { 700u32 }) {
         c.call("bench_random", &[cell, u32::from(number == 0), moving, number]);
         let beside = if number % 100 == 50 { press } else { usual };
         c.call("bench_beside", &[beside]);

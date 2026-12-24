@@ -12,9 +12,10 @@ for path in sys.argv[1:]:
         rows.append(([float(x) for x in head.split()], [int(float(x)) for x in jobs.split()], ' | '.join(' '.join(t.split()) for t in tracks)))
 head = np.array([r[0] for r in rows])
 time, low, beside, way = head[:, 5], head[:, 5] - head[:, 4], head[:, 6], head[:, 7]
-WAYS = {0: 'no moves, 116 us of controls'}
-for first, drums in ((1, 'sixteenths at 140'), (5, 'every 29 ms')):
-    WAYS |= {first + i: f'96 moves, 12 drums {drums}, {hands} us of controls' for i, hands in enumerate(('80', '126', '80 and every 100th block 275', '195'))}
+USUAL = 1
+WAYS = {0: 'load tool, 13 notes and 12 drums, 35 us of controls', USUAL: 'usual playing, a bass, a lead or a chord of four, four to six drums, 35 us of controls'}
+for first, drums, most in ((2, 'sixteenths at 140', 3), (5, 'every 29 ms', 4)):
+    WAYS |= {first + i: f'96 moves, 12 drums {drums}, {hands} us of controls' for i, hands in enumerate(('80', '126', '80 and every 100th block 275', '195')[:most])}
 whole = time + beside
 OUTER = [kind for kind, name in WAYS.items() if name.endswith('195 us of controls')]
 inner = ~np.isin(way, OUTER)
@@ -34,5 +35,9 @@ for kind, name in WAYS.items():
 for name, order in (('longest', np.argsort(-whole)[:4]), ('count too low', np.argsort(-low)[:4])):
     for i in order:
         print('net', name, head[i].tolist(), rows[i][1], rows[i][2])
-if whole[inner].max() > BLOCK or low.max() > LOW:
+usual = way == USUAL
+dull, loud = int((head[usual, 3] >= 64).sum()), int(head[last & usual, 8].sum())
+if dull or loud:
+    print(f'net: usual playing has {dull} blocks with drums at half the rate and {loud} loud tails let go, none is allowed')
+if dull or loud or whole[inner].max() > BLOCK or low.max() > LOW:
     sys.exit(f'net: a block of {whole[inner].max():.0f} us with the controls (195 us at every block left out), limit {BLOCK}; count too low by {low.max():.0f} us, limit {LOW}')

@@ -82,8 +82,7 @@ static inline __attribute__((always_inline)) void snd_drive_drawn(const float *c
     float scale = h->hot * ((float)(SND_CURVE / 2) / 2.112f), dark = h->dark, amount = h->amount, amount_up = h->amount_up, lean = h->lean;
     float low0 = low[0], low1 = low[1], last = *tone, before = h->before, after = h->after, sum = 0.0f, scaled = scale * scale;
     before *= scaled;
-    SND_TWO
-    for (uint32_t i = 0; i < n; i++) {
+    SND_EACH(i, n, SND_TWO) {
         float dry = io[i], high = dry;
         if (split) {
             low0 += share * (dry - low0);
@@ -116,12 +115,11 @@ static inline __attribute__((always_inline)) void snd_drive_drawn(const float *c
 static inline __attribute__((always_inline)) void snd_drive_side(float share, snd_heat_t *h, float *io, float *low, float *tone, uint32_t n, int folds)
 {
     snd_glow_t g = {h->wet, h->hot, h->hard, h->dark, h->amount, low[0], low[1], *tone, h->before, h->after, 0.0f};
-    uint32_t i = 0;
-    for (; i + 1u < n; i += 2u) {
+    SND_ONCE
+    SND_PARTS(i, n, 2u) {
         io[i] = snd_drive_step(&g, h, io[i], share, folds, 1);
         io[i + 1u] = snd_drive_step(&g, h, io[i + 1u], share, folds, 0);
     }
-    if (i < n) io[i] = snd_drive_step(&g, h, io[i], share, folds, 1);
     low[0] = snd_quiet(g.low0);
     low[1] = snd_quiet(g.low1);
     *tone = snd_quiet(g.last);
@@ -154,7 +152,7 @@ static void snd_drive_steps(snd_drive_t *d, float *left, float *right, uint32_t 
     d->fresh = 0;
     float share = thin == 2u ? d->split * (2.0f - d->split) : d->split;
     if (thin == 2u) { r[DARK] *= 2.0f - r[DARK]; goal[DARK] *= 2.0f - goal[DARK]; }
-    float heard = 1.0f / (float)((n + 1u) / 2u);
+    float heard = 1.0f / (float)(n / 2u);
     snd_heat_t h = {r[WET], r[HOT], r[HARD], r[DARK], r[WET] * r[HELD], (goal[WET] - r[WET]) * over, (goal[HOT] - r[HOT]) * over, (goal[HARD] - r[HARD]) * over,
                     (goal[DARK] - r[DARK]) * over, (goal[WET] * goal[HELD] - r[WET] * r[HELD]) * over, 0.0f, 0.0f, 0.0f, 0.0f};
     if (moving) d->made = 0;

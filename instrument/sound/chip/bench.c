@@ -107,8 +107,32 @@ void bench_did(uint32_t core, uint32_t job) { snd_jobs_did(&jobs, &own[core], co
 void bench_shape(uint32_t slots, uint32_t each) { for (uint32_t s = 0; s < slots; s++) for (uint32_t k = 0; k < SND_SHAPES; k++) snd_rig_shape(&rig, s, k, (each > 255u ? s % SND_SHAPES == k : each >> k & 1u) ? 9000 : 0); }
 void bench_shapes(uint32_t slots, uint32_t at) { for (uint32_t s = 0; s < slots; s++) snd_rig_shape_step(&rig, s, (float)(at * 7u % 15360u), 15360.0f, 1.3932f); }
 static uint32_t dice(uint32_t *seed, uint32_t below) { *seed = *seed * 1664525u + 1013904223u; return (*seed >> 16) % below; }
+static void bench_usual(uint32_t *seed, uint32_t first, uint32_t at)
+{
+    static uint32_t chord, drums[6], every[6], many;
+    if (first) {
+        bench_setup(dice(seed, SND_KITS), 0);
+        for (uint32_t k = 0; k < SND_KINDS; k++) bench_choose(k, dice(seed, 60));
+        chord = dice(seed, 2) ? SND_STAB : SND_LEAD;
+        many = 4u + dice(seed, 3);
+        drums[0] = SND_KICK;
+        every[0] = 592;
+        for (uint32_t i = 1; i < many; i++) { drums[i] = 1u + dice(seed, SND_DRUMS - 1u); every[i] = 148u << dice(seed, 3); }
+        for (uint32_t t = 0; t < SND_TRACKS; t++) {
+            snd_rig_set(&rig, t, SND_TRACK_REVERB, dice(seed, 2) ? 0 : 9000);
+            snd_rig_set(&rig, t, SND_TRACK_DELAY, dice(seed, 2) ? 0 : 9000);
+        }
+        snd_rig_set(&rig, dice(seed, SND_TRACKS), SND_FILTER, 3000 + (int32_t)dice(seed, 11000));
+        snd_rig_set(&rig, dice(seed, SND_TRACKS), SND_TRACK_DRIVE, (int32_t)dice(seed, 9000));
+    }
+    if (at % 148u == 0) { snd_part_off_from(&rig.part[SND_BASS], 36, SND_LOOPS + 1u); snd_part_on_from(&rig.part[SND_BASS], 36, 110, SND_LOOPS + 1u); }
+    if (at % 592u == 0) bench_strike(chord);
+    for (uint32_t i = 0; i < many; i++) if (at % every[i] == 0) snd_rig_hit(&rig, drums[i], 90 + dice(seed, 30));
+}
+
 void bench_random(uint32_t *seed, uint32_t first, uint32_t moving, uint32_t at)
 {
+    if (moving == 3u) { bench_usual(seed, first, at); return; }
     if (first) {
         bench_setup(dice(seed, SND_KITS), 0);
         for (uint32_t k = 0; k < SND_KINDS; k++) { bench_choose(k, dice(seed, 60)); if (dice(seed, 2)) { rig.part[k].patch.cutoff += (float)dice(seed, 40); rig.part[k].patch.sustain = 1.0f; } }

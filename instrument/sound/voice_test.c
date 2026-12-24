@@ -121,6 +121,18 @@ static void travel(void)
     }
 }
 
+static void only_whole_blocks(void)
+{
+    static const uint32_t ODD[] = {0, 1, 5, 15, 17, 31, 33, 0x200020u};
+    uint32_t written = 0;
+    begin(&SND_SOUND[0].patch);
+    snd_part_on(&part, 48, 110);
+    for (uint32_t i = 0; i < 64; i++) heard_left[i] = heard_right[i] = 7.0f;
+    for (uint32_t o = 0; o < sizeof ODD / sizeof ODD[0]; o++) snd_part_block(&part, heard_left, heard_right, ODD[o]);
+    for (uint32_t i = 0; i < 64; i++) written += heard_left[i] != 7.0f || heard_right[i] != 7.0f;
+    CHECK(!written, "a block of another length than 16 or 32 writes %u places", written);
+}
+
 static void extremes(void)
 {
     uint32_t seed = 99;
@@ -135,7 +147,7 @@ static void extremes(void)
             if (control < SND_CONTROLS) snd_part_set(&part, control, value);
             if (seed >> 30) snd_part_on(&part, note, 1u + (note ^ 85u) % 127u);
             else snd_part_off(&part, note);
-            uint32_t n = 1u + (seed >> 20 & 31u);
+            uint32_t n = seed >> 20 & 1u ? SND_BLOCK : SND_BLOCK / 2;
             snd_part_block(&part, heard_left, heard_right, n);
             double peak = fmax(peak_of(heard_left, n), peak_of(heard_right, n));
             CHECK(peak < 12.0, "round %u step %u: %g", round, step, peak);
@@ -355,6 +367,7 @@ int main(int count, char **given)
     glide();
     width();
     envelope();
+    only_whole_blocks();
     extremes();
     return finish("voice");
 }

@@ -94,7 +94,7 @@ static void extremes(void)
             snd_drum_set(&drums, seed >> 8 & 15u, (seed >> 12 & 7u) % SND_DRUM_CONTROLS, value);
             snd_drum_hit(&drums, seed >> 15 & 15u, 1u + (seed >> 20 & 126u));
             if (!(step & 31u)) snd_drums_rumble(&drums, value);
-            uint32_t n = 1u + (seed >> 20 & 31u);
+            uint32_t n = seed >> 20 & 1u ? SND_BLOCK : SND_BLOCK / 2;
             snd_drums_block(&drums, heard_left, heard_right, kick, to_reverb, to_delay, n);
             double peak = peak_of(heard_left, n);
             run(0, 320);
@@ -102,6 +102,18 @@ static void extremes(void)
             CHECK(peak < 12.0, "round %u step %u peaks at %g", round, step, peak);
         }
     }
+}
+
+static void only_whole_blocks(void)
+{
+    static const uint32_t ODD[] = {0, 1, 5, 15, 17, 31, 33, 0x200020u};
+    uint32_t written = 0;
+    snd_drums_start(&drums, SND_KIT[0], 1);
+    snd_drum_hit(&drums, SND_KICK, 110);
+    for (uint32_t i = 0; i < 64; i++) heard_left[i] = heard_right[i] = kick[i] = 7.0f;
+    for (uint32_t o = 0; o < sizeof ODD / sizeof ODD[0]; o++) snd_drums_block(&drums, heard_left, heard_right, kick, to_reverb, to_delay, ODD[o]);
+    for (uint32_t i = 0; i < 64; i++) written += heard_left[i] != 7.0f || heard_right[i] != 7.0f || kick[i] != 7.0f;
+    CHECK(!written, "a block of another length than 16 or 32 writes %u places", written);
 }
 
 static double bright(const float *x, uint32_t frames)
@@ -313,7 +325,7 @@ static void half_the_rate_joins(void)
             worst = fmax(worst, apart);
             deepest = fmax(deepest, apart < -14.0 ? -200.0 : under);
             bright = fmin(bright, loss);
-            CHECK(apart < -14.0 || under < -29.0, "kit %u drum %u %s at half the rate: below 700 Hz %.1f dB from the same band, %.1f dB under the whole drum, way %u", s, drum, SND_KIT[s][drum].name, apart, under, way);
+            CHECK(apart < -14.0 || under < -29.0, "kit %u drum %u %s at half the rate may be heard as another drum: below 700 Hz %.1f dB from the same band, %.1f dB under the whole drum, way %u", s, drum, SND_KIT[s][drum].name, apart, under, way);
             CHECK(loss > -9.0 && loss < 3.0, "%s at half the rate has %.1f dB above 5 kHz, way %u", SND_KIT[s][drum].name, loss, way);
             CHECK(jolt < 1.3 * before + 0.03, "%s clicks as its rate changes: %.4f, %.4f without", SND_KIT[s][drum].name, jolt, before);
         }
@@ -467,6 +479,7 @@ int main(int count, char **given)
     bursts_have_their_spacing();
     jobs_come_from_the_kit();
     plan_is_whole();
+    only_whole_blocks();
     dials_arrive_in_time();
     half_the_rate_joins();
     noise_anywhere();

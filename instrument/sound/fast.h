@@ -14,12 +14,21 @@ enum { SND_BLOCK = 32, SND_TOP = 16383, SND_MIDDLE = 8192 };
 typedef union { float f; uint32_t u; } snd_bits_t;
 
 #ifdef __clang__
+#define SND_ONCE _Pragma("clang loop unroll(disable)")
 #define SND_FOUR _Pragma("clang loop unroll_count(4)")
 #define SND_TWO _Pragma("clang loop unroll_count(2)")
 #else
+#define SND_ONCE
 #define SND_FOUR
 #define SND_TWO
 #endif
+#ifndef SND_UNTOLD
+#define SND_UNTOLD(x) __asm__ volatile("" : "+r"(x))
+#endif
+
+#define SND_PARTS(i, n, part) for (uint32_t i = 0; i < SND_BLOCK && (i < SND_BLOCK / 2 || (n) == SND_BLOCK); i += (part))
+#define SND_EACH(i, n, how) SND_ONCE SND_PARTS(i##_part, n, SND_BLOCK / 2) how for (uint32_t i = i##_part; i < i##_part + SND_BLOCK / 2; i++)
+#define SND_EIGHTS(i, n, step, how) SND_ONCE for (uint32_t i##_part = 0; i##_part < SND_BLOCK && i##_part < (n); i##_part += 8u) how for (uint32_t i = i##_part; i < i##_part + 8u; i += (step))
 
 static inline float snd_clamp(float x, float low, float high)
 {
