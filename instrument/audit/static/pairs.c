@@ -4,10 +4,16 @@ static void *heard_set(void *, int, size_t); static void *heard_copy(void *, con
 #define memset heard_set
 #define memcpy heard_copy
 #define memmove heard_copy
+#define __builtin_memset heard_set
+#define __builtin_memcpy heard_copy
+#define __builtin_memmove heard_copy
 TESTHEAD
 #undef memset
 #undef memcpy
 #undef memmove
+#undef __builtin_memset
+#undef __builtin_memcpy
+#undef __builtin_memmove
 enum { ROOM = sizeof(snd_rig_t) + TAPE + sizeof room[0] + 65536 };
 uint8_t *wrote[SND_JOBS], *read_[SND_JOBS];
 volatile int now = -1; unsigned long beyond, heard; const void *beyond_at;
@@ -41,9 +47,8 @@ QUIET void __tsan_init(void) {}
 static uint32_t before[SND_JOBS];
 #if __has_include("shapes.h")
 static uint32_t opened[SND_SHAPED], struck[SND_SHAPED];
-QUIET static void shape(uint32_t block)
+QUIET static void shape(snd_rig_t *r, uint32_t block)
 {
-    snd_rig_t *r = &rig[0];
     uint32_t luck = block * 48271u + 11u;
     for (uint32_t i = 0; i < 6; i++) {
         luck = luck * 1664525u + 1013904223u;
@@ -76,7 +81,7 @@ QUIET static int unshaped(void)
 }
 #define SHAPES IN(shapes)
 #else
-static void shape(uint32_t block) { (void)block; }
+static void shape(snd_rig_t *r, uint32_t block) { (void)r; (void)block; }
 static void shaped(void) {}
 static int unshaped(void) { return 0; }
 #define SHAPES
@@ -91,17 +96,23 @@ QUIET static const char *where(uint32_t s)
     snprintf(text, sizeof text, "rig+%u", s); return text;
 }
 static __attribute__((noinline)) void one(uint32_t job, uint32_t core) { snd_job_run(&rig[0], job, core); }
-QUIET int main(void)
+QUIET static uint32_t orders(void)
 {
-    for (uint32_t j = 0; j < SND_JOBS; j++) { wrote[j] = calloc(1, ROOM); read_[j] = calloc(1, ROOM); }
     for (uint32_t done = 0, again = 1; again;) { again = 0; for (uint32_t j = 0; j < SND_JOBS; j++) if (!(done >> j & 1u)) { uint32_t all = SND_JOB_ALL & ~(1u << j), need = 0; for (uint32_t k = 0; k < SND_JOBS; k++) if (k != j && !(SND_JOB_FREE >> j & 1u) && snd_jobs_pick(~(1u << j) & SND_JOB_ALL, all & ~(1u << k)) != j) need |= 1u << k; before[j] = need; } done = SND_JOB_ALL; }
     for (uint32_t n = 0; n < SND_JOBS; n++) for (uint32_t j = 0; j < SND_JOBS; j++) for (uint32_t k = 0; k < SND_JOBS; k++) if (before[j] >> k & 1u) before[j] |= before[k];
     uint32_t edges = 0; for (uint32_t j = 0; j < SND_JOBS; j++) edges += (uint32_t)__builtin_popcount(before[j]);
+    return edges;
+}
+#ifndef REPAIRS
+QUIET int main(void)
+{
+    for (uint32_t j = 0; j < SND_JOBS; j++) { wrote[j] = calloc(1, ROOM); read_[j] = calloc(1, ROOM); }
+    uint32_t edges = orders();
     sends_on = 1; start(&rig[0], 0, 9000);
     unsigned long pairs[2] = {0, 0}, clash[2] = {0, 0}, ran_jobs = 0; uint32_t luck = 5; static uint8_t told[SND_JOBS][SND_JOBS]; static uint8_t both_cores[ROOM];
     for (uint32_t block = 0; block < 1500; block++) {
         events(&rig[0], block);
-        shape(block);
+        shape(&rig[0], block);
         uint32_t core[SND_JOBS], claimed = 0, done = 0, side = rig[0].front & 1u;
         for (uint32_t j = 0; j < SND_JOBS; j++) { memset(wrote[j], 0, ROOM); memset(read_[j], 0, ROOM); }
         while (claimed != SND_JOB_ALL) {
@@ -135,3 +146,4 @@ QUIET int main(void)
     if (!heard) { printf("nothing was heard\n"); return 2; }
     return clash[0] || clash[1] || beyond;
 }
+#endif

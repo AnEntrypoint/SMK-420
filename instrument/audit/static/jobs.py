@@ -102,6 +102,35 @@ def pairs(name, red, file=None, old=None, new=None, only=None, flags=()):
         (SOUND / file).write_text(text)
 
 
+def repairs(name, bit, file=None, old=None, new=None):
+    text = file and (SOUND / file).read_text()
+    if file:
+        assert text.count(old) == 1, old
+        (SOUND / file).write_text(text.replace(old, new))
+    test = (SOUND / 'jobs_test.c').read_text()
+    (SOUND / 'pairs.c').write_text((HERE / 'pairs.c').read_text().replace('TESTHEAD', test[:test.index('static void work(')]))
+    shutil.copy(HERE / 'repairs.c', SOUND / 'repairs.c')
+    compiled(name, '-D_GNU_SOURCE', '-fsanitize=thread', '--param', 'tsan-instrument-func-entry-exit=0', '-c', '-o', WORK / 'repairs.o', SOUND / 'repairs.c')
+    subprocess.run(['gcc', '-o', WORK / 'repairs', WORK / 'repairs.o', '-lm'], check=True)
+    t = time.time()
+    d = subprocess.run([WORK / 'repairs', *(['short'] if file else [])], text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=5000)
+    most = 1500 if file else 10000000
+    print(f'repairs, {name}: code {d.returncode} ({time.time() - t:.0f} s)', d.stdout if len(d.stdout) < 2 * most else d.stdout[:most] + '...\n' + d.stdout[-1700:], sep='\n', flush=True)
+    if (d.returncode & bit != bit) if file else d.returncode:
+        wrong.append(f'repairs, {name}')
+    if file:
+        (SOUND / file).write_text(text)
+    return d.stdout
+
+
+if sys.argv[3:] == ['repairs']:
+    repairs('as written', 0)
+    repairs('a repair clears a voice of the next track', 3, 'voice.h', '__builtin_memset(p->voices, 0, p->count * sizeof *p->voices);', '__builtin_memset(p->voices, 0, (p->count + (p->count < 5u)) * sizeof *p->voices);')
+    repairs('a repair clears the bus of the next track', 3, 'rig.h', '        page->bus[t].left[i] = page->bus[t].right[i] = 0.0f;', '        page->bus[t].left[i] = page->bus[t].right[i] = page->bus[(t + 1u) % SND_TRACKS].left[i] = 0.0f;')
+    repairs('a repair clears the benches of both cores', 3, 'rig.h', '    if (t == SND_TRACK_DRUMS) snd_drums_heal(&r->drums);', '    __builtin_memset(r->bench, 0, sizeof r->bench);\n    if (t == SND_TRACK_DRUMS) snd_drums_heal(&r->drums);')
+    repairs('the drums are never repaired', 4, 'rig.h', '{ snd_rig_heal_track(r, t, n); return; }', '{ if (t != SND_TRACK_DRUMS) snd_rig_heal_track(r, t, n); return; }')
+    print('unexpected:', wrong or 'nothing')
+    sys.exit(bool(wrong))
 pairs('as written', False)
 pairs('one bench for both cores', True, 'rig.h', 'snd_bench_t *b = &r->bench[core];', 'snd_bench_t *b = &r->bench[0];')
 pairs('one group buffer for both cores', True, 'drums.h', 'float *to = d->group[core][g];', 'float *to = d->group[0][g];')
