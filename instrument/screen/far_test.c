@@ -311,6 +311,22 @@ static void volume_effects_of_its_loops(void)
     far_held(&far, NO_HOLD, now_ms);
 }
 
+static void live_automation_shows(void)
+{
+    ARRIVES(FAR_ANNOUNCE, 0, 12, 1, 0, 0);
+    ARRIVES(FAR_MODES, 0, 2);
+    draws();
+    same(0, "no live automation, no live page", view.extra->automation == AUTOMATION_LIVE, 0);
+    ARRIVES(FAR_MODES, 1, 2);
+    draws();
+    same(0, "the MC-420's live automation shows its curves", view.extra->automation, AUTOMATION_LIVE);
+    ARRIVES(FAR_MODES, 0, 2);
+    draws();
+    same(0, "the live page goes when the MC-420 stops", view.extra->automation == AUTOMATION_LIVE, 0);
+    hold = NO_HOLD;
+    far_held(&far, NO_HOLD, now_ms);
+}
+
 static void scenes(void)
 {
     uint8_t drums[18] = {0, 0}, chords[18] = {1, 0}, bass[18] = {4, 0};
@@ -427,6 +443,8 @@ int main(int count, char **words)
     moves_have_their_sign();
     far_start(&far);
     volume_effects_of_its_loops();
+    far_start(&far);
+    live_automation_shows();
     far_start(&far);
     scenes();
     rubbish();
