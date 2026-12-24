@@ -22,7 +22,7 @@ F3 F4	FADER BANK + drum key	S	that drum: level, decay	as F3, F4	by movement	kit	
 pad, empty		both	press: record; ends another take first (S at once, M when it has ended). A press that starts or ends a take never erases				dark, next faint red	bars	at once	pad, empty
 pad, recording		both	press: finish and play (the first loop starts the KO on its top), nearest 1/4..64 beats, powers of two (QUANTISE: any beat)				red blinks, then red and green	bars, bars.beats	at once	pad, recording
 pad, playing / muted		both	press: mute / play in place	5 ms fade			green / yellow	the loop's bars	at once	pad, playing / muted
-pad		both	held without a turn: erase, with undo; with it go its moves, volume effects, level and settings	1 s (M by radio 2 s)			fades out	the loop's bars fading	at once, undo	pad
+pad		both	held without a turn: erase, with undo; with it go its moves, volume effects, level and settings	2 s; a turn stops it for that hold			blinks for the last second	the loop's bars fading in the last second	at once, undo	pad
 lowest 12 keys		S	drums, velocity	named by the kit; its jobs: C weight; C# D D# accents; E second weight, short; F G A voices, low, high, falling; F# G# A# driving, closed, light, open; B the long one		on		the drum struck, on the key	while down	lowest 12 keys
 lowest 12 keys		M	MC-420 drums 1-12					the drum struck, on the key	while down	lowest 12 keys
 upper 25 keys		both	sound in hand, velocity			BASS		the key; name of the sound	while down	upper 25 keys
@@ -105,7 +105,7 @@ K1-K8	ARP	both	LATCH, forward switches ARP on, OCTAVES 1-4, RATE ROLL 1/1-1/32 T
 NOTE REPEAT	tap	both	on / off, on the drums (drums off the low keys: on the keys)			off	bright: on	beads	at once	tap NOTE REPEAT
 NOTE REPEAT	twice	both	on and latched; one tap ends it	within 0.4 s			blinks without a finger	beads, latch closed	at once	tap NOTE REPEAT twice; shortcut of NOTE REPEAT, K1
 K1 K3-K6	NOTE REPEAT	both	LATCH, forward switches REPEAT on, RATE NATURAL 1/4 1/4T 1/8 1/8T 1/16 1/16T 1/32 1/32T, GATE, ACCENT, SWING		step or lin	off NATURAL 50 % 30 0		panel, beads, shrink, beads, late bead	stays	hold NOTE REPEAT, then K1 K3-K6
-rate keys	NOTE REPEAT	both	RATE by one press, as printed above eight upper keys, the 13th to 20th; switches REPEAT on	1/4 1/4T 1/8 1/8T 1/16 1/16T 1/32 1/32T, from the left	at press			beads	stays	hold NOTE REPEAT, then rate keys
+rate keys	NOTE REPEAT	both	RATE by one press, as printed above keys 25 to 32 of the 37, counted from the left (U13 to U20 in the cases); switches REPEAT on	1/4 1/4T 1/8 1/8T 1/16 1/16T 1/32 1/32T, from the left	at press			beads	stays	hold NOTE REPEAT, then rate keys
 SCALE	tap	both	on / off, upper keys only			off	bright: on	keys, name	at once	tap SCALE
 SCALE	twice	both	on, in the next of its eight scales	within 0.4 s			bright: on	keys, name	at once	tap SCALE twice; shortcut of SCALE, K7
 low octave, K7	SCALE	both	root; SCALE minor, phrygian, dorian, harmonic, pentatonic, major, blues, whole		step	C minor		keys, name	at once	hold SCALE, then low octave, K7

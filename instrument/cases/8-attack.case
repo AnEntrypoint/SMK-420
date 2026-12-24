@@ -212,7 +212,7 @@ covers <@tap pad
 in S
 given beat
 given bass
-tap PAD2 1200
+tap PAD2 2300
 wait 100
 light PAD2 red-faint
 wait 100
@@ -265,7 +265,7 @@ tap PAD1
 wait 500
 tap PAD1
 tap UNDO
-tap PAD2 1200
+tap PAD2 2300
 tap UNDO
 wait 40
 down GLOBE

@@ -27,7 +27,7 @@ case a-held-pad-without-a-turn-erases
 covers k1-k8@pad-held,-or-touched-under-fader-bank:s pad
 in S K
 given pad-loop
-tap PAD1 1300
+tap PAD1 2300
 wait 300
 light PAD1 red-faint
 tap UNDO

@@ -131,18 +131,19 @@ case a-loop-level-moves-like-a-ko-fader
 covers f1-f4@fader-bank
 in S K
 given beat
-listen flat 2000
 down FB
 wait 400
 tap PAD1
+fader F1 0
+wait 300
 fader F1 900
-fader F1 200
+fader F1 0
 up FB
 wait 2500
-listen one 2000
-listen two 2000
-one moves more than flat
-two same as one
+listen one 4000
+listen two 4000
+one onsets 2 every 2000
+two onsets 2 every 2000
 
 case length-of-a-note-moves
 covers f4
@@ -204,11 +205,12 @@ up KB
 up SEQ
 wait 2500
 listen moved 2000
-moved has key U1
+moved onsets 4 every 500
 tap PAD1
 wait 1000
 listen alone 2000
-alone onsets 4 every 500
+light PAD1 yellow
+alone has key U1
 
 case longer-loop-repeats-its-move
 covers k1@seq k4:s

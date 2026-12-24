@@ -373,6 +373,7 @@ up GLOBE
 wait 300
 light FB off
 knob K4 is 0
+wait 2000
 knob K4 is still
 tap UNDO
 wait 2500
@@ -439,9 +440,10 @@ up FB
 wait 300
 wait 2000
 listen before 2000
-tap PAD1 1300
+tap PAD1 2300
 wait 1000
 knob K4 is 0
+wait 1200
 knob K4 is still
 tap UNDO
 wait 2500

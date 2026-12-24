@@ -101,7 +101,7 @@ case erase-and-undo
 covers pad <@tap
 in S K
 given beat
-tap PAD1 1200
+tap PAD1 2300
 wait 100
 light PAD1 red-faint
 listen gone 1000
@@ -118,19 +118,19 @@ case short-hold-does-not-erase
 covers pad
 in S
 given beat
-tap PAD1 800
+tap PAD1 1700
 wait 100
 light PAD1 yellow
 
 case starting-press-never-erases
 covers pad,-empty
 in S
-tap PAD1 1500
+tap PAD1 2500
 light PAD1 red
 tap L1
 wait 1940
 down PAD1
-wait 1500
+wait 2500
 up PAD1
 light PAD1 green
 
@@ -154,7 +154,7 @@ covers <@held-+-pad
 in S
 given beat
 given bass
-tap PAD1 1200
+tap PAD1 2300
 wait 300
 tap PAD2
 wait 100

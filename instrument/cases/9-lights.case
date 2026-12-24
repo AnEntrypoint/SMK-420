@@ -95,7 +95,7 @@ covers <@held-+-pad
 in S
 given beat
 given bass
-tap PAD1 1200
+tap PAD1 2300
 wait 500
 down UNDO
 wait 400

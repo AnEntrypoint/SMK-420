@@ -312,7 +312,7 @@ tap U25
 wait 40
 up GLOBE
 wait 300
-light PAD1 dark
+light PAD1 red-faint
 tap UNDO
 wait 2500
 light PAD1 green
@@ -421,10 +421,10 @@ wait 300
 light PAD1 green
 tap U25
 wait 300
-light PAD1 dark
+light PAD1 red-faint
 up GLOBE
 wait 300
-light PAD1 dark
+light PAD1 red-faint
 tap UNDO
 wait 2500
 light PAD1 green

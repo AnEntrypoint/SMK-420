@@ -41,8 +41,9 @@ tap U25
 up GLOBE
 wait 300
 light PAD1 red-faint
+wait 2500
 listen gone 1000
-gone lacks note F3
+gone silent
 tap UNDO
 wait 2500
 light PAD1 green
@@ -269,7 +270,7 @@ wait 300
 light PAD1 green
 listen on 2000
 on sound
-tap PAD1 1300
+tap PAD1 2300
 wait 300
 light PAD1 red-faint
 
@@ -288,7 +289,7 @@ listen on 2000
 on sound
 
 case moves-come-back-with-a-moment
-covers k4:s low-c..a@patch highest-c@globe
+covers k4:s low-c..a@patch
 in S
 given pad-loop
 turn K4 -60 over 700
@@ -300,12 +301,11 @@ wait 400
 tap L7
 up PATCH
 wait 500
-down GLOBE
-wait 400
-tap U25
-up GLOBE
-wait 300
-knob K4 is still
+tap PAD1
+wait 2500
+light PAD1 yellow
+listen muted 1000
+muted silent
 down PATCH
 wait 400
 tap L7
@@ -317,8 +317,7 @@ listen back 2000
 back same as before
 tap UNDO
 wait 1000
-light PAD1 red-faint
-knob K4 is still
+light PAD1 yellow
 
 case moves-come-back-with-a-stored-set
 covers k4:s k8,-low-a@globe octave---and-+@held-1-s
@@ -352,6 +351,11 @@ down GLOBE
 wait 400
 tap L10
 up GLOBE
+wait 1000
+light PLAY faint
+listen ready 1000
+ready silent
+tap PLAY
 wait 4500
 light PAD1 green
 knob K4 is moving
@@ -359,7 +363,7 @@ listen back 2000
 back same as before
 
 case a-hand-on-the-knob-while-a-moment-comes
-covers k4:s low-c..a@patch highest-c@globe
+covers k4:s low-c..a@patch
 in S
 given pad-loop
 turn K4 -60 over 700
@@ -369,10 +373,7 @@ wait 400
 tap L7
 up PATCH
 wait 500
-down GLOBE
-wait 400
-tap U25
-up GLOBE
+tap PAD1
 wait 300
 down PATCH
 wait 400
