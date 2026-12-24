@@ -259,3 +259,5 @@ reading.h|test.c|w->centre = fine; }|w->centre = fine; } w->low = 100 << PLACE_B
 reading.h|test.c|if (w->high - fine < (WHEEL_STRAYS << PLACE_BITS)) w->high = fine;|
 instrument.h|instrument_test.c|ACT_HITS = 25|ACT_HITS = 0
 instrument.h|instrument_test.c|static void instrument_turn(instrument_t *i, uint32_t knob, int32_t by)\n{\n    if (i->acting) act_ends(i);|static void instrument_turn(instrument_t *i, uint32_t knob, int32_t by)\n{
+instrument.h|instrument_test.c|    if (hold == FX) feedback_held(i);\n|
+lights.h|instrument_test.c|if (i->now.drum[d][c] != drum_base(&i->now, d, c)) return 1;|if (0) return 1;

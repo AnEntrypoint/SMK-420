@@ -292,7 +292,7 @@ static void a_seam_missed_is_made_up(void)
         in.loops.cursor[0].ready = 0;
         wait(300);
         uint32_t at = 0, was = 0;
-        for (uint32_t block = 0; block < 20000u; block++) { turn(); was = at; at = loop_position(&in.loops.loop[0], instrument_tick(&in)) % 3840u; if (was > 3000u && at < 1000u) break; }
+        for (uint32_t block = 0; block < 20000u; block++) { if (at > 3700u) in.hits = 200; turn(); was = at; at = loop_position(&in.loops.loop[0], instrument_tick(&in)) % 3840u; if (was > 3000u && at < 1000u) break; }
         for (uint32_t block = 0; block < 12u; block++) { in.hits = 200; turn(); }
         for (uint32_t block = 0; block < 2u; block++) turn();
         int32_t should = line_value(&in.lines, e, loop_position(&in.loops.loop[0], instrument_tick(&in)));

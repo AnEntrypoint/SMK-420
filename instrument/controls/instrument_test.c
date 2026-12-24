@@ -1236,6 +1236,7 @@ static void a_setup_comes_in_two_steps(void)
     moment_call(&in, 1);
     moment_call(&in, 2);
     undo(&in);
+    EXPECT("two at once are two steps", in.now.value[SOUND_BASS][J_FILTER] == 12000 && was != 12000);
     for (uint32_t hand = 0; hand < 3u; hand++) {
         moment_call(&in, 1 + hand % 2u);
         if (hand == 0) instrument_turn(&in, 0, 2);
@@ -1244,10 +1245,37 @@ static void a_setup_comes_in_two_steps(void)
         EXPECT("a hand after a setup finds it finished", !in.acting);
         wait(50);
     }
-    moment_call(&in, 1);
-    moment_call(&in, 2);
-    undo(&in);
-    EXPECT("two at once are two steps", in.now.value[SOUND_BASS][J_FILTER] == 12000 && was != 12000);
+}
+
+static void feedback_never_stays_above(void)
+{
+    for (uint32_t last = 0; last < 300u; last += 30u) {
+        fresh();
+        instrument_button(&in, FX, 1);
+        wait(400);
+        for (uint32_t n = 0; n < 60u; n++) { instrument_turn(&in, K2, 300); wait(8); }
+        EXPECT("held it goes to the top", in.now.value[0][J_FEEDBACK] == VALUE_TOP);
+        instrument_button(&in, FX, 0);
+        for (uint32_t ms = 0; ms < last; ms += 8u) { instrument_turn(&in, K2, 300); wait(8); }
+        wait(20);
+        EXPECT("let go it falls to 95, also under a hand that turns on", in.now.value[0][J_FEEDBACK] <= (VALUE_TOP * 95 + 55) / 110);
+    }
+}
+
+static void a_drum_s_send_lights_fx(void)
+{
+    static screen_view_t shown;
+    uint8_t lit[BUTTON_COUNT];
+    fresh();
+    wait(20);
+    lights_buttons(&in, &shown, lit);
+    EXPECT("clean is dark", lit[FX] == DARK);
+    in.now.drum[3][K1] = VALUE_TOP / 2;
+    lights_buttons(&in, &shown, lit);
+    EXPECT("a drum's send is not clean", lit[FX] == BRIGHT);
+    instrument_button(&in, FX, 1); wait(20); instrument_button(&in, FX, 0); wait(700);
+    lights_buttons(&in, &shown, lit);
+    EXPECT("and the tap takes it back", lit[FX] == DARK && in.now.drum[3][K1] == drum_base(&in.now, 3, K1));
 }
 
 static void small_rules_of_sound(void)
@@ -1294,6 +1322,8 @@ int main(int count, char **words)
     second_press_latches_held_or_not();
     a_note_right_after_a_setup_has_its_sound();
     a_setup_comes_in_two_steps();
+    feedback_never_stays_above();
+    a_drum_s_send_lights_fx();
     a_patch_gets_its_own_number_back();
     a_number_that_is_gone_is_a_passed_one();
     keys_of_a_hold();

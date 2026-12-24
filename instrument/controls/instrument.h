@@ -1597,6 +1597,7 @@ static void instrument_turn(instrument_t *i, uint32_t knob, int32_t by)
     if (hold == NO_HOLD && what_at(i, hold, knob).kind == WHAT_PADS) pads_shape(i);
     uint32_t used = i->controls.used;
     if (!turn_places(i, hold, knob, by)) controls_knob_in(&i->controls, hold, knob, by);
+    if (hold == FX) feedback_held(i);
     if (!brief_at(i, hold, knob) || used >> hold & 1u) return;
     i->slip_ms = i->ms;
     i->slips = (uint8_t)(hold + 1u);

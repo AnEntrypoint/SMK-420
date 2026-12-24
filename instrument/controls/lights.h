@@ -108,6 +108,7 @@ static void lights_pads(const instrument_t *i, const screen_view_t *v, colour_t 
 static int effects_open(const instrument_t *i)
 {
     for (uint32_t s = 0; s < SOUND_COUNT; s++) for (uint32_t n = 0; n < sizeof EFFECTS; n++) if (i->now.value[s][EFFECTS[n]] != job_base(EFFECTS[n])) return 1;
+    for (uint32_t d = 0; d < KIT_DRUMS; d++) for (uint32_t c = K1; c <= K2; c++) if (i->now.drum[d][c] != drum_base(&i->now, d, c)) return 1;
     return (i->choices & 0xFFFu) && controls_hold(&i->controls) == FX;
 }
 static int inside_open(const instrument_t *i)
