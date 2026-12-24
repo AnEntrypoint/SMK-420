@@ -389,8 +389,10 @@ static void an_early_hit_over_a_loop_is_heard_once(void)
 static void a_change_that_lands_keeps_the_downbeat(void)
 {
     fresh();
+    l.top = now;
     take(0, TICKS_A_BEAT, 1);
     loops_finish(&l, now, 0);
+    l.loop[0].quantise = 0;
     uint32_t period = loop_period(&l.loop[0]), next = l.loop[0].origin + ((now - l.loop[0].origin) / period + 2u) * period;
     run(next - 1u - now);
     loop_change(&l, 0, l.loop[0]);
@@ -401,9 +403,7 @@ static void a_change_that_lands_keeps_the_downbeat(void)
     now += 3u;
     uint32_t started = 0;
     for (uint32_t i = 0; i < heards; i++) started += heard[i].velocity != 0;
-    EXPECT("a change that lands inside a block keeps the first note", started == 1);
-    if (started != 1) printf("FAIL detail: started %u, next %u, origin %u, period %u, first at %u, heard %u at %u\n", started, next, l.loop[0].origin, period, l.note[l.chain[l.loop[0].chain].head].at, heards, heards ? heard[0].tick : 0u);
-}
+    EXPECT("a change that lands inside a block keeps the first note", started == 1);}
 
 int main(void)
 {
