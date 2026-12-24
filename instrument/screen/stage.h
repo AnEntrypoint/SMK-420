@@ -277,6 +277,7 @@ static void stage_keys(screen_t *s, const screen_view_t *v, uint32_t page, int32
         scr_say(i->text, sizeof i->text, key->word);
         i->style = (uint8_t)(drums ? 3u : words);
         if (drums) { i->text[0] = 0; if (stage_level(v->drum[k].name, i->w - 1)) scr_say(i->text, sizeof i->text, v->drum[k].name); i->sign = (uint8_t)(SIGN_LOW_HIT + v->drum[k].kind % HIT_KINDS); i->v = (int16_t)(v->drum[k].lasts * 4); }
+        if (page == PAGE_LOOPS && v->drum && !drums) { i->text[0] = 0; i->sign = 0; i->paper = stage_dim(ink, 2); }
         if (page != PAGE_GLOBE) continue;
         if (k == 3u && !v->side) { i->sign = SIGN_SKIN; i->v = 300; if (s->extra && s->extra->low_drums) { i->lit = 1; i->paper = ink; } }
         for (uint32_t mode = 0; mode < SCR_MODES; mode++) if (SCR_MODE_KEY[mode] == k && scr_mode_on(v, mode)) { i->lit = 1; i->paper = ink; }

@@ -92,7 +92,7 @@ int main(int count, char **words)
     pass(1600);
     picture("two-loops-of-its-own");
     turn(K4, -5000);
-    reads("the knob", shown.line[4], "LOWPASS");
+    reads("the knob", shown.line[4], "FILTER");
     checks++;
     if (!(view.moves >> K4 & 1u)) { bad++; printf("the move is not shown\n"); }
     picture("the-filter-turned");

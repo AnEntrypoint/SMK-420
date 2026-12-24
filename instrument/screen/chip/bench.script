@@ -18,11 +18,11 @@ end
 given held button picture name
     call bench_button $button 1 $ms aside
     section $name held
-    use drawn
+    use plays 400
     picture $picture
     call bench_button $button 0 $ms aside
     section $name let go
-    use drawn
+    use plays 200
 end
 job seven loops
 limit drawn 5000
