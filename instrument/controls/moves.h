@@ -191,7 +191,7 @@ static void take_shapes(instrument_t *i, uint32_t pad)
     snd_rig_shape_hand(i->rig, SND_SHAPED_LOOPS + i->now.sound, pad, (uint32_t)(i->loops.loop[pad].origin - i->loops.top) % SND_SHAPE_ROUND);
 }
 
-static void loops_settle(instrument_t *i, uint32_t step, uint32_t since, int stretches)
+SND_RARE static void loops_settle(instrument_t *i, uint32_t step, uint32_t since, int stretches)
 {
     loops_t *l = &i->loops;
     for (line_t *e = i->lines.line; l->fresh && e < i->lines.line + LINE_COUNT; e++) {
@@ -262,7 +262,7 @@ SND_RARE static void speed_flat(instrument_t *i, uint32_t pad, int32_t value)
     if (e) line_sleeps(e, l->step);
 }
 
-static void hand_moves(instrument_t *i, uint32_t key, int32_t value, int flat, int again)
+SND_RARE static void hand_moves(instrument_t *i, uint32_t key, int32_t value, int flat, int again)
 {
     lines_t *l = &i->lines;
     line_t *e = lines_find(l, key);

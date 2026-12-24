@@ -301,7 +301,8 @@ static void low_keys(void)
     wait(500);
     press(GLOBE);
     wait(400);
-    for (uint32_t k = 0; k < LOW_B; k++) { clear(); key(k, 100); wait(30); EXPECT("GLOBE's low keys are its own, lit or not", count_of(9, 16, GLOBES[k]) == 1u && count_of(8, 16, GLOBES[k]) == 1u && on_channel(16) == 2u); }
+    uint32_t low = in.route.drums_low;
+    for (uint32_t k = 0; k < LOW_B; k++) { clear(); key(k, 100); wait(30); if (k == LOW_DS) { EXPECT("D# moves the drums here and says nothing there", !on_channel(16) && in.route.drums_low != low); key(k, 100); wait(30); continue; } EXPECT("GLOBE's low keys are its own, lit or not", count_of(9, 16, GLOBES[k]) == 1u && count_of(8, 16, GLOBES[k]) == 1u && on_channel(16) == 2u); }
     clear(); key(LOW_B, 100); wait(30); EXPECT("low B sends nothing", !on_channel(16));
     clear(); key(RESET_KEY, 100); wait(30); EXPECT("RESET sends CLEAR ALL", count_of(9, 16, 91) == 1u && count_of(8, 16, 91) == 1u && on_channel(16) == 2u);
     let(GLOBE);

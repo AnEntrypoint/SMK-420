@@ -182,6 +182,26 @@ static void a_knob_passes_over_when_its_button_is_let_go(void)
     EXPECT("a sweep goes on over a throw of the other hand", is(in.now.sound, J_FILTER) >= was + 20 * 170);
 }
 
+static void a_flat_hold_leaves_the_other_moves(void)
+{
+    fresh();
+    loop_of(0, 20, 4);
+    wait(400);
+    for (uint32_t at = 0; at < 700u; at += 5u) { instrument_turn(&in, K4, -60); wait(5); }
+    press(FADER_BANK); wait(60);
+    instrument_pad(&in, 0, 100); wait(100);
+    press(KNOB_BANK); wait(20);
+    for (uint32_t at = 0; at < 600u; at += 5u) { instrument_turn(&in, K2, 200); wait(5); }
+    instrument_button(&in, KNOB_BANK, 0);
+    instrument_pad(&in, 0, 0);
+    let(FADER_BANK);
+    wait(3000);
+    int32_t low = VALUE_TOP, high = 0;
+    for (uint32_t n = 0; n < 3000u; n++) { turn(); int32_t v = is(in.now.sound, J_FILTER); if (v < low) low = v; if (v > high) high = v; }
+    EXPECT("the filter goes on moving", high - low > 2000);
+    if (high - low <= 2000) for (uint32_t n = 0; n < LINE_COUNT; n++) { const line_t *e = &in.lines.line[n]; if (e->state) printf("line %u key %u state %u nodes %u touched %u pad %u live %d out %d\n", n, e->key, e->state, e->nodes, e->touched, e->pad, e->live, e->out); }
+}
+
 static void a_latched_beat_leaves_the_throws(void)
 {
     fresh();
@@ -201,7 +221,7 @@ static void moves_leave_room_for_notes(void)
 {
     fresh();
     for (uint32_t pad = 0; pad < 12u; pad++) loop_of(pad, 20 + pad, 4);
-    uint32_t moves = 0, longest = 0, missed = 0;
+    uint32_t moves = 0, furthest = 0, missed = 0;
     for (uint32_t pad = 0; pad < 12u; pad++) for (uint32_t k = 0; k < SND_SHAPES; k++) {
         line_t *e = lines_begin(&in.lines, own_key(pad, OWN_SHAPES + k), pad, 9000, 0, in.loops.step);
         if (!e) continue;
@@ -212,18 +232,24 @@ static void moves_leave_room_for_notes(void)
     EXPECT("96 moves", moves == 96u);
     wait(300);
     uint8_t seen[LINE_COUNT];
-    uint32_t since[LINE_COUNT] = {0};
     for (uint32_t n = 0; n < LINE_COUNT; n++) seen[n] = in.lines.line[n].seen;
     for (uint32_t block = 0; block < 3000u; block++) {
         uint32_t crowd = block % 11u == 0u, read = 0;
         if (crowd) in.hits = 50;
         turn();
-        for (uint32_t n = 0; n < LINE_COUNT; n++) { since[n]++; if (in.lines.line[n].seen != seen[n]) { read++; since[n] = 0; seen[n] = in.lines.line[n].seen; } if (since[n] > longest) longest = since[n]; }
+        for (uint32_t n = 0; n < LINE_COUNT; n++) {
+            const line_t *e = &in.lines.line[n];
+            read += e->seen != seen[n];
+            seen[n] = e->seen;
+            uint32_t at = loop_position(&in.loops.loop[e->pad], instrument_tick(&in)) % 3840u, away = (uint32_t)abs(value_at(&in, e->key) - line_value(&in.lines, e, at));
+            if (at > 80u && away > furthest) furthest = away;
+        }
         EXPECT("a block full of notes reads no moves", !crowd || !read);
         EXPECT("and none more than its room", read * MOVE_COSTS <= HANDS_ROOM);
         for (uint32_t pad = 0; pad < 12u; pad++) missed += !(in.shapes_late >> pad & 1u) && !rig.shapes.open[pad];
     }
-    EXPECT("each is read every 16 ms", longest <= 22u);
+    EXPECT("each follows its hand within 16 ms", furthest <= 84u);
+    if (furthest > 84u) printf("%u away\n", furthest);
     for (uint32_t n = 0; n < LINE_COUNT; n++) { line_t *e = &in.lines.line[n]; line_flat(&in.lines, e); line_moves(&in.lines, e, 3840, 0, 7000); }
     wait(1000);
     uint32_t reads = 0;
@@ -823,6 +849,7 @@ int main(void)
     a_hand_goes_on_past_the_end_of_a_take();
     moves_leave_room_for_notes();
     a_knob_passes_over_when_its_button_is_let_go();
+    a_flat_hold_leaves_the_other_moves();
     a_latched_beat_leaves_the_throws();
     a_moment_under_other_hands();
     volumes_go_on_in_the_take();

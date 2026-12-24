@@ -125,6 +125,8 @@ static void scr_say_signed(char *to, uint32_t room, int32_t number)
 }
 
 
+static int32_t scr_two_octaves(int32_t value) { int32_t by = (value - VALUE_MIDDLE) * 24; return (by + (by < 0 ? -4096 : 4096)) / 8192; }
+
 static int32_t scr_input_level(int32_t value)
 {
     int32_t level = 12;
@@ -142,10 +144,16 @@ static void scr_say_value(char *to, uint32_t room, uint32_t shows, uint32_t plac
     switch (shows) {
     case SCR_PERCENT: scr_say_number(to, room, percent); break;
     case SCR_FEEDBACK: scr_say_number(to, room, percent * 11 / 10); break;
+    case SCR_BRIGHTNESS: scr_say_number(to, room, 50 + percent / 2); break;
+    case SCR_TWO_OCTAVES: scr_say_signed(to, room, scr_two_octaves(value)); break;
+    case SCR_OUTPUT:
+        if (value < 164) scr_say(to, room, "OFF");
+        else scr_say_number(to, room, value >= 12288 ? (value - 16383) * 6 / 4095 : -6 - (12288 - value) * 60 / 12124);
+        break;
     case SCR_TWO_WAY: scr_say_signed(to, room, middle); break;
     case SCR_GATE_PUMP: case SCR_PHASER: case SCR_SUB_NOISE: scr_say_number(to, room, middle < 0 ? -middle : middle); break;
     case SCR_GLIDE:
-        if (middle <= 0) scr_say(to, room, "OFF");
+        if (middle <= 0) scr_say(to, room, "ON");
         else { scr_say_number(to, room, middle * 5); scr_say(to, room, "ms"); }
         break;
     case SCR_SPEED: scr_say(to, room, SPEEDS[place > 4 ? 4 : place]); break;
@@ -175,7 +183,7 @@ static void scr_say_value(char *to, uint32_t room, uint32_t shows, uint32_t plac
         break;
     case SCR_TIMES:
         scr_say(to, room, "x");
-        { uint32_t tenths = scr_doubled(12500u, (uint32_t)value * 3u / 2u) / 10000u; if (tenths >= 95u) scr_say_number(to, room, (int32_t)((tenths + 5u) / 10u)); else scr_say_tenths(to, room, (int32_t)tenths); }
+        { uint32_t tenths = (scr_doubled(12500u, (uint32_t)value * 3u / 2u) + 5000u) / 10000u; if (tenths >= 95u) scr_say_number(to, room, (int32_t)((tenths + 5u) / 10u)); else scr_say_tenths(to, room, (int32_t)tenths); }
         break;
     case SCR_TEMPO: scr_say_tenths(to, room, 400 + (value * 2000 + VALUE_TOP / 2) / VALUE_TOP); break;
     case SCR_SECONDS: scr_say_milliseconds(to, room, scr_doubled(300000u, (uint32_t)value * 5u / 3u)); break;
@@ -209,7 +217,7 @@ static int32_t scr_wide_of(uint32_t style, const char *text)
 static int scr_strip(const screen_view_t *v) { return v->extra && v->extra->pad_held && v->extra->loop < 16u && v->extra->automation != AUTOMATION_HELD && (!v->held || v->page == PAGE_LOOPS); }
 static uint32_t scr_job(const screen_view_t *v, uint32_t control)
 {
-    static const uint8_t OF_DRUM[CONTROL_COUNT] = {J_REVERB, J_DELAY, J_TIME, J_TONE, J_RESONANCE, J_DRIVE, J_PITCH, J_SHAPE, J_KEYS, J_LOOPS, J_DRUMS, J_LENGTH};
+    static const uint8_t OF_DRUM[CONTROL_COUNT] = {J_REVERB, J_DELAY, J_TIME, J_TONE, J_RESONANCE, J_DRIVE, SCR_TUNE, J_SHAPE, J_KEYS, J_LOOPS, J_DRUMS, J_LENGTH};
     if (v->inputs && v->held && v->page == PAGE_GLOBE && control == K1) return J_FAR_INPUT;
     if (v->station && !v->held && control < CONTROL_KNOBS) return v->side ? SCR_STATION[control] : job_at(PAGE_PARA, SIDE_SMK, control);
     if (v->extra && control < CONTROL_KNOBS && ((v->extra->automation == AUTOMATION_HELD && v->extra->loop < 16u) || (v->extra->automation == AUTOMATION_LIVE && !v->held && !v->extra->drum_held))) return J_PUMP + control;
@@ -237,10 +245,11 @@ static const char *scr_name(uint32_t job, int32_t value)
     case SCR_CUTOFF: return "CUTOFF";
     case SCR_FILTER_TYPE: return "TYPE";
     case SCR_RUMBLE: return "RUMBLE";
+    case SCR_TUNE: return "PITCH";
     case J_GATE_PUMP: return middle < 0 ? "GATE" : middle > 0 ? "PUMP" : JOB[job].name;
     case J_PHASER: return middle < 0 ? "PHASER" : middle > 0 ? "FLANGER" : "PHASER";
     case J_SUB_NOISE: return middle < 0 ? "SUB" : middle > 0 ? "NOISE" : JOB[job].name;
-    case J_GLIDE: return middle > 0 ? "GLIDE" : middle < 0 ? "POLY" : "MONO";
+    case J_GLIDE: return middle > 0 ? "GLIDE" : value <= VALUE_MIDDLE ? "POLY" : "MONO";
     case J_FILTER: case J_ALL_FILTER: return middle < 0 ? "LOWPASS" : middle > 0 ? "HIGHPASS" : "FILTER";
     default: return JOB[job].name;
     }

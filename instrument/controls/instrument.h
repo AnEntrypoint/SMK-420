@@ -85,7 +85,7 @@ typedef struct {
     uint8_t tries, hand_was;
     uint32_t touched_ms, drum_ms, dead_ms, far_open_ms, sustained[SOUND_DRUMS][4];
     uint16_t far_pads, far_means, far_touch, far_open, repeats_far;
-    uint8_t families, moves_at, moves_on, struck_key, struck_hard, live, takes_note, next_sung, next_note, takes_phrase, outside, arps_far, dead, mc_seen, mc_played, picked_far, mc_choice[CHOICES];
+    uint8_t slips, families, moves_at, moves_on, struck_key, struck_hard, live, takes_note, next_sung, next_note, takes_phrase, outside, arps_far, dead, mc_seen, mc_played, picked_far, mc_choice[CHOICES];
 } instrument_t;
 
 static const uint32_t OWN_HOLDS = 1u << SEQ | 1u << BACK | 1u << ARP | 1u << NOTE_REPEAT | 1u << SCALE | 1u << CHORD | 1u << FADER_BANK | 1u << OCTAVE_DOWN | 1u << OCTAVE_UP;
@@ -1086,6 +1086,7 @@ static void instrument_key(instrument_t *i, uint32_t key, uint32_t velocity)
 {
     uint32_t now = instrument_tick(i), hold = controls_hold(&i->controls);
     if (key >= KEY_COUNT) return;
+    i->slips = 0;
     touched(i);
     uint32_t chosen = key == RESET_KEY ? (uint32_t)RESET : key;
     if (chosen < CHOICES && (chosen == key) == (key < LOW_KEYS) && (i->choices >> chosen & 1u) && !velocity) {
@@ -1402,7 +1403,11 @@ SND_RARE static void instrument_button(instrument_t *i, uint32_t button, int dow
 {
     if (button >= BUTTON_COUNT) return;
     i->hits += ACT_HITS;
-    if (!down) i->let_ms = i->ms;
+    if (!down) {
+        i->let_ms = i->ms;
+        if (i->slips == button + 1u && i->ms - i->slip_ms < TAP_SLIPS_MS) i->controls.used &= ~(1u << button);
+        i->slips = 0;
+    }
     touched(i);
     if (store_button(i, button, down)) return;
     if ((button == PLAY || button == REC) && mc_transport(i, button, down)) return;
@@ -1504,8 +1509,8 @@ static void instrument_turn(instrument_t *i, uint32_t knob, int32_t by)
     uint32_t used = i->controls.used;
     if (!turn_places(i, hold, knob, by)) controls_knob_in(&i->controls, hold, knob, by);
     if (!brief_at(i, hold, knob) || used >> hold & 1u) return;
-    if (!i->slip_ms || i->ms - i->slip_ms >= KNOB_RESTS_MS) i->slip_ms = i->ms ? i->ms : 1u;
-    if (i->ms - i->slip_ms < TAP_SLIPS_MS) i->controls.used = used;
+    i->slip_ms = i->ms;
+    i->slips = (uint8_t)(hold + 1u);
 }
 static void instrument_fader(instrument_t *i, uint32_t fader, uint32_t raw)
 {

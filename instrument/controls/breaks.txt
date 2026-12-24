@@ -231,5 +231,6 @@ moves.h|moves_test.c|LINE_FINE * wide|4000u * wide
 lines.h|moves_test.c|    if (passed > most \p\p e->leaps) {|    if (passed > most) {
 instrument.h|moves_test.c|i->hits * HIT_COSTS|0u * HIT_COSTS
 instrument.h|moves_test.c|if (let_go && i->ms - i->let_ms >= KNOB_SLIPS_MS)|if (0)
-instrument.h|moves_test.c|    if (i->ms - i->slip_ms < TAP_SLIPS_MS) i->controls.used = used;|
+instrument.h|moves_test.c|i->ms - i->slip_ms < TAP_SLIPS_MS|0
+linked.h|link_test.c|key == LOW_DS \p\p (key|0 \p\p (key
 instrument.h|moves_test.c|\p\p (i->repeat.on && i->repeat.down);|\p\p repeat_playing(&i->repeat);

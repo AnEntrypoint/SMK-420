@@ -12,6 +12,9 @@ static int32_t scr_tenths(uint32_t shows, uint32_t places, int32_t value)
     switch (shows) {
     case SCR_PERCENT: return percent * 10;
     case SCR_FEEDBACK: return percent * 11;
+    case SCR_BRIGHTNESS: return 500 + percent * 5;
+    case SCR_OUTPUT: return value < 164 ? -999 : value >= 12288 ? (value - 16383) * 60 / 4095 : -60 - (12288 - value) * 600 / 12124;
+    case SCR_TWO_OCTAVES: return scr_two_octaves(value) * 10;
     case SCR_TWO_WAY: case SCR_FILTER: case SCR_FILTER_BASS: case SCR_FILTER_PAD: case SCR_GATE_PUMP: case SCR_PHASER: case SCR_SUB_NOISE: return middle * 10;
     case SCR_GLIDE: return middle > 0 ? middle * 50 : 0;
     case SCR_SEMITONES: return places ? (place - (int32_t)(places - 1u) / 2) * 10 : value * 240 / VALUE_TOP - 120;
