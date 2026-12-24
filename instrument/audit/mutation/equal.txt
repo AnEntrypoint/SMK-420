@@ -85,3 +85,25 @@ controls/instrument.h	(count > 1u ? count - 1u : 1u)	(count > 2u ? count - 1u : 
 controls/instrument.h	(count > 1u ? count - 1u : 1u)	(count > 1u ? count - 1u : 2u)	with one note the spacing is never used
 controls/instrument.h	i->repeat.latched = 0; i->now.value[0][J_REPEAT_LATCH] = 0; } repeat_set(i)	i->repeat.latched = 1; i->now.value[0][J_REPEAT_LATCH] = 0; } repeat_set(i)	repeat_set clears the latched keys when the latch is off
 controls/instrument.h	(uint16_t)(r->length ? r->length : TICKS_A_STEP), 0, r->note	(uint16_t)(r->length ? r->length : TICKS_A_STEP), 1, r->note	chain_add writes the next note of each note it takes
+controls/values.h	part <= 0.0f ? 0	part < 0.0f ? 0	a part of exactly nothing rounds to 0 by either branch
+controls/values.h	p->speed > 0.005f ? p->speed : 0.005f	p->speed > 0.00625f ? p->speed : 0.005f	any speed this slow is past the slowest place
+controls/values.h	p->speed > 0.005f ? p->speed : 0.005f	p->speed > 0.005f ? p->speed : 0.00625f	both floors are past the slowest place
+controls/values.h	return both > 0.0f ? high : low;	return both >= 0.0f ? high : low;	both is never 0 here: within a thousandth returned earlier
+controls/values.h	int32_t low = both > 0.0f ? VALUE_MIDDLE : 0	int32_t low = both >= 0.0f ? VALUE_MIDDLE : 0	both is never 0 here
+controls/values.h	high = both > 0.0f ? VALUE_TOP : VALUE_MIDDLE;	high = both >= 0.0f ? VALUE_TOP : VALUE_MIDDLE;	both is never 0 here
+controls/values.h	pump <= 0 ? 0	pump < 0 ? 0	at 0 twice the pump is 0 too
+controls/values.h	pump * 2 > VALUE_TOP	pump * 2 >= VALUE_TOP	twice a whole number is never the odd top
+controls/values.h	ducks <= start ?	ducks < start ?	at the start value the formula gives the middle too
+controls/reading.h	size = edges < 0 ? -edges : edges	size = edges < 1 ? -edges : edges	edges is never 0 here
+controls/reading.h	heading = edges < 0 ? -1 : 1	heading = edges < 1 ? -1 : 1	edges is never 0 here
+controls/reading.h	(since ? since : 1u)	(since ? since : 2u)	an edge in no time is over the clamp either way
+controls/reading.h	{ w->seen = 1; w->still_at	{ w->seen = 2; w->still_at	seen is only tested for being set
+controls/reading.h	return bend > VALUE_TOP ? VALUE_TOP : bend;	return bend >= VALUE_TOP ? VALUE_TOP : bend;	the same value at the top
+controls/reading.h	return bend < 0 ? 0 : bend;	return bend <= 0 ? 0 : bend;	the same value at 0
+controls/reading.h	if (away > rest) {	if (away >= rest) {	at the edge of the rest the bend is the middle
+controls/reading.h	if (away < -rest) {	if (away <= -rest) {	at the edge of the rest the bend is the middle
+controls/reading.h	if (speed < TURN_SLOW_EDGES)	if (speed <= TURN_SLOW_EDGES)	sets the value it already has
+controls/reading.h	if (speed > TURN_FAST_EDGES)	if (speed >= TURN_FAST_EDGES)	sets the value it already has
+controls/reading.h	if (fresh > 2 * TURN_FAST_EDGES)	if (fresh >= 2 * TURN_FAST_EDGES)	sets the value it already has
+controls/reading.h	raw > 1023u ? 1023u : raw	raw >= 1023u ? 1023u : raw	the same value at 1023
+controls/route.h	if (on) r->last_was_out = 1;	if (on) r->last_was_out = 2;	only tested for being set
