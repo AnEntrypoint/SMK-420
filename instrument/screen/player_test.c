@@ -186,6 +186,30 @@ int main(int count, char **words)
     reads("stored", shown.line[4], "STORED");
     picture("STORED");
     pass(1600);
+    instrument_button(&in, OCTAVE_DOWN, 1); instrument_button(&in, OCTAVE_UP, 1); pass(1200);
+    let_go(OCTAVE_DOWN); let_go(OCTAVE_UP); pass(30);
+    turn(K1, 6000); pass(1600);
+    reads("choosing what to empty", shown.line[4], "EMPTY");
+    checks++;
+    if (view.store != SCR_STORE_EMPTIES || strcmp(view.store_where, "1 WHOLE SET")) { bad++; printf("EMPTY offers place 1: shown %u, %s\n", view.store, view.store_where); }
+    instrument_button(&in, OCTAVE_UP, 1); pass(500);
+    checks++;
+    if (view.store != SCR_STORE_EMPTYING || view.progress < 40 || view.progress > 60 || in.store.state != STORE_OPEN) { bad++; printf("half held: shown %u, %u %%, state %u\n", view.store, view.progress, in.store.state); }
+    picture("EMPTY,-half-held");
+    let_go(OCTAVE_UP); pass(30);
+    reads("let go too early", shown.line[4], "EMPTY");
+    instrument_button(&in, OCTAVE_UP, 1); pass(1050);
+    checks++;
+    if (in.store.state != STORE_WRITES || view.store != SCR_STORE_EMPTY_WRITES) { bad++; printf("held: state %u, shown %u\n", in.store.state, view.store); }
+    let_go(OCTAVE_UP);
+    in.places.place[1].holds = HOLDS_NOTHING;
+    in.store.told = 0;
+    in.store.state = STORE_DONE;
+    pass(100);
+    reads("emptied", shown.line[4], "EMPTIED");
+    checks++;
+    if (strcmp(view.store_where, "1 IS EMPTY")) { bad++; printf("emptied: %s\n", view.store_where); }
+    pass(1600);
     printf("the real instrument on the screen: %u checks, %u wrong; view with live %zu bytes\n", checks, bad, sizeof live + sizeof view);
     return bad != 0;
 }

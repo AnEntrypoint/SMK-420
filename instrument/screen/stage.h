@@ -529,16 +529,38 @@ static void stage_moved(screen_t *s, const screen_view_t *v)
 }
 
 
+static __attribute__((noinline)) void stage_empties(screen_t *s, const screen_view_t *v)
+{
+    int done = v->store == SCR_STORE_EMPTIED, nothing = v->store == SCR_STORE_NOTHING, holds = v->store == SCR_STORE_EMPTYING;
+    stage_name(s, 0, 44, SCR_STORE_WORD[v->store % SCR_STORE_STATES], done || nothing ? SCR_INK : SCR_RED);
+    stage_put(s, ITEM_FRAME, 0, 88, 240, 96, done || nothing ? SCR_FAINT : SCR_RED)->count = 3;
+    if (done || nothing) { stage_name(s, 88, 96, v->store_where, SCR_INK); return; }
+    stage_name(s, 44, 42, v->store_where, SCR_INK);
+    int32_t left = v->store == SCR_STORE_EMPTY_WRITES ? 0 : 90 - v->progress * 90 / 100;
+    if (left) stage_put(s, ITEM_BOX, 3, 181 - left, 234, left, SCR_DARK_RED);
+    for (uint32_t n = 0; n < 3u; n++) if (left > 82 - (int32_t)n * 26) stage_word(s, 6, 97 + (int32_t)n * 26, 228, 26, v->store_there[n], SCR_FACE_TEXT, 1, SCR_INK)->paper = SCR_DARK_RED;
+    if (v->store != SCR_STORE_EMPTIES && !holds) return;
+    if (!holds) { stage_put(s, ITEM_BOX, 0, 190, 118, 50, SCR_INK); stage_word(s, 0, 190, 118, 50, "DROP", SCR_FACE_VALUE, 1, SCR_GROUND); }
+    stage_put(s, ITEM_BOX, 122, 190, 118, 50, SCR_RED);
+    stage_word(s, 122, 190, 118, 50, "HOLD", SCR_FACE_VALUE, 1, SCR_INK);
+}
+
 static __attribute__((noinline)) void stage_store(screen_t *s, const screen_view_t *v)
 {
-    static const char *const DOING[10] = {"", "STORE", "STORE", "STORE", "STOP FIRST", "WRITING", "STORED", "NOT STORED", "FULL", "TOO BIG"};
+    if (v->store >= SCR_STORE_EMPTIES) { stage_empties(s, v); return; }
     int offers = v->store == SCR_STORE_EMPTY_PLACE || v->store == SCR_STORE_REPLACES, replaces = v->store == SCR_STORE_REPLACES;
-    stage_word(s, 4, 0, 232, 34, DOING[v->store % 10u], SCR_FACE_VALUE, 0, v->store == SCR_STORE_FAILED ? SCR_RED : SCR_INK);
+    stage_word(s, 4, 0, 232, 34, SCR_STORE_WORD[v->store % SCR_STORE_STATES], SCR_FACE_VALUE, 0, v->store == SCR_STORE_FAILED ? SCR_RED : SCR_INK);
     if (v->store == SCR_STORE_OPENING) { stage_put(s, ITEM_BOX, 0, 80, 240, 60, SCR_SHADE); if (v->progress) stage_put(s, ITEM_BOX, 0, 80, v->progress * 240 / 100, 60, SCR_INK); return; }
     if (v->store == SCR_STORE_NO_ROOM) {
-        for (uint32_t n = 0; n < 8u; n++) stage_put(s, ITEM_BOX, (int32_t)n * 34, 60, 30, 90, SCR_RED);
-        stage_put(s, ITEM_FRAME, 0, 46, 204, 118, SCR_INK)->count = 4;
-        stage_word(s, 0, 180, 240, 50, "FEWER LOOPS", SCR_FACE_VALUE, 1, SCR_INK);
+        int32_t over = v->too_big ? v->too_big * 230 / 100 : 40;
+        char much[16] = "";
+        if (over < 12) over = 12;
+        stage_put(s, ITEM_BOX, 5, 60, 230 - over, 80, SCR_FAINT);
+        stage_put(s, ITEM_BOX, 235 - over, 60, over, 80, SCR_RED);
+        stage_put(s, ITEM_FRAME, 0, 50, 235 - over, 100, SCR_INK)->count = 4;
+        if (v->too_big) { scr_say_number(much, sizeof much, v->too_big); scr_say(much, sizeof much, "% LESS"); }
+        stage_name(s, 154, 42, much, SCR_RED);
+        stage_name(s, 198, 42, v->fewer ? "FEWER LOOPS" : "EMPTY A PLACE", SCR_INK);
         return;
     }
     stage_word(s, 4, 36, 232, 34, v->store_what, SCR_FACE_VALUE, 0, STAGE_ORANGE);

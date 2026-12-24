@@ -47,9 +47,8 @@ static void scr_say_touched(const screen_view_t *v, scr_words_t *name, scr_words
 static void scr_say_focus(const screen_view_t *v, scr_words_t *name, scr_words_t *value)
 {
     if (v->store) {
-        static const char *const DOING[9] = {"", "STORE", "STORE", "STORE", "PLAY FIRST", "WRITING", "STORED", "NOT STORED", "STORE"};
-        scr_say(name->text, sizeof name->text, DOING[v->store % 9u]);
-        scr_say(name->small, sizeof name->small, v->store == SCR_STORE_FAILED ? "OLD ONE SAFE" : v->store == SCR_STORE_PLAYS ? "STOPS SOUND" : v->store_what);
+        scr_say(name->text, sizeof name->text, SCR_STORE_WORD[v->store % SCR_STORE_STATES]);
+        scr_say(name->small, sizeof name->small, v->store == SCR_STORE_FAILED || v->store == SCR_STORE_EMPTY_FAILED ? "OLD ONE SAFE" : v->store == SCR_STORE_PLAYS ? "STOPS SOUND" : v->store_what);
         if (v->store != SCR_STORE_OPENING) scr_say(value->text, sizeof value->text, v->store_where);
     } else if (v->erases != SCR_NOBODY) {
         scr_say(name->text, sizeof name->text, v->erases < 16 ? "ERASE " : "CLEAR ALL");

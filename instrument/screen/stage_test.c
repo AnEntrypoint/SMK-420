@@ -210,13 +210,25 @@ int main(int count, char **words)
     memcpy(gaps, BEATEN[1], sizeof gaps);
     gaps[3].name[0] = gaps[9].name[0] = 0;
     rests(); extra.automation = AUTOMATION_HELD; view.drum = gaps; shows(&p, "45-kit-with-gaps");
-    static uint16_t failed[240 * 240];
     rests(); view.store = SCR_STORE_FAILED; view.store_what = "WHOLE SET"; view.store_where = "OLD ONE SAFE"; for (uint32_t n = 0; n < 3u; n++) view.store_now[n] = view.store_there[n] = ""; shows(&p, "43-store-failed");
-    memcpy(failed, p.glass, sizeof failed);
-    view.store = SCR_STORE_NO_ROOM; shows(&p, "44-store-no-room");
-    uint32_t unlike = 0;
-    for (uint32_t n = 0; n < 240u * 240u; n++) unlike += failed[n] != p.glass[n];
-    check(unlike > 5000u, "no room looks like a failed write");
+    view.store = SCR_STORE_NO_ROOM; view.too_big = 25; view.fewer = 1; shows(&p, "44-store-no-room");
+    static uint16_t page[SCR_STORE_STATES][240 * 240];
+    static const char *const WHERE[SCR_STORE_STATES] = {"", "", "3 EMPTY", "3 WHOLE SET", "3 WHOLE SET", "3 WHOLE SET", "IN 3", "3 WHOLE SET", "FULL", "3 WHOLE SET", "3 WHOLE SET", "3 WHOLE SET", "3 WHOLE SET", "3 IS EMPTY", "3 WHOLE SET", "TO EMPTY"};
+    for (uint32_t state = SCR_STORE_OPENING; state < SCR_STORE_STATES; state++) {
+        rests(); view.store = (uint8_t)state; view.store_what = state < SCR_STORE_EMPTIES ? "WHOLE SET" : "EMPTY"; view.store_where = WHERE[state];
+        view.progress = state == SCR_STORE_EMPTYING || state == SCR_STORE_OPENING ? 50 : 0; view.too_big = 25; view.fewer = 1;
+        view.store_now[0] = "7 LOOPS"; view.store_now[1] = "PSY"; view.store_now[2] = "140.0"; view.store_there[0] = "9 LOOPS"; view.store_there[1] = "DEEP"; view.store_there[2] = "124.0";
+        snprintf(name, sizeof name, "%u-store-%s", 60u + state, SCR_STORE_WORD[state]); shows(&p, name);
+        memcpy(page[state], p.glass, sizeof page[state]);
+        if (state >= SCR_STORE_EMPTIES) check(!strstr(SCR_STORE_WORD[state], "STOR"), "emptying never says STORE");
+        for (uint32_t other = SCR_STORE_OPENING; other < state; other++) {
+            uint32_t unlike = 0;
+            for (uint32_t n = 0; n < 240u * 240u; n++) unlike += page[other][n] != p.glass[n];
+            char what[80];
+            snprintf(what, sizeof what, "%s %u and %s %u look alike, %u dots", SCR_STORE_WORD[state], state, SCR_STORE_WORD[other], other, unlike);
+            check(unlike > 1500u, what);
+        }
+    }
     rests(); extra.automation = AUTOMATION_HELD; view.drum = BEATEN[1]; view.choices = 2; shows(&p, "34-automation-roots-kit");
     holds(PAGE_LOOPS); view.drum = BEATEN[0]; view.picks = SCR_PICKS_DRUM; view.state = "RIM"; shows(&p, "35-FADER-BANK-first-kit");
     rests(); extra.automation = AUTOMATION_HELD; view.drum = BEATEN[0]; shows(&p, "15-automation");

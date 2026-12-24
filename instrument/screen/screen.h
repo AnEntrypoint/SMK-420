@@ -9,7 +9,8 @@ enum { SCR_PICKS_LOOP, SCR_PICKS_NOTHING, SCR_PICKS_DRUM, SCR_PICKS_KICK };
 enum { SCR_LINK_NONE, SCR_LINK_THERE, SCR_LINK_LOST };
 enum { SCR_TO_SMK, SCR_TO_MC420, SCR_TO_KO };
 enum { SCR_NOBODY = 255, SCR_LOW_KEY = CONTROL_COUNT, SCR_BEAT = 64, SCR_BAR = 4 * SCR_BEAT };
-enum { SCR_STORE_CLOSED, SCR_STORE_OPENING, SCR_STORE_EMPTY_PLACE, SCR_STORE_REPLACES, SCR_STORE_PLAYS, SCR_STORE_WRITES, SCR_STORE_DONE, SCR_STORE_FAILED, SCR_STORE_FULL, SCR_STORE_NO_ROOM };
+enum { SCR_STORE_CLOSED, SCR_STORE_OPENING, SCR_STORE_EMPTY_PLACE, SCR_STORE_REPLACES, SCR_STORE_PLAYS, SCR_STORE_WRITES, SCR_STORE_DONE, SCR_STORE_FAILED, SCR_STORE_FULL, SCR_STORE_NO_ROOM, SCR_STORE_EMPTIES, SCR_STORE_EMPTYING, SCR_STORE_EMPTY_WRITES, SCR_STORE_EMPTIED, SCR_STORE_EMPTY_FAILED, SCR_STORE_NOTHING, SCR_STORE_STATES };
+static const char SCR_STORE_WORD[SCR_STORE_STATES][16] = {"", "STORE", "STORE", "STORE", "STOP FIRST", "WRITING", "STORED", "NOT STORED", "FULL", "TOO BIG", "EMPTY", "KEEP HOLDING", "EMPTYING", "EMPTIED", "NOT EMPTIED", "NOTHING"};
 
 enum { SCR_MODE_GATE, SCR_MODE_LENGTHS, SCR_MODE_IN1, SCR_MODE_IN2, SCR_MODES };
 typedef struct { uint32_t start; uint16_t length; uint8_t state, coming, level, loud; char sign; } scr_loop_t;
@@ -40,7 +41,7 @@ typedef struct {
     const char *given[CONTROL_COUNT], *sound, *family, *flags, *state, *chosen, *notice, *notice_small, *notice_value;
     const char *store_what, *store_where, *store_now[3], *store_there[3], *modes[SCR_MODES];
     uint16_t tempo, choices, filled, moves, missing, take_length;
-    uint8_t filters, loud[3], runs, link, side, keys_to, low_to, take, picked, next_free, page, held, touched, erases, progress, store, station, alarm, limits, bars_at, bars_of, picks, inputs, patches, patch_now, family_now, families, lower;
+    uint8_t filters, loud[3], runs, link, side, keys_to, low_to, take, picked, next_free, page, held, touched, erases, progress, store, station, alarm, limits, bars_at, bars_of, picks, inputs, patches, patch_now, family_now, families, lower, too_big, fewer;
 } screen_view_t;
 
 enum { SCR_FACE_LABEL, SCR_FACE_TEXT, SCR_FACE_VALUE, SCR_FACE_HERO, SCR_FACE_GIANT, SCR_FACE_HUGE };
