@@ -9,6 +9,7 @@ static void sound_state(const char *when, uint32_t after)
     uint32_t used = 0, bad = 0;
     for (uint32_t n = 0; n < LINE_COUNT; n++) for (uint32_t b = 0; in.lines.line[n].state != LINE_FREE && b < LINE_PIECES; b++) if (in.lines.line[n].chunk[b] != NO_CHUNK) { used++; bad |= in.lines.line[n].chunk[b] >= LINE_CHUNKS || b * CHUNK_POINTS >= in.lines.line[n].points; }
     bad |= (used != in.lines.used) << 1;
+    for (uint32_t n = 0; n < LINE_COUNT; n++) if (in.lines.line[n].state == LINE_ON) bad |= (lines_find(&in.lines, in.lines.line[n].key) != &in.lines.line[n]) << 5;
     for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) bad |= (loop_full(&l->loop[pad]) && l->loop[pad].chain >= CHAIN_COUNT) << 2;
     for (uint32_t b = 0; b < l->backs; b++) bad |= (loop_full(&l->back[b].loop) && l->back[b].loop.chain >= CHAIN_COUNT) << 3;
     for (uint32_t c = 0; c < CHAIN_COUNT; c++) if (l->chain[c].owners) for (uint32_t k = l->chain[c].head; k != NO_NOTE; k = l->note[k].next) bad |= !l->note[k].length << 4;

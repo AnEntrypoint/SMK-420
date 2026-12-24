@@ -3,5 +3,5 @@
 #define LEGAL 1
 #define HANDS 1
 #define MOVING 1
-#define PAST "mvfunwr"
+#define PAST "mvwr"
 #include "fuzz_store.c"

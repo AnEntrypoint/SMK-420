@@ -85,7 +85,7 @@ int main(void)
     printf("speed %d stored, %d after the load, %d after letting go\n", 0, came, in.loops.loop[0].speed);
     told("F let go after a load leaves the speed that was stored", !in.loops.loop[0].speed);
     memset(stub_chip, 0xFF, sizeof stub_chip);
-    in.loops.loop[0].speed = 2;
+    in.loops.loop[0].speed = 1;
     instrument_button(&in, GLOBE, 1);
     wait(400);
     instrument_key(&in, LOW_F, 100);
@@ -96,6 +96,7 @@ int main(void)
     power_on();
     bring_asks(&in, 1);
     for (uint32_t n = 0; n < 4000u && in.bring.state != BRING_NONE; n++) turn();
-    told("a set stored while F is held can be loaded", in.notice == SAYS_LOADED);
+    printf("speed %d comes back, notice %u\n", in.loops.loop[0].speed, in.notice);
+    told("a set stored while F is held comes back at the loop's own speed", in.notice == SAYS_LOADED && in.loops.loop[0].speed == 1);
     return wrong != 0;
 }

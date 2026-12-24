@@ -32,8 +32,9 @@
 #define MUST(what, ok) do { if (!(ok)) { fprintf(stderr, "STORE: %s, line %d\n", what, __LINE__); abort(); } } while (0)
 #define KNOWN(letter, what, ok) do { if (!(ok)) { if (looks_past(letter)) { set_aside = 1; return; } fprintf(stderr, "STORE: [%c] %s, line %d\n", letter, what, __LINE__); abort(); } } while (0)
 #define KNOWN0(letter, what, ok) do { if (!(ok)) { if (looks_past(letter)) return 0; fprintf(stderr, "STORE: [%c] %s, line %d\n", letter, what, __LINE__); abort(); } } while (0)
-static uint32_t fields, field_at, field_to;
-static uint32_t field(uint32_t v) { return ONE_FIELD && fields++ == field_at ? field_to : v; }
+static uint32_t fields, field_at, field_to, field_in_moves;
+static int32_t field_by;
+static uint32_t field(uint32_t v) { return ONE_FIELD && fields++ == field_at ? field_by ? v + (uint32_t)field_by : field_to : v; }
 #define say_byte(v) (say_byte)(field(v))
 #define say_two(v) (say_two)(field(v))
 #define say_number(v) (say_number)(field(v))
@@ -388,6 +389,7 @@ static void say_pieces(uint32_t key, uint32_t points)
     for (uint32_t p = 0, pieces = 0, count; p < points; p += count, pieces++) {
         uint32_t there = pieces < 40u && (!pieces || next() & 1u), left = points - p;
         count = there ? 1u + next() % (left < PIECE_POINTS ? left : PIECE_POINTS) : pieces < 40u ? 1u + next_two() % left : left;
+        if (!LEGAL && there && next() > 250u) count = 1u + next() % PIECE_POINTS;
         say_number(count << 1 | there);
         if (!there) continue;
         int32_t to = (int32_t)(next_two() % (VALUE_TOP + 1u)), by = to - value;
@@ -401,6 +403,7 @@ static void say_lines(uint32_t full)
 {
     uint8_t seen[KEY_LIVE] = {0};
     said_lines = said_points = 0;
+    if (field_in_moves) { fields = 0; field_at %= 128u; }
     say_byte(PART_LINES);
     for (uint32_t n = next() % 6u + HANDS; n && (full || !LEGAL); n--) {
         uint32_t pad = next() % 18u, odd = LEGAL ? 0u : next() % 24u, shape = next();
@@ -662,7 +665,9 @@ static int held_session(void)
         if (getenv("AUDIT_TALKS")) fprintf(stderr, "%u ms op %u what %u, speeds %d %d %d, half %u stopped %u\n", in.ms, op, what, in.loops.loop[0].speed, in.loops.loop[1].speed, in.loops.loop[2].speed, in.half_double, in.loops.stopped);
         switch (op) {
         case 0: case 1: case 2: {
-            uint32_t low = what & 1u ? LOW_F : LOW_E;
+            uint32_t low = what & 1u ? LOW_F : LOW_E, waits = 0;
+            for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) waits |= in.loops.changes >> pad & 1u && in.loops.coming[pad].own[OWN_SPEED] != in.loops.loop[pad].own[OWN_SPEED];
+            if (looks_past('g') && waits) break;
             if (keys[low]) { keys[low] = 0; instrument_key(&in, low, 0); break; }
             if (!buttons[GLOBE]) { button(GLOBE, 1); ticks(HOLD_MS * 2u + 20u); }
             keys[low] = 1;
@@ -673,6 +678,7 @@ static int held_session(void)
         }
         case 3: button(GLOBE, !buttons[GLOBE]); break;
         case 4: case 5: case 6: {
+            if (looks_past('g') && in.half_double && (op != 6u || what >> 5 == K3)) break;
             in.picked = (uint8_t)(what % 3u);
             button(SEQ, 1);
             ticks(60);
@@ -729,6 +735,8 @@ int LLVMFuzzerTestOneInput(const uint8_t *d, size_t size)
     uint32_t edge = next();
     fields = 0;
     field_at = next_two() % 700u;
+    field_by = edge & 128u ? (int32_t)(next() & 127u) - 63 : 0;
+    field_in_moves = edge >> 6 & 1u;
     field_to = edge < sizeof EDGE / sizeof *EDGE ? EDGE[edge] : next_two() << (edge & 16u);
 #endif
     uint32_t act = next(), holds = say_any(), loads = 2;

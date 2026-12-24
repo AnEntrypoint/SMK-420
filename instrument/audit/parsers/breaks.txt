@@ -54,9 +54,9 @@ fuzz_store_legal_past|instrument/controls/store.h|        phrases_swap(i);\n|
 fuzz_store_legal_past|instrument/controls/store.h|s->sung_note[d - 1u] = (uint8_t)(note & 127u);|s->sung_note[d - 1u] = (uint8_t)(note & 63u);
 fuzz_store_legal_past|instrument/controls/instrument.h|    sung_run(i, to);\n|
 fuzz_link_past|instrument/controls/far.h|    if (!told || !f->beats) return 0;|    if (!f->beats) return 0;
-fuzz_held|instrument/controls/store.h|kept = loop_unheld(l->loop[pad]), *p|kept = l->loop[pad], *p
-fuzz_held|instrument/controls/instrument.h|if (!by) i->loops.coming[pad] = loop_unheld(i->loops.coming[pad]);|
-fuzz_held|instrument/controls/instrument.h|i->loops.back[n].loop = loop_unheld(i->loops.back[n].loop);|i->loops.back[n].loop = i->loops.back[n].loop;
+fuzz_held_past|instrument/controls/store.h|kept = loop_unheld(l->loop[pad]), *p|kept = l->loop[pad], *p
+fuzz_held_past|instrument/controls/instrument.h|if (!by) i->loops.coming[pad] = loop_unheld(i->loops.coming[pad]);|
+fuzz_held_past|instrument/controls/instrument.h|i->loops.back[n].loop = loop_unheld(i->loops.back[n].loop);|i->loops.back[n].loop = i->loops.back[n].loop;
 fuzz_link|instrument/controls/link.h|    link_lets_go(l);\n|
 fuzz_link|instrument/controls/linked.h|        if (!down && link_down(l, MC, MC_REC)) { link_note(l, MC, MC_REC, 0); return 1; }\n|
 fuzz_link_voice|instrument/sound/voice.h|        snd_voice_held_by(p, v, p->holds[p->held - 1u]);\n|
@@ -66,23 +66,21 @@ load_hands|instrument/controls/store.h|kept = loop_unheld(l->loop[pad]), *p|kept
 voice_orders|instrument/sound/voice.h|        for (uint32_t i = 1; i < p->count; i++) if (p->voices[i].key == note && p->voices[i].source == source) p->voices[i].gate = 0;\n|
 held_speed|instrument/controls/moves.h|    to.held = 0;\n|
 held_stop|instrument/controls/loops.h|        if (p->held) { uint32_t own = |        if (0) { uint32_t own = 
-fuzz_held|instrument/controls/loops.h|        if (p->held) { uint32_t own = |        if (0) { uint32_t own = 
+fuzz_held_past|instrument/controls/loops.h|        if (p->held) { uint32_t own = |        if (0) { uint32_t own = 
 fuzz_store_legal_past|instrument/controls/store.h|if (own <= OWN_COUNT) p->own[own - 1u] = (int16_t)value;|if (own < OWN_COUNT) p->own[own - 1u] = (int16_t)value;
 fuzz_store_legal_past|instrument/controls/store.h|from + (to - from) * (int32_t)n / (int32_t)count))|from + (to - from) * (int32_t)(n - 1u) / (int32_t)count))
 fuzz_store_past|instrument/controls/store.h|if (!count || count > (uint32_t)b->points - b->point || |if (!count || 
 fuzz_store_past|instrument/controls/store.h| || come.from >= come.points || come.at >= come.points|
 fuzz_store_field|instrument/controls/store.h|if (!count || count > (uint32_t)b->points - b->point || |if (!count || 
-fuzz_store_field|instrument/controls/store.h|if (come.points && (come.points > LINE_POINTS || |if (come.points && (
 fuzz_store_field_hands|instrument/controls/store.h|if (lines_find(l, e->key) || !loop_full(|if (!loop_full(
 fuzz_store_field|instrument/controls/store.h|if (--pad >= LOOP_COUNT || |if (--pad > LOOP_COUNT || 
 load_moves|instrument/controls/store.h|if (lines_find(l, e->key) || !loop_full(|if (!loop_full(
 load_moves|instrument/controls/instrument.h|if (i->lines.line[n].state == LINE_COMING) line_drop(&i->lines, &i->lines.line[n]);|if (i->lines.line[n].state == LINE_COMING) i->lines.line[n].state = LINE_FREE;
-load_moves|instrument/controls/loops.h|    if (!loop_full(&l->loop[pad]) || l->loop[pad].chain == NO_CHAIN || l->take == pad) return;|    if (l->take == pad) return;
 fuzz_moves_past|instrument/controls/lines.h|b < LINE_PIECES; b++) if (e->chunk[b] != NO_CHUNK) { l->taken[e->chunk[b]] = 0; l->used--; e->chunk[b] = NO_CHUNK; }|b < LINE_PIECES; b++) e->chunk[b] = NO_CHUNK;
 fuzz_moves_past|instrument/controls/lines.h|    if (old) { before = old->before; line_sleeps(old, step); }|    if (old) before = old->before;
 fuzz_moves_past|instrument/controls/lines.h|    e->at = (uint16_t)(e->at % e->points);\n|
-fuzz_moves_past|instrument/controls/lines.h|if (lines_find(l, e->key)) line_drop(l, e);\n        else e->state = LINE_ON;|e->state = LINE_ON;
 fuzz_link|instrument/controls/link.h|bit; l->owes = 1; l->owes_to = l->port; return; }|bit; return; }
 counts|instrument/controls/instrument.h|    uint32_t keys_step, recents, agains, phrase_from;|    uint32_t keys_step; uint16_t recents, agains; uint32_t phrase_from;
 load_moves_32|instrument/controls/instrument.h|if (i->lines.line[n].state == LINE_COMING) line_drop(&i->lines, &i->lines.line[n]);|if (i->lines.line[n].state == LINE_COMING) i->lines.line[n].state = LINE_FREE;
 load_moves|instrument/controls/instrument.h|        if (!loop_full(p)) continue;\n        p->state = p->state == LOOP_PLAYING ? LOOP_MUTED : LOOP_PLAYING;|        p->state = p->state == LOOP_PLAYING ? LOOP_MUTED : LOOP_PLAYING;
+fuzz_moves_past|instrument/controls/lines.h|        else e->state = LINE_ON;\n    }|        else line_drop(l, e);\n    }

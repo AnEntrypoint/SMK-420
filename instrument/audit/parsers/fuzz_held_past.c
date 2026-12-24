@@ -3,5 +3,5 @@
 #define LEGAL 1
 #define HANDS 1
 #define HOLDING 1
-#define PAST "vfb"
+#define PAST "vg"
 #include "fuzz_store.c"

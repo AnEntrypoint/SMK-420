@@ -34,6 +34,39 @@ static void a_touch_undone(uint32_t key, uint32_t shape)
     }
 }
 
+static uint32_t shape_of(const line_t *e)
+{
+    uint32_t sum = e->points * 65599u + e->span + (uint32_t)e->live;
+    for (uint32_t p = 0; p < e->points; p++) if (line_recorded(&in.lines, e, p)) sum = sum_of(sum, p * 16384u + (uint32_t)line_kept(&in.lines, e, p));
+    return sum;
+}
+static void a_move_replaced_and_back(uint32_t which, uint32_t shape)
+{
+    const line_t *e = 0;
+    for (uint32_t n = 0; n < LINE_COUNT && !e; n++) { const line_t *at = &in.lines.line[(n + which) % LINE_COUNT]; if (at->state == LINE_ON && !at->taking && at->points) e = at; }
+    if (!e || in.loops.take != NO_PAD || in.loops.stopped || in.loops.changes || in.swapped) return;
+    ticks(TOUCH_MS * 3u);
+    if (e->state != LINE_ON) return;
+    uint32_t key = e->key, was = shape_of(e), used = in.lines.used;
+    in.hand_key = NO_KEY;
+    a_touch(key, shape & 15u, STEP);
+    undo(&in);
+    e = lines_find(&in.lines, key);
+    if (used + 130u < LINE_CHUNKS) KNOWN('u', "one step back brings the former move back", e && shape_of(e) == was);
+}
+static void a_take_with_a_touch(uint32_t pad, uint32_t shape)
+{
+    if (in.loops.take != NO_PAD || in.loops.stopped || in.half_double) return;
+    loops_erase(&in.loops, pad, instrument_tick(&in));
+    loops_settle(&in, in.loops.step, 0, 0);
+    instrument_pad(&in, pad, 100); ticks(40); instrument_pad(&in, pad, 0);
+    instrument_key(&in, 30, 100); ticks(100); instrument_key(&in, 30, 0);
+    a_touch(own_key(pad, OWN_SHAPES + (shape & 7u)), shape, LARGE);
+    ticks(shape * 8u);
+    a_touch(own_key(pad, OWN_SHAPES + (shape & 7u)), shape >> 2, LARGE);
+    instrument_pad(&in, pad, 100); ticks(40); instrument_pad(&in, pad, 0);
+}
+
 static void a_flat_touch(uint32_t key, uint32_t shape)
 {
     button(KNOB_BANK, 1);
@@ -95,7 +128,7 @@ static int moves_session(void)
     places_find(&in.places, &STUB_FLASH);
     for (uint32_t n = 0; from_fuzzer < fuzzer_end && n < MOVES; n++) {
         static const uint8_t HOLD[4] = {NO_HOLD, PARA, SEQ, NO_HOLD};
-        uint32_t op = next() % 18u, what = next();
+        uint32_t op = next() % 20u, what = next();
         loops_t *l = &in.loops;
         if (getenv("AUDIT_TALKS")) fprintf(stderr, "%u ms op %u what %u, take %u stopped %u moves %u\n", in.ms, op, what, l->take, l->stopped, in.lines.used);
         switch (op) {
@@ -114,6 +147,8 @@ static int moves_session(void)
         case 13: if (what < 16u) clear_all(&in); else if (what < 160u) { loops_erase(l, what & 15u, instrument_tick(&in)); loops_settle(&in, l->step, 0, 0); } else loops_top(l, instrument_tick(&in)); break;
         case 14: in.now.sound = (uint8_t)(what % SOUND_DRUMS); if (what & 32u) value_to(&in, KEY_AUTOMATION, !in.automation); break;
         case 15: { uint32_t k = what % KEY_COUNT; if (k != HELD_KEY) { keys[k] ^= 1u; instrument_key(&in, k, keys[k] ? 100 : 0); } break; }
+        case 18: a_move_replaced_and_back(what, next()); break;
+        case 19: a_take_with_a_touch(what & 15u, next()); break;
         case 16: each_round_the_same(); break;
         case 17: in_range(); if (!set_aside && !comes_back()) KNOWN0('f', "a set just written comes back as it was", 0); if (!set_aside && !moves_back) KNOWN0('m', "the moves of a set just written come back as they were", 0); break;
         }
