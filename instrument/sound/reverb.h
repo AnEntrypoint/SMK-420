@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 lanmower */
 #pragma once
+#include "root.h"
 #include "spring.h"
 
 enum { SND_LINES = 8, SND_SPREADERS = 4, SND_REVERB_WORDS = 8269 };
@@ -94,13 +95,14 @@ enum { SND_HALF = SND_BLOCK / 2 + 1 };
 
 static void snd_spread(int16_t *line, uint32_t length, uint32_t at, float *x, float amount, uint32_t n)
 {
-    while (n) {
+    for (uint32_t turns = 0; n && turns < 2u; turns++) {
         uint32_t span = length - at < n ? length - at : n;
+        SND_UNTOLD(span);
         int16_t *to = line + at;
         n -= span;
         at = 0;
         SND_TWO
-        for (uint32_t i = 0; i < span; i++) {
+        for (uint32_t i = 0; i < span && i < SND_BLOCK; i++) {
             float old = (float)to[i] * (1.0f / 16384.0f), fed = x[i] - amount * old;
             to[i] = snd_word(fed);
             x[i] = old + amount * fed;
@@ -111,13 +113,14 @@ static void snd_spread(int16_t *line, uint32_t length, uint32_t at, float *x, fl
 
 static void snd_line_write(int16_t *line, uint32_t length, uint32_t at, const float *y, const float *in, const float *wide, float side, uint32_t n)
 {
-    while (n) {
+    for (uint32_t turns = 0; n && turns < 2u; turns++) {
         uint32_t span = length - at < n ? length - at : n;
+        SND_UNTOLD(span);
         int16_t *to = line + at;
         n -= span;
         at = 0;
         SND_TWO
-        for (uint32_t i = 0; i < span; i++) to[i] = snd_word(y[i] * 0.35355339f + in[i] + wide[i] * side);
+        for (uint32_t i = 0; i < span && i < SND_BLOCK; i++) to[i] = snd_word(y[i] * 0.35355339f + in[i] + wide[i] * side);
         y += span;
         in += span;
         wide += span;
@@ -130,13 +133,14 @@ static void snd_line_heard(const int16_t *line, uint32_t length, uint32_t at, fl
     if (!(sway >= 0.0f && sway <= 7.0f && sway + sway_up * (float)n >= 0.0f && sway + sway_up * (float)n <= 7.0f)) sway = sway_up = 0.0f;
     if (sway <= 0.0f && sway_up <= 0.0f) {
         uint32_t whole = (uint32_t)back, first = at >= whole ? at - whole : at + length - whole;
-        while (n) {
+        for (uint32_t turns = 0; n && turns < 2u; turns++) {
             uint32_t span = length - first < n ? length - first : n;
+            SND_UNTOLD(span);
             const int16_t *from = line + first;
             n -= span;
             first = 0;
             SND_FOUR
-            for (uint32_t i = 0; i < span; i++) y[i] = (float)from[i] * (1.0f / 16384.0f);
+            for (uint32_t i = 0; i < span && i < SND_BLOCK; i++) y[i] = (float)from[i] * (1.0f / 16384.0f);
             y += span;
         }
         return;
@@ -155,7 +159,7 @@ static void snd_reverb_steps(snd_reverb_t *r, float *in, const float *wide, floa
 {
     float y[SND_LINES][SND_HALF], share = 1.0f - snd_power(0.997f, n), over = 1.0f / (float)n;
     int16_t *line = r->memory;
-    for (uint32_t i = 0; i < SND_SPREADERS; i++) {
+    for (uint32_t i = 0; SND_SEEN(i) < SND_SPREADERS; i++) {
         snd_spread(line, SND_SPREADER[i], r->spread_at[i], in, r->spread, n);
         r->spread_at[i] = (uint16_t)(r->spread_at[i] + n < SND_SPREADER[i] ? r->spread_at[i] + n : r->spread_at[i] + n - SND_SPREADER[i]);
         line += SND_SPREADER[i];
@@ -169,7 +173,7 @@ static void snd_reverb_steps(snd_reverb_t *r, float *in, const float *wide, floa
     uint32_t drift = r->drift + 107374u;
     r->drift += 107374u * n;
     int16_t *lines = line;
-    for (uint32_t i = 0; i < SND_LINES; i++) {
+    for (uint32_t i = 0; SND_SEEN(i) < SND_LINES; i++) {
         uint32_t length = SND_LINE[i], at = r->at[i];
         float bend = 0.0f, bend_up = 0.0f, room = (float)(length - 8u), *to = y[i];
         if (i < 4u && (sway > 0.0f || r->sway > 0.0f)) {
@@ -209,7 +213,7 @@ static void snd_reverb_steps(snd_reverb_t *r, float *in, const float *wide, floa
         y[4][j] = a4 + a5; y[5][j] = a4 - a5; y[6][j] = a6 + a7; y[7][j] = a6 - a7;
     }
     line = lines;
-    for (uint32_t i = 0; i < SND_LINES; i++) {
+    for (uint32_t i = 0; SND_SEEN(i) < SND_LINES; i++) {
         uint32_t at = r->at[i], length = SND_LINE[i];
         snd_line_write(line, length, at, y[i], in, wide, i & 1u ? 1.0f : -1.0f, n);
         r->at[i] = (uint16_t)(at + n < length ? at + n : at + n - length);

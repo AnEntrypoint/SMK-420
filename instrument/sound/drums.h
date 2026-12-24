@@ -1,6 +1,5 @@
-/* SPDX-License-Identifier: GPL-3.0-only
- * Copyright (C) 2026 lanmower
- * The rumble is modelled on DUB-1's (github.com/sbegueria/fm1-dub), GPL-3.0-only */
+/* SPDX-License-Identifier: GPL-3.0-only OR MIT
+ * Copyright (C) 2026 lanmower */
 #pragma once
 #include "own.h"
 #include "passed.h"
@@ -51,10 +50,12 @@ typedef struct {
     uint32_t when;
 } snd_drum_voice_t;
 
-typedef struct {
-    float follow, build, low[3], high[2], peak, down, from, to, sum, amount, heard;
-    uint32_t count, seed;
-} snd_rumble_t;
+#ifndef SND_RUMBLES
+typedef struct { float amount, heard; } snd_rumble_t;
+static inline void snd_rumble_start(snd_rumble_t *r) { r->amount = r->heard = 0.0f; }
+static inline void snd_rumble_heal(snd_rumble_t *r) { r->amount = r->heard = 0.0f; }
+static inline void snd_rumble_block(snd_rumble_t *r, const float *kick, float *out, uint32_t n) { (void)kick; (void)out; (void)n; snd_rumble_start(r); }
+#endif
 
 typedef struct { float wet, echo, apart; int kicks; } snd_drum_group_t;
 
@@ -175,7 +176,7 @@ static void snd_drums_start(snd_drums_t *d, const snd_drum_t *kit, uint32_t seed
     snd_drums_kit(d, kit);
     d->shapes = SND_UNSHAPED;
     d->seed = seed * 2654435761u + 1u;
-    d->rumble.seed = 0x2545F491u;
+    snd_rumble_start(&d->rumble);
     for (uint32_t i = 0; i < SND_DRUMS; i++) {
         d->voice[i].target[SND_DRUM_LEVEL] = d->voice[i].heard[SND_DRUM_LEVEL] = 1.0f;
     }
@@ -190,9 +191,7 @@ SND_RARE static void snd_drums_heal(snd_drums_t *d)
         __builtin_memset(v, 0, sizeof *v);
         for (uint32_t c = 0; c < SND_DRUM_CONTROLS; c++) v->target[c] = v->heard[c] = target[c];
     }
-    snd_rumble_t *r = &d->rumble;
-    r->amount = r->heard = snd_sound_number(r->amount) ? r->amount : 0.0f;
-    r->follow = r->build = r->peak = r->down = r->from = r->to = r->sum = r->low[0] = r->low[1] = r->low[2] = r->high[0] = r->high[1] = 0.0f;
+    snd_rumble_heal(&d->rumble);
     d->fall = d->rest[0] = d->rest[1] = d->rest[2] = d->rest[3] = 0.0f;
 }
 
@@ -904,45 +903,6 @@ static void snd_drum_block(snd_drums_t *d, uint32_t drum, float *to, uint32_t n)
     }
 }
 
-static void snd_rumble_block(snd_rumble_t *r, const float *kick, float *out, uint32_t n)
-{
-    r->heard = snd_near(r->heard, r->amount, 0.0045f * (float)n);
-    if (r->heard <= 0.0f) return;
-    float gain = r->heard * 60.0f;
-    uint32_t counted = r->count & 15u;
-    for (uint32_t i = 0; i < n && i < SND_BLOCK;) {
-        uint32_t span = 16u - counted < n - i ? 16u - counted : n - i;
-        float up = (r->to - r->from) * 0.0625f * gain, at = r->from * gain + up * (float)counted, sum = r->sum;
-        r->count = counted + span;
-        for (; span && i < SND_BLOCK; span--, i++) {
-            float x = kick[i];
-            sum += snd_abs(x);
-            out[i] += at;
-            at += up;
-        }
-        r->sum = sum;
-        if (r->count < 16u) break;
-        r->count = counted = 0;
-        float x = r->sum * 0.0625f;
-        r->sum = 0.0f;
-        r->follow = r->follow * 0.99928f + x * 0.00072f;
-        r->build += (r->follow - r->build) * 0.01f;
-        r->low[0] += 0.1667f * (snd_noise(&r->seed) - r->low[0]);
-        r->low[1] += 0.1667f * (r->low[0] - r->low[1]);
-        r->low[2] += 0.1667f * (r->low[1] - r->low[2]);
-        r->high[0] += 0.0704f * (r->low[2] - r->high[0]);
-        r->high[1] += 0.0704f * (r->low[2] - r->high[0] - r->high[1]);
-        r->peak = x > r->peak * 0.99982f ? x : r->peak * 0.99982f;
-        float strike = r->peak > 1e-6f ? x / r->peak : 0.0f;
-        r->down = strike > r->down * 0.99855f ? strike : r->down * 0.99855f;
-        r->from = r->to;
-        r->to = (r->low[2] - r->high[0] - r->high[1]) * r->build * (1.0f - 0.9f * r->down);
-    }
-    r->follow = r->follow < 1e-7f ? 0.0f : r->follow;
-    r->build = r->build < 1e-7f ? 0.0f : r->build;
-    r->peak = r->peak < 1e-7f ? 0.0f : r->peak;
-}
-
 static void snd_drums_send(const float *from, float *left, float *to_reverb, float *to_delay, float wet, float echo, uint32_t n)
 {
     if (wet > 0.0f || echo > 0.0f) {
@@ -1022,7 +982,7 @@ static void snd_drum_alone(snd_drums_t *d, uint32_t drum, uint32_t core, uint32_
 
 static void snd_drums_piece(snd_drums_t *d, uint32_t piece, uint32_t core, uint32_t n)
 {
-    for (uint32_t drum = 0; drum < SND_DRUMS; drum++) {
+    for (uint32_t drum = 0; SND_SEEN(drum) < SND_DRUMS; drum++) {
         if (d->voice[drum].place != piece) continue;
         uint32_t g = d->voice[drum].group;
         if (g >= SND_DRUM_GROUPS) { snd_drum_alone(d, drum, core, n); continue; }

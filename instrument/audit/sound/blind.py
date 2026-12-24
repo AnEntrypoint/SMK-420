@@ -8,7 +8,7 @@ from nearer import DRUMS, HERE, HITS, JOBS, KINDS, ROOT, STYLES, build, compare
 
 FAULTS = [
     ('all notes 20 cents sharp', 'fast.h', 'return 440.0f * snd_pow2', 'return 445.1f * snd_pow2', 'tuned'),
-    ('corners of the waves not rounded', 'voice.h', 'drop * snd_corner(here, step, over) : snd_corner', '0.0f : snd_corner', 'folded'),
+    ('corners of the waves not rounded', 'oscillators.h', 'drop * snd_corner(here, step, over) : snd_corner', '0.0f : snd_corner', 'folded'),
     ('a stolen voice stops at once', 'voice.h', '        v->rest[0] += v->last[0];', '', 'clicks'),
     ('hiss without its strays', 'drums.h', '            if (strays) {', '            if (0) {', 'hiss'),
     ('parts 3 dB louder', 'voice.h', '        io[i] = kept;', '        io[i] = 1.41f * kept;', None),

@@ -2,6 +2,7 @@
  * Copyright (C) 2026 lanmower */
 #include "check.h"
 #include "sounds.h"
+#include "voice.h"
 
 static snd_part_t part;
 static snd_voice_t voices[8];

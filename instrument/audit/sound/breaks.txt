@@ -5,8 +5,8 @@ numbers|sound/drive.h|0.6f + 0.28f * snd_sat|0.6f + 0.48f * snd_sat
 ?offset|sound/rig.h|to[i] = here + 0.09f * (was + next - here - here);|to[i] = here + 0.09f * (was + next - here - here) + 0.02f;
 ?offset|sound/rig.h|to[i] = here + 0.075f * (was + next - here - here);|to[i] = here + 0.075f * (was + next - here - here) + 0.02f;
 ?offset|sound/rig.h|left[i] += r->repeats.left[i] + r->back.left[i] * gain;|left[i] += r->repeats.left[i] + r->back.left[i] * gain + 0.02f;
-folded|sound/voice.h|        mid[i - 1u] -= gain * before;|
-folded|sound/voice.h|drop * snd_corner(here, step, over) : snd_corner|0.0f : snd_corner
+folded|sound/oscillators.h|        mid[i - 1u] -= gain * before;|
+folded|sound/oscillators.h|drop * snd_corner(here, step, over) : snd_corner|0.0f : snd_corner
 tuned|sound/fast.h|return 440.0f * snd_pow2|return 440.5f * snd_pow2
 clicks|sound/voice.h|        v->rest[0] += v->last[0];|
 whole|sound/drive.h|0.6f + 0.28f * snd_sat|0.6f + 0.48f * snd_sat

@@ -2,6 +2,7 @@
  * Copyright (C) 2026 lanmower */
 #include "check.h"
 #include "sounds.h"
+#include "voice.h"
 
 enum { FRAMES = 44096, VOICES = 5 };
 static snd_part_t part;

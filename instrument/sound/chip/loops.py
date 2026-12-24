@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
+import bisect
 import pathlib
 import re
 import sys
@@ -6,20 +7,26 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / 'audit/static'))
 import rising
 
-text = pathlib.Path(sys.argv[1]).read_text()
-bodies = rising.functions(text)
-calls = {name: set(re.findall(r'\bcall -?\d+ <([\w.]+?)(?:\+0x0)? : ', '\n'.join(lines))) & set(bodies) for name, lines in bodies.items()}
-reach, todo = set(), ['snd_job_run'] if 'snd_job_run' in bodies else [name for name in bodies if name.startswith('bench_job') or name.startswith('snd_job')]
-while todo:
-    name = todo.pop()
-    if name not in reach:
-        reach.add(name)
-        todo += calls[name]
-if not rising.judged() or len(reach) < 12:
-    sys.exit(f'only {len(reach)} functions are reached: {sorted(reach)}')
-fs, wide, narrow, places, alike, quiet = rising.reads(text, reach, {})
+ROOTS = ['bench_job', 'bench_begin', 'bench_take', 'bench_did', 'bench_early']
+text = pathlib.Path(sys.argv[1]).read_text(errors='replace')
+reach = rising.called(text, ROOTS)
+print(f'{len(reach)} functions are reached:', ' '.join(sorted(reach)), flush=True)
+if not rising.judged() or len(reach) < 40:
+    sys.exit('the check itself does not see what it should')
+strange = []
+lined, place = [], ''
+for line in pathlib.Path(sys.argv[2]).read_text(errors='replace').splitlines():
+    if named := re.match(r'; (\S+):(\d+)', line):
+        place = f'{named[1].rsplit("/", 1)[-1]}:{named[2]}'
+    elif at := re.match(r'\s*([0-9a-f]+):\s', line):
+        lined.append((int(at[1], 16), place))
+fs, wide, narrow, places, alike, quiet = rising.reads(text, reach, {}, strange)
 for name, rows in (('a count from memory', wide), ('a count of one byte', narrow), ('a place from memory', places), ('to be read by hand', alike)):
     print(f'loops which end by {name}: {len(rows)} in {len(fs)} functions')
-    print('\n'.join(rising.told(fs, rows)))
+    for line in rising.told(fs, rows):
+        at = re.search(r'(?:\+0x[0-9a-f]+) at ([0-9a-f]+)', line)
+        print(line, '--', lined[max(0, bisect.bisect(lined, (int(at[1], 16), '~')) - 1)][1] if at and lined else '')
 print('loops in which no count is found:', ', '.join(f'{name}+{f.nodes[low].at - f.nodes[0].at:#x}' for name, f, low, head, stores, _ in quiet) or 'none')
-sys.exit(bool(wide or places))
+print('functions not understood:', *strange or ['none'])
+if wide or places or strange:
+    sys.exit(f'{len(wide)} counts and {len(places)} places come from memory without a bound, {len(strange)} functions are not understood')

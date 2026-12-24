@@ -1,11 +1,11 @@
 # Sound modules
 
 Portable C headers, float32 at 44,100 Hz, 1 to 32 frames a call. No allocation, no libm. The caller gives all memory, except the tables that the start
-fills and nothing changes afterwards: the sine (8,194 B), pitches and filter poles by semitone (1,508 B, all `sine.h`), the levels of the tape's 256 codes (`delay.h`, 1,024 B).
+fills and nothing changes afterwards: the sine (8,194 B), pitches by semitone (`sine.h`) and filter poles (`ladder.h`, together 1,508 B), the levels of the tape's 256 codes (`delay.h`, 1,024 B).
 Values are 0..16383 with the middle at 8192, as in `instrument/controls`. Nothing records sound.
 
-- `fast.h` maths, `sine.h` the sine from its table. `voice.h` the pitched voice and a part with its notes. `sounds.h` 24 start sounds (4 kinds x 6 styles). `drums.h` twelve drums and
-  the rumble, `kits.h` six kits (the sixth, PSYDUB, is index 5). `delay.h`, `reverb.h`, `filter.h` (one knob, and the sends), `drive.h` (and the limiter), `duck.h`,
+- `fast.h` maths, `sine.h` the sine from its table. `patch.h` what a sound consists of, `oscillators.h` its waves, `ladder.h` its filter, `voice.h` the pitched voice and a part with its notes. `sounds.h` 24 start sounds (4 kinds x 6 styles). `drums.h` twelve drums,
+  `rumble.h` the rumble, `kits.h` six kits (the sixth, PSYDUB, is index 5). `delay.h`, `reverb.h`, `filter.h` (one knob, and the sends), `drive.h` (and the limiter), `duck.h`,
   `colour.h` (phaser back, flanger forward, crush), `punch.h` (gate, pump, the octave voice of SHIMMER, the rate tables).
 - `rig.h` joins them: `snd_rig_track` for tracks 0..4, on either core, then `snd_rig_mix` once all five are done. Tracks write nothing in common.
   Faster on two cores: `snd_rig_effects` (sends, delay, reverb) as a sixth job beside the tracks, then `snd_rig_mix_apart`. It works on the tracks of the block before
@@ -206,14 +206,29 @@ Everything the audio interrupt can reach lies in fast memory, which has little r
 
 `snd_rig_put` is the last guard: a sample that is no number or lies beyond 1 leaves as 0, and the block is counted in `blocks_mended`. It looks at the bits, since how the chip compares something that is no number is not known.
 
+## A count that was misread
+
+The second core can read a word wrongly, 0x00200020 for 32. So no loop which stores takes its end from memory, the stack included:
+- samples go through `SND_EACH`, `SND_PARTS`, `SND_EIGHTS`: the end is 16 or 32 in the code, the length only chooses between them. `i < part + 16` is not enough, the compiler keeps that sum on the stack.
+- a span of unknown length passes `SND_UNTOLD` and has a second, fixed end in the same line.
+- a small count that the compiler may keep on the stack is asked through `SND_SEEN`, else it turns `<` into `!=`.
+- voices, waves and groups end at their array; a block is 16 or 32 long, any other length is refused.
+
+`chip/loops.py` (part `loops` of the workflow) lists what is left, with the line in the source; it must be empty.
+
 ## Origin and licence
 
-All files are GPL-3.0-only and written here. Two contain a model taken from another project's source, both GPL-3.0-only:
+Written here. Our own sound code carries "GPL-3.0-only OR MIT" and can be used without the rest: `fast.h`, `sine.h`, `own.h`, `curves.h`, `shapes.h`, `patch.h` (what a sound consists of), `oscillators.h`, `drums.h`, `kits.h`, `sounds.h`, `passed.h`, `families.h`. None of them may include a file that is GPL-3.0-only.
+Everything else is GPL-3.0-only. Two files contain a model taken from another project's source, both GPL-3.0-only:
 
-| part | from | what was taken |
+| file | from | what was taken |
 |---|---|---|
-| ladder in `voice.h` | FMini-1, `firmware/src/eng_fmini.c` and `tools/fmini_filter.py`, Guilherme Ruppert (github.com/ruppert/fmini-1), on Felucca by Leo Kuroshita; its calibration is the CA-72 project's (github.com/idlefoundry/ca-72, GPL-3.0-or-later) | the structure, the pole ratios 0.6864 and 0.7587, the loop gain 2.92, the bias, the mixer's headroom; rewritten in float, with ramps, phase reset and 5 ms control smoothing instead of 200 ms |
-| rumble in `drums.h` | DUB-1, `firmware/src/dsp/amb.c` (github.com/sbegueria/fm1-dub) | the noise band following the kick, its times and its duck |
+| `ladder.h` | FMini-1, `firmware/src/eng_fmini.c` and `tools/fmini_filter.py`, Guilherme Ruppert (github.com/ruppert/fmini-1), on Felucca by Leo Kuroshita; its calibration is the CA-72 project's (github.com/idlefoundry/ca-72, GPL-3.0-or-later) | the structure, the pole ratios 0.6864 and 0.7587, the loop gain 2.92, the bias, the mixer's headroom; rewritten in float, with ramps, phase reset and 5 ms control smoothing instead of 200 ms |
+| `rumble.h` | DUB-1, `firmware/src/dsp/amb.c` (github.com/sbegueria/fm1-dub) | the noise band following the kick, its times and its duck |
+
+`rumble.h` stands before `drums.h` where the rumble is wanted (`rig.h` does so). Without it the drums play and the rumble is silent; the other order does not compile.
+`root.h` stays GPL-3.0-only: its start value and its two steps are the usual ones, but one of the firmwares we read (Dawcade, `eng_dc.c`) has the same line.
+Compared on 2026-12-24 with every source we had read, 10,270 files: no run of five numbers and no stretch of 50 words in common beyond lists of names and everyday loops.
 
 RhinoTiger (hacha, GPL-3.0-only) gave the idea of the psytrance bass: every phase restarts and the gate closes before the next note. No code of it is here.
 

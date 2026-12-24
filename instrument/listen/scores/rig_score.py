@@ -20,7 +20,7 @@ def names(header, enum):
 
 
 PITCHED = names('voice.h', 'snd_control')
-KINDS = names('voice.h', 'snd_kind')
+KINDS = names('patch.h', 'snd_kind')
 STYLES = names('sounds.h', 'snd_style')
 SHARED = names('rig.h', 'snd_shared_control')
 DRUM = names('drums.h', 'snd_drum_name')

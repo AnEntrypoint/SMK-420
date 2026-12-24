@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 lanmower */
 #pragma once
+#include "rumble.h"
 #include "colour.h"
 #include "delay.h"
 #include "drive.h"
@@ -10,6 +11,7 @@
 #include "punch.h"
 #include "reverb.h"
 #include "sounds.h"
+#include "voice.h"
 
 enum { SND_TRACK_DRUMS = SND_KINDS, SND_TRACKS, SND_NOTES = 13 };
 enum snd_track_control {

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-3.0-only
+/* SPDX-License-Identifier: GPL-3.0-only OR MIT
  * Copyright (C) 2026 lanmower */
 #pragma once
 #ifndef SND_RARE
@@ -17,18 +17,27 @@ typedef union { float f; uint32_t u; } snd_bits_t;
 #define SND_ONCE _Pragma("clang loop unroll(disable)")
 #define SND_FOUR _Pragma("clang loop unroll_count(4)")
 #define SND_TWO _Pragma("clang loop unroll_count(2)")
+#define SND_FULL _Pragma("clang loop unroll(full)")
 #else
 #define SND_ONCE
 #define SND_FOUR
 #define SND_TWO
+#define SND_FULL
 #endif
 #ifndef SND_UNTOLD
 #define SND_UNTOLD(x) __asm__ volatile("" : "+r"(x))
 #endif
 
-#define SND_PARTS(i, n, part) for (uint32_t i = 0; i < SND_BLOCK && (i < SND_BLOCK / 2 || (n) == SND_BLOCK); i += (part))
-#define SND_EACH(i, n, how) SND_ONCE SND_PARTS(i##_part, n, SND_BLOCK / 2) how for (uint32_t i = i##_part; i < i##_part + SND_BLOCK / 2; i++)
-#define SND_EIGHTS(i, n, step, how) SND_ONCE for (uint32_t i##_part = 0; i##_part < SND_BLOCK && i##_part < (n); i##_part += 8u) how for (uint32_t i = i##_part; i < i##_part + 8u; i += (step))
+#define SND_SEEN(x) (__extension__({ SND_UNTOLD(x); (x); }))
+#define SND_GOES(at, n) (((at) & (SND_BLOCK / 2 - 1)) || ((at) < SND_BLOCK && (n) == SND_BLOCK))
+#define SND_UNIT_ 1u
+#define SND_UNIT_SND_TWO 2u
+#define SND_UNIT_SND_FOUR 4u
+#define SND_COPIES(i, at, step, unit) SND_FULL for (uint32_t i = (at), i##_left = (unit); i##_left; i##_left--, i += (step))
+
+#define SND_PARTS(i, n, part) for (uint32_t i = 0, i##_on = 1; i##_on; i += (part), i##_on = SND_GOES(i, n))
+#define SND_EACH(i, n, how) SND_ONCE for (uint32_t i##_at = 0, i##_on = 1; i##_on; i##_at += SND_UNIT_##how, i##_on = SND_GOES(i##_at, n)) SND_COPIES(i, i##_at, 1u, SND_UNIT_##how)
+#define SND_EIGHTS(i, n, step, how) SND_ONCE for (uint32_t i##_at = 0, i##_on = (n) != 0; i##_on; i##_at += (step) * SND_UNIT_##how, i##_on = (i##_at & 7u) || (i##_at < SND_BLOCK && i##_at < (n))) SND_COPIES(i, i##_at, step, SND_UNIT_##how)
 
 static inline float snd_clamp(float x, float low, float high)
 {
@@ -71,15 +80,6 @@ static inline float snd_tan(float turns)
 {
     uint32_t phase = (uint32_t)(turns * 2147483648.0f);
     return snd_sine(phase) / snd_sine(phase + 0x40000000u);
-}
-
-static inline float snd_root(float x)
-{
-    if (x < 1e-20f) return 0.0f;
-    snd_bits_t b = {.f = x};
-    b.u = (b.u >> 1) + 0x1FBD1DF5u;
-    b.f = 0.5f * (b.f + x / b.f);
-    return 0.5f * (b.f + x / b.f);
 }
 
 static inline float snd_sat(float x)

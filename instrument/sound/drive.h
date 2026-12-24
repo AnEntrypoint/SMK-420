@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 lanmower */
 #pragma once
+#include "root.h"
 #include "sine.h"
 
 enum { SND_CURVE = 256, SND_CURVE_STEP = 32 };

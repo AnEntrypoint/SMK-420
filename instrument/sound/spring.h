@@ -33,7 +33,7 @@ static inline snd_coil_t *snd_spring_memory(int16_t *memory) { return (snd_coil_
 static void snd_coils(snd_coil_t *coil, float *x)
 {
     const float a = SND_SPRING_BEND;
-    for (uint32_t part = 0; part < 2; part++) {
+    for (uint32_t part = 0; SND_SEEN(part) < 2; part++) {
         float x0 = x[4u * part], x1 = x[4u * part + 1u], x2 = x[4u * part + 2u], x3 = x[4u * part + 3u];
         SND_TWO
         for (uint32_t c = 0; c < SND_COILS; c++) {
@@ -66,7 +66,7 @@ static void snd_spring_steps(snd_spring_t *s, int16_t *memory, const float *in, 
     }
     s->crash = snd_quiet(crash);
     s->thud = snd_quiet(thud);
-    for (uint32_t k = 0; k < SND_SPRINGS; k++) {
+    for (uint32_t k = 0; SND_SEEN(k) < SND_SPRINGS; k++) {
         uint32_t length = SND_SPRING_LENGTH[k], end = SND_SPRING_LINE - 1u;
         snd_coil_t *coil = floats + k * (SND_COILS + SND_SPRING_LINE), *line = coil + SND_COILS;
         float back = frozen ? 0.985f : snd_clamp(snd_pow2(-9.96578f * ((float)length + 0.6f * (float)SND_COILS) / (SND_SPRING_RATE * tail)), 0.0f, 0.93f);

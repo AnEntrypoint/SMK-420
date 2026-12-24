@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 lanmower */
 #include "check.h"
+#include "rumble.h"
 #include "kits.h"
 
 static snd_drums_t drums;

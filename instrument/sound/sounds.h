@@ -1,8 +1,8 @@
-/* SPDX-License-Identifier: GPL-3.0-only
+/* SPDX-License-Identifier: GPL-3.0-only OR MIT
  * Copyright (C) 2026 lanmower */
 #pragma once
 #include "passed.h"
-#include "voice.h"
+#include "patch.h"
 
 #define SND_LOOKS 1
 typedef struct { char name[13]; snd_patch_t patch; uint16_t number; uint8_t home, look[3]; } snd_sound_t;
