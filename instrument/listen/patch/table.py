@@ -4,7 +4,7 @@ import importlib.util, json, pathlib, sys
 here = pathlib.Path(__file__).resolve().parent
 sound = here.parents[1] / 'sound'
 TONE = ['sine', 'saw', 'pulse', 'duty', 'sub', 'noise', 'bite', 'open']
-WHOLE = {'width', 'mono', 'sync', 'restart', 'sub_down', 'wave', 'role'}
+WHOLE = {'width', 'mono', 'sync', 'restart', 'sub_down', 'wave', 'role', 'delay'}
 PAIRS = {'mouth': ('mouth_low', 'mouth_high'), 'mouth_to': ('mouth_to_low', 'mouth_to_high')}
 KINDS = {'bass': 'SND_BASS', 'lead': 'SND_LEAD', 'stab': 'SND_STAB', 'pad': 'SND_PAD'}
 FAMILIES = ['PSY', 'PSYDUB', 'ROOTS', 'DEEP']
