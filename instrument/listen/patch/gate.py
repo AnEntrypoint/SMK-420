@@ -141,7 +141,7 @@ def judged(name, sound):
     top = int(spectrum.argmax())
     around = np.concatenate([spectrum[max(0, top - 9):max(0, top - 1)], spectrum[top + 2:top + 10]])
     found['sticks out'] = round(float(spectrum[top] - around.max(initial=-160)), 1)
-    if edges[top] > 700 and found['sticks out'] > 12 and not sound.get('rings'):
+    if found['sticks out'] > 12 and not sound.get('rings'):
         wrong.append('one tone at %d Hz sticks out' % edges[top])
 
     starts = [i * gap + e for i in range(len(places)) for e in (0, 2 * hold)]
