@@ -108,6 +108,8 @@ const TICKS_A_US: f64 = 24.0;
 const AIM_US: f64 = 362.0;
 const BLOCKS_UNTIL_THE_WORKER_GIVES_UP: u64 = 15;
 const BLOCKS_UNTIL_THE_LIST_GIVES_UP: u64 = 18;
+const SHORT_STOP_US: u64 = 3000;
+const BLOCKS_LATE_FOR_A_SHORT_STOP: u64 = 4;
 
 fn load(s: &Stage, k: &mut Keyboard, what: &str) -> u64 {
     let Some(cost) = s.all.iter().find(|x| x.name == "instrument_cost") else { panic!("no symbol instrument_cost") };
@@ -225,8 +227,49 @@ fn wakes(s: &Stage, r: &mut Report) {
         println!("  stopped {into} us into a job, {wakes_after} us long: {woken}, given up {gave_up} times, {late} late, steepest step {step} against {before} before, then peaks {peaks:?}");
         if n == 0 { r.expect("every part sounds when nothing stops", peaks.iter().all(|&p| p >= 30)); whole = peaks; continue; }
         r.expect(&format!("the second core stops for {wakes_after} us in a job: every part at least half as loud afterwards, no restart"), caught && k.m.soc.resets == 0 && whole.iter().zip(&peaks).all(|(&a, &b)| 2 * b >= a));
-        r.expect(&format!("the second core stops for {wakes_after} us in a job: {late} blocks late"), late <= BLOCKS_UNTIL_THE_WORKER_GIVES_UP);
+        r.expect(&format!("the second core stops for {wakes_after} us in a job: {late} blocks late"), late <= if wakes_after <= SHORT_STOP_US { BLOCKS_LATE_FOR_A_SHORT_STOP } else { BLOCKS_UNTIL_THE_WORKER_GIVES_UP });
     }
+}
+
+const FRAMES: usize = 32;
+const LOUD_ENOUGH_TO_FADE: i32 = 60;
+const OFF_THE_LINE: f64 = 3.0;
+
+fn straight_fade(block: &[i16]) -> bool {
+    let first = [block[0] as i32, block[1] as i32];
+    let last = [block[2 * FRAMES - 2] as i32, block[2 * FRAMES - 1] as i32];
+    first.iter().any(|v| v.abs() > LOUD_ENOUGH_TO_FADE) && last.iter().all(|v| v.abs() <= OFF_THE_LINE as i32)
+        && block.iter().enumerate().all(|(i, &v)| (v as f64 - first[i % 2] as f64 * (1.0 - (i / 2) as f64 / (FRAMES - 1) as f64)).abs() <= OFF_THE_LINE)
+}
+
+fn given_up(s: &Stage, r: &mut Report) {
+    let worker = s.symbol("audio_worker");
+    let line: Vec<i16> = (0..2 * FRAMES).map(|i| (900 * (FRAMES - 1 - i / 2) / (FRAMES - 1)) as i16).collect();
+    r.expect("the look knows a fade", straight_fade(&line));
+    let mut faded = 0;
+    for into in [15, 30, 45, 60, 75, 90] {
+        let mut k = s.on("given up", None);
+        k.wait(2500);
+        for note in CHORD { k.send(&note); }
+        k.wait(600);
+        let busy = |k: &mut Keyboard| k.word(worker) != k.word(worker + 36);
+        for _ in 0..2000 {
+            while busy(&mut k) { k.m.run(100).expect("the firmware goes on"); }
+            while !busy(&mut k) { k.m.run(100).expect("the firmware goes on"); }
+            run_us(&mut k, into);
+            if busy(&mut k) { break; }
+        }
+        let (caught, from, late) = (busy(&mut k), k.m.soc.periph.audio.len(), k.starved());
+        hold_core(&mut k, 1, true);
+        k.wait(40);
+        let heard = &k.m.soc.periph.audio[from..];
+        let fades = (0..heard.len().saturating_sub(2 * FRAMES)).step_by(2).filter(|&i| straight_fade(&heard[i..i + 2 * FRAMES])).count();
+        let times = k.word(worker + 20);
+        println!("  stopped for good {into} us into a job: caught {caught}, given up {times} times, {} late, {fades} blocks that are a plain fade", k.starved() - late);
+        r.expect(&format!("stopped {into} us into a job: the core is caught in its job and given up once"), caught && times == 1 && k.m.soc.resets == 0);
+        faded += (fades > 0) as u32;
+    }
+    r.expect(&format!("the block of a lost core is dropped and faded, in {faded} of 6 stops"), faded >= 5);
 }
 
 const JOB_NAMES: [&str; 18] = ["drums open", "parts open", "drums close", "stab close", "pad close", "drums 0", "drums 1", "drums 2", "stab 0", "stab 1", "stab 2", "stab 3", "effects", "lead", "pad 0", "pad 1", "pad 2", "bass"];
@@ -315,11 +358,13 @@ fn stopped_in(s: &Stage, whole: &[u32], job: usize, place: Where, wakes_after: O
     }
     let late = k.starved() - late;
     let given_up = k.word(list.worker + 20) - given_up;
+    let since = k.starved();
     let_all_go(&mut k);
     k.wait(800);
     let peaks = five_parts(&mut k);
-    let told = format!("claim half written {torn}, given up {given_up} times, {late} late, {} resets, fault {:?}, peaks {peaks:?}", k.m.soc.resets, k.m.soc.cpu1_fault);
-    let well = k.m.soc.resets == 0 && late <= BLOCKS_UNTIL_THE_LIST_GIVES_UP && whole.iter().zip(&peaks).all(|(&a, &b)| 2 * b >= a);
+    let again = k.starved() - since;
+    let told = format!("claim half written {torn}, given up {given_up} times, {late} late, {again} later on, {} resets, fault {:?}, peaks {peaks:?}", k.m.soc.resets, k.m.soc.cpu1_fault);
+    let well = k.m.soc.resets == 0 && given_up == 1 && again == 0 && late <= BLOCKS_UNTIL_THE_LIST_GIVES_UP && whole.iter().zip(&peaks).all(|(&a, &b)| 2 * b >= a);
     if well { Ok(told) } else { Err(told) }
 }
 
@@ -331,11 +376,11 @@ fn short_stops(s: &Stage, whole: &[u32], r: &mut Report) {
         for (job, name) in JOB_NAMES.iter().enumerate() {
             let caught = caught_in(&mut k, list, &mut dice, job, place);
             let late = k.starved();
-            run_us(&mut k, 3000);
+            run_us(&mut k, SHORT_STOP_US);
             hold_core(&mut k, 1, false);
             k.wait(60);
             let (late, given_up) = (k.starved() - late, k.word(list.worker + 20));
-            r.expect(&format!("core 1 stops in {name}, {place:?}, for 3 ms: {caught:?}, {late} late, given up {given_up} times"), caught.is_ok() && late <= 6 && given_up == 0 && k.m.soc.resets == 0);
+            r.expect(&format!("core 1 stops in {name}, {place:?}, for 3 ms: {caught:?}, {late} late, given up {given_up} times"), caught.is_ok() && late <= BLOCKS_LATE_FOR_A_SHORT_STOP && given_up == 0 && k.m.soc.resets == 0);
         }
     }
     let_all_go(&mut k);
@@ -984,6 +1029,62 @@ fn clocks(s: &Stage, r: &mut Report) {
     r.expect(&format!("the 24 MHz count runs over after 179 s: {silent} silent, starved {starved}, {} resets", k.m.soc.resets), silent == 0 && starved == 0 && k.m.soc.resets == 0);
 }
 
+struct Witness { cost: Listed, pcs: std::collections::VecDeque<(u64, u32, u32)>, did: std::collections::VecDeque<(u64, String)>, cleared: u64, starved: u64, told_at: Option<u64>, before: u64, times: u32 }
+
+const LOOKED_BACK_US: u64 = 1_000_000;
+const PLACES_KEPT_US: u64 = 30_000;
+const MOST_TOLD: u32 = 40;
+
+impl Witness {
+    fn of(s: &Stage, k: &Keyboard) -> Witness {
+        let cost = s.all.iter().find(|x| x.name == "instrument_cost").expect("instrument_cost").clone();
+        Witness { cost, pcs: Default::default(), did: Default::default(), cleared: 0, starved: k.starved(), told_at: None, before: 0, times: 0 }
+    }
+
+    fn pass(&mut self, s: &Stage, k: &mut Keyboard, ms: u64) {
+        let start = k.microseconds();
+        for part in 1..=ms {
+            while k.microseconds() < start + part * 1000 {
+                k.m.run(1000).expect("the firmware goes on");
+                let now = k.microseconds();
+                self.pcs.push_back((now, k.m.cpu.pc, k.m.cpu1.as_ref().map_or(0, |c| c.pc)));
+            }
+            let now = k.microseconds();
+            while self.pcs.front().is_some_and(|p| p.0 + 2 * PLACES_KEPT_US < now) { self.pcs.pop_front(); }
+            while self.did.front().is_some_and(|d| d.0 + LOOKED_BACK_US + 2 * PLACES_KEPT_US < now) { self.did.pop_front(); }
+            let _ = k.m.soc.usb.midi_take();
+            k.m.soc.usb.events.clear();
+            if k.starved() > self.starved && self.told_at.is_none() { self.told_at = Some(now); self.before = self.starved; }
+            if self.told_at.is_some_and(|at| now >= at + PLACES_KEPT_US) { self.tell(s, k); }
+            if self.told_at.is_none() && now >= self.cleared + LOOKED_BACK_US {
+                self.cleared = now;
+                k.m.soc.turns.forget();
+                for at in (0..self.cost.length).step_by(4) { put(k, self.cost.at + at, 0); }
+            }
+        }
+    }
+
+    fn tell(&mut self, s: &Stage, k: &mut Keyboard) {
+        let at = self.told_at.take().unwrap_or(0);
+        let late = k.starved() - self.before;
+        self.starved = k.starved();
+        self.times += 1;
+        if self.times > MOST_TOLD { return; }
+        println!("  {late} blocks late from {} ms on; longest turn of the main loop since {} ms: {} us, ended at {} us", at / 1000, self.cleared / 1000, us(k, k.m.soc.turns.longest), us(k, k.m.soc.turns.longest_ended_at));
+        let kinds = (self.cost.length - 4) / 8;
+        let most: Vec<f64> = (0..kinds).map(|i| (k.word(self.cost.at + 4 + 4 * i) as f64 / TICKS_A_US).round()).collect();
+        println!("    longest in us by part, lead stab pad bass drums waiting mix whole hands effects far: {most:?}");
+        for core in 0..2 {
+            let mut spent: std::collections::BTreeMap<String, u32> = Default::default();
+            for p in &self.pcs { *spent.entry(named(&s.all, [p.1, p.2][core], true).split('+').next().unwrap_or("").to_string()).or_default() += 1; }
+            let mut spent: Vec<_> = spent.into_iter().collect();
+            spent.sort_by_key(|x| std::cmp::Reverse(x.1));
+            println!("    core {core}: {}", spent.iter().take(10).map(|(n, c)| format!("{n} {:.1} %", *c as f64 * 100.0 / self.pcs.len() as f64)).collect::<Vec<_>>().join(", "));
+        }
+        println!("    played in the second before: {}", self.did.iter().filter(|d| d.0 + LOOKED_BACK_US >= at && d.0 <= at).map(|d| format!("{} ms {}", d.0 as i64 / 1000 - at as i64 / 1000, d.1)).collect::<Vec<_>>().join("; "));
+    }
+}
+
 fn long(s: &Stage, r: &mut Report) {
     let hours: f64 = std::env::var("HOURS").ok().and_then(|h| h.parse().ok()).unwrap_or(1.0);
     let mut k = s.on("long", None);
@@ -991,17 +1092,27 @@ fn long(s: &Stage, r: &mut Report) {
     k.wait(3000);
     let sound = s.symbol("smk_sound");
     let (began, mut dice, mut silent, mut minute) = (std::time::Instant::now(), Dice(77), vec![], 0);
+    let witness = std::cell::RefCell::new(Witness::of(s, &k));
     while (minute as f64) < hours * 60.0 {
         let (late, written) = (k.starved(), k.m.soc.flash.ops);
-        random_playing(&mut k, &mut dice, 58_000);
+        random_playing_with(&mut k, &mut dice, 58_000, &mut |k, ms| witness.borrow_mut().pass(s, k, ms), &mut |at, what| witness.borrow_mut().did.push_back((at, what)));
         if k.starved() > late || k.m.soc.flash.ops > written { println!("  minute {minute}: {} blocks late, {} flash operations", k.starved() - late, k.m.soc.flash.ops - written); }
-        if sounds(&mut k, (minute % 5) as u8, if minute % 5 == 4 { 36 } else { 60 }) <= 100 { silent.push(minute); }
+        let (channel, note) = ((minute % 5) as u8, if minute % 5 == 4 { 36 } else { 60 });
+        let peak = sounds(&mut k, channel, note);
+        if peak <= 100 {
+            silent.push(minute);
+            let others: Vec<u32> = (0..12).map(|d| sounds(&mut k, 4, 36 + d)).collect();
+            let parts: Vec<u32> = (0..4).map(|c| sounds(&mut k, c, 60)).collect();
+            println!("  minute {minute}: note {note} on channel {channel} reaches only {peak}; the twelve drums {others:?}, the four sounds {parts:?}, pads {:?}", k.pads());
+            k.picture(&format!("silent-{minute}"));
+        }
         k.m.soc.periph.audio.clear();
         k.forget();
+        witness.borrow_mut().starved = k.starved();
         minute += 1;
         if began.elapsed().as_secs() > 5 * 3600 { break; }
     }
-    println!("  {minute} minutes played in {} s, late {}, starved {}, silent minutes {silent:?}", began.elapsed().as_secs(), k.word(sound + 4), k.starved());
+    println!("  {minute} minutes played in {} s, late {}, starved {}, silent minutes {silent:?}, fingerprint {:x}", began.elapsed().as_secs(), k.word(sound + 4), k.starved(), k.screen());
     r.expect("it still sounds in every minute", silent.is_empty() && minute > 0);
     r.expect("no restart", k.m.soc.resets == 0);
     r.expect("no block came too late", k.starved() == 0);
@@ -1016,7 +1127,7 @@ fn main() {
     let mut r = Report::default();
     let play: fn(&Stage, &mut Report) = match a[3].as_str() {
         "same" => same, "memory" => memory, "flicker" => flicker, "calibration" => calibration, "second_core" => second_core, "worn" => worn,
-        "link" => link, "cable" => cable, "flood" => flood, "orders" => orders, "clocks" => clocks, "battery" => battery, "plugs" => plugs, "replug" => replug, "unpaid" => unpaid, "unplugged" => unplugged, "wakes" => wakes, "store" => store, "pieces" => pieces, "scene" => scene, "stored_loops" => stored_loops, "speeds" => speeds, "stream" => stream, "long" => long,
+        "link" => link, "cable" => cable, "flood" => flood, "orders" => orders, "clocks" => clocks, "battery" => battery, "plugs" => plugs, "replug" => replug, "unpaid" => unpaid, "unplugged" => unplugged, "wakes" => wakes, "given_up" => given_up, "store" => store, "pieces" => pieces, "scene" => scene, "stored_loops" => stored_loops, "speeds" => speeds, "stream" => stream, "long" => long,
         other => panic!("no fault called {other}"),
     };
     play(&s, &mut r);

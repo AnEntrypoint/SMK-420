@@ -4,28 +4,29 @@ on:
     inputs:
       hours: {description: hours of playing in the long run, default: '1'}
       commit: {description: whole number of the firmware commit to judge, default: ''}
-concurrency: {group: 'audit-emulator-${{ github.ref }}-${{ inputs.hours }}-${{ inputs.commit }}', cancel-in-progress: true}
+      sum: {description: SHA-256 its package must have, default: ''}
+      plays: {description: which list of plays.json, default: all}
+concurrency: {group: 'audit-emulator-${{ github.ref }}-${{ inputs.hours }}-${{ inputs.commit }}-${{ inputs.plays }}', cancel-in-progress: true}
 permissions: {contents: read}
 jobs:
+  choose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs: {plays: '${{ steps.plays.outputs.plays }}'}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - id: plays
+        env: {ASKED: '${{ inputs.plays }}'}
+        run: echo "plays=$(jq -ce --arg asked "${ASKED:-all}" '.[$asked]' instrument/audit/emulator/plays.json)" | tee -a "$GITHUB_OUTPUT"
   play:
+    needs: choose
     runs-on: ubuntu-24.04
     timeout-minutes: 350
     strategy:
       fail-fast: false
       max-parallel: 3
       matrix:
-        include:
-          - {firmware: stalls, faults: battery cable link}
-          - {firmware: ours, faults: battery plugs}
-          - {firmware: before, faults: calibration orders}
-          - {firmware: ours, faults: calibration second_core worn link}
-          - {firmware: ours, faults: cable flood orders clocks}
-          - {firmware: planted, faults: watched memory}
-          - {firmware: ours, faults: watched same memory flicker}
-          - {firmware: ours, faults: long}
-          - {firmware: ours, faults: watched, seed: 1}
-          - {firmware: ours, faults: watched, seed: 2}
-          - {firmware: ours, faults: watched, seed: 3}
+        include: ${{ fromJSON(needs.choose.outputs.plays) }}
     env:
       JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
       AC79_SDK: /home/runner/ac79-sdk
@@ -39,7 +40,7 @@ jobs:
         env: {ASKED: '${{ inputs.commit }}'}
         run: |
           pinned=$(awk '$1 == "${{ matrix.firmware }}" {print $2}' instrument/audit/emulator/commits.txt)
-          [ "${{ matrix.firmware }}" = before ] || [ "${{ matrix.firmware }}" = stalls ] || pinned=${ASKED:-$pinned}
+          case "${{ matrix.firmware }}" in ours|planted) pinned=${ASKED:-$pinned};; esac
           echo "sha=$pinned" | tee -a "$GITHUB_OUTPUT"
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with: {ref: '${{ steps.commit.outputs.sha }}', path: tree}
@@ -57,4 +58,12 @@ jobs:
       - if: matrix.firmware == 'planted'
         run: python3 instrument/audit/emulator/plant.py tree
       - run: bash tree/instrument/ci/build.sh "$RUNNER_TEMP/out"
-      - run: bash instrument/audit/emulator/run.sh "$RUNNER_TEMP/out" ${{ matrix.firmware }} ${{ matrix.faults }}
+      - if: matrix.faults != 'load'
+        run: bash instrument/audit/emulator/run.sh "$RUNNER_TEMP/out" ${{ matrix.firmware }} ${{ matrix.faults }}
+      - if: matrix.faults == 'load'
+        run: |
+          cargo build --release --locked -p smk37-live --manifest-path ../smk37-emulator/Cargo.toml --target-dir "$RUNNER_TEMP/target"
+          "$RUNNER_TEMP/target/release/smk37" "$RUNNER_TEMP/out" load
+      - if: always() && matrix.firmware == 'ours' && inputs.sum != ''
+        env: {SUM: '${{ inputs.sum }}'}
+        run: echo "$SUM  $RUNNER_TEMP/out/package.fwsc" | sha256sum --check

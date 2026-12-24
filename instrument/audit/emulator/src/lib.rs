@@ -10,6 +10,7 @@ impl Dice {
     }
 }
 
+#[derive(Clone)]
 pub struct Listed { pub at: u32, pub length: u32, pub section: String, pub name: String, pub code: bool }
 
 pub fn symbols(folder: &str) -> Vec<Listed> {
@@ -47,7 +48,9 @@ pub fn named(all: &[Listed], at: u32, code: bool) -> String {
 pub fn byte(k: &mut Keyboard, at: u32) -> u8 { k.m.soc.read8(at) }
 pub fn put(k: &mut Keyboard, at: u32, value: u32) { for i in 0..4 { k.m.soc.write8(at + i, (value >> (8 * i)) as u8); } }
 
-pub fn random_playing(k: &mut Keyboard, dice: &mut Dice, ms: u64) {
+pub fn random_playing(k: &mut Keyboard, dice: &mut Dice, ms: u64) { random_playing_with(k, dice, ms, &mut |k, ms| k.wait(ms), &mut |_, _| {}); }
+
+pub fn random_playing_with(k: &mut Keyboard, dice: &mut Dice, ms: u64, pass: &mut dyn FnMut(&mut Keyboard, u64), tell: &mut dyn FnMut(u64, String)) {
     let until = k.microseconds() + ms * 1000;
     let mut held: Vec<(u8, u8)> = vec![];
     let mut keys: Vec<u8> = vec![];
@@ -56,24 +59,27 @@ pub fn random_playing(k: &mut Keyboard, dice: &mut Dice, ms: u64) {
             0..=2 => {
                 let channel = dice.roll(5) as u8;
                 let note = if channel == 4 { 36 + dice.roll(12) as u8 } else { 24 + dice.roll(72) as u8 };
-                k.send(&[0x90 | channel, note, 1 + dice.roll(127) as u8]);
+                let strength = 1 + dice.roll(127) as u8;
+                k.send(&[0x90 | channel, note, strength]);
+                tell(k.microseconds(), format!("note {note} on channel {channel} at {strength}"));
                 held.push((channel, note));
             }
-            3 | 4 => if let Some((channel, note)) = held.pop() { k.send(&[0x80 | channel, note, 0]); },
-            5 => { let c = [71, 74, 75, 91, 93, 1, 7, 64][dice.roll(8) as usize]; k.send(&[0xB0 | dice.roll(5) as u8, c, dice.roll(128) as u8]); }
+            3 | 4 => if let Some((channel, note)) = held.pop() { tell(k.microseconds(), format!("note {note} off channel {channel}")); k.send(&[0x80 | channel, note, 0]); },
+            5 => { let c = [71, 74, 75, 91, 93, 1, 7, 64][dice.roll(8) as usize]; let (channel, value) = (dice.roll(5) as u8, dice.roll(128) as u8); k.send(&[0xB0 | channel, c, value]); tell(k.microseconds(), format!("control {c} to {value} on channel {channel}")); }
             6 | 7 => {
                 let key = dice.roll(37) as u8;
                 let down = !keys.contains(&key);
                 if down { keys.push(key) } else { keys.retain(|&x| x != key) }
                 k.act(Action::Vel { us: 2000 + dice.roll(60_000) as u32 });
                 k.act(Action::Key { id: key, down });
+                tell(k.microseconds(), format!("key {key} {}", if down { "down" } else { "up" }));
             }
-            8 => { let clicks = dice.roll(17) as i32 - 8; k.act(Action::Enc { enc: dice.roll(8) as u8, clicks }); }
-            9 => { let value = if dice.roll(2) == 0 { 0 } else { 100 + dice.roll(900) as u16 }; k.act(Action::Adc { ch: dice.roll(16) as u8, value }); }
-            10 => { k.act(Action::Adc { ch: smk::ANALOG_FADER0 + dice.roll(4) as u8, value: dice.roll(1024) as u16 }); }
-            _ => { let id = smk::BTN0 + dice.roll(18) as u8; k.act(Action::Key { id, down: true }); k.wait(20); k.act(Action::Key { id, down: false }); }
+            8 => { let clicks = dice.roll(17) as i32 - 8; let enc = dice.roll(8) as u8; k.act(Action::Enc { enc, clicks }); tell(k.microseconds(), format!("knob {enc} by {clicks}")); }
+            9 => { let value = if dice.roll(2) == 0 { 0 } else { 100 + dice.roll(900) as u16 }; let ch = dice.roll(16) as u8; k.act(Action::Adc { ch, value }); tell(k.microseconds(), format!("pad {ch} at {value}")); }
+            10 => { let (fader, value) = (dice.roll(4) as u8, dice.roll(1024) as u16); k.act(Action::Adc { ch: smk::ANALOG_FADER0 + fader, value }); tell(k.microseconds(), format!("fader {fader} at {value}")); }
+            _ => { let id = smk::BTN0 + dice.roll(18) as u8; k.act(Action::Key { id, down: true }); tell(k.microseconds(), format!("button {}", id - smk::BTN0)); pass(k, 20); k.act(Action::Key { id, down: false }); }
         }
-        k.wait(5 + dice.roll(60));
+        pass(k, 5 + dice.roll(60));
     }
     for (channel, note) in held { k.send(&[0x80 | channel, note, 0]); }
     for key in keys { k.act(Action::Key { id: key, down: false }); }

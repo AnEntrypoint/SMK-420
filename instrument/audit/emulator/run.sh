@@ -23,8 +23,16 @@ if [ "$planted" = planted ]; then
     [ "$(cat "$out/audit/watched.status")" = 0 ] || exit 1
     exit 0
 fi
-if [ "$planted" = before ] || [ "$planted" = stalls ]; then
-    for name in "$@"; do grep -q "FAIL" "$out/audit/$name.txt" || { echo "$name does not see the old fault"; exit 1; }; done
+if [ "$planted" != ours ]; then
+    for name in "$@"; do
+        case $name in
+            store) seen='FAIL the sound interrupt stops during STORE: the main loop goes on';;
+            given_up) seen='FAIL the block of a lost core';;
+            unpaid) seen='FAIL cable out';;
+            *) seen=FAIL;;
+        esac
+        grep -q "$seen" "$out/audit/$name.txt" || { echo "$name does not see the old fault"; exit 1; }
+    done
     exit 0
 fi
 exit $status

@@ -1,0 +1,32 @@
+{
+  "all": [
+    {"firmware":"stalls","faults":"battery cable link"},
+    {"firmware":"ours","faults":"battery plugs"},
+    {"firmware":"before","faults":"calibration orders"},
+    {"firmware":"ours","faults":"calibration second_core worn link"},
+    {"firmware":"ours","faults":"cable flood orders clocks"},
+    {"firmware":"ours","faults":"replug unplugged unpaid"},
+    {"firmware":"ours","faults":"pieces speeds"},
+    {"firmware":"ours","faults":"store given_up wakes stored_loops"},
+    {"firmware":"ours","faults":"stream"},
+    {"firmware":"ours","faults":"load"},
+    {"firmware":"waits","faults":"store given_up"},
+    {"firmware":"unread","faults":"unpaid"},
+    {"firmware":"planted","faults":"watched memory"},
+    {"firmware":"ours","faults":"watched same memory flicker"},
+    {"firmware":"ours","faults":"long"},
+    {"firmware":"ours","faults":"watched","seed":1},
+    {"firmware":"ours","faults":"watched","seed":2},
+    {"firmware":"ours","faults":"watched","seed":3}
+  ],
+  "first": [
+    {"firmware":"waits","faults":"store given_up","turn":0},
+    {"firmware":"ours","faults":"long","turn":1},
+    {"firmware":"ours","faults":"long","turn":2},
+    {"firmware":"unread","faults":"unpaid","turn":3},
+    {"firmware":"ours","faults":"unpaid link","turn":4},
+    {"firmware":"ours","faults":"stream","turn":5},
+    {"firmware":"ours","faults":"load","turn":6},
+    {"firmware":"ours","faults":"store given_up","turn":7}
+  ]
+}
