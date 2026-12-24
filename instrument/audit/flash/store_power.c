@@ -503,6 +503,62 @@ static void sizes(void)
     result("S20", "sets of several sizes, stored, loaded and replaced", wrong);
 }
 
+static uint32_t free_now(void) { uint8_t sector[PLACE_SECTORS]; return places_free(&instrument.places, sector); }
+
+static void way_out(void)
+{
+    static const struct { uint32_t loops, notes, moments, words, lines, sectors; } SETS[] = {{16, 32, 10, 40, 16, 3}, {16, 48, 10, 80, 24, 4}, {16, 64, 10, 100, 28, 5}};
+    uint32_t wrong = bad;
+    for (uint32_t s = 0; s < sizeof SETS / sizeof *SETS; s++) {
+        empty_keyboard();
+        large(SETS[s].loops, SETS[s].notes, SETS[s].moments, SETS[s].words, SETS[s].lines, 4);
+        stores(HOLDS_SET, 1);
+        uint32_t parts = instrument.places.place[1].parts, before = free_now();
+        expect(instrument.store.state == STORE_DONE && parts == SETS[s].sectors, "S22", "the set has not the size meant");
+        seen_t was = seen();
+        instrument.now.level[1] ^= 1u;
+        stores(HOLDS_SET, 1);
+        int replaced = instrument.store.state == STORE_DONE;
+        seen_t is = seen();
+        expect(replaced == (before >= parts), "S22", "replacing goes by another rule than the free sectors");
+        expect(replaced || (instrument.store.full && !memcmp(&was, &is, sizeof was)), "S22", "a refused set changed something or is not told as a lack of room");
+        uint32_t with_set = free_now();
+        stores(HOLDS_SOUND, 1);
+        int sound = instrument.store.state == STORE_DONE;
+        uint32_t with_sound = free_now();
+        expect(sound && with_sound == with_set + parts - 1u, "S22", "a sound over a set does not free its sectors");
+        stores(HOLDS_SET, 2);
+        int again = instrument.store.state == STORE_DONE;
+        expect(again, "S22", "the set does not fit into the room that became free");
+        printf("  S22 a set of %u sectors, %u free: replacing it %s; a sound over it %s, %u free before and %u after; the set then goes into place 2: %s\n", parts, before, replaced ? "goes" : "is refused", sound ? "goes" : "is refused", with_set, with_sound, again ? "yes" : "no");
+    }
+    result("S22", "replacing goes by the free sectors, and a sound over a set frees its own", wrong);
+}
+
+static void half_loops(void)
+{
+    static const uint32_t CONTENT[] = {SHORTEST, TICKS_A_BEAT, 4u * TICKS_A_BEAT, 8u * TICKS_A_BEAT, LONGEST};
+    uint32_t wrong = bad;
+    load_check = "S23";
+    for (uint32_t c = 0; c < 5u; c++) for (uint32_t d = 0; d < 5u; d++) for (uint32_t swing = 0; swing <= 120u; swing += 60u) {
+        uint32_t before = not_loaded;
+        empty_keyboard();
+        large(3, 8, 1, 10, 2, 1);
+        loop_t *p = &instrument.loops.loop[1];
+        chain_drop(&instrument.loops, p->chain);
+        p->chain = (uint8_t)chain_new(&instrument.loops);
+        for (uint32_t n = 0; n < 4u; n++) (void)chain_add(&instrument.loops, p->chain, (note_t){(uint16_t)(n * CONTENT[c] / 4u), 60, NO_NOTE, (uint8_t)(50u + n), 100, 1});
+        p->content = (uint16_t)CONTENT[c];
+        p->copied = (uint16_t)CONTENT[d];
+        p->room = (uint16_t)CONTENT[d];
+        p->swing = (uint8_t)swing;
+        stores(HOLDS_SET, 1);
+        if (not_loaded != before) printf("  S23 a loop of %u ticks of which %u count, swing %u: stored without a word, not loaded\n", CONTENT[c], CONTENT[d], swing);
+    }
+    load_check = "S19";
+    result("S23", "half a loop, a doubled one and every swing come back", wrong);
+}
+
 static void speeds(void)
 {
     uint32_t wrong = bad;
@@ -564,6 +620,8 @@ int main(void)
     hands_off();
     sizes();
     speeds();
+    way_out();
+    half_loops();
     printf("STORE on the chip model: %u checks, %u wrong\n", checks, bad);
     return bad != 0;
 }
