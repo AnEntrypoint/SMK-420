@@ -187,6 +187,6 @@ export const CONTROLS = [
     { how: 'Tap', setup: 'mc', says: 'Turns the knobs and keys over to the MC-420. Hold: only while it is held.', covers: ['bt@tap-/-hold'] }] },
 ];
 export const DECIDED_NOT_BUILT = [];
-export const PLANNED = ['k1-k8@pad-held,-or-touched-under-fader-bank:s', 'k4-k8,-f4@knob-bank-+-fader-bank:s', 'k1-k8@fader-bank-+-pad-held', 'k1-k8@after-a-fader-bank-tap', 'k2-k7-k8@note-repeat:s', 'k1-k6-k8@scale:s', 'k1-k2-k4-k6@chord:s', 'k1-k2-k5-k7@globe:s', 'k3-k7@patch:s', 'f1-f4@any-of-arp,-note-repeat,-scale,-chord,-patch,-fx,-seq,-knob-bank:s', 'f1-f3@globe:s'];
+export const PLANNED = ['k1-k8@pad-held,-or-touched-under-fader-bank:s', 'k4-k8,-f4@knob-bank-+-fader-bank:s', 'k1-k8@fader-bank-+-pad-held', 'k1-k8@after-a-fader-bank-tap', 'k2-k7-k8@note-repeat:s', 'k1-k6-k8@scale:s', 'k1-k2-k4-k6@chord:s', 'k1-k2-k5-k7@globe:s', 'pad@patch', 'k2-k8@patch:s', 'f1-f4@any-of-arp,-note-repeat,-scale,-chord,-patch,-fx,-seq,-knob-bank:s', 'f1-f3@globe:s'];
 export const LEAVING = ['k1-k8@fader-bank:s'];
 export const MC_ROWS = ['k4@patch:m', 'para@tap:m', 'k1-k8@after-a-para-tap:m', 'k1-k8@para:m', 'k1-k8@fader-bank:m', 'k1@globe-+-low-g#,-a#:m'];

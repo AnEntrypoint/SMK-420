@@ -50,6 +50,8 @@ export const PLAIN = {
   A49: 'A loop at speed 4 that GLOBE and low F make twice as fast can be stored so, but not loaded again. The whole set is then refused.',
   A50: 'Letting go of SEQ REC while SEQ is held is not told to the MC-420. It goes on recording.',
   A51: 'A recording thrown away at the moment of its last note keeps one note without length.',
+  A52: 'Stopping and starting the loops while GLOBE and low E or F are held can leave them beside the beat after you let go.',
+  A53: 'Some sounds make a small click when the firmware changes the precision it computes them with, for example high notes that are held.',
 };
 export function stateOf(text) {
   if (/^closed|^clock closed/.test(text)) return 'closed';
