@@ -467,6 +467,37 @@ static void rate_never_flutters(void)
     }
 }
 
+static void broken_states_mend(void)
+{
+    static float whole[2][44800];
+    const float BROKEN[3] = {0.0f / 0.0f, 1.0f / 0.0f, -1e30f};
+    for (uint32_t place = 0; place < 4; place++) for (uint32_t kind = 0; kind < 3; kind++) {
+        for (uint32_t twin = 0; twin < 2; twin++) {
+            begin();
+            snd_rig_shared(&rig, SND_SHARED_SHIMMER, 12000);
+            snd_rig_set(&rig, SND_STAB, SND_TRACK_DELAY, 11000);
+            snd_rig_set(&rig, SND_STAB, SND_TRACK_REVERB, 11000);
+            rig.part[SND_STAB].patch.sustain = rig.part[SND_LEAD].patch.sustain = 1.0f;
+            snd_part_on(&rig.part[SND_STAB], 60, 100);
+            snd_part_on(&rig.part[SND_LEAD], 67, 100);
+            run(0, 22400);
+            if (twin) {
+                float x = BROKEN[kind];
+                if (place == 0) for (uint32_t k = SND_LEAD; k < SND_PAD; k++) for (uint32_t i = 0; i < rig.part[k].count; i++) if (rig.part[k].voices[i].part_of_loud) rig.part[k].voices[i].lag = x;
+                if (place == 1) rig.delay.near_in[0] = rig.delay.near_in[1] = x;
+                if (place == 2) rig.octave.low = x;
+                if (place == 3) rig.octave.deep[0] = rig.octave.deep[1] = x;
+            }
+            run(0, 44800);
+            run(0, 44800);
+            for (uint32_t i = 0; i < 44800; i++) whole[twin][i] = heard_left[i];
+        }
+        double off = decibels(rms_of(whole[1], 44800) / rms_of(whole[0], 44800)), bad = 0;
+        for (uint32_t i = 0; i < 44800; i++) bad += !(fabs((double)whole[1][i]) < 2.0);
+        CHECK(bad == 0.0 && fabs(off) < 0.5, "a broken state %u of kind %u stays: %.2f dB from its twin, %.0f broken frames", place, kind, off, bad);
+    }
+}
+
 static double sharpest(const float *x, uint32_t frames)
 {
     double most = 0;
@@ -544,6 +575,7 @@ int main(int count, char **given)
     loops_have_dials_of_their_own();
     rate_never_flutters();
     crowded_blocks_give_way();
+    broken_states_mend();
     shapes();
     motions();
     extremes();

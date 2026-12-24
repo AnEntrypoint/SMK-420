@@ -116,5 +116,5 @@ static inline float snd_near(float heard, float target, float share)
 static inline float snd_quiet(float x)
 {
     snd_bits_t b = {.f = x};
-    return b.u << 1 < 0x4D203AFAu ? 0.0f : x;
+    return (b.u << 1) - 0x4D203AFAu < 0x45C80D06u ? x : 0.0f;
 }
