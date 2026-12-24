@@ -32,6 +32,19 @@ def judged():
     return ('not run' if time.time() >= end else 'caught') if done is None or done.returncode else 'LEFT'
 
 
+def may_compile(text, at, old):
+    before, after = text[:at], text[at + len(old):]
+    if old in ('<', '>', '<=', '>=', '&&', '||'):
+        return before[-1:].isspace() and after[:1].isspace()
+    if old == '!':
+        return not re.search(r'\w$', before)
+    return not (old.isdigit() and before[-1:] == '.')
+
+
+def hardly_told(line, old, new):
+    return {old, new} in ({'<', '<='}, {'>', '>='}) and bool(re.search(r'\d\.\d|[A-Z]_(MS|DB)\b', line))
+
+
 def main():
     if subprocess.run(['git', '-C', str(root), 'cat-file', '-e', since + '^{commit}'], capture_output=True).returncode:
         since_known = 'HEAD~1'
@@ -42,7 +55,7 @@ def main():
         whole = (source / name).read_text()
         text = re.split(r'^#\[cfg\(test\)\]\nmod ', whole, flags=re.M)[0]
         touched = mutate.lines_since(since_known, source / name)
-        todo += [(name, whole, at, old, new) for at, old, new, _ in mutate.mutants(text, rust=True) if text.count('\n', 0, at) + 1 in touched]
+        todo += [(name, whole, at, old, new) for at, old, new, _ in mutate.mutants(text, rust=True) if text.count('\n', 0, at) + 1 in touched and may_compile(text, at, old)]
     if not todo:
         return say('no change can be made in the lines just pushed')
     if cargo('--no-run', limit=600) is None:
@@ -51,6 +64,7 @@ def main():
     if before != 'LEFT':
         return say(f'the tests are {before} without a change, so nothing can be told')
     random.Random(since).shuffle(todo)
+    todo.sort(key=lambda one: hardly_told(one[1].splitlines()[one[1].count('\n', 0, one[2])], one[3], one[4]))
     count = {}
     for name, whole, at, old, new in todo:
         if time.time() >= end:
