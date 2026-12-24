@@ -75,6 +75,7 @@ static int32_t sound_base(const snd_patch_t *p, uint32_t job)
 {
     switch (job) {
     case J_RESONANCE: return value_of(p->resonance);
+    case J_DELAY: return p->delay;
     case J_WIDTH: return value_of(((float)p->width - 1.0f) * (1.0f / 6.0f));
     case J_MOTION: return value_of(root_of(p->motion));
     case J_SPEED: {
@@ -300,4 +301,5 @@ static void rig_sound(snd_rig_t *r, const set_t *s, uint32_t sound)
     snd_part_tempo(&r->part[sound], r->beat);
     if (s->moves[sound] < SND_MOVED) snd_part_moves(&r->part[sound], s->moves[sound]);
     if (s->wave[sound] < SND_WAVES) snd_part_wave(&r->part[sound], s->wave[sound]);
+    rig_apply(r, s, sound, J_DELAY, r->beat);
 }

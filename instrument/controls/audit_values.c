@@ -277,6 +277,13 @@ static void to_the_rig(void)
     s.value[SOUND_LEAD][J_DELAY] = VALUE_MIDDLE;
     rig_apply(&rig, &s, SOUND_LEAD, J_DELAY, 0.5f);
     EXPECT("a sound's send", near_to(rig.to_delay[SOUND_LEAD].target, 0.25f, 0.001f));
+    fresh_set(SND_KIT_NUMBER[0]);
+    const snd_sound_t *delay_own = set_sound(&s, SOUND_LEAD);
+    EXPECT("a sound starts with its patch's delay", s.value[SOUND_LEAD][J_DELAY] == delay_own->patch.delay && sound_base(&delay_own->patch, J_DELAY) == delay_own->patch.delay);
+    s.value[SOUND_LEAD][J_DELAY] = 777;
+    rig_sound(&rig, &s, SOUND_LEAD);
+    float delay_part = snd_part_of(777);
+    EXPECT("a sound's patch delay is applied when it opens", near_to(rig.to_delay[SOUND_LEAD].target, delay_part * delay_part, 0.001f));
     s.value[0][J_ALL_FILTER] = VALUE_TOP;
     rig_apply(&rig, &s, SOUND_LEAD, J_ALL_FILTER, 0.5f);
     EXPECT("the whole mix's filter", near_to(rig.all.position, 1.0f, 0.001f));
