@@ -1,4 +1,4 @@
-import re, sys, pathlib
+import re, runpy, sys, pathlib
 
 here = pathlib.Path(sys.argv[1])
 table = [line.split('\t') for line in (here / 'map.tsv').read_text().splitlines()]
@@ -7,6 +7,10 @@ named = lambda text: text.lower().replace(' / ', '-/-').replace(' ', '-')
 names = [named(c) + (hold and '@' + named(hold)) + {'S': ':s', 'M': ':m', 'both': ''}[side] for c, hold, side, *_ in table[1:]]
 if '--rows' in sys.argv: (here / 'rows.txt').write_text('\n'.join(names) + '\n')
 rows = set((here / 'rows.txt').read_text().split())
+turns, sheet = runpy.run_path(str(here / 'turns.py')), runpy.run_path(str(here / 'parts.py'))
+turns['AFTERS'].extend((name, row[9]) for name, row in zip(names, table[1:]))
+if '--write' in sys.argv: (here / 'each.case').write_text(turns['generated'](here))
+untested = turns['missing'](here, [(name, row[0], row[2]) for name, row in zip(names, table[1:])], sheet['parts_of'])
 PAD = r'(PAD\d+(\.\.PAD\d+)?)'
 KEY = r'([LU]\d+)'
 BUTTON = r'(KB|FB|UNDO|OUT|OCT-|OCT\+|ARP|REP|SCALE|CHORD|GLOBE|BT|PATCH|PARA|FX|SEQ|PLAY|REC)'
@@ -15,6 +19,7 @@ KNOB = r'(K[1-8]|F[1-4])'
 VALUE = r'("[^"]+"|-?\d+(\.\d+)?)'
 N = r'\d+(\.\d+)?'
 W = r'[a-z][a-z0-9]*'
+MEASURE = r'(level|brightness|pitch|repeats|time|length|width|movement)'
 LINES = [
     rf'(wait|beats) {N}', rf'tap {TOUCH}( \d+)?( vel \d+)?', rf'(down|up) {TOUCH}', r'pedal (down|up)', r'at beat tap ' + TOUCH,
     rf'turn K[1-8] -?\d+ over \d+', rf'dial K[1-8] {VALUE}', r'(preset )?fader F[1-4] \d+', r'wheel (PITCH|MOD) (top|middle|bottom)',
@@ -23,6 +28,7 @@ LINES = [
     rf'{W} (sound|silent|moves|all-different|never above full)( from \d+)?', rf'{W} starts within \d+',
     rf'{W} (louder|quieter|brighter|darker|thinner) than {W}( above \d+)?( by -?\d+)?( from \d+)?', rf'{W} moves more than {W}', rf'{W} dips by \d+ (every \d+|after drum {KEY})', rf'{W} (has|lacks) note [A-G]#?\d',
     rf'{W} (same as|differs from) {W}', rf'{W} pitch ({N}|any|[+-]?\d+ of {W})', rf'{W} in scale [A-G]#? [a-z]+',
+    rf'{W} {MEASURE} (over|under) {W} by {N}( to {N})?( from \d+)?', rf'{W} {MEASURE} like {W} within {N}( from \d+)?',
     rf'{W} (has|lacks) (key|drum) {KEY}( at( \d+)+| until \d+)?', rf'{W} rises over \d+', rf'{W} repeats every {N}( after \d+)?',
     rf'{W} onsets \d+ every {N}( of (key|drum) {KEY})?', rf'{W} onsets at( \d+)+', rf'{W} onsets \d+ in 16 places without( \d+)+ of key {KEY}',
     r'audio never late', r'light ' + rf'({PAD}|{BUTTON}) (dark|on|off|faint|blinking|(red|green|yellow|white|blue|magenta|cyan|violet)(-faint|-blink)?|(red-green|green-yellow|yellow-green)-blink)', r'screen (has|lacks) "[^"]+"', r'screen noted( over \d+ ms)?', r'screen changes( within \d+ ms)?', r'screen as noted', r'knobs noted', r'knobs [KF]\d-[KF]\d as noted',
@@ -38,14 +44,15 @@ LOOKS = set('presses audio light screen knob knobs watch writes usb jack radio'.
 NOTHING = re.compile(r'.* (still|silent|none|dark|off|same as \S+|as noted)|\S+ lacks .*|usb silent|jack notes none|audio never late|radio silent on \d+|presses are \d+|\S+ never above full')
 LINE = re.compile('|'.join(f'(?:{one})' for one in LINES))
 bad, seen, covered, given, used = [], set(), set(), set(), set()
-for path in sorted(here.glob('*.case')):
+texts = [(path.name, path.read_text()) for path in sorted(here.glob('*.case')) if path.name != 'each.case'] + [('each.case', turns['generated'](here))]
+for file, text in texts:
     head, windows, depth, name, judged = 0, set(), 0, None, None
-    for number, line in enumerate(path.read_text().splitlines() + [''], 1):
-        where = f'{path.name}:{number}: {line}'
+    for number, line in enumerate(text.splitlines() + [''], 1):
+        where = f'{file}:{number}: {line}'
         if not line:
             if depth: bad.append(where + ' open block')
-            if judged is not None and not judged: bad.append(f'{path.name}: {name} checks nothing')
-            elif judged and all(NOTHING.fullmatch(one) for one in judged): bad.append(f'{path.name}: {name} passes on a dead keyboard: ' + ', '.join(judged))
+            if judged is not None and not judged: bad.append(f'{file}: {name} checks nothing')
+            elif judged and all(NOTHING.fullmatch(one) for one in judged): bad.append(f'{file}: {name} passes on a dead keyboard: ' + ', '.join(judged))
             name, depth, judged = None, 0, None
         elif m := re.fullmatch(r'(case|given) ([a-z0-9-]+)', line) if name is None else None:
             name, windows, head, judged = m[2], set(), 2 if m[1] == 'case' else 0, [] if m[1] == 'case' else None
@@ -68,6 +75,7 @@ for path in sorted(here.glob('*.case')):
             if word[0] == 'during' and word[1] not in windows: bad.append(where + ' no such window')
             if m := re.search(r' (?:than|as|from|of) ([a-z][a-z0-9]*)( |$)', line):
                 if word[0] in windows and m[1] not in windows | {'key', 'drum'}: bad.append(where + ' no such window')
+bad += untested
 bad += [f'map.tsv has twice: {r}' for r in sorted({r for r in names if names.count(r) > 1})] + [f'rows.txt is not map.tsv: {r}' for r in sorted(rows ^ set(names))]
 bad += [f'no such row: {r}' for r in sorted(covered - rows)] + [f'no case for row: {r}' for r in sorted(rows - covered)] + [f'no such given: {g}' for g in sorted(used - given)]
 ready = here / 'ready.txt'

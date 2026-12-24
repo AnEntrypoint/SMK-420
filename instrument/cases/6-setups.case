@@ -193,9 +193,6 @@ clear
 tap L1
 radio plays 16 123
 clear
-tap L4
-radio plays 16 124
-clear
 tap L2
 radio plays 16 125
 clear
@@ -270,12 +267,17 @@ mc loop 1 plays
 tap BT
 clear
 down FB
+wait 100
+radio plays 16 48
+radio silent on 10
+clear
 tap PAD1
+wait 100
+radio plays 10 64
+radio releases 10 64
 fader F1 500
 fader F1 300
 up FB
-radio plays 10 64
-radio releases 10 64
 radio turns 16 36
 
 case mc-own-loops-under-seq

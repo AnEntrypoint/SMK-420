@@ -50,9 +50,17 @@ must pass (`smk37 run ready`). What a run saw is kept a week as `seen-0` to `see
 ## The proof sheet
 
 `sheet.py <folder of a run> <sum of the package> <proofs.json> <commit> <run>` turns what a run printed into one entry for each row of `map.tsv` and setup. The `cases` workflow does it after every playing of all cases, also a red one, as artifact `proofs`.
-- `played`: every key, knob and fader of the row was worked by a case that ended right, with the row's button down, and none ended wrong.
-- `proven`: played, and one of those cases stands in `instrument/audit/mutation/planted.tsv`, so it was seen to turn red.
+- `played`: every key, knob and fader of the row was worked by its own case of `turns.tsv`, with the row's button down, and none ended wrong.
+- `proven`: played, every one of those cases was seen to turn red by a planted fault, and each control was noticed when it was held still, by sound, message, light or memory; a name or value on the screen does not count. Faults are the tool's (`--plant`) or those of the source: in `instrument/audit/mutation/planted.tsv` (check, fault, commit, run, result) a line counts with a run's number and `red`.
 - `wrong`: a case of the row ended wrong. `unknown`: all else, with the reason. `not-known.tsv` names cases whose check cannot be trusted yet.
+
+## One case for every control
+
+`turns.tsv` holds one line for each control of each row of `map.tsv` and side: its name on the screen, both ends and its value at rest, what is done before, how it is made to sound, the measure that belongs to it, the light, and what happens on release. `turns.py` makes the cases from it, all of one shape: listen at rest, hold, turn to one end, read, listen, turn to the other, read, listen, let go. What repeats gets a second case, `-again`: a turn over a running loop, two rounds that are the same.
+- `check.py` fails when a control of `map.tsv` has no line, a line has no range or no measure of its effect, or its release is not what `map.tsv` says. So nothing new comes in untested.
+- Numbers come from `map.tsv`, never from the firmware. `-`: nothing is asked, because the value belongs to the sound.
+- `by hand`: the one shape does not fit, and the case named there does it.
+- `check.py . --write` writes them as `each.case` for reading and playing; the file is not kept in git.
 
 ## Writing one
 

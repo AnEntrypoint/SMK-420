@@ -1,0 +1,344 @@
+case start-of-a-held-loop
+covers k1-k8@pad-held,-or-touched-under-fader-bank:s
+in S K
+given beat
+tap PATCH
+wait 40
+tap PATCH
+wait 100
+tap PAD2
+wait 440
+repeat 4
+tap U13 200
+wait 300
+end
+tap PAD2
+wait 440
+listen before 2000
+before onsets 4 every 500
+down PAD2
+wait 150
+down KB
+wait 60
+knob K8 named START
+turn K8 2 over 60
+up KB
+up PAD2
+wait 2500
+listen moved 2000
+moved onsets at 0 250 500 750 1000 1250 1500 1750
+
+case motion-to-pan-is-not-there
+covers low-octave@para
+in M A
+tap BT
+wait 100
+down PARA
+given hold
+clear
+tap L8
+wait 200
+radio silent on 15
+tap L1
+wait 200
+radio turns 15 17
+up PARA
+
+case freeze-holds-what-sounds
+covers low-white-keys@fx
+in S K
+tap PATCH
+wait 100
+down U13
+wait 800
+down FX
+given hold
+listen note 500
+down L5
+wait 100
+up U13
+wait 1500
+listen frozen 1000
+frozen has key U13
+up L5
+up FX
+wait 2500
+listen after 500
+after quieter than frozen by 20
+
+case arp-goes-the-way-it-is-told
+covers k1-k8@arp
+in S K M A
+tap PATCH
+wait 100
+tap ARP
+wait 100
+down ARP
+given hold
+dial K2 1
+dial K3 "1/4"
+knob K8 named DIRECTION
+turn K8 -40 over 800
+knob K8 shows "UP"
+up ARP
+wait 300
+listen upward 300
+during upward at 0 tap U20 1500
+during upward at 0 tap U16 1500
+during upward at 0 tap U13 1500
+upward has key U13
+upward lacks key U20
+wait 1500
+down ARP
+given hold
+dial K8 "DOWN"
+up ARP
+wait 300
+listen downward 300
+during downward at 0 tap U13 1500
+during downward at 0 tap U16 1500
+during downward at 0 tap U20 1500
+downward has key U20
+downward lacks key U13
+wait 1500
+down ARP
+given hold
+turn K8 40 over 800
+knob K8 shows "PLAYED"
+up ARP
+
+case tempo-goes-to-the-mc
+covers k3@globe
+in M A
+tap BT
+wait 100
+clear
+down GLOBE
+given hold
+knob K3 named TEMPO
+turn K3 -12 over 400
+turn K3 24 over 400
+wait 200
+radio turns 16 56
+up GLOBE
+
+case light-goes-down-to-half
+covers k4@globe:s
+in S K
+given beat
+wait 500
+watch PAD1 2000 lit
+down GLOBE
+given hold
+knob K4 named LIGHT
+knob K4 is 100
+turn K4 -200 over 1600
+knob K4 is 50
+up GLOBE
+wait 300
+watch PAD1 2000 dimmer
+down GLOBE
+given hold
+turn K4 400 over 3200
+knob K4 is 100
+up GLOBE
+
+case sets-lie-in-their-places
+covers k8,-low-a@globe low-octave@globe octave---and-+@held-1-s
+in S K
+given beat
+tap PLAY
+wait 1000
+down GLOBE
+given hold
+knob K8 named SET
+turn K8 -40 over 800
+knob K8 shows "1 EMPTY"
+turn K8 40 over 800
+knob K8 shows "6 EMPTY"
+tap L10
+wait 300
+light PAD1 red-faint
+wait 800
+turn K8 -40 over 800
+turn K8 1 over 60
+knob K8 shows "2 EMPTY"
+up GLOBE
+wait 300
+down OCT-
+down OCT+
+wait 1200
+up OCT+
+up OCT-
+tap OCT+
+wait 3000
+power off-on
+down GLOBE
+given hold
+turn K8 -40 over 800
+tap L10
+wait 1000
+light PLAY dark
+wait 800
+turn K8 1 over 60
+wait 200
+tap L10
+up GLOBE
+wait 1000
+light PLAY faint
+wait 800
+tap PLAY
+wait 3000
+listen loop 2000
+loop onsets 4 every 500 of drum L1
+
+case sets-of-the-mc-lie-in-their-places
+covers k8,-low-a@globe low-octave@globe
+in M A
+tap BT
+wait 100
+down GLOBE
+given hold
+knob K8 named SET
+turn K8 -40 over 800
+clear
+tap L10
+wait 200
+radio plays 16 113
+clear
+turn K8 1 over 60
+wait 200
+tap L10
+wait 200
+radio plays 16 114
+up GLOBE
+
+case every-loop-from-the-top
+covers low-octave@globe
+in S K
+given dry
+tap PAD1
+wait 440
+tap L1
+wait 1940
+tap PAD1
+wait 700
+down GLOBE
+wait 400
+listen before 200
+before silent
+listen top 400
+during top tap L1
+top starts within 40
+top has drum L1
+up GLOBE
+
+case any-beat-by-quantise
+covers low-octave@globe pad,-recording
+in S K
+given beat
+down GLOBE
+wait 400
+tap L2
+wait 200
+screen has "ANY BEAT"
+up GLOBE
+wait 1000
+tap PAD2
+wait 440
+tap L7
+wait 940
+tap PAD2
+wait 200
+tap PAD1
+wait 500
+listen three 3000
+three onsets 2 every 1500
+
+case resample-takes-the-loops-together
+covers low-octave@globe
+in S K
+given beat
+down GLOBE
+wait 400
+tap L7
+wait 200
+up GLOBE
+wait 100
+screen has "RESAMPLE"
+tap PAD2
+wait 440
+repeat 4
+tap U1 200
+wait 300
+end
+tap PAD2
+wait 200
+tap PAD1
+wait 2000
+listen both 2000
+both has drum L1
+both has key U1
+
+case the-key-without-a-job-does-nothing
+covers low-octave@globe
+in S K M A
+tap BT
+wait 100
+tap BT
+wait 100
+listen before 600
+during before tap U13 300
+before sound
+before has key U13
+down GLOBE
+given hold
+clear
+wait 500
+screen noted
+tap L12
+wait 400
+screen as noted
+usb silent
+up GLOBE
+wait 300
+listen after 600
+during after tap U13 300
+after same as before
+
+case inputs-switch-between-effects-and-plain
+covers low-octave@globe
+in S K
+down GLOBE
+given hold
+screen lacks "PLAIN"
+tap L9
+wait 200
+screen has "PLAIN"
+tap L9
+wait 200
+screen lacks "PLAIN"
+tap L11
+wait 200
+screen has "PLAIN"
+tap L11
+up GLOBE
+
+case drums-leave-the-low-keys-on-the-mc-side
+covers low-octave@globe
+in M A
+tap BT
+wait 100
+clear
+tap L1
+radio plays 10 any
+radio silent on 13
+down GLOBE
+wait 400
+tap L4
+up GLOBE
+wait 200
+clear
+tap L1
+radio plays 13 any
+radio silent on 10

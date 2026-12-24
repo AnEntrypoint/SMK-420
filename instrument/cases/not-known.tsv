@@ -1,3 +1,6 @@
 longer-by-copying	the check "until" passes though the key is never heard
 longer-with-room-and-back	the check "until" passes though the key is never heard
 pump-leaves-the-drums	the check "dips after drum" may take another sound for the drum
+inputs-switch-between-effects-and-plain	the player sends no sound in by USB, so only the screen is seen
+mc-loop-level-without-cutting	that the pad under AUTOMATION cuts nothing is decided on the MC-420's side and is proven there
+tapping-the-tempo-along-with-the-kick	"knob is" allows 1.05: the presses are 400 ms apart, so 149.8 to 150.1 is right and nothing else

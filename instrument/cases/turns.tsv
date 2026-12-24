@@ -1,0 +1,360 @@
+row	control	in	name	low	high	rest	with	play	heard	lights	after
+k1	K1	S K	REVERB	0	100	0	-	lead short	high level over rest by 10 from 900	-	stays
+k1	K1	M A	REVERB	-	-	-	tap BT	message	radio turns 16 20	-	stays
+k2	K2	S K	DELAY	0	100	0	-	lead short	high level over rest by 10 from 900	-	stays
+k2	K2	M A	DELAY	-	-	-	tap BT	message	radio turns 16 21	-	stays
+k3:s	K3	S K	TIME	"1/64"	"1/2"	"1/8."	dial K2 80	lead click	high time over rest by 600 to 650; low differs from rest	-	stays
+k3:m	K3	M A	TIME	-	-	-	tap BT	message	radio turns 16 22	-	stays
+k4:s	K4	S K	FILTER	-100	100	0	-	bass	low brightness under rest by 1; high thinner than rest	-	repeats
+k4:m	K4	M A	HIGHPASS	-	-	-	tap BT	message	radio turns 16 23	-	stays
+k5	K5	S K	RESONANCE	0	100	-	dial K4 -40	bass	high brightness over low by 0.3	-	repeats
+k5	K5	M A	RESONANCE	-	-	-	tap BT	message	radio turns 16 24	-	repeats
+k6:s	K6	S K	DRIVE	0	100	0	-	bass	high brightness over rest by 0.3; high level like rest within 3	-	repeats
+k6:m	K6	M A	LOWPASS	-	-	-	tap BT	message	radio turns 16 25	-	stays
+k7:s	K7	S K	PITCH	-12	12	0	-	lead	low pitch under rest by 11.7 to 12.3; high pitch over rest by 11.7 to 12.3	-	repeats
+k7:m	K7	M A	PITCH	-	-	-	tap BT	message	radio turns 16 26	-	stays
+k8:s	K8	S K	SHAPE	-100	100	0	-	bass	high differs from low; high differs from rest	-	repeats
+k8:m	K8	M A	FORMANT	-	-	-	tap BT	message	radio turns 16 27	-	stays
+f1	F1	S K	KEYS	-	-	-	-	bass	low silent; high level over rest by 5 to 7	-	stays
+f2	F2	S K	LOOPS	-	-	-	-	bass loop	low silent; high level over rest by 5 to 7	-	stays
+f3	F3	S K	DRUMS	-	-	-	-	beat	low silent; high level over rest by 5 to 7	-	stays
+f4	F4	S K	LENGTH	-	-	-	-	lead short	high length over rest by 100; low length under rest by 10	-	repeats
+f1	F1	M A	KEYS	-	-	-	tap BT	message	radio turns 16 70	-	stays
+f2	F2	M A	LOOPS	-	-	-	tap BT	message	radio turns 16 71	-	stays
+f3	F3	M A	DRUMS	-	-	-	tap BT	message	radio turns 16 72	-	stays
+f4	F4	M A	LENGTH	-	-	-	tap BT	message	radio turns 16 73	-	stays
+k1-k2-k4-k8@fader-bank-+-drum-key:s	K1	S K	REVERB	0	100	-	-	drum	high level over low by 6 from 500	-	stays
+k1-k2-k4-k8@fader-bank-+-drum-key:s	K2	S K	DELAY	0	100	-	-	drum	high level over low by 6 from 500	-	stays
+k1-k2-k4-k8@fader-bank-+-drum-key:s	K4	S K	TONE	-100	100	-	-	drum	high brightness over low by 1	-	repeats
+k1-k2-k4-k8@fader-bank-+-drum-key:s	K5	S K	RESONANCE	0	100	-	-	drum	high differs from low	-	repeats
+k1-k2-k4-k8@fader-bank-+-drum-key:s	K6	S K	DRIVE	0	100	-	-	drum	high brightness over low by 0.3	-	repeats
+k1-k2-k4-k8@fader-bank-+-drum-key:s	K7	S K	PITCH	-24	24	-	-	drum	high brightness over low by 1	-	repeats
+k1-k2-k4-k8@fader-bank-+-drum-key:s	K8	S K	SHAPE	-100	100	-	-	drum	high differs from low	-	repeats
+k3@fader-bank-+-kick:s	K3	S K	RUMBLE	0	100	-	-	kick	high level over low by 6 from 250	-	stays
+f3-f4@fader-bank-+-drum-key:s	F3	S K	DRUMS	-	-	-	-	drum	low silent; high level over rest by 5 to 7	-	repeats
+f3-f4@fader-bank-+-drum-key:s	F4	S K	LENGTH	-	-	-	-	drum	high length over low by 50	-	repeats
+k1@knob-bank	K1	S K	CLOUD	0	100	0	-	lead short	high level over rest by 6 from 900	KB on	stays
+k1@knob-bank	K1	M A	-	-	-	-	clear	message	radio turns 16 20	-	stays
+k2@knob-bank	K2	S K	ROLL	"OFF"	"1/32"	"OFF"	-	lead short	high repeats over rest by 8	KB on	stays
+k2@knob-bank	K2	M A	-	-	-	-	clear	message	radio turns 16 21	-	stays
+k3@knob-bank	K3	S K	RATE	"1/1"	"1/32"	"1/4"	down KB; given hold; dial K8 -100; up KB	held long	low time over rest by 1450 to 1550; high time under rest by 420 to 455	KB on	stays
+k3@knob-bank	K3	M A	-	-	-	-	clear	message	radio turns 16 22	-	stays
+k4@knob-bank	K4	S K	FILTER	-100	100	0	-	lead	low brightness under rest by 1; high thinner than rest	KB on	stays
+k4@knob-bank	K4	M A	-	-	-	-	clear	message	radio turns 16 23	-	stays
+k5@knob-bank	K5	S K	NOISE	0	100	0	-	lead short	high level over rest by 6 from 900	KB on	stays
+k5@knob-bank	K5	M A	-	-	-	-	clear	message	radio turns 16 24	-	stays
+k6@knob-bank	K6	S K	SCATTER	0	100	0	-	held	high movement over rest by 1	KB on	stays
+k6@knob-bank	K6	M A	-	-	-	-	clear	message	radio turns 16 25	-	stays
+k7@knob-bank	K7	S K	SHIMMER	0	100	0	-	lead short	high level over rest by 6 from 900	KB on	stays
+k7@knob-bank	K7	M A	-	-	-	-	clear	message	radio turns 16 26	-	stays
+k8@knob-bank	K8	S K	-	-100	100	-	-	held	low dips by 10 every 500; high dips by 10 every 500; high differs from low	KB on	stays
+k8@knob-bank	K8	M A	-	-	-	-	clear	message	radio turns 16 27	-	stays
+k1-k8@pad-held,-or-touched-under-fader-bank:s	K1	S K	LEVEL	-	-	-	-	stab loop	low silent; high level over rest by 5 to 7	PAD1 green	repeats
+k1-k8@pad-held,-or-touched-under-fader-bank:s	K2	S K	FILTER	-100	100	0	-	stab loop	low brightness under rest by 1; high thinner than rest	PAD1 green	repeats
+k1-k8@pad-held,-or-touched-under-fader-bank:s	K3	S K	DELAY	0	100	0	-	stab loop	high movement under rest by 1	PAD1 green	stays
+k1-k8@pad-held,-or-touched-under-fader-bank:s	K4	S K	REVERB	0	100	0	-	stab loop	high movement under rest by 2	PAD1 green	stays
+k1-k8@pad-held,-or-touched-under-fader-bank:s	K5	S K	PITCH	-12	12	0	-	stab loop	low pitch under rest by 11.7 to 12.3; high pitch over rest by 11.7 to 12.3	PAD1 green	repeats
+k1-k8@pad-held,-or-touched-under-fader-bank:s	K6	S K	DECAY	-	-	-	-	stab loop	high movement under low by 2	PAD1 green	repeats
+k1-k8@pad-held,-or-touched-under-fader-bank:s	K7	S K	DRIVE	0	100	0	-	stab loop	high brightness over rest by 0.3	PAD1 green	repeats
+k1-k8@pad-held,-or-touched-under-fader-bank:s	K8	S K	-	-	-	-	-	by hand	start-of-a-held-loop	-	-
+k1-k8@fader-bank:m	K1	M A	REVERB	-	-	-	tap BT	message	radio turns 16 20	-	stays
+k1-k8@fader-bank:m	K2	M A	DELAY	-	-	-	tap BT	message	radio turns 16 21	-	stays
+k1-k8@fader-bank:m	K3	M A	TIME	-	-	-	tap BT	message	radio turns 16 22	-	stays
+k1-k8@fader-bank:m	K4	M A	HIGHPASS	-	-	-	tap BT	message	radio turns 16 23	-	stays
+k1-k8@fader-bank:m	K5	M A	RESONANCE	-	-	-	tap BT	message	radio turns 16 24	-	stays
+k1-k8@fader-bank:m	K6	M A	LOWPASS	-	-	-	tap BT	message	radio turns 16 25	-	stays
+k1-k8@fader-bank:m	K7	M A	PITCH	-	-	-	tap BT	message	radio turns 16 26	-	stays
+k1-k8@fader-bank:m	K8	M A	FORMANT	-	-	-	tap BT	message	radio turns 16 27	-	stays
+f1-f4@fader-bank	F1	S K	-	-	-	-	-	loop 1	low silent; high level over rest by 5 to 7	-	repeats
+f1-f4@fader-bank	F1	M A	-	-	-	-	mc loop 1 plays; tap BT	message	radio turns 16 36	-	repeats
+f1-f4@fader-bank	F2	S K	-	-	-	-	-	loop 2	low silent; high level over rest by 5 to 7	-	repeats
+f1-f4@fader-bank	F2	M A	-	-	-	-	mc loop 2 plays; tap BT	message	radio turns 16 37	-	repeats
+f1-f4@fader-bank	F3	S K	-	-	-	-	-	loop 3	low silent; high level over rest by 5 to 7	-	repeats
+f1-f4@fader-bank	F3	M A	-	-	-	-	mc loop 3 plays; tap BT	message	radio turns 16 38	-	repeats
+f1-f4@fader-bank	F4	S K	-	-	-	-	-	loop 4	low silent; high level over rest by 5 to 7	-	repeats
+f1-f4@fader-bank	F4	M A	-	-	-	-	mc loop 4 plays; tap BT	message	radio turns 16 39	-	repeats
+k4-k8,-f4@knob-bank-+-fader-bank:s	K4	S K	FILTER	-100	100	0	-	bass loop	low brightness under rest by 1; high thinner than rest	-	stays
+k4-k8,-f4@knob-bank-+-fader-bank:s	K5	S K	RESONANCE	0	100	-	dial K4 -40	bass loop	high brightness over low by 0.3	-	stays
+k4-k8,-f4@knob-bank-+-fader-bank:s	K6	S K	DRIVE	0	100	0	-	bass loop	high brightness over rest by 0.3	-	stays
+k4-k8,-f4@knob-bank-+-fader-bank:s	K7	S K	PITCH	-12	12	0	-	stab loop	low pitch under rest by 11.7 to 12.3; high pitch over rest by 11.7 to 12.3	-	stays
+k4-k8,-f4@knob-bank-+-fader-bank:s	K8	S K	SHAPE	-100	100	0	-	bass loop	high differs from low	-	stays
+k4-k8,-f4@knob-bank-+-fader-bank:s	F4	S K	LENGTH	-	-	-	-	bass loop	high movement under low by 2	-	stays
+k1-k8@fader-bank-+-pad-held	K1	S K	PUMP	0	100	0	-	pad loop	high dips by 10 every 500	PAD1 green	repeats
+k1-k8@fader-bank-+-pad-held	K1	M A	PUMP	-	-	-	mc loop 1 plays; tap BT	message	radio plays 16 48; radio plays 10 64; radio turns 16 20	-	repeats
+k1-k8@after-a-fader-bank-tap	K1	S K	PUMP	0	100	0	tap FB	held	high dips by 10 every 500	FB on	stays
+k1-k8@after-a-fader-bank-tap	K1	M A	PUMP	-	-	-	tap BT; wait 100; tap FB; wait 100	message	radio turns 16 20	-	stays
+k1-k8@fader-bank-+-pad-held	K2	S K	GATE	0	100	0	-	pad loop	high dips by 20 every 125	PAD1 green	repeats
+k1-k8@fader-bank-+-pad-held	K2	M A	GATE	-	-	-	mc loop 1 plays; tap BT	message	radio plays 16 48; radio plays 10 64; radio turns 16 21	-	repeats
+k1-k8@after-a-fader-bank-tap	K2	S K	GATE	0	100	0	tap FB	held	high dips by 20 every 125	FB on	stays
+k1-k8@after-a-fader-bank-tap	K2	M A	GATE	-	-	-	tap BT; wait 100; tap FB; wait 100	message	radio turns 16 21	-	stays
+k1-k8@fader-bank-+-pad-held	K3	S K	OFFBEAT	0	100	0	-	pad loop	high movement over rest by 3	PAD1 green	repeats
+k1-k8@fader-bank-+-pad-held	K3	M A	OFFBEAT	-	-	-	mc loop 1 plays; tap BT	message	radio plays 16 48; radio plays 10 64; radio turns 16 22	-	repeats
+k1-k8@after-a-fader-bank-tap	K3	S K	OFFBEAT	0	100	0	tap FB	held	high movement over rest by 3	FB on	stays
+k1-k8@after-a-fader-bank-tap	K3	M A	OFFBEAT	-	-	-	tap BT; wait 100; tap FB; wait 100	message	radio turns 16 22	-	stays
+k1-k8@fader-bank-+-pad-held	K4	S K	GALLOP	0	100	0	-	pad loop	high movement over rest by 3	PAD1 green	repeats
+k1-k8@fader-bank-+-pad-held	K4	M A	GALLOP	-	-	-	mc loop 1 plays; tap BT	message	radio plays 16 48; radio plays 10 64; radio turns 16 23	-	repeats
+k1-k8@after-a-fader-bank-tap	K4	S K	GALLOP	0	100	0	tap FB	held	high movement over rest by 3	FB on	stays
+k1-k8@after-a-fader-bank-tap	K4	M A	GALLOP	-	-	-	tap BT; wait 100; tap FB; wait 100	message	radio turns 16 23	-	stays
+k1-k8@fader-bank-+-pad-held	K5	S K	TREMOLO	0	100	0	-	pad loop	high movement over rest by 3	PAD1 green	repeats
+k1-k8@fader-bank-+-pad-held	K5	M A	TREMOLO	-	-	-	mc loop 1 plays; tap BT	message	radio plays 16 48; radio plays 10 64; radio turns 16 24	-	repeats
+k1-k8@after-a-fader-bank-tap	K5	S K	TREMOLO	0	100	0	tap FB	held	high movement over rest by 3	FB on	stays
+k1-k8@after-a-fader-bank-tap	K5	M A	TREMOLO	-	-	-	tap BT; wait 100; tap FB; wait 100	message	radio turns 16 24	-	stays
+k1-k8@fader-bank-+-pad-held	K6	S K	SHORTEN	0	100	0	-	pad loop	high movement over rest by 3	PAD1 green	repeats
+k1-k8@fader-bank-+-pad-held	K6	M A	SHORTEN	-	-	-	mc loop 1 plays; tap BT	message	radio plays 16 48; radio plays 10 64; radio turns 16 25	-	repeats
+k1-k8@after-a-fader-bank-tap	K6	S K	SHORTEN	0	100	0	tap FB	held	high movement over rest by 3	FB on	stays
+k1-k8@after-a-fader-bank-tap	K6	M A	SHORTEN	-	-	-	tap BT; wait 100; tap FB; wait 100	message	radio turns 16 25	-	stays
+k1-k8@fader-bank-+-pad-held	K7	S K	SWELL	0	100	0	-	pad loop	high movement over rest by 3	PAD1 green	repeats
+k1-k8@fader-bank-+-pad-held	K7	M A	SWELL	-	-	-	mc loop 1 plays; tap BT	message	radio plays 16 48; radio plays 10 64; radio turns 16 26	-	repeats
+k1-k8@after-a-fader-bank-tap	K7	S K	SWELL	0	100	0	tap FB	held	high movement over rest by 3	FB on	stays
+k1-k8@after-a-fader-bank-tap	K7	M A	SWELL	-	-	-	tap BT; wait 100; tap FB; wait 100	message	radio turns 16 26	-	stays
+k1-k8@fader-bank-+-pad-held	K8	S K	DROPS	0	100	0	-	pad loop	high movement over rest by 3	PAD1 green	repeats
+k1-k8@fader-bank-+-pad-held	K8	M A	DROPS	-	-	-	mc loop 1 plays; tap BT	message	radio plays 16 48; radio plays 10 64; radio turns 16 27	-	repeats
+k1-k8@after-a-fader-bank-tap	K8	S K	DROPS	0	100	0	tap FB	held	high movement over rest by 3	FB on	stays
+k1-k8@after-a-fader-bank-tap	K8	M A	DROPS	-	-	-	tap BT; wait 100; tap FB; wait 100	message	radio turns 16 27	-	stays
+k4@patch:m	K4	M A	TYPE	-	-	-	tap BT	message	radio turns 15 34	-	stays
+k1@patch	K1	S K	FAMILY	"PSY"	"KITS"	"PSY"	-	message	light PAD1 white; light PAD5 white-faint	-	stays
+k1@patch	K1	M A	-	-	-	-	-	by hand	choose-the-synth-s-sound	-	-
+low-c..a@patch	L1	S K	-	-	-	-	down PATCH; given hold; tap L2; up PATCH; wait 400	kick	high differs from rest	-	at once
+low-c..a@patch	L2	S K	-	-	-	-	down PATCH; given hold; tap L3; up PATCH; wait 400	kick	high differs from rest	-	at once
+low-c..a@patch	L3	S K	-	-	-	-	down PATCH; given hold; tap L4; up PATCH; wait 400	kick	high differs from rest	-	at once
+low-c..a@patch	L4	S K	-	-	-	-	down PATCH; given hold; tap L1; up PATCH; wait 400	kick	high differs from rest	-	at once
+low-c..a@patch	L5	S K	-	-	-	-	down PATCH; given hold; tap L5; up PATCH; wait 400; dial K4 -80	bass	high brightness over rest by 1	-	at once
+low-c..a@patch	L6	S K	-	-	-	-	down PATCH; given hold; tap L6; up PATCH; wait 400; dial K4 -80	bass	high brightness over rest by 1	-	at once
+low-c..a@patch	L7	S K	-	-	-	-	down PATCH; given hold; tap L7; up PATCH; wait 400; dial K4 -80	bass	high brightness over rest by 1	-	at once
+low-c..a@patch	L8	S K	-	-	-	-	down PATCH; given hold; tap L8; up PATCH; wait 400; dial K4 -80	bass	high brightness over rest by 1	-	at once
+low-c..a@patch	L9	S K	-	-	-	-	down PATCH; given hold; tap L9; up PATCH; wait 400; dial K4 -80	bass	high brightness over rest by 1	-	at once
+low-c..a@patch	L10	S K	-	-	-	-	down PATCH; given hold; tap L10; up PATCH; wait 400; dial K4 -80	bass	high brightness over rest by 1	-	at once
+low-c..a@patch	L1	M A	-	-	-	-	tap BT	message	radio plays 16 0	-	at once
+low-c..a@patch	L2	M A	-	-	-	-	tap BT	message	radio plays 16 1	-	at once
+low-c..a@patch	L3	M A	-	-	-	-	tap BT	message	radio plays 16 8	-	at once
+low-c..a@patch	L4	M A	-	-	-	-	tap BT	message	radio plays 16 9	-	at once
+low-c..a@patch	L5	M A	-	-	-	-	tap BT	message	radio plays 16 16	-	at once
+low-c..a@patch	L6	M A	-	-	-	-	tap BT	message	radio plays 16 17	-	at once
+low-c..a@patch	L7	M A	-	-	-	-	tap BT	message	radio plays 16 24	-	at once
+low-c..a@patch	L8	M A	-	-	-	-	tap BT	message	radio plays 16 25	-	at once
+low-c..a@patch	L9	M A	-	-	-	-	tap BT	message	radio plays 16 32	-	at once
+low-c..a@patch	L10	M A	-	-	-	-	tap BT	message	radio plays 16 33	-	at once
+k1-k8@after-a-para-tap:m	K1	M A	REVERB	-	-	-	tap BT; wait 100; tap PARA; wait 100	message	radio turns 15 31	-	stays
+k1-k8@after-a-para-tap:m	K2	M A	DELAY	-	-	-	tap BT; wait 100; tap PARA; wait 100	message	radio turns 15 32	-	stays
+k1-k8@after-a-para-tap:m	K3	M A	TIME	-	-	-	tap BT; wait 100; tap PARA; wait 100	message	radio turns 15 33	-	stays
+k1-k8@after-a-para-tap:m	K4	M A	CUTOFF	-	-	-	tap BT; wait 100; tap PARA; wait 100	message	radio turns 15 12	-	stays
+k1-k8@after-a-para-tap:m	K5	M A	RESONANCE	-	-	-	tap BT; wait 100; tap PARA; wait 100	message	radio turns 15 13	-	stays
+k1-k8@after-a-para-tap:m	K6	M A	DRIVE	-	-	-	tap BT; wait 100; tap PARA; wait 100	message	radio turns 15 15	-	stays
+k1-k8@after-a-para-tap:m	K7	M A	PITCH	-	-	-	tap BT; wait 100; tap PARA; wait 100	message	radio turns 15 30	-	stays
+k1-k8@after-a-para-tap:m	K8	M A	SHAPE	-	-	-	tap BT; wait 100; tap PARA; wait 100	message	radio turns 15 29	-	stays
+k1-k8@para:m	K1	M A	WIDTH	-	-	-	tap BT	message	radio turns 15 0	-	stays
+k1-k8@para:m	K2	M A	MOTION	-	-	-	tap BT	message	radio turns 15 1	-	stays
+k1-k8@para:m	K3	M A	SPEED	-	-	-	tap BT	message	radio turns 15 2	-	stays
+k1-k8@para:m	K4	M A	ENVELOPE	-	-	-	tap BT	message	radio turns 15 3	-	stays
+k1-k8@para:m	K5	M A	BITE	-	-	-	tap BT	message	radio turns 15 4	-	stays
+k1-k8@para:m	K6	M A	-	-	-	-	tap BT	message	radio turns 15 5	-	stays
+k1-k8@para:m	K7	M A	INTERVAL	-	-	-	tap BT	message	radio turns 15 6	-	stays
+k1-k8@para:m	K8	M A	-	-	-	-	tap BT	message	radio turns 15 7	-	stays
+k1@para:s	K1	S K	WIDTH	0	100	-	-	lead	high width over low by 3	PARA faint	repeats
+k2@para:s	K2	S K	MOTION	0	100	-	-	held	high differs from low	PARA faint	repeats
+k3@para:s	K3	S K	SPEED	"8 BARS"	"1/32"	-	down PARA; given hold; dial K2 100; up PARA	held	high differs from low	PARA faint	repeats
+k4@para:s	K4	S K	ENVELOPE	-100	100	-	-	lead	high brightness over low by 0.3	PARA faint	repeats
+k5@para:s	K5	S K	BITE	0	100	-	-	lead	high brightness over low by 0.2	PARA faint	repeats
+k6@para:s	K6	S K	-	-100	100	-	-	lead	high brightness over low by 1	PARA faint	repeats
+k7@para:s	K7	S K	INTERVAL	-24	24	-	-	lead	high differs from low	PARA faint	repeats
+k8@para:s	K8	S K	-	-	-	-	-	two notes	low has key U13; high lacks key U13; high has key U20	PARA faint	repeats
+f1-f4@para	F1	S K	ATTACK	-	-	-	-	lead	high level under low by 10	PARA faint	repeats
+f1-f4@para	F2	S K	DECAY	-	-	-	down PARA; given hold; fader F3 300; fader F3 0; up PARA	lead long	high level over low by 6 from 800	PARA faint	repeats
+f1-f4@para	F3	S K	SUSTAIN	-	-	-	-	lead long	high level over low by 6 from 800	PARA faint	repeats
+f1-f4@para	F4	S K	RELEASE	-	-	-	-	lead short	high level over low by 10 from 900	PARA faint	repeats
+f1-f4@para	F1	M A	-	-	-	-	tap BT	message	radio turns 15 8	-	repeats
+f1-f4@para	F2	M A	-	-	-	-	tap BT	message	radio turns 15 9	-	repeats
+f1-f4@para	F3	M A	-	-	-	-	tap BT	message	radio turns 15 10	-	repeats
+f1-f4@para	F4	M A	-	-	-	-	tap BT	message	radio turns 15 11	-	repeats
+low-octave@para	L1	S K	-	-	-	-	down PARA; given hold; dial K2 100; up PARA; down PARA; given hold; tap L6; up PARA	held	high differs from rest	PARA faint	at once
+low-octave@para	L1	M A	-	-	-	-	tap BT	message	radio turns 15 17	-	at once
+low-octave@para	L2	S K	-	-	-	-	down PARA; given hold; dial K2 100; up PARA; down PARA; given hold; tap L9; up PARA	held	high differs from rest	PARA faint	at once
+low-octave@para	L2	M A	-	-	-	-	tap BT	message	radio turns 15 24	-	at once
+low-octave@para	L3	S K	-	-	-	-	down PARA; given hold; dial K2 100; up PARA	held	high differs from rest	PARA faint	at once
+low-octave@para	L3	M A	-	-	-	-	tap BT	message	radio turns 15 18	-	at once
+low-octave@para	L4	S K	-	-	-	-	down PARA; given hold; dial K2 100; up PARA	held	high differs from rest	PARA faint	at once
+low-octave@para	L4	M A	-	-	-	-	tap BT	message	radio turns 15 25	-	at once
+low-octave@para	L5	S K	-	-	-	-	down PARA; given hold; dial K2 100; up PARA	held	high differs from rest	PARA faint	at once
+low-octave@para	L5	M A	-	-	-	-	tap BT	message	radio turns 15 19	-	at once
+low-octave@para	L6	S K	-	-	-	-	down PARA; given hold; dial K2 100; up PARA	held	high differs from rest	PARA faint	at once
+low-octave@para	L6	M A	-	-	-	-	tap BT	message	radio turns 15 20	-	at once
+low-octave@para	L7	S K	-	-	-	-	down PARA; given hold; dial K2 100; up PARA	held	high differs from rest	PARA faint	at once
+low-octave@para	L7	M A	-	-	-	-	tap BT	message	radio turns 15 26	-	at once
+low-octave@para	L8	S K	-	-	-	-	down PARA; given hold; dial K2 100; up PARA	held	high differs from rest	PARA faint	at once
+low-octave@para	L8	M A	-	-	-	-	-	by hand	motion-to-pan-is-not-there	-	-
+low-octave@para	L9	S K	-	-	-	-	down PARA; given hold; dial K2 100; up PARA	held	high differs from rest	PARA faint	at once
+low-octave@para	L9	M A	-	-	-	-	tap BT	message	radio turns 15 27	-	at once
+low-octave@para	L10	S K	-	-	-	-	down PARA; given hold; dial K2 100; up PARA	held	high differs from rest	PARA faint	at once
+low-octave@para	L10	M A	-	-	-	-	tap BT	message	radio turns 15 22	-	at once
+low-octave@para	L11	S K	-	-	-	-	down PARA; given hold; dial K2 100; up PARA	held	high differs from rest	PARA faint	at once
+low-octave@para	L11	M A	-	-	-	-	tap BT	message	radio turns 15 28	-	at once
+low-octave@para	L12	S K	-	-	-	-	down PARA; given hold; dial K2 100; up PARA	held	high differs from rest	PARA faint	at once
+low-octave@para	L12	M A	-	-	-	-	tap BT	message	radio turns 15 23	-	at once
+k1@fx	K1	S K	TAIL	0	100	-	dial K1 60	lead short	low level under rest by 6 from 900; high level over rest by 3 from 1600	FX on	stays
+k2@fx	K2	S K	FEEDBACK	0	110	45	dial K2 80	lead click	low level under rest by 6 from 900; high level over rest by 6 from 2000	FX on	stays 95
+k3@fx	K3	S K	MOD RATE	"8 BARS"	"1/16"	"2 BARS"	down FX; given hold; dial K7 100; up FX	held	high differs from low	FX on	stays
+k4@fx	K4	S K	TONE	-100	100	-30	dial K1 60	lead short	high brightness over low by 1 from 300	FX on	stays
+k5@fx	K5	S K	-	-100	100	0	-	held	low differs from rest; high differs from rest; high differs from low	FX on	stays
+k6@fx:s	K6	S K	CRUSH	0	100	0	-	lead	high brightness over rest by 0.5	FX on	stays
+k7@fx	K7	S K	WARBLE	0	100	-	-	held	high differs from low	FX on	stays
+k8@fx:s	K8	S K	SPREAD	0	100	50	dial K2 80	lead short	high width over low by 6 from 300	FX on	stays
+k1@fx	K1	M A	TAIL	-	-	-	tap BT	message	radio plays 16 110; radio turns 16 20	-	stays
+k2@fx	K2	M A	FEEDBACK	-	-	-	tap BT	message	radio plays 16 110; radio turns 16 21	-	stays
+k3@fx	K3	M A	MOD RATE	-	-	-	tap BT	message	radio plays 16 110; radio turns 16 22	-	stays
+k4@fx	K4	M A	TONE	-	-	-	tap BT	message	radio plays 16 110; radio turns 16 23	-	stays
+k5@fx	K5	M A	-	-	-	-	tap BT	message	radio plays 16 110; radio turns 16 24	-	stays
+k6@fx:m	K6	M A	DRIVE	-	-	-	tap BT	message	radio plays 16 110; radio turns 16 25	-	stays
+k7@fx	K7	M A	WARBLE	-	-	-	tap BT	message	radio plays 16 110; radio turns 16 26	-	stays
+low-white-keys@fx	L1	S K	-	-	-	-	-	lead short	high level over rest by 10 from 900	-	while down
+low-white-keys@fx	L3	S K	-	-	-	-	-	lead short	high level over rest by 10 from 900	-	while down
+low-white-keys@fx	L5	S K	-	-	-	-	-	by hand	freeze-holds-what-sounds	-	-
+low-white-keys@fx	L6	S K	-	-	-	-	-	bass	high thinner than rest	-	while down
+low-white-keys@fx	L8	S K	-	-	-	-	-	held	high thinner than rest from 1500	-	while down
+low-white-keys@fx	L10	S K	-	-	-	-	-	held	high dips by 10 every 125	-	while down
+low-white-keys@fx	L12	S K	-	-	-	-	-	held	high level under rest by 20 from 1000	-	while down
+low-white-keys@fx	L1	M A	-	-	-	-	tap BT	message	radio plays 16 40	-	while down
+low-white-keys@fx	L3	M A	-	-	-	-	tap BT	message	radio plays 16 41	-	while down
+low-white-keys@fx	L5	M A	-	-	-	-	tap BT	message	radio plays 16 42	-	while down
+low-white-keys@fx	L6	M A	-	-	-	-	tap BT	message	radio plays 16 43	-	while down
+low-white-keys@fx	L8	M A	-	-	-	-	tap BT	message	radio plays 16 44	-	while down
+low-white-keys@fx	L10	M A	-	-	-	-	tap BT	message	radio plays 16 45	-	while down
+low-white-keys@fx	L12	M A	-	-	-	-	tap BT	message	radio plays 16 46	-	while down
+low-black-keys@fx	L2	S K	-	-	-	-	tap PATCH	after a click	high repeats every 500	-	while down
+low-black-keys@fx	L2	M A	-	-	-	-	tap BT	message	radio plays 16 82	-	while down
+low-black-keys@fx	L4	S K	-	-	-	-	tap PATCH	after a click	high repeats every 250	-	while down
+low-black-keys@fx	L4	M A	-	-	-	-	tap BT	message	radio plays 16 83	-	while down
+low-black-keys@fx	L7	S K	-	-	-	-	tap PATCH	after a click	high repeats every 125	-	while down
+low-black-keys@fx	L7	M A	-	-	-	-	tap BT	message	radio plays 16 84	-	while down
+low-black-keys@fx	L9	S K	-	-	-	-	tap PATCH	after a click	high repeats every 62.5	-	while down
+low-black-keys@fx	L9	M A	-	-	-	-	tap BT	message	radio plays 16 85	-	while down
+low-black-keys@fx	L11	S K	-	-	-	-	tap PATCH	after a click	high repeats every 31.25	-	while down
+low-black-keys@fx	L11	M A	-	-	-	-	tap BT	message	radio plays 16 86	-	while down
+k1@seq	K1	S K M A	-	-	-	-	-	by hand	longer-by-copying	-	-
+k2@seq	K2	S K M A	-	-	-	-	-	by hand	longer-with-room-and-back	-	-
+k3@seq	K3	S K	SPEED	"x1/4"	"x4"	"x1"	-	beat long	low time over rest by 1480 to 1520; high time under rest by 370 to 380	-	repeats
+k4@seq	K4	S K	NOTE LENGTH	-	-	"x1.0"	-	bass loop	high movement under low by 3	-	repeats
+k6@seq	K6	S K	SWING	50	75	50	-	sixteenths	high onsets at 0 188 250 438 500 688 750 938 1000 1188 1250 1438 1500 1688 1750 1938	-	repeats
+k7@seq	K7	S K	TRANSPOSE	-24	24	0	-	stab loop	low pitch under rest by 23.7 to 24.3; high pitch over rest by 23.7 to 24.3	-	repeats
+k3@seq	K3	M A	SPEED	"x1/4"	"x4"	"x1"	-	own beat long	low time over rest by 1480 to 1520; high time under rest by 370 to 380	-	repeats
+k4@seq	K4	M A	NOTE LENGTH	-	-	"x1.0"	-	own bass loop	high movement under low by 3	-	repeats
+k6@seq	K6	M A	SWING	50	75	50	-	own sixteenths	high onsets at 0 188 250 438 500 688 750 938 1000 1188 1250 1438 1500 1688 1750 1938	-	repeats
+k7@seq	K7	M A	TRANSPOSE	-24	24	0	-	own stab loop	low pitch under rest by 23.7 to 24.3; high pitch over rest by 23.7 to 24.3	-	repeats
+k5@seq	K5	S K M A	-	-	-	-	-	by hand	quantise-and-swing-afterwards	-	-
+k8@seq	K8	S K M A	-	-	-	-	-	by hand	start-of-the-loop	-	-
+k1-k8@arp	K1	S K M A	LATCH	"OFF"	"ON"	"OFF"	tap PATCH; wait 100; tap ARP; wait 100	chord let go	high level over rest by 20	ARP on	stays
+k1-k8@arp	K2	S K M A	OCTAVES	1	4	2	tap PATCH; wait 100; tap ARP; wait 100	chord held	high brightness over low by 0.3	ARP on	stays
+k1-k8@arp	K3	S K M A	RATE	"ROLL"	"1/32T"	"1/16"	tap PATCH; wait 100; tap ARP; wait 100	chord held	high time under rest by 78 to 88; low differs from rest	ARP on	stays
+k1-k8@arp	K4	S K M A	GATE	"5"	"150"	-	tap PATCH; wait 100; tap ARP; wait 100	chord held	high level over low by 4	ARP on	stays
+k1-k8@arp	K5	S K M A	ACCENT	0	100	0	tap PATCH; wait 100; tap ARP; wait 100	chord held	high movement over low by 1	ARP on	stays
+k1-k8@arp	K6	S K M A	SWING	50	75	50	tap PATCH; wait 100; tap ARP; wait 100	chord held	high onsets at 0 188 250 438 500 688 750 938 1000 1188 1250 1438 1500 1688 1750 1938	ARP on	stays
+k1-k8@arp	K7	S K M A	TRANSPOSE	-24	24	0	tap PATCH; wait 100; tap ARP; wait 100	key held	low pitch under rest by 23.7 to 24.3; high pitch over rest by 23.7 to 24.3	ARP on	stays
+k1-k8@arp	K8	S K M A	-	-	-	-	-	by hand	arp-goes-the-way-it-is-told	-	-
+k1-k3-k6@note-repeat	K1	S K M A	LATCH	"OFF"	"ON"	"OFF"	tap REP; wait 100	drum let go	high level over rest by 20	REP on	stays
+k1-k3-k6@note-repeat	K3	S K M A	RATE	"NATURAL"	"1/32T"	"NATURAL"	tap REP; wait 100	drum held	high repeats every 41.7	REP on	stays
+k1-k3-k6@note-repeat	K4	S K M A	GATE	0	100	50	tap REP; wait 100; down REP; given hold; tap U13; up REP; wait 100	open drum held	high level over low by 2	REP on	stays
+k1-k3-k6@note-repeat	K5	S K M A	ACCENT	0	100	30	tap REP; wait 100; down REP; given hold; tap U17; up REP; wait 100	drum held	high movement over low by 1	REP on	stays
+k1-k3-k6@note-repeat	K6	S K M A	SWING	50	75	50	tap REP; wait 100; down REP; given hold; tap U17; up REP; wait 100	drum held	high onsets at 0 188 250 438 500 688 750 938 1000 1188 1250 1438 1500 1688 1750 1938	REP on	stays
+rate-keys@note-repeat	U13	S K M A	-	-	-	-	-	drum held	high repeats every 500	REP on	stays
+rate-keys@note-repeat	U14	S K M A	-	-	-	-	-	drum held	high repeats every 333.3	REP on	stays
+rate-keys@note-repeat	U15	S K M A	-	-	-	-	-	drum held	high repeats every 250	REP on	stays
+rate-keys@note-repeat	U16	S K M A	-	-	-	-	-	drum held	high repeats every 166.7	REP on	stays
+rate-keys@note-repeat	U17	S K M A	-	-	-	-	-	drum held	high repeats every 125	REP on	stays
+rate-keys@note-repeat	U18	S K M A	-	-	-	-	-	drum held	high repeats every 83.3	REP on	stays
+rate-keys@note-repeat	U19	S K M A	-	-	-	-	-	drum held	high repeats every 62.5	REP on	stays
+rate-keys@note-repeat	U20	S K M A	-	-	-	-	-	drum held	high repeats every 41.7	REP on	stays
+low-octave,-k7@scale	L1	S K M A	-	-	-	-	down SCALE; given hold; tap L3; up SCALE; wait 100	lead key U17	high in scale C minor; high differs from rest	SCALE on	at once
+low-octave,-k7@scale	L2	S K M A	-	-	-	-	down SCALE; given hold; tap L1; up SCALE; wait 100	lead key U13	high in scale C# minor; high differs from rest	SCALE on	at once
+low-octave,-k7@scale	L3	S K M A	-	-	-	-	down SCALE; given hold; tap L1; up SCALE; wait 100	lead key U16	high in scale D minor; high differs from rest	SCALE on	at once
+low-octave,-k7@scale	L4	S K M A	-	-	-	-	down SCALE; given hold; tap L1; up SCALE; wait 100	lead key U13	high in scale D# minor; high differs from rest	SCALE on	at once
+low-octave,-k7@scale	L5	S K M A	-	-	-	-	down SCALE; given hold; tap L1; up SCALE; wait 100	lead key U16	high in scale E minor; high differs from rest	SCALE on	at once
+low-octave,-k7@scale	L6	S K M A	-	-	-	-	down SCALE; given hold; tap L1; up SCALE; wait 100	lead key U15	high in scale F minor; high differs from rest	SCALE on	at once
+low-octave,-k7@scale	L7	S K M A	-	-	-	-	down SCALE; given hold; tap L1; up SCALE; wait 100	lead key U13	high in scale F# minor; high differs from rest	SCALE on	at once
+low-octave,-k7@scale	L8	S K M A	-	-	-	-	down SCALE; given hold; tap L1; up SCALE; wait 100	lead key U21	high in scale G minor; high differs from rest	SCALE on	at once
+low-octave,-k7@scale	L9	S K M A	-	-	-	-	down SCALE; given hold; tap L1; up SCALE; wait 100	lead key U13	high in scale G# minor; high differs from rest	SCALE on	at once
+low-octave,-k7@scale	L10	S K M A	-	-	-	-	down SCALE; given hold; tap L1; up SCALE; wait 100	lead key U16	high in scale A minor; high differs from rest	SCALE on	at once
+low-octave,-k7@scale	L11	S K M A	-	-	-	-	down SCALE; given hold; tap L1; up SCALE; wait 100	lead key U15	high in scale A# minor; high differs from rest	SCALE on	at once
+low-octave,-k7@scale	L12	S K M A	-	-	-	-	down SCALE; given hold; tap L1; up SCALE; wait 100	lead key U13	high in scale B minor; high differs from rest	SCALE on	at once
+low-octave,-k7@scale	K7	S K M A	SCALE	"MINOR"	"WHOLE"	"MINOR"	tap SCALE; wait 100	lead key U20	high differs from low	SCALE on	at once
+low-octave,-k3-k7-k8@chord	L1	S K M A	-	-	-	-	tap PATCH; wait 40; down CHORD; given hold; tap L2; up CHORD; wait 100	lead	high has note C3; high has note D#3; high has note G3; high lacks note E3; high differs from rest	CHORD on	at once
+low-octave,-k3-k7-k8@chord	L2	S K M A	-	-	-	-	tap PATCH; wait 40; down CHORD; given hold; tap L1; up CHORD; wait 100	lead	high has note C3; high has note E3; high has note G3; high lacks note D#3; high differs from rest	CHORD on	at once
+low-octave,-k3-k7-k8@chord	L3	S K M A	-	-	-	-	tap PATCH; wait 40; down CHORD; given hold; tap L1; up CHORD; wait 100	lead	high has note D#3; high has note G3; high has note A#3; high differs from rest	CHORD on	at once
+low-octave,-k3-k7-k8@chord	L4	S K M A	-	-	-	-	tap PATCH; wait 40; down CHORD; given hold; tap L1; up CHORD; wait 100	lead	high has note E3; high has note G3; high has note B3; high differs from rest	CHORD on	at once
+low-octave,-k3-k7-k8@chord	L5	S K M A	-	-	-	-	tap PATCH; wait 40; down CHORD; given hold; tap L1; up CHORD; wait 100	lead	high has note D#3; high has note G3; high has note A#3; high has note D4; high differs from rest	CHORD on	at once
+low-octave,-k3-k7-k8@chord	L6	S K M A	-	-	-	-	tap PATCH; wait 40; down CHORD; given hold; tap L1; up CHORD; wait 100	lead	high has note D3; high has note G3; high lacks note D#3; high differs from rest	CHORD on	at once
+low-octave,-k3-k7-k8@chord	L7	S K M A	-	-	-	-	tap PATCH; wait 40; down CHORD; given hold; tap L1; up CHORD; wait 100	lead	high has note F3; high has note G3; high lacks note D#3; high differs from rest	CHORD on	at once
+low-octave,-k3-k7-k8@chord	L8	S K M A	-	-	-	-	tap PATCH; wait 40; down CHORD; given hold; tap L1; up CHORD; wait 100	lead	high has note D#3; high has note F#3; high lacks note G3; high differs from rest	CHORD on	at once
+low-octave,-k3-k7-k8@chord	L9	S K M A	-	-	-	-	tap PATCH; wait 40; down CHORD; given hold; tap L1; up CHORD; wait 100	lead	high has note C3; high has note G3; high lacks note D#3; high lacks note E3; high differs from rest	CHORD on	at once
+low-octave,-k3-k7-k8@chord	L10	S K M A	-	-	-	-	tap PATCH; wait 40; down CHORD; given hold; tap L1; up CHORD; wait 100	lead	high has note C3; high has note C4; high lacks note G3; high lacks note D#3; high differs from rest	CHORD on	at once
+low-octave,-k3-k7-k8@chord	L11	S K M A	-	-	-	-	tap PATCH; wait 40; down CHORD; given hold; tap L1; up CHORD; wait 100	lead	high has note C3; high has note F3; high has note A#3; high lacks note G3; high differs from rest	CHORD on	at once
+low-octave,-k3-k7-k8@chord	L12	S K M A	-	-	-	-	tap PATCH; wait 40; down CHORD; given hold; tap L1; up CHORD; wait 100	lead	high has note D#3; high has note G3; high has note D4; high lacks note A#3; high differs from rest	CHORD on	at once
+low-octave,-k3-k7-k8@chord	K3	S K M A	STRUM	0	120	0	tap PATCH; wait 40; tap CHORD; wait 100	lead start	high level under rest by 2	CHORD on	at once
+low-octave,-k3-k7-k8@chord	K7	S K M A	INVERSION	0	3	0	tap PATCH; wait 40; tap CHORD; wait 100	lead	high differs from rest; high brightness over rest by 0.1	CHORD on	at once
+low-octave,-k3-k7-k8@chord	K8	S K M A	SPREAD	0	2	0	tap PATCH; wait 40; tap CHORD; wait 100	lead	high brightness over rest by 0.2	CHORD on	at once
+k1@globe-+-low-g#,-a#:m	K1	M A	-	-	-	-	-	by hand	input-level-under-its-key	-	-
+k3@globe	K3	S K	TEMPO	40	240	120	-	beat long	low time over rest by 980 to 1020; high time under rest by 245 to 255	-	stays
+k3@globe	K3	M A	-	-	-	-	-	by hand	tempo-goes-to-the-mc	-	-
+k4@globe:s	K4	S K	-	-	-	-	-	by hand	light-goes-down-to-half	-	-
+k6@globe	K6	S K	GROOVE	50	75	50	-	sixteenths	high onsets at 0 188 250 438 500 688 750 938 1000 1188 1250 1438 1500 1688 1750 1938	-	stays
+k6@globe	K6	M A	GROOVE	50	75	50	-	own sixteenths	high onsets at 0 188 250 438 500 688 750 938 1000 1188 1250 1438 1500 1688 1750 1938	-	stays
+k8,-low-a@globe	K8	S K	-	-	-	-	-	by hand	sets-lie-in-their-places	-	-
+k8,-low-a@globe	K8	M A	-	-	-	-	-	by hand	sets-of-the-mc-lie-in-their-places	-	-
+k8,-low-a@globe	L10	S K	-	-	-	-	-	by hand	sets-lie-in-their-places	-	-
+k8,-low-a@globe	L10	M A	-	-	-	-	-	by hand	sets-of-the-mc-lie-in-their-places	-	-
+f4@globe:s	F4	S K	OUTPUT	-	-	-	-	bass	low silent; high level over rest by 5 to 7	-	stays
+low-octave@globe	L1	S K	-	-	-	-	-	by hand	every-loop-from-the-top	-	-
+low-octave@globe	L2	S K	-	-	-	-	-	by hand	any-beat-by-quantise	-	-
+low-octave@globe	L3	S K	-	-	-	-	-	beat	rest sound; high silent; after sound	-	while down
+low-octave@globe	L4	S K	-	-	-	-	-	by hand	drums-leave-the-low-keys	-	-
+low-octave@globe	L5	S K	-	-	-	-	-	beat long	high time over rest by 490 to 510	-	while down
+low-octave@globe	L6	S K	-	-	-	-	-	beat long	high time under rest by 245 to 255	-	while down
+low-octave@globe	L7	S K	-	-	-	-	-	by hand	resample-takes-the-loops-together	-	-
+low-octave@globe	L8	S K	-	-	-	-	-	by hand	live-moves-the-loops	-	-
+low-octave@globe	L9	S K	-	-	-	-	-	by hand	inputs-switch-between-effects-and-plain	-	-
+low-octave@globe	L11	S K	-	-	-	-	-	by hand	inputs-switch-between-effects-and-plain	-	-
+low-octave@globe	L12	S K	-	-	-	-	-	by hand	the-key-without-a-job-does-nothing	-	-
+low-octave@globe	L10	S K	-	-	-	-	-	by hand	sets-lie-in-their-places	-	-
+low-octave@globe	L1	M A	-	-	-	-	tap BT	message	radio plays 16 123	-	at once
+low-octave@globe	L2	M A	-	-	-	-	tap BT	message	radio plays 16 125	-	at once
+low-octave@globe	L3	M A	-	-	-	-	tap BT	message	radio plays 16 47	-	while down
+low-octave@globe	L4	M A	-	-	-	-	-	by hand	drums-leave-the-low-keys-on-the-mc-side	-	-
+low-octave@globe	L5	M A	-	-	-	-	tap BT	message	radio plays 16 70	-	while down
+low-octave@globe	L6	M A	-	-	-	-	tap BT	message	radio plays 16 71	-	while down
+low-octave@globe	L7	M A	-	-	-	-	tap BT	message	radio plays 16 98	-	at once
+low-octave@globe	L8	M A	-	-	-	-	tap BT	message	radio plays 16 64	-	while down
+low-octave@globe	L9	M A	-	-	-	-	tap BT	message	radio plays 16 126	-	at once
+low-octave@globe	L11	M A	-	-	-	-	tap BT	message	radio plays 16 127	-	at once
+low-octave@globe	L10	M A	-	-	-	-	-	by hand	sets-of-the-mc-lie-in-their-places	-	-
+low-octave@globe	L12	M A	-	-	-	-	-	by hand	the-key-without-a-job-does-nothing	-	-
+k2-k7-k8@note-repeat:s	K2	S K	DELAY	0	100	0	-	beat	high movement under rest by 1	-	returns
+k2-k7-k8@note-repeat:s	K7	S K	PITCH	-12	12	0	-	beat	high brightness over low by 1	-	returns
+k2-k7-k8@note-repeat:s	K8	S K	SHAPE	-100	100	0	-	beat	high differs from low	-	returns
+k1-k6-k8@scale:s	K1	S K	REVERB	0	100	0	-	lead short	high level over rest by 10 from 900	-	returns
+k1-k6-k8@scale:s	K2	S K	DELAY	0	100	0	-	lead short	high level over rest by 10 from 900	-	returns
+k1-k6-k8@scale:s	K3	S K	TIME	"1/64"	"1/2"	"1/8."	dial K2 80	lead click	high time over rest by 600 to 650; low differs from rest	-	returns
+k1-k6-k8@scale:s	K4	S K	FILTER	-100	100	0	-	bass	low brightness under rest by 1; high thinner than rest	-	returns
+k1-k6-k8@scale:s	K5	S K	RESONANCE	0	100	-	dial K4 -40	bass	high brightness over low by 0.3	-	returns
+k1-k6-k8@scale:s	K6	S K	DRIVE	0	100	0	-	bass	high brightness over rest by 0.3; high level like rest within 3	-	returns
+k1-k6-k8@scale:s	K8	S K	SHAPE	-100	100	0	-	bass	high differs from low; high differs from rest	-	returns
+k1-k2-k4-k6@chord:s	K1	S K	REVERB	0	100	0	-	lead short	high level over rest by 10 from 900	-	returns
+k1-k2-k4-k6@chord:s	K2	S K	DELAY	0	100	0	-	lead short	high level over rest by 10 from 900	-	returns
+k1-k2-k4-k6@chord:s	K4	S K	FILTER	-100	100	0	-	bass	low brightness under rest by 1; high thinner than rest	-	returns
+k1-k2-k4-k6@chord:s	K5	S K	RESONANCE	0	100	-	dial K4 -40	bass	high brightness over low by 0.3	-	returns
+k1-k2-k4-k6@chord:s	K6	S K	DRIVE	0	100	0	-	bass	high brightness over rest by 0.3; high level like rest within 3	-	returns
+k2-k8@patch:s	K2	S K	DELAY	0	100	0	-	lead short	high level over rest by 10 from 900	-	returns
+k2-k8@patch:s	K3	S K	TIME	"1/64"	"1/2"	"1/8."	dial K2 80	lead click	high time over rest by 600 to 650; low differs from rest	-	returns
+k2-k8@patch:s	K4	S K	FILTER	-100	100	0	-	bass	low brightness under rest by 1; high thinner than rest	-	returns
+k2-k8@patch:s	K5	S K	RESONANCE	0	100	-	dial K4 -40	bass	high brightness over low by 0.3	-	returns
+k2-k8@patch:s	K6	S K	DRIVE	0	100	0	-	bass	high brightness over rest by 0.3; high level like rest within 3	-	returns
+k2-k8@patch:s	K7	S K	PITCH	-12	12	0	-	lead	low pitch under rest by 11.7 to 12.3; high pitch over rest by 11.7 to 12.3	-	returns
+k2-k8@patch:s	K8	S K	SHAPE	-100	100	0	-	bass	high differs from low; high differs from rest	-	returns
+k1-k2-k5-k7@globe:s	K1	S K	REVERB	0	100	0	-	stab loop	high movement under rest by 2	-	returns
+k1-k2-k5-k7@globe:s	K2	S K	DELAY	0	100	0	-	stab loop	high movement under rest by 1	-	returns
+k1-k2-k5-k7@globe:s	K5	S K	RESONANCE	0	100	-	dial K4 -40	bass loop	high brightness over low by 0.3	-	returns
+k1-k2-k5-k7@globe:s	K7	S K	PITCH	-12	12	0	-	stab loop	low pitch under rest by 11.7 to 12.3; high pitch over rest by 11.7 to 12.3	-	returns
+f1-f4@any-of-arp,-note-repeat,-scale,-chord,-patch,-fx,-seq,-knob-bank:s	F1	S K	KEYS	-	-	-	-	bass	low silent; high level over rest by 5 to 7	-	returns
+f1-f3@globe:s	F1	S K	KEYS	-	-	-	-	bass	low silent; high level over rest by 5 to 7	-	returns
+f1-f4@any-of-arp,-note-repeat,-scale,-chord,-patch,-fx,-seq,-knob-bank:s	F2	S K	LOOPS	-	-	-	-	bass loop	low silent; high level over rest by 5 to 7	-	returns
+f1-f3@globe:s	F2	S K	LOOPS	-	-	-	-	bass loop	low silent; high level over rest by 5 to 7	-	returns
+f1-f4@any-of-arp,-note-repeat,-scale,-chord,-patch,-fx,-seq,-knob-bank:s	F3	S K	DRUMS	-	-	-	-	beat	low silent; high level over rest by 5 to 7	-	returns
+f1-f3@globe:s	F3	S K	DRUMS	-	-	-	-	beat	low silent; high level over rest by 5 to 7	-	returns
+f1-f4@any-of-arp,-note-repeat,-scale,-chord,-patch,-fx,-seq,-knob-bank:s	F4	S K	LENGTH	-	-	-	-	lead short	high length over rest by 100	-	returns
