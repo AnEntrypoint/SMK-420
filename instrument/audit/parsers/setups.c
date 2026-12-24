@@ -40,7 +40,7 @@ static void takes(uint32_t pad)
     instrument_pad(&in, pad, 100); wait(20); instrument_pad(&in, pad, 0);
     wait(2500);
 }
-static void a_setup_key(uint32_t s, uint32_t ms) { press(PATCH); wait(30); instrument_key(&in, s, 100); wait(ms); instrument_key(&in, s, 0); wait(20); let(PATCH); wait(700); }
+static void a_setup_key(uint32_t s, uint32_t ms) { press(PATCH); wait(420); instrument_key(&in, s, 100); wait(ms); instrument_key(&in, s, 0); wait(20); let(PATCH); wait(700); }
 static void writes(uint32_t what) { in.store.what = (uint8_t)what; in.store.place = 1; in.store.state = STORE_WRITES; for (uint32_t n = 0; n < 4000u && in.store.state == STORE_WRITES; n++) turn(); in.store.state = STORE_CLOSED; }
 static void erases(uint32_t pad) { loops_erase(&in.loops, pad, instrument_tick(&in)); loops_settle(&in, in.loops.step, 0, 0); wait(30); }
 
@@ -70,12 +70,13 @@ static int does(act_t a, uint32_t n)
         const line_t *e = lines_find(&in.lines, control_key[k]);
         world.run[k] = e && line_runs(e) ? (move_t){shape_of(e), 1, e->pad, world.loop[e->pad]} : (move_t){0};
         return 1; }
-    case DO_KEEP: if (setup[s].used) return 0; a_setup_key(s, 60); setup[s].used = 1; memcpy(setup[s].run, world.run, sizeof world.run); return 1;
-    case DO_FREE: if (!setup[s].used) return 0; a_setup_key(s, 1200); memset(&setup[s], 0, sizeof setup[s]); return 1;
+    case DO_KEEP: if (setup[s].used) return 0; a_setup_key(s, 60); if (!in.moment[s].used) { snprintf(why, sizeof why, "the setup was not kept"); return -1; } setup[s].used = 1; memcpy(setup[s].run, world.run, sizeof world.run); return 1;
+    case DO_FREE: if (!setup[s].used) return 0; a_setup_key(s, 1200); if (in.moment[s].used) { snprintf(why, sizeof why, "the setup was not emptied"); return -1; } memset(&setup[s], 0, sizeof setup[s]); return 1;
     case DO_CALL:
         if (!setup[s].used) return 0;
         keeps_past(1, 0);
         a_setup_key(s, 60);
+        if (in.swapped != SWAPPED_MOMENT) { snprintf(why, sizeof why, "the setup was not called"); return -1; }
         calls++;
         for (k = 0; k < KEYS; k++) if (in_setup(k)) { move_t m = setup[s].run[k]; world.run[k] = m.on && m.loop && m.loop == world.loop[m.pad] ? m : (move_t){0}; wakes += world.run[k].on; }
         return 1;
@@ -252,8 +253,8 @@ static void crowd(uint32_t values, const char *what)
     sixteen(SPAN * 4u);
     uint32_t count = keys_there(key, 1), all = keys_there(key, 0), lost = 0, flat = 0, kept_lost = 0, most = 0, given = 0;
     (void)count;
-    for (uint32_t round = 0; round < 3u; round++) {
-        for (uint32_t k = 0; k < all && k < 130u; k++) {
+    for (uint32_t round = 0; round < 4u; round++) {
+        for (uint32_t k = 0; k < all && k < (round < 3u ? 50u : 130u); k++) {
             uint32_t sleeping = 0, kept = 0;
             for (uint32_t n = 0; n < LINE_COUNT; n++) { const line_t *e = &in.lines.line[n]; was[n] = e->state == LINE_ON && line_runs(e) ? e->key : NO_KEY; shape[n] = was[n] == NO_KEY ? 0u : shape_of(e); sleeping += e->state == LINE_ASLEEP && !line_kept(e); kept += e->state == LINE_ASLEEP && line_kept(e); }
             in.notice = SAYS_NOTHING;
@@ -303,7 +304,7 @@ static void first_of_all(void)
 }
 static void wrong_loop(void)
 {
-    uint32_t found = 0;
+    uint32_t found = 0, called = 0;
     for (uint32_t before = 0; before < 6u; before++) for (uint32_t after = 0; after < 5u; after++) {
         again();
         for (uint32_t n = 0; n < before; n++) turns_a_knob(control_key[3], n);
@@ -319,12 +320,13 @@ static void wrong_loop(void)
         wait(100);
         uint32_t born_now = in.loops.loop[0].born;
         a_setup_key(0, 60);
+        called += in.swapped == SWAPPED_MOMENT;
         const line_t *e = lines_find(&in.lines, control_key[2]);
         if (!e || !line_runs(e)) continue;
         if (found++ < 3u) printf("loops stored at age %u; new take on pad 1, its level moved, setup kept, %u touches on pad 2, loops loaded, setup called: the move of the new take (born %u) runs on the loaded loop (born %u)\n", age, after, born, born_now);
     }
-    printf("%u of 30 ways\n", found);
-    told("a setup does not wake a move on another loop after LOOPS is loaded", !found);
+    printf("%u of 30 ways, %u setups called\n", found, called);
+    told("a setup does not wake a move on another loop after LOOPS is loaded", !found && called == 30u);
 }
 static void back_past_a_setup(void)
 {
