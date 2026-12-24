@@ -158,7 +158,7 @@ ${analysis.load ? `<h2 id="load">Time to compute the sound</h2>
 ${[['Usual playing', analysis.load.usual], ['Everything at once, with 12 drums', analysis.load.drums], ['From a change of kit on', analysis.load.kit], ['Everything at once, filter and phaser turned up', analysis.load.full]].map(([n, [a, b]]) => `<tr><th scope="row">${n}</th><td>${a} µs</td><td>${Math.round(a / 7.25)} %</td><td>${b} µs, ${Math.round(b / 7.25)} %</td></tr>`).join('')}</tbody></table>
 <p class="text">No block was missed. The aim: the longest block of the heaviest set takes 30 to 50 % of its time, on both processors. ${analysis.heavy > 50 ? 'This aim is not met yet.' : ''} Time from key to sound: not measured yet.</p>` : ''}
 <h2 id="not-yet">Not there yet</h2>
-<ul class="text"><li>GLOBE with the low keys F#, G# and A#: resample, input 1, input 2. While G# or A# is held, K1 will set the level of that input.</li><li>SCATTER, K6 with KNOB BANK, on its own.</li><li>What is marked "Coming" on the <a href="controls.html">controls page</a>. The panel here has it, but it was not yet played right with the whole firmware.</li><li>Playing together with an MC-420. The link has not come up in the emulator yet.</li><li>Storing is new. It works in this build, and faults A27 to A29, A37 and A40 below are about it.</li><li>A keyboard that runs it.</li></ul>
+<ul class="text"><li>GLOBE with the low keys F#, G# and A#: resample, input 1, input 2. While G# or A# is held, K1 will set the level of that input.</li><li>SCATTER: the grains of CLOUD moved apart. Its knob is off the panel until it works.</li><li>What is marked "Coming" on the <a href="controls.html">controls page</a>. The panel here has it, but it was not yet played right with the whole firmware.</li><li>Playing together with an MC-420. The link has not come up in the emulator yet.</li><li>Storing is new. It works in this build, and faults A27 to A29, A37 and A40 below are about it.</li><li>A keyboard that runs it.</li></ul>
 <h2 id="faults">Faults our audit found</h2>
 <p class="text">In plain words. The exact text is in <a href="${repo}/blob/${commit}/ANALYSIS.md">ANALYSIS.md</a>. "Changed, not yet shown to work" means: the source was corrected, but no test has proved it.</p>
 <table class="stack"><thead><tr><th>No.</th><th>Fault</th><th>State</th></tr></thead><tbody>
@@ -186,7 +186,7 @@ body: `<div class="text"><h1>Source and credits</h1>
 export const sheet = ({ facts, valueOf, commit, date, lowOf, late }) => {
   const knob = (p, n) => { const j = facts.pages[p].map[0][n]; return j ? facts.jobs[j] : null; };
   const names = { 1: 'KNOB BANK', 2: 'FADER BANK', 3: 'PATCH', 4: 'PARA', 5: 'FX', 6: 'SEQ', 7: 'ARP', 8: 'NOTE REPEAT', 9: 'SCALE', 10: 'CHORD', 11: 'GLOBE', 13: 'FADER BANK tapped' };
-  const cell = j => j ? j.id === 'SCATTER' ? `<i>${j.name}</i>` : `<b>${j.name}</b> ${/FILTER$/.test(j.id) ? j.least + '…OPEN…' + j.most : /both ends/.test(valueOf(j)) ? j.most + '…0…' + j.most : valueOf(j)}` : '';
+  const cell = j => j ? `<b>${j.name}</b> ${/FILTER$/.test(j.id) ? j.least + '…OPEN…' + j.most : /both ends/.test(valueOf(j)) ? j.most + '…0…' + j.most : valueOf(j)}` : '';
   return `<h1>SMK-420, all controls</h1>
 ${drawing()}
 <table class="map"><thead><tr><th>Hold</th>${[1, 2, 3, 4, 5, 6, 7, 8].map(n => `<th>K${n}</th>`).join('')}</tr></thead><tbody>

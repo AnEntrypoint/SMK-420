@@ -65,7 +65,7 @@ must('the large copy of the screen shows the same', await run("(() => { const [a
 must('the screen is drawn', await run("(() => { const d = document.querySelector('#glass').getContext('2d').getImageData(0, 0, 240, 240).data; let lit = 0; for (let i = 0; i < d.length; i += 4) lit += d[i] + d[i + 1] + d[i + 2] > 60; return lit > 500; })()"));
 await size(1280, 800);
 await open('controls.html');
-must('every mark for what is missing can be read', await run("document.documentElement.dataset.setup = 'mc', [...document.querySelectorAll('.part .mark')].length > 5 && [...document.querySelectorAll('.part .mark')].every(m => (/Coming[.:]/.test(m.textContent) || m.textContent.includes('Not there yet')) && m.getBoundingClientRect().width > 40)"));
+must('every mark for what is missing can be read', await run("[['mc', '.only-alone, .not-mc'], ['ko', '.only-alone, .only-mc'], ['alone', '.only-ko, .only-mc'], ['mc', '.only-alone, .not-mc']].every(([setup, hidden]) => (document.documentElement.dataset.setup = setup, [...document.querySelectorAll('.part .mark')].filter(m => !m.closest(hidden))).every(m => (/Coming[.:]/.test(m.textContent) || m.textContent.includes('Not there yet')) && m.getBoundingClientRect().width > 40)) && document.querySelectorAll('.part .mark').length > 5"));
 const strike = async (key, code) => { for (const type of ['rawKeyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: code }); };
 await send('Page.bringToFront');
 await run("document.querySelector('.b[data-i=\"13\"]').focus()");

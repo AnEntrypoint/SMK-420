@@ -93,13 +93,13 @@ export const JOB_SAYS = {
   CHORD_SPREAD: 'Spreads the chord over more octaves.',
   TEMPO: 'The tempo.',
   LIGHT: 'Brightness of the pads.',
-  GROOVE: 'Swing of arpeggio and repeats.',
+  GROOVE: 'Swing of all loops, the arpeggio and the repeats. Where one has more swing of its own, that counts.',
   SET: 'The place that LOAD takes.',
   OUTPUT: 'Level of the audio output.',
 };
 export const FAMILIES = ['PSY', 'PSYDUB', 'ROOTS', 'DEEP', 'KITS', 'MINE'];
 const FREE = { how: 'Hold and turn a free knob', says: 'A knob with no work of its own here changes the sound as usual, but only while the button is down. Let go, and it glides back. PITCH and TIME jump back.' };
-export const JOB_LATER = { SCATTER: 'The scattering itself. Turning it only brings in CLOUD, if that is at zero.' };
+export const JOB_LATER = {};
 
 export const LOW_SAYS = {
   PATCH: { late: ['moves-come-back-with-a-moment', 'psydub-is-one-press'], says: 'Empty place: a press stores the sound, the effects and which loops play. Full place: a press brings it back, held for a second it is emptied. {coming}It also remembers which movements of the loops run. From switch-on, the first four places hold sounds and a kit to start with: PSY, PSYDUB, ROOTS, DEEP. Until a page has sounds of its own, they come from the next one. The places are kept over switch-off only as part of a stored set. A# makes a drum from the sound in hand: hold A# and play a note, let go of A#, then press a drum key. Hold &lt; and press that drum key: the old drum is back. B puts a phrase on the keys: hold B, play up to 64 notes, let go. Each key then plays the phrase from its own note, with that sound, as long as the key is down. Hold B again and play nothing: the keys are single notes again.' },

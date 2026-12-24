@@ -58,10 +58,26 @@ export const PLAIN = {
   A57: 'Making a drum from a sound gives a wrong pitch when the drum key and the note are pressed in the same instant.',
   A58: 'A drum hit just before the pad that starts a recording is missing from the loop.',
   A59: 'SCALE, CHORD or GLOBE pressed at the same instant as a low key misses the choice.',
+  A60: 'A movement of a knob can play its last values at the wrong place in the loop, when the recording ends while the hand is still turning.',
+  A61: 'After stop and play, a loop whose SPEED moves goes on where it stood. It should begin at its beginning.',
+  A62: 'SPEED of a loop, set flat just before storing, is stored with its old value.',
+  A63: 'The first note after play is wrong when PITCH or START of the loop moves.',
+  A64: 'OCTAVES of the arpeggio is lost when a LEAD, STAB or PAD sound is stored and loaded.',
+  A65: 'A damaged stored set can make the firmware read outside its own table while loading.',
+  A66: 'Six things went wrong in the emulator and may be faults of the firmware: &lt; with a knob does not always bring back its value, a latched beat falls silent under FX, and four more.',
+  A67: 'With an MC-420: GLOBE and low D# send the wrong message. Besides, the screen and our table of controls disagreed on the range of four controls.',
+  A68: 'GLOBE held shortly after tapping the tempo counted as one more tap, and the tempo changed.',
+  A69: 'SCATTER and GATE of NOTE REPEAT showed a value and did nothing. GROOVE did not reach the loops.',
+  A70: 'A thrown away recording that was brought back could make a stored set impossible to load. The whole set was lost.',
+  A71: 'A movement turned past the end of its loop, and all movements after it, are lost when the set is stored and loaded.',
+  A72: 'With an MC-420: its undo can stay pressed when you turn a knob while letting go of &lt;.',
+  A73: 'DELAY or REVERB of a single loop comes back as 0 after storing and loading, and the movement of its FILTER is lost.',
+  A74: 'Four small ones about undo and recording. One of them: a key struck just before the button it belongs to can stay in the recording as a hit.',
 };
 export function stateOf(text) {
   if (/^closed|^clock closed/.test(text)) return 'closed';
   if (/^fixed in \w+( \(\w+\))? by reading/.test(text)) return 'changed, not yet shown to work';
+  if (/^repaired in \w+/i.test(text)) return 'changed, not yet shown to work';
   if (/^withdrawn/.test(text)) return 'was no fault';
   if (/^open.*Stays open until the real keyboard has shown it/.test(text)) return 'open: mended and tried in the emulator, not yet on a real keyboard';
   if (/^open/.test(text)) return 'open';

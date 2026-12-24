@@ -103,9 +103,12 @@ for (const c of CONTROLS) for (const r of c.rows) {
   if (r.by && !r.by.length) console.log('WANTED a case for', c.id + ', ' + r.how);
 }
 for (const low of Object.values(LOW_SAYS)) for (const name of low.late ?? []) if (!known.has(name)) no('controls.html', 'low keys: no such case ' + name);
-for (const [page, map] of facts.pages.entries()) map.map[0].forEach((id, i) => { if (id && !(page > 11 && i > 7) && !rowsOfKnob(rows, page, i).length) no('controls.html', 'knob ' + (i + 1) + ' of page ' + page + ' has no row of the table behind it'); });
+const table = await readFile(here + '../instrument/cases/map.tsv', 'utf8');
+for (const [page, map] of facts.pages.entries()) map.map[0].forEach((id, i) => { if (id && !(page > 11 && i > 7) && !rowsOfKnob(table, page, i).length) no('controls.html', 'knob ' + (i + 1) + ' of page ' + page + ' has no row of the table behind it'); });
 
-const table = await readFile(here + '../instrument/cases/map.tsv', 'utf8'), good = () => ({ functions: rows.flatMap(row => (row.endsWith(':s') ? 'SK' : row.endsWith(':m') ? 'MA' : 'SKMA').split('').map(s => ({ id: row + '/' + s, state: 'unknown', played: true, checks: [{ name: 'one', result: 'passed', fault: 'none' }] }))) });
+for (const [page, i, row] of [[8, 3, 'k1-k3-k6@note-repeat'], [0, 11, 'f4'], [10, 6, 'low-octave,-k3-k7-k8@chord'], [11, 7, 'k8,-low-a@globe']]) if (!rowsOfKnob(table, page, i).includes(row)) no('marks', 'knob ' + (i + 1) + ' of page ' + page + ' must find ' + row);
+if (rowsOfKnob(table, 8, 1).includes('k1-k3-k6@note-repeat')) no('marks', 'K2 with NOTE REPEAT is not in the row of K1 and K3 to K6');
+const good = () => ({ functions: rows.flatMap(row => (row.endsWith(':s') ? 'SK' : row.endsWith(':m') ? 'MA' : 'SKMA').split('').map(s => ({ id: row + '/' + s, state: 'unknown', played: true, checks: [{ name: 'one', result: 'passed', fault: 'none' }] }))) });
 const planted = (name, change, row, setup, want, changed) => { const made = good(); change(made.functions.find(f => f.id === row + '/' + (setup === 'mc' ? 'M' : 'S')), made); if (proofOf(made, changed).row(row, setup) !== want) no('marks', name + ': the mark must ' + (want ? 'be gone' : 'be there')); };
 planted('all right', () => {}, 'k5', undefined, true);
 planted('one wrong', f => { f.state = 'wrong'; }, 'k5', undefined, false);

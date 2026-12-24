@@ -53,12 +53,12 @@ const lowOf = p => { const name = PAGE_NAME[p], later = LOW_SAYS[name].later ?? 
 const COMING = '<strong class="mark">Coming.</strong> ';
 const row = ({ how, says, setup, state, by, covers, late }) => `<div class="row${setup ? ' only-' + setup : ''}"><dt>${esc(how)}</dt><dd>${state === 'later' || setup === 'mc' ? '<strong class="mark">Not there yet.</strong> ' : proof.text({ by, covers, setup }) ? '' : COMING}${fill(says, late)}</dd></div>`;
 const holds = JSON.parse(await read(live + '/holds.json')), HOLD_OF = ['', 0, 1, 12, 13, 14, 15, 6, 7, 8, 9, 10];
-const markOf = (page, i, id) => page === 12 && !(facts.ownWorks >> i & 1) ? '<strong class="mark">Not there yet.</strong> ' : proof.allRows(rowsOfKnob(tableRows, page, i)) ? '' : COMING;
+const markOf = (page, i, id) => page === 12 && !(facts.ownWorks >> i & 1) ? '<strong class="mark">Not there yet.</strong> ' : proof.allRows(rowsOfKnob(table, page, i)) ? '' : COMING;
 const lowMark = page => { const rows = rowsOfLowKeys(tableRows, page), late = rows.filter(r => !proof.row(r)); return !late.length ? '' : late.length === rows.length ? COMING : `<strong class="mark">Coming:</strong> ${late.map(r => r.split('@')[0].replace('highest-c', 'the highest key').replace(/^low-/, '').replace('c..a', 'C to A').replace('white-keys', 'the white keys').replace('black-keys', 'the black keys').replace(/^(k\d.*low-)?([a-g]#?)$/, (m, k, n) => n.toUpperCase()).replace('octave', 'the low keys').replace(/^the low keys,.*/, 'the low keys')).join(', ')}. `; };
 const jobRow = (i, id, side, page = 0) => {
   const j = facts.jobs[id];
   const shown = side ? '' : holds[HOLD_OF[page]]?.dials[i][1] ?? '', start = !shown || shown === '0' || /^(FAR_|FAMILY$|SET$|TEMPO$)/.test(j.id) || /FILTER$/.test(j.id) ? '' : /\ds$/.test(j.most) && /^[\d.]+$/.test(shown) ? shown + ' ms' : shown.replace(/^(\d+\/\d+)\.$/, '$1 dotted');
-  return `<div class="row${side === undefined ? '' : side ? ' only-mc' : ' not-mc'}"><dt>${KNOB(i)}: ${esc(j.name)}</dt><dd>${side ? '<strong class="mark">Not there yet.</strong> ' : page > 11 && !proof.allRows(rowsOfKnob(tableRows, page, i)) && (page === 13 || facts.ownWorks >> i & 1) ? '' : markOf(page, i, j.id)}${say(j.id)}${JOB_LATER[j.id] ? ` <strong class="mark">Not there yet.</strong> ${JOB_LATER[j.id]}` : ''} <span>${esc(valueOf(j))}${start ? '. At switch-on: ' + esc(start) : ''}${start.endsWith('.') ? '' : '.'}</span></dd></div>`;
+  return `<div class="row${side === undefined ? '' : side ? ' only-mc' : ' not-mc'}"><dt>${KNOB(i)}: ${esc(j.name)}</dt><dd>${side ? '<strong class="mark">Not there yet.</strong> ' : page > 11 && !proof.allRows(rowsOfKnob(table, page, i)) && (page === 13 || facts.ownWorks >> i & 1) ? '' : markOf(page, i, j.id)}${say(j.id)}${JOB_LATER[j.id] ? ` <strong class="mark">Not there yet.</strong> ${JOB_LATER[j.id]}` : ''} <span>${esc(valueOf(j))}${start ? '. At switch-on: ' + esc(start) : ''}${start.endsWith('.') ? '' : '.'}</span></dd></div>`;
 };
 const knobRows = page => facts.pages[page].map[0].map((id, i) => { const far = facts.pages[page].map[1][i]; return (id ? jobRow(i, id, far && far !== id ? 0 : undefined, page) : '') + (far && far !== id ? jobRow(i, far, 1, page) : ''); }).join('');
 
@@ -123,7 +123,7 @@ for (const p of all) await writeFile(out + '/' + p.path, frame(p));
 await mkdir(out + '/proofs', { recursive: true });
 const proofPage = await read(here + 'proofs/index.html');
 if (proofPage.split('<main>').length !== 2) throw new Error('the proof page has no single place for the way back');
-await writeFile(out + '/proofs/index.html', proofPage.replace('<main>', () => '<main>\n<p><a href="../state.html">SMK-420, what works</a></p>'));
+await writeFile(out + '/proofs/index.html', proofPage.replace('<style>', () => '<link rel="icon" href="../icon.svg">\n<style>').replace('<main>', () => '<main>\n<p><a href="../state.html">SMK-420, what works</a></p>'));
 await cp(here + 'proofs/sheet.mjs', out + '/proofs/sheet.mjs');
 for (const f of ['proofs.json', 'history.json']) await cp(proofs + '/' + f, out + '/proofs/' + f);
 await writeFile(out + '/404.html', frame({ path: '404.html', title: 'Not found', description: 'This page does not exist.', body: '<h1>This page does not exist</h1><p>Use the search above, or go to the <a href="./">start</a>.</p>' }));
