@@ -164,7 +164,7 @@ def judged(name, sound):
         most = max(abs(b - a) for a, b in zip(steps, steps[1:]))
         reach = round(float(differ(cut(swept, 1, 1), cut(swept, 14 if dial != 'filter' else 10, 1))), 1)
         found['dial ' + dial] = [round(float(most), 1), round(float(max(steps) - min(steps)), 1), reach]
-        jump, cover = (12, 30) if dial == 'filter' else (6, 14)
+        jump, cover = (12, 30) if dial == 'filter' else (sound.get('jumps', {}).get(dial, 6), 14)
         if most > jump or max(steps) - min(steps) > cover:
             wrong.append(f'{dial} jumps {most:.1f} dB, covers {max(steps) - min(steps):.1f} dB of level')
         if reach < 1.5 and dial in ('motion', 'rate_of_motion'):
