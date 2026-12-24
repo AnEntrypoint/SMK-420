@@ -259,7 +259,8 @@ static void scr_state_inks(uint32_t state, uint16_t *ink, uint16_t *paper)
 
 static void scr_say_taken(const screen_view_t *v, char *to, uint32_t room)
 {
-    uint32_t taken = v->beat - v->loop[v->take].start;
+    uint32_t taken = v->beat - v->loop[v->take].start, length = v->loop[v->take].length;
+    if (length) taken %= length;
     scr_say_number(to, room, (int32_t)(taken / SCR_BAR) + 1);
     scr_say(to, room, ".");
     scr_say_number(to, room, (int32_t)(taken % SCR_BAR / SCR_BEAT) + 1);

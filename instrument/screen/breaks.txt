@@ -1,0 +1,20 @@
+stage_draw.h|read_test.c|            if (n < s->many) stage_marks_item(s, k->x, k->y, k->w, k->h, k->kind);|
+draw.h|read_test.c|        pen += g->advance * times;|        pen += g->advance;
+live.h|read_test.c|p->state == LOOP_MUTED ? SCR_MUTED : SCR_EMPTY;|p->state == LOOP_MUTED ? SCR_PLAYS : SCR_EMPTY;
+live.h|read_test.c|{'B', 'L', 'S', 'P', 'D'}|{'L', 'B', 'S', 'P', 'D'}
+stage.h|read_test.c|else i->text[2] = (char)('0' + bars); }|else i->text[2] = (char)('1' + bars); }
+stage.h|read_test.c|(v->beat - l->start) % l->length|v->beat % l->length
+../controls/lights.h|read_test.c|if (state == SCR_PLAYS) return colour_to(GREEN,|if (state == SCR_PLAYS) return colour_to(YELLOW,
+live.h|read_test.c|SCR_HOLD_MS = 200|SCR_HOLD_MS = 2000
+live.h|read_test.c|SCR_TOUCH_MS = 1500|SCR_TOUCH_MS = 4000
+stage.h|read_test.c|i->v = (int16_t)stage_v(value > VALUE_TOP ? VALUE_TOP : value);|i->v = (int16_t)stage_v(value / 2);
+screen.h|read_test.c|case J_ALL_FILTER: return middle < 0|case J_ALL_FILTER: return middle > 0
+player.h|read_test.c|v->tempo = (uint16_t)((i->beat.follows ? i->beat.far_bpm : i->beat.bpm) / 100u);|v->tempo = (uint16_t)((i->beat.follows ? i->beat.far_bpm : i->beat.bpm) / 101u);
+player.h|read_test.c|v->sound = set_sound(&i->now, sound)->name;|v->sound = set_sound(&i->now, (sound + 1u) % 4u)->name;
+screen.h|read_test.c|(int32_t)(taken / SCR_BAR) + 1);|(int32_t)(taken / SCR_BAR));
+screen.h|read_test.c|    if (length) taken %= length;\n|
+player.h|read_test.c|1u << i->now.root % 12u : 0u;|1u << (i->now.root + 1u) % 12u : 0u;
+../controls/loops.h|read_test.c|if (loop_sounds(p)) loop_reads(|if (loop_full(p)) loop_reads(
+../controls/loops.h|read_test.c|if (loop_sounds(p)) loop_reads(|if (0) loop_reads(
+stage_draw.h|read_test.c|done = i->at - left;|done = i->at / 2 - left;
+stage.h|read_test.c|    i->paper = v->runs ? STAGE_CREAM : SCR_FAINT;|    i->paper = STAGE_CREAM;

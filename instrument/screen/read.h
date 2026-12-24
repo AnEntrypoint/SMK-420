@@ -1,0 +1,253 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 lanmower */
+#pragma once
+#include "stage.h"
+#include <stdio.h>
+#include <string.h>
+
+enum { READ_SIDE = 240, READ_DOTS = READ_SIDE * READ_SIDE, READ_PADS = 16, READ_ROOM = 20 };
+enum { READ_NO_LOOP, READ_TAKES, READ_RUNS, READ_STILL, READ_ERASES, READ_STATES };
+static const char *const READ_STATE[READ_STATES] = {"none", "takes", "runs", "still", "erases"};
+static const char *const READ_SCENE[STAGE_SCENES + 1] = {"rest", "take", "hold", "loop", "moved", "glides", "volumes", "volumes of a loop", "volumes live", "store", "erase", "notice", "drum", "tells", "warns", "nothing"};
+static const char *const READ_SIGN[] = {
+    "dark", "level", "filter", "echo", "reverb", "pitch", "gate", "decay", "width", "drive", "repeats", "start", "length", "speed", "stop", "rate", "tone", "comb", "crush", "wobble",
+    "cloud", "noise", "scatter", "shimmer", "pump", "peak", "time", "pan", "offbeat", "gallop", "tremolo", "shorten", "swell", "drops",
+    "form", "choice", "swing", "accent", "attack", "sustain", "release", "glide", "latch", "tempo", "light", "quantise", "strum", "depth", "sub", "bars", "cross", "fetch", "keys", "family", "kit", "type",
+    "low hit", "skin", "wood", "metal", "noise hit", "psy", "psydub", "roots", "deep", "flat", "struck", "places", "power", "computer"};
+_Static_assert(sizeof READ_SIGN / sizeof *READ_SIGN == SIGN_KINDS, "every picture has a name");
+
+typedef struct { uint8_t there, state, letter, bars; int16_t line; } read_pad_t;
+
+static uint16_t read_dot(const uint16_t *glass, int32_t x, int32_t y)
+{
+    uint16_t wire = glass[y * READ_SIDE + x];
+    return (uint16_t)((wire & 255u) * 256u + wire / 256u);
+}
+
+static int32_t read_apart(uint16_t a, uint16_t b)
+{
+    int32_t red = (a / 2048 - b / 2048) * 8, green = (a / 32 % 64 - b / 32 % 64) * 4, blue = (a % 32 - b % 32) * 8;
+    return (red < 0 ? -red : red) + (green < 0 ? -green : green) + (blue < 0 ? -blue : blue);
+}
+
+static uint32_t read_again(const screen_t *s, const uint16_t *glass, int32_t *x, int32_t *y)
+{
+    static uint16_t piece[SCR_PIXELS];
+    static screen_t copy;
+    uint32_t unlike = 0;
+    copy = *s;
+    memset(copy.glass, 0, sizeof copy.glass);
+    for (uint32_t row = 0; row < STAGE_ROWS; row++) {
+        copy.dirty[row] = STAGE_FULL;
+        while (copy.dirty[row]) {
+            screen_rect_t r;
+            if (!stage_piece(&copy, row, &r, piece)) continue;
+            for (int32_t n = 0; n < r.w * r.h; n++) {
+                int32_t at_x = r.x + n % r.w, at_y = r.y + n / r.w;
+                if (piece[n] == glass[at_y * READ_SIDE + at_x]) continue;
+                if (!unlike++) { *x = at_x; *y = at_y; }
+            }
+        }
+    }
+    return unlike;
+}
+
+typedef struct { uint8_t ink[READ_SIDE][READ_SIDE]; int32_t w, h; } read_area_t;
+
+static int read_area(read_area_t *a, const uint16_t *glass, const stage_item_t *i)
+{
+    uint16_t paper = 0;
+    uint32_t most = 0, inked = 0;
+    static uint8_t seen[65536];
+    memset(seen, 0, sizeof seen);
+    a->w = i->x + i->w > READ_SIDE ? READ_SIDE - i->x : i->w;
+    a->h = i->y + i->h > READ_SIDE ? READ_SIDE - i->y : i->h;
+    for (int32_t y = 0; y < a->h; y++) for (int32_t x = 0; x < a->w; x++) {
+        uint16_t c = read_dot(glass, i->x + x, i->y + y);
+        if (c == i->ink || seen[c] == 255u) continue;
+        if (++seen[c] > most) { most = seen[c]; paper = c; }
+    }
+    for (int32_t y = 0; y < a->h; y++) for (int32_t x = 0; x < a->w; x++) {
+        uint16_t c = read_dot(glass, i->x + x, i->y + y);
+        a->ink[y][x] = read_apart(c, i->ink) < read_apart(c, paper);
+        inked += a->ink[y][x];
+    }
+    return inked != 0;
+}
+
+static int read_glyph(const scr_face_t *f, const scr_glyph_t *g, int32_t x, int32_t y, int32_t times)
+{
+    if (x < 0 || y < 0 || x >= g->w * times || y >= g->h * times) return 0;
+    int32_t dot = y / times * g->w + x / times;
+    return f->dots[g->from + dot / 4] / (dot % 4 == 0 ? 1 : dot % 4 == 1 ? 4 : dot % 4 == 2 ? 16 : 64) % 4 >= 2;
+}
+
+static int32_t read_line(const read_area_t *a, uint32_t style, int32_t foot, char *said)
+{
+    const scr_face_t *f = &SCR_FACES[SCR_STYLE[style].face];
+    int32_t times = SCR_STYLE[style].times, unlike = 0, pen = -1, last = -1, first = a->w, empty = 0;
+    uint32_t many = 0;
+    for (int32_t y = 0; y < a->h; y++) for (int32_t x = 0; x < a->w; x++) if (a->ink[y][x]) { if (x < first) first = x; if (x > last) last = x; }
+    while (many + 1u < READ_ROOM && (pen < 0 ? first : pen + times) <= last) {
+        int32_t best = 1 << 30, best_pen = 0, best_ink = 0;
+        char letter = 0;
+        for (uint32_t code = f->first; code <= f->last; code++) {
+            const scr_glyph_t *g = &f->glyphs[code - f->first];
+            if (!g->w) continue;
+            for (int32_t off = -times; off <= times; off++) {
+                int32_t left = (pen < 0 ? first : pen + g->left * times) + off, top = foot + g->up * times, away = 0, ink = 0;
+                for (int32_t y = 0; y < a->h && away < best; y++) for (int32_t x = left - 1; x <= left + g->w * times; x++) {
+                    int there = x >= 0 && x < a->w && a->ink[y][x], wanted = read_glyph(f, g, x - left, y - top, times);
+                    away += there != wanted;
+                    ink += wanted;
+                }
+                if (away * 64 + (off < 0 ? -off : off) >= best * 64) continue;
+                best = away; best_pen = left - g->left * times + g->advance * times / 16; best_ink = ink; letter = (char)code;
+            }
+        }
+        if (pen >= 0 && best * 5 > best_ink * 2) {
+            int32_t room = f->glyphs[0].advance * times / 16;
+            if (f->first != 32 || ++empty > 2) return 1 << 20;
+            said[many++] = ' ';
+            pen += room;
+            continue;
+        }
+        if (!letter) return 1 << 20;
+        said[many++] = letter;
+        unlike += best;
+        empty = 0;
+        pen = best_pen;
+    }
+    said[many] = 0;
+    return many ? unlike : 1 << 20;
+}
+
+static int read_word(const uint16_t *glass, const stage_item_t *i, char said[READ_ROOM])
+{
+    static read_area_t a;
+    int32_t top = -1, foot = 0, best = 1 << 20;
+    said[0] = 0;
+    if (!read_area(&a, glass, i)) return 0;
+    for (int32_t y = 0; y < a.h; y++) for (int32_t x = 0; x < a.w; x++) if (a.ink[y][x]) { if (top < 0) top = y; foot = y + 1; break; }
+    for (uint32_t style = 0; style < 6u; style++) {
+        int32_t times = SCR_STYLE[style].times, high = SCR_FACES[SCR_STYLE[style].face].capital * times, tall = foot - top - high;
+        if (tall > 4 * times || tall < -2 * times) continue;
+        for (int32_t at = foot - 3 * times; at <= foot + times; at++) {
+            char line[READ_ROOM];
+            int32_t unlike = read_line(&a, style, at, line);
+            if (unlike < best) { best = unlike; memcpy(said, line, sizeof line); }
+        }
+    }
+    return best < 1 << 20;
+}
+
+static void read_wanted(const char *text, char wanted[READ_ROOM])
+{
+    uint32_t many = 0;
+    for (; *text && many + 1u < READ_ROOM; text++) {
+        char c = *text >= 'a' && *text <= 'z' ? (char)(*text - 32) : *text;
+        if (c >= 32 && c <= 90) wanted[many++] = c;
+    }
+    while (many && wanted[many - 1u] == ' ') many--;
+    wanted[many] = 0;
+}
+
+static read_pad_t read_pad(const uint16_t *glass, const stage_item_t *i)
+{
+    read_pad_t p = {.there = 1, .line = -1};
+    uint16_t paper = read_dot(glass, i->x + 1, i->y + 1);
+    int32_t green = 0, faint = 0, inked = 0;
+    for (int32_t y = 0; y < i->h; y++) {
+        int32_t is_green = 0, is_faint = 0, is_other = 0;
+        for (int32_t x = 0; x < i->w; x++) {
+            uint16_t c = read_dot(glass, i->x + x, i->y + y);
+            is_green += c == SCR_GREEN;
+            is_faint += c == SCR_FAINT;
+            is_other += c != paper;
+        }
+        inked += is_other && y < i->h - 3;
+        if (is_green != i->w && is_faint != i->w) continue;
+        if (p.line < 0) p.line = (int16_t)y;
+        green += is_green == i->w;
+        faint += is_faint == i->w;
+    }
+    p.state = paper == SCR_RED ? READ_TAKES : green ? READ_RUNS : faint ? READ_STILL : inked ? READ_ERASES : READ_NO_LOOP;
+    if (p.state == READ_NO_LOOP) return p;
+    char said[READ_ROOM];
+    stage_item_t letter = *i;
+    letter.h = i->align;
+    letter.ink = p.state == READ_STILL ? SCR_FAINT : SCR_INK;
+    if (p.line >= 0 && p.line < letter.h) letter.h = (uint8_t)(p.line - 1);
+    if (read_word(glass, &letter, said)) p.letter = (uint8_t)said[0];
+    if (i->h < 120) return p;
+    letter.h = 22;
+    letter.y = (uint8_t)(i->y + i->h - 22);
+    if (read_word(glass, &letter, said)) for (const char *c = said; *c >= '0' && *c <= '9'; c++) p.bars = (uint8_t)(p.bars * 10 + *c - '0');
+    return p;
+}
+
+static int read_lit(const uint16_t *glass, const stage_item_t *i) { return read_dot(glass, i->x + 1, i->y + i->h - 6) == i->ink || read_dot(glass, i->x + i->w - 2, i->y + i->h - 6) == i->ink; }
+
+static void read_tell_text(FILE *to, const char *text)
+{
+    fputc('"', to);
+    for (; *text; text++) { if (*text == '"' || *text == '\\') fputc('\\', to); if ((uint8_t)*text >= 32u) fputc(*text, to); }
+    fputc('"', to);
+}
+
+static void read_tell(FILE *to, uint32_t ms, const screen_t *s, const uint16_t *glass)
+{
+    int32_t x = 0, y = 0;
+    uint32_t unlike = read_again(s, glass, &x, &y);
+    const char *comma = "";
+    fprintf(to, "{\"ms\":%u,\"scene\":\"%s\",\"done\":%s,\"unlike\":%u", ms, READ_SCENE[s->scene], screen_busy(s) ? "false" : "true", unlike);
+    if (unlike) fprintf(to, ",\"first\":[%d,%d]", x, y);
+    fprintf(to, ",\"words\":[");
+    for (uint32_t n = 0; n < s->items; n++) {
+        const stage_item_t *i = &s->item[n];
+        char said[READ_ROOM];
+        if (i->kind != ITEM_TEXT || !i->text[0]) continue;
+        fprintf(to, "%s{\"at\":[%u,%u,%u,%u],\"says\":", comma, i->x, i->y, i->w, i->h);
+        read_tell_text(to, read_word(glass, i, said) ? said : "");
+        fprintf(to, ",\"means\":");
+        read_tell_text(to, i->text);
+        fprintf(to, ",\"ink\":%u}", i->ink);
+        comma = ",";
+    }
+    fprintf(to, "],\"loops\":[");
+    comma = "";
+    for (uint32_t n = 0; n < s->items; n++) {
+        const stage_item_t *i = &s->item[n];
+        if (i->kind != ITEM_PAD) continue;
+        read_pad_t p = read_pad(glass, i);
+        if (p.state == READ_NO_LOOP) continue;
+        fprintf(to, "%s{\"pad\":%u,\"is\":\"%s\",\"letter\":\"%c\",\"bars\":%u,\"line\":%d,\"of\":%d}", comma, (uint32_t)i->x / 30u + (i->y ? 9u : 1u), READ_STATE[p.state], p.letter ? p.letter : ' ', p.bars, p.line < 0 ? -1 : p.line + 1 - i->align, i->h - i->align - (i->h >= 120 && p.bars ? 24 : 2));
+        comma = ",";
+    }
+    fprintf(to, "],\"pictures\":[");
+    comma = "";
+    for (uint32_t n = 0; n < s->items; n++) {
+        const stage_item_t *i = &s->item[n];
+        if (i->kind != ITEM_SIGN) continue;
+        fprintf(to, "%s{\"is\":\"%s\",\"at\":[%u,%u,%u,%u],\"value\":%d,\"rests\":%d}", comma, READ_SIGN[i->sign % SIGN_KINDS], i->x, i->y, i->w, i->h, i->v, i->rest);
+        comma = ",";
+    }
+    fprintf(to, "],\"keys\":[");
+    comma = "";
+    for (uint32_t n = 0; n < s->items; n++) {
+        const stage_item_t *i = &s->item[n];
+        if (i->kind != ITEM_KEYS && i->kind != ITEM_PATCH) continue;
+        fprintf(to, "%s{\"at\":[%u,%u],\"is\":\"%s\",\"says\":", comma, i->x, i->y, i->kind == ITEM_PATCH ? "sound" : READ_SIGN[i->sign % SIGN_KINDS]);
+        read_tell_text(to, i->text);
+        fprintf(to, ",\"lit\":%s}", i->lit ? "true" : "false");
+        comma = ",";
+    }
+    fprintf(to, "]");
+    for (uint32_t n = 0; n < s->items; n++) if (s->item[n].kind == ITEM_BEATS) fprintf(to, ",\"beat\":%d", s->item[n].at);
+    for (uint32_t n = 0; n < s->items; n++) if (s->item[n].kind == ITEM_LANE) {
+        fprintf(to, ",\"move\":{\"at\":%d,\"from\":%u,\"written\":%u,\"curve\":[", s->item[n].at, s->extra->lane_from, s->extra->lane_written);
+        for (uint32_t k = 0; k < SCREEN_LANE; k++) fprintf(to, "%s%d", k ? "," : "", s->extra->lane[k]);
+        fprintf(to, "]}");
+    }
+    fprintf(to, "}\n");
+}

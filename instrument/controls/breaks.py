@@ -11,13 +11,13 @@ def caught(line):
             (pathlib.Path(folder) / part).mkdir()
         for (part, name), text in tree.items():
             (pathlib.Path(folder) / part / name).write_text(text)
-        broken = pathlib.Path(folder) / "controls" / source
+        broken = pathlib.Path(folder) / here.resolve().name / source
         text = broken.read_text()
         if text.count(old) != 1:
             return "NOT ONE PLACE", source, old
         broken.write_text(text.replace(old, new))
         binary = folder + "/run"
-        built = subprocess.run(["gcc", "-std=gnu11", "-O2", "-w", "-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-o", binary, folder + "/controls/" + test], capture_output=True)
+        built = subprocess.run(["gcc", "-std=gnu11", "-O2", "-w", "-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-o", binary, folder + f"/{here.resolve().name}/" + test, "-lm"], capture_output=True)
         if built.returncode:
             return "DOES NOT BUILD", source, old
         try:
@@ -37,7 +37,7 @@ missed = 0
 def sound(test):
     with tempfile.TemporaryDirectory() as folder:
         binary = folder + "/run"
-        built = subprocess.run(["gcc", "-std=gnu11", "-O2", "-w", "-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-o", binary, str(here / test)])
+        built = subprocess.run(["gcc", "-std=gnu11", "-O2", "-w", "-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-o", binary, str(here / test), "-lm"])
         return test, not built.returncode and not subprocess.run([binary], stdout=subprocess.DEVNULL, timeout=900).returncode
 
 
