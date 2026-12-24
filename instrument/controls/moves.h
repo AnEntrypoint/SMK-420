@@ -13,7 +13,7 @@ static uint32_t own_key(uint32_t pad, uint32_t own) { return KEY_LOOPS + pad * O
 static uint32_t sound_key(uint32_t sound, uint32_t job) { return slot_of(job, sound) * JOB_ROOM + job; }
 static uint32_t own_of(uint32_t job) { uint32_t own = 0; while (own < OWN_COUNT && OWN_JOB[own] != job) own++; return own; }
 static int of_loop(uint32_t key) { return key >= KEY_LOOPS && key < KEY_LIVE; }
-static uint32_t job_of_key(uint32_t key) { return key < KEY_DRUMS ? key % JOB_ROOM : of_loop(key) ? OWN_JOB[(key - KEY_LOOPS) % OWN_ROOM] : (uint32_t)J_NONE; }
+static uint32_t job_of_key(uint32_t key) { return key < KEY_DRUMS ? key % JOB_ROOM : of_loop(key) && (key - KEY_LOOPS) % OWN_ROOM < OWN_COUNT ? OWN_JOB[(key - KEY_LOOPS) % OWN_ROOM] : (uint32_t)J_NONE; }
 
 static int key_repeats(uint32_t key)
 {
