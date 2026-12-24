@@ -3,7 +3,7 @@ K1		both	REVERB send of the sound in hand	0-100 %	sq	0		tail	stays	K1
 K2		both	DELAY send	0-100 %	sq	0		echoes	stays	K2
 K3		S	TIME of the delay	1/64 1/32 1/16T 1/32. 1/16 1/8T 1/16. 1/8 1/4T 1/8. 1/4 1/4. 1/2	step, glide 0.2 s	1/8.		gap	stays	K3
 K3		M	TIME	0.02-1000 ms	lin	its own		gap	stays	K3
-K4		S	FILTER	-100 low-pass 150 Hz (BASS 60) .. 0 open .. +100 high-pass 6 kHz (PAD 2.5, BASS 0.4)	bi, exp	0		curve	repeats	K4
+K4		S	FILTER	-100 low-pass 150 Hz (BASS 60) .. 0 open .. +100 high-pass 6 kHz (PAD 2.5, BASS 0.16)	bi, exp	0		curve	repeats	K4
 K4		M	HIGHPASS	20 Hz-20 kHz	exp	open		curve	stays	K4
 K5		both	RESONANCE	0-100 %	lin	sound		peak	repeats	K5
 K6		S	DRIVE	0-100 %, loudness held	sq	0		teeth	repeats	K6
@@ -12,7 +12,7 @@ K7		S	PITCH	-12..+12 semitones in scale if SCALE lit, else -12 -7 -5 0 5 7 12	st
 K7		M	PITCH	its own	its own	0		step, semitones	stays	K7
 K8		S	SHAPE	-100..+100	bi	0		wave	repeats	K8
 K8		M	FORMANT	its own	bi	0		wave	stays	K8
-F1		both	KEYS level, live only	off, -60..+6 dB	75 % = 0 dB	0 dB		level	stays	F1
+F1		both	KEYS level, live only	off, -60..+5 dB	75 % = 0 dB	0 dB		level	stays	F1
 F2		both	LOOPS level, all but drums (M: all)	same	same	0 dB		level	stays	F2
 F3		both	DRUMS level, live and looped (M: live)	same	same	0 dB		level	stays	F3
 F4		both	LENGTH: decay and release of the sound in hand	x1/8..x8	exp	x1		shrink	S repeats, M stays	F4
@@ -40,9 +40,9 @@ K7	KNOB BANK	both	SHIMMER	0-100 %	sq	0		grains	stays	hold KNOB BANK, then K7
 K8	KNOB BANK	both	back GATE, forward PUMP (drums free): up to the kit's value only the kick pushes, beyond it also in time at RATE; 0 is off	-100..+100	bi	the kit's PUMP		push	stays	hold KNOB BANK, then K8
 FADER BANK	tap	both	AUTOMATION: the volume effects on the sound in hand on / off; K1-K8 are its eight until the next tap			off	bright: on; faint: a loop has some	volume shape of each of the eight	until the next tap	tap FADER BANK
 pad or drum key	FADER BANK	both	picks it; no cut, no record; an empty pad picks nothing			nothing, knobs fixed	colours of the sounds	the loop's bars	at once	hold FADER BANK, then pad or drum key
-K1-K8	pad held, or touched under FADER BANK	S	that loop's own: 1 LEVEL, 2 FILTER, 3 DELAY, 4 REVERB, 5 PITCH, not drums, 6 DECAY, 7 DRIVE, 8 START	off..+6 dB; -100..+100; 0-100 %; 0-100 %; -24..+24 semitones; x1/8..x8; 0-100 %; sixteenths	75 % = 0 dB; bi, exp; sq; sq; step; exp; sq; step	0 dB 0 0 0 0 x1 0 0		level, curve, echoes, tail, step, shrink, edge, bars; in the colour of the loop	K3 K4 stay, the others repeat	hold the pad, then K1-K8; or hold FADER BANK, touch the pad, then K1-K8
+K1-K8	pad held, or touched under FADER BANK	S	that loop's own: 1 LEVEL, 2 FILTER, 3 DELAY, 4 REVERB, 5 PITCH, not drums, 6 DECAY, 7 DRIVE, 8 START	off..+5 dB; -100..+100; 0-100 %; 0-100 %; -24..+24 semitones; x1/8..x8; 0-100 %; sixteenths	75 % = 0 dB; bi, exp; sq; sq; step; exp; sq; step	0 dB 0 0 0 0 x1 0 0		level, curve, echoes, tail, step, shrink, edge, bars; in the colour of the loop	K3 K4 stay, the others repeat	hold the pad, then K1-K8; or hold FADER BANK, touch the pad, then K1-K8
 K1-K8	FADER BANK	M	keep their fixed job until a pad is held too					each as at rest	stays	hold FADER BANK, then K1-K8
-F1-F4	FADER BANK	both	levels of the picked loop's four	off..+6 dB	by movement	0 dB		level	repeats	hold FADER BANK, then F1-F4
+F1-F4	FADER BANK	both	levels of the picked loop's four	off..+5 dB	by movement	0 dB		level	repeats	hold FADER BANK, then F1-F4
 K4-K8, F4	KNOB BANK + FADER BANK	S	whole loop flat: one value for the loop, its move off; the sound in hand, or the pad or drum touched. Never a tap	as at rest	as at rest			each as at rest	stays, flat over the loop	hold KNOB BANK, then FADER BANK, then K4-K8, F4
 K1-K8	FADER BANK + pad held	both	volume effects of that loop, all held pads the same: 1 PUMP, 2 GATE, 3 OFFBEAT, 4 GALLOP, 5 TREMOLO, 6 SHORTEN, 7 SWELL, 8 DROPS	nothing..full	lin	0		volume shape, eight small ones	repeats	hold FADER BANK, hold a pad, then K1-K8
 K1-K8	after a FADER BANK tap	both	volume effects on the sound in hand (M: the live input): 1 PUMP, 2 GATE, 3 OFFBEAT, 4 GALLOP, 5 TREMOLO, 6 SHORTEN, 7 SWELL, 8 DROPS	nothing..full	lin	0		volume shape, eight small ones	stays until the next tap; a take keeps them	tap FADER BANK, then K1-K8
