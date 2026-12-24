@@ -75,3 +75,6 @@ controls/far.h	return place <= 0 ? 0 :	return place < 0 ? 0 :	at place 0 the pro
 controls/far.h	place >= 2000 ? VALUE_TOP	place > 2000 ? VALUE_TOP	at 2000 the quotient is VALUE_TOP
 controls/far.h	value = value < 0 ? 0 :	value = value <= 0 ? 0 :	at 0 the result is 0 either way
 controls/far.h	: value > VALUE_TOP ? VALUE_TOP : value;	: value >= VALUE_TOP ? VALUE_TOP : value;	at VALUE_TOP the result is VALUE_TOP either way
+screen/live.h	longest = 0, longest_at = 0, turns	longest = 1, longest_at = 0, turns	a loop is at least a beat long, so a longest of 1 is passed by any loop and draws no bars
+screen/live.h	longest = 0, longest_at = 0, turns	longest = 0, longest_at = 1, turns	only its quotient by the 256 of a bar is read, and 1 gives the same as 0
+screen/far.h	picked = f->picked < LOOP_COUNT ?	picked = f->picked <= LOOP_COUNT ?	at the loop count both branches give the loop count
