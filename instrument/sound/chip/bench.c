@@ -48,10 +48,18 @@ void bench_busy(uint32_t busy)
 void bench_brighter(void) { for (uint32_t k = 0; k < SND_KINDS; k++) { rig.part[k].patch.cutoff += 36.0f; rig.part[k].anew = 1; } }
 void bench_strike(uint32_t k) { for (uint32_t i = 0; i < 5; i++) if (CHORD[k][i]) { snd_part_off_from(&rig.part[k], CHORD[k][i], SND_LOOPS + 1u); snd_part_on_from(&rig.part[k], CHORD[k][i], 110, SND_LOOPS + 1u); } }
 
+static void bench_choose(uint32_t k, uint32_t style)
+{
+    uint32_t of = 0;
+    for (uint32_t i = 0; i < SND_SOUNDS; i++) of += SND_SOUND[i].patch.kind == k;
+    style %= of;
+    for (uint32_t i = 0; i < SND_SOUNDS; i++) if (SND_SOUND[i].patch.kind == k && !style--) { snd_part_sound(&rig.part[k], &SND_SOUND[i].patch); snd_part_tempo(&rig.part[k], rig.beat); return; }
+}
+
 void bench_setup(uint32_t style, uint32_t busy)
 {
     snd_rig_start(&rig, tape, TAPE, room);
-    for (uint32_t k = 0; k < SND_KINDS; k++) snd_rig_sound(&rig, k, style);
+    for (uint32_t k = 0; k < SND_KINDS; k++) bench_choose(k, style);
     snd_rig_kit(&rig, style);
     bench_busy(busy);
     snd_rig_shared(&rig, SND_SHARED_RUMBLE, 9000);
@@ -80,7 +88,8 @@ void bench_notes(uint32_t drums)
 }
 
 void bench_kit(uint32_t style) { snd_rig_kit(&rig, style); }
-void bench_sounds(uint32_t style) { for (uint32_t k = 0; k < SND_KINDS; k++) snd_rig_sound(&rig, k, style); }
+void bench_sounds(uint32_t style) { for (uint32_t k = 0; k < SND_KINDS; k++) bench_choose(k, style); }
+void bench_beside(uint32_t microseconds) { snd_rig_beside(&rig, microseconds); }
 
 void bench_track(uint32_t track) { snd_rig_track(&rig, track, SND_BLOCK); }
 void bench_effects(void) { snd_rig_effects(&rig, SND_BLOCK); }
@@ -91,4 +100,57 @@ void bench_job(uint32_t job, uint32_t core) { snd_job_run(&rig, job, core); }
 void bench_did(uint32_t core, uint32_t job) { snd_jobs_did(&jobs, &own[core], core, job); }
 void bench_shape(uint32_t slots, uint32_t each) { for (uint32_t s = 0; s < slots; s++) for (uint32_t k = 0; k < SND_SHAPES; k++) snd_rig_shape(&rig, s, k, (each > 255u ? s % SND_SHAPES == k : each >> k & 1u) ? 9000 : 0); }
 void bench_shapes(uint32_t slots, uint32_t at) { for (uint32_t s = 0; s < slots; s++) snd_rig_shape_step(&rig, s, (float)(at * 7u % 15360u), 15360.0f, 1.3932f); }
+static uint32_t dice(uint32_t *seed, uint32_t below) { *seed = *seed * 1664525u + 1013904223u; return (*seed >> 16) % below; }
+void bench_random(uint32_t *seed, uint32_t first)
+{
+    if (first) {
+        bench_setup(dice(seed, SND_KITS), 0);
+        for (uint32_t k = 0; k < SND_KINDS; k++) { bench_choose(k, dice(seed, 60)); if (dice(seed, 2)) { rig.part[k].patch.cutoff += (float)dice(seed, 40); rig.part[k].patch.sustain = 1.0f; } }
+    }
+    if (first || !dice(seed, 60)) for (uint32_t t = 0; t < SND_TRACKS; t++) {
+        snd_rig_set(&rig, t, SND_TRACK_DRIVE, dice(seed, 3) ? 0 : (int32_t)dice(seed, SND_TOP));
+        snd_rig_set(&rig, t, SND_FILTER, dice(seed, 2) ? SND_MIDDLE : (int32_t)dice(seed, SND_TOP));
+        snd_rig_set(&rig, t, SND_TRACK_COLOUR, dice(seed, 2) ? 0 : (int32_t)dice(seed, SND_TOP));
+        snd_rig_set(&rig, t, SND_TRACK_REVERB, dice(seed, 2) ? 0 : 11520);
+        if (t < SND_KINDS && !dice(seed, 6)) bench_choose(t, dice(seed, 60));
+        if (t < SND_KINDS) snd_rig_set(&rig, t, SND_WIDTH, dice(seed, SND_TOP));
+    }
+    if (!dice(seed, 200)) snd_rig_kit(&rig, dice(seed, SND_KITS));
+    for (uint32_t k = 0; k < SND_KINDS; k++) if (first || !dice(seed, 40)) for (uint32_t i = 0; i < 5; i++) if (CHORD[k][i]) { snd_part_off_from(&rig.part[k], CHORD[k][i], SND_LOOPS + 1u); if (dice(seed, 5)) snd_part_on_from(&rig.part[k], CHORD[k][i], 40 + dice(seed, 87), SND_LOOPS + 1u); }
+    if (!dice(seed, 12)) for (uint32_t d = 0; d < SND_DRUMS; d++) if (dice(seed, 2)) snd_rig_hit(&rig, d, 30 + dice(seed, 97));
+}
+static uint32_t snd_rig_wide(snd_rig_t *r, uint32_t t) { return r->page[r->front & 1u].wide[t] || r->page[~r->front & 1u].wide[t]; }
+static uint32_t struck[SND_KINDS][8];
+uint32_t bench_look(uint32_t track, uint32_t what)
+{
+    snd_part_t *p = &rig.part[track < SND_KINDS ? track : 0u];
+    uint32_t sum = 0, past = 0, live = 0;
+    if (what == 9u) return rig.seen;
+    if (what == 10u) return rig.shed;
+    if (what == 11u) return rig.part[0].forced + 2u * rig.part[1].forced + 4u * rig.part[2].forced + 8u * rig.part[3].forced;
+    if (track == SND_TRACK_DRUMS) {
+        for (uint32_t d = 0; d < SND_DRUMS; d++) { sum += rig.drums.voice[d].sounds; live += rig.drums.voice[d].sounds && !rig.drums.voice[d].looped; }
+    } else for (uint32_t i = 0; i < p->count; i++) { sum += p->voices[i].part_of_loud != 0; past += p->voices[i].part_of_loud && p->voices[i].old != p->old; }
+    switch (what) {
+    case 0: return sum;
+    case 1: return track < SND_KINDS && p->halved;
+    case 2: return track < SND_KINDS ? p->stacked : 0u;
+    case 3: return track < SND_KINDS && p->now.bite > 0.0f;
+    case 4: return track < SND_KINDS ? (p->now.noise > 0.0f) + 2u * (p->now.sub > 0.0f) + 4u * (p->patch.sync != 0) + 8u * (p->patch.vowel > 0.0f) + 16u * (p->now.sine > 0.0f) + 32u * (p->now.pulse > 0.0f) + 64u * (p->now.saw > 0.0f) : live;
+    case 5: return rig.drive[track].target > 0.0f || rig.drive[track].heard > 0.0f;
+    case 6: return rig.filter[track].position != 0.0f;
+    case 7: return !snd_colour_rests(&rig.colour[track]);
+    case 8: return past;
+    case 12: return (rig.colour[track].heard > 0.0f) + 2u * (rig.colour[track].heard < 0.0f);
+    case 13: return snd_drive_works(&rig.drive[track]);
+    case 14: return snd_rig_wide(&rig, track);
+    case 15: if (track < SND_KINDS) return snd_part_turns(p);
+        for (uint32_t i = 0; track < SND_KINDS && i < p->count; i++) { const snd_voice_t *v = &p->voices[i]; sum = i ? sum : 0u; sum += v->part_of_loud && struck[track][i] != v->age; struck[track][i] = v->age; } for (uint32_t d = 0; track == SND_TRACK_DRUMS && d < SND_DRUMS; d++) { sum = d ? sum : 0u; sum += rig.drums.voice[d].sounds && (rig.drums.voice[d].turned || rig.drums.voice[d].moving); } return sum;
+    case 16: return track < SND_KINDS && p->now.bite > 0.0f && !p->patch.sync && p->patch.ratio > 0.0f && p->now.sine > 0.0f;
+    case 17: return track == SND_TRACK_DRUMS ? rig.drums.voice[rig.drums.making % SND_DRUMS].sounds + 2u * (rig.drums.voice[rig.drums.making % SND_DRUMS].hiss.made < rig.drums.hiss_length[rig.drums.making % SND_DRUMS] + 1024u) : track < SND_KINDS ? (p->patch.motion_shape != 0.0f || p->patch.motion_bite != 0.0f) + 2u * (p->heard[SND_MOTION] > 0.0f) + 4u * (p->patch.press > 0.0f) + 8u * (p->patch.squelch != 0.0f) + 16u * (p->patch.band != 0.0f) + 32u * (p->patch.wander != 0.0f) : 0u;
+    case 18: { uint32_t kinds = 0; for (uint32_t d = 0; track == SND_TRACK_DRUMS && d < SND_DRUMS; d++) { const snd_drum_voice_t *v = &rig.drums.voice[d]; if (!v->sounds) continue; kinds += (v->plan.goal[SND_RAMP_WET] > 0.0f || v->ramp[SND_RAMP_WET] > 0.0f); } return kinds; }
+    case 19: { uint32_t kinds = 0; for (uint32_t d = 0; track == SND_TRACK_DRUMS && d < SND_DRUMS; d++) { const snd_drum_voice_t *v = &rig.drums.voice[d]; const snd_drum_t *k = snd_drum_of(&rig.drums, d); if (v->sounds) kinds += (k->tone > 0.0f) + 16u * (v->loud > 0.0f && v->ramp[SND_RAMP_INDEX] > 0.0f) + 256u * (v->looped != 0) + 4096u * (k->metal > 0.0f && !v->looped) + 65536u * (v->plan.goal[SND_RAMP_LOW] < 1.0f || v->plan.goal[SND_RAMP_HIGH] > 0.0f); } return kinds; }
+    default: return 0;
+    }
+}
 uint32_t bench_size(void) { return sizeof rig; }

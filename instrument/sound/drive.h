@@ -130,6 +130,8 @@ static inline __attribute__((always_inline)) void snd_drive_side(float share, sn
     h->sum = g.sum;
 }
 
+static inline int snd_drive_works(const snd_drive_t *d) { return (d->target > 0.0f || d->heard > 0.0f) && (d->made <= SND_CURVE || d->heard != d->target || d->ramp[0] != 1.0f); }
+
 static void snd_drive_steps(snd_drive_t *d, float *left, float *right, uint32_t n, uint32_t thin)
 {
     enum { WET, HOT, HARD, DARK, HELD };

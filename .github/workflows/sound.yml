@@ -64,7 +64,10 @@ jobs:
           python3 instrument/sound/measure.py "$RUNNER_TEMP/demos"
   target:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: {part: [table, random-0]}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with: {sparse-checkout: "instrument/sound\ntools"}
@@ -75,7 +78,8 @@ jobs:
           key: toolchain-${{ hashFiles('tools/get_toolchain.sh') }}
       - if: steps.maker.outputs.cache-hit != 'true'
         run: sh tools/get_toolchain.sh "$HOME/.jieli"
-      - run: |
+      - if: matrix.part == 'table'
+        run: |
           tools=~/.jieli/toolchain
           for level in -Os -O2; do
               "$tools/pi32v2/bin/clang" -target pi32v2 -mcpu=r3 -mfprev1 -ffp-contract=off -Werror=double-promotion $level -ffunction-sections -fdata-sections -fno-builtin -Wall -Wno-unused-function -c instrument/sound/target.c -o "$RUNNER_TEMP/target.o"
@@ -93,7 +97,8 @@ jobs:
             instrument/sound/chip/target
           key: chip-${{ hashFiles('instrument/sound/chip/Cargo.toml', 'instrument/sound/chip/src/main.rs') }}
           restore-keys: chip-
-      - run: |
+      - env: {PART: '${{ matrix.part }}'}
+        run: |
           tools=~/.jieli/toolchain
           cd "$RUNNER_TEMP"
           source=$GITHUB_WORKSPACE/instrument/sound/chip
@@ -103,7 +108,14 @@ jobs:
           "$tools/common/bin/objdump" -t bench.elf > bench.sym
           "$tools/common/bin/objdump" -d -mcpu=r3 -mattr=+fprev1 bench.elf > bench.dis
           cargo build --release -q --manifest-path "$source/Cargo.toml"
-          "$source/target/release/chip" bench.bin bench.sym bench.dis profile.txt
-          gzip -9 profile.txt
+          case ${{ matrix.part }} in
+          table) "$source/target/release/chip" bench.bin bench.sym bench.dis profile.txt ;;
+          *) pip install -q --break-system-packages numpy
+             "$source/target/release/chip" bench.bin bench.sym bench.dis profile.txt random $((1000 * ${PART#random-})) 60
+             python3 "$source/net.py" profile.txt ;;
+          esac
+      - if: always()
+        run: gzip -9 "$RUNNER_TEMP/profile.txt"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with: {name: profile, retention-days: 7, path: "${{ runner.temp }}/profile.txt.gz"}
+        if: always()
+        with: {name: '${{ matrix.part }}', retention-days: 7, path: "${{ runner.temp }}/profile.txt.gz"}

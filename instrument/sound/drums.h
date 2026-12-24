@@ -47,7 +47,8 @@ typedef struct {
     uint32_t phase, ring, metal[6], burst_left, burst_wait, from, until, began, shot, seed;
     float wet_was, echo_was, lean, struck, ringing, swell;
     uint32_t dice;
-    uint8_t other, sounds, fresh, planned, looped, turned, moving, rises, group, place, shaped;
+    uint8_t other, sounds, fresh, planned, looped, turned, moving, rises, group, place, shaped, leaves;
+    uint32_t when;
 } snd_drum_voice_t;
 
 typedef struct {
@@ -64,9 +65,9 @@ typedef struct {
     snd_drum_voice_t voice[SND_DRUMS];
     snd_rumble_t rumble;
     float fall, rest[4];
-    uint32_t seed, making, live, crowded, waits;
+    uint32_t seed, making, live, crowded, waits, now;
     uint16_t thrown[2], thrown_was[2], kicks, closes, closed, throws, hiss_at[SND_DRUMS], hiss_length[SND_DRUMS];
-    uint8_t shots;
+    uint8_t shots, hurried;
     float group[2][SND_DRUM_GROUPS][SND_BLOCK], sent[SND_DRUM_SENDS][SND_BLOCK];
     snd_drum_group_t of[SND_DRUM_GROUPS];
     uint32_t used[2], groups, sounding, alone;
@@ -275,6 +276,8 @@ static void snd_drum_hit_from(snd_drums_t *d, uint32_t drum, uint32_t velocity, 
     v->velocity = 0.2f + 0.8f * (float)velocity * (float)velocity * (1.0f / 16129.0f);
     v->gain = v->velocity * v->heard[SND_DRUM_LEVEL] * k->level * d->shapes[shaped];
     v->sounds = v->fresh = 1;
+    v->leaves = 0;
+    v->when = d->now;
     if (d->closes >> drum & 1u) for (uint32_t i = 0; i < SND_DRUMS; i++) if (d->closed >> i & 1u && i != drum) d->voice[i].choke = 0.0f;
 }
 
@@ -632,7 +635,7 @@ static void snd_drums_ahead(snd_drums_t *d, uint32_t sounding)
         if (!v->planned || v->plan.kit != k || v->plan.tune != d->fall || v->plan.choke != 1.0f) { v->choke = 1.0f; snd_drum_plan(v, k, d->fall); return; }
     }
     if (k == &d->kit[drum] && k->noise > 0.0f && d->hiss_length[drum] && v->planned && v->plan.kit == k && v->hiss.made < d->hiss_length[drum] + (uint32_t)SND_HISS_TRIED) {
-        if (sounding < 7u || !(d->waits++ & 3u)) snd_drum_make(d, drum, sounding > 3u ? 32u : 96u);
+        if (sounding < 7u || !(d->waits++ & 3u)) snd_drum_make(d, drum, d->hurried ? 8u : sounding > 3u ? 32u : 96u);
     } else d->making = (drum + 1u) % SND_DRUMS;
 }
 

@@ -68,6 +68,7 @@ fn both_cores(took: &[f64; 7]) -> f64 {
 }
 
 const JOBS: usize = 18;
+const STYLES: u32 = 11;
 const TRACK_OF: [usize; JOBS] = [4, 3, 4, 2, 3, 4, 4, 4, 2, 2, 2, 2, 5, 1, 3, 3, 3, 0];
 
 const CHOSEN: u32 = 0;
@@ -84,8 +85,8 @@ fn sounds(c: &mut Chip, style: u32, block: u32, drums: u32, way: u32) {
         if block % 120 == 0 { if block > 0 { c.call("bench_strike", &[block / 120 - 1]); } c.call("bench_drums", &[drums]); }
         return;
     }
-    if changes && block % 120 == 0 { c.call("bench_kit", &[(style + block / 120 + 1) % 6]); }
-    if changes && block % 120 == 60 { c.call("bench_sounds", &[(style + block / 120 + 1) % 6]); }
+    if changes && block % 120 == 0 { c.call("bench_kit", &[(style + block / 120 + 1) % STYLES]); }
+    if changes && block % 120 == 60 { c.call("bench_sounds", &[(style + block / 120 + 1) % STYLES]); }
     let later = block / 120 * 4;
     if block % 120 == 0 { c.call("bench_notes", &[if later == 0 { drums } else { 0 }]); }
     if later > 0 && block % 120 == later { c.call("bench_drums", &[drums]); }
@@ -141,6 +142,28 @@ fn shared(c: &mut Chip, style: u32, busy: u32, drums: u32, way: u32) -> Timed {
     t
 }
 
+fn random(c: &mut Chip, seed: u32, out: &mut String) -> (f64, f64) {
+    let (mut each, mut most, mut under) = ([0.0; JOBS], 0.0f64, 0.0f64);
+    let cell = BASE + SIZE as u32 - (8 << 10);
+    c.memory.write32(cell, seed);
+    for number in 0..700u32 {
+        c.call("bench_random", &[cell, u32::from(number == 0)]);
+        let (end, _) = block(c, &mut each);
+        let mut look = |t: u32, w: u32| { c.call("bench_look", &[t, w]); c.cpu.regs[0] };
+        let seen = look(0, 9);
+        *out += &format!("{seed} {number} {} {} ", look(0, 10), look(0, 11));
+        let rows: Vec<String> = (0..5).map(|t| (0..9).chain(12..20).map(|w| look(t, w).to_string()).collect::<Vec<_>>().join(" ")).collect();
+        let mix = c.call("bench_mix", &[]);
+        let mut took = [0.0; 7];
+        for job in 0..JOBS { took[TRACK_OF[job]] += each[job]; }
+        took[6] = mix;
+        *out += &format!("{seen} {:.1} | {} | {}\n", end + mix, took.iter().map(|x| format!("{x:.1}")).collect::<Vec<_>>().join(" "), rows.join(" | "));
+        most = most.max(end + mix);
+        under = under.max(end + mix - f64::from(seen));
+    }
+    (most, under)
+}
+
 struct Look { part: usize, over: f64 }
 
 fn play(c: &mut Chip, style: u32, busy: u32, drums: u32, way: u32, counted: bool, look: &Option<Look>) -> Timed {
@@ -156,8 +179,8 @@ fn play(c: &mut Chip, style: u32, busy: u32, drums: u32, way: u32, counted: bool
     const BLOCKS: u32 = 360;
     for block in 0..BLOCKS {
         c.counting = false;
-        if changes && block % 120 == 0 { c.call("bench_kit", &[(style + block / 120 + 1) % 6]); }
-        if changes && block % 120 == 60 { c.call("bench_sounds", &[(style + block / 120 + 1) % 6]); }
+        if changes && block % 120 == 0 { c.call("bench_kit", &[(style + block / 120 + 1) % STYLES]); }
+        if changes && block % 120 == 60 { c.call("bench_sounds", &[(style + block / 120 + 1) % STYLES]); }
         let later = block / 120 * 4;
         if block % 120 == 0 { c.call("bench_notes", &[if later == 0 { drums } else { 0 }]); }
         if later > 0 && block % 120 == later { c.call("bench_drums", &[drums]); }
@@ -188,10 +211,28 @@ fn main() {
         let w: Vec<&str> = l.split_whitespace().collect();
         Some((w.last()?.to_string(), u32::from_str_radix(w.first()?, 16).ok()?))
     }).collect();
+    if a.len() == 8 && a[5] == "random" {
+        let (first, sets) = (a[6].parse::<u32>().unwrap(), a[7].parse::<u32>().unwrap());
+        let next = std::sync::atomic::AtomicU32::new(0);
+        let kept = std::sync::Mutex::new(vec![]);
+        std::thread::scope(|s| for _ in 0..std::thread::available_parallelism().map_or(4, |n| n.get()) { s.spawn(|| loop {
+            let seed = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            if seed >= sets { break; }
+            let mut out = String::new();
+            let r = random(&mut chip(&image, &names), 1000 + 7919 * (first + seed), &mut out);
+            kept.lock().unwrap().push((r, out));
+        }); });
+        let all = kept.into_inner().unwrap();
+        let mut out = String::new();
+        for (_, o) in &all { out += o; }
+        std::fs::write(&a[4], out).unwrap();
+        println!("random {} sets of 700 blocks: longest {:.0} us, count too low by at most {:.0} us", all.len(), all.iter().map(|x| x.0.0).fold(0.0, f64::max), all.iter().map(|x| x.0.1).fold(-999.0, f64::max));
+        return;
+    }
     let given: Vec<f64> = a.iter().skip(5).map(|x| x.parse().unwrap()).collect();
     let look = (given.len() == 5).then(|| Look { part: given[3] as usize, over: given[4] });
     let jobs: Vec<(u32, u32, u32, u32)> = if look.is_some() { vec![(given[0] as u32, given[1] as u32, given[2] as u32, SETTLED)] } else {
-        (0..6).map(|s| (s, 1, 4, SETTLED)).chain((0..6).map(|s| (s, 1, 12, SETTLED))).chain([(0, 0, 0, SETTLED)]).chain((0..6).map(|s| (s, 2, 12, SETTLED))).chain((0..6).map(|s| (s, 1, 4, CHOSEN))).chain((0..6).map(|s| (s, 2, 12, CHANGING))).chain((0..6).map(|s| (s, 2, 12, HELD))).chain((0..6).map(|s| (s, 1, 4, HELD))).chain((0..6).map(|s| (s, 2, 12, HELD_BRIGHT))).chain((0..6).map(|s| (s, 2, 12, BRIGHT))).chain((0..6).map(|s| (s, 1, 4, BRIGHT))).collect()
+        (0..STYLES).map(|s| (s, 1, 4, SETTLED)).chain((0..6).map(|s| (s, 1, 12, SETTLED))).chain([(0, 0, 0, SETTLED)]).chain((0..6).map(|s| (s, 2, 12, SETTLED))).chain((0..6).map(|s| (s, 1, 4, CHOSEN))).chain((0..6).map(|s| (s, 2, 12, CHANGING))).chain((0..STYLES).map(|s| (s, 2, 12, HELD))).chain((0..STYLES).map(|s| (s, 1, 4, HELD))).chain((0..STYLES).map(|s| (s, 2, 12, HELD_BRIGHT))).chain((0..STYLES).map(|s| (s, 2, 12, BRIGHT))).chain((0..STYLES).map(|s| (s, 1, 4, BRIGHT))).collect()
     };
     for (name, slots, each) in [("no loop shaped", 0u32, 0u32), ("16 loops, GATE each", 16, 2), ("16 loops, one effect each, all kinds", 16, 256), ("16 loops, three effects each", 16, 0b1000011), ("16 loops and 5 live, all eight each", 21, 255)] {
         let mut c = chip(&image, &names);
@@ -210,10 +251,17 @@ fn main() {
         for _ in 0..300 { for part in 0..4 { took[part as usize] += c.call("bench_track", &[part]) / 300.0; } }
         println!("fields, {name}: bass {:.1} lead {:.1} stab {:.1} pad {:.1} us, one, one, four and five voices", took[0], took[1], took[2], took[3]);
     }
-    let done: Vec<_> = std::thread::scope(|s| {
-        let all: Vec<_> = jobs.iter().enumerate().map(|(i, &(style, busy, drums, way))| { let (image, names, look) = (&image, &names, &look); s.spawn(move || { let mut c = chip(image, names); let r = play(&mut c, style, busy, drums, way, i == 0, look); (r, c.spent, c.times) }) }).collect();
-        all.into_iter().map(|t| t.join().unwrap()).collect()
-    });
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let kept: Vec<_> = jobs.iter().map(|_| std::sync::Mutex::new(None)).collect();
+    std::thread::scope(|s| for _ in 0..std::thread::available_parallelism().map_or(4, |n| n.get()) { s.spawn(|| loop {
+        let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        if i >= jobs.len() { break; }
+        let (style, busy, drums, way) = jobs[i];
+        let mut c = chip(&image, &names);
+        let r = play(&mut c, style, busy, drums, way, i == 0, &look);
+        *kept[i].lock().unwrap() = Some((r, c.spent, c.times));
+    }); });
+    let done: Vec<_> = kept.into_iter().map(|x| x.into_inner().unwrap().unwrap()).collect();
     let mut worst: HashMap<(u32, bool), f64> = HashMap::new();
     for ((style, busy, drums, way), (t, ..)) in jobs.iter().zip(&done) {
         let most = worst.entry((*way, *drums > 4)).or_insert(0.0);
