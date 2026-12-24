@@ -28,6 +28,7 @@
 #define CTL 32u
 #define FS 44100u
 #define INSTRUMENT_ON_KEYBOARD 1
+#define SND_RARE __attribute__((noinline, section(".text.rare")))
 
 #include <stdint.h>
 #include "fm1_time.h"

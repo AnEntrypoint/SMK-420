@@ -186,6 +186,8 @@ static void put_loops(writer_t *w, const instrument_t *i)
     writer_byte(w, 0);
 }
 
+enum { STORED_KEPT = 32, STORED_ASLEEP = 64 };
+
 static void put_line(writer_t *w, const lines_t *l, const line_t *e)
 {
     int32_t value = 0;
@@ -205,11 +207,14 @@ static void put_line(writer_t *w, const lines_t *l, const line_t *e)
     }
 }
 
-static void put_lines(writer_t *w, const lines_t *l)
+static void put_lines(writer_t *w, const instrument_t *i, int moments)
 {
+    const lines_t *l = &i->lines;
     for (const line_t *e = l->line; e < l->line + LINE_COUNT; e++) {
-        if (e->state != LINE_ON || e->taking) continue;
-        writer_byte(w, e->pad + 1u);
+        uint32_t kept = moments && line_kept(e) && loop_full(&i->loops.loop[e->pad]) && i->loops.loop[e->pad].born == e->loop_born ? e->kept : 0u;
+        if (e->taking || (e->state != LINE_ON && !(e->state == LINE_ASLEEP && kept))) continue;
+        writer_byte(w, (e->pad + 1u) | (kept ? STORED_KEPT : 0u) | (e->state == LINE_ASLEEP ? STORED_ASLEEP : 0u));
+        if (kept) put_two(w, kept);
         put_two(w, e->key);
         put_two(w, (uint32_t)e->before);
         put_two(w, (uint32_t)e->live);
@@ -254,7 +259,7 @@ static void store_says(void *self, writer_t *w)
         writer_byte(w, PART_LOOPS);
         put_loops(w, i);
         writer_byte(w, PART_LINES);
-        put_lines(w, &i->lines);
+        put_lines(w, i, holds == HOLDS_SET);
     }
     writer_byte(w, PART_END);
 }
@@ -513,16 +518,17 @@ static int bring_builds(instrument_t *i)
 static int bring_line(instrument_t *i)
 {
     reader_t *r = &i->bring.reader;
-    uint32_t pad = reader_byte(r), key = take_two(r);
+    uint32_t first = reader_byte(r), pad = first & 31u, kept = first & STORED_KEPT ? take_two(r) : 0u, key = take_two(r), span = 0;
     if (!pad || r->over) return 0;
     line_t come = {.key = (uint16_t)key, .born = i->swapped_step, .pad = (uint8_t)(pad - 1u), .state = LINE_COMING};
     come.before = (int16_t)value_fit((int16_t)take_two(r));
     come.live = come.out = (int16_t)value_fit((int16_t)take_two(r));
+    come.kept = (uint16_t)((kept & ((1u << MOMENTS) - 1u)) | (kept && first & STORED_ASLEEP ? KEPT_ASLEEP : 0u));
     come.steps = JOB[job_of_key(key)].places != 0;
     uint32_t nodes = take_number(r);
-    if (nodes) { come.span = take_number(r); come.from = (uint16_t)take_two(r); come.at = (uint16_t)take_two(r); come.full = reader_byte(r) & 1u; }
+    if (nodes) { span = take_number(r); come.span = (uint16_t)span; come.from = (uint16_t)take_two(r); come.at = (uint16_t)take_two(r); come.full = reader_byte(r) & 1u; }
     if (r->over || pad > LOOP_COUNT || !key_repeats(key) || (of_loop(key) && (key - KEY_LOOPS) / OWN_ROOM != pad - 1u)) return 0;
-    if (nodes > LINE_NODES || (nodes && (come.span > LONGEST || come.span < SHORTEST || nodes > come.span || come.at >= come.span || come.from >= come.span))) return 0;
+    if (nodes > LINE_NODES || (nodes && (span > LONGEST || span < SHORTEST || nodes > come.span || come.at >= come.span || come.from >= come.span))) return 0;
     line_t *slot = lines_slot(&i->lines);
     if (!slot) return 0;
     *slot = come;
@@ -537,7 +543,11 @@ static int bring_line(instrument_t *i)
 static void line_arrives(instrument_t *i, line_t *e)
 {
     lines_t *l = &i->lines;
-    if (lines_find(l, e->key) || !loop_full(&i->loops.loop[e->pad])) { line_drop(l, e); return; }
+    int asleep = (e->kept & KEPT_ASLEEP) != 0;
+    if ((!asleep && lines_find(l, e->key)) || !loop_full(&i->loops.loop[e->pad])) { line_drop(l, e); return; }
+    e->kept &= (uint16_t)~KEPT_ASLEEP;
+    e->loop_born = i->loops.loop[e->pad].born;
+    if (asleep) { line_sleeps(e, e->born); return; }
     if (i->bring.holds == HOLDS_LOOPS && e->key < KEY_LOOPS) e->before = (int16_t)value_at(i, e->key);
     e->state = LINE_ON;
     if (!line_runs(e)) value_to(i, e->key, e->live);
@@ -568,8 +578,13 @@ static void bring_lines(instrument_t *i)
     }
 }
 
-static void moments_swap(instrument_t *i)
+static void moments_swap(instrument_t *i, int brings)
 {
+    for (line_t *e = i->lines.line; e < i->lines.line + LINE_COUNT; e++) {
+        if (e->state != LINE_ASLEEP && e->state != LINE_ON) continue;
+        if (brings == ((e->kept & KEPT_ASIDE) != 0)) line_drop(&i->lines, e);
+        else e->kept ^= KEPT_ASIDE;
+    }
     uint8_t *a = (uint8_t *)i->moment, *b = (uint8_t *)i->aside, was[60];
     for (uint32_t n = 0, piece = sizeof was; n < sizeof i->moment; n += piece) {
         if (piece > sizeof i->moment - n) piece = sizeof i->moment - n;
@@ -652,7 +667,7 @@ static void bring_run(instrument_t *i)
         i->now = i->coming;
         i->now.value[0][J_LIGHT] = light;
         i->now.value[0][J_OUTPUT] = output;
-        moments_swap(i);
+        moments_swap(i, 1);
         phrases_swap(i);
         i->route.sound = i->now.sound;
         instrument_everything(i);

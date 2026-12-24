@@ -33,7 +33,7 @@ static uint32_t controls_side_of(const controls_t *c, uint32_t hold)
     return c->far_holds >> hold & 1u ? 1u : c->own_holds >> hold & 1u ? 0u : c->side;
 }
 
-static int controls_pair(const controls_t *c) { return c->pair && !c->side && (c->held & c->pair) == c->pair; }
+static int controls_pair(const controls_t *c) { return c->pair && (c->held & c->pair) == c->pair; }
 static uint32_t controls_hold(const controls_t *c)
 {
     if (!controls_pair(c)) return c->depth ? c->order[c->depth - 1u] : NO_HOLD;

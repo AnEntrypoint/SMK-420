@@ -465,6 +465,64 @@ static void a_held_pad_has_the_knobs(void)
     EXPECT("held without a turn it erases", !loop_full(&in.loops.loop[0]));
 }
 
+static void setup_key(uint32_t k) { press(PATCH); wait(400); key(k, 60); let(PATCH); wait(700); }
+static int runs_now(uint32_t pad, uint32_t job) { line_t *e = lines_find(&in.lines, sound_key(SOUND_BASS, job)); return e && line_runs(e) && e->pad == pad; }
+static int swings(uint32_t job) { int32_t low = VALUE_TOP, high = 0; for (uint32_t n = 0; n < 260; n++) { wait(10); int32_t v = is(SOUND_BASS, job); low = v < low ? v : low; high = v > high ? v : high; } return high - low > 2000; }
+static void a_setup_brings_its_moves(void)
+{
+    fresh();
+    loop_of(0, 20, 4);
+    wait(900);
+    draw(K4, NO_HOLD);
+    wait(2500);
+    EXPECT("the move runs", runs_now(0, J_FILTER) && swings(J_FILTER));
+    int32_t shape = is(SOUND_BASS, J_SHAPE);
+    setup_key(6);
+    EXPECT("stored", in.moment[6].used);
+    draw(K8, NO_HOLD);
+    wait(2500);
+    tap_pad(0);
+    wait(900);
+    setup_key(6);
+    EXPECT("called: its loop plays, its move runs", loop_sounds(&in.loops.loop[0]) && runs_now(0, J_FILTER) && swings(J_FILTER));
+    EXPECT("the one made later does not", !lines_find(&in.lines, sound_key(SOUND_BASS, J_SHAPE)) && is(SOUND_BASS, J_SHAPE) == shape);
+    setup_key(7);
+    press(BACK); press(SEQ); let(SEQ); let(BACK);
+    wait(700);
+    EXPECT("all moves are off", !lines_on());
+    setup_key(0);
+    EXPECT("A1 knows none", !lines_on());
+    setup_key(6);
+    EXPECT("after another setup it comes back too", runs_now(0, J_FILTER) && swings(J_FILTER));
+    tap(BACK);
+    wait(700);
+    EXPECT("one step back: it rests again", !lines_on());
+    setup_key(6);
+    EXPECT("and can be called again", runs_now(0, J_FILTER));
+    press(PATCH); wait(400); key(6, 1300); let(PATCH); wait(700);
+    EXPECT("emptied", !in.moment[6].used);
+    for (uint32_t n = 0; n < LINE_COUNT; n++) EXPECT("nothing is kept for an empty key", !(in.lines.line[n].kept >> 6 & 1u));
+    fresh();
+    loop_of(0, 20, 4);
+    wait(900);
+    draw(K4, NO_HOLD);
+    wait(2500);
+    setup_key(6);
+    tap(BACK);
+    wait(200);
+    EXPECT("the move is taken back", !lines_on());
+    setup_key(6);
+    EXPECT("the setup still has it", runs_now(0, J_FILTER));
+    setup_key(0);
+    instrument_pad(&in, 0, 100); wait(2300); instrument_pad(&in, 0, 0);
+    wait(500);
+    EXPECT("erased", !loop_full(&in.loops.loop[0]));
+    loop_of(0, 20, 4);
+    wait(900);
+    setup_key(6);
+    EXPECT("another loop on the pad does not get the old move", !lines_on());
+}
+
 static uint32_t briefs_on(void) { uint32_t on = 0; for (uint32_t n = 0; n < BRIEF_COUNT; n++) on += in.brief[n].key != NO_KEY; return on; }
 
 static void moments_come_back(void)
@@ -549,6 +607,7 @@ static void a_move_rests_under_a_moment(void)
 
 int main(void)
 {
+    a_setup_brings_its_moves();
     moments_come_back();
     a_move_rests_under_a_moment();
     a_held_pad_has_the_knobs();

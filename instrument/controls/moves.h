@@ -201,7 +201,7 @@ static void loops_settle(instrument_t *i, uint32_t step, uint32_t since, int str
         for (line_t *e = i->lines.line; e < i->lines.line + LINE_COUNT; e++) {
             if (e->state != LINE_ON || e->pad != pad) continue;
             if (!full && p->state == LOOP_EMPTY) line_leaves(i, e, step);
-            else if (full && e->taking) line_fits(&i->lines, e, loop_period(p), since ? since : loop_period(p), stretches);
+            else if (full && e->taking) { line_fits(&i->lines, e, loop_period(p), since ? since : loop_period(p), stretches); e->loop_born = p->born; }
         }
         if (full && i->took == pad + 1u) take_shapes(i, pad);
         for (uint32_t k = 0; k < SND_SHAPES; k++) snd_rig_shape(i->rig, pad, k, full ? p->own[OWN_SHAPES + k] : 0);
@@ -286,6 +286,7 @@ static void hand_moves(instrument_t *i, uint32_t key, int32_t value, int flat, i
         e->touched_ms = i->ms;
         e->out = (int16_t)value;
         e->taking = p->state == LOOP_RECORDING;
+        e->loop_born = p->born;
         e->steps = JOB[job_of_key(key)].places != 0;
         if (!flat && !line_moves(l, e, e->taking ? (uint32_t)LONGEST : loop_period(p), line_place(i, e, now), value)) says(i, SAYS_FLAT, pad);
     } else if (!flat) says(i, SAYS_FLAT, pad);

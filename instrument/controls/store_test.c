@@ -659,6 +659,7 @@ static void long_move(uint32_t key, uint32_t bend, uint32_t pad)
 {
     line_t *e = lines_begin(&in.lines, key, pad, 0, value_rests(&in, key), ++in.loops.step);
     uint32_t span = loop_period(&in.loops.loop[pad]);
+    e->loop_born = in.loops.loop[pad].born;
     (void)line_moves(&in.lines, e, span, 0, 0);
     for (uint32_t t = 0; t < span - 15u; t += 15u) { e->live = (int16_t)(t * bend % 16000u); (void)line_goes_on(&in.lines, e, t); }
     e->touched = HAND_OFF;
@@ -721,7 +722,7 @@ static void hands_on_loops(void)
     for (uint32_t n = 0; n < 6; n++) { tap(BACK); wait(300); EXPECT("undo finds only loops with notes", loops_have_notes()); }
 }
 
-#define STORED_FORM 0x3c106427u
+#define STORED_FORM 0x868e96eeu
 static void hands_while_it_comes(void)
 {
     enum { TURNED, PLAYED, BACK_KNOB, BACK_SEQ, MOMENT, STEP_BACK, ACTS };
@@ -734,6 +735,8 @@ static void hands_while_it_comes(void)
     for (uint32_t n = 0; n < 3; n++) long_move(keys[n], 7u + n, 1);
     in.moment[2] = in.now;
     in.moment[2].used = 1;
+    lines_keep(&in, 2, 1);
+    line_sleeps(lines_find(&in.lines, keys[2]), in.loops.step - 5u);
     in.now.sung[3] = SOUND_LEAD + 1u;
     in.now.sung_note[3] = 61;
     (void)phrase_add(&in.phrase, 0, 200, 40, 90);
@@ -741,7 +744,7 @@ static void hands_while_it_comes(void)
     in.phrase.sound = SOUND_PAD;
     phrase_t phrase = in.phrase;
     uint32_t whole = lines_kept(&in.lines, shaped[0]);
-    EXPECT("three moves", whole == 3);
+    EXPECT("two moves run, one sleeps for its setup", whole == 2);
     open_store();
     tap(OCTAVE_UP);
     EXPECT("stored", in.store.state == STORE_DONE);
@@ -757,18 +760,20 @@ static void hands_while_it_comes(void)
         if (act == PLAYED) own_set(&in, NO_HOLD, K8, 5000);
         if (act == BACK_KNOB) own_set(&in, BACK, K8, 0);
         if (act == BACK_SEQ) { lines_stop_coming(&in); swap_keep(&in); lines_leave(&in, in.swapped_step, KEY_LIVE); }
-        if (act == MOMENT) moment_call(&in, &in.moment[2]);
+        if (act == MOMENT) for (uint32_t n = 0; n < 200 && in.bring.state != BRING_NONE; n++) turn();
+        if (act == MOMENT) moment_call(&in, 2);
         if (act == STEP_BACK) undo(&in);
         for (uint32_t n = 0; n < 200; n++) turn();
         EXPECT("the rest has come", in.bring.state == BRING_NONE);
         lines_are_sound();
+        if (act == MOMENT) EXPECT("the setup has its three moves again", lines_find(&in.lines, keys[0]) && lines_find(&in.lines, keys[1]) && lines_find(&in.lines, keys[2]) && line_runs(lines_find(&in.lines, keys[2])));
         if (act == STEP_BACK) EXPECT("nothing of the set is left", !lines_kept(&in.lines, shaped[1]) && !in.phrase.count);
-        if (act == TURNED && after > 12) EXPECT("the other moves are there", lines_find(&in.lines, keys[1]) && lines_find(&in.lines, keys[2]) && lines_find(&in.lines, keys[0]) && !line_runs(lines_find(&in.lines, keys[0])));
+        if (act == TURNED && after > 12) EXPECT("the other moves are there", lines_find(&in.lines, keys[1]) && !lines_find(&in.lines, keys[2]) && lines_find(&in.lines, keys[0]) && !line_runs(lines_find(&in.lines, keys[0])));
     }
     uint32_t form = 2166136261u;
     for (uint32_t n = 0; n < sizeof chip; n++) if (chip[n] != 0xFFu) form = (form ^ chip[n] ^ n) * 16777619u;
-    if (PLACE_LAYOUT != 3 || form != STORED_FORM) printf("layout %u, form 0x%08x\n", (unsigned)PLACE_LAYOUT, form);
-    EXPECT("what is stored has a new layout number when its form changes", PLACE_LAYOUT == 3 && form == STORED_FORM);
+    if (PLACE_LAYOUT != 4 || form != STORED_FORM) printf("layout %u, form 0x%08x\n", (unsigned)PLACE_LAYOUT, form);
+    EXPECT("what is stored has a new layout number when its form changes", PLACE_LAYOUT == 4 && form == STORED_FORM);
     power_on();
     in.now.value[0][J_SET] = (int16_t)place_value(J_SET, 0);
     bring_asks(&in, 1);

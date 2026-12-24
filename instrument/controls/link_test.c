@@ -855,8 +855,72 @@ static void hostile(uint32_t seed)
     EXPECT("whatever was said, the keyboard is itself again", !in.controls.side && !in.route.far && !in.controls.far_holds && !in.out.linked && !in.far_pads);
 }
 
+static uint32_t heard_at(uint32_t type, uint32_t channel, uint32_t one) { for (uint32_t n = 0; n < heards; n++) if (heard[n].type == type && heard[n].channel == channel && heard[n].one == one) return n + 1u; return 0; }
+static void automation_over_there(void)
+{
+    for (uint32_t side = 0; side < 2; side++) {
+        fresh(1);
+        if (side) tap(BT);
+        for (uint32_t n = 0; n < 4; n++) state(n, FAR_PLAYS);
+        wait(50);
+        clear();
+        tap(FADER_BANK);
+        wait(50);
+        EXPECT("tapped: the live effects of the side in hand", count_of(9, 16, 124) == side && in.automation == !side);
+        clear();
+        press(FADER_BANK);
+        instrument_pad(&in, 2, 100);
+        wait(30);
+        EXPECT("held, then the loop that is meant", heard_at(9, 16, 48) && heard_at(9, 10, 66) > heard_at(9, 16, 48) && !count_of(9, 10, 38));
+        clear();
+        instrument_turn(&in, K2, 300);
+        wait(40);
+        EXPECT("the knob is its GATE", steps_of(16, 21) > 0);
+        instrument_pad(&in, 2, 0);
+        wait(500);
+        EXPECT("touched, it stays in hand", held_notes[10][66]);
+        instrument_pad(&in, 3, 100);
+        wait(30);
+        EXPECT("another takes over", !held_notes[10][66] && held_notes[10][67]);
+        instrument_pad(&in, 1, 100);
+        wait(30);
+        EXPECT("two at once", held_notes[10][65] && held_notes[10][67]);
+        clear();
+        press(KNOB_BANK);
+        instrument_turn(&in, K3, 300);
+        wait(40);
+        EXPECT("with KNOB BANK the whole loop", held_notes[16][49] && !held_notes[16][109] && steps_of(16, 22) > 0);
+        let(KNOB_BANK);
+        instrument_pad(&in, 1, 0);
+        instrument_pad(&in, 3, 0);
+        let(FADER_BANK);
+        wait(40);
+        EXPECT("all let go", !held_notes[16][49] && !held_notes[16][48] && !held_notes[10][65] && !held_notes[10][66] && !held_notes[10][67]);
+        press(KNOB_BANK);
+        wait(30);
+        EXPECT("KNOB BANK alone", held_notes[16][109] && !held_notes[16][49]);
+        press(FADER_BANK);
+        wait(30);
+        EXPECT("both: flat", !held_notes[16][109] && held_notes[16][49]);
+        let(FADER_BANK);
+        wait(30);
+        EXPECT("back to KNOB BANK", held_notes[16][109] && !held_notes[16][49] && !held_notes[16][48]);
+        let(KNOB_BANK);
+        press(FADER_BANK);
+        instrument_pad(&in, 0, 100);
+        wait(20);
+        let(FADER_BANK);
+        wait(30);
+        EXPECT("meant until its own release", held_notes[10][64] && !held_notes[16][48]);
+        instrument_pad(&in, 0, 0);
+        wait(30);
+        EXPECT("and then not", !held_notes[10][64]);
+    }
+}
+
 int main(void)
 {
+    automation_over_there();
     session();
     whose_side();
     low_keys();

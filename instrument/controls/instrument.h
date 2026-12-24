@@ -82,7 +82,7 @@ typedef struct {
     uint8_t station, tempo_set, tapped, notice, notice_with, swapped, sustain, half_double, echo_thrown, drops, tops, again_on, chosen, refresh_sound, refresh_job, refreshing, loop_place[CONTROL_KNOBS], loop_seen;
     uint16_t swapped_step;
     uint32_t touched_ms, drum_ms, dead_ms, far_open_ms, sustained[SOUND_DRUMS][4];
-    uint16_t far_pads, far_open, repeats_far;
+    uint16_t far_pads, far_means, far_touch, far_open, repeats_far;
     uint8_t live, takes_note, next_sung, next_note, takes_phrase, outside, arps_far, dead, mc_seen, mc_played, picked_far, mc_choice[CHOICES];
 } instrument_t;
 
@@ -650,7 +650,7 @@ static void lines_stop_coming(instrument_t *i)
     for (uint32_t n = 0; n < LINE_COUNT; n++) if (i->lines.line[n].state == LINE_COMING) line_drop(&i->lines, &i->lines.line[n]);
 }
 
-static void moments_swap(instrument_t *i);
+static void moments_swap(instrument_t *i, int brings);
 
 static void loops_become(instrument_t *i, uint32_t playing)
 {
@@ -689,7 +689,7 @@ SND_RARE static void undo(instrument_t *i)
         else if (what == SWAPPED_PHRASE) phrases_swap(i);
         else if (what != SWAPPED_SET) (void)loops_undo(l, NO_PAD, now);
         if (what == SWAPPED_ALL || what == SWAPPED_LOOPS) lines_stop_coming(i);
-        if (what == SWAPPED_ALL) { moments_swap(i); phrases_swap(i); }
+        if (what == SWAPPED_ALL) { moments_swap(i, 0); phrases_swap(i); }
         steps_back(i, i->swapped_step, ~0u);
         if (i->now.value[0][J_TEMPO] != here.value[0][J_TEMPO]) tempo_set(i, BPM_LOWEST + 100u * job_place(J_TEMPO, i->now.value[0][J_TEMPO]));
         instrument_everything(i);
@@ -773,15 +773,28 @@ SND_RARE static void speed_all(instrument_t *i, int32_t by)
     i->half_double = (uint8_t)(by ? by + 2 : 0);
 }
 
-SND_RARE static void moment_call(instrument_t *i, const set_t *m)
+static int line_of_setup(const line_t *e) { return e->key < KEY_LOOPS || (of_loop(e->key) && (e->key - KEY_LOOPS) % OWN_ROOM == OWN_LEVEL); }
+static int line_runs_in(const instrument_t *i, const line_t *e, uint32_t place) { return line_kept(e) && e->kept >> place & 1u && loop_full(&i->loops.loop[e->pad]) && i->loops.loop[e->pad].born == e->loop_born; }
+SND_RARE static void lines_keep(instrument_t *i, uint32_t place, int keeps)
 {
+    for (line_t *e = i->lines.line; e < i->lines.line + LINE_COUNT; e++) {
+        if (e->kept & KEPT_ASIDE) continue;
+        e->kept &= (uint16_t)~(1u << place);
+        if (keeps && e->state == LINE_ON && line_of_setup(e)) e->kept |= (uint16_t)(1u << place);
+    }
+}
+
+SND_RARE static void moment_call(instrument_t *i, uint32_t place)
+{
+    const set_t *m = &i->moment[place];
     uint8_t sound = i->now.sound;
     uint16_t playing = i->now.playing;
     swap_keep(i);
     i->swapped = SWAPPED_MOMENT;
     i->was.playing = (uint16_t)loops_heard_next(i);
     lines_stop_coming(i);
-    for (line_t *e = i->lines.line; e < i->lines.line + LINE_COUNT; e++) if (e->state == LINE_ON && (e->key < KEY_LOOPS || (of_loop(e->key) && (e->key - KEY_LOOPS) % OWN_ROOM == OWN_LEVEL))) line_sleeps(e, i->swapped_step);
+    for (line_t *e = i->lines.line; e < i->lines.line + LINE_COUNT; e++) if (e->state == LINE_ON && line_of_setup(e)) line_sleeps(e, i->swapped_step);
+    for (line_t *e = i->lines.line; e < i->lines.line + LINE_COUNT; e++) if (e->state == LINE_ASLEEP && line_runs_in(i, e, place) && !lines_find(&i->lines, e->key)) line_wakes(e, i->swapped_step);
     int16_t light = i->now.value[0][J_LIGHT], output = i->now.value[0][J_OUTPUT], tempo = i->now.value[0][J_TEMPO];
     i->now = *m;
     i->now.sound = sound;
@@ -900,9 +913,10 @@ SND_RARE static void choice(instrument_t *i, uint32_t hold, uint32_t key, int on
             i->moment[key].used = 1;
             i->moment[key].playing = 0;
             for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) i->moment[key].playing |= (uint16_t)((uint32_t)loop_sounds(&i->loops.loop[pad]) << pad);
+            lines_keep(i, key, 1);
             i->moments_done |= (uint16_t)(1u << key);
             says(i, SAYS_STORED, key);
-        } else if (!on && !(i->moments_done >> key & 1u) && i->ms - i->choice_ms[key] < HOLD_MS) { moment_call(i, &i->moment[key]); says(i, SAYS_CALLED, key); }
+        } else if (!on && !(i->moments_done >> key & 1u) && i->ms - i->choice_ms[key] < HOLD_MS) { moment_call(i, key); says(i, SAYS_CALLED, key); }
         if (!on) i->moments_done &= (uint16_t)~(1u << key);
         return;
     default: return;
@@ -1182,7 +1196,8 @@ SND_RARE static int tapped_twice(instrument_t *i, uint32_t button)
     return 0;
 }
 
-SND_RARE static void own_tap(void *self, uint32_t button)
+SND_RARE static int mc_shapes(instrument_t *i);
+static void own_tap(void *self, uint32_t button)
 {
     instrument_t *i = self;
     uint32_t sound = i->now.sound, now = instrument_tick(i);
@@ -1193,7 +1208,9 @@ SND_RARE static void own_tap(void *self, uint32_t button)
     case OCTAVE_UP: route_octave(&i->route, 1); return;
     case PATCH: i->now.sound = i->route.sound = (uint8_t)((sound + 1u) % SOUND_DRUMS); return;
     case PARA: if (i->automation) { i->station = 1; i->automation = 0; live_shapes(i); } else i->station ^= 1u; return;
-    case FADER_BANK: i->automation ^= 1u; live_shapes(i); says(i, SAYS_AUTOMATION, i->automation); return;
+    case FADER_BANK:
+        if (mc_shapes(i)) return;
+        i->automation ^= 1u; live_shapes(i); says(i, SAYS_AUTOMATION, i->automation); return;
     case ARP: i->now.arps ^= (uint8_t)(1u << sound); if (!(i->now.arps >> sound & 1u)) i->now.value[sound][J_ARP_LATCH] = 0; arps_set(i, sound); if (plays(i)) i->tempo_set = 1; else if (i->now.arps && !i->beat.follows) i->loops.top = now; return;
     case NOTE_REPEAT: i->now.repeats ^= 1u; if (!i->now.repeats) { i->repeat.latched = 0; i->now.value[0][J_REPEAT_LATCH] = 0; } repeat_set(i); return;
     case SCALE: i->now.scales ^= 1u; instrument_apply(i, 0, J_PITCH); for (uint32_t s = 1; s < SOUND_DRUMS; s++) instrument_apply(i, s, J_PITCH); return;
@@ -1254,6 +1271,7 @@ SND_RARE static void instrument_button(instrument_t *i, uint32_t button, int dow
         return;
     }
     controls_button(&i->controls, button, down, i->ms);
+    mc_banks(i);
 }
 
 static int32_t clicks_of(instrument_t *i, uint32_t knob, uint32_t job, int32_t by)
@@ -1370,6 +1388,7 @@ static void pads_held(instrument_t *i)
         if (!(i->choices >> key & 1u) || i->key[key].sound != PATCH || i->moments_done >> key & 1u || i->ms - i->choice_ms[key] < ERASE_MS) continue;
         if (i->mc_choice[key]) continue;
         i->moment[key].used = 0;
+        lines_keep(i, key, 0);
         i->moments_done |= (uint16_t)(1u << key);
         says(i, SAYS_EMPTIED, key);
     }

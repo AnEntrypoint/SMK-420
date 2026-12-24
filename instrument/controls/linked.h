@@ -6,6 +6,7 @@ enum { MC_LOOPS = 36, MC_DRUMS = 52, MC_KEYS_CHANNEL = 13, MC_PADS_CHANNEL = 10,
 enum { MC_REC = 95, MC_PLAY = 81, MC_UNDO = 94, MC_CLEAR = 91, MC_TAP = 88, MC_SAVE = 93, MC_FX = 110, MC_BIG = 109, MC_KNOBS = 20, MC_LEVELS = 36, MC_TEMPO = 56, MC_LOAD = 113 };
 enum { MC_CUTOFF = 12, MC_FILTER_TYPE = 34, MC_FAMILY = 112, MC_NEXT_SOUND = 1, MC_AS_IT_CAME = 2, MC_WANTS_BEAT = 8, MC_TICKS = TICKS_A_BEAT / 64, DEAD_MS = 2000, FAR_OPEN_MS = 10000 };
 enum { MC_ROLLS = 5, MC_RATES = 5, MC_MOD_RATES = 8, MC_FILTERS = 8, MC_RANGE = 1024, MC_ROLL_OFF = 492 };
+enum { MC_MEANS = 64, MC_AUTOMATION = 48, MC_FLAT = 49, MC_LIVE_SHAPES = 124 };
 enum { FROM_FAR = 0x17 };
 
 static int32_t clicks_of(instrument_t *i, uint32_t knob, uint32_t job, int32_t by);
@@ -32,6 +33,26 @@ static void mc_aims(instrument_t *i)
     i->link.undo_down = 1;
     link_note(&i->link, MC, MC_UNDO, 127);
 }
+
+static void mc_note_is(instrument_t *i, uint32_t note, int on) { if (link_down(&i->link, MC, note) != on) link_note(&i->link, MC, note, on ? 127 : 0); }
+static void mc_means(instrument_t *i, uint32_t pads)
+{
+    for (uint32_t pad = 0, gone = i->far_means & ~pads; gone; pad++, gone >>= 1) if (gone & 1u) link_note(&i->link, MC_PADS_CHANNEL, MC_MEANS + pad, 0);
+    for (uint32_t pad = 0, new = pads & ~i->far_means; new; pad++, new >>= 1) if (new & 1u) link_note(&i->link, MC_PADS_CHANNEL, MC_MEANS + pad, 127);
+    i->far_means = (uint16_t)pads;
+}
+static void mc_banks(instrument_t *i)
+{
+    uint32_t held = i->controls.held;
+    int levels = (int)(held >> FADER_BANK & 1u), big = (int)(held >> KNOB_BANK & 1u);
+    if (!mc_there(i)) return;
+    if (!levels) mc_means(i, i->far_means & i->far_touch);
+    mc_note_is(i, MC_BIG, big && !levels);
+    mc_note_is(i, MC_AUTOMATION, levels);
+    mc_note_is(i, MC_FLAT, big && levels);
+}
+
+static int mc_shapes(instrument_t *i) { if (!mc_there(i) || !mc_side(i)) return 0; link_tap(&i->link, MC, MC_LIVE_SHAPES); return 1; }
 
 static void mc_shows(instrument_t *i) { far_held(&i->far, controls_hold(&i->controls), i->ms); }
 
@@ -92,7 +113,7 @@ static void mc_ends(instrument_t *i)
     mc_goes_to(i, SIDE_SMK);
     link_forgets(&i->link);
     memset(i->mc_choice, 0, sizeof i->mc_choice);
-    i->far_pads = 0;
+    i->far_pads = i->far_means = i->far_touch = 0;
     i->far.station = 0;
     i->far.inputs = 0;
     i->picked_far = 0;
@@ -197,7 +218,7 @@ static int mc_has(const instrument_t *i, uint32_t hold, uint32_t control)
     case SEQ: case ARP: case NOTE_REPEAT: case SCALE: case CHORD: return 0;
     case KNOB_BANK: return control < CONTROL_KNOBS || control == F2 || mc_side(i);
     case GLOBE: return control == K3 || (control == K1 && i->far.inputs) || (mc_side(i) && control != K4 && control != K6 && control != K8 && control != F4);
-    case FADER_BANK: return control >= F1 ? i->picked_far || (i->picked_loop >= LOOP_COUNT && i->picked_drum >= LOW_KEYS && (control == F2 || mc_side(i))) : mc_side(i);
+    case FADER_BANK: return control >= F1 ? i->picked_far || (i->picked_loop >= LOOP_COUNT && i->picked_drum >= LOW_KEYS && (control == F2 || mc_side(i))) : mc_side(i) || i->far_means;
     case PARA: return mc_side(i);
     default: return control == F2 || mc_side(i);
     }
@@ -206,7 +227,7 @@ static int mc_has(const instrument_t *i, uint32_t hold, uint32_t control)
 static uint32_t mc_control(const instrument_t *i, uint32_t hold, uint32_t control)
 {
     uint32_t page = far_page_of(hold);
-    return i->far.station && control < CONTROL_KNOBS && page != PAGE_PARA && page != PAGE_BIG && page != PAGE_FX ? control | FAR_OF_STATION : control;
+    return i->far.station && !i->far_means && control < CONTROL_KNOBS && page != PAGE_PARA && page != PAGE_BIG && page != PAGE_FX ? control | FAR_OF_STATION : control;
 }
 
 static int32_t mc_get(void *self, uint32_t hold, uint32_t control)
@@ -300,7 +321,7 @@ static void mc_hold(void *self, uint32_t button, int on)
         if (button == FX || button == KNOB_BANK || button == GLOBE) mc_aims(i);
     }
     if (button == FX) link_note(l, MC, MC_FX, on ? 127 : 0);
-    else if (button == KNOB_BANK) link_note(l, MC, MC_BIG, on ? 127 : 0);
+    else if (button == KNOB_BANK) mc_banks(i);
     else if (button == GLOBE && on) link_tap(l, MC, MC_TAP);
     else if (button != PATCH && button != PARA) own_hold(i, button, on);
 }
@@ -341,6 +362,12 @@ static int mc_pad(instrument_t *i, uint32_t pad, uint32_t velocity)
 {
     uint32_t hold = controls_hold(&i->controls), bit = 1u << pad;
     if (!velocity) {
+        if (i->far_touch & bit) {
+            i->far_touch &= (uint16_t)~bit;
+            if (i->far_touch) mc_means(i, i->far_touch);
+            mc_banks(i);
+            return 1;
+        }
         if (!(i->far_pads & bit)) return 0;
         i->far_pads &= (uint16_t)~bit;
         if (mc_there(i)) link_note(&i->link, MC_PADS_CHANNEL, MC_LOOPS + pad, 0);
@@ -355,6 +382,8 @@ static int mc_pad(instrument_t *i, uint32_t pad, uint32_t velocity)
         i->far.picked = (uint8_t)pad;
         i->picked_far = 1;
         i->picked_drum = i->picked_loop = NOBODY;
+        i->far_touch |= (uint16_t)bit;
+        mc_means(i, i->far_touch);
         return 1;
     }
     if (hold == BACK) mc_aims(i);

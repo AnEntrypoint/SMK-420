@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 lanmower */
+#ifndef SND_RARE
 #define SND_RARE __attribute__((noinline, section(".text.rare")))
+#endif
 #include "../../instrument/controls/lights.h"
 #include "../../instrument/controls/ways.h"
 #include "../../instrument/controls/heard.h"

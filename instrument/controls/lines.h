@@ -5,16 +5,17 @@
 #include "loops.h"
 
 enum { LINE_COUNT = 96, LINE_NODES = 3072, NO_NODE = 0xFFFF, HAND_MS = 120, TOUCH_MS = 500, JUMP = 1024, SMALL_STEP = 256, REST_TICKS = 48, LONG_REST_TICKS = 240, LINE_AWAY = 24, CONE = 4096, SEAM_TICKS = 15 };
+enum { KEPT_ASIDE = 1u << 15, KEPT_ASLEEP = 1u << 14 };
 enum { LINE_FREE, LINE_ON, LINE_ASLEEP, LINE_COMING };
 enum { HAND_OFF, HAND_RESTS, HAND_WRITES };
 
 typedef struct { uint16_t at; int16_t value; uint16_t next; } node_t;
 typedef struct {
-    uint32_t touched_ms, span;
+    uint32_t touched_ms;
     int32_t low, high;
-    uint16_t key, born, gone, head, tail, base, reads, from, at, nodes, passed;
+    uint16_t key, born, gone, woke, slept, kept, loop_born, span, head, tail, base, reads, from, at, nodes, passed;
     int16_t live, before, out;
-    uint8_t state, touched, taking, pad, slide, steps, full;
+    uint8_t state, touched, pad, slide, taking : 1, steps : 1, full : 1;
 } line_t;
 typedef struct { line_t line[LINE_COUNT]; node_t node[LINE_NODES]; uint16_t free, used; } lines_t;
 
@@ -37,16 +38,19 @@ static void line_flat(lines_t *l, line_t *e)
     if (line_runs(e)) { l->node[e->tail].next = l->free; l->free = e->head; l->used = (uint16_t)(l->used - e->nodes); }
     e->head = e->tail = e->base = e->reads = NO_NODE;
     e->nodes = 0;
-    e->taking = e->full = 0;
+    e->taking = 0;
+    e->full = 0;
 }
 
 static void line_drop(lines_t *l, line_t *e) { if (e->state == LINE_FREE) return; line_flat(l, e); e->state = LINE_FREE; }
-static void line_sleeps(line_t *e, uint32_t step) { e->state = LINE_ASLEEP; e->gone = (uint16_t)step; e->touched = e->taking = 0; }
+static void line_sleeps(line_t *e, uint32_t step) { e->state = LINE_ASLEEP; e->gone = (uint16_t)step; e->touched = 0; e->taking = 0; }
+static int line_kept(const line_t *e) { return e->kept && !(e->kept & KEPT_ASIDE); }
+static void line_wakes(line_t *e, uint32_t step) { e->state = LINE_ON; e->slept = e->gone; e->woke = (uint16_t)step; }
 
 static int lines_give_up_one(lines_t *l)
 {
     line_t *oldest = 0;
-    for (line_t *e = l->line; e < l->line + LINE_COUNT; e++) if (e->state == LINE_ASLEEP && (!oldest || (int16_t)(e->gone - oldest->gone) < 0)) oldest = e;
+    for (line_t *e = l->line; e < l->line + LINE_COUNT; e++) if (e->state == LINE_ASLEEP && (!oldest || line_kept(e) < line_kept(oldest) || (line_kept(e) == line_kept(oldest) && (int16_t)(e->gone - oldest->gone) < 0))) oldest = e;
     if (oldest) line_drop(l, oldest);
     return oldest != 0;
 }
@@ -121,7 +125,7 @@ static line_t *lines_begin(lines_t *l, uint32_t key, uint32_t pad, int32_t value
 
 static int line_moves(lines_t *l, line_t *e, uint32_t span, uint32_t ticks, int32_t value)
 {
-    e->span = span > LONGEST ? LONGEST : span ? span : 1u;
+    e->span = (uint16_t)(span > LONGEST ? (uint32_t)LONGEST : span ? span : 1u);
     e->from = e->at = (uint16_t)(ticks % e->span);
     return line_adds(l, e, e->at, value);
 }
@@ -255,7 +259,7 @@ static void line_fits(lines_t *l, line_t *e, uint32_t length, uint32_t since, in
         e->tail = (uint16_t)n;
         e->nodes = (uint16_t)kept;
     }
-    e->span = length;
+    e->span = (uint16_t)length;
     e->at = (uint16_t)(e->at % length);
     e->from = l->node[e->head].at;
     e->base = e->reads = NO_NODE;
@@ -263,9 +267,10 @@ static void line_fits(lines_t *l, line_t *e, uint32_t length, uint32_t since, in
 
 static void lines_step_back(lines_t *l, uint32_t step, uint32_t pads)
 {
-    for (line_t *e = l->line; e < l->line + LINE_COUNT; e++) if (e->state == LINE_ON && e->born == (uint16_t)step && pads >> e->pad % 32u & 1u) line_drop(l, e);
+    for (line_t *e = l->line; e < l->line + LINE_COUNT; e++) if (e->state == LINE_ON && e->born == (uint16_t)step && pads >> e->pad % 32u & 1u) { if (line_kept(e)) line_sleeps(e, step); else line_drop(l, e); }
+    for (line_t *e = l->line; e < l->line + LINE_COUNT; e++) if (e->state == LINE_ON && e->woke == (uint16_t)step && e->woke != e->slept && pads >> e->pad % 32u & 1u) { line_sleeps(e, e->slept); e->woke = e->slept; }
     for (line_t *e = l->line; e < l->line + LINE_COUNT; e++) {
-        if (e->state != LINE_ASLEEP || e->gone != (uint16_t)step || !(pads >> e->pad % 32u & 1u)) continue;
+        if (e->state != LINE_ASLEEP || e->gone != (uint16_t)step || e->born == (uint16_t)step || !(pads >> e->pad % 32u & 1u)) continue;
         if (lines_find(l, e->key)) line_drop(l, e);
         else e->state = LINE_ON;
     }
