@@ -4,6 +4,7 @@
 #include "drums.h"
 
 static const char SND_KIT_NAME[SND_KITS][12] = {"TECHNO", "PSYTRANCE", "DUB", "BROKEN", "PERCUSSIVE", "PSYDUB"};
+static const uint16_t SND_KIT_NUMBER[SND_KITS] = {1, 2, 3, 4, 5, 6};
 static const snd_drum_t SND_KIT[SND_KITS][SND_DRUMS] = {
     {
         [SND_KICK] = {.note = 31.0f, .drop = 3.2f, .drop_time = 0.09f, .snap = 9.0f, .hold = 0.6f, .decay = 0.55f, .tone = 1.0f, .push = 1.4f, .click = 0.2f, .ratio = 1.0f, .air = 80.0f, .air_width = 1.0f, .air_decay = 0.01f, .level = 0.525f},
@@ -90,3 +91,9 @@ static const snd_drum_t SND_KIT[SND_KITS][SND_DRUMS] = {
         [SND_RIDE] = {.note = 69.0f, .drop_time = 0.05f, .decay = 0.01f, .push = 1.0f, .ratio = 1.0f, .metal = 0.9f, .noise = 1.0f, .air = 115.0f, .air_width = 0.8f, .air_high = 0.7f, .air_decay = 0.9f, .side = -0.15f, .level = 0.164f},
     },
 };
+
+static uint32_t snd_kit_numbered(uint32_t number)
+{
+    for (uint32_t i = 0; i < SND_KITS; i++) if (SND_KIT_NUMBER[i] == number) return i;
+    return SND_KITS;
+}

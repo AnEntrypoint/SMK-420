@@ -97,6 +97,14 @@ The curves are the MC-420's (`src/dsp/volume_shapes.h` there) and must stay the 
 - On the chip 16 loops with one effect each cost 13 us a block together, with three each 29, 16 loops and all 5 live sounds with all eight 89. A loop without them costs nothing.
 - `snd_curve` stays out of line on purpose: inlined, the compiler works out parts of all eight curves for every loop and doubles the time.
 
+## Sounds and kits as values
+
+Sounds (`sounds.h`) and kits (`kits.h`) are plain values in the flash of the image and cost no RAM. Choosing a sound copies one patch, 156 bytes, into its part; a kit is only pointed to.
+A sound takes 172 bytes, a kit 974 with its name and number. On 2026-12-24 the image has 218,512 of 573,440 bytes in use, so 56 sounds and 12 kits (about 21 KB) need no packing.
+
+- Every sound and kit has a fixed number that is never given again, also when the sound is gone. What a set stores must be this number, not the place in the table; `snd_sound_numbered` and `snd_kit_numbered` find it.
+- A new field of `snd_patch_t` or `snd_drum_t` must mean "as before" at 0. Sounds are written with named fields, so older ones stay valid and no version number is needed.
+
 ## Origin and licence
 
 All files are GPL-3.0-only and written here. Two contain a model taken from another project's source, both GPL-3.0-only:

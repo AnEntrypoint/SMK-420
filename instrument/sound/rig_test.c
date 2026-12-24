@@ -197,6 +197,18 @@ static void shimmer(void)
     CHECK(after < 0.6 * loud, "shimmer keeps itself up: %.4f of %.4f", after, loud);
 }
 
+static void numbers(void)
+{
+    for (uint32_t i = 0; i < SND_SOUNDS; i++) {
+        const snd_sound_t *s = &SND_SOUND[i];
+        CHECK(s->number && snd_sound_numbered(s->number) == s, "sound %s has number %u, which is missing or taken", s->name, s->number);
+        CHECK(s->patch.kind == i / SND_STYLES, "sound %s stands among the wrong kind", s->name);
+        CHECK(s->name[0] && !s->name[sizeof s->name - 1u], "sound %u has no name or too long a one", i);
+    }
+    for (uint32_t k = 0; k < SND_KITS; k++) CHECK(SND_KIT_NUMBER[k] && snd_kit_numbered(SND_KIT_NUMBER[k]) == k, "kit %u has number %u, which is missing or taken", k, SND_KIT_NUMBER[k]);
+    CHECK(!snd_sound_numbered(0) && snd_kit_numbered(0) == SND_KITS, "number 0 is a sound or a kit");
+}
+
 static void sources(void)
 {
     begin();
@@ -341,6 +353,7 @@ int main(int count, char **given)
     punches();
     throws();
     shimmer();
+    numbers();
     sources();
     shapes();
     motions();
