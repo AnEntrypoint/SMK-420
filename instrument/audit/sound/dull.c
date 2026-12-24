@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
-static uint32_t probe_first, probe_work, probe_most;
+static uint32_t probe_first, probe_most;
 #include "jobs.h"
 
 enum { TAPE = 66400, AT = 8, HEARD = 100, WAYS = 5, EDGE = 64, QUIET = 150, RUNS = 12, LONG = 300, PRESSED = 150 };
@@ -147,53 +147,88 @@ static counted_t counted(void)
     return c;
 }
 
+static uint32_t turned_back(const counted_t *c, const uint32_t *by_half)
+{
+    uint32_t late = 0;
+    for (uint32_t k = 0; k < SND_KINDS; k++) if (by_half[k] && !rig.part[k].halved) late += c->whole[k] - c->half[k];
+    return late;
+}
+
 static int32_t too_low(const counted_t *c)
 {
     uint32_t is = c->base - (rig.drums.dull ? c->less : 0u);
     for (uint32_t k = 0; k < SND_KINDS; k++) is += rig.part[k].halved ? c->half[k] : c->whole[k];
-    return (int32_t)is - (int32_t)probe_work;
+    return (int32_t)is - (int32_t)rig.claimed;
 }
 
 static uint32_t count_is_whole(void)
 {
     static const uint16_t HANDS[] = {80, 126, 275};
     static const char *const WHY[2] = {"taken off twice", "for another reason"};
-    uint32_t wrong[2] = {0}, blocks = 0, thinned = 0, pushed = 0, dull = 0;
-    int32_t worst[2] = {0}, worst_thin = 0;
+    uint32_t wrong[2] = {0}, blocks = 0, thinned = 0, pushed = 0, dull = 0, lags = 0;
+    int32_t worst[2] = {0}, worst_lag = 0;
     for (uint32_t style = 0; style < SND_STYLES; style++) for (uint32_t kit = 0; kit < SND_KITS; kit++) for (uint32_t h = 0; h < 3; h++) for (uint32_t notes = 1; notes < 7; notes++) {
         rig_ready(style, kit);
         drums_dialled();
+        int was_low = 0;
         for (uint32_t b = 0; b < QUIET + RUNS; b++) {
             starts();
             if (b == QUIET) { chord(notes, 0, SND_LIVE, 1); struck(2u * notes); }
             snd_rig_beside(&rig, b == QUIET ? HANDS[h] : 80u);
             counted_t c = counted();
-            uint32_t was[SND_KINDS], twice = 0;
+            uint32_t was[SND_KINDS], held[SND_KINDS], halved[SND_KINDS], forced[SND_KINDS], twice = 0;
+            for (uint32_t k = 0; k < SND_KINDS; k++) { held[k] = snd_part_holds(&rig.part[k]); halved[k] = rig.part[k].halved; forced[k] = rig.part[k].forced; }
             for (uint32_t k = 0; k < SND_KINDS; k++) was[k] = rig.part[k].halved || rig.part[k].forced || snd_part_holds(&rig.part[k]);
             snd_rig_crowd(&rig);
             int slim = 0;
             for (uint32_t k = 0; k < SND_KINDS; k++) { slim |= rig.part[k].slim; twice += !was[k] && rig.part[k].crowded && rig.part[k].forced ? c.whole[k] - c.half[k] : 0u; }
+            for (uint32_t k = 0; k < SND_KINDS; k++) halved[k] |= (rig.part[k].crowded && !held[k]) || (rig.part[k].forced && !forced[k]);
             renders();
             if (b < QUIET) continue;
-            int32_t low = too_low(&c);
+            int32_t lag = (int32_t)turned_back(&c, halved), low = too_low(&c) - lag;
             blocks++;
             pushed += probe_first > probe_most;
             dull += rig.drums.dull != 0;
-            if (slim) { thinned++; if (low > worst_thin) worst_thin = low; continue; }
+            thinned += slim != 0;
+            lags += lag > 0;
+            if (lag > worst_lag) worst_lag = lag;
+            if (lag > 0 && was_low) low += lag;
+            was_low = lag > 0;
             if (low <= 2) continue;
-            uint32_t other = twice == 0;
-            if (!wrong[other]++ || low > worst[other]) printf("  count: %s: style %u, kit %s, %u notes a track, %u us of controls, block %u after the strike: the rule goes on with %u, what plays counts %u, limit %u; half rate %u%u%u%u, crowded %u%u%u%u, forced %u%u%u%u\n", WHY[other], style, SND_KIT_NAME[kit], notes, b == QUIET ? HANDS[h] : 80u, b - QUIET, probe_work, probe_work + (uint32_t)low, probe_most, rig.part[0].halved, rig.part[1].halved, rig.part[2].halved, rig.part[3].halved, rig.part[0].crowded, rig.part[1].crowded, rig.part[2].crowded, rig.part[3].crowded, rig.part[0].forced, rig.part[1].forced, rig.part[2].forced, rig.part[3].forced);
+            uint32_t other = twice == 0 || lag > 0;
+            if (!wrong[other]++ || low > worst[other]) printf("  count: %s: style %u, kit %s, %u notes a track, %u us of controls, block %u after the strike: the rule goes on with %u, what plays counts %u, limit %u; half rate %u%u%u%u, crowded %u%u%u%u, forced %u%u%u%u\n", WHY[other], style, SND_KIT_NAME[kit], notes, b == QUIET ? HANDS[h] : 80u, b - QUIET, rig.claimed, rig.claimed + (uint32_t)low, probe_most, rig.part[0].halved, rig.part[1].halved, rig.part[2].halved, rig.part[3].halved, rig.part[0].crowded, rig.part[1].crowded, rig.part[2].crowded, rig.part[3].crowded, rig.part[0].forced, rig.part[1].forced, rig.part[2].forced, rig.part[3].forced);
             if (low > worst[other]) worst[other] = low;
         }
     }
     for (uint32_t w = 0; w < 2; w++) printf("%s count: too low %s in %u of %u blocks, at most by %d units of both cores\n", wrong[w] ? "FAULT" : "ok   ", WHY[w], wrong[w], blocks, worst[w]);
-    printf("said  count: %u blocks over the limit at first, %u with drums at half the rate, %u with thinned stacks, there at most %d too low\n", pushed, dull, thinned, worst_thin);
+    printf("said  count: %u blocks over the limit at first, %u with drums at half the rate, %u with thinned stacks; a track that turns back to the whole rate is counted a block late in %u blocks, at most by %d units\n", pushed, dull, thinned, lags, worst_lag);
     return wrong[0] || wrong[1];
 }
 
-static uint32_t tails_run(uint32_t style, uint32_t kit, uint32_t steady, uint32_t press, uint32_t *at_press, uint32_t *loud, uint32_t *too_many, int says)
+static uint32_t could_go(void)
+{
+    uint32_t n = 0;
+    for (uint32_t k = SND_LEAD; k < SND_KINDS; k++) for (uint32_t i = 0; i < rig.part[k].count; i++) {
+        const snd_voice_t *v = &rig.part[k].voices[i];
+        n += v->part_of_loud && !v->gate && !v->wait && !v->leaves && rig.now - v->when >= SND_CROWD_STRUCK;
+    }
+    for (uint32_t d = 0; d < SND_DRUMS; d++) {
+        const snd_drum_voice_t *v = &rig.drums.voice[d];
+        n += v->sounds && !v->leaves && !(rig.drums.kicks >> d & 1u) && !v->burst_left && rig.now - v->when >= SND_CROWD_STRUCK;
+    }
+    return n;
+}
+
+static uint32_t room_at(uint32_t hands)
+{
+    uint32_t effects = SND_CROWD_EFFECTS + (rig.shines ? 16u : 0u);
+    return 2u * (SND_CROWD_LONGEST - 22u - hands) + (effects < hands ? effects : hands);
+}
+
+static uint32_t tails_run(uint32_t style, uint32_t kit, uint32_t steady, uint32_t press, uint32_t *at_press, uint32_t *loud, uint32_t *too_many, uint32_t *too_few, int says)
 {
     uint32_t dull = 0;
+    float usual = (float)SND_CROWD_BESIDE;
     rig_ready(style, kit);
     for (uint32_t k = 0; k < SND_KINDS; k++) snd_rig_set(&rig, k, SND_RELEASE, 13000);
     for (uint32_t d = 0; d < SND_DRUMS; d++) snd_drum_set(&rig.drums, d, SND_DRUM_DECAY, 13000);
@@ -203,16 +238,28 @@ static uint32_t tails_run(uint32_t style, uint32_t kit, uint32_t steady, uint32_
         if (b == 10) chord(4, 0, SND_LIVE, 1);
         if (b == 60) chord(4, 0, SND_LIVE, 0);
         if (b == 90) chord(3, 2, SND_LOOPS, 1);
-        if (b == 100) struck(SND_DRUMS);
+        if (b == 100 || b == 180 || b == 240) struck(SND_DRUMS);
+        if (b == 130) chord(3, 2, SND_LOOPS, 0);
+        if (b == 170) chord(2, 5, SND_LIVE, 1);
+        uint32_t hands = b == PRESSED ? press : steady;
+        usual += ((float)hands - usual) * (1.0f / 128.0f);
+        uint32_t rest = (uint32_t)usual < hands ? (uint32_t)usual : hands;
         uint32_t was = rig.shed, loud_was = rig.lost, before = leaving();
-        snd_rig_beside(&rig, b == PRESSED ? press : steady);
+        snd_rig_beside(&rig, hands);
+        uint32_t room = room_at(rest);
         snd_rig_crowd(&rig);
-        uint32_t over = probe_first + 2u * SND_CROWD_EARLY > probe_most ? probe_first + 2u * SND_CROWD_EARLY - probe_most : 0u, enough = (over + 19u) / 20u, marked = rig.shed - was;
+        uint32_t over = probe_first + 2u * SND_CROWD_EARLY > room ? probe_first + 2u * SND_CROWD_EARLY - room : 0u, enough = (over + 19u) / 20u, marked = rig.shed - was;
         if (b == PRESSED) { *at_press = marked; *loud = rig.lost - loud_was; }
         if (marked && marked + before > enough) {
             uint32_t extra = marked + before - enough;
             if (says && extra > *too_many) printf("  tails: style %u, kit %s, controls %u, press %u, block %u: %u over the limit is %u tails, %u were fading already and %u more are let go\n", style, SND_KIT_NAME[kit], steady, press, b, over, enough, before, marked);
             if (extra > *too_many) *too_many = extra;
+        }
+        uint32_t missing = rig.claimed > room ? rig.claimed - room : 0u, fading = 20u * leaving();
+        if (missing > fading && could_go()) {
+            uint32_t short_of = (missing - fading + 19u) / 20u;
+            if (says && short_of > *too_few) printf("  tails: style %u, kit %s, controls %u, press %u, block %u: %u over the limit, %u tails fade, the rule believes %u, %u could still go and none does\n", style, SND_KIT_NAME[kit], steady, press, b, missing, fading / 20u, snd_rig_going(&rig), could_go());
+            if (short_of > *too_few) *too_few = short_of;
         }
         renders();
         dull += rig.drums.dull != 0;
@@ -222,12 +269,12 @@ static uint32_t tails_run(uint32_t style, uint32_t kit, uint32_t steady, uint32_
 
 static uint32_t tails(void)
 {
-    static const uint16_t STEADY[] = {80, 126, 275};
-    uint32_t too_many = 0, settings = 0, pressed = 0, pressed_loud = 0, alone = 0, dull = 0, dull_alone = 0, blocks = 0;
-    for (uint32_t style = 0; style < SND_STYLES; style++) for (uint32_t kit = 0; kit < SND_KITS; kit++) for (uint32_t h = 0; h < 3; h++) {
+    static const uint16_t STEADY[] = {80, 126, 195, 275};
+    uint32_t too_many = 0, too_few = 0, settings = 0, pressed = 0, pressed_loud = 0, alone = 0, dull = 0, dull_alone = 0, blocks = 0;
+    for (uint32_t style = 0; style < SND_STYLES; style++) for (uint32_t kit = 0; kit < SND_KITS; kit++) for (uint32_t h = 0; h < 4; h++) {
         uint32_t at_press = 0, loud = 0, none = 0, no_loud = 0;
-        dull += tails_run(style, kit, STEADY[h], 275, &at_press, &loud, &too_many, 1);
-        dull_alone += tails_run(style, kit, STEADY[h], STEADY[h], &none, &no_loud, &too_many, 0);
+        dull += tails_run(style, kit, STEADY[h], 275, &at_press, &loud, &too_many, &too_few, 1);
+        dull_alone += tails_run(style, kit, STEADY[h], STEADY[h], &none, &no_loud, &too_many, &too_few, 0);
         settings++;
         blocks += LONG;
         if (STEADY[h] == 275) continue;
@@ -236,8 +283,9 @@ static uint32_t tails(void)
         alone += none;
     }
     printf("%s tails: at most %u more let go than the count asks for, %u settings\n", too_many ? "FAULT" : "ok   ", too_many, settings);
+    printf("%s tails: at most %u too few let go while some could, %u settings\n", too_few ? "FAULT" : "ok   ", too_few, settings);
     printf("said  one press of 275 us among light blocks lets %u tails go in its own block, %u of them loud, against %u without the press; each is still rendered in that block, so none of them shortens it; drums at half the rate in %.1f%% of the blocks, %.1f%% without the press\n", pressed, pressed_loud, alone, 100.0 * dull / blocks, 100.0 * dull_alone / blocks);
-    return too_many != 0;
+    return too_many || too_few;
 }
 
 int main(int count, char **given)

@@ -15,7 +15,7 @@
 #else
 #define HURRIED ((uint32_t)(rig.drums.hurried != 0) << 12)
 #endif
-enum { HANDS_REST = 80, HANDS_MOVE = 126, HANDS_PRESS = PRESS, HANDS_ONCE = 2 };
+enum { HANDS_REST = 80, HANDS_MOVE = 126, HANDS_PRESS = PRESS, HANDS_ONCE = 2, HANDS_RISE = 3, HANDS_CLIMB = 4, HANDS_LOW = 60, HANDS_HIGH = 195, RISEN = 40 };
 enum { TAPE = 66400, GENES = 384, BLOCKS = 160, DIALLED = 8, MOVED = 4, STRUCK = 5, DRUM_KNOBS = 12, WAYS = SND_KINDS };
 static snd_rig_t rig;
 static snd_jobs_t jobs;
@@ -87,7 +87,8 @@ static uint32_t press_at(void)
 }
 uint32_t worst_controls(uint32_t block)
 {
-    uint32_t hands = gene[GENES - 1] & 3u;
+    uint32_t hands = gene[GENES - 1] & 7u;
+    if (hands >= HANDS_RISE) return block < RISEN ? HANDS_LOW : hands == HANDS_RISE ? HANDS_HIGH : HANDS_MOVE;
     return hands == HANDS_ONCE && block == press_at() ? HANDS_PRESS : hands == 1u ? HANDS_MOVE : HANDS_REST;
 }
 void worst_early(void) { snd_jobs_early(&jobs); own[0] = own[1] = (snd_own_t){0}; snd_rig_early(&rig, 1); }
@@ -220,9 +221,14 @@ uint32_t worst_setup(void)
     if (strike_at != ~0u) SAY(", struck at block %u", strike_at);
 #endif
 #ifdef EARLY
-    uint32_t hands = gene[GENES - 1] & 3u;
-    SAY(", %u us of controls", hands == 1u ? HANDS_MOVE : HANDS_REST);
+    uint32_t hands = gene[GENES - 1] & 7u;
+    SAY(", %u us of controls", worst_controls(BLOCKS));
+    if (hands >= HANDS_RISE) SAY(" from block %u on, %u before", RISEN, HANDS_LOW);
     if (hands == HANDS_ONCE) SAY(", one press of %u us at block %u", HANDS_PRESS, press_at());
+#endif
+#ifdef USUAL
+    rig.usual = (float)worst_controls(BLOCKS + 1u);
+    if ((gene[GENES - 1] & 7u) >= HANDS_RISE) rig.usual = (float)HANDS_LOW;
 #endif
     SAY("\n");
     return at;
@@ -318,12 +324,36 @@ uint32_t worst_state(void) { return 0; }
 #ifdef DULLS
 uint32_t worst_lost(void) { return rig.lost; }
 uint32_t worst_dull(void) { return rig.drums.dull != 0; }
+#ifdef USUAL
+uint32_t worst_spared(void)
+{
+    if (rig.drums.dull != SND_CROWD_DULL) return 0;
+    uint32_t less, beside = rig.beside < 500u ? rig.beside : 500u, effects = SND_CROWD_EFFECTS + (rig.shines ? 16u : 0u), saved = 0;
+    uint32_t most = 2u * (SND_CROWD_LONGEST - 22u - beside) + (effects < beside ? effects : beside);
+    snd_rig_drums_cost(&rig, &less);
+    for (uint32_t k = 0; k < SND_KINDS; k++) {
+        snd_part_t *p = &rig.part[k];
+        uint8_t slim = p->slim, stacked = p->stacked;
+        uint32_t half, thin;
+        if (!p->forced || stacked <= 3u) continue;
+        p->slim = 1;
+        snd_rig_part_costs(&rig, k, &half);
+        p->stacked = 3;
+        snd_rig_part_costs(&rig, k, &thin);
+        p->slim = slim;
+        p->stacked = stacked;
+        saved += half - thin;
+    }
+    return rig.claimed + less <= most + saved ? 2u : 1u;
+}
+#endif
 #else
 uint32_t worst_lost(void) { return 0; }
 uint32_t worst_dull(void) { return 0; }
 #endif
 uint32_t worst_blocks(void) { return BLOCKS; }
 uint32_t worst_jobs(void) { return SND_JOBS; }
+uint32_t worst_risen(void) { return RISEN; }
 void worst_begin(void) { snd_rig_crowd(&rig); snd_jobs_start(&jobs); own[0] = own[1] = (snd_own_t){0}; }
 uint32_t worst_take(uint32_t core) { return snd_jobs_take(&jobs, &own[core], core); }
 void worst_job(uint32_t job, uint32_t core) { snd_job_run(&rig, job, core); }

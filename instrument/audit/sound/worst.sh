@@ -2,7 +2,7 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../.." && pwd)
-usage='usage: worst.sh WORK TOOLCHAIN COMMIT search SEED ROUNDS SECONDS | worst.sh WORK TOOLCHAIN COMMIT replay FILE LIMIT | worst.sh WORK TOOLCHAIN COMMIT dials STYLE'
+usage='usage: worst.sh WORK TOOLCHAIN COMMIT search SEED ROUNDS SECONDS | worst.sh WORK TOOLCHAIN COMMIT replay FILE LIMIT | worst.sh WORK TOOLCHAIN COMMIT dials STYLE | worst.sh WORK TOOLCHAIN COMMIT rise FILE SEED SETTINGS'
 work=${1:?$usage} tools=${2:?$usage} commit=$(git -C "$root" rev-parse "${3:?$usage}") what=${4:?$usage}
 shift 4
 tree=$work/worst-${commit:0:12}
@@ -12,11 +12,13 @@ git -C "$root" cat-file -e "$commit^{commit}" 2>/dev/null || git -C "$root" fetc
 git -C "$root" archive "$commit" instrument/sound | tar -x --strip-components=2 -C "$tree/source"
 cp "$here/worst.c" "$tree/source/worst.c"
 net=()
-if grep -q "seen, beside" "$tree/source/rig.h"; then net=(-DNET); fi
+if grep -q "seen, \(claimed, \)\?beside" "$tree/source/rig.h"; then net=(-DNET); fi
 ordered=
 if grep -q "snd_jobs_early" "$tree/source/jobs.h"; then net+=(-DEARLY "-DPRESS=${PRESS:-275}"); ordered=yes; fi
 if grep -q "hurried" "$tree/source/drums.h"; then net+=(-DHURRY); fi
 if grep -q "shed, lost" "$tree/source/rig.h"; then net+=(-DDULLS); fi
+usual=
+if grep -q "float usual" "$tree/source/rig.h"; then net+=(-DUSUAL); usual=yes; fi
 [ -z "${DEAF:-}" ] || net+=(-DDEAF)
 gcc -std=gnu11 -O2 -w -DHOST "${net[@]}" -o "$tree/tell" "$tree/source/worst.c" -lm
 "$tools/pi32v2/bin/clang" -target pi32v2 -mcpu=r3 -mfprev1 -ffp-contract=off -O2 -fno-builtin -w "${net[@]}" -c "$tree/source/worst.c" -o "$tree/worst.o"
@@ -45,6 +47,7 @@ if run replay "$work/worst.txt" "$(awk "BEGIN {print $longest - 0.2}")" > "$tree
 if [ -n "$ordered" ]; then
     if EFFECTS=late run replay "$work/worst.txt" "$(awk "BEGIN {print $longest + 0.2}")" > "$tree/order.txt"; then echo "NOT CAUGHT: effects that wait for the word like the rest"; exit 1; else echo "caught: effects that wait for the word like the rest, $(grep -c FAIL "$tree/order.txt") over $longest + 0.2, $(head -1 "$tree/order.txt" | cut -c1-90)"; fi
 fi
+if [ -n "$usual" ] && [ -z "${GOAL:-}" ]; then run rise "$work/worst.txt" 7 240; fi
 grep '^late:' "$tree/said.txt"
 grep -q '^late: 0 of [1-9][0-9]* settings with a block over 725 us, 0 with' "$tree/said.txt" || { echo "FAIL a block comes late"; exit 1; }
 echo "ok   no late block"

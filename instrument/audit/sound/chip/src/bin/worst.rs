@@ -11,8 +11,10 @@ const CHILDREN: usize = 64;
 const KEPT: usize = 48;
 const OF_ONE_LINE: usize = 6;
 const LATE: f64 = 725.0;
-const HANDS: [&str; 3] = ["80 us", "126 us", "80 us with one press"];
-const SHARE: [usize; 4] = [0, 1, 2, 2];
+const HANDS: [&str; 4] = ["80 us", "126 us", "80 us with one press", "60 us that rise to 195 and stay"];
+const SHARE: [usize; 6] = [0, 1, 2, 2, 2, 3];
+const RISES: [(u16, &str); 2] = [(4, "126"), (3, "195")];
+const RISE_BLOCKS: u32 = 740;
 const PRESSED: u32 = 200;
 const GIVEN: [&str; 6] = ["at half rate", "forced to it", "thinned", "drum moves put off", "drums at half the rate", "in any way"];
 
@@ -61,7 +63,7 @@ impl Chip<'_> {
 const JOB: [&str; 18] = ["drums begin", "tracks begin", "drums end", "stab end", "pad end", "drums 1", "drums 2", "drums 3", "stab 1", "stab 2", "stab 3", "stab 4", "effects", "lead", "pad 1", "pad 2", "pad 3", "bass"];
 type Line = Vec<(u32, usize, f64, f64)>;
 
-struct Block { end: f64, hands: f64, events: f64, busy: f64, line: Line }
+struct Block { dulls: u32, end: f64, hands: f64, events: f64, busy: f64, line: Line }
 
 fn ordered(names: &Names) -> bool { names.contains_key("worst_early") }
 
@@ -70,6 +72,7 @@ fn block(c: &mut Chip, jobs: u32, events: &str, number: u32, hands: u32) -> Bloc
     let (mut clock, mut busy, mut hands, mut changed) = ([0.0; 2], 0.0, f64::from(hands), 0.0);
     let mut open: Vec<(f64, u32, u32)> = vec![];
     let mut over = [false; 2];
+    let mut dulls = 0;
     if ordered(c.names) {
         let starts = c.call("worst_early", &[]);
         let mut ready = 0.0;
@@ -84,6 +87,7 @@ fn block(c: &mut Chip, jobs: u32, events: &str, number: u32, hands: u32) -> Bloc
         }
         changed = c.call(events, &[number]);
         let word = c.call("worst_go", &[hands as u32]);
+        if c.names.contains_key("worst_spared") { dulls = c.number("worst_spared"); }
         hands += starts;
         clock = [hands + word, ready.max(hands + word)];
     } else {
@@ -105,28 +109,83 @@ fn block(c: &mut Chip, jobs: u32, events: &str, number: u32, hands: u32) -> Bloc
         open.push((clock[core], core as u32, job));
     }
     for (_, who, job) in open { c.call("worst_did", &[who, job]); }
-    Block { end: clock[0].max(clock[1]), hands, events: changed, busy, line }
+    Block { dulls, end: clock[0].max(clock[1]), hands, events: changed, busy, line }
 }
 
 #[derive(Clone, Default)]
-struct Found { hands: f64, events: f64, given: [f64; 6], tails: u32, lost: u32, pressed: [u32; 2], goal: f64, seen: f64, state: u32, jobs: Line, short: f64, short_long: f64, short_seen: f64, short_block: u32, long: f64, work: f64, mix: f64, block: u32, over: [u32; 3], genes: Vec<u16>, line: u64, fault: String }
+struct Found { hands: f64, events: f64, given: [f64; 6], tails: u32, lost: u32, dulls: [u32; 2], pressed: [u32; 2], goal: f64, seen: f64, state: u32, jobs: Line, short: f64, short_long: f64, short_seen: f64, short_block: u32, long: f64, work: f64, mix: f64, block: u32, over: [u32; 3], genes: Vec<u16>, line: u64, fault: String }
+
+fn set<'a>(image: &[u8], names: &'a Names, genes: &[u16]) -> Chip<'a> {
+    let mut ram = vec![0; SIZE];
+    ram[..image.len()].copy_from_slice(image);
+    let mut cpu = Cpu::new(BASE);
+    cpu.cost_model = true;
+    let mut c = Chip { cpu, memory: Memory { ram, ticks: 0 }, names };
+    for (i, &g) in genes.iter().enumerate() { c.call("worst_gene", &[i as u32, g as u32]); }
+    let used = c.number("worst_setup");
+    assert!(used as usize <= GENES - 2, "{used} genes are read");
+    c
+}
+
+#[derive(Clone, Copy, Default)]
+struct Risen { before: u32, late: u32, waits: u32, tail: Option<u32>, last: u32, most: f64 }
+
+fn risen(image: &[u8], names: &Names, genes: &[u16]) -> Option<Risen> {
+    catch_unwind(AssertUnwindSafe(|| {
+        let mut c = set(image, names, genes);
+        let (jobs, rises) = (c.number("worst_jobs"), c.number("worst_risen"));
+        let (mut told, mut gone) = (Risen::default(), 0);
+        for number in 0..RISE_BLOCKS {
+            c.call("worst_controls", &[number]);
+            let hands = c.cpu.regs[0];
+            let whole = block(&mut c, jobs, "worst_events", number, hands).end + c.call("worst_mix", &[]);
+            let shed = c.number("worst_state") >> 16;
+            let late = u32::from(whole > LATE);
+            if number < rises { told.before += late; gone = shed; continue; }
+            told.most = told.most.max(whole);
+            if shed > gone && told.tail.is_none() { told.tail = Some(number - rises); }
+            told.late += late;
+            if late > 0 { told.last = number - rises; }
+            if told.tail.is_none() { told.waits += late; }
+        }
+        told
+    })).ok()
+}
+
+fn rise(image: &[u8], names: &Names, found: Vec<Vec<u16>>, seed: u64, many: usize, hands: usize) {
+    let mut dice = Dice(seed);
+    let random: Vec<Vec<u16>> = (0..many).map(|_| (0..GENES).map(|_| dice.next() as u16).collect()).collect();
+    for (kind, settings) in [("the worst found", &found), ("random", &random)] { for (way, to) in RISES {
+        let next = std::sync::atomic::AtomicUsize::new(0);
+        let done = std::sync::Mutex::new(vec![]);
+        std::thread::scope(|s| for _ in 0..hands { s.spawn(|| loop {
+            let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            if i >= settings.len() { break; }
+            let mut genes = settings[i].clone();
+            genes[GENES - 1] = way;
+            let told = risen(image, names, &genes);
+            done.lock().unwrap().push(told);
+        }); });
+        let all = done.into_inner().unwrap();
+        let ran: Vec<Risen> = all.iter().flatten().copied().collect();
+        let late: Vec<&Risen> = ran.iter().filter(|r| r.late > 0).collect();
+        let waited: Vec<&Risen> = late.iter().copied().filter(|r| r.tail.is_some()).collect();
+        let most = |of: &dyn Fn(&Risen) -> u32, from: &[&Risen]| from.iter().map(|&r| of(r)).max().unwrap_or(0);
+        println!("controls rise from 60 to {to} us and stay, {kind}: {} settings, {} with a fault, {} late before the rise; longest block {:.0} us; {} have late blocks after it", all.len(), all.len() - ran.len(), ran.iter().filter(|r| r.before > 0).count(), ran.iter().map(|r| r.most).fold(0.0, f64::max), late.len());
+        println!("    in {} of these tails go: at most {} blocks are late before the first, which goes at most {} blocks after the rise; in {} none goes, at most {} late; over {RISE_BLOCKS} blocks at most {} late, the last {} blocks after the rise", waited.len(), most(&|r: &Risen| r.waits, &waited), most(&|r: &Risen| r.tail.unwrap_or(0), &waited), late.len() - waited.len(), late.iter().filter(|r| r.tail.is_none()).map(|r| r.late).max().unwrap_or(0), most(&|r: &Risen| r.late, &late), most(&|r: &Risen| r.last, &late));
+    } }
+}
 
 fn tried(image: &[u8], names: &Names, genes: Vec<u16>, line: u64, short: bool) -> Found {
     let ran = catch_unwind(AssertUnwindSafe(|| {
-        let mut ram = vec![0; SIZE];
-        ram[..image.len()].copy_from_slice(image);
-        let mut cpu = Cpu::new(BASE);
-        cpu.cost_model = true;
-        let mut c = Chip { cpu, memory: Memory { ram, ticks: 0 }, names };
+        let mut c = set(image, names, &genes);
         let (blocks, jobs) = (c.number("worst_blocks"), c.number("worst_jobs"));
-        for (i, &g) in genes.iter().enumerate() { c.call("worst_gene", &[i as u32, g as u32]); }
-        let used = c.number("worst_setup");
-        assert!(used as usize <= GENES - 2, "{used} genes are read");
         let mut found = Found::default();
         let mut gone = [0; 2];
         for number in 0..blocks {
             let hands = if ordered(names) { c.call("worst_controls", &[number]); c.cpu.regs[0] } else { 0 };
             let b = block(&mut c, jobs, "worst_events", number, hands);
+            if b.dulls > 0 { found.dulls[b.dulls as usize - 1] += 1; }
             let seen = c.number("worst_seen") as f64;
             let state = c.number("worst_state");
             let mix = c.call("worst_mix", &[]);
@@ -229,7 +288,7 @@ fn all(image: &[u8], names: &Names, given: Vec<(Vec<u16>, u64)>, hands: usize, s
 
 fn text(genes: &[u16]) -> String { genes.iter().map(|g| format!("{g:04x}")).collect() }
 fn shares(given: &[f64; 6]) -> String { GIVEN.iter().zip(given).map(|(name, part)| format!("{name} {:.1}%", 100.0 * part)).collect::<Vec<_>>().join(", ") }
-fn said(f: &Found) -> String { format!("{:.1} us with {:.0} of controls (its changes alone cost {:.0}) = pieces of both cores {:.0}, half of them {:.0}, mixing {:.0}, block {}, blocks over 600 / 650 / 725 us {} / {} / {}; the rule counted {:.0}, half rate / forced / thinned {:x} / {:x} / {:x}, let go {}; count furthest too low {:.0}: {:.0} us counted as {:.0} in block {}; given in its blocks: {}, tails {}, {} of them loud, in the block of the press {} and {}", f.long, f.hands, f.events, f.work, f.work / 2.0, f.mix, f.block, f.over[0], f.over[1], f.over[2], f.seen, f.state & 15, f.state >> 4 & 15, f.state >> 8 & 15, f.state >> 16, f.short, f.short_long, f.short_seen, f.short_block, shares(&f.given), f.tails, f.lost, f.pressed[0], f.pressed[1]) }
+fn said(f: &Found) -> String { format!("{:.1} us with {:.0} of controls (its changes alone cost {:.0}) = pieces of both cores {:.0}, half of them {:.0}, mixing {:.0}, block {}, blocks over 600 / 650 / 725 us {} / {} / {}; the rule counted {:.0}, half rate / forced / thinned {:x} / {:x} / {:x}, let go {}; count furthest too low {:.0}: {:.0} us counted as {:.0} in block {}; given in its blocks: {}, tails {}, {} of them loud, in the block of the press {} and {}, drums sent to half the rate in {} blocks, in {} of them thinner stacks alone would do", f.long, f.hands, f.events, f.work, f.work / 2.0, f.mix, f.block, f.over[0], f.over[1], f.over[2], f.seen, f.state & 15, f.state >> 4 & 15, f.state >> 8 & 15, f.state >> 16, f.short, f.short_long, f.short_seen, f.short_block, shares(&f.given), f.tails, f.lost, f.pressed[0], f.pressed[1], f.dulls[0] + f.dulls[1], f.dulls[1]) }
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();
@@ -242,9 +301,11 @@ fn main() {
     let short = std::env::var("GOAL").is_ok_and(|x| x == "count");
     std::panic::set_hook(Box::new(|_| ()));
     if a[3] == "dials" { dials(&image, &names, a[4].parse().unwrap(), hands); return; }
+    let read = |path: &str| -> Vec<Vec<u16>> { std::fs::read_to_string(path).unwrap().lines().filter(|l| l.len() == 4 * GENES).map(|l| (0..GENES).map(|i| u16::from_str_radix(&l[4 * i..4 * i + 4], 16).unwrap()).collect()).collect() };
+    if a[3] == "rise" { rise(&image, &names, read(&a[4]), a[5].parse().unwrap(), a[6].parse().unwrap(), hands); return; }
     if a[3] == "replay" {
         let limit: f64 = a[5].parse().unwrap();
-        let given: Vec<_> = std::fs::read_to_string(&a[4]).unwrap().lines().filter(|l| l.len() == 4 * GENES).map(|l| ((0..GENES).map(|i| u16::from_str_radix(&l[4 * i..4 * i + 4], 16).unwrap()).collect(), 0)).collect();
+        let given: Vec<_> = read(&a[4]).into_iter().map(|genes| (genes, 0)).collect();
         let found = all(&image, &names, given, hands, short);
         let mut wrong = found.is_empty();
         for (i, f) in found.iter().enumerate() {
@@ -305,8 +366,11 @@ fn main() {
         let sum = |of: &dyn Fn(&Found) -> u32| random[way].iter().map(|f| f64::from(of(f))).sum::<f64>();
         let mean: [f64; 6] = std::array::from_fn(|i| random[way].iter().map(|f| f.given[i]).sum::<f64>() / many as f64);
         println!("{name}: the furthest {:.1} us, {} settings with a late block; {many} random ones: middle {:.0}, one of a hundred over {:.0}, most {:.0}", best[way][0].goal, late[way], goals[many / 2], goals[many * 99 / 100], goals[many - 1]);
+        println!("    drums go to half the rate in {} of them, in {} thinner stacks alone would have done every time", random[way].iter().filter(|f| f.dulls[0] + f.dulls[1] > 0).count(), random[way].iter().filter(|f| f.dulls[0] == 0 && f.dulls[1] > 0).count());
         println!("    given to keep the time, share of their blocks: {}; tails let go {:.1} a setting, {:.1} of them loud, in the block of the press {:.2} and {:.2}; {:.0} of their blocks over {LATE} us", shares(&mean), sum(&|f: &Found| f.tails) / many as f64, sum(&|f: &Found| f.lost) / many as f64, sum(&|f: &Found| f.pressed[0]) / many as f64, sum(&|f: &Found| f.pressed[1]) / many as f64, sum(&|f: &Found| f.over[2]));
     }
+    let (dull, spared) = random.iter().flatten().fold((0, 0), |(d, s), f| (d + usize::from(f.dulls[0] + f.dulls[1] > 0), s + usize::from(f.dulls[0] == 0 && f.dulls[1] > 0)));
+    println!("drums go to half the rate in {dull} of {} random settings; in {spared} of them thinner stacks alone would have done every time", random.iter().map(Vec::len).sum::<usize>());
     println!("late: {} of {tries} settings with a block over {LATE} us, {faults} with a fault", late.iter().sum::<usize>());
     let each = if ways > 1 { 4 } else { 10 };
     let mut told: Vec<&Found> = vec![];
