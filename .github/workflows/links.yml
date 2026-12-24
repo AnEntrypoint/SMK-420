@@ -12,7 +12,7 @@ jobs:
   link:
     name: every commit links and fits
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 40
     env:
       JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
       AC79_SDK: /home/runner/ac79-sdk
@@ -57,4 +57,5 @@ jobs:
         run: |
           cargo build --release -q --manifest-path instrument/emu/Cargo.toml
           mkdir -p "$RUNNER_TEMP/out/pictures"
+          set -o pipefail
           timeout 1200 instrument/emu/target/release/fit "$RUNNER_TEMP/out/package.fwsc" "$RUNNER_TEMP/out/pictures" "$RUNNER_TEMP/out" | tee -a "$GITHUB_STEP_SUMMARY"

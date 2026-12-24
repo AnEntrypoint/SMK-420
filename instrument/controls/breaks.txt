@@ -254,3 +254,4 @@ values.h|homes_test.c|return kit < SND_KITS ? kit : snd_kit_numbered(kit_first(0
 store.h|store_test.c|b->at < e->span && !line_adds|b->at < e->span && by_place && !line_adds
 instrument.h|instrument_test.c|    if (velocity) sound_anew(i, part);|
 values.h|homes_test.c|snd_sound_numbered(sound_first(sound, 0))|snd_sound(sound, 0)
+moves.h|moves_test.c|went = 1u + passed / (block + 1u); }|went = 1u; }

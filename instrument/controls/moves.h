@@ -338,7 +338,7 @@ static int line_rests(const instrument_t *i, const line_t *e, uint32_t ticks)
     return !e->touched && !e->slide && !e->taking && e->rests && ticks < e->span && line_since(e, ticks, e->read_at) < e->rests && value_at(i, e->key) == e->out;
 }
 
-static void line_reads(instrument_t *i, line_t *e, uint32_t ticks)
+static void line_reads(instrument_t *i, line_t *e, uint32_t ticks, uint32_t block)
 {
     e->rests = 0;
     int32_t value = e->live;
@@ -353,7 +353,7 @@ static void line_reads(instrument_t *i, line_t *e, uint32_t ticks)
     if (line_runs(e) && !e->steps) {
         uint32_t passed = line_since(e, place, e->from);
         uint32_t went = (uint8_t)(i->moves_turn - e->seen);
-        if (passed < e->passed && e->passed - passed > SEAM_TICKS) { e->slide = value == e->out ? 0u : SLIDE_BLOCKS; went = 1; }
+        if (passed < e->passed && e->passed - passed > SEAM_TICKS) { e->slide = value == e->out ? 0u : SLIDE_BLOCKS; went = 1u + passed / (block + 1u); }
         e->passed = (uint16_t)passed;
         if (went < e->slide) { value = e->out + (value - e->out) * (int32_t)went / e->slide; e->slide = (uint8_t)(e->slide - went); }
         else e->slide = 0;
@@ -409,7 +409,7 @@ static uint32_t moves_read(instrument_t *i, uint32_t from, uint32_t to, uint32_t
         turns--;
         int goes = !l->stopped && (e->taking || loop_full(p)) && (int32_t)(p->origin - to) <= 0;
         if (e->touched) e->touched = i->ms - e->touched_ms >= TOUCH_MS ? HAND_OFF : i->ms - e->touched_ms >= HAND_MS ? HAND_RESTS : HAND_WRITES;
-        if (l->stopped && line_of_notes(own) && loop_full(p) && !e->taking && e->touched != HAND_WRITES) { room -= MOVE_COSTS; line_reads(i, e, loop_position_from_top(l, p)); continue; }
+        if (l->stopped && line_of_notes(own) && loop_full(p) && !e->taking && e->touched != HAND_WRITES) { room -= MOVE_COSTS; line_reads(i, e, loop_position_from_top(l, p), to - from); continue; }
         if (!goes) { e->due = (uint8_t)(i->moves_turn + 1u); continue; }
         if (!e->taking && !(known >> e->pad & 1u)) { known |= 1u << e->pad; place[e->pad] = line_place(i, e, to); }
         uint32_t ticks = e->taking ? line_place(i, e, to) : place[e->pad];
@@ -420,7 +420,7 @@ static uint32_t moves_read(instrument_t *i, uint32_t from, uint32_t to, uint32_t
             e->out = e->live;
             if (line_runs(e)) e->passed = (uint16_t)line_since(e, ticks % e->span, e->from);
         } else {
-            line_reads(i, e, ticks);
+            line_reads(i, e, ticks, to - from);
             line_sleeps_on(i, e, e->slide ? 0u : line_runs(e) ? e->rests : (uint32_t)LONGEST, p->speed, to - from);
         }
     }

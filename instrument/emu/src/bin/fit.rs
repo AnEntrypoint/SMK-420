@@ -92,26 +92,44 @@ fn play(package: &[u8], folder: &str, pictures: &str, notes_of: [&[u8]; 5], drum
         }
     }
     if moves > 0 {
-        for (name, what) in [("96 moves to sleep", 0u8), ("96 moves woken", 5), ("< of that", BACK)] {
-            let (mut most, mut long) = (0f64, 0f64);
-            for early in 0..15u64 {
-                let back = what == BACK;
-                k.button(PLAY, true); k.wait(20); k.button(PLAY, false); k.wait(300);
-                k.button(PLAY, true); k.wait(20); k.button(PLAY, false);
-                k.wait(500);
-                if !back { k.button(PATCH, true); }
-                k.wait(460 - early);
-                if back { k.button(BACK, true); }
-                for at in [whole, block] { for b in 0..4 { k.m.soc.write8(cost + 4 + at * 4 + b, 0); } }
+        const KEPT: u8 = 5;
+        let hands_word = cost + 4 + whole * 4;
+        let clear = |k: &mut Keyboard| for at in [whole, block] { for b in 0..4 { k.m.soc.write8(cost + 4 + at * 4 + b, 0); } };
+        let peak = |k: &mut Keyboard, ms: u64| { let mut best = (0u32, 0u64); for at in 0..ms { clear(k); k.wait(1); let took = k.word(hands_word); if took > best.0 { best = (took, at); } } best.1 };
+        let begins = |k: &mut Keyboard| { k.button(PLAY, true); k.wait(20); k.button(PLAY, false); k.wait(300); k.button(PLAY, true); k.wait(20); k.button(PLAY, false); };
+        let ready = |k: &mut Keyboard, what: u8| if what != BACK { k.button(PATCH, true); };
+        let act = |k: &mut Keyboard, what: u8| if what == BACK { k.button(BACK, false); } else { k.key(what, true); };
+        let ends = |k: &mut Keyboard, what: u8| { if what != BACK { k.key(what, false); k.button(PATCH, false); } k.wait(300); };
+        begins(&mut k);
+        k.wait(940);
+        let strikes = 940 + peak(&mut k, 60);
+        k.button(PLAY, true); k.wait(20); k.button(PLAY, false); k.wait(300);
+        let mut takes = [0u64; 3];
+        for (n, what) in [0u8, KEPT, BACK].into_iter().enumerate() {
+            ready(&mut k, what);
+            k.wait(400);
+            if what == BACK { k.button(BACK, true); k.wait(20); }
+            act(&mut k, what);
+            takes[n] = peak(&mut k, 30);
+            ends(&mut k, what);
+        }
+        ready(&mut k, KEPT); k.wait(400); act(&mut k, KEPT); k.wait(30); ends(&mut k, KEPT);
+        k.button(PLAY, true); k.wait(20); k.button(PLAY, false); k.wait(300);
+        println!("    the loops strike {strikes} ms after PLAY; the presses count after {takes:?} ms");
+        for early in 0..4u64 {
+            for (n, (name, what)) in [("96 moves to sleep", 0u8), ("96 moves woken", KEPT), ("< of that", BACK), ("", KEPT)].into_iter().enumerate() {
+                begins(&mut k);
+                ready(&mut k, what);
+                let rest = strikes - takes[n % 3].min(strikes) - early;
+                k.wait(rest - 20);
+                if what == BACK { k.button(BACK, true); }
                 k.wait(20);
-                if back { k.button(BACK, false); } else { k.key(what, true); }
+                clear(&mut k);
+                act(&mut k, what);
                 k.wait(30);
-                most = most.max(k.word(cost + 4 + whole * 4) as f64 / 24.0);
-                long = long.max(k.word(cost + 4 + block * 4) as f64 / 24.0);
-                if !back { k.key(what, false); k.button(PATCH, false); }
-                k.wait(300);
+                if n < 3 { acts.push((format!("{name}, {early} ms before all loops strike"), k.word(hands_word) as f64 / 24.0, k.word(cost + 4 + block * 4) as f64 / 24.0)); }
+                ends(&mut k, what);
             }
-            acts.push((format!("{name}, 0 to 14 ms before the loops strike on a bar"), most, long));
         }
     }
     Run { worst, acts, blocks, most, mean, hands, shown, moves, starved, late: k.word(sound + 4) - late, loudest: k.loudest() }
