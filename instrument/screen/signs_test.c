@@ -61,7 +61,7 @@ int main(int count, char **words)
     }
     for (uint32_t kind = 1; kind < SIGN_KINDS; kind++) {
         for (uint32_t i = 0; i < 3; i++) {
-            int32_t v = i == 0 ? RESTS[kind] : i == 1 ? kind == SIGN_FILTER || kind == SIGN_PITCH || kind == SIGN_COMB || kind == SIGN_TONE || kind == SIGN_PAN || kind == SIGN_GLIDE || kind == SIGN_SUB ? 200 : 512 : kind == SIGN_LENGTH || kind == SIGN_DECAY ? 128 : kind == SIGN_DROPS ? 760 : 1000;
+            int32_t v = i == 0 ? RESTS[kind] : i == 1 ? kind == SIGN_FILTER || kind == SIGN_PITCH || kind == SIGN_COMB || kind == SIGN_TONE || kind == SIGN_PAN || kind == SIGN_GLIDE || kind == SIGN_SUB || kind == SIGN_STRUCK ? 200 : 512 : kind == SIGN_LENGTH || kind == SIGN_DECAY ? 128 : kind == SIGN_DROPS ? 760 : 1000;
             draws(kind, v, kind == SIGN_CHOICE || kind == SIGN_FAMILY || kind == SIGN_KIT ? 6 : 0, -1, 60);
             memcpy(seen[kind][i], dots, sizeof seen[kind][i]);
             snprintf(name, sizeof name, "%02u-%s-%u", kind, NAME[kind], i);
