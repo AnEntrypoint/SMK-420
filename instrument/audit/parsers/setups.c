@@ -18,7 +18,7 @@ typedef struct { uint8_t op, which; } act_t;
 static world_t world, stored_world;
 static setup_t setup[SETUPS], stored_setup[SETUPS];
 static past_t past[DEEP];
-static uint32_t pasts, loops_made, stored_holds, key_of[KEYS], calls, wakes, loaded, undone;
+static uint32_t pasts, loops_made, stored_holds, control_key[KEYS], calls, wakes, loaded, undone;
 static uint8_t stored_chip[sizeof stub_chip];
 static instrument_t in_first;
 static snd_rig_t rig_first;
@@ -64,10 +64,10 @@ static int does(act_t a, uint32_t n)
     uint32_t k = a.which % KEYS, s = a.which % SETUPS, pad = a.which % PADS;
     switch (a.op) {
     case TOUCH: {
-        if (of_loop(key_of[k]) && !world.loop[(key_of[k] - KEY_LOOPS) / OWN_ROOM]) return 0;
+        if (of_loop(control_key[k]) && !world.loop[(control_key[k] - KEY_LOOPS) / OWN_ROOM]) return 0;
         keeps_past(0, 0);
-        turns_a_knob(key_of[k], n * 7u + a.which);
-        const line_t *e = lines_find(&in.lines, key_of[k]);
+        turns_a_knob(control_key[k], n * 7u + a.which);
+        const line_t *e = lines_find(&in.lines, control_key[k]);
         world.run[k] = e && line_runs(e) ? (move_t){shape_of(e), 1, e->pad, world.loop[e->pad]} : (move_t){0};
         return 1; }
     case KEEP: if (setup[s].used) return 0; a_setup_key(s, 60); setup[s].used = 1; memcpy(setup[s].run, world.run, sizeof world.run); return 1;
@@ -121,7 +121,7 @@ static int right_now(void)
     if (wrong_line) { snprintf(why, sizeof why, "%s", wrong_line); return 0; }
     for (uint32_t pad = 0; pad < PADS; pad++) if (loop_full(&in.loops.loop[pad]) != (world.loop[pad] != 0)) { snprintf(why, sizeof why, "pad %u has %s loop", pad + 1u, world.loop[pad] ? "no" : "a"); return 0; }
     for (uint32_t k = 0; k < KEYS; k++) {
-        const line_t *e = lines_find(&in.lines, key_of[k]);
+        const line_t *e = lines_find(&in.lines, control_key[k]);
         int on = e && line_runs(e);
         if (on != world.run[k].on) { snprintf(why, sizeof why, "the move of control %u %s", k, on ? "runs and should not" : "should run and does not"); return 0; }
         if (on && (e->pad != world.run[k].pad || shape_of(e) != world.run[k].shape)) { snprintf(why, sizeof why, "another move runs on control %u", k); return 0; }
@@ -295,9 +295,9 @@ static void first_of_all(void)
     one_loop();
     takes(1);
     uint32_t jobs[2] = {MAP[PAGE_FIXED][SIDE_SMK][K4], MAP[PAGE_FIXED][SIDE_SMK][K5]};
-    key_of[0] = sound_key(0, jobs[0]); key_of[1] = sound_key(0, jobs[1]);
-    for (uint32_t pad = 0; pad < PADS; pad++) key_of[2u + pad] = own_key(pad, OWN_LEVEL);
-    key_of[5] = own_key(0, OWN_SHAPES); key_of[6] = own_key(1, OWN_SHAPES + 1u);
+    control_key[0] = sound_key(0, jobs[0]); control_key[1] = sound_key(0, jobs[1]);
+    for (uint32_t pad = 0; pad < PADS; pad++) control_key[2u + pad] = own_key(pad, OWN_LEVEL);
+    control_key[5] = own_key(0, OWN_SHAPES); control_key[6] = own_key(1, OWN_SHAPES + 1u);
     in.now.sound = 0;
     in_first = in; rig_first = rig; frames_first = frames;
 }
@@ -306,20 +306,20 @@ static void wrong_loop(void)
     uint32_t found = 0;
     for (uint32_t before = 0; before < 6u; before++) for (uint32_t after = 0; after < 5u; after++) {
         again();
-        for (uint32_t n = 0; n < before; n++) turns_a_knob(key_of[3], n);
+        for (uint32_t n = 0; n < before; n++) turns_a_knob(control_key[3], n);
         uint32_t age = in.loops.step - in.loops.loop[0].born;
         writes(1);
         erases(0);
         takes(0);
-        turns_a_knob(key_of[2], 5);
+        turns_a_knob(control_key[2], 5);
         a_setup_key(0, 60);
-        for (uint32_t n = 0; n < after; n++) turns_a_knob(key_of[3], n);
+        for (uint32_t n = 0; n < after; n++) turns_a_knob(control_key[3], n);
         uint32_t born = in.loops.loop[0].born;
         loads();
         wait(100);
         uint32_t born_now = in.loops.loop[0].born;
         a_setup_key(0, 60);
-        const line_t *e = lines_find(&in.lines, key_of[2]);
+        const line_t *e = lines_find(&in.lines, control_key[2]);
         if (!e || !line_runs(e)) continue;
         if (found++ < 3u) printf("loops stored at age %u; new take on pad 1, its level moved, setup kept, %u touches on pad 2, loops loaded, setup called: the move of the new take (born %u) runs on the loaded loop (born %u)\n", age, after, born, born_now);
     }
@@ -329,35 +329,35 @@ static void wrong_loop(void)
 static void back_past_a_setup(void)
 {
     again();
-    turns_a_knob(key_of[2], 1);
+    turns_a_knob(control_key[2], 1);
     writes(0);
-    turns_a_knob(key_of[2], 9);
-    uint32_t mine = shape_of(lines_find(&in.lines, key_of[2]));
+    turns_a_knob(control_key[2], 9);
+    uint32_t mine = shape_of(lines_find(&in.lines, control_key[2]));
     loads(); wait(100);
     a_setup_key(1, 60);
     a_setup_key(1, 60);
     undo(&in); wait(100);
     undo(&in); wait(100);
-    const line_t *e = lines_find(&in.lines, key_of[2]);
+    const line_t *e = lines_find(&in.lines, control_key[2]);
     int there = e && shape_of(e) == mine;
     printf("after load, setup, undo, undo: the former move %s, set aside %d\n", there ? "runs" : "does not run", e ? (e->kept & KEPT_ASIDE) != 0 : -1);
     if (!there) return;
     a_setup_key(2, 60);
-    turns_a_knob(key_of[2], 20);
+    turns_a_knob(control_key[2], 20);
     a_setup_key(2, 60);
-    e = lines_find(&in.lines, key_of[2]);
+    e = lines_find(&in.lines, control_key[2]);
     told("a setup kept after two steps back past a load knows the running move", e && shape_of(e) == mine);
     again();
-    turns_a_knob(key_of[2], 1);
+    turns_a_knob(control_key[2], 1);
     writes(0);
-    turns_a_knob(key_of[2], 9);
+    turns_a_knob(control_key[2], 9);
     loads(); wait(100);
     a_setup_key(1, 60); a_setup_key(1, 60);
     undo(&in); wait(100);
     undo(&in); wait(100);
     loads(); wait(100);
     undo(&in); wait(100);
-    e = lines_find(&in.lines, key_of[2]);
+    e = lines_find(&in.lines, control_key[2]);
     told("a second load after them and one step back keeps the running move", e && shape_of(e) == mine);
 }
 int main(int argc, char **argv)

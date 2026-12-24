@@ -90,7 +90,7 @@ fuzz_moves_past|instrument/controls/lines.h|l->used = (uint16_t)(l->used - (coun
 fuzz_moves_past|instrument/controls/lines.h|        else e->state = LINE_ON;\n    }|        else line_drop(l, e);\n    }
 fuzz_moves_past|instrument/controls/lines.h|    e->at = (uint16_t)(e->at % length);\n|
 setups|instrument/controls/store.h|(span > LONGEST || span < SHORTEST|(come.span > LONGEST || come.span < SHORTEST
-setups|instrument/controls/store.h|((1u << MOMENTS) - 1u)) | (kept && first|0xFFFFu) | (kept && first
+setups|instrument/controls/store.h|(kept & ((1u << MOMENTS) - 1u))|(kept & 0xFFFFu)
 setups|instrument/controls/store.h|    e->loop_born = i->loops.loop[e->pad].born;\n    if (asleep)|    if (asleep)
 setups|instrument/controls/lines.h|line_kept(e) < line_kept(oldest) || (line_kept(e) == line_kept(oldest) && (int16_t)(e->gone - oldest->gone) < 0))|(int16_t)(e->gone - oldest->gone) < 0)
 setups|instrument/controls/lines.h|if (e->state == LINE_ASLEEP && (!oldest|if (e->state != LINE_FREE && (!oldest
