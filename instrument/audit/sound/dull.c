@@ -7,6 +7,7 @@
 #include <string.h>
 #include <unistd.h>
 static uint32_t probe_first, probe_most;
+static void probe_counts(void);
 #include "jobs.h"
 
 enum { TAPE = 66400, AT = 8, HEARD = 100, WAYS = 5, EDGE = 64, QUIET = 150, RUNS = 12, LONG = 300, PRESSED = 150 };
@@ -125,7 +126,7 @@ static uint32_t leaving(void)
 {
     uint32_t n = 0;
     for (uint32_t k = 0; k < SND_KINDS; k++) for (uint32_t i = 0; i < rig.part[k].count; i++) n += rig.part[k].voices[i].part_of_loud && rig.part[k].voices[i].leaves;
-    for (uint32_t d = 0; d < SND_DRUMS; d++) n += rig.drums.voice[d].sounds && rig.drums.voice[d].leaves && rig.drums.voice[d].velocity > 0.0f;
+    for (uint32_t d = 0; d < SND_DRUMS; d++) n += rig.drums.voice[d].leaves != 0;
     return n;
 }
 
@@ -139,14 +140,20 @@ static void renders(void)
     snd_rig_mix_apart(&rig, left, right, SND_BLOCK);
 }
 
-typedef struct { uint32_t whole[SND_KINDS], half[SND_KINDS], thin, base, less; } counted_t;
+typedef struct { uint32_t whole[SND_KINDS], half[SND_KINDS], held[SND_KINDS], halved[SND_KINDS], forced[SND_KINDS], base, less, leaving; } counted_t;
+static counted_t counts;
 
-static counted_t counted(void)
+static void probe_counts(void)
 {
-    counted_t c = {0};
-    c.base = snd_rig_shared_cost(&rig) + snd_rig_drums_cost(&rig, &c.less);
-    for (uint32_t k = 0; k < SND_KINDS; k++) c.whole[k] = snd_rig_part_costs(&rig, k, &c.half[k]);
-    return c;
+    counts = (counted_t){0};
+    counts.base = snd_rig_shared_cost(&rig) + snd_rig_drums_cost(&rig, &counts.less);
+    counts.leaving = leaving();
+    for (uint32_t k = 0; k < SND_KINDS; k++) {
+        counts.whole[k] = snd_rig_part_costs(&rig, k, &counts.half[k]);
+        counts.held[k] = snd_part_holds(&rig.part[k]);
+        counts.halved[k] = rig.part[k].halved;
+        counts.forced[k] = rig.part[k].forced;
+    }
 }
 
 static uint32_t turned_back(const counted_t *c, const uint32_t *by_half)
@@ -156,18 +163,20 @@ static uint32_t turned_back(const counted_t *c, const uint32_t *by_half)
     return late;
 }
 
-static int32_t too_low(const counted_t *c)
+static uint32_t played(const counted_t *c)
 {
     uint32_t is = c->base - (rig.drums.dull ? c->less : 0u);
     for (uint32_t k = 0; k < SND_KINDS; k++) is += rig.part[k].halved ? c->half[k] : c->whole[k];
-    return (int32_t)is - (int32_t)rig.claimed;
+    return is;
 }
+
+static int32_t too_low(const counted_t *c) { return (int32_t)played(c) - (int32_t)rig.claimed; }
 
 static uint32_t count_is_whole(void)
 {
     static const uint16_t HANDS[] = {80, 126, 275};
     static const char *const WHY[2] = {"taken off twice", "for another reason"};
-    uint32_t wrong[2] = {0}, blocks = 0, thinned = 0, pushed = 0, dull = 0, lags = 0;
+    uint32_t wrong[2] = {0}, blocks = 0, thinned = 0, pushed = 0, dull = 0, lags = 0, tight = 0, forced_whole = 0;
     int32_t worst[2] = {0}, worst_lag = 0;
     for (uint32_t style = 0; style < SND_STYLES; style++) for (uint32_t kit = 0; kit < SND_KITS; kit++) for (uint32_t h = 0; h < 3; h++) for (uint32_t notes = 1; notes < 7; notes++) {
         rig_ready(style, kit);
@@ -177,22 +186,27 @@ static uint32_t count_is_whole(void)
             starts();
             if (b == QUIET) { chord(notes, 0, SND_LIVE, 1); struck(2u * notes); }
             snd_rig_beside(&rig, b == QUIET ? HANDS[h] : 80u);
-            counted_t c = counted();
-            uint32_t was[SND_KINDS], held[SND_KINDS], halved[SND_KINDS], forced[SND_KINDS], twice = 0;
-            for (uint32_t k = 0; k < SND_KINDS; k++) { held[k] = snd_part_holds(&rig.part[k]); halved[k] = rig.part[k].halved; forced[k] = rig.part[k].forced; }
-            for (uint32_t k = 0; k < SND_KINDS; k++) was[k] = rig.part[k].halved || rig.part[k].forced || snd_part_holds(&rig.part[k]);
             snd_rig_crowd(&rig);
+            counted_t c = counts;
+            uint32_t by_half[SND_KINDS], twice = 0;
             int slim = 0;
-            for (uint32_t k = 0; k < SND_KINDS; k++) { slim |= rig.part[k].slim; twice += !was[k] && rig.part[k].crowded && rig.part[k].forced ? c.whole[k] - c.half[k] : 0u; }
-            for (uint32_t k = 0; k < SND_KINDS; k++) halved[k] |= (rig.part[k].crowded && !held[k]) || (rig.part[k].forced && !forced[k]);
+            for (uint32_t k = 0; k < SND_KINDS; k++) {
+                const snd_part_t *p = &rig.part[k];
+                uint32_t dark = p->crowded && !c.held[k];
+                slim |= p->slim;
+                by_half[k] = c.halved[k] || p->forced || dark;
+                if (dark && p->forced && !c.halved[k] && !c.forced[k]) twice += c.whole[k] - c.half[k];
+            }
             renders();
             if (b < QUIET) continue;
-            int32_t lag = (int32_t)turned_back(&c, halved), low = too_low(&c) - lag;
+            for (uint32_t k = 0; k < SND_KINDS; k++) forced_whole += rig.part[k].forced && !rig.part[k].halved && c.whole[k] != c.half[k];
+            int32_t lag = (int32_t)turned_back(&c, by_half), low = too_low(&c) - lag;
             blocks++;
             pushed += probe_first > probe_most;
             dull += rig.drums.dull != 0;
             thinned += slim != 0;
             lags += lag > 0;
+            tight += lag > 0 && rig.claimed + (uint32_t)lag > probe_most;
             if (lag > worst_lag) worst_lag = lag;
             if (lag > 0 && was_low) low += lag;
             was_low = lag > 0;
@@ -203,8 +217,37 @@ static uint32_t count_is_whole(void)
         }
     }
     for (uint32_t w = 0; w < 2; w++) printf("%s count: too low %s in %u of %u blocks, at most by %d units of both cores\n", wrong[w] ? "FAULT" : "ok   ", WHY[w], wrong[w], blocks, worst[w]);
-    printf("said  count: %u blocks over the limit at first, %u with drums at half the rate, %u with thinned stacks; a track that turns back to the whole rate is counted a block late in %u blocks, at most by %d units\n", pushed, dull, thinned, lags, worst_lag);
-    return wrong[0] || wrong[1];
+    printf("said  count: %u blocks over the limit at first, %u with drums at half the rate, %u with thinned stacks; a track that turns back to the whole rate is counted a block late in %u blocks, at most by %d units, in %u of them what plays is then over the limit\n", pushed, dull, thinned, lags, worst_lag, tight);
+    printf("%s count: a track forced to half the rate plays at the whole rate in %u blocks\n", forced_whole ? "FAULT" : "ok   ", forced_whole);
+    return wrong[0] || wrong[1] || forced_whole;
+}
+
+static uint32_t freed_in_time(void)
+{
+    static const uint16_t HANDS[] = {80, 126, 195, 275};
+    uint32_t freed = 0, wrong = 0, worst = 0;
+    for (uint32_t style = 0; style < SND_STYLES; style++) for (uint32_t kit = 0; kit < SND_KITS; kit++) for (uint32_t h = 0; h < 4; h++) for (uint32_t notes = 1; notes < 7; notes++) for (uint32_t drums_too = 0; drums_too < 13; drums_too += 4) {
+        rig_ready(style, kit);
+        drums_dialled();
+        for (uint32_t b = 0; b < 40; b++) { starts(); snd_rig_beside(&rig, HANDS[h]); snd_rig_crowd(&rig); renders(); }
+        for (uint32_t k = 0; k < SND_KINDS; k++) { rig.part[k].forced = rig.part[k].halved = 1; rig.forced[k] = 0; }
+        starts();
+        chord(notes, 0, SND_LIVE, 1);
+        struck(drums_too);
+        snd_rig_beside(&rig, HANDS[h]);
+        snd_rig_crowd(&rig);
+        uint32_t free = 0;
+        for (uint32_t k = 0; k < SND_KINDS; k++) free += !rig.part[k].forced;
+        renders();
+        if (!free) continue;
+        freed++;
+        uint32_t is = played(&counts);
+        if (is <= probe_most + 2u) continue;
+        if (!wrong++ || is - probe_most > worst) printf("  freed: style %u, kit %s, %u notes a track, %u drums, %u us of controls: %u tracks are let free, the rule goes on with %u, what plays counts %u, limit %u\n", style, SND_KIT_NAME[kit], notes, drums_too, HANDS[h], free, rig.claimed, is, probe_most);
+        if (is - probe_most > worst) worst = is - probe_most;
+    }
+    printf("%s freed: forced tracks are let free in %u settings, in %u of them what plays is over the limit in that block, at most by %u units\n", wrong || !freed ? "FAULT" : "ok   ", freed, wrong, worst);
+    return wrong || !freed;
 }
 
 static uint32_t could_go(void)
@@ -246,11 +289,11 @@ static uint32_t tails_run(uint32_t style, uint32_t kit, uint32_t steady, uint32_
         uint32_t hands = b == PRESSED ? press : steady;
         usual += ((float)hands - usual) * (1.0f / 128.0f);
         uint32_t rest = (uint32_t)usual < hands ? (uint32_t)usual : hands;
-        uint32_t was = rig.shed, loud_was = rig.lost, before = leaving();
+        uint32_t was = rig.shed, loud_was = rig.lost;
         snd_rig_beside(&rig, hands);
         uint32_t room = room_at(rest);
         snd_rig_crowd(&rig);
-        uint32_t over = probe_first + 2u * SND_CROWD_EARLY > room ? probe_first + 2u * SND_CROWD_EARLY - room : 0u, enough = (over + 19u) / 20u, marked = rig.shed - was;
+        uint32_t before = counts.leaving, over = probe_first + 2u * SND_CROWD_EARLY > room ? probe_first + 2u * SND_CROWD_EARLY - room : 0u, enough = (over + 19u) / 20u, marked = rig.shed - was;
         if (b == PRESSED) { *at_press = marked; *loud = rig.lost - loud_was; }
         if (marked && marked + before > enough) {
             uint32_t extra = marked + before - enough;
@@ -351,6 +394,7 @@ int main(int count, char **given)
     if (count < 2) return 2;
     if (!strcmp(given[1], "joins")) return (int)joins();
     if (!strcmp(given[1], "count")) return (int)count_is_whole();
+    if (!strcmp(given[1], "freed")) return (int)freed_in_time();
     if (!strcmp(given[1], "tails")) return (int)tails();
     if (!strcmp(given[1], "stops")) return (int)stops();
     return 2;

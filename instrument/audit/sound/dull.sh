@@ -25,13 +25,14 @@ def turned(folder, name, old, new):
     return ''
 
 
-missing = turned(place / 'whole', 'rig.h', '    snd_rig_leave(r);\n', '    snd_rig_leave(r);\n    probe_first = work;\n    probe_most = most;\n')
+SHEDS = '    if (work + 2u * SND_CROWD_EARLY > long_run) snd_rig_shed('
+missing = turned(place / 'whole', 'rig.h', '    snd_rig_leave(r);\n', '    snd_rig_leave(r);\n    probe_counts();\n') or turned(place / 'whole', 'rig.h', SHEDS, '    probe_first = work;\n    probe_most = most;\n' + SHEDS)
 if missing:
     sys.exit(f'STOPPED: {missing}')
 for folder, name, old, new in (
     ('step', 'drums.h', 'float was = v->last, more = up + up;', 'float was = 0.0f, more = up + up;'),
     ('dull-twice', 'rig.h', 'if (r->drums.dull) work -= less;', 'if (r->drums.dull) work -= 2u * less;'),
-    ('half-twice', 'rig.h', ' && !(p->crowded && !snd_part_holds(p))) work -=', ') work -='),
+    ('half-twice', 'rig.h', 'if (!snd_rig_thin(p)) work -=', 'if (!p->halved && !p->forced) work -='),
     ('greedy', 'rig.h', '    much = much > going ? much - going : 0u;\n', ''),
     ('hasty', 'rig.h', 'rest = (uint32_t)r->usual < beside ? (uint32_t)r->usual : beside', 'rest = beside'),
     ('stingy', 'rig.h', 'much = much > going ? much - going : 0u;', 'much = much > 6u * going ? much - 6u * going : 0u;'),
@@ -42,11 +43,19 @@ for folder, name, old, new in (
     missing = turned(place / folder, name, old, new)
     if missing:
         (place / folder / 'missing').write_text(missing)
+FREED = 'uint32_t more = p->halved || p->crowded ? 0u : whole[k] - half[k];', 'uint32_t more = whole[k] - half[k];'
+shutil.copytree(place / 'whole', place / 'freed')
+if turned(place / 'freed', 'rig.h', *FREED) == '':
+    (place / 'freed' / 'mended').touch()
+else:
+    missing = turned(place / 'freed', 'rig.h', *reversed(FREED))
+    if missing:
+        (place / 'freed' / 'missing').write_text(missing)
 END
-for tree in whole step dull-twice half-twice greedy hasty stingy still silent; do gcc -std=gnu11 -O2 -w -o "$work/dull/$tree/dull" "$work/dull/$tree/dull.c" -lm; done
+for tree in whole step dull-twice half-twice greedy hasty stingy still silent freed; do gcc -std=gnu11 -O2 -w -o "$work/dull/$tree/dull" "$work/dull/$tree/dull.c" -lm; done
 echo "sound code of $commit"
 bad=0
-for what in joins count tails stops; do "$work/dull/whole/dull" $what > "$work/dull/whole-$what.txt" || bad=1; cat "$work/dull/whole-$what.txt"; done
+for what in joins count freed tails stops; do "$work/dull/whole/dull" $what > "$work/dull/whole-$what.txt" || bad=1; cat "$work/dull/whole-$what.txt"; done
 red() {
     local tree=$1 what=$2 line=$3 name=$4 said before
     if [ -e "$work/dull/$tree/missing" ]; then echo "NO PROOF: $name: $(cat "$work/dull/$tree/missing")"; bad=1; return; fi
@@ -63,5 +72,10 @@ red hasty tails 'more let go' 'tails go for one long block of the controls'
 red stingy tails 'too few' 'a fading tail taken for six'
 red still stops 'stops:' 'a tone of zero hertz is divided by'
 red silent tails 'too few' 'voices that are silent still counted as fading'
+if [ -e "$work/dull/freed/mended" ]; then
+    if "$work/dull/freed/dull" freed > "$work/dull/freed.txt"; then echo "with a forced track let free only when its whole cost fits: $(tail -1 "$work/dull/freed.txt")"; else echo "NOT MENDED: $(tail -1 "$work/dull/freed.txt")"; bad=1; fi
+else
+    red freed freed 'freed:' 'a forced track is let free without its whole cost'
+fi
 if [ $bad = 0 ]; then echo "dull.sh: all is well and every proof was red"; else echo "dull.sh: FAILED, see FAULT, NOT CAUGHT or NO PROOF above"; fi
 exit $bad
