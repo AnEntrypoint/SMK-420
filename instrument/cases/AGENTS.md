@@ -25,6 +25,7 @@ Every row of `map.tsv` as something a machine can play and check. `map.tsv` is t
 - Lights follow section 5 of the map: `faint` is up to a third of full, `on` more. `red-blink`: red and dark in turn; `red-green-blink`: the two in turn; a colour alone
   stays, however bright. All that is judged only when 700 ms pass before the next look.
 - Every case also fails when a pad gets brighter than 48 of 255 in any colour.
+- `screen noted` keeps the picture and leaves out each pixel that moves by itself in 500 ms (`over 2000 ms`: in a whole bar; the line itself takes that time). `screen changes` (`within 200 ms`, else 150): at least 12 other pixels differ. `screen as noted`: fewer. `knobs noted`, `knobs K2-K8 as noted`: the same for the dials.
 - `watch PAD1 2000` looks at a pad that long: `lit` all the time, `steady` (lit and the same), `peaks 4 every 500`, or `dimmer` than the last time that pad was watched.
 - Green of a playing pad never falls below 20 of 255, the quietest of its four steps; `peaks`, `lit` and `dimmer` fail below that.
 - `mc loop 1 closes in 700`: the MC-420 says finishing and how long, then plays; `jack starts at the top` is that moment, 15 ms either way.

@@ -25,7 +25,7 @@ LINES = [
     rf'{W} (same as|differs from) {W}', rf'{W} pitch ({N}|any|[+-]?\d+ of {W})', rf'{W} in scale [A-G]#? [a-z]+',
     rf'{W} (has|lacks) (key|drum) {KEY}( at( \d+)+| until \d+)?', rf'{W} rises over \d+', rf'{W} repeats every {N}( after \d+)?',
     rf'{W} onsets \d+ every {N}( of (key|drum) {KEY})?', rf'{W} onsets at( \d+)+', rf'{W} onsets \d+ in 16 places without( \d+)+ of key {KEY}',
-    r'audio never late', r'light ' + rf'({PAD}|{BUTTON}) (dark|on|off|faint|blinking|(red|green|yellow|white|blue|magenta|cyan|violet)(-faint|-blink)?|(red-green|green-yellow|yellow-green)-blink)', r'screen (has|lacks) "[^"]+"',
+    r'audio never late', r'light ' + rf'({PAD}|{BUTTON}) (dark|on|off|faint|blinking|(red|green|yellow|white|blue|magenta|cyan|violet)(-faint|-blink)?|(red-green|green-yellow|yellow-green)-blink)', r'screen (has|lacks) "[^"]+"', r'screen noted( over \d+ ms)?', r'screen changes( within \d+ ms)?', r'screen as noted', r'knobs noted', r'knobs [KF]\d-[KF]\d as noted',
     rf'knob {KNOB} (is (still|moving|{VALUE})|named ("[^"]+"|[A-Z]+)|shows "[^"]+"|steps through( {VALUE})+)',
     r'watch PAD\d+ \d+ (lit|steady|dimmer|peaks \d+ every \d+)',
     r'writes (none|at most \d+ sectors)', r'usb silent', r'usb gets (clock \d+ for \d+|program \d+|controls all)',
@@ -34,8 +34,8 @@ LINES = [
     r'mc (on|off|clocks-the-ko|beats \d+|loop \d+ (plays|records|mutes|empty|closes in \d+)|sends [0-9A-F]{2}( (\d+|"[^"]+"))+|says parameter \d+ is not there)',
 ]
 DOES = set('wait beats tap down up pedal at turn dial preset fader wheel repeat each end given fill power clear count listen during mc'.split())
-LOOKS = set('presses audio light screen knob watch writes usb jack radio'.split())
-NOTHING = re.compile(r'.* (still|silent|none|dark|off|same as \S+)|\S+ lacks .*|usb silent|jack notes none|audio never late|radio silent on \d+|presses are \d+|\S+ never above full')
+LOOKS = set('presses audio light screen knob knobs watch writes usb jack radio'.split())
+NOTHING = re.compile(r'.* (still|silent|none|dark|off|same as \S+|as noted)|\S+ lacks .*|usb silent|jack notes none|audio never late|radio silent on \d+|presses are \d+|\S+ never above full')
 LINE = re.compile('|'.join(f'(?:{one})' for one in LINES))
 bad, seen, covered, given, used = [], set(), set(), set(), set()
 for path in sorted(here.glob('*.case')):
@@ -58,9 +58,11 @@ for path in sorted(here.glob('*.case')):
         else:
             word = line.split()
             depth += word[0] in ('repeat', 'each') and 1 or word[0] == 'end' and -1 or 0
-            if judged is not None and word[0] not in DOES and not line.startswith('usb gets'): judged.append(line)
+            if judged is not None and word[0] not in DOES and not line.startswith('usb gets') and word[1] != 'noted': judged.append(line)
             if word[0] not in DOES | LOOKS and word[0] not in windows: bad.append(where + ' never recorded')
             if word[:3] == ['jack', 'starts', 'with'] and word[3] not in windows: bad.append(where + ' never recorded')
+            if word[0] in ('screen', 'knobs') and word[1] == 'noted': windows.add(word[0] + ' noted')
+            if word[0] in ('screen', 'knobs') and (word[1] == 'changes' or line.endswith('as noted')) and word[0] + ' noted' not in windows: bad.append(where + ' nothing noted')
             if word[0] == 'given': used.add(word[1])
             if word[0] == 'listen': windows.add(word[1])
             if word[0] == 'during' and word[1] not in windows: bad.append(where + ' no such window')

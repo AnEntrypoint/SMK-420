@@ -1,0 +1,227 @@
+case every-hold-has-its-picture
+covers arp@tap note-repeat@tap scale@tap chord@tap globe@tap patch@tap fx@tap seq@tap
+in S K
+wait 1000
+each ARP REP SCALE CHORD GLOBE PATCH PARA FX SEQ KB FB
+screen noted
+down EACH
+wait 400
+screen changes
+up EACH
+wait 1500
+screen as noted
+end
+
+case holds-look-different-from-each-other
+covers arp@tap note-repeat@tap scale@tap chord@tap patch@tap fx@tap
+in S
+down ARP
+wait 500
+screen noted
+up ARP
+wait 200
+down REP
+wait 500
+screen changes
+screen noted
+up REP
+wait 200
+down SCALE
+wait 500
+screen changes
+screen noted
+up SCALE
+wait 200
+down CHORD
+wait 500
+screen changes
+screen noted
+up CHORD
+wait 200
+down GLOBE
+wait 500
+screen changes
+screen noted
+up GLOBE
+wait 200
+down PATCH
+wait 500
+screen changes
+screen noted
+up PATCH
+wait 200
+down PARA
+wait 500
+screen changes
+screen noted
+up PARA
+wait 200
+down FX
+wait 500
+screen changes
+screen noted
+up FX
+wait 200
+down SEQ
+wait 500
+screen changes
+screen noted
+up SEQ
+wait 200
+down KB
+wait 500
+screen changes
+up KB
+wait 200
+
+case every-turn-is-seen-at-once
+covers k1 k2 k3:s k4:s k5 k6:s k7:s k8:s
+in S K
+given bass-alone
+screen noted over 2000 ms
+turn K1 -20 over 100
+screen changes
+wait 2500
+screen noted over 2000 ms
+turn K2 -20 over 100
+screen changes
+wait 2500
+screen noted over 2000 ms
+turn K3 -20 over 100
+screen changes
+wait 2500
+screen noted over 2000 ms
+turn K4 -20 over 100
+screen changes
+wait 2500
+screen noted over 2000 ms
+turn K5 -20 over 100
+screen changes
+wait 2500
+screen noted over 2000 ms
+turn K6 -20 over 100
+screen changes
+wait 2500
+screen noted over 2000 ms
+turn K7 -20 over 100
+screen changes
+wait 2500
+screen noted over 2000 ms
+turn K8 -20 over 100
+screen changes
+wait 2500
+
+case every-fader-is-seen-at-once
+covers f1 f2 f3 f4
+in S
+wait 1000
+fader F1 500
+wait 2000
+screen noted
+fader F1 200
+screen changes
+wait 2000
+fader F2 500
+wait 2000
+screen noted
+fader F2 200
+screen changes
+wait 2000
+fader F3 500
+wait 2000
+screen noted
+fader F3 200
+screen changes
+wait 2000
+fader F4 500
+wait 2000
+screen noted
+fader F4 200
+screen changes
+wait 2000
+
+case eight-volume-shapes-are-eight-pictures
+covers k1-k8@fader-bank-+-pad-held
+in S
+given pad-loop
+down FB
+wait 100
+down PAD1
+wait 500
+screen noted over 2000 ms
+turn K1 60 over 300
+wait 300
+screen changes
+screen noted over 2000 ms
+turn K2 60 over 300
+wait 300
+screen changes
+screen noted over 2000 ms
+turn K3 60 over 300
+wait 300
+screen changes
+screen noted over 2000 ms
+turn K4 60 over 300
+wait 300
+screen changes
+screen noted over 2000 ms
+turn K5 60 over 300
+wait 300
+screen changes
+screen noted over 2000 ms
+turn K6 60 over 300
+wait 300
+screen changes
+screen noted over 2000 ms
+turn K7 60 over 300
+wait 300
+screen changes
+screen noted over 2000 ms
+turn K8 60 over 300
+wait 300
+screen changes
+up PAD1
+up FB
+
+case a-held-pad-shows-its-loop
+covers k1-k8@pad-held,-or-touched-under-fader-bank:s pad
+in S K
+given pad-loop
+wait 1500
+screen noted over 2000 ms
+down PAD1
+wait 100
+turn K2 -60 over 300
+wait 100
+screen changes
+screen noted over 2000 ms
+turn K7 40 over 300
+screen changes
+up PAD1
+wait 300
+light PAD1 green
+
+case a-volume-effect-tapped-on-is-seen
+covers k1-k8@after-a-fader-bank-tap fader-bank@tap
+in S
+wait 1000
+screen noted
+tap FB
+wait 300
+screen changes
+tap FB
+wait 1500
+screen as noted
+
+case a-moment-goes-and-the-picture-comes-back
+covers k1-k6-k8@scale:s
+in S
+wait 1000
+screen noted
+down SCALE
+wait 400
+turn K4 -40 over 300
+screen changes
+up SCALE
+wait 1500
+screen as noted
