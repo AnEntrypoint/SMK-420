@@ -2,18 +2,17 @@ import pathlib, re
 
 REQUIRED_RESTORED = ['SID', 'DRUM', 'FM6', 'SLICE', 'CZ', 'Prophet', 'PHASE', 'VOICE', 'TRIO', 'WHEEL', 'PHYS', 'NOISE']
 def own_parameters(here):
-    root = here.parent
-    snd = root / 'sound'
-    tone_body = re.search(r'typedef struct \{(.*?)\}\s*snd_tone_t;', (snd / 'patch.h').read_text(), re.S).group(1)
-    tone = [re.sub(r'\[.*?\]', '', n).strip().replace('float', '', 1).strip() for n in tone_body.split(';')[0].split(',')]
-    body = re.search(r'typedef struct \{(.*?)\}\s*snd_patch_t;', (snd / 'patch.h').read_text(), re.S).group(1)
-    body = re.sub(r'typedef struct \{.*?\}\s*snd_tone_t;', '', body, flags=re.S)
+    source = (here.parent / 'sound' / 'patch.h').read_text()
+    tone_body = re.search(r'typedef struct \{(.*?)\}\s*snd_tone_t;', source, re.S).group(1)
+    tone = [re.sub(r'\[.*?\]|;', '', name).strip() for name in tone_body.replace('float', '', 1).split(',')]
+    top = re.sub(r'typedef struct \{.*?\}\s*snd_tone_t;', '', source, flags=re.S)
+    body = re.search(r'typedef struct \{(.*?)\}\s*snd_patch_t;', top, re.S).group(1)
     fields = ['tone.' + t for t in tone]
     for decl in body.split(';'):
         decl = decl.strip()
         if not decl: continue
         parts = decl.split(None, 1)
-        if len(parts) < 2: continue
+        if len(parts) < 2 or parts[0] == 'snd_tone_t': continue
         for name in parts[1].split(','):
             m = re.match(r'([A-Za-z_]\w*(?:\[\d+\])?)', name.strip())
             if m: fields.append(m.group(1))

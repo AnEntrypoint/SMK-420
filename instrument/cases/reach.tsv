@@ -7,27 +7,17 @@ own	tone.sub	hold PARA, then K6
 own	tone.noise	hold PARA, then K6	
 own	tone.bite	hold PARA, then K5	
 own	tone.open	hold PARA, then K4	
-own	sine		fixed: no separate panel control; internal engine parameter named fixed
-own	saw		fixed: no separate panel control; internal engine parameter named fixed
-own	pulse		fixed: no separate panel control; internal engine parameter named fixed
-own	duty		fixed: no separate panel control; internal engine parameter named fixed
-own	sub		fixed: no separate panel control; internal engine parameter named fixed
-own	noise		fixed: no separate panel control; internal engine parameter named fixed
-own	bite		fixed: no separate panel control; internal engine parameter named fixed
-own	open		fixed: no separate panel control; internal engine parameter named fixed
-own	snd_tone_t		fixed: no separate panel control; internal engine parameter named fixed
-own	struct		fixed: no separate panel control; internal engine parameter named fixed
 own	cutoff	K4	
 own	resonance	K5	
 own	contour	hold PARA, then K4	
-own	track		fixed: the engine tracks the filter cutoff; no separate panel control
+own	track		fixed per patch: key-tracking depth, no panel control
 own	attack	hold PARA, then F1-F4	
 own	decay	hold PARA, then F1-F4	
 own	sustain	hold PARA, then F1-F4	
 own	release	hold PARA, then F1-F4	
-own	open_attack		fixed: open-filter envelope shape is fixed in the engine; attack, decay and release are adjusted by hold PARA, then F1-F4
-own	open_decay		fixed: open-filter envelope shape is fixed in the engine; attack, decay and release are adjusted by hold PARA, then F1-F4
-own	open_sustain		fixed: open-filter envelope shape is fixed in the engine; sustain is adjusted by hold PARA, then F1-F4
+own	open_attack		fixed per patch: open-filter envelope baked per patch, no panel control
+own	open_decay		fixed per patch: open-filter envelope baked per patch, no panel control
+own	open_sustain		fixed per patch: open-filter envelope baked per patch, no panel control
 own	detune	hold PARA, then K7	
 own	interval	hold PARA, then K7	
 own	spread	hold PARA, then K1	
@@ -46,31 +36,32 @@ own	glide	hold PARA, then K8
 own	push	hold FX, then low white keys	
 own	level	F1	
 own	full	K6	
-own	press		fixed: key velocity and pressure map fixed in the engine
-own	strike		fixed: key strike shaping fixed in the engine
-own	puff		fixed: note damping fixed in the engine
+own	press		fixed per patch, no panel control
+own	strike		fixed per patch: transient/bite shaping, no panel control
+own	puff		fixed per patch: shapes noise with the open envelope, no panel control
 own	bend	pitch wheel	
-own	bend_time		fixed: pitch-wheel bend time fixed in the engine
-own	band		fixed: band limit fixed in the engine
-own	squelch		fixed: resonance squelch fixed in the engine
-own	squelch_time		fixed: resonance squelch time fixed in the engine
-own	vary		fixed: motion variation fixed in the engine
-own	wander		fixed: motion wander fixed in the engine
-own	wander_speed		fixed: motion wander speed fixed in the engine
-own	grow		fixed: motion growth fixed in the engine
+own	bend_time		fixed per patch: patch bend rate; SND_BEND is the wheel amount, no panel control
+own	band		fixed per patch, no panel control
+own	squelch		fixed per patch, no panel control
+own	squelch_time		fixed per patch, no panel control
+own	vary		fixed per patch, no panel control
+own	wander		fixed per patch, no panel control
+own	wander_speed		fixed per patch, no panel control
+own	grow		fixed per patch, no panel control
 own	strum	hold CHORD, then low octave, K3 K7 K8	
-own	uneven		fixed: humanising spread fixed in the engine
-own	vowel		fixed: vowel formant fixed in the engine
-own	mouth[2]		fixed: vowel mouth shape fixed in the engine
-own	mouth_to[2]		fixed: vowel mouth target fixed in the engine
-own	mouth_time		fixed: vowel travel time fixed in the engine
-own	motion_mouth		fixed: motion mouth target fixed in the engine
-own	beats		fixed: engine beat coupling fixed in the engine
-own	dirt		fixed: engine dirt mix fixed in the engine
+own	uneven		fixed per patch, no panel control
+own	vowel		fixed per patch, no panel control
+own	mouth[2]		fixed per patch, no panel control
+own	mouth_to[2]		fixed per patch, no panel control
+own	mouth_time		fixed per patch, no panel control
+own	motion_mouth		fixed per patch, no panel control
+own	beats		fixed per patch, no panel control
+own	dirt		fixed per patch, no panel control
 own	kind	hold PATCH, then pad	
 own	width	hold PARA, then K1	
 own	mono	hold PARA, then K8	
 own	sync	hold PARA, then K5	
-own	restart		fixed: note restart policy fixed in the engine
-own	sub_down		fixed: sub oscillator shape fixed in the engine
+own	restart		fixed per patch, no panel control
+own	sub_down		fixed per patch, no panel control
 own	wave	hold PARA, then low octave	
+own	delay		unused: not read by voice.h/rig.h and absent from play.c PATCH[]; pending sound-engine lead decision
