@@ -74,7 +74,11 @@ jobs:
           patch -p1 -d "$(dirname "$GITHUB_WORKSPACE")/smk37-emulator" < instrument/audit/emulator/misread/core.patch
           cargo build --release --manifest-path instrument/audit/emulator/misread/Cargo.toml
       - if: matrix.faults == 'misread'
-        run: instrument/audit/emulator/misread/target/release/smk37-misread replay "$RUNNER_TEMP/out" 0.0000001 11
+        shell: bash
+        run: instrument/audit/emulator/misread/target/release/smk37-misread replay "$RUNNER_TEMP/out" 0.0000001 11 2>&1 | tee "$RUNNER_TEMP/replay.txt"
+      - if: always() && matrix.faults == 'misread'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: {name: replay, path: '${{ runner.temp }}/replay.txt', if-no-files-found: ignore, retention-days: 7}
       - if: always() && matrix.faults == 'misread'
         run: instrument/audit/emulator/misread/target/release/smk37-misread sweep "$RUNNER_TEMP/out" 90
       - if: matrix.faults == 'loops'
