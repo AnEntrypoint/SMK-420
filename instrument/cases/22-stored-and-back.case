@@ -249,7 +249,7 @@ both has drum L11 at 1000 1125
 both level like alone within 3 from 1200
 
 case a-take-under-gate-sounds-as-played
-covers note-repeat@tap k1-k3-k6@note-repeat pads@pad
+covers note-repeat@tap k1-k3-k6@note-repeat
 in S K
 given dry
 tap REP
