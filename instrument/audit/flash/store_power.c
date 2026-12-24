@@ -150,6 +150,7 @@ static uint32_t loads(uint32_t holds, uint32_t place)
     for (uint32_t n = 0; n < 4000u && instrument.bring.state != BRING_NONE; n++) bring_run(&instrument);
     is = what_stands();
     uint32_t comes = instrument.bring.state == BRING_NONE && instrument.notice == SAYS_LOADED && (holds != HOLDS_SET || !memcmp(&was, &is, sizeof was));
+    if (!comes && told < 12u) printf("  not loaded: notice %u, state %u; loops %u %u, notes %u %u, lines %u %u, contents %s, moments %s\n", instrument.notice, instrument.bring.state, was.loops, is.loops, was.notes, is.notes, was.lines, is.lines, was.sum == is.sum ? "same" : "differ", was.moments == is.moments ? "same" : "differ");
     memcpy(&instrument, &aside, sizeof aside);
     return comes;
 }
