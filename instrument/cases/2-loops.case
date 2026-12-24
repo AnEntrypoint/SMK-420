@@ -442,7 +442,8 @@ in S
 given dry
 down REP
 given hold
-dial K3 "1/4"
+tap U13
+knob K3 shows "1/4"
 up REP
 wait 300
 light REP on
