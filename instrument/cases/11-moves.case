@@ -109,6 +109,9 @@ given bass-alone
 down KB
 given hold
 dial K4 -60
+wait 300
+dial K4 -60
+wait 300
 up KB
 wait 300
 light KB on

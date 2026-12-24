@@ -237,8 +237,10 @@ down KB
 wait 400
 knob K1 named CLOUD
 up KB
+wait 250
 knob K1 named TAIL
 up FX
+wait 250
 knob K1 named REVERB
 
 case clear-all-at-the-press-and-back
