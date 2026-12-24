@@ -23,4 +23,5 @@ typedef struct {
     float squelch, squelch_time, vary, wander, wander_speed, grow, strum, uneven;
     float vowel, mouth[2], mouth_to[2], mouth_time, motion_mouth, beats, dirt;
     uint8_t kind, width, mono, sync, restart, sub_down, wave;
+    uint16_t delay;
 } snd_patch_t;

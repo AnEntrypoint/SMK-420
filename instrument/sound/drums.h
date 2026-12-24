@@ -839,10 +839,10 @@ static void snd_drum_block(snd_drums_t *d, uint32_t drum, float *to, uint32_t n)
     int apart = driven || live || coloured, ticks = p->click > 0.0f && v->snap > 1e-4f;
     float own = apart ? 1.0f : gain, own_up = apart ? 0.0f : up, whole[SND_BLOCK];
     uint32_t dull = apart && d->dull && n == SND_BLOCK, steps = dull ? n / 2u : n;
-    if (apart) { out = one; SND_EACH(i, steps, SND_TWO) one[i] = 0.0f; }
+    if (apart) { out = one; SND_EACH(i, steps, SND_FOUR) one[i] = 0.0f; }
     if (k->tone > 0.0f) last = snd_drum_body(v, k, out, n, own, own_up, (int)dull);
     else v->loud = 0.0f;
-    if (dull && (live || v->looped || ticks)) { out = whole; SND_EACH(i, n, SND_TWO) whole[i] = 0.0f; }
+    if (dull && (live || v->looped || ticks)) { out = whole; SND_EACH(i, n, SND_FOUR) whole[i] = 0.0f; }
     if (live) {
         float flips[SND_BLOCK + 1];
         int rising = v->swell < 1.0f;

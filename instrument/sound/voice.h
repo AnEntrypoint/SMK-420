@@ -351,7 +351,7 @@ static float snd_voice_roams(const snd_patch_t *patch, snd_voice_t *v, uint32_t 
 
 typedef struct { float jump[2][SND_BLOCK + 4]; uint32_t sided; } snd_desk_t;
 
-static __attribute__((noinline)) void snd_voice_speaks(const snd_part_t *p, snd_voice_t *v, float *mid, float *side, float wave, int fresh, uint32_t n)
+SND_RARE static void snd_voice_speaks(const snd_part_t *p, snd_voice_t *v, float *mid, float *side, float wave, int fresh, uint32_t n)
 {
     const snd_patch_t *patch = &p->patch;
     const float damp = 0.12f;
