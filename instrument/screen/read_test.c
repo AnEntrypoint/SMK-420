@@ -2,6 +2,7 @@
  * Copyright (C) 2026 lanmower */
 #include <stdlib.h>
 #include "agree.h"
+#include "far.h"
 
 enum { TAPE = 66400, FRAMES = 32 };
 static instrument_t in;
@@ -9,6 +10,8 @@ static snd_rig_t rig;
 static uint8_t tape[TAPE];
 static int16_t room[SND_REVERB_WORDS];
 static screen_live_t live;
+static screen_far_t far_live;
+static struct { uint32_t on, count, rest, state[16], start[16], length[16], holds[16], volume[16], told_ms; } mc;
 static screen_view_t view;
 static screen_t glass;
 static uint16_t dots[READ_DOTS], other[READ_DOTS], piece[SCR_PIXELS];
@@ -36,10 +39,49 @@ static void look(void)
 {
     colour_t light[PAD_COUNT];
     screen_player(&live, &in, ms(), &view);
+    if (mc.on) screen_far(&far_live, &in.far, view.held ? controls_hold(&in.controls) : NO_HOLD, in.ms, &view);
     draw();
     lights_pads(&in, &view, light);
     agree(&all, &glass, dots, &in, light, ms());
     if (told && looks++ % 25u == 0) read_tell(told, ms(), &glass, dots);
+}
+
+static void says_far(uint32_t type, const uint8_t *payload, uint32_t count)
+{
+    uint8_t frame[48] = {0xF0, 0x7D, 0x4D, 0x34, 0x01, (uint8_t)type};
+    memcpy(frame + 6, payload, count);
+    frame[6u + count] = 0xF7;
+    right(far_message(&in.far, frame, 7u + count, in.ms), "the MC-420 is understood");
+}
+#define SAYS_FAR(type, ...) says_far(type, (const uint8_t[]){__VA_ARGS__}, sizeof (const uint8_t[]){__VA_ARGS__})
+
+static void says_loops(void)
+{
+    uint8_t states[10] = {0}, holds[10] = {0};
+    for (uint32_t n = 0; n < 16u; n++) { states[n / 2u] |= (uint8_t)(mc.state[n] << (n & 1u) * 3u); holds[n / 2u] |= (uint8_t)(mc.holds[n] << (n & 1u) * 3u); }
+    says_far(FAR_STATES, states, sizeof states);
+    says_far(FAR_HOLDS, holds, sizeof holds);
+    for (uint32_t n = 0; n < 16u; n++) if (mc.state[n]) { uint32_t since = mc.length[n] ? (mc.count - mc.start[n]) % mc.length[n] : 0; SAYS_FAR(FAR_LOOP, n, mc.state[n], mc.volume[n], mc.length[n] & 127, mc.length[n] >> 7, since & 127, since >> 7); }
+}
+
+static void mc_goes_on(void)
+{
+    static uint32_t ran_ms;
+    uint32_t now = in.ms;
+    if (now < ran_ms) ran_ms = now;
+    mc.rest += (now - ran_ms) * 1240u;
+    ran_ms = now;
+    mc.count += mc.rest / 9375u;
+    mc.rest %= 9375u;
+    if (now - mc.told_ms < 500u) return;
+    mc.told_ms = now;
+    uint32_t n = any(16), before = mc.state[n];
+    mc.state[n] = before == FAR_IS_EMPTY ? (uint32_t)FAR_RECORDS : before == FAR_RECORDS ? (uint32_t)FAR_FINISHING : before == FAR_PLAYS ? (any(3) ? FAR_MUTED : FAR_IS_EMPTY) : (uint32_t)FAR_PLAYS;
+    if (before == FAR_IS_EMPTY) { for (uint32_t k = 0; k < 16u; k++) if (k != n && mc.state[k] && mc.state[k] < FAR_PLAYS) mc.state[k] = FAR_PLAYS; mc.start[n] = mc.count; mc.length[n] = 128u << any(5); mc.holds[n] = 1u << any(3); mc.volume[n] = 1u + any(127); }
+    says_far(FAR_ANNOUNCE, (const uint8_t[]){0, 12, 1, in.far.frames, 0}, 5);
+    SAYS_FAR(FAR_TIME, 1, 1240 & 127, 1240 >> 7, 16, mc.count % 1024u & 127u, mc.count % 1024u >> 7, 0);
+    says_loops();
+    SAYS_FAR(FAR_VALUES, 0, any(128), any(128), any(128), any(128), any(128), any(128), any(128), any(128), any(128), any(128), any(128), any(128));
 }
 
 static void pass(uint32_t for_ms)
@@ -47,6 +89,7 @@ static void pass(uint32_t for_ms)
     for (uint32_t until = ms() + for_ms; ms() < until;) {
         instrument_run(&in, ms(), FRAMES);
         frames += FRAMES;
+        if (mc.on) mc_goes_on();
         if (in.store.state == STORE_WRITES) { if (!writes_ms) writes_ms = ms(); else if (ms() - writes_ms > 200u) { in.store.told = 0; in.store.state = STORE_DONE; writes_ms = 0; } }
         if (frames / FRAMES % 55u == 0) look();
     }
@@ -71,6 +114,8 @@ static void starts(uint32_t seed)
 {
     memset(&rig, 0, sizeof rig);
     memset(&live, 0, sizeof live);
+    memset(&far_live, 0, sizeof far_live);
+    memset(&mc, 0, sizeof mc);
     memset(&view, 0, sizeof view);
     memset(&all, 0, sizeof all);
     memset(dots, 0, sizeof dots);
@@ -167,6 +212,15 @@ int main(int count, char **words)
     starts(seed);
     musician(seconds * 1000u);
     printf("seed %u, %u seconds of play\n", seed, seconds);
+    bad += agree_tells(&all);
+    for (uint32_t r = 0; r < AGREE_RULES; r++) checks += all.looked[r];
+    starts(seed);
+    mc.on = 1;
+    mc.told_ms = 0u - 1000u;
+    in.link.port = 0;
+    mc_goes_on();
+    musician(seconds * 500u);
+    printf("with a MC-420, %u seconds\n", seconds / 2u);
     bad += agree_tells(&all);
     for (uint32_t r = 0; r < AGREE_RULES; r++) checks += all.looked[r];
     if (told) fclose(told);

@@ -2,14 +2,16 @@
  * Copyright (C) 2026 lanmower */
 #include <stdlib.h>
 #include "agree.h"
+#include "far.h"
 
 static instrument_t instrument;
 static screen_live_t live;
+static screen_far_t far_shown;
 static screen_t screen;
 static uint16_t wire[READ_DOTS];
 static uint8_t pixels[READ_DOTS * 2], lights[PAD_COUNT * 4];
 static agree_t all;
-static const struct { char name[12]; void *at; uint32_t size; } WANTS[] = {{"instrument", &instrument, sizeof instrument}, {"live", &live, sizeof live}, {"screen", &screen, sizeof screen}};
+static const struct { char name[12]; void *at; uint32_t size; } WANTS[] = {{"instrument", &instrument, sizeof instrument}, {"live", &live, sizeof live}, {"far_shown", &far_shown, sizeof far_shown}, {"screen", &screen, sizeof screen}};
 enum { WANTED = sizeof WANTS / sizeof *WANTS };
 
 static void take(void *to, size_t bytes) { if (fread(to, 1, bytes, stdin) != bytes) { fprintf(stderr, "a record ends in its middle\n"); exit(2); } }
@@ -41,8 +43,9 @@ int main(int count, char **words)
         for (uint32_t n = 0; n < READ_DOTS; n++) wire[n] = (uint16_t)(pixels[2u * n] << 8 | pixels[2u * n + 1u]);
         colour_t light[PAD_COUNT];
         for (uint32_t n = 0; n < PAD_COUNT; n++) light[n] = (colour_t){lights[4u * n + 2u], lights[4u * n + 1u], lights[4u * n]};
-        screen.extra = &live.extra;
-        screen.notes = (const uint8_t (*)[SCREEN_PARTS])live.outline;
+        int far = !screen.notes && screen.extra;
+        screen.extra = far ? &far_shown.extra : &live.extra;
+        screen.notes = far ? 0 : (const uint8_t (*)[SCREEN_PARTS])live.outline;
         if (instrument.turns != turns) { turns = instrument.turns; touched = instrument.touched_ms; agree_turned(&all, instrument.turned, instrument.ms); }
         else if (instrument.touched_ms != touched) { touched = instrument.touched_ms; agree_touch(&all, instrument.ms); }
         if (screen.scene >= (uint32_t)STAGE_SCENES || screen_busy(&screen)) { printf("{\"wrong\":[],\"drawing\":true}\n"); fflush(stdout); continue; }
