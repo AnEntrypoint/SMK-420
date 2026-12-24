@@ -2,23 +2,33 @@ name: site
 on:
   push:
     branches: [main]
-    paths: ['site/**', 'ANALYSIS.md', '.github/workflows/site.yml']
-  workflow_run:
-    workflows: [firmware]
-    types: [completed]
-    branches: [main]
+    paths: ['site/**', 'ANALYSIS.md', '.github/workflows/site.yml', 'instrument/screen/*.h', 'instrument/controls/*.h', 'instrument/sound/kits.h', 'instrument/sound/sounds.h', 'instrument/cases/rows.txt']
+  schedule:
+    - cron: '7,37 * * * *'
   workflow_dispatch:
-concurrency: {group: 'site-${{ github.event_name }}-${{ github.ref }}', cancel-in-progress: true}
 permissions: {contents: read, pages: write, id-token: write}
 jobs:
+  due:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {contents: read, actions: read}
+    outputs: {go: '${{ steps.due.outputs.go }}'}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with: {fetch-depth: 300, filter: 'blob:none', sparse-checkout: .github}
+      - id: due
+        env: {GH_TOKEN: '${{ github.token }}', EVENT: '${{ github.event_name }}'}
+        run: sh .github/site-due.sh >> "$GITHUB_OUTPUT"
   site:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    needs: due
+    if: needs.due.outputs.go == 'true'
+    concurrency: {group: site, cancel-in-progress: true}
     runs-on: ubuntu-24.04
     environment: {name: github-pages, url: '${{ steps.deploy.outputs.page_url }}'}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-        with: {fetch-depth: 40}
+        with: {fetch-depth: 300, filter: 'blob:none'}
       - run: CLANG=clang-18 sh site/live/build.sh "$RUNNER_TEMP/live"
       - run: node site/live/check.mjs "$RUNNER_TEMP/live/live.wasm" "$RUNNER_TEMP/live"
       - run: |
