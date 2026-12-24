@@ -185,11 +185,13 @@ static void stage_pads(screen_t *s, const screen_view_t *v, int32_t y, int32_t h
         i->ink = state == SCR_MUTED ? stage_dim(ink, 12) : ink;
         i->paper = state == SCR_RECORDS ? SCR_RED : stage_dim(ink, state == SCR_MUTED ? 3 : 6);
         i->count = (uint8_t)(bars > 1u && bars <= 16u ? bars : 0u);
+        int32_t foot = 0;
+        if (high >= 120 && bars && l->length % SCR_BAR == 0 && bars < 100u) { foot = 22; if (bars > 9u) { i->text[2] = (char)('0' + bars / 10u); i->text[3] = (char)('0' + bars % 10u); } else i->text[2] = (char)('0' + bars); }
         i->rest = (int16_t)high;
         i->v = (int16_t)(l->length ? SCREEN_PARTS / 4u * (l->length > 16u * SCR_BEAT ? 4u : l->length > 8u * SCR_BEAT ? 2u : 1u) : 0u);
         i->extra = v->shapes ? v->shapes[pad] : 0;
-        if (l->length && state != SCR_RECORDS) i->at = (int16_t)(letter + (int32_t)((v->beat - l->start) % l->length * (uint32_t)(high - letter - 2) / l->length));
-        if (v->erases == pad || v->erases == 16u) { i->ink = SCR_RED; i->paper = SCR_GROUND; i->count = 0; i->style = PAD_TAKES; i->at = 0; i->rest = (int16_t)(high - v->progress * (high - letter) / 100); }
+        if (l->length && state != SCR_RECORDS) i->at = (int16_t)(letter + (int32_t)((v->beat - l->start) % l->length * (uint32_t)(high - letter - foot - 2) / l->length));
+        if (v->erases == pad || v->erases == 16u) { i->ink = SCR_RED; i->paper = SCR_GROUND; i->count = 0; i->style = PAD_TAKES; i->at = 0; i->rest = (int16_t)(high - v->progress * (high - letter) / 100); i->text[2] = 0; }
     }
 }
 

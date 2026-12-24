@@ -4,7 +4,7 @@ on:
     branches: [main]
     paths: ['instrument/screen/**', 'instrument/controls/*.h', 'instrument/sound/*.h', '.github/workflows/screen.yml']
   workflow_dispatch:
-concurrency: {group: 'screen-${{ github.ref }}', cancel-in-progress: true}
+concurrency: {group: 'screen-${{ github.ref }}', cancel-in-progress: false}
 permissions: {contents: read}
 jobs:
   pictures:

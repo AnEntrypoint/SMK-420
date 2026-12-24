@@ -31,7 +31,7 @@ static scr_canvas_t stage_part(const scr_canvas_t *to, int32_t from, int32_t unt
 
 static __attribute__((noinline)) void stage_draw_pad(const scr_canvas_t *to, const stage_item_t *i, const uint8_t (*notes)[SCREEN_PARTS])
 {
-    int32_t letter = i->align, top = i->y + letter, room = i->h - letter;
+    int32_t letter = i->align, top = i->y + letter, foot = i->text[2] ? 22 : 0, room = i->h - letter - foot;
     if (!i->lit) { scr_fill(to, i->x, i->y + i->h - 3, i->w, 3, i->ink); return; }
     scr_fill(to, i->x, i->y, i->w, i->h, i->paper);
     stage_text(to, i, i->x, i->y, i->w, letter, letter < 24 ? SCR_FACE_TEXT : SCR_FACE_HERO, 1, i->style == PAD_STILL ? SCR_FAINT : SCR_INK);
@@ -42,6 +42,13 @@ static __attribute__((noinline)) void stage_draw_pad(const scr_canvas_t *to, con
         scr_fill(to, i->x + i->w / 2 - half, from, 2 * half, until - from > 3 ? until - from - 1 : until > from ? until - from : 1, i->ink);
     }
     for (int32_t bar = 1; bar < i->count; bar++) scr_fill(to, i->x, top + bar * room / i->count - 1, i->w, room / i->count > 10 ? 3 : 2, SCR_GROUND);
+    if (foot) {
+        stage_item_t bars = *i;
+        bars.text[0] = i->text[2];
+        bars.text[1] = i->text[3];
+        bars.text[2] = 0;
+        stage_text(to, &bars, i->x, i->y + i->h - foot, i->w, foot, SCR_FACE_TEXT, 1, i->style == PAD_STILL ? SCR_FAINT : SCR_INK);
+    }
     if (i->style == PAD_TAKES) return;
     scr_fill(to, i->x, i->y + i->at - 2, i->w, 6, SCR_GROUND);
     scr_fill(to, i->x, i->y + i->at - 1, i->w, 4, i->style == PAD_STILL ? SCR_FAINT : SCR_GREEN);
