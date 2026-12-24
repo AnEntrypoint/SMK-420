@@ -176,6 +176,7 @@ void bench_moves(uint32_t at)
     for (uint32_t loop = 0; loop < SND_SHAPED_LOOPS; loop++) snd_rig_shape(&rig, loop, loop % SND_SHAPES, (int32_t)((at * 37u + loop * 997u) & 8191u));
     bench_shapes(SND_SHAPED_LOOPS, at);
 }
+void bench_jump(uint32_t on) { for (uint32_t loop = 0; loop < SND_SHAPED_LOOPS; loop++) for (uint32_t w = 0; w < SND_OWN_COUNT; w++) snd_rig_own(&rig, loop, w, on ? 13000 : w == SND_OWN_FILTER || w == SND_OWN_DECAY ? SND_MIDDLE : 0); }
 void bench_shared(uint32_t which)
 {
     snd_rig_shared(&rig, SND_SHARED_SHIMMER, which & 1u ? SND_TOP : 0);

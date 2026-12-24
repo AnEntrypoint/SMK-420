@@ -263,6 +263,33 @@ static void plan_is_whole(void)
     }
 }
 
+static void dials_arrive_in_time(void)
+{
+    static float trace[3][400][SND_DRUM_LEVEL];
+    for (uint32_t way = 0; way < 3; way++) {
+        snd_drums_start(&drums, SND_KIT[0], 1);
+        run(0, 80000);
+        uint32_t seed = 21;
+        for (uint32_t block = 0; block < 400; block++) {
+            uint32_t others = way == 0 ? 5u : way == 1 ? 6u : 5u + (block & 1u);
+            for (uint32_t i = 1; i < 8; i++) { drums.voice[i].sounds = i <= others; drums.voice[i].of = &SND_KIT[0][i]; }
+            if (block % 100 == 0) snd_drum_hit(&drums, SND_KICK, 100);
+            drums.voice[0].sounds = 1;
+            if (block % 80 == 0) for (uint32_t c = 0; c < SND_DRUM_LEVEL; c++) { snd_noise(&seed); snd_drum_set(&drums, 0, c, (int32_t)(seed >> 18)); }
+            run(0, SND_BLOCK);
+            for (uint32_t c = 0; c < SND_DRUM_LEVEL; c++) trace[way][block][c] = drums.voice[0].heard[c];
+        }
+    }
+    static const float RANGE[SND_DRUM_LEVEL] = {48.0f, 6.0f, 1.0f, 2.0f, 2.0f, 1.0f};
+    for (uint32_t way = 1; way < 3; way++) for (uint32_t c = 0; c < SND_DRUM_LEVEL; c++) for (uint32_t block = 0; block < 400; block++) {
+        float now = trace[way][block][c], want = trace[0][block][c], step = trace[0][block][c] - (block ? trace[0][block - 1u][c] : want), next = (block < 399 ? trace[0][block + 1u][c] : want) - want;
+        float least = 1.2f * (fabsf(step) > fabsf(next) ? fabsf(step) : fabsf(next)) + 0.04f * RANGE[c];
+        CHECK(fabsf(now - want) < least, "with %s drums dial %u is at %.3f in block %u, not %.3f", way == 1 ? "seven" : "six and seven", c, (double)now, block, (double)want);
+        if (block % 80 == 79) CHECK(fabsf(now - want) < 0.001f * RANGE[c], "with %s drums dial %u does not arrive: %.4f, %.4f", way == 1 ? "seven" : "six and seven", c, (double)now, (double)want);
+        if (block % 80) CHECK((now - trace[way][block - 1u][c]) * (want - trace[0][block - 1u][c]) >= -1e-9f, "with %s drums dial %u turns back in block %u", way == 1 ? "seven" : "six and seven", c, block);
+    }
+}
+
 static void noise_anywhere(void)
 {
     static snd_drum_t kit[SND_DRUMS];
@@ -382,6 +409,7 @@ int main(int count, char **given)
     bursts_have_their_spacing();
     jobs_come_from_the_kit();
     plan_is_whole();
+    dials_arrive_in_time();
     noise_anywhere();
     hat_never_repeats();
     choke_and_rumble();

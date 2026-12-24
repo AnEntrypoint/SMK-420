@@ -682,14 +682,17 @@ static void snd_drums_ahead(snd_drums_t *d, uint32_t sounding)
 
 static inline __attribute__((always_inline)) void snd_drum_drive(snd_drum_voice_t *v, float *out, uint32_t n, int moving, int folding)
 {
-    const float *goal = v->plan.goal;
-    float over = 1.0f / (float)n, wet = v->ramp[SND_RAMP_WET], hot = v->ramp[SND_RAMP_HOT], held = v->ramp[SND_RAMP_HOT_HELD], fold = v->ramp[SND_RAMP_FOLD];
-    float wet_up = (goal[SND_RAMP_WET] - wet) * over, hot_up = (goal[SND_RAMP_HOT] - hot) * over, held_up = (goal[SND_RAMP_HOT_HELD] - held) * over, fold_up = (goal[SND_RAMP_FOLD] - fold) * over;
+    const float *goal = v->plan.goal, *was = v->ramp, bend = 0.7f / 32767.0f;
+    float over = 1.0f / (float)n, hot = was[SND_RAMP_HOT], dry = 1.0f - was[SND_RAMP_WET];
+    float torn = was[SND_RAMP_WET] * (1.0f - was[SND_RAMP_FOLD]) * was[SND_RAMP_HOT_HELD], folded = was[SND_RAMP_WET] * was[SND_RAMP_FOLD] * bend;
+    float hot_up = (goal[SND_RAMP_HOT] - hot) * over, dry_up = (1.0f - goal[SND_RAMP_WET] - dry) * over;
+    float torn_up = (goal[SND_RAMP_WET] * (1.0f - goal[SND_RAMP_FOLD]) * goal[SND_RAMP_HOT_HELD] - torn) * over, folded_up = (goal[SND_RAMP_WET] * goal[SND_RAMP_FOLD] * bend - folded) * over;
+    SND_TWO
     for (uint32_t i = 0; i < n; i++) {
-        if (moving) { wet += wet_up; hot += hot_up; held += held_up; fold += fold_up; }
-        float x = out[i], driven = x * hot, torn = snd_sat(driven) * held;
-        if (folding) torn += ((0.7f / 32767.0f) * (float)snd_sine_of((uint32_t)(int32_t)snd_clamp(driven * 429496729.6f, -2.1e9f, 2.1e9f)) - torn) * fold;
-        out[i] = x + (torn - x) * wet;
+        if (moving) { hot += hot_up; dry += dry_up; torn += torn_up; if (folding) folded += folded_up; }
+        float x = out[i], driven = x * hot, y = x * dry + snd_sat(driven) * torn;
+        if (folding) y += (float)snd_sine_of((uint32_t)(int32_t)(snd_clamp(driven, -4.88f, 4.88f) * 429496729.6f)) * folded;
+        out[i] = y;
     }
 }
 
@@ -709,21 +712,29 @@ static void snd_drum_tick(snd_drums_t *d, snd_drum_voice_t *v, float *out, uint3
     v->seed = seed;
 }
 
-static float snd_drum_colour(snd_drum_voice_t *v, float *out, uint32_t n)
+static inline __attribute__((always_inline)) float snd_drum_tilt(snd_drum_voice_t *v, float *out, uint32_t n, int dulls, int thins)
 {
     const float *goal = v->plan.goal;
     float over = 1.0f / (float)n, low = v->ramp[SND_RAMP_LOW], high = v->ramp[SND_RAMP_HIGH];
     float dull = v->colour[0], deep = v->colour[1], low_up = (goal[SND_RAMP_LOW] - low) * over, high_up = (goal[SND_RAMP_HIGH] - high) * over;
     for (uint32_t i = 0; i < n; i++) {
-        low += low_up;
-        high += high_up;
-        dull += low * (out[i] - dull);
-        deep += high * (dull - deep);
-        out[i] = dull - deep;
+        if (dulls) { low += low_up; dull += low * (out[i] - dull); }
+        else dull = out[i];
+        if (thins) { high += high_up; deep += high * (dull - deep); out[i] = dull - deep; }
+        else out[i] = dull;
     }
     v->colour[0] = snd_quiet(dull);
     v->colour[1] = snd_quiet(deep);
     return out[n - 1u];
+}
+
+static void snd_drum_colour(snd_drum_voice_t *v, float *out, uint32_t n)
+{
+    const float *goal = v->plan.goal;
+    int dulls = v->ramp[SND_RAMP_LOW] < 1.0f || goal[SND_RAMP_LOW] < 1.0f, thins = v->ramp[SND_RAMP_HIGH] > 0.0f || goal[SND_RAMP_HIGH] > 0.0f || v->colour[1] != 0.0f;
+    if (dulls && thins) snd_drum_tilt(v, out, n, 1, 1);
+    else if (dulls) snd_drum_tilt(v, out, n, 1, 0);
+    else snd_drum_tilt(v, out, n, 0, 1);
 }
 
 static void snd_drum_ready(snd_drums_t *d, uint32_t drum, uint32_t n)

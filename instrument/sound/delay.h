@@ -107,18 +107,19 @@ static void snd_delay_steps(snd_delay_t *d, const float *in, float *mid, float *
     float bend_up = (d->sway * (0.0022f + 0.0018f * snd_sine(d->wow) + 0.00025f * snd_sine(d->flutter)) - bend) * over;
     float lean_up = (spread * snd_sat(2.5f * snd_sine(d->pan + 0x40000000u)) * 0.71f - lean) * over;
     float distance = d->distance, speed = d->speed, most = (float)(d->size - 3u);
-    if (snd_abs(goal - distance) < 1e-3f && snd_abs(speed) < 1e-5f) {
-        distance = goal;
-        speed = 0.0f;
-    }
+    float gap = goal - distance;
+    int lands = snd_abs(gap) < 1.0f && snd_abs(speed) < 1e-3f;
+    if (lands) speed = snd_clamp(gap * over, -1e-3f, 1e-3f);
     for (uint32_t i = 0; i < n; i++) {
-        if (distance != goal || speed != 0.0f) {
+        if (lands) distance += speed;
+        else if (distance != goal || speed != 0.0f) {
             speed += 0.02f * (snd_clamp((goal - distance) * follow, -2.0f, 0.8f) - speed);
             distance += speed;
         }
         bend += bend_up;
         away[i] = snd_clamp(distance + bend, 2.0f, most);
     }
+    if (lands && snd_abs(gap) <= 1e-3f * (float)n) { distance = goal; speed = 0.0f; }
     d->distance = distance;
     d->speed = speed;
     float near0 = d->near_in[0], near1 = d->near_in[1], low = d->low, dark0 = d->dark[0], dark1 = d->dark[1];
