@@ -37,7 +37,7 @@ static const field_t PATCH[] = {
     REAL(press), REAL(strike), REAL(puff), REAL(bend), REAL(bend_time), REAL(band),
     REAL(squelch), REAL(squelch_time), REAL(vary), REAL(wander), REAL(wander_speed), REAL(grow), REAL(strum), REAL(uneven),
     REAL(vowel), PAIR(mouth, 0, "mouth_low"), PAIR(mouth, 1, "mouth_high"), PAIR(mouth_to, 0, "mouth_to_low"), PAIR(mouth_to, 1, "mouth_to_high"),
-    REAL(mouth_time), REAL(motion_mouth), REAL(beats),
+    REAL(mouth_time), REAL(motion_mouth), REAL(beats), REAL(dirt),
     WHOLE(kind), WHOLE(width), WHOLE(mono), WHOLE(sync), WHOLE(restart), WHOLE(sub_down), WHOLE(wave)};
 static const field_t DRUM[] = {
     BODY(note), BODY(drop), BODY(drop_time), BODY(snap), BODY(hold), BODY(decay), BODY(tone), BODY(push), BODY(click), BODY(ring), BODY(ratio),

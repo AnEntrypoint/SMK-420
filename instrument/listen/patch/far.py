@@ -25,14 +25,21 @@ def main():
         folder.mkdir(parents=True, exist_ok=True)
     with tarfile.open('/tmp/pack.tar') as tar:
         tar.extractall(work, filter='data')
-    if pathlib.Path('/tmp/set.tar').exists():
-        with tarfile.open('/tmp/set.tar') as tar:
+    if pathlib.Path('/tmp/given.tar').exists():
+        with tarfile.open('/tmp/given.tar') as tar:
             tar.extractall(given, members=[m for m in tar if m.name.startswith('out/set/')], filter='data')
     commands = json.loads((work / 'commands.json').read_text())
     with concurrent.futures.ThreadPoolExecutor(os.cpu_count()) as pool:
         codes = list(pool.map(do, enumerate(commands, 1)))
-    with tarfile.open('/tmp/out.tar', 'w') as tar:
-        tar.add(out, 'out')
+    parts = {'out': [], 'clips': [], 'set': []}
+    for path in sorted(p for p in out.rglob('*') if p.is_file()):
+        name = path.relative_to(out)
+        parts['set' if name.parts[0] == 'set' else 'clips' if path.suffix in ('.mp3', '.wav', '.flac') else 'out'].append(name)
+    for part, names in parts.items():
+        if names:
+            with tarfile.open(f'/tmp/{part}.tar', 'w') as tar:
+                for name in names:
+                    tar.add(out / name, pathlib.Path('out') / name)
     print('commands ended with', codes)
 
 

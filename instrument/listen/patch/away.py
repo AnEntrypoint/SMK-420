@@ -65,7 +65,7 @@ def send(name, folder, taken, commands, engine, sets):
     sys.exit('the job was sent and does not show in the list')
 
 
-def get(name, out, minutes=0):
+def get(name, out, minutes=0, part='out'):
     run, until = run_of(name), time.time() + 60 * minutes
     while True:
         state = json.loads(gh('run', 'view', run, '-R', REPO, '--json', 'status,conclusion'))
@@ -76,12 +76,12 @@ def get(name, out, minutes=0):
     if state['conclusion'] != 'success':
         return 1
     place = KEPT / name / run
-    if not (place / 'out.sealed').exists():
-        gh('run', 'download', run, '-R', REPO, '-n', 'out', '-D', str(place))
+    if not (place / f'{part}.sealed').exists():
+        gh('run', 'download', run, '-R', REPO, '-n', part, '-D', str(place))
     out.mkdir(parents=True, exist_ok=True)
-    with tarfile.open(fileobj=io.BytesIO(sealed((place / 'out.sealed').read_bytes(), '-d'))) as tar:
+    with tarfile.open(fileobj=io.BytesIO(sealed((place / f'{part}.sealed').read_bytes(), '-d'))) as tar:
         tar.extractall(out, filter='data')
-    for said in sorted((out / 'out').glob('said-*.txt')):
+    for said in sorted((out / 'out').glob('said-*.txt')) if part == 'out' else ():
         print(said.name, said.read_text()[-2500:])
     return 0
 
@@ -93,8 +93,10 @@ def main():
         print(name, send(name, pathlib.Path(place).resolve(), marked('+'), [w for w in rest if w[0] not in '+@%'], (marked('@') or ['main'])[0], marked('%')))
     elif verb == 'get':
         return get(name, pathlib.Path(place).resolve(), float(rest[0]) if rest else 0)
+    elif verb == 'clips':
+        return get(name, pathlib.Path(place).resolve(), 0, 'clips')
     else:
-        sys.exit('away.py send NAME FOLDER +PATH... [@COMMIT] [%JOB WHOSE SET TO READ] COMMAND... | get NAME OUT [MINUTES]')
+        sys.exit('away.py send NAME FOLDER +PATH... [@COMMIT] [%JOB WHOSE SET TO READ] COMMAND... | get NAME OUT [MINUTES] | clips NAME OUT')
 
 
 if __name__ == '__main__':
