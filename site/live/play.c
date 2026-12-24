@@ -87,8 +87,6 @@ GIVES(see) void see(void)
     lights_pads(&in, &view, pad);
     for (uint32_t p = 0; p < PAD_COUNT; p++) { lights[3 * p] = pad[p].red; lights[3 * p + 1] = pad[p].green; lights[3 * p + 2] = pad[p].blue; }
     lights_buttons(&in, &view, lights + 3 * PAD_COUNT);
-    live.extra.bright = 0;
-    for (uint32_t b = 0; b < BUTTON_COUNT; b++) live.extra.bright |= (uint32_t)(lights[3 * PAD_COUNT + b] == BRIGHT) << b;
 }
 
 GIVES(run) void run(uint32_t blocks)
@@ -123,6 +121,7 @@ GIVES(at_shown) screen_shown_t *at_shown(void) { return &shown; }
 GIVES(at_sent) uint8_t *at_sent(void) { return sent; }
 GIVES(sent_size) uint32_t sent_size(void) { return sent_count; }
 GIVES(sent_clear) void sent_clear(void) { sent_count = 0; }
+GIVES(low_drums) uint32_t low_drums(void) { return in.route.drums_low; }
 GIVES(loop_state) uint32_t loop_state(uint32_t pad) { return in.loops.loop[pad % LOOP_COUNT].state; }
 GIVES(loop_length) uint32_t loop_length(uint32_t pad) { return loop_ticks(&in.loops.loop[pad % LOOP_COUNT], loop_period(&in.loops.loop[pad % LOOP_COUNT])); }
 GIVES(says_not_there) uint32_t says_not_there(void) { return in.notice == SAYS_NOT_THERE; }
@@ -162,7 +161,7 @@ static void fact_colour(const char *name, colour_t c)
 {
     fact_text(name); fact(":["); fact_number(c.red); fact(","); fact_number(c.green); fact(","); fact_number(c.blue); fact("],");
 }
-#define JOB_ID(id, name, scope, draw, places, base, caught) #id,
+#define JOB_ID(id, name, scope, draw, places, base, repeats) #id,
 static const char *const JOB_IDS[J_COUNT] = {JOBS(JOB_ID)};
 #undef JOB_ID
 #define LIST(name, table) fact_list(name, table[0], sizeof table[0], sizeof table / sizeof table[0])
@@ -170,15 +169,18 @@ static const char *const JOB_IDS[J_COUNT] = {JOBS(JOB_ID)};
 GIVES(tell) const char *tell(void)
 {
     static const char BUTTONS[BUTTON_COUNT][12] = {"KNOB BANK", "FADER BANK", "<", ">", "OCTAVE -", "OCTAVE +", "ARP", "NOTE REPEAT", "SCALE", "CHORD", "GLOBE", "BT", "PATCH", "PARA", "FX", "SEQ", "SEQ PLAY", "SEQ REC"};
+    static const char DRUMS[LOW_KEYS][12] = {[SND_KICK] = "KICK", [SND_RIM] = "RIM", [SND_SNARE] = "SNARE", [SND_CLAP] = "CLAP", [SND_KICK_SHORT] = "SHORT KICK", [SND_LOW_PERC] = "LOW PERC", [SND_CLOSED_HAT] = "HAT", [SND_HIGH_PERC] = "HIGH PERC", [SND_SHAKER] = "SHAKER", [SND_TOM] = "TOM", [SND_OPEN_HAT] = "OPEN HAT", [SND_RIDE] = "RIDE"};
+    char RATES[RATE_KEYS][8] = {{0}};
+    for (uint32_t k = 0; k < RATE_KEYS; k++) scr_say(RATES[k], sizeof RATES[k], SCR_REPEAT_NAME[RATE_OF_KEY[k]]);
     facts_at = 0;
     fact("{");
-    fact_named("tapMs", TAP_MS); fact_named("eraseMs", ERASE_MS); fact_named("clearMs", CLEAR_MS); fact_named("loops", LOOP_COUNT); fact_named("keys", KEY_COUNT);
+    fact_named("tapMs", TAP_MS); fact_named("holdMs", HOLD_MS); fact_named("eraseMs", ERASE_MS); fact_named("loops", LOOP_COUNT); fact_named("keys", KEY_COUNT);
     fact_named("lowKeys", LOW_KEYS); fact_named("bpmLowest", BPM_LOWEST / 1000); fact_named("bpmHighest", BPM_HIGHEST / 1000); fact_named("undo", BACK_COUNT);
     fact_named("notes", SND_NOTES); fact_named("moments", MOMENTS); fact_named("octaves", OCTAVES_MOST); fact_named("koFirst", 36); fact_named("padMost", PAD_MOST);
     fact_colour("RED", RED); fact_colour("GREEN", GREEN); fact_colour("YELLOW", YELLOW);
     for (uint32_t s = 0; s < SOUND_COUNT; s++) fact_colour(SCR_SOUND_NAME[s], SOUND_COLOUR[s]);
-    LIST("buttons", BUTTONS); LIST("drums", SCR_DRUM_NAME); LIST("chords", SCR_CHORD_NAME); LIST("scales", SCR_SCALE_NAME); LIST("fx", SCR_FX_NAME);
-    LIST("inside", SCR_INSIDE_NAME); LIST("globe", SCR_GLOBE_NAME); LIST("kits", SND_KIT_NAME); LIST("gates", SCR_GATE_NAME);
+    LIST("buttons", BUTTONS); LIST("drums", DRUMS); LIST("rates", RATES); LIST("chords", SCR_CHORD_NAME); LIST("scales", SCR_SCALE_NAME); LIST("fx", SCR_FX_NAME);
+    LIST("inside", SCR_INSIDE_NAME); LIST("globe", SCR_GLOBE_NAME); LIST("kits", SND_KIT_NAME);
     fact("\"sounds\":[");
     for (uint32_t s = 0; s < SOUND_DRUMS; s++) {
         fact(s ? ",[" : "[");
@@ -191,7 +193,7 @@ GIVES(tell) const char *tell(void)
     for (uint32_t j = 0; j < J_COUNT; j++) {
         fact(j ? ",{" : "{");
         fact("\"id\":"); fact_text(JOB_IDS[j]); fact(",\"name\":"); fact_text(JOB[j].name); fact(",\"brief\":"); fact_text(SCR_JOB[j].brief); fact(",");
-        fact_named("scope", JOB[j].scope); fact_named("draw", JOB[j].draw); fact_named("caught", JOB[j].caught); fact_named("places", JOB[j].places);
+        fact_named("scope", JOB[j].scope); fact_named("draw", JOB[j].draw); fact_named("repeats", JOB[j].repeats); fact_named("places", JOB[j].places);
         fact("\"least\":"); fact_value(j, 0); fact(",\"base\":"); fact_value(j, job_base(j)); fact(",\"most\":"); fact_value(j, VALUE_TOP);
         fact(",\"names\":[");
         for (uint32_t p = 0; JOB[j].places && JOB[j].places <= 13u && p < JOB[j].places; p++) { if (p) fact(","); fact_value(j, place_value(j, p)); }

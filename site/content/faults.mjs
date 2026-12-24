@@ -52,6 +52,8 @@ export const PLAIN = {
   A51: 'A recording thrown away at the moment of its last note keeps one note without length.',
   A52: 'Stopping and starting the loops while GLOBE and low E or F are held can leave them beside the beat after you let go.',
   A53: 'Some sounds make a small click when the firmware changes the precision it computes them with, for example high notes that are held.',
+  A54: 'With several large sets stored, there may be no room to replace one of them. The old set stays.',
+  A55: 'Setting the speed of a loop by hand while GLOBE and low E or F are held can leave it beside the beat for good.',
 };
 export function stateOf(text) {
   if (/^closed|^clock closed/.test(text)) return 'closed';

@@ -7,7 +7,7 @@ main { width: 281mm; margin: 0 auto; }
 h1 { font-size: 11pt; margin: 0 0 1.5mm; font-weight: 650; }
 h2 { font-size: 7.5pt; margin: 1mm 0 .3mm; }
 p { margin: 0 0 1mm; }
-svg { display: block; width: 172mm; margin: 0 auto 2mm; }
+svg { display: block; width: 132mm; margin: 0 auto 2mm; }
 svg .o { fill: none; stroke: #000; stroke-width: 1.4; }
 svg .k { fill: #000; }
 svg text { font-size: 13px; text-anchor: middle; font-weight: 600; }
