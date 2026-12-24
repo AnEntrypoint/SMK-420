@@ -12,6 +12,7 @@ jobs:
   bounds:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    env: {BENCH: /tmp/bench, ONE_HELD: '1', PYTHONDONTWRITEBYTECODE: '1', OMP_NUM_THREADS: '1', OPENBLAS_NUM_THREADS: '1'}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with: {sparse-checkout: "instrument/sound\ninstrument/listen"}
