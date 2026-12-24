@@ -1183,6 +1183,17 @@ static void a_number_that_is_gone_is_a_passed_one(void)
     for (uint32_t kind = 0; kind < SOUND_DRUMS; kind++) { in.now.value[kind][J_SOUND] = 9999; EXPECT("a sound", set_sound(&in.now, kind)->number == sound_first(kind, 0)); }
 }
 
+static void a_patch_delay_is_a_panel_value(void)
+{
+    fresh();
+    const snd_sound_t *own = set_sound(&in.now, SOUND_LEAD);
+    EXPECT("a sound starts with its patch's delay", in.now.value[SOUND_LEAD][J_DELAY] == own->patch.delay && sound_base(&own->patch, J_DELAY) == own->patch.delay);
+    in.now.value[SOUND_LEAD][J_DELAY] = 777;
+    rig_sound(in.rig, &in.now, SOUND_LEAD);
+    float part = snd_part_of(777);
+    EXPECT("a sound's delay opens on its rig send", in.rig->to_delay[SOUND_LEAD].target > part * part * 0.99f && in.rig->to_delay[SOUND_LEAD].target < part * part * 1.01f);
+}
+
 static void a_note_right_after_a_setup_has_its_sound(void)
 {
     for (uint32_t kind = 0; kind < SOUND_DRUMS; kind++) {
@@ -1375,6 +1386,7 @@ int main(int count, char **words)
     a_drum_s_send_lights_fx();
     a_patch_gets_its_own_number_back();
     a_number_that_is_gone_is_a_passed_one();
+    a_patch_delay_is_a_panel_value();
     keys_of_a_hold();
     both_at_once();
     echo_of_a_kit();
