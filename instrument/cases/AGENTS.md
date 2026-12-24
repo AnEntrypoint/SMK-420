@@ -10,6 +10,7 @@ Every row of `map.tsv` as something a machine can play and check. `map.tsv` is t
 - `in`: S the SMK alone, K a KO on the jack, M an MC-420 linked, A both. S>M: the link comes during the case. The case runs once for each.
 - Lines are played in order. Time passes only in `wait`, `beats`, `tap` (60 ms down unless a number follows), `listen`, `dial`, `turn`, `fader`.
 - PAD1 to PAD16. L1 to L12 the lowest keys, U1 to U25 the others. KB FB are KNOB and FADER BANK, UNDO is <, OUT is >, REP is NOTE REPEAT.
+- A knob turned in the same instant as a button goes down still has its old job; from 5 ms on it has the new one. `wait 10` stands between.
 - Between two presses of buttons stand at least 40 ms, or the keyboard sees one long press. After a `light` line stands a wait before the next press, or the press is judged with it.
 - `given dry` takes the rumble off the kick, or its tail is counted as hits and keeps a muted beat from being silent; `given beat` does it first. What tests a style as it comes makes its own beat or calls the style afterwards.
 - `given NAME` plays the block of that name from `given.case`. `repeat N` and `each A B` run to `end`; EACH is the one of the round.

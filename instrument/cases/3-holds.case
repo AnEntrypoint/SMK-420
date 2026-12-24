@@ -256,6 +256,7 @@ in S
 dial K4 -50
 dial K6 40
 down UNDO
+wait 10
 turn K4 1 over 60
 up UNDO
 knob K4 is 0

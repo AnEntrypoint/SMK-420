@@ -266,3 +266,143 @@ knob K4 is 0
 listen bare 600
 during bare tap U13 300
 bare sound
+
+case quick-hand-turns-through-kb
+covers k4:s
+in S
+down KB
+wait 400
+turn K4 -4 over 40
+up KB
+dial K4 -50
+wait 300
+knob K4 is -50
+listen low 600
+during low tap U13 300
+low sound
+
+case quick-hand-turns-through-patch
+covers k4:s
+in S
+down PATCH
+wait 400
+turn K4 -4 over 40
+up PATCH
+dial K4 -50
+wait 300
+knob K4 is -50
+listen low 600
+during low tap U13 300
+low sound
+
+case quick-hand-turns-through-para
+covers k4:s
+in S
+down PARA
+wait 400
+turn K4 -4 over 40
+up PARA
+dial K4 -50
+wait 300
+knob K4 is -50
+listen low 600
+during low tap U13 300
+low sound
+
+case quick-hand-turns-through-fx
+covers k4:s
+in S
+down FX
+wait 400
+turn K4 -4 over 40
+up FX
+dial K4 -50
+wait 300
+knob K4 is -50
+listen low 600
+during low tap U13 300
+low sound
+
+case quick-hand-turns-through-scale
+covers k4:s
+in S
+down SCALE
+wait 400
+turn K4 -4 over 40
+up SCALE
+dial K4 -50
+wait 300
+knob K4 is -50
+listen low 600
+during low tap U13 300
+low sound
+
+case quick-hand-turns-through-chord
+covers k4:s
+in S
+down CHORD
+wait 400
+turn K4 -4 over 40
+up CHORD
+dial K4 -50
+wait 300
+knob K4 is -50
+listen low 600
+during low tap U13 300
+low sound
+
+case quick-hand-turns-through-globe
+covers k4:s
+in S
+down GLOBE
+wait 400
+turn K4 -4 over 40
+up GLOBE
+dial K4 -50
+wait 300
+knob K4 is -50
+listen low 600
+during low tap U13 300
+low sound
+
+case quick-hand-turns-through-seq
+covers k4:s
+in S
+down SEQ
+wait 400
+turn K4 -4 over 40
+up SEQ
+dial K4 -50
+wait 300
+knob K4 is -50
+listen low 600
+during low tap U13 300
+low sound
+
+case quick-hand-turns-through-arp
+covers k4:s
+in S
+down ARP
+wait 400
+turn K4 -4 over 40
+up ARP
+dial K4 -50
+wait 300
+knob K4 is -50
+listen low 600
+during low tap U13 300
+low sound
+
+case quick-hand-turns-through-rep
+covers k4:s
+in S
+down REP
+wait 400
+turn K4 -4 over 40
+up REP
+dial K4 -50
+wait 300
+knob K4 is -50
+listen low 600
+during low tap U13 300
+low sound
