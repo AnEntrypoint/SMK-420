@@ -56,7 +56,8 @@ play@tap
 rec@tap
 patch@tap
 k4@patch:m
-k1-k2-k8@patch
+k1@patch
+pad@patch
 low-c..a@patch
 low-a#@patch
 low-b@patch
@@ -120,6 +121,6 @@ k2-k7-k8@note-repeat:s
 k1-k6-k8@scale:s
 k1-k2-k4-k6@chord:s
 k1-k2-k5-k7@globe:s
-k3-k7@patch:s
+k2-k8@patch:s
 f1-f4@any-of-arp,-note-repeat,-scale,-chord,-patch,-fx,-seq,-knob-bank:s
 f1-f3@globe:s

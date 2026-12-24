@@ -294,23 +294,28 @@ screen has "BASS"
 knob K4 is -40
 
 case choose-a-sound-and-a-kit
-covers k1-k2-k8@patch
-in S
+covers k1@patch pad@patch
+in S K
 listen kit 500
 during kit tap L1
+listen first 500
+during first tap U13 200
 down PATCH
 given hold
 knob K1 named FAMILY
-knob K2 named SOUND
-knob K8 named KIT
-turn K8 3 over 450
-turn K2 3 over 450
+tap PAD2
+wait 100
+listen second 500
+during second tap U13 200
+turn K1 300 over 1500
+wait 100
+tap PAD2
 up PATCH
-screen has "BASS"
 wait 500
 listen other 500
 during other tap L1
 other differs from kit
+second differs from first
 
 case moments-on-the-low-keys
 covers low-c..a@patch

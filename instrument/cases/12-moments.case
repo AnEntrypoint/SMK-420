@@ -38,7 +38,7 @@ knob K1 is 0
 light CHORD off
 
 case moment-under-patch
-covers k3-k7@patch:s
+covers k2-k8@patch:s
 in S
 screen has "BASS"
 down PATCH

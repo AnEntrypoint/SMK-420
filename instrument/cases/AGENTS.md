@@ -54,4 +54,4 @@ Names are those of `instrument/controls/map.h` and the words of `instrument/scre
 
 ## State
 
-2026-12-24: every row covered. The package built from d5ba8b6 played all cases of that day; `ready.txt` holds what was right in all setups. It only grows, except where the user changes a rule: then the changed cases leave until a package has the new rule. Cases 11 to 13 (moves repeat over the loop, moments, volume effects) wait for the firmware that has them. A case that starts in S and is linked later is played by its name without a setup.
+2026-12-24: every row covered. The package built from d5ba8b6 played all cases of that day; `ready.txt` holds what was right in all setups. It only grows, except where the user changes a rule: then the changed cases leave until a package has the new rule. Cases 11 to 17 (moves repeat over the loop, moments, volume effects, held things, nets, pictures, choosing sounds) wait for the firmware that has them. A case that starts in S and is linked later is played by its name without a setup.

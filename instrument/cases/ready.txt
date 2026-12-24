@@ -56,7 +56,6 @@ loop-levels-by-fader
 empty-pad-picks-nothing
 back-to-base
 next-sound-keeps-each-sound
-choose-a-sound-and-a-kit
 moments-on-the-low-keys
 sound-becomes-a-drum
 phrase-on-the-keys
@@ -82,7 +81,6 @@ globe-hold-takes-the-tap-back
 groove-light-output
 synth-under-the-knobs-after-one-tap
 inside-the-synth-while-held
-choose-the-synth-s-sound
 synth-keys-pads-and-own-sound-stay-apart
 synth-station-survives-a-lost-link
 para-held-from-dub-and-back

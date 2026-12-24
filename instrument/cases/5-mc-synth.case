@@ -64,7 +64,7 @@ up PARA
 knob K4 named HIGHPASS
 
 case choose-the-synth-s-sound
-covers patch@tap k1-k2-k8@patch k4@patch:m
+covers patch@tap k1@patch pad@patch k4@patch:m
 in M A
 tap BT
 clear
@@ -74,14 +74,10 @@ radio plays 15 1
 down PATCH
 given hold
 knob K4 named TYPE
-turn K1 1 over 60
-turn K2 1 over 60
 turn K4 1 over 60
-turn K8 1 over 60
-radio turns 15 114
-radio turns 15 112
-radio turns 15 113
 radio turns 15 34
+tap PAD6
+radio plays 15 any
 up PATCH
 clear
 down UNDO

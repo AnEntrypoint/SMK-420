@@ -1,0 +1,313 @@
+case sixteen-sounds-in-a-family
+covers pad@patch
+in S
+down PATCH
+given hold
+tap PAD1
+up PATCH
+wait 1000
+listen one 800
+during one tap U13 400
+one sound
+wait 700
+down PATCH
+given hold
+tap PAD2
+up PATCH
+wait 1000
+listen one 800
+during one tap U13 400
+one sound
+wait 700
+down PATCH
+given hold
+tap PAD3
+up PATCH
+wait 1000
+listen one 800
+during one tap U13 400
+one sound
+wait 700
+down PATCH
+given hold
+tap PAD4
+up PATCH
+wait 1000
+listen one 800
+during one tap U13 400
+one sound
+wait 700
+down PATCH
+given hold
+tap PAD5
+up PATCH
+wait 1000
+listen one 800
+during one tap U13 400
+one sound
+wait 700
+down PATCH
+given hold
+tap PAD6
+up PATCH
+wait 1000
+listen one 800
+during one tap U13 400
+one sound
+wait 700
+down PATCH
+given hold
+tap PAD7
+up PATCH
+wait 1000
+listen one 800
+during one tap U13 400
+one sound
+wait 700
+down PATCH
+given hold
+tap PAD8
+up PATCH
+wait 1000
+listen one 800
+during one tap U13 400
+one sound
+wait 700
+down PATCH
+given hold
+tap PAD9
+up PATCH
+wait 1000
+listen one 800
+during one tap U13 400
+one sound
+wait 700
+down PATCH
+given hold
+tap PAD10
+up PATCH
+wait 1000
+listen one 800
+during one tap U13 400
+one sound
+wait 700
+down PATCH
+given hold
+tap PAD11
+up PATCH
+wait 1000
+listen one 800
+during one tap U13 400
+one sound
+wait 700
+down PATCH
+given hold
+tap PAD12
+up PATCH
+wait 1000
+listen one 800
+during one tap U13 400
+one sound
+wait 700
+down PATCH
+given hold
+tap PAD13
+up PATCH
+wait 1000
+listen one 800
+during one tap U13 400
+one sound
+wait 700
+down PATCH
+given hold
+tap PAD14
+up PATCH
+wait 1000
+listen one 800
+during one tap U13 400
+one sound
+wait 700
+down PATCH
+given hold
+tap PAD15
+up PATCH
+wait 1000
+listen one 800
+during one tap U13 400
+one sound
+wait 700
+down PATCH
+given hold
+tap PAD16
+up PATCH
+wait 1000
+listen one 800
+during one tap U13 400
+one sound
+wait 700
+one all-different
+
+case family-only-looks
+covers k1@patch pad@patch
+in S K
+down PATCH
+given hold
+tap PAD2
+wait 1000
+listen before 800
+during before tap U13 400
+wait 700
+turn K1 60 over 600
+wait 200
+listen looked 800
+during looked tap U13 400
+wait 700
+looked same as before
+tap PAD2
+wait 1000
+listen chosen 800
+during chosen tap U13 400
+chosen sound
+chosen differs from before
+up PATCH
+
+case sounds-leave-the-loops-alone
+covers pad@patch pad
+in S K
+given beat
+listen before 2000
+down PATCH
+given hold
+tap PAD1
+wait 200
+tap PAD3
+wait 200
+tap PAD6
+wait 200
+down PAD1
+wait 100
+up PATCH
+wait 1500
+up PAD1
+wait 300
+light PAD1 green
+light PAD3 dark
+listen after 2000
+after same as before
+
+case a-pad-in-a-quick-tap-is-a-loop
+covers pad@patch patch@tap pad,-empty
+in S
+down PATCH
+wait 60
+tap PAD1
+wait 60
+up PATCH
+wait 300
+light PAD1 red
+screen has "LEAD"
+
+case rec-works-while-choosing
+covers pad@patch rec@tap
+in S
+down PATCH
+given hold
+tap PAD2
+wait 200
+tap REC
+wait 200
+up PATCH
+wait 200
+light PAD1 red
+
+case a-lead-pad-puts-lead-in-hand
+covers pad@patch patch@tap
+in S
+down PATCH
+given hold
+tap PAD6
+wait 100
+up PATCH
+wait 300
+tap PATCH
+wait 100
+screen has "STAB"
+
+case a-held-note-rings-on-in-the-old-sound
+covers pad@patch
+in S
+down U13
+wait 300
+listen before 400
+down PATCH
+given hold
+tap PAD5
+wait 100
+up PATCH
+listen on 400
+on has note C3
+on sound
+up U13
+
+case one-step-back-over-all-that-was-tried
+covers pad@patch <@tap
+in S K
+listen before 800
+during before tap U13 400
+wait 700
+down PATCH
+given hold
+tap PAD2
+wait 200
+tap PAD7
+wait 200
+tap PAD12
+wait 200
+up PATCH
+wait 300
+listen tried 800
+during tried tap U13 400
+tried differs from before
+wait 700
+tap UNDO
+wait 700
+listen back 800
+during back tap U13 400
+back same as before
+
+case pads-show-the-kinds
+covers pad@patch k1@patch
+in S
+down PATCH
+given hold
+light PAD1 blue
+light PAD2 blue
+light PAD5 magenta
+light PAD9 cyan
+light PAD13 violet
+light PAD1 on
+light PAD2 faint
+turn K1 300 over 1500
+wait 200
+light PAD1 white
+light PAD5 white
+light PAD9 white
+light PAD16 dark
+up PATCH
+wait 300
+light PAD5 dark
+
+case tried-pictures-differ
+covers pad@patch k1@patch
+in S
+down PATCH
+given hold
+screen noted
+turn K1 30 over 300
+screen changes
+wait 1000
+screen noted
+tap PAD6
+screen changes
+up PATCH
+wait 1500
