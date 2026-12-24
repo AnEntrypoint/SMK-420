@@ -28,7 +28,7 @@ BREAKS = [
     ("the loader refuses a quarter of the speed", "S19", [("store", "p->speed < -2 ||", "p->speed < -1 ||")]),
     ("the last note of a loop is stored too softly", "S19", [("store", "writer_byte(w, e->velocity);", "writer_byte(w, e->next == NO_NOTE ? 1u : e->velocity);")]),
     ("the loader refuses half a loop", "S23", [("store", "p->copied < SHORTEST", "p->copied < p->content")]),
-    ("a set may be larger than what is free", "S22", [("places", "parts > w->frees || ", "")]),
+    ("a set may be larger than what is free", "S22", [("places", "parts > w->frees || ", "parts > PLACE_SECTORS || ")]),
     ("a pairing waits 4 s only", "S17", [("smk", "HANDS_OFF_MS = 5000", "HANDS_OFF_MS = 4000")]),
     ("STORE writes when the sound does not rest", "S12", [("smk", "sound_rests() && flash_ok", "(sound_rests() | 1) && flash_ok")]),
     ("no limit to the pairings of a start", "S6", [("smk", " || pairing.writes >= PAIRINGS_A_START", "")]),
@@ -73,7 +73,7 @@ def run(changes):
         if wrong:
             return "DOES NOT COMPILE", wrong[:1500]
         try:
-            ran = subprocess.run([folder + "/run"], capture_output=True, text=True, timeout=1500)
+            ran = subprocess.run([folder + "/run"], capture_output=True, text=True, timeout=1500, env={**os.environ, "ASAN_OPTIONS": "exitcode=99", "UBSAN_OPTIONS": "exitcode=99"})
         except subprocess.TimeoutExpired:
             return "NEVER ENDS", ""
     if ran.returncode not in (0, 1):
