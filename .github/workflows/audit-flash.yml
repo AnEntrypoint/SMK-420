@@ -7,7 +7,7 @@ on:
       kinds: {required: false, default: '["torn","now","times","before","broken","edges","chips","tool"]', description: 'the play jobs to run, as a list'}
       model: {required: false, type: boolean, default: true, description: 'run the store model and the proofs too'}
 permissions: {contents: read}
-concurrency: {group: 'audit-flash-${{ github.ref }}', cancel-in-progress: true}
+concurrency: {group: 'audit-flash-${{ github.ref }}', cancel-in-progress: false}
 env:
   BEFORE: 2c4508b2a2ddc7d1e67d47b1990cc880cf332e97
 jobs:

@@ -6,7 +6,7 @@ on:
       seeds: {description: 'how many seeds', default: '8'}
       breaks: {description: '1: also plant every fault of the list', default: ''}
       changes: {description: '1: only deliberate changes in the screen, how many the tests notice', default: ''}
-concurrency: {group: 'screen-reading-${{ github.ref }}-${{ inputs.changes }}', cancel-in-progress: true}
+concurrency: {group: 'screen-reading-${{ github.ref }}-${{ inputs.changes }}', cancel-in-progress: false}
 permissions: {contents: read}
 jobs:
   reading:

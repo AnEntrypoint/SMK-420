@@ -7,6 +7,7 @@ on:
       proofs: {description: the last so many lines of breaks.txt or the file names they begin with, type: string, default: ''}
       screen: {description: the screen's player and far tests, type: boolean, default: false}
       load: {description: build the package and measure the block, type: boolean, default: false}
+concurrency: {group: "try-${{ (endsWith(github.run_number, '0') || endsWith(github.run_number, '2') || endsWith(github.run_number, '4') || endsWith(github.run_number, '6') || endsWith(github.run_number, '8')) && 'even' || 'odd' }}", queue: max}
 permissions: {contents: read}
 jobs:
   test:

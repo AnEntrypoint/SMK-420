@@ -11,7 +11,7 @@ on:
       mute: {description: 'commit of the firmware whose kick, then whose bass, is mute in every case that counts strikes', default: ''}
       breaks: {description: 'commit whose list of breaks is run beside it', default: ''}
       package: {description: 'firmware run whose package the dead keyboards use', default: ''}
-concurrency: {group: 'audit-mutation-${{ github.event_name }}-${{ github.ref }}-${{ inputs.files }}-${{ inputs.faulty }}-${{ inputs.blind }}-${{ inputs.package }}-${{ inputs.margin }}-${{ inputs.mute }}', cancel-in-progress: true}
+concurrency: {group: 'audit-mutation-${{ github.event_name }}-${{ github.ref }}-${{ inputs.files }}-${{ inputs.faulty }}-${{ inputs.blind }}-${{ inputs.package }}-${{ inputs.margin }}-${{ inputs.mute }}', cancel-in-progress: false}
 permissions: {contents: read, actions: read}
 jobs:
   change:

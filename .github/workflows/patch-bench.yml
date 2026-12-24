@@ -7,6 +7,7 @@ on:
       tag: {description: 'name of this run', type: string, required: true}
       engine: {description: 'commit or branch', type: string, default: main}
       set: {description: 'run whose set is read', type: string, default: ''}
+concurrency: {group: "patch-bench-${{ (endsWith(github.run_number, '0') || endsWith(github.run_number, '3') || endsWith(github.run_number, '6') || endsWith(github.run_number, '9')) && 'a' || (endsWith(github.run_number, '1') || endsWith(github.run_number, '4') || endsWith(github.run_number, '7')) && 'b' || 'c' }}", queue: max}
 permissions: {contents: read, actions: read}
 jobs:
   bench:

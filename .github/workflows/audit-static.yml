@@ -4,7 +4,7 @@ on:
     inputs:
       what: {description: the whole audit or only the chip, type: choice, options: [all, chip], default: all}
       commit: {description: the whole commit number of the package that is given out, type: string, default: ''}
-concurrency: {group: 'audit-static-${{ github.ref }}', cancel-in-progress: true}
+concurrency: {group: 'audit-static-${{ github.ref }}', cancel-in-progress: false}
 permissions: {contents: read}
 jobs:
   source:

@@ -16,3 +16,11 @@
 - Release firmware must be built and attested by `zvenson/fm1-build/.github/workflows/build.yml@v1`, following its [README](https://github.com/zvenson/fm1-build#readme). Use a new reviewed version tag when upgrading the shared workflow.
 - Keep host/web tests blocking, verify the firmware attestations, and publish the draft only after the complete recovery set and checksums pass validation. Do not substitute a local build for the attested packages.
 - Follow [BUILDING.md → Releases](BUILDING.md#releases) for the release process and verification command.
+
+# Machines in Actions
+
+- About twenty machines serve all repositories, first come, first served, and GitHub knows no priority. So the short and the many must leave room: `try` runs two at a time, `patch bench` three, an audit two machines. The rest wait in their own line and none is thrown out of it (`queue: max`).
+- Order: a package or the whole list of cases for one, then checks on a push, then trials, then audits. While a whole list or a package waits for machines, start no trial and no audit.
+- A new run never stops an older one that runs or stands next in line (`cancel-in-progress: false`). A second one waits, and only a still newer one takes that second place. A run that a newer commit covers is cancelled by the one who started it, not by the workflow.
+- A push starts what takes a few minutes. What takes longer runs at night by its timetable or is started by hand: whole audits, planted faults with `--plant all`, long random play.
+- Before starting a run by hand: `gh run list --status queued`. One run for one question; all parts of a workflow in one start instead of one start for each part.

@@ -4,7 +4,7 @@ on:
     branches: [main]
     paths: ['instrument/screen/*.h', 'instrument/screen/target.c', 'instrument/screen/chip/**', 'instrument/sound/curves.h', '.github/workflows/screen-chip.yml']
   workflow_dispatch:
-concurrency: {group: 'screen-chip-${{ github.ref }}', cancel-in-progress: true}
+concurrency: {group: 'screen-chip-${{ github.ref }}', cancel-in-progress: false}
 permissions: {contents: read}
 jobs:
   target:

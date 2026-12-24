@@ -5,7 +5,7 @@ on:
       seconds: {description: seconds for each fuzzer, default: '90'}
       only: {description: names with commas, default: ''}
       commit: {description: whole number of the commit whose sources are checked, default: ''}
-concurrency: {group: 'audit-parsers-${{ github.ref }}-${{ inputs.only }}', cancel-in-progress: true}
+concurrency: {group: 'audit-parsers-${{ github.ref }}-${{ inputs.only }}', cancel-in-progress: false}
 permissions: {contents: read, actions: read}
 env:
   SECONDS_EACH: ${{ inputs.seconds || '90' }}

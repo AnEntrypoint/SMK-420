@@ -7,7 +7,7 @@ on:
     - cron: '17 * * * *'
   workflow_dispatch:
 permissions: {contents: read, actions: read, pages: write, id-token: write}
-concurrency: {group: "${{ github.event_name == 'schedule' && 'site-due' || 'site' }}", cancel-in-progress: true}
+concurrency: {group: "${{ github.event_name == 'schedule' && 'site-due' || 'site' }}", cancel-in-progress: false}
 jobs:
   due:
     if: github.event_name == 'schedule'
@@ -24,7 +24,7 @@ jobs:
   site:
     needs: due
     if: "!cancelled() && (github.event_name != 'schedule' || needs.due.outputs.go == 'true')"
-    concurrency: {group: site-build, cancel-in-progress: true}
+    concurrency: {group: site-build, cancel-in-progress: false}
     runs-on: ubuntu-24.04
     environment: {name: github-pages, url: '${{ steps.deploy.outputs.page_url }}'}
     timeout-minutes: 15

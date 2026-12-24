@@ -6,7 +6,7 @@ on:
       commit: {description: whole number of the firmware commit to judge, default: ''}
       sum: {description: SHA-256 its package must have, default: ''}
       plays: {description: which list of plays.json, default: all}
-concurrency: {group: 'audit-emulator-${{ github.ref }}-${{ inputs.hours }}-${{ inputs.commit }}-${{ inputs.plays }}', cancel-in-progress: true}
+concurrency: {group: 'audit-emulator-${{ github.ref }}-${{ inputs.hours }}-${{ inputs.commit }}-${{ inputs.plays }}', cancel-in-progress: false}
 permissions: {contents: read}
 jobs:
   choose:

@@ -7,7 +7,7 @@ on:
     inputs:
       run: {description: 'number of a firmware run whose package is played'}
       cases: {description: 'all, or parts of names with commas', default: all}
-concurrency: {group: "cases-${{ github.ref }}-${{ inputs.run }}-${{ (inputs.cases == 'all' || !inputs.run) && 'all' || github.run_id }}", cancel-in-progress: true}
+concurrency: {group: "cases-${{ github.ref }}-${{ inputs.run }}-${{ (inputs.cases == 'all' || !inputs.run) && 'all' || github.run_id }}", cancel-in-progress: false}
 permissions: {contents: read, actions: read}
 jobs:
   read:

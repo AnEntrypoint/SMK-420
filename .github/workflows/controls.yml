@@ -4,7 +4,7 @@ on:
     branches: [main]
     paths: ['instrument/controls/**', 'instrument/sound/*.h', 'instrument/screen/*.h', 'firmware/src/*.c', '.github/workflows/controls.yml']
   workflow_dispatch:
-concurrency: {group: 'controls-${{ github.ref }}', cancel-in-progress: true}
+concurrency: {group: 'controls-${{ github.ref }}', cancel-in-progress: false}
 permissions: {contents: read}
 jobs:
   test:
