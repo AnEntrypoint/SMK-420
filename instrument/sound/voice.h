@@ -59,7 +59,7 @@ typedef struct {
     snd_tone_t now;
     uint32_t seed, clock;
     const float *shapes;
-    uint8_t count, held, live, keys[SND_KEYS];
+    uint8_t count, held, live, keys[SND_KEYS], holds[SND_KEYS];
 } snd_part_t;
 
 static const snd_tone_t SND_SHAPE_ENDS[SND_KINDS][2] = {
@@ -194,18 +194,27 @@ static void snd_voice_on(snd_part_t *p, snd_voice_t *v, uint32_t note, uint32_t 
     v->age = ++p->clock;
 }
 
-static void snd_part_forget(snd_part_t *p, uint32_t note)
+static inline uint32_t snd_source_of(uint32_t from) { return from < SND_LOOPS ? SND_LIVE : SND_LOOPS; }
+
+static void snd_voice_held_by(const snd_part_t *p, snd_voice_t *v, uint32_t from)
+{
+    v->source = (uint8_t)snd_source_of(from);
+    v->shaped = v->source == SND_LIVE ? p->live : (uint8_t)((from - SND_LOOPS) % SND_SHAPED_LOOPS);
+}
+
+static void snd_part_forget(snd_part_t *p, uint32_t note, uint32_t source)
 {
     uint32_t kept = 0;
-    for (uint32_t i = 0; i < p->held; i++) if (p->keys[i] != note) p->keys[kept++] = p->keys[i];
+    for (uint32_t i = 0; i < p->held; i++) if (p->keys[i] != note || snd_source_of(p->holds[i]) != source) { p->keys[kept] = p->keys[i]; p->holds[kept++] = p->holds[i]; }
     p->held = (uint8_t)kept;
 }
 
 static void snd_part_on_from(snd_part_t *p, uint32_t note, uint32_t velocity, uint32_t from)
 {
-    uint32_t source = from < SND_LOOPS ? SND_LIVE : SND_LOOPS;
-    snd_part_forget(p, note);
-    if (p->held == SND_KEYS) snd_part_forget(p, p->keys[0]);
+    uint32_t source = snd_source_of(from);
+    snd_part_forget(p, note, source);
+    if (p->held == SND_KEYS) snd_part_forget(p, p->keys[0], snd_source_of(p->holds[0]));
+    p->holds[p->held] = (uint8_t)from;
     p->keys[p->held++] = (uint8_t)note;
     snd_voice_t *best = &p->voices[0];
     if (p->patch.mono) for (uint32_t i = 1; i < p->count; i++) p->voices[i].gate = 0;
@@ -219,20 +228,20 @@ static void snd_part_on_from(snd_part_t *p, uint32_t note, uint32_t velocity, ui
         }
     }
     snd_voice_on(p, best, note, velocity);
-    best->source = (uint8_t)source;
-    best->shaped = source == SND_LIVE ? p->live : (uint8_t)((from - SND_LOOPS) % SND_SHAPED_LOOPS);
+    snd_voice_held_by(p, best, from);
 }
 
 static void snd_part_on(snd_part_t *p, uint32_t note, uint32_t velocity) { snd_part_on_from(p, note, velocity, SND_LIVE); }
 
 static void snd_part_off_from(snd_part_t *p, uint32_t note, uint32_t from)
 {
-    uint32_t source = from < SND_LOOPS ? SND_LIVE : SND_LOOPS;
-    snd_part_forget(p, note);
+    uint32_t source = snd_source_of(from);
+    snd_part_forget(p, note, source);
     if (p->patch.mono && p->held) {
         snd_voice_t *v = &p->voices[0];
         v->key = p->keys[p->held - 1u];
         v->target = (float)v->key;
+        snd_voice_held_by(p, v, p->holds[p->held - 1u]);
         if (p->patch.glide <= 0.0f) v->note = v->target;
         return;
     }

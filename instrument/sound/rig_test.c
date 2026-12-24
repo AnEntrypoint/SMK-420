@@ -207,6 +207,19 @@ static void sources(void)
     uint32_t held = 0;
     for (uint32_t i = 0; i < p->count; i++) held += p->voices[i].gate;
     CHECK(held == 1, "a live note off ends the loop's note: %u held", held);
+    snd_part_t *b = &rig.part[SND_BASS];
+    b->patch.mono = 1;
+    for (uint32_t same = 0; same < 2; same++) {
+        uint32_t strikes = same ? 40u : 47u;
+        snd_part_on_from(b, 40, 100, SND_LIVE);
+        snd_part_on_from(b, strikes, 100, SND_LOOPS + 3u);
+        snd_part_off_from(b, strikes, SND_LOOPS + 3u);
+        CHECK(b->voices[0].gate && b->voices[0].key == 40 && b->voices[0].source == SND_LIVE && b->voices[0].shaped == b->live, "a loop's note over a held key leaves the key to the loop");
+        b->patch.mono = 0;
+        snd_part_off_from(b, 40, SND_LIVE);
+        for (uint32_t i = 0; i < b->count; i++) CHECK(!b->voices[i].gate, "a key sounds on after a loop struck over it and the sound turned polyphonic");
+        b->patch.mono = 1;
+    }
     snd_part_level(p, SND_LOOPS, 0.0f);
     run(0, 220512);
     CHECK(level_of(200000, 20000) < 1e-3, "the loops' level does not silence the loops: %.4f", level_of(200000, 20000));

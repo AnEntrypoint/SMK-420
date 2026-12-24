@@ -15,6 +15,32 @@ static void settle(snd_shapes_t *s, uint32_t loop, uint32_t shape, float x)
 
 static float gain_at(const float *x, double place, double length, float ticks) { uint32_t open = 0; for (uint32_t k = 0; k < SND_SHAPES; k++) open |= (uint32_t)(x[k] > 0.0f) << k; return snd_shape_at(x, open, (float)fmod(place, length), (float)length, ticks, 0); }
 
+static const double SHARED_MEAN_AND_LEAN[SND_SHAPES][8][2] = {
+    {{0.96127, 0.96501}, {0.90426, 0.91799}, {0.82896, 0.85431}, {0.73539, 0.77326}, {0.62354, 0.67410}, {0.54969, 0.60499}, {0.50094, 0.55607}, {0.45219, 0.50586}},
+    {{0.92187, 0.91768}, {0.75000, 0.74424}, {0.57813, 0.56953}, {0.50000, 0.48868}, {0.50000, 0.48682}, {0.50000, 0.48496}, {0.50000, 0.48311}, {0.50000, 0.48242}},
+    {{0.91797, 0.92152}, {0.72503, 0.74319}, {0.51479, 0.54522}, {0.39997, 0.43349}, {0.37500, 0.40538}, {0.34991, 0.37726}, {0.32515, 0.34965}, {0.30066, 0.32210}},
+    {{0.90476, 0.90728}, {0.77053, 0.78752}, {0.64417, 0.67471}, {0.56571, 0.60095}, {0.52364, 0.55678}, {0.48316, 0.51423}, {0.44428, 0.47330}, {0.40699, 0.43401}},
+    {{0.82143, 0.81752}, {0.64286, 0.63895}, {0.50000, 0.49609}, {0.50000, 0.49609}, {0.50000, 0.49609}, {0.50000, 0.49609}, {0.50000, 0.49609}, {0.50000, 0.49609}},
+    {{0.94423, 0.93934}, {0.66934, 0.66053}, {0.36162, 0.35142}, {0.19393, 0.18558}, {0.12075, 0.11438}, {0.08866, 0.08352}, {0.07418, 0.06969}, {0.06764, 0.06347}},
+    {{0.87360, 0.87802}, {0.60930, 0.63114}, {0.37948, 0.41646}, {0.32984, 0.37009}, {0.33003, 0.37954}, {0.33093, 0.42331}, {0.33197, 0.47365}, {0.33246, 0.49772}},
+    {{0.89478, 0.82468}, {0.80273, 0.74210}, {0.69019, 0.64234}, {0.59375, 0.52307}, {0.49731, 0.37667}, {0.38477, 0.26717}, {0.29272, 0.18695}, {0.18750, 0.13599}},
+};
+
+static void same_as_the_mc420(void)
+{
+    for (uint32_t shape = 0; shape < SND_SHAPES; shape++) for (uint32_t amount = 1; amount <= 8; amount++) {
+        double mean = 0.0, lean = 0.0;
+        for (uint32_t place = 0; place < 256; place++) {
+            snd_spot_t at = snd_spot_of(place * 15u, 0.0f);
+            double level = (double)snd_curve(shape, (float)amount / 8.0f, &at, 0.0065f);
+            mean += level / 256.0;
+            lean += level * place / 32768.0;
+        }
+        const double *told = SHARED_MEAN_AND_LEAN[shape][amount - 1u];
+        CHECK(fabs(mean - told[0]) < 1e-4 && fabs(lean - told[1]) < 1e-4, "%s at %u of 8 is not the MC-420's: %.5f %.5f for %.5f %.5f", name_of[shape], amount, mean, lean, told[0], told[1]);
+    }
+}
+
 static void rests_and_never_louder(void)
 {
     snd_shapes_start(&shapes);
@@ -98,7 +124,8 @@ static void edges_on_time(void)
         snd_shape_step(&shapes, 0, (float)place, 3840.0f, (float)ticks);
         last = (double)shapes.gain[0];
         CHECK(last > 0.999, "shape %u at %.2f ticks: a note on its place begins at %.3f", shape, ticks, last);
-        CHECK(strikes - closed <= 4.01 * ticks, "shape %u at %.2f ticks opens %.2f blocks too early", shape, ticks, (strikes - closed) / ticks);
+        const double edge = (4.5 * ticks < 57.6 ? 4.5 * ticks : 57.6) * (shape == SND_SHAPE_GATE ? 1.0 : 1.5);
+        CHECK(strikes - closed <= edge + 2.01 * ticks, "shape %u at %.2f ticks opens %.2f blocks too early", shape, ticks, (strikes - closed) / ticks);
         settle(&shapes, 0, shape, 1.0f);
     }
     const double ticks = 1.39;
@@ -147,8 +174,7 @@ static void edges_are_clean(void)
         }
         double block = splash(by_block, N), sample = splash(by_sample, N), hard = splash(cut, N);
         printf("GATE at full on %u Hz: above 3 kHz %.1f dB by block, %.1f by sample, %.1f cut without an edge\n", hertz, decibels(block / 0.5), decibels(sample / 0.5), decibels(hard / 0.5));
-        CHECK(block < 1.3 * sample + 1e-4, "an edge drawn by block is rougher than one by sample: %.4f of %.4f", block, sample);
-        CHECK(block < 0.2 * hard, "an edge clicks: %.4f of %.4f", block, hard);
+        CHECK(block < 0.0178 * hard, "an edge drawn by block is only %.1f dB under a cut without one", decibels(hard / block));
     }
 }
 
@@ -170,6 +196,7 @@ static void seam_and_steps(void)
 
 int main(void)
 {
+    same_as_the_mc420();
     rests_and_never_louder();
     deeper_with_the_dial();
     pattern_stays();

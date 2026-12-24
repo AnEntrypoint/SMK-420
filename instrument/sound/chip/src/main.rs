@@ -176,7 +176,7 @@ fn main() {
     let jobs: Vec<(u32, u32, u32, bool, bool)> = if look.is_some() { vec![(given[0] as u32, given[1] as u32, given[2] as u32, true, false)] } else {
         (0..6).map(|s| (s, 1, 4, true, false)).chain((0..6).map(|s| (s, 1, 12, true, false))).chain([(0, 0, 0, true, false)]).chain((0..6).map(|s| (s, 2, 12, true, false))).chain((0..6).map(|s| (s, 1, 4, false, false))).chain((0..6).map(|s| (s, 2, 12, true, true))).collect()
     };
-    for (name, slots, each) in [("no loop shaped", 0u32, 0u32), ("16 loops, GATE each", 16, 2), ("16 loops, three effects each", 16, 0b1000011), ("16 loops and 5 live, all eight each", 21, 255)] {
+    for (name, slots, each) in [("no loop shaped", 0u32, 0u32), ("16 loops, GATE each", 16, 2), ("16 loops, one effect each, all kinds", 16, 256), ("16 loops, three effects each", 16, 0b1000011), ("16 loops and 5 live, all eight each", 21, 255)] {
         let mut c = chip(&image, &names);
         c.call("bench_setup", &[0, 0]);
         c.call("bench_shape", &[slots, each]);
