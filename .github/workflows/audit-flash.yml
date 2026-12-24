@@ -10,6 +10,8 @@ env:
   BEFORE: 2c4508b2a2ddc7d1e67d47b1990cc880cf332e97
 jobs:
   prove:
+    needs: store
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -21,17 +23,17 @@ jobs:
       - run: python3 instrument/audit/flash/prove.py
         env: {AUDIT_JOBS: '4'}
   store:
-    needs: prove
-    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with: {fetch-depth: 0}
       - run: bash instrument/audit/flash/candidate.sh "$ASKED"
         env: {ASKED: '${{ inputs.commit }}'}
-      - run: python3 instrument/audit/flash/store.py
+      - run: python3 instrument/audit/flash/store.py S1 S2 S9
         env: {AUDIT_JOBS: '4'}
+      - if: ${{ !cancelled() }}
+        run: python3 instrument/audit/flash/store.py alone
   play:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -39,7 +41,7 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix:
-        kind: [now, before, broken, edges, chips, tool]
+        kind: [torn, now, times, before, broken, edges, chips, tool]
     env:
       JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
       AC79_SDK: /home/runner/ac79-sdk
@@ -64,13 +66,15 @@ jobs:
         run: git checkout -q "$BEFORE" -- firmware tools build.sh instrument/ci instrument/sound instrument/screen instrument/controls
       - if: matrix.kind == 'broken'
         run: python3 instrument/audit/flash/break.py
+      - if: matrix.kind == 'torn'
+        run: python3 instrument/audit/flash/torn.py
       - if: matrix.kind == 'edges'
         run: python3 instrument/audit/flash/open_edges.py
       - if: matrix.kind == 'chips'
         run: bash instrument/audit/flash/chips.sh "$RUNNER_TEMP/out"
       - if: matrix.kind != 'chips'
         run: bash instrument/ci/build.sh "$RUNNER_TEMP/out"
-      - if: matrix.kind == 'now' || matrix.kind == 'tool'
+      - if: matrix.kind == 'now' || matrix.kind == 'times' || matrix.kind == 'tool'
         run: echo "$SUM  $RUNNER_TEMP/out/package.fwsc" | sha256sum -c -
         env: {SUM: '${{ inputs.sum }}'}
       - if: matrix.kind == 'tool'

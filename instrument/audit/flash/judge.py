@@ -3,6 +3,7 @@ import pathlib, re, sys
 folder, kind = pathlib.Path(sys.argv[1]), sys.argv[2]
 EDGES = ["E" + format(at, "05x") for at in (0x0, 0x3FFF, 0xC0000, 0xC1000, 0xC1FFF, 0xC2000, 0xEA000, 0xEAFFF, 0xF4000, 0xFF000, 0xFFFFF)]
 RED = {
+    "torn": ["D8", "S10"],
     "edges": EDGES,
     "before": ["A2", "A3", "A4", "A5", "A6", "K11"],
     "broken": ["D1", "K10"],

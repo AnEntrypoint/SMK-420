@@ -3,6 +3,7 @@ use crate::{in_turn, Files, Watch};
 use fm1_core::Bus;
 use smk37::keyboard::*;
 use smk37::Report;
+use fm1_soc::{reality::Reality, spiflash::FlashTimes};
 use std::collections::BTreeMap;
 use std::ops::Range;
 
@@ -261,4 +262,165 @@ fn cut_everywhere(f: &Files, name: &str, old: &[u8], moments: usize, r: &mut Rep
     let mut spoiled = old.to_vec();
     for s in spoiled[PLACES_AT].chunks_mut(SECTOR) { if word(s, 0) == MAGIC { s[HEAD + 1] ^= 1; } }
     r.expect("S11 a set with one wrong bit is not taken by the reader of this check", !kept(&spoiled).contains_key(&1));
+}
+
+pub fn dump(f: &Files, base: &[u8], r: &mut Report) {
+    let sound = stored(f, base, 5, (7, 20));
+    let all = stored(f, &sound, 5, (7, -20));
+    let places = kept(&all);
+    r.expect(&format!("a real store of this package: places {:?}, layout {}", places.keys(), all[PLACES_AT][18]), places.contains_key(&1));
+    std::fs::write(format!("{}/places.bin", f.symbols), &all[PLACES_AT]).unwrap();
+}
+
+pub fn old_layouts(f: &Files, base: &[u8], r: &mut Report) {
+    let noise = |salt: usize, n: usize| -> Vec<u8> { (0..n).map(|i| ((i + salt) * 197 >> 3) as u8).collect() };
+    let mut stores: Vec<(String, Vec<u8>)> = [1u8, 2, 3, 5].iter().map(|&l| (format!("sectors of layout {l}: start, set of three, sound, pairing"), [
+        sector(l, 9, 0, 5, 0, 1, &noise(1, 700)), sector(l, 8, 1, 4, 0, 3, &noise(2, SECTOR - HEAD)), sector(l, 8, 1, 4, 1, 3, &noise(3, SECTOR - HEAD)), sector(l, 8, 1, 4, 2, 3, &noise(4, 1200)),
+        sector(l, 7, 2, 1, 0, 1, &noise(5, 60)), sector(l, 6, 7, 6, 0, 1, &noise(6, 120)), vec![0xFF; 3 * SECTOR]].concat())).collect();
+    for old in std::env::var("OLD_PLACES").unwrap_or_default().split(',').filter(|p| !p.is_empty()) { stores.push((format!("the real store of {}", std::path::Path::new(old).parent().unwrap().file_name().unwrap().to_string_lossy()), std::fs::read(old).unwrap())); }
+    for (name, left) in stores {
+        let layout = left[18];
+        let mut flash = base.to_vec();
+        flash[PLACES_AT].copy_from_slice(&left);
+        let mut k = Keyboard::on(&f.ours, "old layout", &f.out, false, Some(&flash));
+        k.wait(5000);
+        let before = k.m.soc.flash.ops;
+        k.picture(&format!("after the start over layout {layout}"));
+        r.expect(&format!("S25 {name}: the start writes nothing, {before} acts"), k.flash()[PLACES_AT] == left);
+        k.forget();
+        k.key(20, true);
+        k.wait(300);
+        k.key(20, false);
+        r.expect(&format!("S25 {name}: it starts and a key sounds"), k.loudest() > 200);
+        k.wait(2000);
+        k.button(GLOBE, true);
+        k.wait(500);
+        k.key(9, true);
+        k.wait(60);
+        k.key(9, false);
+        k.button(GLOBE, false);
+        k.wait(2500);
+        k.picture(&format!("place 1 asked for over layout {layout}"));
+        k.forget();
+        k.key(22, true);
+        k.wait(300);
+        k.key(22, false);
+        r.expect(&format!("S25 {name}: asked for, it is left out and the keys go on"), k.loudest() > 200);
+        k.wait(2000);
+        stores_a_set(f, &mut k, 5, 3);
+        let after = k.flash();
+        let ours: Vec<u8> = after[PLACES_AT].chunks(SECTOR).filter(|s| word(s, 0) == MAGIC && s[18] != layout).map(|s| s[14]).collect();
+        r.expect(&format!("S25 {name}: a new set goes into place 1, sectors of ours for places {ours:?}"), ours.contains(&1));
+        let mut again = Keyboard::on(&f.ours, "old layout, again", &f.out, false, Some(&after));
+        again.wait(5000);
+        again.forget();
+        again.key(20, true);
+        again.wait(300);
+        again.key(20, false);
+        r.expect(&format!("S25 {name}: it starts again and sounds"), again.loudest() > 200 && again.flash()[PLACES_AT] == after[PLACES_AT]);
+    }
+}
+
+struct Spots { bring: u32, store: u32, full: u32, notes: u32, choice: u32, places: [i16; 2] }
+
+fn spots(f: &Files) -> Option<Spots> {
+    let text = std::fs::read_to_string(format!("{}/spots.txt", f.symbols)).ok()?;
+    let n: Vec<u32> = text.split_whitespace().map(|n| n.parse().unwrap()).collect();
+    let from = symbol(&f.symbols, "instrument")?;
+    Some(Spots { bring: from + n[0], store: from + n[1], full: from + n[2], notes: from + n[3], choice: from + n[4], places: [n[5] as i16, n[6] as i16] })
+}
+
+fn until(k: &mut Keyboard, at: u32, wanted: impl Fn(u8) -> bool, most_ms: u64) -> Option<u64> {
+    let from = k.microseconds();
+    while k.microseconds() < from + most_ms * 1000 {
+        if wanted(k.m.soc.read8(at)) { return Some(k.microseconds() - from); }
+        k.wait(1);
+    }
+    None
+}
+
+fn loads(k: &mut Keyboard, at: &Spots, place: usize) -> (Option<u64>, u64, u32) {
+    for (n, b) in at.places[place - 1].to_le_bytes().iter().enumerate() { k.m.soc.write8(at.choice + n as u32, *b); }
+    k.button(GLOBE, true);
+    k.wait(500);
+    let missed = k.starved();
+    k.act(fm1_soc::Action::Vel { us: 8000 });
+    k.act(fm1_soc::Action::Key { id: 9, down: true });
+    let took = until(k, at.bring, |s| s != 0, 500).and_then(|_| until(k, at.bring, |s| s == 0, 8000));
+    let missed = k.starved() - missed;
+    k.key(9, false);
+    k.button(GLOBE, false);
+    k.wait(1500);
+    let notes = u16::from_le_bytes([k.m.soc.read8(at.notes), k.m.soc.read8(at.notes + 1)]) as u32;
+    (took, missed, notes)
+}
+
+pub fn times(f: &Files, base: &[u8], r: &mut Report) {
+    let Some(at) = spots(f) else { r.expect("S37 spots.txt is there", false); return };
+    let mut seen = 0;
+    let mut names: Vec<String> = std::fs::read_dir(&f.symbols).unwrap().filter_map(|e| e.unwrap().file_name().into_string().ok()).filter(|n| n.starts_with("large-") && n.ends_with(".bin")).collect();
+    names.sort();
+    for name in names {
+        let left = std::fs::read(format!("{}/{name}", f.symbols)).unwrap();
+        let of: Vec<u32> = name[6..name.len() - 4].split('-').map(|n| n.parse().unwrap()).collect();
+        let parts = format!("{} moves in {}", of[1], of[0]);
+        seen += 1;
+        let mut flash = base.to_vec();
+        flash[PLACES_AT].copy_from_slice(&left);
+        let beside = kept(&flash).contains_key(&2);
+        for (chip, times) in [("a usual chip", FlashTimes::TYPICAL), ("the slowest chip", FlashTimes::SLOWEST)] {
+            if chip != "a usual chip" && of[0] < 6 { continue; }
+            let mut k = Keyboard::on(&f.ours, "times", &f.out, true, Some(&flash));
+            k.m.soc.make_real(Reality::default(), Some(times));
+            k.wait(5000);
+            let (took, missed, notes) = loads(&mut k, &at, 1);
+            println!("  S37 {parts} sectors, {chip}: loading at rest takes {:?} ms, {missed} halves missed, {notes} notes there", took.map(|t| t as f32 / 1000.0));
+            r.expect(&format!("S37 {parts} sectors, {chip}: loaded at rest without a missed block"), took.is_some() && missed == 0 && notes > 0);
+            let missed = k.starved();
+            k.tap(PLAY);
+            k.wait(8000);
+            let missed = k.starved() - missed;
+            k.tap(PLAY);
+            k.wait(4000);
+            println!("  S37 {parts} sectors, {chip}: loaded at rest, then playing for 8 s: {missed} halves missed");
+            r.expect(&format!("S37 {parts} sectors, {chip}: plays without a missed block"), missed == 0);
+            k.both(OCTAVE_DOWN, OCTAVE_UP, 1300);
+            k.knob(0, 90);
+            k.button(OCTAVE_UP, true);
+            k.wait(1400);
+            k.button(OCTAVE_UP, false);
+            k.wait(6000);
+            let gone = !kept(&k.flash()).contains_key(&1);
+            r.expect(&format!("S37 {parts} sectors, {chip}: emptied by hand"), gone);
+            k.both(OCTAVE_DOWN, OCTAVE_UP, 1300);
+            k.wait(1500);
+            let ops = k.m.soc.flash.ops;
+            k.act(fm1_soc::Action::Key { id: fm1_soc::smk::BTN0 + OCTAVE_UP, down: true });
+            let took = until(&mut k, at.store, |s| s == 2, 500).and_then(|_| until(&mut k, at.store, |s| s != 2, 20_000));
+            let (state, full) = (k.m.soc.read8(at.store), k.m.soc.read8(at.full));
+            k.button(OCTAVE_UP, false);
+            k.wait(1500);
+            println!("  S37 {parts} sectors, {chip}: STORE takes {:?} ms, state {state}, full {full}, {} acts", took.map(|t| t as f32 / 1000.0), k.m.soc.flash.ops - ops);
+            r.expect(&format!("S37 {parts} sectors, {chip}: stored again"), took.is_some() && kept(&k.flash()).contains_key(&1));
+        }
+        if !beside { continue; }
+        let mut k = Keyboard::on(&f.ours, "times playing", &f.out, true, Some(&flash));
+        k.wait(5000);
+        let (small, _, had) = loads(&mut k, &at, 2);
+        k.tap(PLAY);
+        for key in [20, 24, 27, 31, 34] { k.key(key, true); }
+        k.wait(3000);
+        k.forget();
+        k.wait(500);
+        let loud = k.loudest();
+        let (took, missed, notes) = loads(&mut k, &at, 1);
+        println!("  S37 {parts} sectors while a small set plays and five keys are held: {:?} ms, {missed} halves missed, notes {had} then {notes}, loudest before {loud}", took.map(|t| t as f32 / 1000.0));
+        r.expect(&format!("S37 {parts} sectors loaded while it plays without a missed block"), small.is_some() && took.is_some() && missed == 0 && loud > 200 && notes > had);
+        let missed = k.starved();
+        k.wait(8000);
+        let missed = k.starved() - missed;
+        println!("  S37 {parts} sectors playing for 8 s afterwards, five keys held: {missed} halves missed");
+        r.expect(&format!("S37 {parts} sectors play on with five keys held without a missed block"), missed == 0);
+    }
+    r.expect("S37 the largest sets were there to load", seen >= 5);
 }

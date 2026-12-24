@@ -1,4 +1,5 @@
 #include <signal.h>
+#include <stdlib.h>
 #include <time.h>
 #include <ucontext.h>
 #include "instrument.h"
@@ -668,6 +669,41 @@ static void largest(void)
         printf("  S35 16 loops of %u notes, 10 keys of %u values, %u moves awake, %u asleep, %u flat, %u of %u points: %u sectors, %u free for it, %s, over itself %s\n", SETS[s].notes, SETS[s].words, on, asleep, flat, instrument.lines.used, (uint32_t)LINE_NODES, wants, frees, goes ? "goes" : "TOO BIG", !goes ? "-" : instrument.store.state == STORE_DONE ? "goes" : "is refused");
     }
     result("S35", "sets with sleeping moves come back with them", wrong);
+}
+
+static void written_out(void)
+{
+    static const struct { uint32_t notes, words, awake, asleep, small; } SETS[] = {{16, 100, 16, 80, 1}, {32, 100, 16, 80, 1}, {64, 100, 16, 80, 1}, {80, 100, 16, 80, 0}, {88, 100, 16, 80, 0}, {96, 100, 16, 80, 0}, {104, 100, 16, 80, 0}, {16, 0, 96, 0, 1}, {64, 100, 96, 0, 1}, {80, 100, 96, 0, 0}, {96, 100, 96, 0, 0}, {112, 100, 96, 0, 0}, {128, 100, 96, 0, 0}, {128, 200, 96, 0, 0}};
+    const char *folder = getenv("STORE_OUT");
+    uint32_t wrong = bad, most = 0, most_moving = 0;
+    puts("begins S37");
+    for (uint32_t s = 0; s < sizeof SETS / sizeof *SETS; s++) {
+        memcpy(chip.mem, first_chip, sizeof chip.mem);
+        power_on();
+        if (SETS[s].small) { large(4, 16, 0, 0, 0, 0, 0); stores(HOLDS_SET, 2); expect(instrument.store.state == STORE_DONE, "S37", "the small set is not stored"); power_on(); }
+        large(16, SETS[s].notes, SETS[s].words ? MOMENTS : 0u, SETS[s].words, 0, 0, 0);
+        sleeping(SETS[s].asleep, 16);
+        uint32_t all = SETS[s].awake == (uint32_t)LINE_COUNT, moving = 0;
+        for (uint32_t key = KEY_LOOPS, n = 0; n < SETS[s].awake && key < KEY_LIVE; key += all ? 1u : 2u) if (key_repeats(key) && !lines_find(&instrument.lines, key)) { line_of(key, (key - KEY_LOOPS) / OWN_ROOM, all ? 30 : 256, n * 3u, 0); n++; }
+        for (uint32_t n = 0; n < LINE_COUNT; n++) moving += instrument.lines.line[n].state == LINE_ON && line_runs(&instrument.lines.line[n]);
+        if (all) expect(moving == LINE_COUNT, "S37", "not all 96 moves run");
+        uint32_t acts = chip.acts;
+        stores(HOLDS_SET, 1);
+        if (instrument.store.state != STORE_DONE) { printf("  S37 16 loops of %u notes, %u moves running%s: TOO BIG\n", SETS[s].notes, moving, SETS[s].small ? ", a small set beside it" : ""); continue; }
+        uint32_t parts = instrument.places.place[1].parts, pages = chip.acts - acts - parts;
+        most = parts > most ? parts : most;
+        if (all && parts > most_moving) most_moving = parts;
+        printf("  S37 16 loops of %u notes, %u moves running%s: %u sectors, %u erases, %u pages: %u ms on a usual chip, %u ms on the slowest\n", SETS[s].notes, moving, SETS[s].small ? ", a small set beside it" : "", parts, parts, pages, (parts * 45000u + pages * 600u) / 1000u, (parts * 300000u + pages * 3000u) / 1000u);
+        if (!folder) continue;
+        char name[400];
+        snprintf(name, sizeof name, "%s/large-%u-%u-%u.bin", folder, parts, moving, SETS[s].small);
+        FILE *to = fopen(name, "wb");
+        expect(to && fwrite(chip.mem + PLACES_FROM, 1, PLACE_SECTORS * SECTOR_BYTES, to) == PLACE_SECTORS * SECTOR_BYTES, "S37", "the store is not written out");
+        if (to) fclose(to);
+    }
+    expect(most_moving == PLACE_SECTORS - 2u, "S37", "no set of the largest size has 96 moves");
+    expect(most == PLACE_SECTORS - 2u, "S37", "the largest set is not the one the reserve leaves room for");
+    result("S37", "the largest sets that can be stored", wrong);
 }
 
 static void sizes(void)
@@ -1568,6 +1604,10 @@ static void weighing(void)
     result("S31", "loops and moves change between any two machine steps of the weighing: it ends, writes nothing else, and is right afterwards", wrong);
 }
 
+static void cut_set(void) { cuts("S1", "a full set over an older one", 1, new_set); }
+static void cut_pairing(void) { cuts("S2", "a pairing over an older one", PLACE_PAIRING, new_pairing); }
+static void cut_start(void) { cuts("S9", "our base state taken away", PLACE_START, ours_again); }
+
 int main(int count, char **given)
 {
     int whole = count < 2 || strcmp(given[1], "short");
@@ -1575,16 +1615,16 @@ int main(int count, char **given)
     store_may_at_power_on = store_may;
     for (uint32_t n = 0; n < sizeof first_chip; n++) first_chip[n] = (uint8_t)(n * 37u >> 3 ^ n >> 12);
     memset(first_chip + PLACES_FROM, 0xFF, PLACE_SECTORS * SECTOR_BYTES);
-    static const struct { const char *name; void (*does)(void); } ALONE[] = {{"S30", emptying}, {"S31", weighing}, {"S33", every_fill}, {"S34", bad_emptying}, {"S28", kinds}, {"S36", early_hits}, {"S24", what_plays}};
+    static const struct { const char *name; void (*does)(void); } ALONE[] = {{"S1", cut_set}, {"S2", cut_pairing}, {"S9", cut_start}, {"S37", written_out}, {"S35", largest}, {"S30", emptying}, {"S31", weighing}, {"S33", every_fill}, {"S34", bad_emptying}, {"S28", kinds}, {"S36", early_hits}, {"S24", what_plays}};
     int alone = 0;
     for (int n = 1; n < count; n++) for (uint32_t k = 0; k < sizeof ALONE / sizeof *ALONE; k++) if (!strcmp(given[n], ALONE[k].name)) { ALONE[k].does(); alone = 1; }
     if (alone) { printf("STORE on the chip model: %u checks, %u wrong\n", checks, bad); return bad != 0; }
     wild();
     if (whole) {
         wear();
-        cuts("S1", "a full set over an older one", 1, new_set);
-        cuts("S2", "a pairing over an older one", PLACE_PAIRING, new_pairing);
-        cuts("S9", "our base state taken away", PLACE_START, ours_again);
+        cut_set();
+        cut_pairing();
+        cut_start();
         bad_acts("S14", "a bad page or erase under a full set", 1, new_set);
         bad_acts("S15", "a bad page or erase under a pairing", PLACE_PAIRING, new_pairing);
         to_the_brim();
@@ -1593,6 +1633,7 @@ int main(int count, char **given)
     hands_off();
     sizes();
     largest();
+    written_out();
     speeds();
     way_out();
     half_loops();

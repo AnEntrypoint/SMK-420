@@ -20,9 +20,16 @@ cat "$out/reach.txt"
 echo "b2ee38abfef3ae922e4eecdb8a551e14345300ae6f270265feacd33b6ef99cb6  $out/stock-016.fwsc" | sha256sum -c -
 gcc -std=gnu11 -w -I"$root/instrument/controls" -o "$out/sizes" "$here/sizes.c" -lm
 "$out/sizes" > "$out/sizes.txt"
+if [ "$kind" = times ]; then
+    gcc -std=gnu11 -w -I"$root/instrument/controls" -o "$out/spots" "$here/spots.c" -lm
+    "$out/spots" > "$out/spots.txt"
+    STORE_OUT="$out" python3 "$here/store.py" alone S37 | tee "$out/largest.txt"
+fi
 cargo build --release -q --manifest-path "$here/play/Cargo.toml"
 case $kind in
-    now) groups="alone,alone-download,pressed,gesture failed-starts,restarts,slow-erase,dead-chip,refused,wear,ours-leaves,signs,mapping noise,driver-application,driver-loader staging-cut install-cut data-of-others there-and-back,way-back restore stages store-left,store-cut store-cut-full,store-refused buttons" ;;
+    now) groups="alone,alone-download,pressed,gesture failed-starts,restarts,slow-erase,dead-chip,refused,wear,ours-leaves,signs,mapping noise,driver-application,driver-loader staging-cut install-cut data-of-others there-and-back,way-back restore stages store-left,store-cut store-cut-full,store-refused,store-old buttons" ;;
+    torn) groups="install-cut store-cut" ;;
+    times) groups="store-times" ;;
     before) groups="alone,alone-download,way-back failed-starts,slow-erase,refused" ;;
     edges) groups="driver-application" ;;
     broken) groups="driver-application,driver-loader ours-leaves" ;;
@@ -37,6 +44,8 @@ for pid in "${running[@]}"; do wait "$pid" || ended=1; done
 cat "$out"/play-*.txt
 case $kind in
     now) python3 "$here/judge.py" "$out" now && [ $reach = 0 ] && [ $ended = 0 ] ;;
+    torn) python3 "$here/judge.py" "$out" torn ;;
+    times) [ $ended = 0 ] && ! grep -E '^ +FAIL|^FAIL' "$out"/play-store-times.txt "$out/largest.txt" ;;
     before) python3 "$here/judge.py" "$out" before ;;
     edges) python3 "$here/judge.py" "$out" edges ;;
     broken) python3 "$here/judge.py" "$out" broken && [ $reach = 1 ] && grep '^NEW.*fm1_main' "$out/reach.txt" ;;
