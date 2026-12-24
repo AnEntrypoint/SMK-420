@@ -1,5 +1,5 @@
 case one-step-back-after-clear-all-brings-everything
-covers low-octave@globe <@tap k1-k8@fader-bank-+-pad-held k7@seq
+covers highest-c@globe <@tap k1-k8@fader-bank-+-pad-held k7@seq
 in S K
 given pad-loop
 turn K4 -60 over 700
@@ -37,7 +37,7 @@ wait 4000
 listen before 2000
 down GLOBE
 wait 400
-tap L12
+tap U25
 up GLOBE
 wait 300
 light PAD1 red-faint
@@ -57,7 +57,7 @@ turn K7 -1 over 60
 up SEQ
 
 case clear-all-twice-is-one-step-back
-covers low-octave@globe <@tap
+covers highest-c@globe <@tap
 in S K
 given pad-loop
 turn K4 -60 over 700
@@ -95,12 +95,12 @@ wait 4000
 listen before 2000
 down GLOBE
 wait 400
-tap L12
+tap U25
 up GLOBE
 wait 300
 down GLOBE
 wait 400
-tap L12
+tap U25
 up GLOBE
 wait 300
 light PAD1 red-faint
@@ -112,7 +112,7 @@ listen back 2000
 back same as before
 
 case clear-all-in-a-take
-covers low-octave@globe <@tap pad,-recording
+covers highest-c@globe <@tap pad,-recording
 in S
 given pad-loop
 turn K4 -60 over 700
@@ -154,7 +154,7 @@ tap U5 200
 wait 200
 down GLOBE
 wait 400
-tap L12
+tap U25
 up GLOBE
 wait 300
 light REC faint
@@ -173,7 +173,7 @@ listen back 2000
 back same as before
 
 case clear-all-after-an-overdub
-covers low-octave@globe <@tap upper-and-low-keys@seq
+covers highest-c@globe <@tap upper-and-low-keys@seq
 in S
 given beat
 down SEQ
@@ -188,7 +188,7 @@ listen before 2000
 before has drum L3
 down GLOBE
 wait 400
-tap L12
+tap U25
 up GLOBE
 wait 300
 light PAD1 red-faint
@@ -200,7 +200,7 @@ back same as before
 back has drum L3
 
 case clear-all-with-a-loop-held
-covers low-octave@globe <@tap k1-k8@pad-held,-or-touched-under-fader-bank:s
+covers highest-c@globe <@tap k1-k8@pad-held,-or-touched-under-fader-bank:s
 in S
 given pad-loop
 turn K4 -60 over 700
@@ -242,7 +242,7 @@ turn K2 1 over 60
 turn K2 -1 over 60
 down GLOBE
 wait 400
-tap L12
+tap U25
 up GLOBE
 wait 300
 up PAD1
@@ -288,7 +288,7 @@ listen on 2000
 on sound
 
 case moves-come-back-with-a-moment
-covers k4:s low-c..a@patch
+covers k4:s low-c..a@patch highest-c@globe
 in S
 given pad-loop
 turn K4 -60 over 700
@@ -302,7 +302,7 @@ up PATCH
 wait 500
 down GLOBE
 wait 400
-tap L12
+tap U25
 up GLOBE
 wait 300
 knob K4 is still
@@ -359,7 +359,7 @@ listen back 2000
 back same as before
 
 case a-hand-on-the-knob-while-a-moment-comes
-covers k4:s low-c..a@patch
+covers k4:s low-c..a@patch highest-c@globe
 in S
 given pad-loop
 turn K4 -60 over 700
@@ -371,7 +371,7 @@ up PATCH
 wait 500
 down GLOBE
 wait 400
-tap L12
+tap U25
 up GLOBE
 wait 300
 down PATCH

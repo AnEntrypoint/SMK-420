@@ -104,6 +104,7 @@ k1-k8@arp
 note-repeat@tap
 note-repeat@twice
 k1-k3-k6@note-repeat
+rate-keys@note-repeat
 scale@tap
 scale@twice
 low-octave,-k7@scale
@@ -117,6 +118,7 @@ k6@globe
 k8,-low-a@globe
 f4@globe:s
 low-octave@globe
+highest-c@globe
 k2-k7-k8@note-repeat:s
 k1-k6-k8@scale:s
 k1-k2-k4-k6@chord:s

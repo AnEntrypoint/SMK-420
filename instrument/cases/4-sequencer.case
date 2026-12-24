@@ -367,7 +367,7 @@ up GLOBE
 writes none
 
 case globe-low-keys
-covers low-octave@globe
+covers highest-c@globe low-octave@globe
 in S
 given beat
 down GLOBE
@@ -389,13 +389,8 @@ up L3
 wait 100
 listen back 2000
 back onsets 4 every 500
-down L12
-wait 1000
-up L12
-wait 300
-light PAD1 green
 wait 200
-tap L12
+tap U25
 up GLOBE
 wait 300
 light PAD1 red-faint
@@ -426,3 +421,66 @@ screen lacks "LIVE"
 wait 500
 listen back 2000
 back has key U1
+
+case rates-lie-on-the-printed-keys
+covers rate-keys@note-repeat k1-k3-k6@note-repeat
+in S K
+given dry
+down REP
+given hold
+tap U13
+knob K3 shows "1/4"
+wait 40
+tap U14
+knob K3 shows "1/4T"
+wait 40
+tap U15
+knob K3 shows "1/8"
+wait 40
+tap U16
+knob K3 shows "1/8T"
+wait 40
+tap U17
+knob K3 shows "1/16"
+wait 40
+tap U18
+knob K3 shows "1/16T"
+wait 40
+tap U19
+knob K3 shows "1/32"
+wait 40
+tap U20
+knob K3 shows "1/32T"
+wait 40
+tap U15
+up REP
+wait 300
+light REP on
+down L1
+wait 1000
+listen eighths 2000
+eighths onsets 8 every 250 of drum L1
+up L1
+down REP
+given hold
+knob K3 shows "1/8"
+up REP
+
+case a-quick-rate-over-held-drums
+covers rate-keys@note-repeat note-repeat@tap
+in S
+given dry
+tap REP
+wait 500
+down L1
+wait 1000
+down REP
+wait 40
+tap U17
+wait 40
+up REP
+wait 500
+light REP on
+listen roll 2000
+roll onsets 16 every 125 of drum L1
+up L1

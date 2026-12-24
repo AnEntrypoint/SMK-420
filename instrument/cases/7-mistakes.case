@@ -242,13 +242,13 @@ up FX
 knob K1 named REVERB
 
 case clear-all-at-the-press-and-back
-covers low-octave@globe <@tap
+covers highest-c@globe <@tap
 in S K
 given beat
 given bass
 down GLOBE
 wait 400
-tap L12
+tap U25
 up GLOBE
 wait 300
 light PAD1 red-faint
@@ -301,14 +301,14 @@ up U20
 up U25
 
 case a-quick-choice-is-taken
-covers low-octave@globe globe@tap
+covers highest-c@globe globe@tap
 in S K
 given beat
 wait 2500
 light PAD1 green
 down GLOBE
 wait 40
-tap L12
+tap U25
 wait 40
 up GLOBE
 wait 300
@@ -323,19 +323,23 @@ in S
 given beat
 wait 1000
 each GLOBE PATCH PARA SCALE CHORD
-tap L12
+tap L4
 wait 200
-tap L12
+tap L4
 wait 200
 down EACH
 wait 30
-tap L12
+tap L4
 up EACH
 wait 600
 end
 light PAD1 green
 listen loop 2000
 loop has drum L1
+listen drum 400
+during drum tap L4
+drum sound
+drum has drum L4
 
 case tapping-the-tempo-along-with-the-kick
 covers globe@tap
@@ -404,3 +408,56 @@ up PATCH
 wait 300
 knob K4 is 0
 light PAD1 green
+
+case the-old-place-of-clear-all-is-dark
+covers low-octave@globe highest-c@globe
+in S K
+given beat
+wait 1500
+down GLOBE
+given hold
+tap L12
+wait 300
+light PAD1 green
+tap U25
+wait 300
+light PAD1 dark
+up GLOBE
+wait 300
+light PAD1 dark
+tap UNDO
+wait 2500
+light PAD1 green
+
+case the-highest-key-plays-without-globe
+covers upper-25-keys highest-c@globe
+in S
+given beat
+down U25
+wait 300
+down GLOBE
+wait 400
+up GLOBE
+wait 100
+listen on 400
+on has key U25
+up U25
+wait 2000
+light PAD1 green
+
+case a-quick-low-key-is-the-choice
+covers low-octave@globe globe@tap
+in S
+listen drum 400
+during drum tap L6
+wait 2500
+down GLOBE
+wait 40
+tap L4
+wait 40
+up GLOBE
+wait 300
+listen note 400
+during note tap L6
+note sound
+note differs from drum

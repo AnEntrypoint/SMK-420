@@ -347,7 +347,7 @@ listen open 2000
 open louder than without by 1
 
 case clear-all-clears-what-was-done-to-the-loops
-covers low-octave@globe k1-k8@fader-bank-+-pad-held k1-k8@after-a-fader-bank-tap
+covers highest-c@globe k1-k8@fader-bank-+-pad-held k1-k8@after-a-fader-bank-tap
 in S K
 given pad-loop
 turn K4 -40 over 700
@@ -368,7 +368,7 @@ dial K6 50
 listen before 2000
 down GLOBE
 wait 400
-tap L12
+tap U25
 up GLOBE
 wait 300
 light FB off
@@ -382,7 +382,7 @@ listen back 2000
 back same as before
 
 case a-new-loop-after-clear-all-is-clean
-covers low-octave@globe k1-k8@fader-bank-+-pad-held
+covers highest-c@globe k1-k8@fader-bank-+-pad-held
 in S
 given pad-loop
 down FB
@@ -398,7 +398,7 @@ up FB
 wait 300
 down GLOBE
 wait 400
-tap L12
+tap U25
 up GLOBE
 wait 1000
 tap PAD1

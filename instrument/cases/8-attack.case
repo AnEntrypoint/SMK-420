@@ -253,7 +253,7 @@ jack starts 1
 jack starts with top
 
 case ko-starts-only-once
-covers pad,-recording pad,-playing-/-muted <@tap <@held-+-pad low-octave@globe
+covers pad,-recording pad,-playing-/-muted <@tap <@held-+-pad highest-c@globe
 in K
 clear
 given beat
@@ -270,7 +270,7 @@ tap UNDO
 wait 40
 down GLOBE
 wait 400
-tap L12
+tap U25
 up GLOBE
 wait 40
 tap UNDO
@@ -278,7 +278,7 @@ wait 2500
 jack starts 0
 down GLOBE
 wait 400
-tap L12
+tap U25
 up GLOBE
 given beat
 wait 2500
