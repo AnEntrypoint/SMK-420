@@ -151,7 +151,7 @@ ${analysis.cases ? `<h2 id="cases">Played on the whole firmware</h2>
 <p class="text">The whole firmware, built from version <a href="${repo}/commit/${c.played.commit}">${c.played.commit.slice(0, 7)}</a>, was played in the emulator, not on a keyboard. Each function counts once for each way of connecting. <a href="proofs/">Every function, its checks, its last run and its history</a>.</p>
 <table class="stack"><thead><tr><th>Keyboard</th><th>Functions</th><th>Right</th><th>Wrong</th><th>Not known</th><th>Proven</th></tr></thead><tbody>
 ${c.tally.map(t => `<tr><th scope="row">${t.group}</th><td>${t.all} functions</td><td>${t.right} right</td><td>${t.wrong} wrong</td><td>${t.unknown} not known</td><td>${t.proven} proven</td></tr>`).join('')}</tbody></table>
-<p class="text">Right: every part of it was played, and nothing was wrong. Proven: right, and its check has also shown that it finds a fault put there on purpose.</p>
+<p class="text">Right: every part of it was played, and nothing was wrong. Proven: right, and every one of its checks has also shown that it finds a fault put there on purpose.</p>
 ${analysis.load ? `<h2 id="load">Time to compute the sound</h2>
 <p class="text">Measured in the emulator, not on a keyboard, with version <a href="${repo}/commit/${analysis.at}">${analysis.at}</a>, by the one who writes the sound code. The sound is made in blocks of 725 millionths of a second (µs), by two processors.</p>
 <table class="stack"><thead><tr><th>What plays</th><th>Longest block</th><th>Part of the time</th><th>Second processor</th></tr></thead><tbody>
