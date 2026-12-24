@@ -56,6 +56,8 @@ export const PLAIN = {
   A55: 'Setting the speed of a loop by hand while GLOBE and low E or F are held can leave it beside the beat for good.',
   A56: 'Emptying a stored place looked like storing on the screen, so a set could be deleted by mistake.',
   A57: 'Making a drum from a sound gives a wrong pitch when the drum key and the note are pressed in the same instant.',
+  A58: 'A drum hit just before the pad that starts a recording is missing from the loop.',
+  A59: 'SCALE, CHORD or GLOBE pressed at the same instant as a low key misses the choice.',
 };
 export function stateOf(text) {
   if (/^closed|^clock closed/.test(text)) return 'closed';

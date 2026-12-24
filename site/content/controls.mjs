@@ -63,6 +63,7 @@ export const JOB_SAYS = {
   LOOP_DELAY: 'How much of this loop goes to the delay.',
   LOOP_REVERB: 'How much of this loop goes to the reverb.',
   LOOP_DECAY: 'Decay of the notes in this loop.',
+  LOOP_DRIVE: 'Overdrive of this loop.',
   LOOP_PAN: 'Left or right.',
   START: 'Moves the beginning of the loop, by sixteenths.',
   PUMP: 'Quiet on each beat, then back. More: deeper and longer.',
