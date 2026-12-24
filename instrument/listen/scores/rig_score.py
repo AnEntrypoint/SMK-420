@@ -83,7 +83,7 @@ class Score:
             self.starts.append(beat)
 
     def text(self, beats=64, tail=7):
-        order = {'off': 0, 'on': 2, 'hit': 2}
+        order = {'off': 0, 'on': 2, 'later': 2, 'hit': 2}
         end = round(beats * 60 / self.bpm * RATE) + tail * RATE
         rows = sorted(self.events, key=lambda e: (e[0], order.get(e[2], 1), e[1]))
         return '\n'.join(f'{at} {verb} {a} {b} {c}' for at, _, verb, a, b, c in rows) + f'\n{end} end 0 0 0\n'

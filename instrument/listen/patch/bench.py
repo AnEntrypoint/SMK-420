@@ -50,6 +50,12 @@ class Groove(Score):
         for note, less, later in notes:
             self.play(track, beat, length, note, velocity * 10 ** (less / 40), late_ms + later)
 
+    def one_key(self, track, beat, length, notes, velocity=100):
+        for nth, note in enumerate(notes):
+            self.put(beat, 'later', track + 10 * nth, note, velocity)
+            self.put(beat + length, 'off', track, note)
+        self.starts += [beat, beat + length]
+
     def tap(self, drum, beat, velocity=100, late_ms=0.0, loose_ms=0.0, loose=0):
         at = max(0, beat + (late_ms + self.chance.uniform(-loose_ms, loose_ms)) * self.bpm / 60000)
         self.put(at, 'hit', DRUM['SND_' + drum], max(1, min(127, round(velocity + self.chance.uniform(-loose, loose)))))

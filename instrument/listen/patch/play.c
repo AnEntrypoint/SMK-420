@@ -23,9 +23,8 @@ static const field_t PATCH[] = {
     REAL(open_attack), REAL(open_decay), REAL(open_sustain), REAL(detune), REAL(interval), REAL(spread),
     REAL(motion), REAL(speed), REAL(motion_open), REAL(motion_duty), REAL(motion_pitch), REAL(motion_shape), REAL(motion_level),
     REAL(motion_pan), REAL(motion_bite), REAL(motion_width), REAL(ratio), REAL(glide), REAL(push), REAL(level), REAL(full),
-#ifdef SND_TRY
     REAL(press), REAL(strike), REAL(puff), REAL(bend), REAL(bend_time), REAL(band),
-#endif
+    REAL(squelch), REAL(squelch_time), REAL(vary), REAL(wander), REAL(wander_speed), REAL(grow), REAL(strum), REAL(uneven),
     WHOLE(kind), WHOLE(width), WHOLE(mono), WHOLE(sync), WHOLE(restart), WHOLE(sub_down), WHOLE(wave)};
 static const field_t DRUM[] = {
     BODY(note), BODY(drop), BODY(drop_time), BODY(snap), BODY(hold), BODY(decay), BODY(tone), BODY(push), BODY(click), BODY(ring), BODY(ratio),
@@ -58,6 +57,7 @@ static void act(const char *verb, const char *first, const char *second, const c
     else if (!strcmp(verb, "shared")) snd_rig_shared(&rig, (uint32_t)a, b);
     else if (!strcmp(verb, "drum")) snd_drum_set(&rig.drums, (uint32_t)a, (uint32_t)b, c);
     else if (!strcmp(verb, "on")) snd_part_on(&rig.part[a], (uint32_t)b, (uint32_t)c);
+    else if (!strcmp(verb, "later")) snd_part_on_later(&rig.part[a % 10], (uint32_t)b, (uint32_t)c, SND_LIVE, (uint32_t)a / 10u);
     else if (!strcmp(verb, "off")) snd_part_off(&rig.part[a], (uint32_t)b);
     else if (!strcmp(verb, "hit")) snd_rig_hit(&rig, (uint32_t)a, (uint32_t)b);
     else { fprintf(stderr, "unknown %s\n", verb); exit(1); }
@@ -81,8 +81,8 @@ int main(int count, char **given)
         }
         if (!strcmp(verb, "end")) break;
         int hits = !strcmp(verb, "hit"), drum = atoi(a);
-        if (only >= 0 && only < 100 && ((!strcmp(verb, "on") && drum != only) || (hits && only != SND_TRACK_DRUMS && drum != SND_KICK && drum != SND_KICK_SHORT))) continue;
-        if (only >= 100 && (!strcmp(verb, "on") || (hits && drum != only - 100))) continue;
+        if (only >= 0 && only < 100 && ((!strcmp(verb, "on") && drum != only) || (!strcmp(verb, "later") && drum % 10 != only) || (hits && only != SND_TRACK_DRUMS && drum != SND_KICK && drum != SND_KICK_SHORT))) continue;
+        if (only >= 100 && (!strcmp(verb, "on") || !strcmp(verb, "later") || (hits && drum != only - 100))) continue;
         if (only == KICK_ALONE && !strcmp(verb, "shared") && drum == SND_SHARED_RUMBLE) continue;
         act(verb, a, b, c);
         if (only >= 0 && only < SND_TRACK_DRUMS) snd_rig_set(&rig, SND_TRACK_DRUMS, SND_TRACK_LEVEL, 0);
