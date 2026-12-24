@@ -110,7 +110,6 @@ lines.h|moves_test.c|(span > LONGEST ? (uint32_t)LONGEST :|(span > LONGEST / 2 ?
 lines.h|moves_test.c|before = old->before; line_sleeps(old, step);|before = old->before; line_drop(l, old);
 lines.h|moves_test.c|if (old) { before = old->before;|if (old) {
 lines.h|moves_test.c|        else { e->state = LINE_ON; *there \p= bit; }|        else line_drop(l, e);
-moves.h|moves_test.c|if (e->slide) { value =|if (0) { value =
 moves.h|moves_test.c|    return best == NO_PAD ? take : best;|    return best == NO_PAD ? take : 0u;
 moves.h|moves_test.c|(int16_t)(p->born - l->loop[best].born) >= 0)) best = pad;|0)) best = pad;
 moves.h|moves_test.c|if (!top \p\p top->key != key \p\p top->step != i->loops.step) change_keep|if (!again) change_keep
@@ -134,7 +133,7 @@ values.h|store_test.c|return at && at->patch.kind == kind; }|return at != 0; }
 instrument.h|instrument_test.c|key == RESET_KEY && hold == GLOBE)|key == RESET_KEY)
 instrument.h|instrument_test.c|if (velocity && hold == NOTE_REPEAT &&|if (0 &&
 play.h|instrument_test.c|{1, 2, 3, 4, 5, 6, 7, 8};|{1, 3, 2, 4, 5, 6, 7, 8};
-linked.h|link_test.c|(key == LOW_B \p\p (key == LOW_G|(0 \p\p (key == LOW_G
+linked.h|link_test.c|(key == LOW_B \p\p key == LOW_DS|(0 \p\p key == LOW_DS
 moves.h|store_test.c|    to.held = 0;|    (void)to;
 loops.h|store_test.c|if (p->held && !next.held) next.origin|if (0) next.origin
 loops.h|store_test.c|next.origin = p->origin + loop_ticks(p, end / period * period);|next.origin = from + loop_ticks(p, end / period * period - begin);
@@ -212,8 +211,8 @@ loops.h|loops_test.c| && a->made == b->made && a->shift| && a->shift
 loops.h|loops_test.c| && a->made == b->made && a->shift == b->shift;| && a->made == b->made;
 loops.h|loops_test.c|if (heard >= end && there && heard < due) due = heard;|
 loops.h|loops_test.c|if (at - EARLIEST < due) due = at - EARLIEST; break;|if (at < due) due = at; break;
-moves.h|moves_test.c|        if (!turn && !speeds && !e->slide) continue;|        if (!turn && !e->slide) continue;
-moves.h|moves_test.c|        if (!turn && !speeds && !e->slide) continue;|        if (!turn && !speeds) continue;
+moves.h|moves_test.c|if (own == OWN_SPEED && goes) paced \p= 1u << e->pad;|
+moves.h|moves_test.c|(int8_t)((uint8_t)i->moves_turn - e->due) < 0|1
 instrument.h|homes_test.c|if (page > PATCHES_KITS && !(there >> page & 1u)) return PATCHES_KITS;\n    while (!(there >> page & 1u)) page++;|if (page > PATCHES_KITS && !(there >> page & 1u)) return PATCHES_KITS;
 instrument.h|instrument_test.c|if (there >> next & 1u) { at = next; clicks--; }|{ at = next; clicks--; }
 lines.h|moves_test.c|if (passed > most \p\p e->leaps)|if (passed > most)
@@ -234,3 +233,10 @@ instrument.h|moves_test.c|if (let_go && i->ms - i->let_ms >= KNOB_SLIPS_MS)|if (
 instrument.h|moves_test.c|i->ms - i->slip_ms < TAP_SLIPS_MS|0
 linked.h|link_test.c|key == LOW_DS \p\p (key|0 \p\p (key
 instrument.h|moves_test.c|\p\p (i->repeat.on && i->repeat.down);|\p\p repeat_playing(&i->repeat);
+loops.h|store_test.c|        chain_cut(l, p->chain, length);\n        l->step++;|        l->step++;
+store.h|store_test.c|part > KO_PART) continue;|part > KO_PART) return -1;
+store.h|store_test.c|if (nodes && !key_repeats(key)) return 0;|if (!key_repeats(key)) return 0;
+instrument.h|instrument_test.c|case GLOBE: tap_tempo(i, i->controls.since[GLOBE]); return;|case GLOBE: return;
+instrument.h|instrument_test.c|loops_groove(&i->loops,|if (0) loops_groove(&i->loops,
+instrument.h|instrument_test.c|        i->rig->drums.voice[drum].choke = 0.0f;|
+instrument.h|link_test.c|(began == BACK \p\p brief_at(i, began, knob))|brief_at(i, began, knob)

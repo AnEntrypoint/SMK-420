@@ -177,8 +177,10 @@ static void put_loops(writer_t *w, const instrument_t *i)
         }
         writer_byte(w, 0);
         put_number(w, ahead);
-        put_number(w, l->chain[p->chain].count);
-        for (uint32_t n = l->chain[p->chain].head, left = NOTE_COUNT; n != NO_NOTE && left; n = l->note[n].next, left--) {
+        uint32_t inside = 0;
+        for (uint32_t n = l->chain[p->chain].head; n != NO_NOTE && inside < l->chain[p->chain].count && l->note[n].at < p->content; n = l->note[n].next) inside++;
+        put_number(w, inside);
+        for (uint32_t n = l->chain[p->chain].head; inside; n = l->note[n].next, inside--) {
             const note_t *e = &l->note[n];
             put_number(w, e->at - at);
             put_number(w, e->length);
@@ -514,7 +516,11 @@ static int bring_builds(instrument_t *i)
             continue;
         }
         b->at += take_number(r);
-        uint32_t length = take_number(r), note = reader_byte(r), velocity = reader_byte(r), part = reader_byte(r), n = note_new(l);
+        uint32_t length = take_number(r), note = reader_byte(r), velocity = reader_byte(r), part = reader_byte(r);
+        if (r->over) return -1;
+        b->notes--;
+        if (b->at >= p->content || length >= OPEN || part > KO_PART) continue;
+        uint32_t n = note_new(l);
         if (n == NO_NOTE) return -1;
         l->note[n] = (note_t){(uint16_t)b->at, (uint16_t)(length ? length : 1u), NO_NOTE, (uint8_t)(note & 127u), (uint8_t)(velocity & 127u ? velocity & 127u : 1u), (uint8_t)part, 0};
         if (b->tail == NO_NOTE) l->chain[p->chain].head = (uint16_t)n;
@@ -522,8 +528,6 @@ static int bring_builds(instrument_t *i)
         l->chain[p->chain].count++;
         l->chain[p->chain].parts |= (uint8_t)(1u << (part & 7u));
         b->tail = (uint16_t)n;
-        b->notes--;
-        if (b->at >= p->content || length >= OPEN || part > KO_PART || r->over) return -1;
     }
     return 0;
 }
@@ -537,9 +541,10 @@ static int bring_line(instrument_t *i)
     come.before = (int16_t)value_fit((int16_t)take_two(r));
     come.live = come.out = (int16_t)value_fit((int16_t)take_two(r));
     come.kept = (uint16_t)((kept & ((1u << MOMENTS) - 1u)) | (kept && first & STORED_ASLEEP ? KEPT_ASLEEP : 0u));
-    if (!key_repeats(key)) return 0;
+    if (!key_known(key)) return 0;
     come.steps = JOB[job_of_key(key)].places != 0;
     uint32_t nodes = take_number(r);
+    if (nodes && !key_repeats(key)) return 0;
     if (nodes) { span = take_number(r); come.span = (uint16_t)span; come.from = (uint16_t)take_two(r); come.at = (uint16_t)take_two(r); come.full = reader_byte(r) & 1u; }
     if (r->over || pad > LOOP_COUNT || (of_loop(key) && (key - KEY_LOOPS) / OWN_ROOM != pad - 1u)) return 0;
     if (nodes > LINE_NODES || (nodes && (span > LONGEST || span < SHORTEST || nodes > come.span || come.at >= come.span || come.from >= come.span))) return 0;

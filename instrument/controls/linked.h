@@ -327,7 +327,6 @@ static void mc_hold(void *self, uint32_t button, int on)
     }
     if (button == FX) link_note(l, MC, MC_FX, on ? 127 : 0);
     else if (button == KNOB_BANK) mc_banks(i);
-    else if (button == GLOBE && on) link_tap(l, MC, MC_TAP);
     else if (button != PATCH && button != PARA) own_hold(i, button, on);
 }
 
@@ -337,6 +336,7 @@ static void mc_tap(void *self, uint32_t button)
     if (!mc_there(i)) return;
     if (button == PATCH) link_tap(&i->link, MC_SYNTH, MC_NEXT_SOUND);
     else if (button == PARA) { i->far.station ^= 1u; i->far.revision++; }
+    else if (button == GLOBE) link_tap(&i->link, MC, MC_TAP);
     else if (button == FX) says(i, SAYS_CLEAN, 0);
     else own_tap(i, button);
 }

@@ -11,7 +11,7 @@ const CHORDS: [&[u8]; 5] = [&[36, 43], &[60, 67], &[60, 63, 67, 70], &[48, 55, 6
 
 const NORMAL: [&[u8]; 5] = [&[36], &[], &[60, 63, 67], &[], &[36, 42, 46]];
 
-struct Run { blocks: u32, most: Vec<f64>, mean: Vec<f64>, hands: Vec<(f64, f64)>, starved: u64, late: u32, loudest: u32, shown: f64, moves: u32, acts: Vec<(&'static str, f64)> }
+struct Run { blocks: u32, most: Vec<f64>, mean: Vec<f64>, hands: Vec<(f64, f64)>, starved: u64, late: u32, loudest: u32, shown: f64, moves: u32, acts: Vec<(&'static str, f64)>, worst: Vec<f64> }
 
 fn move_everything(k: &mut Keyboard) {
     for pad in 0..16u8 {
@@ -41,7 +41,7 @@ fn play(package: &[u8], folder: &str, pictures: &str, notes_of: [&[u8]; 5], drum
     k.wait(200);
     if moves { move_everything(&mut k); }
     for i in 0..1 + 2 * NAMES.len() as u32 { for b in 0..4 { k.m.soc.write8(cost + i * 4 + b, 0); } }
-    for i in 0..2 * HANDS.len() as u32 { for b in 0..4 { k.m.soc.write8(hands_at + i * 4 + b, 0); } }
+    for i in 0..4 * HANDS.len() as u32 + 1 { for b in 0..4 { k.m.soc.write8(hands_at + i * 4 + b, 0); } }
     let starved = k.starved();
     let late = k.word(sound + 4);
     k.forget();
@@ -60,6 +60,7 @@ fn play(package: &[u8], folder: &str, pictures: &str, notes_of: [&[u8]; 5], drum
     let most = (0..NAMES.len() as u32).map(|i| k.word(cost + 4 + 4 * i) as f64 / 24.0).collect();
     let mean = (0..NAMES.len() as u32).map(|i| k.word(cost + 4 + 4 * (NAMES.len() as u32 + i)) as f64 / 24.0 / blocks.max(1) as f64).collect();
     let hands = (0..HANDS.len() as u32).map(|i| (k.word(hands_at + 4 * (HANDS.len() as u32 + i)) as f64 / 24.0 / blocks.max(1) as f64, k.word(hands_at + 4 * i) as f64 / 24.0)).collect();
+    let worst = (0..HANDS.len() as u32).map(|i| k.word(hands_at + 4 * (2 * HANDS.len() as u32 + i)) as f64 / 24.0).collect();
     let shown = symbol(folder, "shown_cost").map_or(0.0, |at| k.word(at + 4) as f64 / 24.0);
     let moves = symbol(folder, "moves_running").map_or(0, |at| k.word(at));
     let whole = NAMES.iter().position(|n| *n == "hands").unwrap() as u32;
@@ -73,7 +74,7 @@ fn play(package: &[u8], folder: &str, pictures: &str, notes_of: [&[u8]; 5], drum
             acts.push((name, k.word(cost + 4 + whole * 4) as f64 / 24.0));
         }
     }
-    Run { acts, blocks, most, mean, hands, shown, moves, starved, late: k.word(sound + 4) - late, loudest: k.loudest() }
+    Run { worst, acts, blocks, most, mean, hands, shown, moves, starved, late: k.word(sound + 4) - late, loudest: k.loudest() }
 }
 
 fn main() {
@@ -93,6 +94,7 @@ fn main() {
         println!("    the shown text, most {:.1} us with interrupts in it", run.shown);
         for i in 0..NAMES.len() { println!("    {:8} mean {:6.1} us, most {:6.1} us", NAMES[i], run.mean[i], run.most[i]); }
         println!("    of the hands, mean and most in us: {}", HANDS.iter().zip(&run.hands).map(|(name, (mean, most))| format!("{name} {mean:.1} {most:.1}")).collect::<Vec<_>>().join(", "));
+        println!("    the hands' longest block: {}", HANDS.iter().zip(&run.worst).map(|(name, us)| format!("{name} {us:.1}")).collect::<Vec<_>>().join(", "));
         for (name, most) in &run.acts { println!("    the controls at {name}: {most:.1} us at most"); }
         r.expect(&format!("{set}: no block missed"), run.blocks > 3000 && run.starved == 0 && run.late == 0);
         for (core, at) in [("first", 7), ("second", 10)] {

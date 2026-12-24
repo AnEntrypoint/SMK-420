@@ -45,6 +45,7 @@ typedef struct {
     uint32_t top, turn_at[LOOP_COUNT], by_hand_to[LOOP_COUNT], read_to[LOOP_COUNT], head[LOOP_COUNT], shifted_at[LOOP_COUNT];
     just_t just[LOOP_COUNT][JUST_COUNT];
     int8_t pace[LOOP_COUNT];
+    uint8_t groove;
     uint8_t just_at[LOOP_COUNT];
     uint16_t paced, headed, shifted, fresh, undone;
     uint16_t free, notes_used, step, waits, changes, by_hand;
@@ -216,6 +217,20 @@ static int loops_record(loops_t *l, uint32_t pad, uint32_t now, int first_key_st
     return 1;
 }
 
+static void chain_cut(loops_t *l, uint32_t chain, uint32_t length)
+{
+    for (uint16_t *link = &l->chain[chain].head; *link != NO_NOTE;) {
+        uint16_t gone = *link;
+        note_t *n = &l->note[gone];
+        if (n->at < length) { link = &n->next; continue; }
+        *link = n->next;
+        n->next = l->free;
+        l->free = gone;
+        l->notes_used--;
+        l->chain[chain].count--;
+    }
+}
+
 static void loops_throw(loops_t *l, uint32_t now)
 {
     if (l->take == NO_PAD) return;
@@ -228,6 +243,7 @@ static void loops_throw(loops_t *l, uint32_t now)
         p->state = LOOP_PLAYING;
         for (uint32_t i = l->chain[p->chain].head; i != NO_NOTE; i = l->note[i].next)
             if (l->note[i].length == OPEN) l->note[i].length = (uint16_t)(now - p->origin - l->note[i].at ? now - p->origin - l->note[i].at : 1u);
+        chain_cut(l, p->chain, length);
         l->step++;
         back_keep(l, pad, 1);
     }
@@ -254,23 +270,16 @@ SND_RARE static uint32_t loops_finish(loops_t *l, uint32_t now, uint32_t sets_te
     if (p->state == LOOP_WAITING || !since) { l->take = NO_PAD; loop_empty(l, pad, now); return 0; }
     uint32_t length = whole_length(since, l->any_beat), from = since;
     if (sets_tempo) for (length = SHORTEST; length < LONGEST && (uint64_t)length * 100u < (uint64_t)since * 71u; ) length *= 2u;
-    uint16_t *link = &l->chain[p->chain].head;
-    while (*link != NO_NOTE) {
-        note_t *n = &l->note[*link];
+    for (uint32_t i = l->chain[p->chain].head; i != NO_NOTE; i = l->note[i].next) {
+        note_t *n = &l->note[i];
         if (n->length == OPEN) n->length = (uint16_t)(since - n->at > 1u ? since - n->at : 1u);
         if (sets_tempo) {
             n->at = (uint16_t)((uint32_t)n->at * length / from);
             uint32_t long_now = (uint32_t)n->length * length / from;
             n->length = (uint16_t)(long_now ? long_now : 1u);
         }
-        if (n->at < length) { link = &n->next; continue; }
-        uint16_t gone = *link;
-        *link = n->next;
-        n->next = l->free;
-        l->free = gone;
-        l->notes_used--;
-        l->chain[p->chain].count--;
     }
+    chain_cut(l, p->chain, length);
     if (sets_tempo) { p->origin = now - length; l->top = p->origin; }
     l->take = NO_PAD;
     loop_t done = *p;
@@ -441,7 +450,7 @@ static int32_t loop_shift(const loops_t *l, const loop_t *p, const note_t *n)
     uint32_t after = p->origin - l->top, beats = 2u * TICKS_A_STEP;
     uint32_t place = ((int32_t)after < 0 ? (beats - (0u - after) % beats) % beats : after % beats) + n->at + LONGEST - p->start, step = (place + TICKS_A_STEP / 2u) / TICKS_A_STEP;
     int32_t away = (int32_t)(step * TICKS_A_STEP) - (int32_t)place, by = p->quantise == NATURAL ? n->part == DRUM_PART ? 128 : 64 : p->quantise;
-    return away * by / 128 + (step & 1u ? p->swing : 0);
+    return away * by / 128 + (step & 1u ? p->swing > l->groove ? p->swing : l->groove : 0);
 }
 
 static int loop_just_sounded(loops_t *l, uint32_t pad, uint32_t note, uint32_t tick)
@@ -455,6 +464,13 @@ static int loop_just_sounded(loops_t *l, uint32_t pad, uint32_t note, uint32_t t
 }
 
 static void loop_shifts(loops_t *l, uint32_t pad, uint32_t now) { l->shifted |= (uint16_t)(1u << pad); l->shifted_at[pad] = now; }
+
+static void loops_groove(loops_t *l, uint32_t groove, uint32_t now)
+{
+    if (l->groove == groove) return;
+    l->groove = (uint8_t)groove;
+    for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) if (loop_full(&l->loop[pad])) loop_shifts(l, pad, now);
+}
 
 static void loop_sound(loops_t *l, uint32_t pad, const note_t *n, uint32_t tick, int32_t speed)
 {
@@ -499,7 +515,7 @@ static int played_by_hand(const loops_t *l, uint32_t pad, const note_t *n, uint3
 
 static rest_t loop_rests(const loops_t *l, const loop_t *p)
 {
-    return (rest_t){0, p->origin - l->top, (uint32_t)p->copied << 16 | p->room, (uint32_t)p->content << 16 | l->chain[p->chain].count, (uint32_t)p->start << 16 | (uint32_t)p->quantise << 8 | p->swing};
+    return (rest_t){0, p->origin - l->top, (uint32_t)p->copied << 16 | p->room, (uint32_t)p->content << 16 | l->chain[p->chain].count, (uint32_t)p->start << 16 | (uint32_t)p->quantise << 8 | (p->swing > l->groove ? p->swing : l->groove)};
 }
 
 static int loop_same_rest(const rest_t *a, const rest_t *b) { return a->after == b->after && a->laps == b->laps && a->made == b->made && a->shift == b->shift; }

@@ -1012,6 +1012,75 @@ static void printed_keys(void)
     EXPECT("RESET alone is a note, and stays one", state(0) == LOOP_PLAYING && struck_since(from, SOUND_BASS, notes, at) == 1 && !in.choices && !in.key[RESET_KEY].count);
 }
 
+static void holds_are_no_taps(void)
+{
+    for (uint32_t held = 0; held < 3u; held++) {
+        fresh();
+        wait(2000);
+        for (uint32_t n = 0; n < 4u; n++) { instrument_button(&in, GLOBE, 1); wait(80); instrument_button(&in, GLOBE, 0); wait(320); }
+        uint32_t bpm = in.beat.bpm;
+        EXPECT("four taps are a tempo", bpm > 149000u && bpm < 151000u);
+        wait(300u + 400u * held);
+        for (uint32_t twice = 0; twice < 2u; twice++) {
+            instrument_button(&in, GLOBE, 1);
+            wait(held == 1u ? 60u : 600u);
+            if (held == 1u) { instrument_key(&in, LOW_CS, 100); wait(40); instrument_key(&in, LOW_CS, 0); }
+            instrument_button(&in, GLOBE, 0);
+            EXPECT("GLOBE held, or used, is no tap", in.beat.bpm == bpm);
+            wait(200);
+        }
+    }
+}
+
+static uint32_t struck_at[64], struck_count;
+static void odd_steps(uint32_t groove, uint32_t swing)
+{
+    fresh();
+    tap_pad(0);
+    for (uint32_t n = 0; n < 8u; n++) { key(0, 40); wait(85); }
+    tap_pad(0);
+    in.loops.loop[0].quantise = 128;
+    in.loops.loop[0].swing = (uint8_t)swing;
+    in.now.value[0][J_GROOVE] = (int16_t)groove;
+    value_changed(&in, 0, J_GROOVE);
+    wait(2000);
+    struck_count = 0;
+    uint32_t hits = in.agains;
+    for (uint32_t n = 0; n < 6000u && struck_count < 32u; n++) { turn(); for (; hits != in.agains; hits++) struck_at[struck_count++ % 64u] = in.again[hits % AGAIN_COUNT].tick - in.loops.top; }
+}
+
+static void groove_moves_all_loops(void)
+{
+    static const struct { uint32_t groove, swing, late; } SET[] = {{0, 0, 0}, {VALUE_TOP, 0, 120}, {VALUE_TOP / 2, 0, 60}, {VALUE_TOP / 2, 100, 100}, {VALUE_TOP, 30, 120}};
+    for (uint32_t s = 0; s < sizeof SET / sizeof SET[0]; s++) {
+        odd_steps(SET[s].groove, SET[s].swing);
+        uint32_t odd = 0, wrong = 0;
+        for (uint32_t n = 0; n < struck_count && n < 64u; n++) {
+            uint32_t in_pair = struck_at[n] % 480u;
+            if (in_pair < 180u) wrong += in_pair > 2u; else { odd++; wrong += in_pair + 2u < 240u + SET[s].late || in_pair > 242u + SET[s].late; }
+        }
+        EXPECT("the later sixteenths stand where the largest swing puts them", struck_count >= 16u && odd && !wrong);
+    }
+}
+
+static void the_gate_of_repeat(void)
+{
+    static uint32_t rings[3];
+    for (uint32_t g = 0; g < 3u; g++) {
+        fresh();
+        in.now.repeats = 1;
+        in.now.value[0][J_REPEAT_RATE] = (int16_t)place_value(J_REPEAT_RATE, 1);
+        in.now.value[0][J_REPEAT_GATE] = (int16_t)(g * VALUE_TOP / 2u);
+        repeat_set(&in);
+        instrument_key(&in, LOW_AS, 110);
+        wait(1000);
+        for (uint32_t n = 0; n < 2000u; n++) { turn(); float most = 0.0f; for (uint32_t k = 0; k < SND_BLOCK; k++) if (snd_abs(left[k]) > most) most = snd_abs(left[k]); rings[g] += most > 0.003f; }
+        instrument_key(&in, LOW_AS, 0);
+    }
+    if (!(rings[0] * 2u < rings[2] && rings[0] < rings[1])) printf("rings %u %u %u\n", rings[0], rings[1], rings[2]);
+    EXPECT("GATE shortens what REPEAT strikes, and fully open lets it ring", rings[0] * 2u < rings[2] && rings[0] < rings[1]);
+}
+
 static void small_rules_of_sound(void)
 {
     fresh();
@@ -1048,6 +1117,9 @@ int main(int count, char **words)
     sounds_by_pads();
     families_by_knob();
     small_rules_of_sound();
+    holds_are_no_taps();
+    groove_moves_all_loops();
+    the_gate_of_repeat();
     keys_of_a_hold();
     both_at_once();
     echo_of_a_kit();

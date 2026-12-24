@@ -274,6 +274,13 @@ static void whose_side(void)
     let(BACK);
     EXPECT("undo held and a knob: undo first, let go after", heard[0].one == 94u && heard[0].type == 9u && steps_of(15, 13) && heard[heards - 1u].one == 94u && heard[heards - 1u].type == 8u);
     clear();
+    press(BACK);
+    for (uint32_t n = 0; n < 10u; n++) { instrument_turn(&in, K1, 100); wait(10); }
+    instrument_button(&in, BACK, 0);
+    for (uint32_t n = 0; n < 10u; n++) { instrument_turn(&in, K1, 100); wait(30); }
+    wait(600);
+    EXPECT("undo let go under a turning knob is let go", count_of(9, 16, 94) == count_of(8, 16, 94) && count_of(9, 16, 94));
+    clear();
     instrument_bend(&in, 12000);
     instrument_wheel(&in, 9000);
     instrument_pedal(&in, 1);

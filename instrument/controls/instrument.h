@@ -19,7 +19,7 @@ enum {
 enum {
     KNOB_RESTS_MS = 400, JOB_ROOM = 128, OWN_ROOM = 32, KEY_DRUMS = SOUND_COUNT * JOB_ROOM, KEY_LOOPS = KEY_DRUMS + KIT_DRUMS * CONTROL_COUNT, KEY_LIVE = KEY_LOOPS + LOOP_COUNT * OWN_ROOM, KEY_AUTOMATION = KEY_LIVE + SND_SHAPES,
     NO_KEY = 0xFFFF, CHANGE_COUNT = 64, BRIEF_COUNT = 24, SLIDE_BLOCKS = 7,
-    HANDS_ROOM = 300, HIT_COSTS = 12, MOVE_COSTS = 13, SHAPE_COSTS = 8, CURVE_COSTS = 3, ACT_HITS = 25, REFRESH_COSTS = 68, KNOB_SLIPS_MS = 150, TAP_SLIPS_MS = 60, SHAPES_AT_ONCE = 6
+    HANDS_ROOM = 300, HIT_COSTS = 12, MOVE_COSTS = 13, SHAPE_COSTS = 8, CURVE_COSTS = 3, ACT_HITS = 25, REFRESH_COSTS = 68, REST_COSTS = 5, MOVES_REST = 64, MOVES_WAKE = 12, KNOB_SLIPS_MS = 150, TAP_SLIPS_MS = 60, RELEASE_SEEN_MS = 20, SHAPES_AT_ONCE = 6
 };
 enum { LOW_C, LOW_CS, LOW_D, LOW_DS, LOW_E, LOW_F, LOW_FS, LOW_G, LOW_GS, LOW_A, LOW_AS, LOW_B, RESET, CHOICES, FIRST_RATE_KEY = 24, RESET_KEY = 36 };
 enum { SAYS_NOTHING, SAYS_FULL, SAYS_ALONE, SAYS_CLEAN, SAYS_DROP, SAYS_STOP, SAYS_PLAY, SAYS_BACK, SAYS_THROWN, SAYS_STORED, SAYS_CALLED, SAYS_EMPTIED, SAYS_KEPT, SAYS_NOT_THERE, SAYS_CLEARED, SAYS_DROPPED, SAYS_LOADED, SAYS_ARP_LATCHED, SAYS_REPEAT_LATCHED, SAYS_SCALE, SAYS_PADS, SAYS_DRUM, SAYS_PHRASE, SAYS_PHRASE_OFF, SAYS_FLAT, SAYS_AUTOMATION, SAYS_SOUND_GONE };
@@ -76,7 +76,8 @@ typedef struct {
     brief_t brief[BRIEF_COUNT];
     uint8_t briefs;
     int16_t shape[SND_SHAPES];
-    uint32_t hand_ms, moves_turn, drum_held_ms, hits, shapes_late;
+    uint32_t hand_ms, moves_turn, drum_held_ms, hits, shapes_late, moves_scene, knob_from[CONTROL_KNOBS], repeat_off[DRUM_KEYS];
+    uint16_t repeat_offs;
     uint16_t hand_key, hand_step;
     uint8_t changes, automation, shaped, took, drum_held;
     uint8_t picked, picked_drum, picked_loop, last_struck_part;
@@ -85,7 +86,7 @@ typedef struct {
     uint8_t tries, hand_was;
     uint32_t touched_ms, drum_ms, dead_ms, far_open_ms, sustained[SOUND_DRUMS][4];
     uint16_t far_pads, far_means, far_touch, far_open, repeats_far;
-    uint8_t slips, families, moves_at, moves_on, struck_key, struck_hard, live, takes_note, next_sung, next_note, takes_phrase, outside, arps_far, dead, mc_seen, mc_played, picked_far, mc_choice[CHOICES];
+    uint8_t slips, moves_wake, families, moves_at, moves_on, struck_key, struck_hard, live, takes_note, next_sung, next_note, takes_phrase, outside, arps_far, dead, mc_seen, mc_played, picked_far, mc_choice[CHOICES];
 } instrument_t;
 
 static const uint32_t OWN_HOLDS = 1u << SEQ | 1u << BACK | 1u << ARP | 1u << NOTE_REPEAT | 1u << SCALE | 1u << CHORD | 1u << FADER_BANK | 1u << OCTAVE_DOWN | 1u << OCTAVE_UP;
@@ -194,9 +195,22 @@ static void arp_strikes(void *self, uint32_t tick, uint32_t note, uint32_t veloc
 }
 static void repeat_strikes(void *self, uint32_t tick, uint32_t drum, uint32_t velocity)
 {
-    uint32_t part = ((instrument_t *)self)->repeats_far >> drum & 1u ? (uint32_t)FAR_DRUM_PART : (uint32_t)DRUM_PART;
+    instrument_t *i = self;
+    uint32_t part = i->repeats_far >> drum & 1u ? (uint32_t)FAR_DRUM_PART : (uint32_t)DRUM_PART, gate = (uint32_t)i->now.value[0][J_REPEAT_GATE], bit = 1u << drum;
+    i->repeat_offs = (uint16_t)(gate < VALUE_TOP ? i->repeat_offs | bit : i->repeat_offs & ~bit);
+    i->repeat_off[drum] = tick + REPEAT_TICKS[i->repeat.rate] * (VALUE_TOP / 20u + gate * 19u / 20u) / VALUE_TOP;
     played(self, tick, part, drum, velocity);
     played(self, tick + TICKS_A_STEP / 4u, part, drum, 0);
+}
+
+static void repeat_gates(instrument_t *i, uint32_t to)
+{
+    for (uint32_t offs = i->repeat_offs; offs; offs &= offs - 1u) {
+        uint32_t drum = (uint32_t)__builtin_ctz(offs);
+        if ((int32_t)(i->repeat_off[drum] - to) >= 0) continue;
+        i->repeat_offs &= (uint16_t)~(1u << drum);
+        i->rig->drums.voice[drum].choke = 0.0f;
+    }
 }
 
 static int plays(const instrument_t *i) { return loops_playing(&i->loops); }
@@ -240,6 +254,7 @@ static void repeat_set(instrument_t *i)
     i->repeat.rate = (uint8_t)job_place(J_REPEAT_RATE, v[J_REPEAT_RATE]);
     i->repeat.accent = (uint8_t)(v[J_REPEAT_ACCENT] * 127 / VALUE_TOP);
     i->repeat.swing = (uint8_t)(swing * 120 / VALUE_TOP);
+    loops_groove(&i->loops, (uint32_t)v[J_GROOVE] * 120u / VALUE_TOP, instrument_tick(i));
 }
 
 static int inside_untouched(const instrument_t *i, uint32_t sound, uint32_t job)
@@ -416,7 +431,7 @@ static void value_changed(instrument_t *i, uint32_t sound, uint32_t job)
     else if (job == J_GROOVE) { repeat_set(i); for (uint32_t s = 0; s < SOUND_DRUMS; s++) arps_set(i, s); }
     else if (job == J_TEMPO) { beat_tempo(&i->beat, BPM_LOWEST + 100u * job_place(J_TEMPO, i->now.value[0][J_TEMPO])); i->tempo_set = 1; tempo_apply(i); }
     else if (job == J_KIT) kit_is_new(i);
-    else if (job == J_REPEAT_GATE || job == J_LIGHT || job == J_OUTPUT) return;
+    else if (job == J_LIGHT || job == J_OUTPUT) return;
     else instrument_apply(i, sound, job);
 }
 
@@ -805,12 +820,12 @@ SND_RARE static void clear_all(instrument_t *i)
     says(i, SAYS_CLEARED, 0);
 }
 
-static void tap_tempo(instrument_t *i)
+static void tap_tempo(instrument_t *i, uint32_t at_ms)
 {
-    if (i->tapped && i->ms - i->taps_ms[(i->tapped - 1u) & 3u] > 1500u) i->tapped = 0;
-    i->taps_ms[i->tapped++ & 3u] = i->ms;
+    if (i->tapped && at_ms - i->taps_ms[(i->tapped - 1u) & 3u] > 1500u) i->tapped = 0;
+    i->taps_ms[i->tapped++ & 3u] = at_ms;
     if (i->tapped < 4u) return;
-    uint32_t span = i->ms - i->taps_ms[i->tapped & 3u];
+    uint32_t span = at_ms - i->taps_ms[i->tapped & 3u];
     if (i->tapped >= 252u) i->tapped = 4u + (i->tapped & 3u);
     if (span) tempo_set(i, 3u * 60000u * 1000u / span);
 }
@@ -1304,7 +1319,6 @@ SND_RARE static void own_hold(void *self, uint32_t button, int on)
         return;
     }
     if (!on) briefs_go(i, button);
-    if (button == GLOBE && on) tap_tempo(i);
     if (button == FX) feedback_held(i);
     if (button == FADER_BANK && on) { i->picked_drum = i->picked_loop = NOBODY; i->picked_far = 0; }
     if (button == SEQ && !on) {
@@ -1367,6 +1381,7 @@ static void own_tap(void *self, uint32_t button)
     case SCALE: i->now.scales ^= 1u; instrument_apply(i, 0, J_PITCH); for (uint32_t s = 1; s < SOUND_DRUMS; s++) instrument_apply(i, s, J_PITCH); return;
     case CHORD: i->now.chords ^= (uint8_t)(1u << sound); return;
     case FX: effects_clean(i); says(i, SAYS_CLEAN, 0); return;
+    case GLOBE: tap_tempo(i, i->controls.since[GLOBE]); return;
     case KNOB_BANK: {
         uint32_t next = next_grid(i, TICKS_A_BEAT);
         if (plays(i) && next - now <= TICKS_A_STEP / 4u) { i->drop_at = next; i->drops = 1; } else drop(i);
@@ -1407,6 +1422,7 @@ SND_RARE static void instrument_button(instrument_t *i, uint32_t button, int dow
         i->let_ms = i->ms;
         if (i->slips == button + 1u && i->ms - i->slip_ms < TAP_SLIPS_MS) i->controls.used &= ~(1u << button);
         i->slips = 0;
+        for (uint32_t knob = 0; knob < CONTROL_KNOBS; knob++) if (i->knob_hold[knob] == button && i->ms - i->knob_from[knob] < RELEASE_SEEN_MS) i->knob_hold[knob] = NO_HOLD;
     }
     touched(i);
     if (store_button(i, button, down)) return;
@@ -1493,12 +1509,12 @@ static void instrument_turn(instrument_t *i, uint32_t knob, int32_t by)
     i->turned = knob;
     i->turns++;
     if (store_knob(i, knob, by)) return;
-    if (!knob_turns(i, knob)) i->knob_hold[knob] = (uint8_t)hold;
+    if (!knob_turns(i, knob)) { i->knob_hold[knob] = (uint8_t)hold; i->knob_from[knob] = i->ms; }
     else if (i->knob_hold[knob] != (uint8_t)hold) {
         uint32_t began = i->knob_hold[knob];
         int let_go = began != (uint8_t)NO_HOLD && !(i->controls.held >> began & 1u);
         if (let_go && i->ms - i->let_ms >= KNOB_SLIPS_MS) i->knob_hold[knob] = (uint8_t)hold;
-        else if (let_go && brief_at(i, began, knob)) { i->knob_ms[knob] = i->ms ? i->ms : 1u; return; }
+        else if (let_go && (began == BACK || brief_at(i, began, knob))) { i->knob_ms[knob] = i->ms ? i->ms : 1u; return; }
         else hold = began == (uint8_t)NO_HOLD ? (uint32_t)NO_HOLD : began;
     }
     if (hold == SEQ) i->waiting_pads = 0;
@@ -1606,6 +1622,7 @@ static void instrument_run(instrument_t *i, uint32_t now_ms, uint32_t frames)
     if (waits != i->loops.waits || take != i->loops.take) i->revision++;
     HANDS_TOOK(HANDS_LOOPS);
     for (uint32_t s = 0; s < SOUND_DRUMS; s++) { i->last_struck_part = (uint8_t)s; arp_run(&i->arp[s], i->loops.top, from, to, arp_strikes, i); }
+    if (i->repeat_offs) repeat_gates(i, to);
     repeat_run(&i->repeat, i->loops.top, from, to, repeat_strikes, i);
     later_run(i, to);
     phrase_run(&i->phrase, i->phrases, from, to, phrase_plays, i);
@@ -1623,7 +1640,7 @@ static void instrument_run(instrument_t *i, uint32_t now_ms, uint32_t frames)
     if (i->refreshing) room = room > REFRESH_COSTS ? room - REFRESH_COSTS : 0u;
     room = shapes_go(i, from, to, room);
     HANDS_TOOK(HANDS_SHAPES);
-    (void)moves_read(i, to, room);
+    (void)moves_read(i, from, to, room);
     HANDS_TOOK(HANDS_MOVES);
     if (hits < HANDS_ROOM - REFRESH_COSTS) instrument_refresh(i);
     HANDS_TOOK(HANDS_REFRESH);

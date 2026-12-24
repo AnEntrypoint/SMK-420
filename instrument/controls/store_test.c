@@ -901,6 +901,64 @@ static void every_kind_of_sound_comes_back(void)
     }
 }
 
+static void a_take_thrown_and_back_is_stored(void)
+{
+    for (uint32_t ms = 300; ms < 2600u; ms += 57u) {
+        memset(chip, 0xFF, sizeof chip);
+        power_on();
+        tap_pad(0);
+        for (uint32_t at = 0; at + 60u < ms; at += 60u) key(20 + at / 60u % 5u, 40);
+        press(BACK); let(BACK);
+        press(BACK); let(BACK);
+        for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) if (loop_full(&in.loops.loop[pad])) for (uint32_t n = in.loops.chain[in.loops.loop[pad].chain].head; n != NO_NOTE; n = in.loops.note[n].next) EXPECT("no note lies past the end", in.loops.note[n].at < in.loops.loop[pad].content);
+        int full = loop_full(&in.loops.loop[0]);
+        stored_what = 0; stored_place = 1;
+        EXPECT("stored", stores_set());
+        power_on();
+        load(1);
+        EXPECT("the set opens", in.notice == SAYS_LOADED && loop_full(&in.loops.loop[0]) == full);
+    }
+}
+
+static void one_bad_note_costs_one_note(void)
+{
+    memset(chip, 0xFF, sizeof chip);
+    power_on();
+    two_loops();
+    wait(500);
+    uint32_t kept = in.loops.chain[in.loops.loop[1].chain].count, last = in.loops.chain[in.loops.loop[1].chain].head;
+    while (in.loops.note[last].next != NO_NOTE) last = in.loops.note[last].next;
+    in.loops.note[last].part = KO_PART + 1u;
+    stored_what = 0; stored_place = 1;
+    EXPECT("stored", stores_set());
+    power_on();
+    load(1);
+    EXPECT("the rest is there", in.notice == SAYS_LOADED && loop_full(&in.loops.loop[0]) && loop_full(&in.loops.loop[1]) && in.loops.chain[in.loops.loop[1].chain].count == kept - 1u);
+}
+
+static void what_a_loop_keeps_flat_comes_back(void)
+{
+    memset(chip, 0xFF, sizeof chip);
+    power_on();
+    two_loops();
+    wait(500);
+    hand_moves(&in, own_key(0, OWN_DELAY), 12287, 1, 0);
+    wait(700);
+    hand_moves(&in, own_key(1, OWN_FILTER), 3000, 0, 0);
+    wait(300);
+    hand_moves(&in, own_key(1, OWN_FILTER), 9000, 0, 0);
+    wait(700);
+    stored_what = 0; stored_place = 1;
+    EXPECT("stored", stores_set());
+    power_on();
+    load(1);
+    instrument_button(&in, PLAY, 1); instrument_button(&in, PLAY, 0);
+    wait(300);
+    const line_t *e = lines_find(&in.lines, own_key(1, OWN_FILTER));
+    EXPECT("the loop's delay", in.loops.loop[0].own[OWN_DELAY] == 12287);
+    EXPECT("and the other's move after it", e && line_runs(e));
+}
+
 static void a_change_that_waits_is_stored(void)
 {
     memset(chip, 0xFF, sizeof chip);
@@ -1070,6 +1128,9 @@ int main(void)
     mine_by_pads();
     every_kind_of_sound_comes_back();
     a_change_that_waits_is_stored();
+    a_take_thrown_and_back_is_stored();
+    one_bad_note_costs_one_note();
+    what_a_loop_keeps_flat_comes_back();
     a_sound_that_is_gone();
     a_hold_ended_by_hand();
     hands_while_it_comes();

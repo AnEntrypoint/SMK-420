@@ -38,7 +38,7 @@ static volatile uint8_t instrument_rests;
 static uint8_t resting;
 static float said_last[2];
 volatile struct { uint32_t blocks, most[COSTS], sum[COSTS]; } instrument_cost __attribute__((used));
-volatile struct { uint32_t most[HANDS_PARTS], sum[HANDS_PARTS]; } hands_cost __attribute__((used));
+volatile struct { uint32_t most[HANDS_PARTS], sum[HANDS_PARTS], worst[HANDS_PARTS], now[HANDS_PARTS], whole; } hands_cost __attribute__((used));
 static uint32_t hands_since;
 volatile struct { uint32_t twice, never, unread; } jobs_count __attribute__((used));
 volatile uint32_t blocks_mended __attribute__((used));
@@ -56,6 +56,12 @@ static void hands_took(uint32_t part)
     uint32_t now = fm1_ticks(), took = now - hands_since;
     hands_since = now;
     hands_cost.sum[part] += took;
+    hands_cost.now[part] = took;
+    if (part == HANDS_WAYS) {
+        uint32_t whole = 0;
+        for (uint32_t p = 0; p < HANDS_PARTS; p++) whole += hands_cost.now[p];
+        if (whole > hands_cost.whole) { hands_cost.whole = whole; for (uint32_t p = 0; p < HANDS_PARTS; p++) hands_cost.worst[p] = hands_cost.now[p]; }
+    }
     if (took > hands_cost.most[part]) hands_cost.most[part] = took;
 }
 
