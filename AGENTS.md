@@ -23,4 +23,5 @@
 - Order: a package or the whole list of cases for one, then checks on a push, then trials, then audits. While a whole list or a package waits for machines, start no trial and no audit.
 - A new run never stops an older one that runs or stands next in line (`cancel-in-progress: false`). A second one waits, and only a still newer one takes that second place. A run that a newer commit covers is cancelled by the one who started it, not by the workflow.
 - A push starts what takes a few minutes. What takes longer runs at night by its timetable or is started by hand: whole audits, planted faults with `--plant all`, long random play.
+- The account is shared by every agent and GitHub limits its calls: at most one watcher for a run, checking every ten minutes or slower (longer while it is queued), no `gh run watch` at its 3 s default, no log fetching in loops.
 - Before starting a run by hand: `gh run list --status queued`. One run for one question; all parts of a workflow in one start instead of one start for each part.
