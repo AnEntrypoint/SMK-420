@@ -15,7 +15,7 @@ def build(work, given):
     commit, _, stays = given.partition(':')
     tree = work / given.replace(':', '-')
     subprocess.run(f'rm -rf {tree}; mkdir -p {tree}; git -C {ROOT} archive {commit} instrument/sound | tar -x --strip-components=2 -C {tree}', shell=True, check=True)
-    places = [('rig.h', 'enum { ROOM = 570,', 'audit_all = 0;\n    enum { ROOM = 570,'), ('rig.h', '    for (uint32_t i = 0; i < 6; i++) {\n        uint32_t t = FIRST', '    audit_all = all;\n    if (!audit_rule) all = 0;\n    for (uint32_t i = 0; i < 6; i++) {\n        uint32_t t = FIRST'),
+    places = [('rig.h', 'enum { ROOM = 570,', 'audit_all = 0;\n    enum { ROOM = 570,'), ('rig.h', '    for (uint32_t i = 0; i < 6; i++) {\n        uint32_t t = FIRST', '    audit_all = all;\n    for (uint32_t i = 0; i < 3; i++) if (r->part[FIRST[i]].halved) audit_all -= whole[FIRST[i]] - half[FIRST[i]];\n    if (!audit_rule) all = 0;\n    for (uint32_t i = 0; i < 6; i++) {\n        uint32_t t = FIRST'),
               ('voice.h', 'uint8_t halved = n == SND_BLOCK', 'uint8_t halved = p == audit_part ? (uint8_t)audit_rate : n == SND_BLOCK')]
     for name, old, new in places:
         text = (tree / name).read_text()
@@ -41,11 +41,15 @@ def lines(program, words, slow, add=0.0):
 
 def folds(program):
     styles = int(subprocess.run([program, 'styles'], capture_output=True, check=True).stdout)
-    for what, top in (('as they are', None), ('with the cutoff 9 semitones over the limit, where a struck sound may still go', 5.9), ('15 over, where a held sound may stay when its filter opens', 11.9)):
+    for what, top in (('of sounds which as they are go to half rate only by the rule, their movement taken out', None), ('with the cutoff 9 semitones over the limit, where a struck sound may still go', 5.9), ('15 over, where a held sound may stay when its filter opens', 11.9)):
         red, both, rows = 0, 0, []
         for kind in (1, 2, 3):
             for style in range(styles):
                 for note in NOTES:
+                    if top is None:
+                        alone, asked = map(float, subprocess.run([program, 'real', str(kind), str(style), str(note)], capture_output=True, check=True).stdout.split())
+                        if asked < alone + 0.05:
+                            continue
                     ruled, halved, name, excess = lines(program, (kind, style, note, 1), 1)
                     if not halved:
                         continue

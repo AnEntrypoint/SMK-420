@@ -18,10 +18,10 @@ enum { SIXTEENTH = 167, BAR = 16 * SIXTEENTH, BARS = 8, BLOCKS = BARS * BAR, AFT
 static snd_rig_t rig, kept, gone_on;
 static uint8_t tape[66400] __attribute__((aligned(8)));
 static int16_t room[SND_REVERB_WORDS];
-static const uint8_t NOTES[SND_KINDS][5] = {[SND_LEAD] = {72}, [SND_STAB] = {60, 63, 67, 70}, [SND_PAD] = {48, 55, 60, 63, 67}};
+static const uint8_t NOTES[SND_KINDS][5] = {[SND_BASS] = {36}, [SND_LEAD] = {72}, [SND_STAB] = {60, 63, 67, 70}, [SND_PAD] = {48, 55, 60, 63, 67}};
 static const char *const KIND[SND_KINDS] = {"bass", "lead", "stab", "pad"};
 static const char *const WAY[3] = {"held", "struck", "mixed"};
-static uint32_t chord[SND_KINDS] = {0, 1, 4, 5}, struck;
+static uint32_t chord[SND_KINDS] = {1, 1, 4, 5}, struck, dress;
 static uint8_t rate[2][SND_KINDS][BLOCKS];
 
 typedef struct { double x[4], y[4]; } sharp_t;
@@ -40,7 +40,7 @@ static void begin(uint32_t style)
     snd_rig_start(&rig, tape, sizeof tape, room);
     for (uint32_t k = 0; k < SND_KINDS; k++) snd_rig_sound(&rig, k, style);
     snd_rig_kit(&rig, style % SND_KITS);
-    for (uint32_t t = 0; t < SND_TRACKS; t++) { snd_rig_set(&rig, t, SND_TRACK_REVERB, 0); snd_rig_set(&rig, t, SND_TRACK_DELAY, 0); }
+    for (uint32_t t = 0; t < SND_TRACKS; t++) { snd_rig_set(&rig, t, SND_TRACK_REVERB, 0); snd_rig_set(&rig, t, SND_TRACK_DELAY, 0); if (dress) snd_rig_set(&rig, t, SND_TRACK_DRIVE, 6000); if (dress > 1) snd_rig_set(&rig, t, SND_FILTER, 8600); }
 }
 static void block(float *both)
 {
@@ -52,7 +52,7 @@ static void events(uint32_t at, int only)
 {
     if (at % SIXTEENTH) return;
     uint32_t step = at / SIXTEENTH;
-    for (uint32_t k = SND_LEAD; k < SND_KINDS; k++) if (only < 0 || only == (int)k) for (uint32_t i = 0; i < chord[k]; i++) {
+    for (uint32_t k = 0; k < SND_KINDS; k++) if (only < 0 || only == (int)k) for (uint32_t i = 0; i < chord[k]; i++) {
         int again = struck == 1u || (struck == 2u && !(i & 1u));
         uint32_t source = struck == 2u && again ? SND_LOOPS + 1u : SND_LIVE;
         if (again && step % 8u == 6u) snd_part_off_from(&rig.part[k], NOTES[k][i], source);
@@ -154,22 +154,22 @@ static uint32_t alone(uint32_t style, uint32_t k, uint32_t rule, double *high, d
 
 static void beat(uint32_t style, uint32_t over, uint32_t limit)
 {
-    uint32_t least, most, chosen[3] = {0, 0, 0}, best = over ? ~0u : 0u;
-    for (uint32_t n = 0; n <= 4; n++) for (uint32_t m = 0; m <= 5; m++) for (uint32_t l = 0; l < 2; l++) {
-        chord[SND_LEAD] = l; chord[SND_STAB] = n; chord[SND_PAD] = m;
+    uint32_t least, most, chosen[4] = {0, 0, 0, 0}, best = over ? ~0u : 0u;
+    for (uint32_t n = 0; n <= 4; n++) for (uint32_t m = 0; m <= 5; m++) for (uint32_t l = 0; l < 3; l++) {
+        chord[SND_LEAD] = 1; dress = l; chord[SND_STAB] = n; chord[SND_PAD] = m;
         all_of(style, 0, BAR / 2, &least, &most, 0, 0);
-        if (!n || !m || !l) continue;
-        if (over ? most > limit && most < best : most <= limit && most > best) { best = most; chosen[0] = l; chosen[1] = n; chosen[2] = m; }
+        if (!n || !m || least > limit) continue;
+        if (over ? most > limit && most < best : most <= limit && most > best) { best = most; chosen[0] = 1; chosen[1] = n; chosen[2] = m; chosen[3] = l; }
     }
     if (best == ~0u || !best) { printf("CASE %u %s %s none\n", style, WAY[struck], over ? "over" : "under"); return; }
-    chord[SND_LEAD] = chosen[0]; chord[SND_STAB] = chosen[1]; chord[SND_PAD] = chosen[2];
+    dress = chosen[3]; chord[SND_LEAD] = chosen[0]; chord[SND_STAB] = chosen[1]; chord[SND_PAD] = chosen[2];
     double high[2][PIECES] = {{0}}, whole[2][PIECES] = {{0}};
     all_of(style, 0, BLOCKS, &least, &most, high[0], whole[0]);
     uint32_t plain_least = least, plain_most = most;
     all_of(style, 1, BLOCKS, &least, &most, high[1], whole[1]);
     double low = 0, up = 0;
     for (uint32_t i = 0; i < PIECES; i++) { double d = decibels(high[1][i]) - decibels(high[0][i]); low = fmin(low, d); up = fmax(up, d); }
-    printf("CASE %u %s %s stab %u pad %u lead %u count %u to %u, mix above 9 kHz %.1f to %+.1f dB\n", style, WAY[struck], over ? "over" : "under", chosen[1], chosen[2], chosen[0], plain_least, plain_most, low, up);
+    printf("CASE %u %s %s stab %u pad %u effects %u count %u to %u, mix above 9 kHz %.1f to %+.1f dB\n", style, WAY[struck], over ? "over" : "under", chosen[1], chosen[2], chosen[3], plain_least, plain_most, low, up);
     double loudest = 0;
     for (uint32_t i = 0; i < PIECES; i++) loudest = fmax(loudest, whole[0][i]);
     for (uint32_t k = SND_LEAD; k < SND_KINDS; k++) {
@@ -226,8 +226,26 @@ static void tone(uint32_t kind, uint32_t style, uint32_t note, uint32_t ruled, u
     fprintf(stderr, "%d %.2f %s", part->halved, (double)EXCESS(part), snd_sound(kind, style)->name);
 }
 
+static void real(uint32_t kind, uint32_t style, uint32_t note)
+{
+    for (uint32_t ruled = 0; ruled < 2; ruled++) {
+        uint32_t half = 0;
+        audit_part = 0;
+        begin(style);
+        for (uint32_t b = 0; b < REST; b++) block(0);
+        for (uint32_t b = 0; b < 1400; b++) {
+            if (b == 50u) snd_part_on(&rig.part[kind], note, 100);
+            if (ruled) rig.crowded[kind] = 100;
+            block(0);
+            half += b >= 60u && rig.part[kind].halved;
+        }
+        printf("%.3f ", (double)half / 1340.0);
+    }
+}
+
 int main(int count, char **given)
 {
+    if (count > 4 && !strcmp(given[1], "real")) { real((uint32_t)atoi(given[2]), (uint32_t)atoi(given[3]), (uint32_t)atoi(given[4])); return 0; }
     if (count > 6 && !strcmp(given[1], "tone")) { tone((uint32_t)atoi(given[2]), (uint32_t)atoi(given[3]), (uint32_t)atoi(given[4]), (uint32_t)atoi(given[5]), (uint32_t)atoi(given[6]), count > 7 ? (float)atof(given[7]) : 0.0f); return 0; }
     if (count > 1 && !strcmp(given[1], "styles")) { printf("%u", (unsigned)SND_STYLES); return 0; }
     for (struck = 0; struck < 3; struck++) for (uint32_t over = 0; over < 2; over++) for (uint32_t s = 0; s < SND_STYLES; s++) { beat(s, over, 570); fflush(stdout); }
