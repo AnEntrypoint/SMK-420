@@ -1,5 +1,2 @@
 file	old	new	seen by
-judge.rs	(f - zero - p).rem_euclid(length)	(f + zero - p).rem_euclid(length)	
-judge.rs	(f - zero - p).rem_euclid(length)	(f - zero + p).rem_euclid(length)	
-judge.rs	{unit}, {:+.2}", now - then)	{unit}, {:+.2}", now + then)	
 cases.rs	if !self.planted.insert(control.clone())	if self.planted.insert(control.clone())	ears

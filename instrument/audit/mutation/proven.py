@@ -26,7 +26,7 @@ def planted(source):
         found.append((lines[int(place[1])] if place else named[by] if by in named else by.strip('"'), name))
     if len(found) != count:
         sys.exit(f'{len(found)} faults read, {count} are planted')
-    every = [named[n] for n in re.findall(r'\((\w+), [^)]*\)', re.search(r'let mut told: .*? = \[(.*?)\]\.into_iter', source, re.S)[1]) if n in named] + [named['NEVER_HALF']] + lines
+    every = [named[n] for n in re.findall(r'\((\w+), [^)]*\)', re.search(r'let mut told: .*? = \[(.*?)\]\.into_iter', source, re.S)[1]) if n in named] + [named[n] for n in re.findall(r'told\.push\(\((\w+), ', source)] + lines
     return found, every
 
 

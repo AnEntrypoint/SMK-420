@@ -1,9 +1,16 @@
 check	fault	repository	commit	run	ways
-flash: 0x4000 is erased first and written last, so that nothing half restored starts	0x4000 not erased first	AnEntrypoint/smk37-emulator	05006e1	51524435317	6
-flash: ours leaves 0xFF000 to 0xFFFFF as it was	one byte in 0xFF000 to 0xFFFFF changed after ours ran	AnEntrypoint/smk37-emulator	05006e1	51524435317	6
-flash: ours leaves the calibration at 0xC1000 as it was	one byte of the calibration changed after ours ran	AnEntrypoint/smk37-emulator	05006e1	51524435317	6
-flash: ours leaves the pairing at 0xC0000 as it was	one byte of the pairing changed after ours ran	AnEntrypoint/smk37-emulator	05006e1	51524435317	6
-flash: the restore brings 0xFF000 to 0xFFFFF	one byte in 0xFF000 to 0xFFFFF changed by the restore	AnEntrypoint/smk37-emulator	05006e1	51524435317	6
-flash: the restore brings V016's mark at 0xEAFF8	the mark missing after the restore	AnEntrypoint/smk37-emulator	05006e1	51524435317	6
-flash: the restore brings all of V016's application	one sector of the application left as ours	AnEntrypoint/smk37-emulator	05006e1	51524435317	6
-flash: the restore brings the wheels at 0xC2060 and 0xC2080	the wheels missing after the restore	AnEntrypoint/smk37-emulator	05006e1	51524435317	6
+flash: 0x4000 is erased first and written last, so that nothing half restored starts	0x4000 not erased first	AnEntrypoint/smk37-emulator	8a545a8	51534329743	6
+flash: ours leaves 0xFF000 to 0xFFFFF as it was	one byte in 0xFF000 to 0xFFFFF changed after ours ran	AnEntrypoint/smk37-emulator	8a545a8	51534329743	6
+flash: ours leaves the calibration at 0xC1000 as it was	one byte of the calibration changed after ours ran	AnEntrypoint/smk37-emulator	8a545a8	51534329743	6
+flash: ours leaves the pairing at 0xC0000 as it was	one byte of the pairing changed after ours ran	AnEntrypoint/smk37-emulator	8a545a8	51534329743	6
+flash: the restore brings 0xFF000 to 0xFFFFF	one byte in 0xFF000 to 0xFFFFF changed by the restore	AnEntrypoint/smk37-emulator	8a545a8	51534329743	6
+flash: the restore brings V016's mark at 0xEAFF8	the mark missing after the restore	AnEntrypoint/smk37-emulator	8a545a8	51534329743	6
+flash: the restore brings V016's other data	one byte of the other data changed by the restore	AnEntrypoint/smk37-emulator	8a545a8	51534329743	6
+flash: the restore brings all of V016's application	one sector of the application left as ours	AnEntrypoint/smk37-emulator	8a545a8	51534329743	6
+flash: the restore brings the calibration	one byte of the calibration changed by the restore	AnEntrypoint/smk37-emulator	8a545a8	51534329743	6
+flash: the restore brings the maker's settings	one byte of the maker's settings changed by the restore	AnEntrypoint/smk37-emulator	8a545a8	51534329743	6
+flash: the restore brings the pairing	one byte of the pairing changed by the restore	AnEntrypoint/smk37-emulator	8a545a8	51534329743	6
+flash: the restore brings the wheels at 0xC2060 and 0xC2080	the wheels missing after the restore	AnEntrypoint/smk37-emulator	8a545a8	51534329743	6
+flash: the restore erases no sector that is already right	the calibration written again as it was	AnEntrypoint/smk37-emulator	8a545a8	51534329743	6
+flash: the restore leaves the bootloader as it was	a sector of the bootloader written again as it was	AnEntrypoint/smk37-emulator	8a545a8	51534329743	6
+flash: the restore leaves the bootloader as it was	one byte of the bootloader changed by the restore	AnEntrypoint/smk37-emulator	8a545a8	51534329743	6
