@@ -138,10 +138,17 @@ static void again(void)
     loops_made = 2;
     world.loop[0] = 1; world.loop[1] = 2;
 }
+static int tells;
+static void tell(const char *what)
+{
+    printf("  %s: step %u, swapped %u at %u, notice %u, loops born %u %u %u\n", what, in.loops.step, in.swapped, in.swapped_step, in.notice, in.loops.loop[0].born, in.loops.loop[1].born, in.loops.loop[2].born);
+    fflush(stdout);
+    for (const line_t *e = in.lines.line; e < in.lines.line + LINE_COUNT; e++) if (e->state != LINE_FREE) printf("    control %u pad %u state %u kept %x born %u gone %u woke %u loop %u bends %u\n", e->key, e->pad, e->state, e->kept, e->born, e->gone, e->woke, e->loop_born, e->nodes);
+}
 static int plays_right(const act_t *a, uint32_t count)
 {
     again();
-    for (uint32_t n = 0; n < count; n++) { int did = does(a[n], n); if (did < 0 || (did && !right_now())) return 0; }
+    for (uint32_t n = 0; n < count; n++) { int did = does(a[n], n); if (tells) tell(OP[a[n].op]); if (did < 0 || (did && !right_now())) return 0; }
     return 1;
 }
 static uint32_t dice = 1;
@@ -163,7 +170,9 @@ static void model(uint32_t many)
     }
     printf("%u runs, %u calls woke %u moves, %u loads, %u steps back, %u runs unlike the model\n", many, calls, wakes, loaded, undone, fails);
     if (fails) {
+        tells = 1;
         (void)plays_right(best, shortest);
+        tells = 0;
         printf("shortest:");
         for (uint32_t n = 0; n < shortest; n++) { printf(" %s %u%s", OP[best[n].op], best[n].op == DO_TOUCH ? best[n].which % KEYS : best[n].op == STORE_SET || best[n].op == STORE_LOOPS || best[n].op == DO_LOAD || best[n].op == STEP_BACK ? 0u : best[n].which % 3u, n + 1u < shortest ? "," : ""); }
         printf(" -> %s\n", why);
