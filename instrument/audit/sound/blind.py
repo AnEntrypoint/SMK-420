@@ -4,7 +4,7 @@ import pathlib
 import subprocess
 import sys
 
-from nearer import DRUMS, HERE, HITS, JOBS, KINDS, ROOT, STYLES, UNSEEN, build, compare
+from nearer import DRUMS, HERE, HITS, JOBS, KINDS, ROOT, STYLES, build, compare
 
 FAULTS = [
     ('all notes 20 cents sharp', 'fast.h', 'return 440.0f * snd_pow2', 'return 445.1f * snd_pow2', 'tuned'),
@@ -51,7 +51,6 @@ def main(work, commit):
             word = 'nobody' if own is None else f'quality.c {fault[4]}' if own else f'NOT EVEN quality.c {fault[4]}'
             wrong += own is False
             print(f'{fault[0]}: in one rendering {len(one)} more plays differ, in both {len(both)}{"" if one else ", so this comparison never sees it"}; seen by {word}', flush=True)
-    print(UNSEEN)
     return int(wrong > 0)
 
 

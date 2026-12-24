@@ -15,9 +15,10 @@ for commit in "$before" "$after"; do
     if [ "$given" != "$commit" ]; then python3 -c 'import pathlib, sys; from nearer import FULL, UNSEEN, put; put(pathlib.Path(sys.argv[1]), FULL); print(UNSEEN)' "$work/$commit/instrument/sound"; fi
 done
 own=$work/$after/instrument/sound
-grep -q 'if (t != SND_BASS) snd_rig_set' "$own/null.c"
+ways=null
+if grep -q 'if (t != SND_BASS) snd_rig_set' "$own/null.c"; then ways="null bass"; else echo "null.c filters the bass itself"; fi
 sed 's/if (t != SND_BASS) snd_rig_set/snd_rig_set/' "$own/null.c" > "$work/bass.c"
-for way in null bass; do
+for way in $ways; do
     text=$own/null.c
     [ $way = null ] || text=$work/bass.c
     for commit in "$before" "$after"; do

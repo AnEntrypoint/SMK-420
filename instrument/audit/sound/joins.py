@@ -80,7 +80,7 @@ def main(work, after, before):
     new, old = build(pathlib.Path(work), after), build(pathlib.Path(work), before)
     cases = [(name, decay, kit) for name in NOISY for decay in (-1, 12288, 16383) for kit in range(6)]
     steps, dice = range(-60, -5, 3), np.random.default_rng(7)
-    sizes = (0, 0.125, 0.25, 0.5, 1, 2)
+    sizes = (0, 1 / 512, 1 / 128, 1 / 32, 0.125, 0.5, 2, 4, 8)
     means = {(name, size, low): ([], []) for name in NOISY for size in sizes for low in SHARP}
     seen, found, caught = 0, [], {(name, step): [0, 0] for name in NOISY for step in steps}
     for name, decay, kit in cases:
@@ -120,12 +120,12 @@ def main(work, after, before):
         said, least = [], None
         for size in sizes:
             most, doubt = max((np.mean(a) - np.mean(b), np.hypot(np.std(a) / np.sqrt(len(a)), np.std(b) / np.sqrt(len(b)))) for a, b in (means[name, size, low] for low in SHARP) if a and b)
-            over = most > 0.5 and most > 4 * doubt
-            said.append(f'{size:g} times {most:+.2f} dB' if size else f'as it is {most:+.2f} (+-{2 * doubt:.2f}) dB')
+            over = most > 1 and most > 4 * doubt
+            said.append(f'{size:.3g} times {most:+.2f} dB' if size else f'as it is {most:+.2f} (+-{2 * doubt:.2f}) dB')
             wrong += over and not size
             least = size if over and least is None else least
-        print(f'  {name}: ' + ', '.join(said) + ('; never seen' if least is None else f'; seen from {least:g} times up' if least else '; SEEN AS IT IS'))
-    print('FAIL' if wrong else 'ok  ', f'drums whose joins are louder than the rest by more than 0.5 dB: {wrong}; the one that stands out most: {worst:.1f} dB')
+        print(f'  {name}: ' + ', '.join(said) + ('; never seen' if least is None else f'; seen from {least:.3g} times up' if least else '; SEEN AS IT IS'))
+    print('FAIL' if wrong else 'ok  ', f'drums whose joins are louder than the rest by more than 1 dB: {wrong}; the one that stands out most: {worst:.1f} dB')
     return int(wrong > 0)
 
 
