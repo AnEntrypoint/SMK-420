@@ -105,6 +105,35 @@ static void feedback(void)
     printf("delay full feedback without a hold: %.5f of %.4f after a minute\ndelay feedback held %.3f, 6 s after release %.3f, peak %.2f\n", last, first, held, after, peak);
 }
 
+static double below(uint32_t from, uint32_t frames)
+{
+    double low = 0, power = 0;
+    for (uint32_t i = from; i < from + frames; i++) { low += 0.028 * ((double)heard_left[i] + (double)heard_right[i] - low); power += low * low; }
+    return power + 1e-15;
+}
+
+static void repeats_get_thinner(void)
+{
+    double lost[2];
+    for (uint32_t thin = 0; thin < 2; thin++) {
+        begin();
+        delay.fixed = 0.355f;
+        snd_delay_time(&delay, 3, 0.9f);
+        snd_delay_set(&delay, SND_DELAY_WARBLE, 0);
+        snd_delay_set(&delay, SND_DELAY_FEEDBACK, 13000);
+        if (thin) snd_delay_set(&delay, SND_DELAY_THIN, SND_TOP);
+        memset(in, 0, sizeof in);
+        run(0, 88192);
+        burst(88192, 4096, 0.6f);
+        run(88192, 88192);
+        double early = rms_of(heard_left + 88192 + 14000, 7000), before = rms_of(heard_left + 88192 + 6000, 7000);
+        CHECK(early > 30.0 * before, "a fixed time of 355 ms is not kept: %g before, %g after", before, early);
+        lost[thin] = 10.0 * log10(below(88192 + 4 * 15655, 7000) / below(88192 + 15655, 7000));
+    }
+    printf("below 200 Hz the fourth repeat lies %.1f dB under the first, %.1f dB when thinned\n", lost[0], lost[1]);
+    CHECK(lost[1] < lost[0] - 9.0, "thinning takes no lows out: %.1f and %.1f dB", lost[0], lost[1]);
+}
+
 static void travel(void)
 {
     memset(in, 0, sizeof in);
@@ -140,7 +169,7 @@ static void extremes(void)
     for (uint32_t i = 0; i < LONGEST; i++) in[i] = 4.0f * snd_noise(&seed);
     for (uint32_t step = 0; step < 4000; step++) {
         snd_noise(&seed);
-        snd_delay_set(&delay, seed >> 9 & 3u, (int32_t)(seed >> 18));
+        snd_delay_set(&delay, (seed >> 9 & 7u) % SND_DELAY_CONTROLS, (int32_t)(seed >> 18));
         if (seed >> 29 == 0) snd_delay_hold(&delay, seed >> 20 & 1u);
         if (seed >> 28 == 3) snd_delay_time(&delay, seed >> 12 & 15u, 0.05f + (float)(seed >> 20 & 255u) * 0.02f);
         uint32_t n = 1u + (seed >> 14 & 31u);
@@ -162,6 +191,7 @@ int main(int count, char **given)
     silence();
     on_time();
     feedback();
+    repeats_get_thinner();
     travel();
     extremes();
     return finish("delay");

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 lanmower */
 #include "check.h"
-#include "voice.h"
+#include "sounds.h"
 
 enum { FRAMES = 44096, VOICES = 5 };
 static snd_part_t part;
@@ -278,8 +278,47 @@ static void any_mixture_stays_in_bounds(void)
     printf("400 mixtures of all fields: peak %.2f\n", most);
 }
 
+static snd_part_t before_it;
+static float stays[32768];
+
+static void a_held_note_keeps_its_sound(void)
+{
+    double worst = -200, away = 0;
+    for (uint32_t kind = 0; kind < SND_KINDS; kind++) for (uint32_t a = 0; a < SND_STYLES; a++) for (uint32_t b = 0; b <= SND_STYLES; b++) {
+        const snd_patch_t *old = &snd_sound(kind, a)->patch;
+        for (uint32_t twin = 0; twin < 2; twin++) {
+            start(old);
+            part.past = &before_it;
+            snd_part_on(&part, 50, 100);
+            if (!old->mono) snd_part_on(&part, 57, 80);
+            run(0, 8192);
+            if (twin && b < SND_STYLES) snd_part_sound(&part, &snd_sound(kind, b)->patch);
+            run(8192, 4096);
+            if (twin && b < SND_STYLES) snd_part_sound(&part, &snd_sound(kind, (b + 1u) % SND_STYLES)->patch);
+            snd_part_off(&part, 50);
+            run(12288, 20480);
+            if (!twin) for (uint32_t i = 0; i < 32768; i++) stays[i] = heard_left[i];
+        }
+        double other = 0, all = 1e-18;
+        for (uint32_t i = 8192; i < 32768; i++) { double d = (double)heard_left[i] - (double)stays[i]; other += d * d; all += (double)stays[i] * (double)stays[i]; }
+        double apart = 10.0 * log10(other / all + 1e-20);
+        CHECK(b < SND_STYLES ? apart < -30.0 : apart < -150.0, "%s changes to %u and its held note differs by %.1f dB", snd_sound(kind, a)->name, b, apart);
+        if (b < SND_STYLES && apart > worst) worst = apart;
+        if (b == SND_STYLES || a == b) continue;
+        const snd_patch_t *next = &snd_sound(kind, (b + 1u) % SND_STYLES)->patch;
+        snd_part_all_off(&part);
+        snd_part_on(&part, 62, 100);
+        const snd_voice_t *v = 0;
+        for (uint32_t i = 0; i < VOICES; i++) if (voices[i].gate) v = &voices[i];
+        CHECK(v && !v->old && snd_voice_of(&part, v) == &part && part.patch.cutoff == next->cutoff, "a new note does not get the new sound");
+        away += v != 0;
+    }
+    printf("held notes through two changes of sound: at most %.1f dB from a twin without a change, %.0f new notes in the new sound\n", worst, away);
+}
+
 int main(void)
 {
+    a_held_note_keeps_its_sound();
     strength_is_a_colour();
     fm_dies_away();
     noise_is_a_breath();

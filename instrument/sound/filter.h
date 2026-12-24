@@ -160,6 +160,8 @@ static void snd_send_steps(snd_send_t *room, snd_send_t *tape, float more, float
     float to_room, to_tape, room_up = snd_send_now(room, &to_room, more, more_up, n, thin), tape_up = snd_send_now(tape, &to_tape, 0.0f, 0.0f, n, thin);
     float room_cut = thin == 2u ? room->cut * (2.0f - room->cut) : room->cut, tape_cut = thin == 2u ? tape->cut * (2.0f - tape->cut) : tape->cut;
     int roomy = to_room > 0.0f || room_up > 0.0f, taped = to_tape > 0.0f || tape_up > 0.0f;
+    if (!roomy) room->low[0][0] = room->low[0][1] = room->low[1][0] = room->low[1][1] = 0.0f;
+    if (!taped) tape->low[0][0] = tape->low[0][1] = 0.0f;
     if (room->cut > 0.0f) {
         if (roomy) for (uint32_t i = 0; i < n; i++) {
             to_room += room_up;

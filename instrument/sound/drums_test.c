@@ -27,7 +27,7 @@ static void silence(uint32_t kit)
 
 static void loudness(uint32_t kit, const char *folder)
 {
-    char name[40];
+    char name[96];
     for (uint32_t drum = 0; drum < SND_DRUMS; drum++) {
         snd_drums_start(&drums, SND_KIT[kit], 1);
         for (uint32_t c = 0; c < 4; c++) { snd_drum_hit(&drums, drum, 127); run(c * 22048, 22048); }
@@ -291,6 +291,44 @@ static void choke_and_rumble(void)
     CHECK(between > 2.0 * under && between > 0.05 && between < 0.6, "the rumble does not breathe: %.4f %.4f", under, between);
 }
 
+static void a_drum_rings_out(void)
+{
+    static float stays[2][16384];
+    double least = 99, most = -99;
+    for (uint32_t a = 0; a < SND_KITS; a++) for (uint32_t drum = 0; drum < SND_DRUMS; drum++) for (uint32_t own = 0; own < 2; own++) {
+        snd_drum_t other[SND_DRUMS];
+        memcpy(other, SND_KIT[(a + 1u) % SND_KITS], sizeof other);
+        if (own) for (uint32_t i = 0; i < SND_DRUMS; i++) { other[i].role = SND_ROLE_PLAIN; other[i].noise = i & 1u ? 0.0f : 0.7f; other[i].air_decay = 0.9f - 0.07f * (float)i; }
+        for (uint32_t twin = 0; twin < 2; twin++) {
+            snd_drums_start(&drums, SND_KIT[a], 5);
+            run(0, 163840);
+            snd_drum_hit(&drums, drum, 110);
+            run(0, 1600);
+            if (twin) snd_drums_kit(&drums, other);
+            run(1600, 14784);
+            for (uint32_t i = 0; i < 16384; i++) stays[twin][i] = heard_left[i];
+        }
+        double was = rms_of(stays[0] + 1600, 6400), now = rms_of(stays[1] + 1600, 6400);
+        if (was < 1e-4) continue;
+        double apart = 20.0 * log10(now / was + 1e-9);
+        CHECK(fabs(apart) < 2.0, "%s %s rings on %.1f dB away when the kit changes", SND_KIT_NAME[a], NAME[drum], apart);
+        least = apart < least ? apart : least;
+        most = apart > most ? apart : most;
+        snd_drum_hit(&drums, drum, 110);
+        run(0, 32);
+        CHECK(drums.voice[drum].plan.kit == &other[drum], "a new hit does not come from the new kit");
+    }
+    printf("drums after a change of kit: %.2f to %.2f dB from a twin without one\n", least, most);
+    for (uint32_t round = 0; round < 60; round++) {
+        if (!(round % 6u)) { snd_drums_start(&drums, SND_KIT[0], round + 1); run(0, 80000); }
+        for (uint32_t i = 0; i < SND_DRUMS; i++) snd_drum_hit(&drums, i, 120);
+        run(0, 800);
+        snd_drums_kit(&drums, SND_KIT[(round * 5u + 1u) % SND_KITS]);
+        run(800, 16000);
+        CHECK(peak_of(heard_left, 16800) < 4.0, "all drums through a change of kit reach %g", peak_of(heard_left, 16800));
+    }
+}
+
 int main(int count, char **given)
 {
     if (count > 1 && !strcmp(given[1], "cost")) {
@@ -316,6 +354,7 @@ int main(int count, char **given)
     noise_anywhere();
     hat_never_repeats();
     choke_and_rumble();
+    a_drum_rings_out();
     extremes();
     return finish("drums");
 }

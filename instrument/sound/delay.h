@@ -6,12 +6,12 @@
 enum { SND_TIMES = 13, SND_TIME_BASE = 9 };
 static const float SND_TIME_BEATS[SND_TIMES] = {0.0625f, 0.125f, 1.0f / 6.0f, 0.1875f, 0.25f, 1.0f / 3.0f, 0.375f,
                                                 0.5f, 2.0f / 3.0f, 0.75f, 1.0f, 1.5f, 2.0f};
-enum snd_delay_control { SND_DELAY_FEEDBACK, SND_DELAY_TONE, SND_DELAY_WARBLE, SND_DELAY_SPREAD, SND_DELAY_CONTROLS };
+enum snd_delay_control { SND_DELAY_FEEDBACK, SND_DELAY_TONE, SND_DELAY_WARBLE, SND_DELAY_SPREAD, SND_DELAY_THIN, SND_DELAY_CONTROLS };
 
 typedef struct {
     uint8_t *tape;
     uint32_t size, at, thin, count;
-    float seconds, distance, speed, sway, sum, near_in[2];
+    float seconds, fixed, distance, speed, sway, sum, near_in[2];
     float target[SND_DELAY_CONTROLS], heard[SND_DELAY_CONTROLS];
     float low, dark[2], from[2], to[2];
     uint32_t wow, flutter, pan, still;
@@ -38,7 +38,7 @@ static void snd_tape_levels(void)
 static void snd_delay_time(snd_delay_t *d, uint32_t place, float beat_seconds)
 {
     float longest = (float)(d->size - 200u) * (float)d->thin / SND_RATE;
-    float seconds = SND_TIME_BEATS[place < SND_TIMES ? place : SND_TIMES - 1u] * snd_clamp(beat_seconds, 0.1f, 4.0f);
+    float seconds = d->fixed > 0.0f ? d->fixed : SND_TIME_BEATS[place < SND_TIMES ? place : SND_TIMES - 1u] * snd_clamp(beat_seconds, 0.1f, 4.0f);
     while (seconds > longest) seconds *= 0.5f;
     d->seconds = seconds;
 }
@@ -50,7 +50,7 @@ static void snd_delay_set(snd_delay_t *d, uint32_t control, int32_t value)
     case SND_DELAY_FEEDBACK: d->target[control] = 1.1f * part; break;
     case SND_DELAY_TONE: d->target[control] = snd_two_sided(value); break;
     case SND_DELAY_WARBLE: d->target[control] = part * part; break;
-    case SND_DELAY_SPREAD: d->target[control] = part; break;
+    case SND_DELAY_SPREAD: case SND_DELAY_THIN: d->target[control] = part; break;
     default: break;
     }
 }
@@ -77,7 +77,8 @@ static void snd_delay_start(snd_delay_t *d, uint8_t *memory, uint32_t bytes, uin
 
 static void snd_delay_heal(snd_delay_t *d)
 {
-    static const float usual[SND_DELAY_CONTROLS] = {0.45f, -0.3f, 0.0625f, 0.5f};
+    static const float usual[SND_DELAY_CONTROLS] = {0.45f, -0.3f, 0.0625f, 0.5f, 0.0f};
+    if (!(d->fixed > 0.0f && d->fixed < 60.0f)) d->fixed = 0.0f;
     if (!(d->seconds > 0.0f && d->seconds < 60.0f)) snd_delay_time(d, SND_TIME_BASE, 0.5f);
     for (uint32_t c = 0; c < SND_DELAY_CONTROLS; c++) {
         if (!snd_sound_number(d->target[c])) d->target[c] = usual[c];
@@ -94,7 +95,7 @@ static void snd_delay_steps(snd_delay_t *d, const float *in, float *mid, float *
     float feedback = d->heard[SND_DELAY_FEEDBACK], ceiling = d->held ? 1.1f : 0.95f, spread = d->heard[SND_DELAY_SPREAD];
     if (feedback > ceiling) feedback = ceiling;
     float tone = 6000.0f * snd_pow2(2.5f * d->heard[SND_DELAY_TONE]) / tape_rate;
-    float dark = 1.0f - snd_pow2(-9.0647f * snd_clamp(tone, 0.0f, 0.5f)), cut = 6.2831853f * 70.0f / tape_rate;
+    float dark = 1.0f - snd_pow2(-9.0647f * snd_clamp(tone, 0.0f, 0.5f)), cut = 6.2831853f * 70.0f * snd_pow2(3.0f * d->heard[SND_DELAY_THIN]) / tape_rate;
     float goal = d->seconds * tape_rate, follow = 14.0f / tape_rate, smooth = d->thin > 2u ? 0.55f : 0.75f, warble = d->heard[SND_DELAY_WARBLE] * tape_rate;
     uint32_t wow = snd_step(0.7f / tape_rate), flutter = snd_step(6.3f / tape_rate), turn = snd_step(0.5f / (d->seconds * tape_rate));
     float bend = d->sway * (0.0022f + 0.0018f * snd_sine(d->wow) + 0.00025f * snd_sine(d->flutter));

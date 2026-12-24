@@ -49,10 +49,10 @@ typedef struct {
     snd_tone_t tone;
     float last[2], rest[2], mixed[3], stack, bent;
     uint32_t seed, roam_seed;
-    uint8_t key, gate, part_of_loud, part_of_open, fresh, source, shaped, wait;
+    uint8_t key, gate, part_of_loud, part_of_open, fresh, source, shaped, wait, old;
 } snd_voice_t;
 
-typedef struct {
+typedef struct snd_part {
     snd_patch_t patch;
     snd_voice_t *voices;
     float target[SND_CONTROLS], heard[SND_CONTROLS];
@@ -65,7 +65,8 @@ typedef struct {
     snd_tone_t now;
     uint32_t seed, clock;
     const float *shapes;
-    uint8_t count, held, live, keys[SND_KEYS], holds[SND_KEYS];
+    uint8_t count, old, held, live, keys[SND_KEYS], holds[SND_KEYS];
+    struct snd_part *past;
 } snd_part_t;
 
 static const snd_tone_t SND_SHAPE_ENDS[SND_KINDS][2] = {
@@ -126,8 +127,21 @@ static void snd_part_moves(snd_part_t *p, uint32_t what)
     patch->motion_duty = 0.0f;
 }
 
+static const snd_part_t *snd_voice_of(const snd_part_t *p, const snd_voice_t *v) { return v->old ? p->past : p; }
+
+static void snd_part_keep(snd_part_t *p)
+{
+    uint32_t young = 0;
+    for (uint32_t i = 0; i < p->count; i++) young |= p->voices[i].part_of_loud && !p->voices[i].old;
+    if (!young) return;
+    *p->past = *p;
+    p->past->old = 1;
+    for (uint32_t i = 0; i < p->count; i++) p->voices[i].old = p->voices[i].part_of_loud != 0;
+}
+
 static void snd_part_sound(snd_part_t *p, const snd_patch_t *patch)
 {
+    if (p->past) snd_part_keep(p);
     p->patch = *patch;
     p->target[SND_RESONANCE] = patch->resonance;
     p->target[SND_MOTION] = patch->motion;
@@ -176,7 +190,8 @@ static int snd_voice_sounds(const snd_voice_t *v)
 
 static void snd_voice_on(snd_part_t *p, snd_voice_t *v, uint32_t note, uint32_t velocity)
 {
-    int sounded = v->part_of_loud != 0;
+    int sounded = v->part_of_loud && !v->old;
+    v->old = 0;
     if (p->patch.restart || !sounded) {
         v->rest[0] += v->last[0];
         v->rest[1] += v->last[1];
@@ -266,16 +281,16 @@ static void snd_part_off_from(snd_part_t *p, uint32_t note, uint32_t from)
 {
     uint32_t source = snd_source_of(from);
     snd_part_forget(p, note, source);
-    if (p->patch.mono && p->held) {
+    if (snd_voice_of(p, &p->voices[0])->patch.mono && p->held) {
         for (uint32_t i = 1; i < p->count; i++) if (p->voices[i].key == note && p->voices[i].source == source) p->voices[i].gate = 0;
         snd_voice_t *v = &p->voices[0];
         v->key = p->keys[p->held - 1u];
         v->target = (float)v->key;
         snd_voice_held_by(p, v, p->holds[p->held - 1u]);
-        if (p->patch.glide <= 0.0f) v->note = v->target;
+        if (snd_voice_of(p, v)->patch.glide <= 0.0f) v->note = v->target;
         return;
     }
-    for (uint32_t i = 0; i < p->count; i++) if ((p->voices[i].key == note && p->voices[i].source == source) || p->patch.mono) p->voices[i].gate = 0;
+    for (uint32_t i = 0; i < p->count; i++) if ((p->voices[i].key == note && p->voices[i].source == source) || snd_voice_of(p, &p->voices[i])->patch.mono) p->voices[i].gate = 0;
 }
 
 static void snd_part_off(snd_part_t *p, uint32_t note) { snd_part_off_from(p, note, SND_LIVE); }
@@ -945,7 +960,7 @@ static const float SND_DARK_BELOW[SND_KINDS] = {112.0f, 112.0f, 115.0f, 111.0f};
 
 static const float SND_FOLDS_ABOVE = 75.0f, SND_FOLDS_BY = 0.7f, SND_SIDES_BELOW = 0.05f;
 
-static int snd_part_dark(const snd_part_t *p, const snd_tone_t *tone)
+static inline __attribute__((always_inline)) int snd_part_dark(const snd_part_t *p, const snd_tone_t *tone)
 {
     const snd_patch_t *patch = &p->patch;
     const float *heard = p->heard;
@@ -958,7 +973,7 @@ static int snd_part_dark(const snd_part_t *p, const snd_tone_t *tone)
     if (patch->sync) above += 24.0f * bite;
     for (uint32_t i = 0; i < p->count; i++) {
         const snd_voice_t *v = &p->voices[i];
-        if (!snd_voice_sounds(v)) continue;
+        if (!snd_voice_sounds(v) || v->old != p->old) continue;
         float note = (v->note > v->target ? v->note : v->target) + (patch->bend > 0.0f ? 1.45f * patch->bend * v->sunk : 0.0f), open = v->part_of_open == 1u ? v->open + (1.25f - v->open) * p->rate[SND_RATE_OPEN] : v->open;
         float at = snd_mix(base + (note + heard[SND_PITCH] - 48.0f) * patch->track, SND_FILTER_FLOOR[patch->kind], filter) + (open < 1.0f ? open : 1.0f) * contour * snd_mix(0.6f + 0.4f * v->velocity, 1.2f * v->velocity, patch->press);
         float highest = note + moves + above;
@@ -1022,6 +1037,34 @@ static void snd_part_level_out(snd_part_t *p, uint32_t side, float *io, uint32_t
     p->block_dc[side] = snd_quiet(kept);
 }
 
+static inline __attribute__((always_inline)) void snd_part_shares(snd_part_t *p)
+{
+    float voices = snd_clamp(p->heard[SND_WIDTH], 1.0f, (float)SND_OSCILLATORS);
+    if (voices == p->stack && p->share[0] != 0.0f && snd_sound_number(p->share[0])) return;
+    float common = snd_common(voices);
+    for (uint32_t o = 0; o < SND_OSCILLATORS; o++) p->share[o] = common * snd_fan(voices, o);
+    p->stack = voices;
+}
+
+static __attribute__((noinline)) snd_part_t *snd_part_past(snd_part_t *p, uint32_t n)
+{
+    uint32_t rings = 0;
+    for (uint32_t i = 0; i < p->count; i++) rings |= p->voices[i].old && p->voices[i].part_of_loud;
+    if (!rings) return 0;
+    snd_part_t *q = p->past;
+    static const uint8_t moves_on[] = {SND_PITCH, SND_BEND, SND_WHEEL, SND_FILTER, SND_SHAPE, SND_LENGTH};
+    for (uint32_t c = 0; c < sizeof moves_on; c++) q->heard[moves_on[c]] = p->heard[moves_on[c]];
+    for (uint32_t s = 0; s < SND_SOURCES; s++) q->level_heard[s] = p->level_heard[s];
+    q->fall = p->fall;
+    q->halved = p->halved;
+    snd_part_rates(q, n);
+    snd_part_shares(q);
+    q->now = snd_tone_now(&q->patch, q->heard, 0.0f);
+    return q;
+}
+
+static __attribute__((noinline)) int snd_past_dark(const snd_part_t *past) { return snd_part_dark(past, &past->now); }
+
 static uint32_t snd_part_open(snd_part_t *p, uint32_t n)
 {
     float share = 0.0045f * (float)n;
@@ -1033,33 +1076,37 @@ static uint32_t snd_part_open(snd_part_t *p, uint32_t n)
         p->turned = 0;
         return 0;
     }
+    snd_part_t *past = snd_part_past(p, n);
     snd_tone_t tone = snd_tone_now(&p->patch, p->heard, 0.0f);
     float voices = snd_clamp(p->heard[SND_WIDTH], 1.0f, (float)SND_OSCILLATORS), most = voices;
     for (uint32_t i = 0; i < p->count; i++) if (snd_voice_sounds(&p->voices[i]) && !p->voices[i].fresh && p->voices[i].stack > most) most = p->voices[i].stack;
+    if (past && past->heard[SND_WIDTH] > most) most = past->heard[SND_WIDTH];
     p->round++;
     p->stacked = (uint8_t)(snd_clamp(most, 1.0f, (float)SND_OSCILLATORS) + 0.999f);
     snd_part_rates(p, n);
-    if (voices != p->stack || p->share[0] == 0.0f || !snd_sound_number(p->share[0])) {
-        float common = snd_common(voices);
-        for (uint32_t o = 0; o < SND_OSCILLATORS; o++) p->share[o] = common * snd_fan(voices, o);
-        p->stack = voices;
-    }
-    uint8_t halved = n == SND_BLOCK && (p->halved || p->whole) && !p->bright && snd_part_dark(p, &tone);
+    snd_part_shares(p);
+    uint8_t halved = n == SND_BLOCK && (p->halved || p->whole) && !p->bright && snd_part_dark(p, &tone) && (!past || snd_past_dark(past));
     p->turned = halved != p->halved;
     p->halved = halved;
     p->whole = n == SND_BLOCK;
     uint32_t steps = halved ? n / 2u : n;
     p->now = tone;
+    if (past) {
+        past->turned = p->turned;
+        past->halved = p->halved;
+        past->stacked = p->stacked;
+        past->round = p->round;
+    }
     for (uint32_t i = 0; i < p->count; i++) {
         snd_voice_t *v = &p->voices[i];
-        if (!snd_voice_sounds(v) || (tone.noise <= 1e-4f && (v->fresh || v->tone.noise <= 1e-4f))) continue;
+        if (!snd_voice_sounds(v) || (snd_voice_of(p, v)->now.noise <= 1e-4f && (v->fresh || v->tone.noise <= 1e-4f))) continue;
         v->seed = p->seed;
         p->seed = snd_noise_after(p->seed, n);
     }
     return steps;
 }
 
-static void snd_part_voice(snd_part_t *p, uint32_t i, snd_desk_t *k, float *mid, float *side, uint32_t n, uint32_t steps)
+static __attribute__((noinline)) void snd_part_plays(snd_part_t *p, uint32_t i, snd_desk_t *k, float *mid, float *side, uint32_t n, uint32_t steps)
 {
     snd_voice_t *v = &p->voices[i];
     if (!snd_voice_sounds(v)) return;
@@ -1067,6 +1114,11 @@ static void snd_part_voice(snd_part_t *p, uint32_t i, snd_desk_t *k, float *mid,
         v->wait--;
         snd_voice_rests(p, v, k, mid, side, steps);
     } else snd_voice_block(p, v, k, &p->now, mid, side, n, steps);
+}
+
+static void snd_part_voice(snd_part_t *p, uint32_t i, snd_desk_t *k, float *mid, float *side, uint32_t n, uint32_t steps)
+{
+    snd_part_plays(p->voices[i].old ? p->past : p, i, k, mid, side, n, steps);
 }
 
 static int snd_part_close(snd_part_t *p, float *left, float *right, float *side, uint32_t sided, uint32_t steps)

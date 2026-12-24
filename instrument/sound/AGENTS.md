@@ -139,9 +139,18 @@ A place in a kit has no fixed job. `role` of `snd_drum_t` says it: `KICK` ducks,
 | `other_decay`, `other_note` | every second hit has this share of the decay and lies this many semitones away: open and muted |
 | `air_attack` | seconds until the noise has its full level |
 | `bursts`, `burst_gap` | further strikes of the noise and the seconds between them; `vary` makes them uneven |
-| `reverb`, `delay`, `pulse`, `name` | start values for the controls; the engine does not read them |
+| `reverb`, `delay`, `name` | start values for the controls; the engine does not read them |
+| `pulse` | mask of sixteenths for a repeat of its own, bit 0 the first of the bar, 0 none; the engine does not read it |
 
 None of these costs measurable time: the values are worked out at the hit.
+
+## Changing sound or kit while something sounds
+
+`snd_part_sound` copies the part as it was into `past` when a voice still sounds, and marks those voices `old`: they keep patch, dials of the patch and envelope times, while pitch, bend, wheel, filter, shape, length and level go on following the hand. A third sound chosen while the first still rings leaves that copy alone; voices of the second join the newest copy, which takes the first ones along. A drum that sounds keeps the row it was struck with (`snd_drum_of`); where its recorded noise has to make room, the two loudest go on with live noise and the noise of further ones ends. `snd_part_voice` chooses between part and copy outside of the voice, because choosing inside cost 1 us a voice.
+
+## Echo
+
+`SND_SHARED_ECHO_FIXED` sets the time in ms whatever the tempo, 0 follows the tempo. `SND_SHARED_ECHO_THIN` moves the low cut inside the loop from 70 to 560 Hz, so every repeat is thinner than the last; tone does the same for the top and warble makes them unsteady. Neither costs time per sample. `SND_KIT_ECHO` holds the start values of a kit: place + 1, ms, thin; 0 leaves a value as it is.
 
 ## Broken values
 
@@ -149,7 +158,7 @@ A value that is no number must end somewhere. `snd_near` returns the target when
 
 ## Phaser
 
-One chain of four stages works on the middle of the track, and a fifth gives the right side notches of its own. Tracks with one side stay so through drive and filter and only become two before the phaser.
+One chain of four stages works on the middle of the track, and a fifth gives the right side notches of its own; its corner sweeps lower and a quarter turn apart, since at the same corner a low stab got the same notches on both sides. Tracks with one side stay so through drive and filter and only become two before the phaser.
 
 ## Fast memory and flash
 

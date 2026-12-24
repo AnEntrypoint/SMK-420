@@ -19,7 +19,8 @@ enum snd_shared_control {
     SND_SHARED_TAIL, SND_SHARED_FREEZE, SND_SHARED_TONE, SND_SHARED_TIME, SND_SHARED_FEEDBACK, SND_SHARED_FEEDBACK_HELD,
     SND_SHARED_WARBLE, SND_SHARED_SPREAD, SND_SHARED_DUCK, SND_SHARED_DUCK_LENGTH, SND_SHARED_FILTER, SND_SHARED_RUMBLE,
     SND_SHARED_KICK_DUCKS, SND_SHARED_MOD_RATE, SND_SHARED_CLOUD, SND_SHARED_SHIMMER, SND_SHARED_NOISE, SND_SHARED_GATE_PUMP,
-    SND_SHARED_PULSE, SND_SHARED_LOW_CUT, SND_SHARED_SWEEP, SND_SHARED_CHOP, SND_SHARED_TAPE_STOP, SND_SHARED_CONTROLS
+    SND_SHARED_PULSE, SND_SHARED_LOW_CUT, SND_SHARED_SWEEP, SND_SHARED_CHOP, SND_SHARED_TAPE_STOP,
+    SND_SHARED_ECHO_FIXED, SND_SHARED_ECHO_THIN, SND_SHARED_CONTROLS
 };
 enum snd_throw { SND_THROW_REVERB, SND_THROW_DELAY, SND_THROW_FREEZE, SND_THROWS };
 
@@ -33,7 +34,7 @@ enum { SND_LOW = SND_BLOCK / 2, SND_SPLIT = 2 };
 typedef struct { snd_desk_t desk; float heap[SND_SPLIT][2][SND_BLOCK]; uint8_t used[SND_SPLIT], sided[SND_SPLIT]; } snd_bench_t;
 
 typedef struct {
-    snd_part_t part[SND_KINDS];
+    snd_part_t part[SND_KINDS], past[SND_KINDS];
     snd_voice_t voices[SND_NOTES];
     snd_drums_t drums;
     snd_drive_t drive[SND_TRACKS];
@@ -94,6 +95,8 @@ SND_RARE static void snd_rig_shared(snd_rig_t *r, uint32_t control, int32_t valu
     case SND_SHARED_TAIL: snd_reverb_tail(&r->reverb, value); break;
     case SND_SHARED_FREEZE: snd_reverb_freeze(&r->reverb, value != 0); break;
     case SND_SHARED_TONE: snd_reverb_tone(&r->reverb, value); snd_delay_set(&r->delay, SND_DELAY_TONE, value); break;
+    case SND_SHARED_ECHO_FIXED: r->delay.fixed = snd_clamp((float)value * 0.001f, 0.0f, 2.0f); snd_delay_time(&r->delay, r->place, r->beat); break;
+    case SND_SHARED_ECHO_THIN: snd_delay_set(&r->delay, SND_DELAY_THIN, value); break;
     case SND_SHARED_TIME: r->place = (uint8_t)snd_clamp((float)value, 0.0f, SND_TIMES - 1); snd_delay_time(&r->delay, r->place, r->beat); break;
     case SND_SHARED_FEEDBACK: snd_delay_set(&r->delay, SND_DELAY_FEEDBACK, value); break;
     case SND_SHARED_FEEDBACK_HELD: snd_delay_hold(&r->delay, value != 0); break;
@@ -167,6 +170,7 @@ static void snd_rig_start(snd_rig_t *r, uint8_t *tape, uint32_t tape_bytes, int1
     uint32_t first = 0;
     for (uint32_t k = 0; k < SND_KINDS; k++) {
         snd_part_start(&r->part[k], &r->voices[first], SND_NOTES_OF[k], &snd_sound(k, SND_TECHNO)->patch, k + 1u);
+        r->part[k].past = &r->past[k];
         first += SND_NOTES_OF[k];
         snd_send_start(&r->to_reverb[k], k == SND_BASS ? 180.0f : 0.0f);
         snd_send_start(&r->to_delay[k], k == SND_BASS ? 150.0f : 0.0f);
