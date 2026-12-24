@@ -61,7 +61,7 @@ typedef struct snd_part {
     float key[SND_RATES], rate[SND_RATES], loop, push, trim;
     uint32_t paced;
     float low_was[2][SND_LATE], full_was[2][SND_LATE];
-    uint8_t stacked, halved, turned, whole, bright, crowded, low, anew, round;
+    uint8_t stacked, halved, turned, whole, bright, crowded, low, anew, sounded, round;
     float level[SND_SOURCES], level_heard[SND_SOURCES], sent[2], fall, excess;
     snd_tone_t now;
     uint32_t seed, clock;
@@ -1083,6 +1083,12 @@ static __attribute__((noinline)) snd_part_t *snd_part_past(snd_part_t *p, uint32
 
 static const float SND_BRIGHTEST = 9.0f;
 
+static int snd_part_struck(const snd_part_t *p)
+{
+    for (uint32_t i = 0; i < p->count; i++) if (p->voices[i].part_of_loud && p->voices[i].fresh) return 1;
+    return 0;
+}
+
 static int snd_part_holds(const snd_part_t *p)
 {
     for (uint32_t i = 0; i < p->count; i++) if (p->voices[i].part_of_loud && !p->voices[i].fresh && p->voices[i].loud > 0.02f) return 1;
@@ -1136,8 +1142,9 @@ static uint32_t snd_part_open(snd_part_t *p, uint32_t n)
     p->stacked = (uint8_t)(snd_clamp(most, 1.0f, (float)SND_OSCILLATORS) + 0.999f);
     snd_part_rates(p, n);
     snd_part_shares(p);
-    float excess = snd_part_excess(p, &tone);
-    p->excess = excess;
+    if (p->anew || p->turned || sounding != p->sounded || !(p->round & 3u) || snd_part_struck(p)) p->excess = snd_part_excess(p, &tone);
+    p->sounded = (uint8_t)sounding;
+    float excess = p->excess;
     if (p->crowded != p->low && !snd_part_holds(p)) p->low = p->crowded;
     if (p->bright || excess > (p->halved ? SND_BRIGHTEST + 3.0f : SND_BRIGHTEST)) p->low = 0;
     uint8_t halved = n == SND_BLOCK && (p->halved || p->whole) && (p->low || (!p->bright && excess <= 0.0f && (!past || snd_past_dark(past))));

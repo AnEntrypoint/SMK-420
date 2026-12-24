@@ -47,6 +47,7 @@ typedef struct {
     snd_limiter_t limiter;
     snd_shapes_t shapes;
     snd_dials_t own[SND_SHAPED_LOOPS];
+    uint8_t dialled;
     snd_colour_t colour[SND_TRACKS];
     snd_bench_t bench[2];
     uint32_t steps[SND_SPLIT];
@@ -123,13 +124,15 @@ SND_RARE static void snd_rig_shared(snd_rig_t *r, uint32_t control, int32_t valu
     }
 }
 
-SND_RARE static void snd_rig_own(snd_rig_t *r, uint32_t loop, uint32_t what, int32_t value)
+static void snd_rig_own(snd_rig_t *r, uint32_t loop, uint32_t what, int32_t value)
 {
     if (loop >= SND_SHAPED_LOOPS || what >= SND_OWN_COUNT) return;
-    r->own[loop].of[what] = snd_own_value(what, value);
-    uint32_t used = 0;
-    for (uint32_t l = 0; l < SND_SHAPED_LOOPS; l++) for (uint32_t w = 0; w < SND_OWN_COUNT; w++) used |= r->own[l].of[w] != 0.0f;
-    for (uint32_t k = 0; k < SND_KINDS; k++) r->part[k].own = used ? r->own : 0;
+    float now = snd_own_value(what, value), was = r->own[loop].of[what];
+    r->own[loop].of[what] = now;
+    if ((now != 0.0f) != (was != 0.0f)) {
+        r->dialled = (uint8_t)(now != 0.0f ? r->dialled + 1u : r->dialled - 1u);
+        for (uint32_t k = 0; k < SND_KINDS; k++) r->part[k].own = r->dialled ? r->own : 0;
+    }
     for (uint32_t d = 0; d < SND_DRUMS; d++) if (r->drums.voice[d].shaped == loop) r->drums.voice[d].turned = 1;
 }
 

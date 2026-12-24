@@ -148,7 +148,16 @@ None of these costs measurable time: the values are worked out at the hit.
 
 `snd_rig_crowd` runs once before the tracks of a block, on one core, and adds up estimates in microseconds of what sounds: voices, effects that are on, drums. Above `ROOM` it asks the pad, then the stab, then the lead for half the rate, for 6,000 blocks (4 s) after the last need, so that a beat that comes and goes asks once. A track follows only when nothing of it is held: when it is silent, dies away or is struck anew. A first version changed at once and stayed 0.13 s; a held chord then changed its rate on every beat, 23 times in eight bars, with steps of up to 30 dB above 9 kHz. `rate_never_flutters` guards that.
 
-A sound that lies more than `SND_BRIGHTEST` (9 semitones) above what half the rate carries (`excess`) keeps the full rate always and the next track is asked: ACID, SCREAM, GLASS, PING, SERPENT, GOA and KALIMBA in the case measured. Those that may go have less than -43 dB of the whole above 9 kHz and lose 6 to 25 dB of it, and up to 6 dB of what lies at 6 to 9 kHz, itself at -28 dB or less. An FM index whose upper sidebands would fold back is held down at half the rate. A caller that leaves `snd_rig_crowd` out gets what `snd_part_excess` decides alone; `null.c` does, and rests first, so that it compares the methods and not the load or the way a sound begins. Heaviest set with four drums: 366 us instead of 399.
+A sound that lies more than `SND_BRIGHTEST` (9 semitones) above what half the rate carries (`excess`) keeps the full rate always and the next track is asked: ACID, SCREAM, GLASS, PING, SERPENT, GOA and KALIMBA in the case measured. Those that may go have less than -43 dB of the whole above 9 kHz and lose 6 to 25 dB of it, and up to 6 dB of what lies at 6 to 9 kHz, itself at -28 dB or less. An FM index whose upper sidebands would fold back is held down at half the rate. A caller that leaves `snd_rig_crowd` out gets what `snd_part_excess` decides alone; `null.c` does, and rests first, so that it compares the methods and not the load or the way a sound begins. The bench measures the orders apart, longest block in us:
+
+| order | 4 drums | 12 drums, filter and phaser on all |
+| --- | --- | --- |
+| everything begins together | 364 | 439 |
+| chords held at the full rate, then everything comes in | 401 | 491 |
+| sounds brightened by three octaves, together | 465 | 577 |
+| the same, chords held first | | 623 |
+
+So the rule helps only chords struck under load; the last three rows need work that is saved always. A filter moved across the limit under a held chord still changes the rate, once each way: up to 1.6 dB below 6 kHz, up to 7.4 dB at 6 to 9 kHz where the sound has -20 to -41 dB of the whole, and up to 24 dB above 9 kHz, at -38 dB or less.
 
 A sound chosen begins with its own values instead of gliding there from those of the last one (`anew`), since what still sounds keeps the old ones; the glide had cost up to 100 us in the first blocks.
 

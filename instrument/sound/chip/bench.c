@@ -35,17 +35,25 @@ void *memcpy(void *to, const void *from, unsigned long bytes)
     return to;
 }
 
-void bench_setup(uint32_t style, uint32_t busy)
+void bench_busy(uint32_t busy)
 {
-    snd_rig_start(&rig, tape, TAPE, room);
-    for (uint32_t k = 0; k < SND_KINDS; k++) snd_rig_sound(&rig, k, style);
-    snd_rig_kit(&rig, style);
     if (busy) for (uint32_t t = 0; t < SND_TRACKS; t++) {
         snd_rig_set(&rig, t, SND_TRACK_REVERB, 11520);
         snd_rig_set(&rig, t, SND_TRACK_DELAY, 11520);
         snd_rig_set(&rig, t, SND_TRACK_DRIVE, 11520);
         if (busy > 1) { snd_rig_set(&rig, t, SND_FILTER, SND_TOP); snd_rig_set(&rig, t, SND_TRACK_COLOUR, 5000); }
     }
+}
+
+void bench_brighter(void) { for (uint32_t k = 0; k < SND_KINDS; k++) { rig.part[k].patch.cutoff += 36.0f; rig.part[k].anew = 1; } }
+void bench_strike(uint32_t k) { for (uint32_t i = 0; i < 5; i++) if (CHORD[k][i]) { snd_part_off_from(&rig.part[k], CHORD[k][i], SND_LOOPS + 1u); snd_part_on_from(&rig.part[k], CHORD[k][i], 110, SND_LOOPS + 1u); } }
+
+void bench_setup(uint32_t style, uint32_t busy)
+{
+    snd_rig_start(&rig, tape, TAPE, room);
+    for (uint32_t k = 0; k < SND_KINDS; k++) snd_rig_sound(&rig, k, style);
+    snd_rig_kit(&rig, style);
+    bench_busy(busy);
     snd_rig_shared(&rig, SND_SHARED_RUMBLE, 9000);
     snd_rig_shared(&rig, SND_SHARED_DUCK, 9000);
 }
@@ -67,7 +75,7 @@ void bench_drums(uint32_t drums) { for (uint32_t d = 0; d < drums; d++) snd_rig_
 
 void bench_notes(uint32_t drums)
 {
-    for (uint32_t k = 0; k < SND_KINDS; k++) for (uint32_t i = 0; i < 5; i++) if (CHORD[k][i]) { snd_part_off_from(&rig.part[k], CHORD[k][i], SND_LOOPS + 1u); snd_part_on_from(&rig.part[k], CHORD[k][i], 110, SND_LOOPS + 1u); }
+    for (uint32_t k = 0; k < SND_KINDS; k++) bench_strike(k);
     bench_drums(drums);
 }
 

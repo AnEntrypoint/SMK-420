@@ -437,6 +437,12 @@ static void loops_have_dials_of_their_own(void)
     }
     snd_rig_own(&rig, 99, 0, 5);
     snd_rig_own(&rig, 0, 99, 5);
+    begin();
+    for (uint32_t round = 0; round < 2; round++) for (uint32_t at = 0; at < 2; at++) for (uint32_t l = 0; l < SND_SHAPED_LOOPS; l++) for (uint32_t w = 0; w < SND_OWN_COUNT; w++) {
+        snd_rig_own(&rig, l, w, at ? (w == SND_OWN_FILTER || w == SND_OWN_DECAY ? 8192 : 0) : 9000);
+        int moved = !at || l + 1 < SND_SHAPED_LOOPS || w + 1 < SND_OWN_COUNT;
+        CHECK((rig.part[0].own != 0) == moved, "dial %u of loop %u leaves the count at %u", w, l, rig.dialled);
+    }
 }
 
 static void rate_never_flutters(void)
