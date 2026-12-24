@@ -1,6 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 lanmower */
-#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include "map.h"
@@ -72,6 +71,49 @@ static void a_full_store_goes_flat(void)
     EXPECT("all given back", l.used == 0);
 }
 
+static int32_t waves(int32_t t) { int32_t at = t % 5600, x = at < 2800 ? at : at - 2800, y = x * (2800 - x) / 327; return at < 2800 ? y : -y; }
+
+static void a_move_in_places(void)
+{
+    lines_start(&l);
+    line_t *e = lines_begin(&l, 7, 3, 1000, 0, 1);
+    e->steps = 1;
+    (void)line_moves(&l, e, 3840, 0, 1000);
+    for (uint32_t t = 0; t < 1000; t++) { e->live = (int16_t)(1000 + (int32_t)(t / 40u) * 100); (void)line_goes_on(&l, e, t); }
+    e->touched = HAND_OFF;
+    for (uint32_t t = 0; t < 1000; t++) EXPECT("a place holds until the next, nothing between", reads(t) == 1000 + (int32_t)(t / 40u) * 100);
+}
+
+static void a_take_is_stretched(void)
+{
+    for (uint32_t way = 0; way < 3; way++) {
+        static const uint32_t SINCE[3] = {3600, 4100, 4000};
+        lines_start(&l);
+        line_t *e = lines_begin(&l, 7, 3, 100, 0, 1);
+        (void)line_moves(&l, e, LONGEST, 0, 100);
+        e->taking = 1;
+        for (uint32_t t = 0; t < SINCE[way]; t++) { e->live = (int16_t)(100 + t * 3u); (void)line_goes_on(&l, e, t); }
+        e->touched = HAND_OFF;
+        line_fits(&l, e, 3840, SINCE[way], way < 2);
+        for (uint32_t t = 20; t < 3600; t++) { int32_t want = 100 + (int32_t)((way < 2 ? t * SINCE[way] / 3840u : t) * 3u); EXPECT("stretched with the notes, or cut with them", abs(reads(t) - want) <= 64); }
+        line_drop(&l, e);
+        EXPECT("nothing is left over", !l.used);
+    }
+}
+
+static void a_place_that_leaps(void)
+{
+    lines_start(&l);
+    line_t *e = lines_begin(&l, 7, 3, 100, 0, 1);
+    (void)line_moves(&l, e, 7680, 0, 100);
+    for (uint32_t t = 0; t < 7000; t++) { e->live = (int16_t)(100 + t); (void)line_goes_on(&l, e, t); }
+    for (uint32_t t = 2000; t < 2500; t++) { e->live = 12000; (void)line_goes_on(&l, e, t); }
+    e->touched = HAND_OFF;
+    for (uint32_t t = 0; t < 7680; t++) { int32_t want = t >= 2000 && t < 2500 ? 12000 : t < 7000 ? 100 + (int32_t)t : 7099; if (t < 1996 || t > 2503 || (t > 2003 && t < 2497)) EXPECT("what the leap did not touch stays", abs(reads(t) - want) <= 32); }
+    line_drop(&l, e);
+    EXPECT("nothing is lost by a leap", !l.used);
+}
+
 static void hands_need_few_bends(void)
 {
     uint32_t most = 0, seed = 5;
@@ -82,7 +124,7 @@ static void hands_need_few_bends(void)
         int32_t away = 0;
         static int32_t played[4 * 3840];
         for (uint32_t t = 0; t < 4u * 3840u; t++) {
-            if (t % (6u * steps) == 0u) { seed = seed * 1103515245u + 12345u; e->live = (int16_t)(8000.0 + 6000.0 * sin((double)t / 900.0) + (double)(seed >> 16 & 15u)); }
+            if (t % (6u * steps) == 0u) { seed = seed * 1103515245u + 12345u; e->live = (int16_t)(8000 + waves((int32_t)t) + (int32_t)(seed >> 16 & 15u)); }
             (void)line_goes_on(&l, e, t);
             played[t] = e->live;
         }
@@ -108,6 +150,9 @@ int main(void)
     the_map_is_whole();
     a_move_is_read_as_written();
     a_full_store_goes_flat();
+    a_move_in_places();
+    a_take_is_stretched();
+    a_place_that_leaps();
     hands_need_few_bends();
     the_order_of_jobs_is_stored();
     printf("map and lines: %u of %u checks failed; %u jobs, lines take %u bytes\n", bad, checks, J_COUNT - 1, (unsigned)sizeof l);

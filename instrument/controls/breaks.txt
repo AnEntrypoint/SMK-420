@@ -144,11 +144,11 @@ lines.h|moves_test.c|    if (!before \p\p before > passed) return 1;|    if (1) 
 lines.h|moves_test.c|        if (rest > 1u && !line_adds(l, e, now ? now - 1u : e->span - 1u, t->value)) return 0;|        (void)rest;
 lines.h|map_test.c|if (slope >= e->low && slope <= e->high) {|if (1) {
 lines.h|map_test.c|if (slope >= e->low && slope <= e->high) {|if (0) {
-lines.h|map_test.c|    line_flat(l, e);\n    return e;|    e->head = NO_NODE;\n    return e;
+lines.h|map_test.c|    line_flat(l, e);\n    return e;|    return e;
 lines.h|map_test.c|l->used = (uint16_t)(l->used - e->nodes); }|}
 lines.h|moves_test.c|if (old) { before = old->before; line_sleeps(old, step); }|if (old) { before = old->before; line_drop(l, old); }
-lines.h|moves_test.c|if (stretches && since) {|if (0) {
-lines.h|moves_test.c|    if (passed > most) {|    if (0) {
-lines.h|store_test.c|if (b >= LINE_NODES \p\p e->steps) return from.value;|if (b >= LINE_NODES) return from.value;
+lines.h|map_test.c|if (stretches && since) {|if (0) {
+lines.h|map_test.c|    if (passed > most) {|    if (0) {
+lines.h|map_test.c|if (b >= LINE_NODES \p\p e->steps) return from.value;|if (b >= LINE_NODES) return from.value;
 store.h|store_test.c|        put_number(w, (here.at + span - at) % span);|        put_number(w, here.at);
 store.h|store_test.c|    put_two(w, e->from);|    put_two(w, e->at);
