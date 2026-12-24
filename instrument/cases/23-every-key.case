@@ -146,3 +146,24 @@ d9 has drum L9
 d10 has drum L10
 d11 has drum L11
 d12 has drum L12
+
+case every-pad-takes-its-own-loop
+covers pad,-empty pad,-recording pad,-playing-/-muted
+in S K
+light PAD1 red-faint
+each PAD1 PAD2 PAD3 PAD4 PAD5 PAD6 PAD7 PAD8 PAD9 PAD10 PAD11 PAD12 PAD13 PAD14 PAD15 PAD16
+tap EACH
+wait 200
+tap U13 200
+wait 300
+tap EACH
+wait 700
+light EACH green
+listen own 1200
+own has key U13
+tap EACH
+wait 900
+listen quiet 900
+quiet silent
+light EACH yellow
+end

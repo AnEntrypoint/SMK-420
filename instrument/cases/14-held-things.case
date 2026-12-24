@@ -61,8 +61,8 @@ turn K5 12 over 300
 up KB
 up FB
 wait 2500
-listen up 2000
-up has note C4
+listen upward 2000
+upward has note C4
 light PAD1 green
 light FB off
 

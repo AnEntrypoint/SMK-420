@@ -28,10 +28,10 @@ LINES = [
     rf'{W} (sound|silent|moves|all-different|never above full)( from \d+)?', rf'{W} starts within \d+',
     rf'{W} (louder|quieter|brighter|darker|thinner) than {W}( above \d+)?( by -?\d+)?( from \d+)?', rf'{W} moves more than {W}', rf'{W} dips by \d+ (every \d+|after drum {KEY})', rf'{W} (has|lacks) note [A-G]#?\d',
     rf'{W} (same as|differs from) {W}', rf'{W} pitch ({N}|any|[+-]?\d+ of {W})', rf'{W} in scale [A-G]#? [a-z]+',
-    rf'{W} {MEASURE} (over|under) {W} by {N}( to {N})?( from \d+)?', rf'{W} {MEASURE} like {W} within {N}( from \d+)?',
+    rf'{W} {MEASURE} (over|under) {W} by {N}( to {N})?( from \d+)?( or silent)?', rf'{W} {MEASURE} like {W} within {N}( from \d+)?',
     rf'{W} (has|lacks) (key|drum) {KEY}( at( \d+)+| until \d+)?', rf'{W} rises over \d+', rf'{W} repeats every {N}( after \d+)?',
     rf'{W} onsets \d+ every {N}( of (key|drum) {KEY})?', rf'{W} onsets at( \d+)+', rf'{W} onsets \d+ in 16 places without( \d+)+ of key {KEY}',
-    r'audio never late', r'light ' + rf'({PAD}|{BUTTON}) (dark|on|off|faint|blinking|(red|green|yellow|white|blue|magenta|cyan|violet)(-faint|-blink)?|(red-green|green-yellow|yellow-green)-blink)', r'screen (has|lacks) "[^"]+"', r'screen noted( over \d+ ms)?', r'screen changes( within \d+ ms)?', r'screen as noted', r'knobs noted', r'knobs [KF]\d-[KF]\d as noted',
+    r'audio never late', r'light ' + rf'({PAD}|EACH|{BUTTON}) (dark|on|off|faint|blinking|(red|green|yellow|white|blue|magenta|cyan|violet)(-faint|-blink)?|(red-green|green-yellow|yellow-green)-blink)', r'screen (has|lacks) "[^"]+"', r'screen noted( over \d+ ms)?', r'screen changes( within \d+ ms)?', r'screen as noted', r'knobs noted', r'knobs [KF]\d-[KF]\d as noted',
     rf'knob {KNOB} (is (still|moving|{VALUE})|named ("[^"]+"|[A-Z]+)|shows "[^"]+"|steps through( {VALUE})+)',
     r'watch PAD\d+ \d+ (lit|steady|dimmer|peaks \d+ every \d+)',
     r'writes (none|at most \d+ sectors)', r'usb silent', r'usb gets (clock \d+ for \d+|program \d+|controls all)',
@@ -71,7 +71,9 @@ for file, text in texts:
             if word[0] in ('screen', 'knobs') and word[1] == 'noted': windows.add(word[0] + ' noted')
             if word[0] in ('screen', 'knobs') and (word[1] == 'changes' or line.endswith('as noted')) and word[0] + ' noted' not in windows: bad.append(where + ' nothing noted')
             if word[0] == 'given': used.add(word[1])
-            if word[0] == 'listen': windows.add(word[1])
+            if word[0] == 'listen':
+                windows.add(word[1])
+                if word[1] in DOES | LOOKS: bad.append(where + ' named like a verb')
             if word[0] == 'during' and word[1] not in windows: bad.append(where + ' no such window')
             if m := re.search(r' (?:than|as|from|of) ([a-z][a-z0-9]*)( |$)', line):
                 if word[0] in windows and m[1] not in windows | {'key', 'drum'}: bad.append(where + ' no such window')

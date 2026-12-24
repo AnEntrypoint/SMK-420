@@ -240,11 +240,11 @@ down U13
 wait 200
 listen middle 300
 wheel PITCH top
-listen up 300
-up pitch +2 of middle
+listen upward 300
+upward pitch +2 of middle
 wheel PITCH bottom
-listen down 300
-down pitch -2 of middle
+listen downward 300
+downward pitch -2 of middle
 wheel PITCH middle
 wait 400
 listen back 300
@@ -261,7 +261,7 @@ listen calm 2000
 wheel MOD top
 wait 300
 listen moving 2000
-moving differs from calm
+moving movement over calm by 2
 up U13
 
 case pedal-holds-the-sound-not-the-drums

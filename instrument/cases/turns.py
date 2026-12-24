@@ -41,11 +41,11 @@ def opened(row, control, flat, far, play):
     if hold.startswith('any-of'): return [f'down {ANY[control]}', 'given hold'], [f'up {ANY[control]}']
     if hold == 'fader-bank-+-drum-key': return ['down FB', 'given hold', 'tap L3', 'wait 200'], ['up FB']
     if hold == 'fader-bank-+-kick': return ['down FB', 'given hold', 'tap L1', 'wait 200'], ['up FB']
-    if hold.startswith('pad-held'): return ['down PAD1', 'wait 150'] + (FLAT if flat else []), (['up KB'] if flat else []) + ['up PAD1']
+    if hold.startswith('pad-held'): return (['down FB', 'given hold', 'tap PAD1', 'wait 100', *FLAT], ['up KB', 'up FB']) if flat else (['down PAD1', 'wait 500'], ['up PAD1'])
     if hold == 'fader-bank-+-pad-held': return ['down FB', 'wait 100', 'down PAD1', 'wait 150'] + (FLAT if flat else []), (['up KB'] if flat else []) + ['up PAD1', 'up FB']
     if hold == 'knob-bank-+-fader-bank': return ['down FB', 'wait 100', 'down KB', 'wait 400'], ['up KB', 'up FB']
     if hold == 'fader-bank' and control[0] == 'F': return ['down FB', 'given hold', f'tap PAD{control[1]}', 'wait 100'] + (FLAT if flat and not far else []), (['up KB'] if flat and not far else []) + ['up FB']
-    if hold == 'seq': return ['down SEQ', 'given hold', 'tap PAD1', 'wait 100'] + ([*FLAT, 'down FB', 'wait 60'] if flat else []), (['up FB', 'up KB'] if flat else []) + ['up SEQ']
+    if hold == 'seq': return ['down SEQ', 'given hold', 'tap PAD1', 'wait 100'], ['up SEQ']
     return [f'down {BUTTON[hold]}', 'given hold'], [f'up {BUTTON[hold]}']
 
 LOOPS = {name for name in PLAY if 'loop' in name or 'beat' in name or 'sixteenths' in name}
@@ -60,8 +60,9 @@ def listened(name, play):
     if 'let go' in play: return held + ['wait 500'] + go + ['wait 600', f'listen {name} {ms}', *[f'tap {line.split()[1]}' for line in held[:1]], 'wait 600']
     return (held + ['wait 600'] if held else []) + [f'listen {name} {ms}'] + [line.replace('NAME', name) for line in during] + (go + ['wait 400'] if held else [])
 
-def turned(control, way, far):
+def turned(control, way, far, over=0):
     if control[0] == 'F': return [f'fader {control} {600 if way == "low" else 500}', f'fader {control} {0 if way == "low" else 1023}', 'wait 200']
+    if over: return [f'turn {control} {-over // 10 if way == "low" else over // 10} over {over}', 'wait 250']
     return [f'turn {control} {-12 if way == "low" else 24} over 400', 'wait 200'] if far else [f'turn {control} {-200 if way == "low" else 260} over {RUN if way == "low" else 2080}', 'wait 250']
 
 def called(row, control, at): return re.sub('-+', '-', re.sub('[^a-z0-9]+', '-', f"each-{control.lower()}-{'at-' + row.split('@')[1] if '@' in row else 'bare'}-{'mc' if at.startswith('M') else 's'}")).strip('-')
@@ -76,6 +77,7 @@ def built(line):
     prelude = split(before) if play in LOOPS else first
     prelude = prelude + (first if play in LOOPS else split(before))
     down, up = opened(row, control, flat, far, play)
+    whole = 2 * of(play)[1] + 400 if '@seq' in row and flat else 0
     title, about = called(row, control, at), [f'covers {row}', f'in {at}']
     seen = [f'light {one}' for one in split(lights)]
     inside = [one for one in split(heard) if one.startswith('light ')]
@@ -93,7 +95,7 @@ def built(line):
         lines += [*down, *here, *rested, *calm, *turned(control, 'low', far), *value(control, low), *(['screen changes within 2000 ms'] if calm and rest != low else []), *listened('low', play), *turned(control, 'high', far), *value(control, high), *listened('high', play), *up, 'wait 600',
                   *([] if control[0] == 'F' else [f'knob {control} is {rest}' if rest[0] != '"' and rest != '-' else f'knob {control} shows {rest}' if rest != '-' else 'wait 100']), *listened('after', play), 'after same as rest']
     elif knob:
-        lines += [*down, *here, *rested, *turned(control, 'low', far), *value(control, low), *up, 'wait 400', *listened('low', play), *down, *calm, *turned(control, 'high', far), *value(control, high), *(['screen changes within 2000 ms'] if calm else []),
+        lines += [*down, *here, *rested, *turned(control, 'low', far, whole), *value(control, low), *up, 'wait 400', *listened('low', play), *down, *calm, *turned(control, 'high', far, whole), *value(control, high), *(['screen changes within 2000 ms'] if calm else []),
                   *inside, *(['wait 800'] if inside else []), *up, 'wait 400', *seen, *(['wait 800'] if seen else []), *listened('high', play), *down, *(['knob ' + control + ' is 95'] if after == 'stays 95' else value(control, high)), *up]
     elif after == 'while down':
         press = ['tap U13 60', 'wait 100'] if play == 'after a click' else []

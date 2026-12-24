@@ -64,9 +64,9 @@ tap PAD2
 dial K7 12
 up SEQ
 wait 2000
-listen up 2000
-up has key U13
-up lacks key U1
+listen upward 2000
+upward has key U13
+upward lacks key U1
 
 case quantise-and-swing-afterwards
 covers k5@seq k6@seq
