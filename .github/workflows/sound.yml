@@ -115,7 +115,7 @@ jobs:
           "$tools/common/bin/objdump" -d -l -mcpu=r3 -mattr=+fprev1 bench.elf > bench.dis
           if [ "$PART" = loops ]; then
               "$tools/common/bin/objdump" -d -mcpu=r3 -mattr=+fprev1 bench.elf > loops.dis
-              gzip -9c loops.dis > profile.txt.gz
+              gzip -9c bench.dis > profile.txt.gz
               exec python3 "$source/loops.py" loops.dis bench.dis
           fi
           cargo build --release -q --manifest-path "$source/Cargo.toml"
