@@ -63,6 +63,7 @@ static void act(const char *verb, const char *first, const char *second, const c
         snd_patch_t patch = rig.part[a].patch;
         place(&patch, PATCH, sizeof PATCH / sizeof *PATCH, second, (float)atof(third));
         snd_part_sound(&rig.part[a], &patch);
+        snd_part_tempo(&rig.part[a], rig.beat);
     } else if (!strcmp(verb, "body")) { place(&kit[a], DRUM, sizeof DRUM / sizeof *DRUM, second, (float)atof(third)); kit_changed = 1; }
     else if (!strcmp(verb, "tempo")) snd_rig_tempo(&rig, (float)a * 1e-6f);
     else if (!strcmp(verb, "sound")) snd_rig_sound(&rig, (uint32_t)a, (uint32_t)b);

@@ -8,6 +8,7 @@ from scipy import signal
 
 import gate
 from bench import RATE
+from kits import judged, struck
 
 HELD = {'bass': 0.5, 'lead': 1.0, 'stab': 0.5, 'pad': 8.0}
 
@@ -42,6 +43,25 @@ def look(name, sound):
     return {'bright': scale(bright, 80, 4000), 'long': scale(lasts, 0.03, 8.5), 'moving': scale(moving, 0.5, 8)}, (round(float(bright)), round(lasts, 3), round(moving, 2))
 
 
+def drum_look(name, kit, drum):
+    heard = struck(name, kit, drum, (100,), 6).mean(1)
+    f, t, z = signal.stft(heard, RATE, nperseg=2048, noverlap=2048 - 240)
+    power = np.abs(z) ** 2
+    loud = 10 * np.log10(power.sum(0) + 1e-14)
+    sounding = np.flatnonzero(loud > loud.max() - 20)
+    part = power[:, sounding].sum(1)
+    centre = float(np.exp((np.log(f[1:]) * part[1:]).sum() / (part[1:].sum() + 1e-14)))
+    return centre, max(0.01, len(sounding) * 240 / RATE - 2048 / RATE * 0.6)
+
+
+def kit_look(name, kit):
+    found = {drum: drum_look(name, kit, drum) for drum in kit['drums']}
+    turns = np.mean([v['equal hits apart'] for v in judged(name, kit)[1].values()])
+    drums = {drum: {'name': kit['names'][drum], 'kind': kit['stuff'][drum], 'lasts': scale(lasts, 0.02, 3)} for drum, (_, lasts) in found.items()}
+    mean = lambda i: float(np.exp(np.mean([np.log(v[i]) for v in found.values()])))
+    return {'bright': scale(mean(0), 80, 8000), 'long': scale(mean(1), 0.02, 1.5), 'moving': scale(turns, 0.5, 8)}, drums
+
+
 def main():
     path = pathlib.Path(__file__).parent / 'list.json'
     book, writes = json.loads(path.read_text()), '--write' in sys.argv
@@ -53,6 +73,12 @@ def main():
             for entry in book['sounds']:
                 if writes and entry['name'] == name and entry['family'].lower() == family and entry['state'] == 'passed':
                     entry['look'] = found
+        for name, kit in getattr(importlib.import_module(family), 'KITS', {}).items():
+            found, drums = kit_look(name, kit)
+            print(f'{family:7} kit {name:13} {found} {drums}')
+            for entry in book['kits']:
+                if writes and entry['name'] == name and entry['family'].lower() == family and entry['state'] == 'passed':
+                    entry['look'], entry['drums'] = found, drums
     if writes:
         rows = lambda key: ',\n'.join('  ' + json.dumps(e, separators=(',', ':'), ensure_ascii=False) for e in book[key])
         path.write_text('{\n "look":' + json.dumps(book['look']) + ',\n "families":' + json.dumps(book['families']) + ',\n "sounds":[\n' + rows('sounds') + '\n ],\n "kits":[\n' + rows('kits') + '\n ]\n}\n')
