@@ -42,7 +42,7 @@ jobs:
           path: ${{ runner.temp }}/waves
   mix:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with: {sparse-checkout: instrument}
@@ -62,6 +62,7 @@ jobs:
           gcc -std=gnu11 -O2 -Wno-unused-function -o "$RUNNER_TEMP/rig" instrument/sound/rig_test.c -lm
           mkdir -p "$RUNNER_TEMP/demos" && { "$RUNNER_TEMP/rig" "$RUNNER_TEMP/demos" > /dev/null || true; }
           python3 instrument/sound/measure.py "$RUNNER_TEMP/demos"
+      - run: python3 instrument/sound/red.py
   target:
     runs-on: ubuntu-24.04
     timeout-minutes: 45

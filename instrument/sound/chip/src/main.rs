@@ -82,6 +82,7 @@ const MOVING_ALONE: u32 = 7;
 const JUMPS: u32 = 8;
 const HANDS_REST: u32 = 116;
 const HANDS_MOVE: u32 = 195;
+const HANDS_PRESS: u32 = 381;
 const MOVING_SETS: u32 = 20;
 const WHEN: [&str; 9] = [" just chosen", "", " changing", " held first", " held first, bright", " bright", " 96 moves, every note, every shared effect", " 96 moves, loops alone", " 16 loops to rest and back in one block"];
 
@@ -90,6 +91,7 @@ fn sounds(c: &mut Chip, style: u32, block: u32, drums: u32, way: u32) {
     if way == JUMPS {
         if block % 60 == 0 { c.call("bench_loops_play", &[drums]); }
         if block % 40 == 20 { c.call("bench_jump", &[block / 40 & 1]); }
+        c.call("bench_beside", &[if block % 40 == 20 { HANDS_PRESS } else { HANDS_MOVE }]);
         return;
     }
     if way == MOVING || way == MOVING_ALONE {
@@ -136,7 +138,7 @@ fn shared(c: &mut Chip, style: u32, busy: u32, drums: u32, way: u32) -> Timed {
     let first = way == HELD || way == HELD_BRIGHT;
     c.call("bench_setup", &[style, if first { 0 } else { busy }]);
     if way == HELD_BRIGHT || way == BRIGHT { c.call("bench_brighter", &[]); }
-    if way == MOVING || way == MOVING_ALONE || way == JUMPS { c.call("bench_beside", &[HANDS_MOVE]); }
+    if way == MOVING || way == MOVING_ALONE { c.call("bench_beside", &[HANDS_MOVE]); }
     if way == MOVING { c.call("bench_shared", &[127]); }
     let mut each = [0.0; JOBS];
     if way != CHOSEN {

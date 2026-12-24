@@ -47,7 +47,7 @@ typedef struct {
     uint32_t phase, ring, metal[6], burst_left, burst_wait, from, until, began, shot, seed;
     float wet_was, echo_was, lean, struck, ringing, swell;
     uint32_t dice;
-    uint8_t other, sounds, fresh, planned, looped, turned, moving, rises, group, place, shaped, leaves;
+    uint8_t other, sounds, fresh, planned, looped, turned, moving, rises, group, place, shaped, leaves, late;
     uint32_t when;
 } snd_drum_voice_t;
 
@@ -741,9 +741,11 @@ static void snd_drum_ready(snd_drums_t *d, uint32_t drum, uint32_t n)
 {
     snd_drum_voice_t *v = &d->voice[drum];
     const snd_drum_t *k = snd_drum_of(d, drum);
-    if (v->turned && !(d->crowded && (drum ^ d->turn) & 1u)) {
-        float share = 0.0045f * (float)(d->crowded ? n + n : n);
-        v->turned = 0;
+    if (!v->turned) v->late = 0;
+    else if (d->crowded && !v->late && (drum ^ d->turn) & 1u) v->late = 1;
+    else {
+        float share = 0.0045f * (float)(v->late ? n + n : n);
+        v->turned = v->late = 0;
         for (uint32_t c = 0; c < SND_DRUM_CONTROLS; c++) {
             float was = v->heard[c], goal = snd_drum_goal(d, drum, c);
             if (was == goal) continue;

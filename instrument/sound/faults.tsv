@@ -1,0 +1,39 @@
+test	file	old	new
+mix	rig.h	snd_part_of(value) * snd_part_of(value) * 1.7777778f; return;	snd_part_of(value) * snd_part_of(value) * 2.0f; return;
+mix	rig.h	right[i] += page->bus[SND_TRACK_DRUMS].right[i];	right[i] -= page->bus[SND_TRACK_DRUMS].right[i];
+mix	rig.h	{1.0f, 0.55f, 0.7f, 0.85f}	{1.0f, 0.55f, 0.7f, 0.7f}
+mix	duck.h	right[i] *= gain; }	 }
+mix	duck.h	d->at += (float)n	d->at += 1.25f * (float)n
+mix	rig.h	r->sweeping = value != 0; r->sweep = 0.0f;	r->sweeping = value != 0;
+mix	rig.h	r->pulse.chop = value ? 1.0f : 0.0f;	(void)value;
+mix	rig.h	r->part[t].fall = -48.0f * slowed;	r->part[t].fall = -24.0f * slowed;
+mix	rig.h	r->beat = 0.5f;\n    if (!(r->position	r->beat = 0.6f;\n    if (!(r->position
+mix	colour.h	l - 0.5f : l + 0.5f	l - 0.625f : l + 0.625f
+mix	colour.h	right[i] += amount * 0.7f * y[1];	
+mix	colour.h	c->filled = 0;\n            return;	return;
+mix	delay.h	0.1875f, 0.25f	0.2f, 0.25f
+mix	delay.h	d->to[1] = mid[step] - side[step];	d->to[1] = mid[step] + side[step];
+mix	delay.h	d->wow += wow * n;	
+mix	delay.h	{ distance = goal; speed = 0.0f; }	
+mix	delay.h	d->held = held != 0;	d->held = 1;
+mix	rig.h	snd_reverb_strike(&r->reverb, (int32_t)	snd_reverb_strike(&r->reverb, 0 * (int32_t)
+laws	drive.h	l->level > 0.7f ? 0.7f / l->level	l->level > 0.7f ? 0.8f / l->level
+laws	drive.h	    l->reduction = goal;\n	
+laws	filter.h	f->resonance = f->target_resonance;\n	f->resonance = 0.0f;\n
+laws	drive.h	    d->held = d->fresh = 1;\n    for	    for
+laws	colour.h	c->crush = 0.0f;	;
+laws	punch.h	0.5f * (0.5f * (left[i] + right[i])	0.5f * (0.5f * (left[i] - right[i])
+laws	punch.h	window * window	window
+laws	punch.h	0.3333333f, 0.25f, 0.1666667f	0.3333333f, 0.3f, 0.1666667f
+laws	punch.h	g > 0.9999f ? 1.0f : snd_quiet(g);\n}\n\nstatic void snd_pulse_pump	g > 2.0f ? 1.0f : snd_quiet(g);\n}\n\nstatic void snd_pulse_pump
+laws	filter.h	to_room += room_up;\n            to_tape += tape_up;\n            sum	to_tape += tape_up;\n            sum
+laws	filter.h	difference[i] += to_room * (l - r);\n        echo	difference[i] -= 0.5f * to_room * (l - r);\n        echo
+laws	reverb.h	r->across = r->open = 1.0f;	r->open = 1.0f;
+drums	drums.h	    if (v->plan.choke != v->choke) v->planned &= (uint8_t)~SND_PLAN_DECAY;\n	
+drums	drums.h	    if (v->plan.tune != moved) v->planned &= (uint8_t)~SND_PLAN_BODY;\n	
+drums	drums.h	(v->late ? n + n : n)	(n)
+drums	drums.h	!v->late && (drum	(drum
+chain	spring.h	if (k) back = -back;	back = 0.0f;
+chain	spring.h	s->thud = 0.55f * hard;	s->thud = s->crash = 0.0f;
+rig	rig.h	p->forced = 1;	p->forced = 0;
+rig	fast.h	< 0x45C80D06u ? x : 0.0f	< 0x45C80D06u ? x : x
