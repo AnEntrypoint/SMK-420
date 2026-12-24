@@ -48,11 +48,13 @@ static void scr_say_focus(const screen_view_t *v, scr_words_t *name, scr_words_t
 {
     if (v->store) {
         scr_say(name->text, sizeof name->text, SCR_STORE_WORD[v->store % SCR_STORE_STATES]);
-        scr_say(name->small, sizeof name->small, v->store == SCR_STORE_FAILED || v->store == SCR_STORE_EMPTY_FAILED ? "OLD ONE SAFE" : v->store == SCR_STORE_PLAYS ? "STOPS SOUND" : v->store_what);
+        scr_say(name->small, sizeof name->small, (v->store == SCR_STORE_FAILED || v->store == SCR_STORE_EMPTY_FAILED) && v->keeps ? "OLD ONE SAFE" : v->store == SCR_STORE_PLAYS ? "STOPS SOUND" : v->store_what);
         if (v->store != SCR_STORE_OPENING) scr_say(value->text, sizeof value->text, v->store_where);
     } else if (v->erases != SCR_NOBODY) {
         scr_say(name->text, sizeof name->text, v->erases < 16 ? "ERASE " : "CLEAR ALL");
         if (v->erases < 16) scr_say_number(name->text, sizeof name->text, v->erases + 1);
+    } else if (v->extra && SCR_TELLS_WORD[v->extra->tells % TELLS_ALL] && v->touched == SCR_NOBODY) {
+        scr_say(value->text, sizeof value->text, SCR_TELLS_WORD[v->extra->tells % TELLS_ALL]);
     } else if (v->notice && !(v->alarm && (v->held || v->touched != SCR_NOBODY))) {
         if (!v->notice_value) { scr_say(value->text, sizeof value->text, v->notice); return; }
         scr_say(name->text, sizeof name->text, v->notice);

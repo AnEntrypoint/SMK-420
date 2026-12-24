@@ -211,7 +211,9 @@ int main(int count, char **words)
     memcpy(gaps, BEATEN[1], sizeof gaps);
     gaps[3].name[0] = gaps[9].name[0] = 0;
     rests(); extra.automation = AUTOMATION_HELD; view.drum = gaps; shows(&p, "45-kit-with-gaps");
-    rests(); view.store = SCR_STORE_FAILED; view.store_what = "WHOLE SET"; view.store_where = "OLD ONE SAFE"; for (uint32_t n = 0; n < 3u; n++) view.store_now[n] = view.store_there[n] = ""; shows(&p, "43-store-failed");
+    rests(); view.store = SCR_STORE_FAILED; view.store_what = "WHOLE SET"; for (uint32_t n = 0; n < 3u; n++) view.store_now[n] = view.store_there[n] = "";
+    view.keeps = 1; view.store_where = "1 WHOLE SET"; shows(&p, "43-store-failed-old-set");
+    view.keeps = 0; view.store_where = "1 EMPTY"; shows(&p, "43-store-failed-empty-place");
     view.store = SCR_STORE_NO_ROOM; view.too_big = 25; view.fewer = 1; shows(&p, "44-store-no-room");
     static uint16_t page[SCR_STORE_STATES][240 * 240];
     static const char *const WHERE[SCR_STORE_STATES] = {"", "", "3 EMPTY", "3 WHOLE SET", "3 WHOLE SET", "3 WHOLE SET", "IN 3", "3 WHOLE SET", "FULL", "3 WHOLE SET", "3 WHOLE SET", "3 WHOLE SET", "3 WHOLE SET", "3 IS EMPTY", "3 WHOLE SET", "TO EMPTY", "3 IS GONE"};

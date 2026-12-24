@@ -478,7 +478,7 @@ static void stage_tells(screen_t *s, const screen_view_t *v)
         i->sign = STAGE_SIGN_OF[job];
         i->v = (int16_t)(job == J_GATE_PUMP ? 0 : stage_v(job_base(job)));
     }
-    stage_word(s, 0, 184, 240, 56, "CLEAN", SCR_FACE_HERO, 1, ink);
+    stage_word(s, 0, 184, 240, 56, SCR_TELLS_WORD[tells], SCR_FACE_HERO, 1, ink);
 }
 
 static int stage_returns(const screen_t *s, const screen_view_t *v, uint32_t c) { return s->extra && s->extra->returns >> c & 1u && !(v->missing >> c & 1u); }

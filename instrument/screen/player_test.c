@@ -231,6 +231,17 @@ int main(int count, char **words)
         checks++;
         if (view.store != (left ? SCR_STORE_EMPTY_FAILED : SCR_STORE_GONE) || strcmp(view.store_where, left ? "1 WHOLE SET" : "1 IS GONE")) { bad++; printf("emptying failed, left %u: shown %u, %s\n", left, view.store, view.store_where); }
     }
+    for (uint32_t old = 0; old < 2u; old++) {
+        in.store = (store_t){.state = STORE_FAILED, .what = 0, .place = 1};
+        in.places.place[1].holds = old ? HOLDS_SET : HOLDS_NOTHING;
+        pass(20);
+        checks++;
+        if (view.store != SCR_STORE_FAILED || (strcmp(shown.line[4], "NOT STORED") && strcmp(shown.line[3], "NOT STORED")) || strcmp(view.store_where, old ? "1 WHOLE SET" : "1 EMPTY") || view.keeps != old) { bad++; printf("not stored, old %u: shown %u, %s, keeps %u, %s\n", old, view.store, view.store_where, view.keeps, shown.line[4]); }
+        uint32_t safe = 0;
+        for (uint32_t n = 0; n < sizeof shown.line / sizeof *shown.line; n++) safe += strstr(shown.line[n], "OLD ONE SAFE") != 0;
+        checks++;
+        if (safe != old) { bad++; printf("OLD ONE SAFE is said %u times, old %u\n", safe, old); }
+    }
     in.places.place[1].holds = holds;
     in.store = kept;
     pass(1600);
@@ -246,6 +257,30 @@ int main(int count, char **words)
         checks++;
         if (live.extra.pad_held) { bad++; printf("the pad is let go and still shown\n"); }
     } else { bad++; printf("no loop to hold\n"); }
+    uint32_t button = SCALE, free = 0;
+    while (free < CONTROL_KNOBS && !brief_at(&in, button, free)) free++;
+    checks++;
+    if (free == CONTROL_KNOBS) { bad++; printf("SCALE has no free knob\n"); }
+    else {
+        instrument_button(&in, button, 1); pass(300);
+        turn(free, 700); pass(60);
+        int32_t rests = 0;
+        int back = returns_now(&in, button, free, &rests);
+        checks++;
+        if (!back || !(live.extra.returns >> free & 1u) || view.base[free] != rests || view.value[free] == rests) { bad++; printf("a value that goes back: %d, shown %04x, value %d, rests %d\n", back, live.extra.returns, view.value[free], view.base[free]); }
+        picture("a-moment-in-a-hold");
+        instrument_button(&in, button, 0); pass(1600);
+        checks++;
+        if (live.extra.returns || returns_now(&in, NO_HOLD, free, &rests)) { bad++; printf("after the hold it still returns\n"); }
+    }
+    instrument_button(&in, FX, 1); instrument_button(&in, FX, 0); pass(60); instrument_button(&in, FX, 1); instrument_button(&in, FX, 0); pass(40);
+    reads("FX tapped twice", shown.line[2], "CLEAN");
+    pass(1700);
+    instrument_button(&in, KNOB_BANK, 1); pass(300); turn(K1, -500); pass(60); instrument_button(&in, KNOB_BANK, 0); pass(200);
+    drop(&in); pass(40);
+    reads("the drop", shown.line[2], "DROP");
+    picture("DROP");
+    pass(1700);
     printf("the real instrument on the screen: %u checks, %u wrong; view with live %zu bytes\n", checks, bad, sizeof live + sizeof view);
     return bad != 0;
 }

@@ -61,6 +61,7 @@ static void scr_player_store(screen_live_t *s, const instrument_t *i, screen_vie
     } else if (p->state == STORE_OPEN) v->store = something_sounds(i) ? SCR_STORE_PLAYS : !starts && !p->place ? SCR_STORE_FULL : i->places.place[place].holds && !(starts && p->place) ? SCR_STORE_REPLACES : SCR_STORE_EMPTY_PLACE;
     else v->store = p->state == STORE_WRITES ? SCR_STORE_WRITES : p->state == STORE_DONE ? SCR_STORE_DONE : p->full ? SCR_STORE_NO_ROOM : SCR_STORE_FAILED;
     if (p->state == STORE_OPEN && p->full && v->store != SCR_STORE_PLAYS) v->store = SCR_STORE_NO_ROOM;
+    v->keeps = i->places.place[place].holds != 0;
     v->too_big = p->frees && p->wants > p->frees ? (uint8_t)(((uint32_t)(p->wants - p->frees) * 100u + p->wants - 1u) / p->wants) : 0u;
     v->fewer = (holds == HOLDS_SET || holds == HOLDS_LOOPS) && p->frees;
     if (p->state != STORE_CLOSED && store_empties(i) && v->store != SCR_STORE_PLAYS) {
@@ -124,11 +125,13 @@ static uint32_t scr_has_line(const instrument_t *i, const what_t *w, uint32_t co
 
 static void scr_player_values(screen_live_t *s, const instrument_t *i, uint32_t hold, screen_view_t *v)
 {
-    v->moves = 0;
+    v->moves = s->extra.returns = 0;
     for (uint32_t c = 0; c < CONTROL_COUNT; c++) {
         what_t w = what_at(i, hold, c);
         v->value[c] = own_get((void *)(uintptr_t)i, hold, c);
         v->base[c] = scr_base_at(i, &w, c);
+        int32_t rests;
+        if (returns_now(i, hold, c, &rests)) { s->extra.returns |= (uint16_t)(1u << c); v->base[c] = (int16_t)rests; }
         v->given[c] = w.kind == WHAT_VALUE ? scr_given_at(s, i, &w, v->value[c]) : 0;
         v->moves |= (uint16_t)(scr_has_line(i, &w, c) << c);
     }

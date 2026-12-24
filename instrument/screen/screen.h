@@ -20,7 +20,8 @@ enum { HIT_LOW, HIT_SKIN, HIT_WOOD, HIT_METAL, HIT_NOISE, HIT_KINDS };
 typedef struct { char name[14]; uint8_t kind, lasts; } screen_drum_t;
 enum { AUTOMATION_OFF, AUTOMATION_HELD, AUTOMATION_LIVE };
 enum { LANE_NONE, LANE_MOVE, LANE_FLAT };
-enum { TELLS_NOTHING, TELLS_VOLUMES, TELLS_CLEAN, TELLS_DROP, TELLS_TAP, TELLS_KEYS, TELLS_FLAT };
+enum { TELLS_NOTHING, TELLS_VOLUMES, TELLS_CLEAN, TELLS_DROP, TELLS_TAP, TELLS_KEYS, TELLS_FLAT, TELLS_ALL };
+static const char *const SCR_TELLS_WORD[TELLS_ALL] = {[TELLS_CLEAN] = "CLEAN", [TELLS_DROP] = "DROP", [TELLS_FLAT] = "FLAT"};
 typedef struct {
     int16_t volumes[17][SCREEN_VOLUMES], lane[SCREEN_LANE], own[SCREEN_VOLUMES];
     uint16_t returns;
@@ -41,7 +42,7 @@ typedef struct {
     const char *given[CONTROL_COUNT], *sound, *family, *flags, *state, *chosen, *notice, *notice_small, *notice_value;
     const char *store_what, *store_where, *store_now[3], *store_there[3], *modes[SCR_MODES];
     uint16_t tempo, choices, filled, moves, missing, take_length;
-    uint8_t filters, loud[3], runs, link, side, keys_to, low_to, take, picked, next_free, page, held, touched, erases, progress, store, station, alarm, limits, bars_at, bars_of, picks, inputs, patches, patch_now, family_now, families, lower, too_big, fewer;
+    uint8_t filters, loud[3], runs, link, side, keys_to, low_to, take, picked, next_free, page, held, touched, erases, progress, store, station, alarm, limits, bars_at, bars_of, picks, inputs, patches, patch_now, family_now, families, lower, too_big, fewer, keeps;
 } screen_view_t;
 
 enum { SCR_FACE_LABEL, SCR_FACE_TEXT, SCR_FACE_VALUE, SCR_FACE_HERO, SCR_FACE_GIANT, SCR_FACE_HUGE };

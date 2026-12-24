@@ -34,6 +34,7 @@ static void rests(uint32_t side, uint32_t page)
     memset(&view, 0, sizeof view);
     memset(&extra, 0, sizeof extra);
     view.extra = &extra;
+    extra.own_works = 255;
     extra.loop = view.take = view.touched = view.erases = view.picked = SCR_NOBODY;
     view.next_free = 2;
     view.sound = view.family = view.flags = view.state = "";
@@ -116,7 +117,7 @@ int main(int count, char **words)
     FILE *f = fopen(count > 1 ? words[1] : "instrument/cases/map.tsv", "r");
     if (!f || !fgets(line, sizeof line, f)) { printf("no table\n"); return 1; }
     while (fgets(line, sizeof line, f)) {
-        char *cell[11] = {line}, why[256] = "";
+        char *cell[11] = {line}, why[2048] = "";
         uint32_t cells = 1;
         for (char *at = line; *at && cells < 11u; at++) if (*at == '\t') { *at = 0; cell[cells++] = at + 1; }
         if (cells < 11u) continue;
