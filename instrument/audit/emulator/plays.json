@@ -62,5 +62,9 @@
     {"firmware":"ours","faults":"crowd_proof crowd_moving"},
     {"firmware":"ours","faults":"crowd crowd_loops"},
     {"firmware":"ours","faults":"recall"}
+  ],
+  "behind": [
+    {"firmware":"ours","faults":"ears"},
+    {"firmware":"waits","faults":"store given_up"}
   ]
 }

@@ -162,19 +162,11 @@ fn shortest_steps(package: &[u8], shown: u32, places: &Places) {
         ("all, the keys one second apart", Steps { apart: true, ..WHOLE_CASE }),
     ];
     println!("  what the kick loop adds below 150 Hz in each of the last eight half seconds:");
-    for some in tried.chunks(2) {
-        std::thread::scope(|scope| {
-            let all: Vec<_> = some.iter().map(|&(name, steps)| {
-                let [with, without] = [true, false].map(|kicks| scope.spawn(move || Player::scene(package, shown, places, steps, kicks, true)));
-                (name, with, without)
-            }).collect();
-            for (name, with, without) in all {
-                let (with, without) = (with.join().expect("a take"), without.join().expect("a take"));
-                let (one, two, half) = (&with.audio[with.tail..], &without.audio[without.tail..], ms_at(500.0));
-                let adds: Vec<f32> = one.chunks_exact(half).zip(two.chunks_exact(half)).rev().take(8).map(|(a, b)| added(a, b).round()).collect();
-                println!("    {name}: {adds:?}");
-            }
-        });
+    for (name, steps) in tried {
+        let [with, without] = [true, false].map(|kicks| Player::scene(package, shown, places, steps, kicks, true));
+        let (one, two, half) = (&with.audio[with.tail..], &without.audio[without.tail..], ms_at(500.0));
+        let adds: Vec<f32> = one.chunks_exact(half).zip(two.chunks_exact(half)).rev().take(8).map(|(a, b)| added(a, b).round()).collect();
+        println!("    {name}: {adds:?}");
     }
 }
 
@@ -239,17 +231,15 @@ fn main() {
     let alone = p.k.m.soc.periph.audio[from..].to_vec();
     let kick = Sound::after(&p.k.m.soc.periph.audio[..from], &alone);
     println!("  the kick alone: strikes {:.0?}, like itself {:.0?}", kick.onsets(), kick.onsets_like(&kick));
-    let (whole, muted) = std::thread::scope(|scope| {
-        let [one, two] = [true, false].map(|kicks| { let (package, places) = (&package, &places); scope.spawn(move || Player::scene(package, shown, places, WHOLE_CASE, kicks, true)) });
-        (one.join().expect("a take"), two.join().expect("a take"))
-    });
+    let [whole, muted] = [true, false].map(|kicks| Player::scene(&package, shown, &places, WHOLE_CASE, kicks, true));
     println!("  pads 1 and 2 at the end: {:x?}, with the kick loop muted {:x?}", whole.pads, muted.pads);
     by_half_seconds(&whole, &muted);
     let (with, without) = (whole.audio[whole.tail..].to_vec(), muted.audio[muted.tail..].to_vec());
     bass_heard_as_a_kick(&package, shown, &places, &kick, &alone, folder);
     let there = added(&with, &without);
-    println!("  over the last eight seconds the kick loop adds at most {there:.0}, the kick alone reaches {:.0}", low(&alone).into_iter().fold(0.0, f32::max));
-    shortest_steps(&package, shown, &places);
+    let whole_kick = low(&alone).into_iter().fold(0.0, f32::max);
+    println!("  over the last eight seconds the kick loop adds at most {there:.0}, the kick alone reaches {whole_kick:.0}");
+    if there < 0.3 * whole_kick { shortest_steps(&package, shown, &places); }
     let truth = struck_in(&with, &without);
     let (seconds, end) = (with.len() as f32 / 2.0 / RATE, with.len());
     println!("  {seconds:.2} s recorded");
