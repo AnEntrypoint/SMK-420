@@ -38,12 +38,12 @@ static void loudness(uint32_t kit, const char *folder)
         CHECK(peak < 1.5, "%s %s peaks at %.2f", SND_KIT_NAME[kit], NAME[drum], peak);
     }
     if (!folder) return;
-    static const char *const beat[SND_DRUMS] = {"x...x...x...x...", "..............x.", "", "....x.......x...", ".............x..", "...x..x...x..x..", "x.xxx.xxx.xxx.xx", ".x....x..x......", "xxxxxxxxxxxxxxxx", "..........x...x.", "..x...x...x...x.", "x.x.x.x.x.x.x.x."};
+    static const char *const beat[SND_DRUMS] = {"x...x...x...x...", "..............x.", "", "", ".............x..", "...x..x...x..x..", "x.xxx.xxx.xxx.xx", ".x....x..x......", "xxxxxxxxxxxxxxxx", "..........x...x.", "..x...x...x...x.", "x.x.x.x.x.x.x.x."};
     snd_drums_start(&drums, SND_KIT[kit], 1);
     snd_drums_rumble(&drums, kit == 0 || kit == 2 ? 9000 : 0);
     for (uint32_t step = 0; step < 64; step++) {
         for (uint32_t drum = 0; drum < SND_DRUMS; drum++)
-            if (beat[drum][0] && beat[drum][step & 15u] == 'x' && (drum == SND_KICK || drum == SND_CLOSED_HAT || step >= drum * 4)) snd_drum_hit(&drums, drum, step & 1 ? 80 : 115);
+            if (beat[drum][0] && beat[drum][step & 15u] == 'x' && (drum == SND_KICK || drum == SND_CLOSED_HAT || step >= drum * 4u)) snd_drum_hit(&drums, drum, step & 1 ? 80 : 115);
         run(step * 5120, 5120);
     }
     for (uint32_t i = 0; i < 327680; i++) { heard_left[i] *= 0.6f; heard_right[i] *= 0.6f; }
@@ -104,6 +104,159 @@ static void extremes(void)
     }
 }
 
+static double bright(const float *x, uint32_t frames)
+{
+    double steps = 0, all = 1e-18;
+    for (uint32_t i = 1; i < frames; i++) { double d = (double)x[i] - (double)x[i - 1]; steps += d * d; all += (double)x[i] * (double)x[i]; }
+    return sqrt(steps / all);
+}
+
+static double hertz(const float *x, uint32_t frames)
+{
+    uint32_t first = 0, last = 0, turns = 0;
+    for (uint32_t i = 1; i < frames; i++) if (x[i - 1] < 0.0f && x[i] >= 0.0f) { if (!first) first = i; else turns++; last = i; }
+    return turns ? 44100.0 * turns / (last - first) : 0.0;
+}
+
+static const snd_drum_t SKIN = {.note = 57.0f, .drop = 0.5f, .drop_time = 0.1f, .snap = 1.0f, .decay = 0.4f, .tone = 1.0f, .push = 1.1f, .ring = 0.5f, .ratio = 1.6f, .air = 90.0f, .air_width = 1.0f, .air_decay = 0.05f, .level = 0.4f, .role = SND_ROLE_PLAIN, .name = "SKIN"};
+static const snd_drum_t GRAIN = {.note = 40.0f, .drop_time = 0.05f, .decay = 0.01f, .push = 1.0f, .ratio = 1.0f, .noise = 1.0f, .air = 110.0f, .air_width = 0.9f, .air_decay = 0.3f, .level = 0.5f, .role = SND_ROLE_PLAIN, .name = "GRAIN"};
+
+static void with(snd_drum_t *kit, const snd_drum_t *at_3) { for (uint32_t i = 0; i < SND_DRUMS; i++) kit[i] = SKIN; kit[3] = *at_3; snd_drums_start(&drums, kit, 5); }
+
+static void drum_follows_the_hit(void)
+{
+    static snd_drum_t kit[SND_DRUMS];
+    snd_drum_t skin = SKIN;
+    double tone[2][2];
+    for (uint32_t on = 0; on < 2; on++) for (uint32_t hard = 0; hard < 2; hard++) {
+        skin.follow = (float)on;
+        with(kit, &skin);
+        snd_drum_hit(&drums, 3, hard ? 127 : 45);
+        run(0, 8192);
+        tone[on][hard] = bright(heard_left, 3000);
+    }
+    printf("drum follow: brightness %.3f to %.3f at rest, %.3f to %.3f at full\n", tone[0][0], tone[0][1], tone[1][0], tone[1][1]);
+    CHECK(tone[1][1] / tone[1][0] > 1.15 && fabs(tone[0][1] / tone[0][0] - 1.0) < 0.02, "a hard hit has the tone of a soft one");
+}
+
+static void settings_take_turns(void)
+{
+    static snd_drum_t kit[SND_DRUMS];
+    snd_drum_t skin = SKIN;
+    skin.drop = skin.snap = skin.ring = 0.0f;
+    skin.other_decay = 0.25f;
+    skin.other_note = 5.0f;
+    with(kit, &skin);
+    double pitch[4], tail[4];
+    for (uint32_t i = 0; i < 4; i++) {
+        snd_drum_hit(&drums, 3, 110);
+        run(0, 44096);
+        pitch[i] = hertz(heard_left + 200, 3000);
+        tail[i] = rms_of(heard_left + 9000, 3000);
+    }
+    CHECK(fabs(pitch[1] / pitch[0] - 1.3348) < 0.03 && fabs(pitch[2] / pitch[0] - 1.0) < 0.01 && fabs(pitch[3] / pitch[1] - 1.0) < 0.01, "open and muted do not take turns: %.1f %.1f %.1f %.1f Hz", pitch[0], pitch[1], pitch[2], pitch[3]);
+    CHECK(tail[1] < 0.2 * tail[0] && tail[2] > 5.0 * tail[1], "the muted hit rings on: %.4f after %.4f", tail[1], tail[0]);
+}
+
+static void noise_swells(void)
+{
+    static snd_drum_t kit[SND_DRUMS];
+    for (uint32_t looped = 0; looped < 2; looped++) {
+        snd_drum_t grain = GRAIN;
+        grain.air_attack = 0.02f;
+        with(kit, &grain);
+        if (looped) run(0, 88192);
+        snd_drum_hit(&drums, 3, 127);
+        run(0, 8192);
+        CHECK(drums.voice[3].looped == looped, "the grain is not played from the %s", looped ? "loop" : "noise");
+        double first = rms_of(heard_left, 128), later = rms_of(heard_left + 800, 512);
+        CHECK(later > 4.0 * first && later > 0.01, "%s noise does not swell: %.4f then %.4f", looped ? "looped" : "live", first, later);
+    }
+}
+
+static void bursts_have_their_spacing(void)
+{
+    static snd_drum_t kit[SND_DRUMS];
+    snd_drum_t grain = GRAIN;
+    grain.bursts = 8.0f;
+    grain.burst_gap = 0.03f;
+    grain.air_decay = 0.03f;
+    with(kit, &grain);
+    run(0, 88192);
+    snd_drum_hit(&drums, 3, 127);
+    run(0, 22048);
+    uint32_t rises = 0;
+    for (uint32_t i = 0; i < 9; i++) {
+        uint32_t at = i * 1323u;
+        double fresh = rms_of(heard_left + at + 32, 256), old = rms_of(heard_left + at + 1000, 256);
+        rises += fresh > 2.0 * old;
+    }
+    CHECK(rises == 9, "%u of 9 bursts are heard", rises);
+}
+
+static void jobs_come_from_the_kit(void)
+{
+    static snd_drum_t kit[SND_DRUMS];
+    for (uint32_t i = 0; i < SND_DRUMS; i++) kit[i] = SKIN;
+    kit[2] = GRAIN;
+    kit[2].metal = 0.7f;
+    kit[2].role = SND_ROLE_CLOSES;
+    kit[7] = GRAIN;
+    kit[7].air_decay = 1.5f;
+    kit[7].role = SND_ROLE_CLOSED;
+    kit[9].role = SND_ROLE_KICK;
+    kit[9].vary = 1.0f;
+    snd_drums_start(&drums, SND_KIT[0], 1);
+    run(0, 88192);
+    snd_drums_kit(&drums, kit);
+    CHECK(drums.kicks == 1u << 9 && drums.closes == 1u << 2 && drums.closed == 1u << 7 && !drums.throws, "the jobs are not the kit's");
+    run(0, 88192);
+    snd_drum_hit(&drums, 7, 127);
+    run(0, 4096);
+    snd_drum_hit(&drums, SND_CLOSED_HAT, 127);
+    run(0, 4096);
+    CHECK(drums.voice[7].sounds, "a drum without the job closes another");
+    snd_drum_hit(&drums, 2, 127);
+    run(0, 4096);
+    CHECK(!drums.voice[7].sounds, "the drum that closes leaves the other sounding");
+    run(0, 176384);
+    static float first[4096];
+    for (uint32_t i = 0; i < 4; i++) {
+        snd_drum_hit(&drums, 9, 120);
+        run(0, 44096);
+        if (i) CHECK(!memcmp(first, heard_left, sizeof first), "a kick varies from hit to hit");
+        else memcpy(first, heard_left, sizeof first);
+    }
+    for (uint32_t noisy = 1; noisy <= SND_DRUMS; noisy++) {
+        for (uint32_t i = 0; i < SND_DRUMS; i++) { kit[i] = i < noisy ? GRAIN : SKIN; kit[i].air_decay = 0.05f + 0.1f * (float)i; if (i < 2) { kit[i].metal = 0.5f; kit[i].role = SND_ROLE_CLOSES; } }
+        snd_drums_kit(&drums, kit);
+        uint32_t used = 0;
+        for (uint32_t i = 0; i < SND_DRUMS; i++) { CHECK(drums.hiss_at[i] == used && (drums.hiss_length[i] != 0) == (i < noisy), "drum %u of %u noisy ones has no room of its own", i, noisy); used += drums.hiss_length[i]; }
+        CHECK(used <= SND_HISS_WORDS, "%u noisy drums take %u of %u words", noisy, used, SND_HISS_WORDS);
+        for (uint32_t i = 0; i < SND_DRUMS; i++) snd_drum_hit(&drums, i, 127);
+        run(0, 88192);
+        CHECK(peak_of(heard_left, 88192) < 12.0, "a full kit reaches %.2f", peak_of(heard_left, 88192));
+    }
+}
+
+static void hat_never_repeats(void)
+{
+    snd_drums_start(&drums, SND_KIT[0], 1);
+    run(0, 88192);
+    snd_drum_set(&drums, SND_CLOSED_HAT, SND_DRUM_DECAY, SND_TOP);
+    run(0, 88192);
+    snd_drum_hit(&drums, SND_CLOSED_HAT, 127);
+    run(0, 16384);
+    double most = 0;
+    for (uint32_t lag = 3900; lag <= 4300; lag++) {
+        double both = 0, one = 1e-18, two = 1e-18;
+        for (uint32_t i = 200; i < 7000; i++) { double x = (double)heard_left[i], y = (double)heard_left[i + lag]; both += x * y; one += x * x; two += y * y; }
+        most = fmax(most, both / sqrt(one * two));
+    }
+    printf("closed hat at its longest: likeness %.2f after about 93 ms\n", most);
+    CHECK(most < 0.6, "the closed hat repeats itself: %.2f", most);
+}
+
 static void choke_and_rumble(void)
 {
     snd_drums_start(&drums, SND_KIT[0], 1);
@@ -140,6 +293,12 @@ int main(int count, char **given)
         return 0;
     }
     for (uint32_t kit = 0; kit < SND_KITS; kit++) { silence(kit); loudness(kit, count > 1 ? given[1] : 0); travel(kit); }
+    drum_follows_the_hit();
+    settings_take_turns();
+    noise_swells();
+    bursts_have_their_spacing();
+    jobs_come_from_the_kit();
+    hat_never_repeats();
     choke_and_rumble();
     extremes();
     return finish("drums");

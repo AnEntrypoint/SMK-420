@@ -15,14 +15,14 @@ static void run(uint32_t from, uint32_t frames)
     for (uint32_t at = from; at < from + frames; at += SND_BLOCK) snd_rig_block(&rig, heard_left + at, heard_right + at, SND_BLOCK);
 }
 
-typedef struct { const char *name, *kick, *snare, *clap, *closed, *open, *perc, *shaker, *bass; uint8_t style, root, wide; float beat; int32_t duck, rumble; uint8_t up[16]; } demo_t;
+typedef struct { const char *name, *kick, *snare, *closed, *open, *perc, *shaker, *bass; uint8_t style, root, wide; float beat; int32_t duck, rumble; uint8_t up[16]; } demo_t;
 static const demo_t DEMO[SND_STYLES] = {
-    {"techno", "x...x...x...x...", "", "....x.......x...", "", "..x...x...x...x.", "...x..x....x....", "xxxxxxxxxxxxxxxx", "..x...x...x..xx.", SND_TECHNO, 33, 0, 0.4615f, 12000, 8000, {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0}},
-    {"psytrance", "x...x...x...x...", "", "....x.......x...", "x.x.x.x.x.x.x.x.", "..x...x...x...x.", "", "", ".xxx.xxx.xxx.xxx", SND_PSYTRANCE, 33, 0, 0.4138f, 0, 0, {0}},
-    {"dub", "........x.......", "", "", "x..x..x.x..x..x.", "", "......x....x....", "..x...x...x...x.", "x..x..x...x.x...", SND_DUB, 33, 0, 0.8f, 8000, 5000, {0, 0, 0, 3, 0, 0, 7, 0, 0, 0, 5, 0, 3, 0, 0, 0}},
-    {"broken", "x.....x...x.....", "....x.......x..x", "", "x.xxx.x.xxx.x.xx", "..............x.", "...x.....x......", "", "x..x..x...x...x.", SND_BROKEN, 31, 0, 0.4511f, 9000, 0, {0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 10, 0}},
-    {"percussive", "x...x...x...x...", "", "", "..x...x...x...x.", "", "x..x..x.x..x.xx.", "x.xxx.xxx.xxx.xx", "..x..x....x..x..", SND_PERCUSSIVE, 36, 0, 0.4839f, 10000, 0, {0, 0, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 10, 0, 0}},
-    {"psydub", "x.......x.......", "", "....x.......x...", "..x...x...x...x.", "..........x.....", "...x..x.......x.", "", "x.xx..x.x.xx..x.", SND_PSYDUB, 33, 0, 0.6f, 9000, 4000, {0, 0, 0, 12, 0, 0, 0, 0, 0, 0, 3, 5, 0, 0, 7, 0}},
+    {"techno", "x...x...x...x...", "", "", "..x...x...x...x.", "...x..x....x....", "xxxxxxxxxxxxxxxx", "..x...x...x..xx.", SND_TECHNO, 33, 0, 0.4615f, 12000, 8000, {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0}},
+    {"psytrance", "x...x...x...x...", "", "x.x.x.x.x.x.x.x.", "..x...x...x...x.", "", "", ".xxx.xxx.xxx.xxx", SND_PSYTRANCE, 33, 0, 0.4138f, 0, 0, {0}},
+    {"dub", "........x.......", "", "x..x..x.x..x..x.", "", "......x....x....", "..x...x...x...x.", "x..x..x...x.x...", SND_DUB, 33, 0, 0.8f, 8000, 5000, {0, 0, 0, 3, 0, 0, 7, 0, 0, 0, 5, 0, 3, 0, 0, 0}},
+    {"broken", "x.....x...x.....", "....x.......x..x", "x.xxx.x.xxx.x.xx", "..............x.", "...x.....x......", "", "x..x..x...x...x.", SND_BROKEN, 31, 0, 0.4511f, 9000, 0, {0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 10, 0}},
+    {"percussive", "x...x...x...x...", "", "..x...x...x...x.", "", "x..x..x.x..x.xx.", "x.xxx.xxx.xxx.xx", "..x..x....x..x..", SND_PERCUSSIVE, 36, 0, 0.4839f, 10000, 0, {0, 0, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 10, 0, 0}},
+    {"psydub", "x.......x.......", "", "..x...x...x...x.", "..........x.....", "...x..x.......x.", "", "x.xx..x.x.xx..x.", SND_PSYDUB, 33, 0, 0.6f, 9000, 4000, {0, 0, 0, 12, 0, 0, 0, 0, 0, 0, 3, 5, 0, 0, 7, 0}},
 };
 
 static int on(const char *steps, uint32_t step) { return steps[0] && steps[step & 15u] == 'x'; }
@@ -47,7 +47,6 @@ static void demo(const demo_t *d, const char *folder)
         uint32_t bar = step / 16u, velocity = step & 1u ? 85 : 112;
         if (on(d->kick, step)) snd_rig_hit(&rig, SND_KICK, 120);
         if (on(d->snare, step)) snd_rig_hit(&rig, SND_SNARE, 112);
-        if (on(d->clap, step)) snd_rig_hit(&rig, SND_CLAP, 110);
         if (on(d->closed, step)) snd_rig_hit(&rig, SND_CLOSED_HAT, velocity);
         if (on(d->open, step)) snd_rig_hit(&rig, SND_OPEN_HAT, 100);
         if (on(d->perc, step)) snd_rig_hit(&rig, step & 2u ? SND_HIGH_PERC : SND_LOW_PERC, velocity);
@@ -202,10 +201,21 @@ static void numbers(void)
     for (uint32_t i = 0; i < SND_SOUNDS; i++) {
         const snd_sound_t *s = &SND_SOUND[i];
         CHECK(s->number && snd_sound_numbered(s->number) == s, "sound %s has number %u, which is missing or taken", s->name, s->number);
-        CHECK(s->patch.kind == i / SND_STYLES, "sound %s stands among the wrong kind", s->name);
+        CHECK(s->patch.kind < SND_KINDS && (i >= SND_KINDS * SND_STYLES || s->patch.kind == i / SND_STYLES), "sound %s stands among the wrong kind", s->name);
+        snd_home_t home = snd_sound_home(s->number);
+        CHECK(home.there && home.kind == s->patch.kind && (home.homed ? snd_sound_at(home.kind, home.family, home.place) == s : !s->home), "sound %s is not found where it lives", s->name);
         CHECK(s->name[0] && !s->name[sizeof s->name - 1u], "sound %u has no name or too long a one", i);
     }
     for (uint32_t k = 0; k < SND_KITS; k++) CHECK(SND_KIT_NUMBER[k] && snd_kit_numbered(SND_KIT_NUMBER[k]) == k, "kit %u has number %u, which is missing or taken", k, SND_KIT_NUMBER[k]);
+    for (uint32_t k = 0; k < SND_KITS; k++) {
+        snd_home_t home = snd_kit_home(SND_KIT_NUMBER[k]);
+        CHECK(home.there && (home.homed ? snd_kit_at(home.family, home.place) == k : !SND_KIT_HOME[k]), "kit %u is not found where it lives", k);
+    }
+    for (uint32_t home = 0; home <= SND_FAMILIES * SND_FAMILY_PLACES + 1u; home++) {
+        snd_home_t h = snd_home_of(2, home);
+        CHECK(h.there && h.homed == (home && home <= SND_FAMILIES * SND_FAMILY_PLACES) && (!h.homed || SND_HOME(h.family, h.place) == home), "home %u reads as family %u, place %u", home, h.family, h.place);
+    }
+    CHECK(!snd_sound_home(0).there && !snd_sound_home(65535).there && !snd_kit_home(65535).there && !snd_sound_at(0, SND_FAMILIES, 0) && snd_kit_at(0, SND_FAMILY_PLACES) == SND_KITS, "a sound or kit that is gone is found");
     CHECK(!snd_sound_numbered(0) && snd_kit_numbered(0) == SND_KITS, "number 0 is a sound or a kit");
 }
 
@@ -235,6 +245,19 @@ static void sources(void)
     snd_part_level(p, SND_LOOPS, 0.0f);
     run(0, 220512);
     CHECK(level_of(200000, 20000) < 1e-3, "the loops' level does not silence the loops: %.4f", level_of(200000, 20000));
+}
+
+static void nothing_broken_goes_out(void)
+{
+    float left[SND_BLOCK], right[SND_BLOCK], said[2];
+    int32_t out[2 * SND_BLOCK];
+    static const float BROKEN[] = {NAN, -NAN, INFINITY, -INFINITY, 1e30f, -1e30f, 1.5f};
+    for (uint32_t i = 0; i < SND_BLOCK; i++) { left[i] = 0.5f; right[i] = -0.88f; }
+    CHECK(!snd_rig_put(left, right, out, said, 1000.0f, 0.0f, SND_BLOCK) && out[0] == 500 && out[63] == -880 && said[0] == 500.0f, "a sound block does not go out as it is");
+    for (uint32_t b = 0; b < sizeof BROKEN / sizeof *BROKEN; b++) {
+        right[SND_BLOCK - 1u] = BROKEN[b];
+        CHECK(snd_rig_put(left, right, out, said, 8388352.0f, 0.0f, SND_BLOCK) == 1u && out[63] == 0 && said[1] == 0.0f && out[62] == 4194176, "broken value %u goes out as %d", b, out[63]);
+    }
 }
 
 static void nothing_hangs(void)
@@ -383,6 +406,7 @@ int main(int count, char **given)
     numbers();
     sources();
     nothing_hangs();
+    nothing_broken_goes_out();
     shapes();
     motions();
     extremes();

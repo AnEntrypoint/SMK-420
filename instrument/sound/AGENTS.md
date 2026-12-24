@@ -124,6 +124,29 @@ All of these rest at 0. Prices are from the chip model on 2026-12-24, for one vo
 
 `vary` and `wander` go down only because a brighter voice would lose the half rate: with drift in both directions the pad cost 235 us instead of 159. Neither touches pitch or phase, so a bass stays exact.
 
+Reading alone never adds a voice: a drum, sound or kit lives where its `home` says (`families.h`: four families, four places for each kind), found by `snd_sound_at` and `snd_kit_at`; no caller may count on the order of a table.
+
+## Drums and their jobs
+
+A place in a kit has no fixed job. `role` of `snd_drum_t` says it: `KICK` ducks, feeds the rumble, gets half of a common send and never varies; `CLOSES` chokes every `CLOSED`; `THROWN` goes with a throw; `PLAIN` has none. Role 0 is for the six old kits, which keep the jobs of their places. `snd_drums_kit` works the jobs out into bit masks and shares the room for recorded noise among the drums that have noise, so a kit must be set through it and never by writing `drums.kit`.
+
+| field | what it does |
+|---|---|
+| `follow` | a hard hit bends further, rings more and has more noise |
+| `vary` | pitch, ring and noise differ a little from hit to hit, never on a kick |
+| `other_decay`, `other_note` | every second hit has this share of the decay and lies this many semitones away: open and muted |
+| `air_attack` | seconds until the noise has its full level |
+| `bursts`, `burst_gap` | further strikes of the noise and the seconds between them; `vary` makes them uneven |
+| `reverb`, `delay`, `pulse`, `name` | start values for the controls; the engine does not read them |
+
+None of these costs measurable time: the values are worked out at the hit.
+
+## Fast memory and flash
+
+Everything the audio interrupt can reach lies in fast memory, which has little room left. A function marked `SND_RARE` stays in flash; `tools/audio_ram.py` leaves it out together with what only it calls. This is allowed because flash is only written while the instrument rests. Its first call after a while waits for the flash, so only what happens at a change belongs there: a knob, a sound, a kit, a repair. What runs in every block or at a strike stays in fast memory.
+
+`snd_rig_put` is the last guard: a sample that is no number or lies beyond 1 leaves as 0, and the block is counted in `blocks_mended`. It looks at the bits, since how the chip compares something that is no number is not known.
+
 ## Origin and licence
 
 All files are GPL-3.0-only and written here. Two contain a model taken from another project's source, both GPL-3.0-only:

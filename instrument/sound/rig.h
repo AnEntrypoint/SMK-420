@@ -6,7 +6,7 @@
 #include "drive.h"
 #include "duck.h"
 #include "filter.h"
-#include "kits.h"
+#include "families.h"
 #include "punch.h"
 #include "reverb.h"
 #include "sounds.h"
@@ -61,7 +61,7 @@ typedef struct {
     uint8_t front;
 } snd_rig_t;
 
-static void snd_rig_set(snd_rig_t *r, uint32_t track, uint32_t control, int32_t value)
+SND_RARE static void snd_rig_set(snd_rig_t *r, uint32_t track, uint32_t control, int32_t value)
 {
     if (track >= SND_TRACKS) return;
     int drums = track == SND_TRACK_DRUMS;
@@ -73,7 +73,7 @@ static void snd_rig_set(snd_rig_t *r, uint32_t track, uint32_t control, int32_t 
     case SND_TRACK_REVERB: case SND_TRACK_DELAY:
         if (drums) {
             for (uint32_t d = 0; d < SND_DRUMS; d++)
-                snd_drum_set(&r->drums, d, control == SND_TRACK_REVERB ? SND_DRUM_REVERB : SND_DRUM_DELAY, d == SND_KICK || d == SND_KICK_SHORT ? value / 2 : value);
+                snd_drum_set(&r->drums, d, control == SND_TRACK_REVERB ? SND_DRUM_REVERB : SND_DRUM_DELAY, r->drums.kicks >> d & 1u ? value / 2 : value);
         } else snd_send_set(control == SND_TRACK_REVERB ? &r->to_reverb[track] : &r->to_delay[track], value);
         return;
     case SND_FILTER:
@@ -88,7 +88,7 @@ static void snd_rig_set(snd_rig_t *r, uint32_t track, uint32_t control, int32_t 
     if (control == SND_RESONANCE) snd_filter_resonance(&r->filter[track], value);
 }
 
-static void snd_rig_shared(snd_rig_t *r, uint32_t control, int32_t value)
+SND_RARE static void snd_rig_shared(snd_rig_t *r, uint32_t control, int32_t value)
 {
     switch (control) {
     case SND_SHARED_TAIL: snd_reverb_tail(&r->reverb, value); break;
@@ -120,9 +120,9 @@ static void snd_rig_shared(snd_rig_t *r, uint32_t control, int32_t value)
 
 static void snd_rig_clock(snd_rig_t *r, float beats) { r->position = snd_clamp(beats, 0.0f, 4096.0f); }
 
-static void snd_rig_throw(snd_rig_t *r, uint32_t what, uint32_t in_hand, int on)
+SND_RARE static void snd_rig_throw(snd_rig_t *r, uint32_t what, uint32_t in_hand, int on)
 {
-    uint16_t some = 1u << SND_RIM | 1u << SND_SNARE | 1u << SND_CLAP, all = (uint16_t)(4095u & ~(1u << SND_KICK | 1u << SND_KICK_SHORT));
+    uint16_t some = r->drums.throws, all = (uint16_t)(4095u & ~(uint32_t)r->drums.kicks);
     uint32_t bit = 1u << what % SND_THROWS;
     for (uint32_t t = 0; t < SND_TRACKS; t++) {
         if (!on) r->thrown[t] &= (uint8_t)~bit;
@@ -146,7 +146,7 @@ static void snd_rig_tempo(snd_rig_t *r, float beat_seconds)
 }
 
 static void snd_rig_sound(snd_rig_t *r, uint32_t kind, uint32_t style) { snd_part_sound(&r->part[kind % SND_KINDS], &snd_sound(kind, style)->patch); }
-static void snd_rig_kit(snd_rig_t *r, uint32_t kit) { r->drums.kit = SND_KIT[kit % SND_KITS]; }
+static void snd_rig_kit(snd_rig_t *r, uint32_t kit) { snd_drums_kit(&r->drums, SND_KIT[kit % SND_KITS]); }
 
 static void snd_rig_start(snd_rig_t *r, uint8_t *tape, uint32_t tape_bytes, int16_t *room)
 {
@@ -197,14 +197,38 @@ static void snd_rig_shape_step(snd_rig_t *r, uint32_t loop, float place, float l
 static void snd_rig_hit_from(snd_rig_t *r, uint32_t drum, uint32_t velocity, uint32_t from)
 {
     snd_drum_hit_from(&r->drums, drum, velocity, from < SND_LOOPS ? SND_SHAPED_LOOPS + SND_TRACK_DRUMS : (from - SND_LOOPS) % SND_SHAPED_LOOPS);
-    if (r->kick_ducks && (drum == SND_KICK || drum == SND_KICK_SHORT)) snd_duck_hit(&r->duck);
+    if (r->kick_ducks && r->drums.kicks >> drum % SND_DRUMS & 1u) snd_duck_hit(&r->duck);
 }
 
 static void snd_rig_hit(snd_rig_t *r, uint32_t drum, uint32_t velocity) { snd_rig_hit_from(r, drum, velocity, SND_LIVE); }
 
 static inline snd_page_t *snd_rig_front(snd_rig_t *r) { return &r->page[r->front & 1u]; }
 
-static void snd_rig_heal_track(snd_rig_t *r, uint32_t t, uint32_t n)
+static inline float snd_rig_sane(float x, uint32_t *broken)
+{
+    union { float number; uint32_t bits; } u = {x};
+    if ((u.bits & 0x7FFFFFFFu) <= 0x3F800000u) return x;
+    *broken = 1;
+    return 0.0f;
+}
+
+static uint32_t snd_rig_put(const float *left, const float *right, int32_t *out, float *said, float gain, float step, uint32_t n)
+{
+    uint32_t broken = 0;
+    float x = 0.0f, y = 0.0f;
+    for (uint32_t i = 0; i < n; i++) {
+        gain += step;
+        x = snd_rig_sane(left[i], &broken) * gain;
+        y = snd_rig_sane(right[i], &broken) * gain;
+        out[2u * i] = (int32_t)x;
+        out[2u * i + 1u] = (int32_t)y;
+    }
+    said[0] = x;
+    said[1] = y;
+    return broken;
+}
+
+SND_RARE static void snd_rig_heal_track(snd_rig_t *r, uint32_t t, uint32_t n)
 {
     snd_page_t *page = snd_rig_front(r);
     if (t == SND_TRACK_DRUMS) snd_drums_heal(&r->drums);
@@ -221,7 +245,7 @@ static void snd_rig_heal_track(snd_rig_t *r, uint32_t t, uint32_t n)
     r->healed++;
 }
 
-static void snd_rig_heal_shared(snd_rig_t *r)
+SND_RARE static void snd_rig_heal_shared(snd_rig_t *r)
 {
     float *const kept[] = {&r->cloud, &r->shimmer, &r->noise, &r->sweep};
     for (uint32_t i = 0; i < 4; i++) if (!snd_sound_number(*kept[i])) *kept[i] = 0.0f;

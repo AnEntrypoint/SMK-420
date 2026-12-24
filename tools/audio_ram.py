@@ -23,6 +23,7 @@ ROOTS = {'fm1_alnk0_irq', 'audio_block', 'instrument_block', 'instrument_far', '
          'mod_h_no_submit', 'mod_h_no_join', 'mod_h_no_profile',
          'patch_play', 'mix_h_stereo'}   # (the host table's calls a synth module makes from the audio: eng_module.c
                          # MOD_HOST3; patch: the part's patch, patch.c; stereo: host 5's, mix.c)
+RARE = '.text.rare'
 CALLBACKS = {'note_on', 'render', 'amp', 'block', 'done', 'alloc', 'legato',
              'mono_key', 'post', 'units', 'cap', 'keys', 'desc',
              'state', 'env_q15', 'chord', 'reuse', 'batch', 'render_p', 'menv', 'join', 'reserve', 'bend_range',
@@ -102,13 +103,14 @@ def call_arguments(line, begin):
 def relocate(ir, roots, required_root="fm1_alnk0_irq", low=()):   # fm1-base (platform/tools/ir_pass.py): its render's
     # root, and the resident functions it puts in the low SRAM's DSP section rather than the pool's (its arena)
     functions = {m[2]: m for m in FUNCTION.finditer(ir)}
+    rare = {name for name, m in functions.items() if f'section "{RARE}"' in m[4]}
     selected = set()
     pending = list(roots)
     while pending:
         name = pending.pop()
         # usb_poll is deliberately excluded: TIMER5 calls it only outside
         # the audio interrupt. Nested endpoint/UART/input work remains resident.
-        if name == 'usb_poll' or name not in functions or name in selected:
+        if name == 'usb_poll' or name not in functions or name in selected or name in rare:
             continue
         selected.add(name)
         pending.extend(REFERENCE.findall(functions[name][5]))
@@ -120,6 +122,7 @@ def relocate(ir, roots, required_root="fm1_alnk0_irq", low=()):   # fm1-base (pl
 
     sections = {name: (re.search(r'\bsection "([^"]+)"', m[4]) or [None, ''])[1]
                 for name, m in functions.items()}
+    sections.update(dict.fromkeys(rare, ''))
     missing = set(low) - selected
     if missing:
         raise ValueError(f'Low-SRAM audio functions not resident: {", ".join(sorted(missing))}')

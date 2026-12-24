@@ -5,6 +5,8 @@
 
 static const char SND_KIT_NAME[SND_KITS][12] = {"TECHNO", "PSYTRANCE", "DUB", "BROKEN", "PERCUSSIVE", "PSYDUB"};
 static const uint16_t SND_KIT_NUMBER[SND_KITS] = {1, 2, 3, 4, 5, 6};
+static const uint8_t SND_KIT_HOME[SND_KITS] = {0};
+static const uint16_t SND_KIT_START[SND_KITS][2] = {{0}};
 static const snd_drum_t SND_KIT[SND_KITS][SND_DRUMS] = {
     {
         [SND_KICK] = {.note = 31.0f, .drop = 3.2f, .drop_time = 0.09f, .snap = 9.0f, .hold = 0.6f, .decay = 0.55f, .tone = 1.0f, .push = 1.4f, .click = 0.2f, .ratio = 1.0f, .air = 80.0f, .air_width = 1.0f, .air_decay = 0.01f, .level = 0.525f},

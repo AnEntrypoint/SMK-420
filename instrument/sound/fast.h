@@ -1,6 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 lanmower */
 #pragma once
+#ifndef SND_RARE
+#define SND_RARE
+#endif
 #include <stdint.h>
 
 #define SND_RATE 44100.0f

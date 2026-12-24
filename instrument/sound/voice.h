@@ -19,6 +19,9 @@ enum snd_control {
 
 enum { SND_RATE_ATTACK, SND_RATE_DECAY, SND_RATE_RELEASE, SND_RATE_OPEN, SND_RATE_CLOSE, SND_RATE_GLIDE, SND_RATE_BEND, SND_RATE_SQUELCH, SND_RATE_INTERVAL, SND_RATES };
 
+enum snd_family { SND_FAMILY_PSY, SND_FAMILY_PSYDUB, SND_FAMILY_ROOTS, SND_FAMILY_DEEP, SND_FAMILIES, SND_FAMILY_PLACES = 4 };
+#define SND_HOME(family, place) (1u + (uint32_t)(family) * SND_FAMILY_PLACES + (uint32_t)(place))
+
 typedef struct { float sine, saw, pulse, duty, sub, noise, bite, open; } snd_tone_t;
 
 typedef struct {
@@ -76,7 +79,7 @@ static inline float snd_exponential(int32_t value, float low, float octaves) { r
 
 static inline float snd_voices_of(const snd_patch_t *patch) { return snd_clamp((float)patch->width, 1.0f, (float)SND_OSCILLATORS); }
 
-static void snd_part_set(snd_part_t *p, uint32_t control, int32_t value)
+SND_RARE static void snd_part_set(snd_part_t *p, uint32_t control, int32_t value)
 {
     snd_patch_t *patch = &p->patch;
     float part = snd_part_of(value), both = snd_two_sided(value);

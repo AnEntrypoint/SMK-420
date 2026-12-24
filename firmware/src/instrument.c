@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 lanmower */
+#define SND_RARE __attribute__((noinline, section(".text.rare")))
 #include "../../instrument/controls/lights.h"
 #include "../../instrument/controls/ways.h"
 #include "../../instrument/controls/heard.h"
@@ -34,6 +35,7 @@ static uint8_t resting;
 static float said_last[2];
 volatile struct { uint32_t blocks, most[COSTS], sum[COSTS]; } instrument_cost __attribute__((used));
 volatile struct { uint32_t twice, never, unread; } jobs_count __attribute__((used));
+volatile uint32_t blocks_mended __attribute__((used));
 
 static void cost_put(uint32_t which, uint32_t took)
 {
@@ -321,15 +323,9 @@ static void instrument_block(int32_t *out, uint32_t n)
     since = fm1_ticks();
     snd_rig_mix_apart(&rig, rig_left, rig_right, n);
     cost_add(COST_MIX, since);
-    float target = gain_of(instrument.now.value[0][J_OUTPUT]) * (8388352.0f * 0.35f) * (float)(REST_BLOCKS - resting) * (1.0f / (float)REST_BLOCKS), step = (target - rig_master) * (1.0f / (float)SND_BLOCK), gain = rig_master;
-    for (uint32_t i = 0; i < n; i++) {
-        gain += step;
-        out[2u * i] = (int32_t)(rig_left[i] * gain);
-        out[2u * i + 1u] = (int32_t)(rig_right[i] * gain);
-    }
+    float target = gain_of(instrument.now.value[0][J_OUTPUT]) * (8388352.0f * 0.35f) * (float)(REST_BLOCKS - resting) * (1.0f / (float)REST_BLOCKS), step = (target - rig_master) * (1.0f / (float)SND_BLOCK);
+    blocks_mended += snd_rig_put(rig_left, rig_right, out, said_last, rig_master, step, n);
     rig_master = target;
-    said_last[0] = rig_left[n - 1u] * gain;
-    said_last[1] = rig_right[n - 1u] * gain;
     cost_add(COST_WHOLE, whole);
     instrument_cost.blocks++;
 }
