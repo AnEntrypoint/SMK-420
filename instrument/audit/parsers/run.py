@@ -21,7 +21,7 @@ PLAIN = {"usb_lost": ASAN + "-Itests -DBOARD_SMK37=1 " + INCLUDE, "two_cores": C
 PROOFS = {"proof_shift": 4, "proof_length": 12, "proof_ring": 5, "proof_pulse": 4, "proof_apart": 3, "proof_scale": 14, "proof_chord": 8}
 FAULTS = re.findall(r'^    apart\("([^"]+)"', (root / here / "faults.c").read_text(), re.M)
 STARTS = 60
-RED_TODAY = ["usb_lost", "fuzz_store", "fuzz_store_legal", "flood", "fuzz_link", "fuzz_link_voice", "fuzz_store_hands", "load_hands", "fuzz_held", "held_speed", "held_stop", "voice_orders"]
+RED_TODAY = ["usb_lost", "fuzz_store", "flood", "fuzz_held", "held_speed", "held_stop", "voice_orders"]
 NO_START = r"ThreadSanitizer: (CHECK failed: tsan_platform_linux|unexpected memory mapping)"
 KEPT = pathlib.Path(os.environ.get("AUDIT_CORPUS", "/tmp/audit-corpus"))
 AT_COMMIT = os.environ.get("AUDIT_COMMIT")
@@ -103,7 +103,7 @@ def check(name, tree, first):
             best = tree / "small"
             shutil.copy(best if best.exists() else crash, tree / "found")
             text = text[-5000:] + "\nINPUT " + (tree / "found").read_bytes().hex()
-            if name.startswith(("fuzz_link", "fuzz_store", "fuzz_held")):
+            if name.startswith(("fuzz_link", "fuzz_store", "fuzz_held", "loops_model")):
                 text += "\nTALKS\n" + shell(f"AUDIT_TALKS=1 {binary} {tree}/found", tree, 60)[1][-3500:]
     return code, text[-9000:] if code else "\n".join(text.splitlines()[-12:])
 
@@ -185,7 +185,9 @@ def starts():
                 (tree / "found").write_bytes(bytes.fromhex(given))
                 if not code:
                     red_now, said = shell(f"{tree}/{name}.run " + ("" if GUIDED else "0 ") + f"{tree}/found", tree, 120)
-                    reason = re.search(r"\b(LINK|STORE): .*|runtime error: .*|ERROR: AddressSanitizer: \S+", said)
+                    if red_now and name == "loops_model":
+                        print(shell(f"AUDIT_TALKS=1 {tree}/{name}.run {tree}/found", tree, 60)[1][:2500], flush=True)
+                    reason = re.search(r"\b(LINK|STORE|MODEL): .*|runtime error: .*|ERROR: AddressSanitizer: \S+", said)
                     print(f"{'RED  ' if red_now else 'green'} {name} {given[:24]}: {what}" + (f"  ->  {reason.group(0)[:130]}" if reason else ""), flush=True)
                     red |= red_now != 0
                 else:

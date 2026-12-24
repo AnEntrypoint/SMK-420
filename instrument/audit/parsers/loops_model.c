@@ -167,6 +167,11 @@ static void run(uint32_t ticks)
     qsort(got, gots, sizeof *got, by_tick);
     qsort(wanted, wanteds, sizeof *wanted, by_tick);
     uint32_t k = 0;
+    if (getenv("AUDIT_TALKS")) {
+        fprintf(stderr, "run %u to %u, loop 0 begins at %u\n", now - ticks, now, pads[0].origin);
+        for (uint32_t i = 0; i < gots; i++) fprintf(stderr, "  heard  at %u: %08x\n", got[i].tick, got[i].what);
+        for (uint32_t i = 0; i < wanteds; i++) fprintf(stderr, "  wanted at %u: %08x%s\n", wanted[i].tick, wanted[i].what, wanted[i].just_struck ? " or not, just struck" : "");
+    }
     for (uint32_t i = 0; i < gots; i++, k++) {
         while (k < wanteds && wanted[k].just_struck && (got[i].tick != wanted[k].tick || got[i].what != wanted[k].what)) k++;
         MUST("which note sounds when", k < wanteds && got[i].tick == wanted[k].tick && got[i].what == wanted[k].what);
@@ -186,6 +191,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     backs = step = stopped = pushes = notes_made = 0;
     for (size_t i = 2; i + 1 < size && pushes < PUSHES - LOOP_COUNT && notes_made < NOTES - 1; i += 2) {
         uint32_t op = data[i] & 15u, high = data[i] >> 4, b = data[i + 1], pad = b & 3u;
+        if (getenv("AUDIT_TALKS")) fprintf(stderr, "%u: op %u, %u\n", now, op, b);
         switch (op) {
         case 0: { int may = take == NO_PAD && pads[pad].state == LOOP_EMPTY; MUST("record", loops_record(&real, pad, now, b >> 7) == may); if (may) { take = pad; pads[pad].state = b >> 7 ? LOOP_WAITING : LOOP_RECORDING; pads[pad].origin = now; } break; }
         case 1: loops_finish(&real, now, 0); model_finish(now); break;
