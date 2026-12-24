@@ -42,7 +42,7 @@ one update ota_test -DBOARD_SMK37=1 -DT_MODEL=1 -- "$package"
 one loader ldr_test -DBOARD_SMK37=1 -- "$out/other.fwsc" "$package"
 fi
 wanted ble || exit $failed
-CC=gcc BLE_TREES=classic python3 tests/ble_tests.py > "$out/ble" 2>&1 || failed=1
+CC=gcc BLE_TREES=classic python3 instrument/audit/parsers/ble_timed.py > "$out/ble" 2>&1 || failed=1
 grep -E 'passed|FAILED|rror|iterative replay|^OK|^Ran ' "$out/ble" | head -80
 many=$(python3 -c 'import sys; sys.path.insert(0, "tests"); import ble_tests; print(len(ble_tests.cases(["classic"])))')
 ran=$(grep -c ': passed (' "$out/ble")

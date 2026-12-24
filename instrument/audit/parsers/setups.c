@@ -163,6 +163,7 @@ static void model(uint32_t many)
         for (uint32_t n = 0; n < count; n++) a[n] = (act_t){OFTEN[rolls(sizeof OFTEN)], (uint8_t)rolls(210)};
         a[0] = (act_t){DO_TOUCH, (uint8_t)rolls(4)};
         a[1] = (act_t){DO_KEEP, (uint8_t)rolls(SETUPS)};
+        if (run % 10u == 0u) { const act_t anew[] = {a[0], a[1], {DO_ERASE, 0}, {DO_RECORD, 0}, {DO_ERASE, 1}, {DO_RECORD, 1}, {DO_CALL, a[1].which}}; memcpy(a, anew, sizeof anew); if (count < 7u) count = 7; }
         if (plays_right(a, count)) continue;
         fails++;
         if (fails > 25u) continue;
@@ -285,8 +286,7 @@ static void crowd(uint32_t values, const char *what)
             const char *w = lines_are_sound(&in.lines, 1);
             if (w) { printf("%s\n", w); lost++; break; }
         }
-        lines_keep(&in, round, 1);
-        if (round == 1u) lines_keep(&in, 0, 0);
+        if (round != 1u) lines_keep(&in, round, 1);
     }
     printf("%s: %u controls, %u moves run, %u sleep, most bends %u, told flat %u times, gave up %u sleeping ones of no setup and %u of a setup\n", what, all, in_state(LINE_ON), in_state(LINE_ASLEEP), most, flat, given, kept_given);
     char text[120];

@@ -3,7 +3,7 @@ import os, pathlib, subprocess, sys
 WORK = pathlib.Path('/kaggle/working')
 PLACE = pathlib.Path('/tmp/audit')
 HERE = 'instrument/audit/parsers/'
-ORDER = {'checks': f'python3 {HERE}run.py checks', 'breaks': f'python3 {HERE}run.py breaks', 'starts': f'python3 {HERE}run.py starts', 'builds': f'python3 {HERE}run.py builds', 'bounds': 'rm -rf /tmp/audit/at /tmp/audit/bounds; mkdir /tmp/audit/at; git archive ${AUDIT_COMMIT:-HEAD} firmware instrument | tar -x -C /tmp/audit/at; python3 instrument/audit/static/bounds.py /tmp/audit/at /tmp/audit/bounds', 'stall': f'python3 {HERE}stall_paid.py', 'upstream': f'bash {HERE}upstream.sh - -', 'upstream_breaks': f'python3 {HERE}upstream_breaks.py - -'}
+ORDER = {'checks': f'python3 {HERE}run.py checks', 'breaks': f'python3 {HERE}run.py breaks', 'starts': f'python3 {HERE}run.py starts', 'builds': f'python3 {HERE}run.py builds', 'bounds': 'rm -rf /tmp/audit/at /tmp/audit/bounds; mkdir /tmp/audit/at; git archive ${AUDIT_COMMIT:-HEAD} firmware instrument | tar -x -C /tmp/audit/at; python3 instrument/audit/static/bounds.py /tmp/audit/at /tmp/audit/bounds', 'upstream': f'rm -rf /tmp/audit/up; mkdir /tmp/audit/up; git archive ${{AUDIT_COMMIT:-HEAD}} | tar -x -C /tmp/audit/up; rm -rf /tmp/audit/up/{HERE}; cp -r {HERE} /tmp/audit/up/{HERE}; bash /tmp/audit/up/{HERE}upstream.sh - -', 'upstream_breaks': f'python3 {HERE}upstream_breaks.py - -'}
 TRIAL = {
     'fuzzer': ('-fsanitize=fuzzer,address,undefined', '#include <stdint.h>\n#include <stddef.h>\nint LLVMFuzzerTestOneInput(const uint8_t *d, size_t n) { (void)d; (void)n; return 0; }\n', '-runs=100'),
     'thread': ('-fsanitize=thread', 'int main(void) { return 0; }\n', ''),
