@@ -12,7 +12,7 @@ screen.h|read_test.c|case J_ALL_FILTER: return middle < 0|case J_ALL_FILTER: ret
 player.h|read_test.c|v->tempo = (uint16_t)((i->beat.follows ? i->beat.far_bpm : i->beat.bpm) / 100u);|v->tempo = (uint16_t)((i->beat.follows ? i->beat.far_bpm : i->beat.bpm) / 101u);
 player.h|read_test.c|v->sound = set_sound(&i->now, sound)->name;|v->sound = set_sound(&i->now, (sound + 1u) % 4u)->name;
 screen.h|read_test.c|(int32_t)(taken / SCR_BAR) + 1);|(int32_t)(taken / SCR_BAR));
-screen.h|read_test.c|    if (length) taken %= length;\n|
+screen.h|values_test.c|    if (length) taken %= length;\n|
 player.h|read_test.c|1u << i->now.root % 12u : 0u;|1u << (i->now.root + 1u) % 12u : 0u;
 ../controls/loops.h|read_test.c|if (loop_sounds(p)) loop_reads(|if (loop_full(p)) loop_reads(
 ../controls/loops.h|read_test.c|if (loop_sounds(p)) loop_reads(|if (0) loop_reads(
