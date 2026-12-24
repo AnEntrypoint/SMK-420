@@ -25,5 +25,6 @@ while read -r name; do
     [ $((number % 5)) = "$share" ] || continue
     echo "PLAYED $name"
     play "$name" "$work/changed" < /dev/null
-    diff "$work/unchanged.told" "$work/changed.told" | grep '^>' || echo "NO CASE TELLS THE DIFFERENCE"
+    told=$(diff "$work/unchanged.told" "$work/changed.told" | grep '^>')
+    echo "${told:-NO CASE TELLS THE DIFFERENCE}"
 done < <(python3 "$here/edges.py" names .)

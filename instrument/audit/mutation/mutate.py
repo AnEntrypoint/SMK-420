@@ -9,7 +9,7 @@ GROUPS = {
     'screen': (ROOT / 'screen', ['*_test.c'], SAN, 60),
 }
 JUDGES = {
-    str(EMULATOR / 'crates/smk37-live/src/hear.rs'): (['rustc', '--edition', '2021', '-O', '-A', 'warnings', '--test', '-o', '{place}/hear', '{place}/tests/hear_limits.rs'], ['{place}/hear', '--test-threads=1']),
+    str(EMULATOR / 'crates/smk37-live/src/hear.rs'): (['rustc', '--edition', '2021', '-O', '-A', 'warnings', '--test', '-o', '{place}/hear', '{place}/tests/hear_limits.rs'], ['prlimit', '--as=4000000000', '{place}/hear', '--test-threads=1']),
     'listen/check.py': (None, ['python3', '{folder}/check_test.py']),
 }
 GIVEN = {'far_test.c': [str(ROOT / 'screen/messages.txt')]}
