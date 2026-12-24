@@ -53,6 +53,29 @@ static uint32_t read_again(const screen_t *s, const uint16_t *glass, int32_t *x,
 }
 
 typedef struct { uint8_t ink[READ_SIDE][READ_SIDE]; int32_t w, h; } read_area_t;
+typedef struct { uint64_t of[4]; } read_column_t;
+
+static void read_empties(read_area_t *a, int32_t x, int32_t y)
+{
+    static int16_t open[READ_DOTS + 4][2];
+    int32_t many = 0;
+    if (!a->ink[y][x]) return;
+    a->ink[y][x] = 0;
+    open[many][0] = (int16_t)x;
+    open[many++][1] = (int16_t)y;
+    while (many) {
+        static const int8_t STEP[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        x = open[--many][0];
+        y = open[many][1];
+        for (uint32_t n = 0; n < 4u; n++) {
+            int32_t to_x = x + STEP[n][0], to_y = y + STEP[n][1];
+            if (to_x < 0 || to_y < 0 || to_x >= a->w || to_y >= a->h || !a->ink[to_y][to_x]) continue;
+            a->ink[to_y][to_x] = 0;
+            open[many][0] = (int16_t)to_x;
+            open[many++][1] = (int16_t)to_y;
+        }
+    }
+}
 
 static int read_area(read_area_t *a, const uint16_t *glass, const stage_item_t *i)
 {
@@ -70,8 +93,9 @@ static int read_area(read_area_t *a, const uint16_t *glass, const stage_item_t *
     for (int32_t y = 0; y < a->h; y++) for (int32_t x = 0; x < a->w; x++) {
         uint16_t c = read_dot(glass, i->x + x, i->y + y);
         a->ink[y][x] = read_apart(c, i->ink) < read_apart(c, paper);
-        inked += a->ink[y][x];
     }
+    for (uint32_t n = 0; n < 4u && a->w && a->h; n++) read_empties(a, n & 1u ? a->w - 1 : 0, n & 2u ? a->h - 1 : 0);
+    for (int32_t y = 0; y < a->h; y++) for (int32_t x = 0; x < a->w; x++) inked += a->ink[y][x];
     return inked != 0;
 }
 
@@ -84,12 +108,23 @@ static int read_glyph(const scr_face_t *f, const scr_glyph_t *g, int32_t x, int3
 
 enum { READ_PENS = (READ_SIDE + 80) * 16, READ_NEVER = 1 << 20 };
 
+static read_column_t read_columns[READ_SIDE];
+
 static int32_t read_unlike(const read_area_t *a, const scr_face_t *f, uint32_t code, int32_t pen, int32_t foot, int32_t times)
 {
     const scr_glyph_t *g = &f->glyphs[code - f->first];
-    int32_t from = (pen >> 4), until = (pen + g->advance * times) >> 4, left = from + g->left * times, top = foot + g->up * times, unlike = 0;
-    for (int32_t x = from; x < until; x++) for (int32_t y = 0; y < a->h; y++) unlike += (x >= 0 && x < a->w && a->ink[y][x]) != read_glyph(f, g, x - left, y - top, times);
-    return unlike;
+    int32_t from = pen >> 4, until = (pen + g->advance * times) >> 4, left = from + g->left * times, top = foot + g->up * times, unlike = 0;
+    for (int32_t x = from; x < until; x++) {
+        read_column_t is = {{0}};
+        if (x >= 0 && x < a->w) is = read_columns[x];
+        if (x >= left && x < left + g->w * times) for (int32_t y = 0; y < g->h * times; y++) {
+            if (!read_glyph(f, g, x - left, y, times)) continue;
+            if (top + y < 0 || top + y >= a->h) { unlike++; continue; }
+            is.of[(top + y) / 64] ^= (uint64_t)1 << (top + y) % 64;
+        }
+        for (uint32_t n = 0; n < 4u; n++) unlike += __builtin_popcountll(is.of[n]);
+    }
+    return code == ' ' ? unlike : unlike + 2 * times * times;
 }
 
 static int32_t read_line(const read_area_t *a, uint32_t style, int32_t foot, int32_t most, char *said)
@@ -140,6 +175,8 @@ static int read_word_new(const uint16_t *glass, const stage_item_t *i, char said
     said[0] = 0;
     if (!read_area(&a, glass, i)) return 0;
     for (int32_t y = 0; y < a.h; y++) for (int32_t x = 0; x < a.w; x++) if (a.ink[y][x]) { if (top < 0) top = y; foot = y + 1; inked++; }
+    memset(read_columns, 0, sizeof read_columns);
+    for (int32_t y = 0; y < a.h; y++) for (int32_t x = 0; x < a.w; x++) if (a.ink[y][x]) read_columns[x].of[y / 64] |= (uint64_t)1 << y % 64;
     best = inked / 3 + 1;
     for (uint32_t style = 0; style < 6u; style++) {
         int32_t times = SCR_STYLE[style].times, high = SCR_FACES[SCR_STYLE[style].face].capital * times, tall = foot - top - high;

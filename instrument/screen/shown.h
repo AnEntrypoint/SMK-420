@@ -11,7 +11,7 @@ static int32_t scr_tenths(uint32_t shows, uint32_t places, int32_t value)
     int32_t percent = (value * 200 / VALUE_TOP + 1) / 2, middle = scr_from_middle(value), place = places > 1u ? (value * (int32_t)(places - 1u) + VALUE_TOP / 2) / VALUE_TOP : 0;
     switch (shows) {
     case SCR_PERCENT: return percent * 10;
-    case SCR_FEEDBACK: return percent * 11;
+    case SCR_FEEDBACK: return (value * 110 + VALUE_TOP / 2) / VALUE_TOP * 10;
     case SCR_BRIGHTNESS: return 500 + percent * 5;
     case SCR_OUTPUT: case SCR_LEVEL: { int32_t level = scr_decibels(value, shows == SCR_LEVEL ? SCR_PLAIN_LEVEL : VALUE_TOP); return level <= SCR_SILENT ? -999 : level * 10; }
     case SCR_TWO_OCTAVES: return scr_two_octaves(value) * 10;

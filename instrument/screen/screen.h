@@ -152,7 +152,7 @@ static void scr_say_value(char *to, uint32_t room, uint32_t shows, uint32_t plac
     if (given && *given) { scr_say(to, room, given); return; }
     switch (shows) {
     case SCR_PERCENT: scr_say_number(to, room, percent); break;
-    case SCR_FEEDBACK: scr_say_number(to, room, percent * 11 / 10); break;
+    case SCR_FEEDBACK: scr_say_number(to, room, (value * 110 + VALUE_TOP / 2) / VALUE_TOP); break;
     case SCR_BRIGHTNESS: scr_say_number(to, room, 50 + percent / 2); break;
     case SCR_TWO_OCTAVES: scr_say_signed(to, room, scr_two_octaves(value)); break;
     case SCR_OUTPUT:
