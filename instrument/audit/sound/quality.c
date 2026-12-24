@@ -373,7 +373,7 @@ static void clicks(void)
             if (event == 7) { snd_reverb_freeze(&rig.reverb, 1); run(300); snd_reverb_freeze(&rig.reverb, 0); }
             if (event == 8) snd_part_all_off(part);
             if (event == 9) snd_part_on_from(part, 48, 40, SND_LOOPS);
-            if (event == 10 || event == 18) snd_rig_kit(&rig, SND_TECHNO + 1u + shift % (SND_KITS - 1u));
+            if (event == 10 || event == 18) snd_rig_kit(&rig, SND_KITS > 1u ? SND_TECHNO + 1u + shift % (SND_KITS - 1u) : 0u);
             if (event == 11) snd_part_off(part, 48);
             if (event == 14) snd_drum_set(&rig.drums, SND_KICK, SND_DRUM_TUNE, 10000);
             if (event == 15) snd_drum_set(&rig.drums, SND_KICK, SND_DRUM_DECAY, 12000);
@@ -607,7 +607,7 @@ static double power(const float *x, uint32_t n) { double sum = 1e-20; for (uint3
 
 static void hiss(void)
 {
-    static const char *const names[SND_DRUMS] = {[SND_RIM] = "rim", [SND_SNARE] = "snare", [SND_CLAP] = "clap", [SND_CLOSED_HAT] = "closed hat", [SND_SHAKER] = "shaker", [SND_TOM] = "tom", [SND_OPEN_HAT] = "open hat", [SND_RIDE] = "ride"};
+    static const char *const names[SND_DRUMS] = {[SND_RIM] = "rim", [SND_SNARE] = "snare", [SND_SECOND] = "second", [SND_CLOSED_HAT] = "closed hat", [SND_SHAKER] = "shaker", [SND_TOM] = "tom", [SND_OPEN_HAT] = "open hat", [SND_RIDE] = "ride"};
     double seam = 0, apart_most = 0, tone_most = 0;
     uint32_t tone_kit = 0, tone_drum = 0, seam_kit = 0, seam_drum = 0, apart_kit = 0, apart_drum = 0, heard = 0, closed = 0, tried = 0;
     for (uint32_t kit = 0; kit < SND_KITS; kit++) for (uint32_t d = 0; d < SND_DRUMS; d++) {

@@ -233,7 +233,7 @@ static void snd_rig_start(snd_rig_t *r, uint8_t *tape, uint32_t tape_bytes, int1
     snd_drums_start(&r->drums, SND_KIT[SND_TECHNO], 9);
     r->drums.shapes = r->shapes.loud;
     r->drums.own = r->own;
-    snd_drum_set(&r->drums, SND_CLAP, SND_DRUM_REVERB, 6345);
+    snd_drum_set(&r->drums, SND_SECOND, SND_DRUM_REVERB, 6345);
     snd_drum_set(&r->drums, SND_LOW_PERC, SND_DRUM_REVERB, 7327);
     snd_drum_set(&r->drums, SND_HIGH_PERC, SND_DRUM_REVERB, 7327);
     snd_drum_set(&r->drums, SND_KICK, SND_DRUM_DRIVE, 2458);
@@ -357,14 +357,14 @@ static void snd_rig_chain(snd_rig_t *r, uint32_t t, int wide, uint32_t thin, uin
     if (t < SND_KINDS) for (uint32_t i = 0; i < 2; i++) page->sent[t][i] = r->part[t].sent[i];
     if (!snd_sound_number(left[steps - 1u]) || (wide && !snd_sound_number(right[steps - 1u]))) { snd_rig_heal_track(r, t, n); return; }
     if (colour->crush != 0.0f || colour->crush_heard != 0.0f) {
-        if (!wide) SND_EACH(i, steps, SND_FOUR) right[i] = left[i];
+        if (!wide) SND_EACH(i, steps, ) right[i] = left[i];
         wide = 1;
         snd_crush_block(colour, left, right, steps);
     } else colour->count = 1.0f;
     snd_drive_steps(&r->drive[t], left, wide ? right : 0, steps, thin);
     snd_filter_steps(&r->filter[t], left, wide ? right : 0, steps, thin);
     if (!snd_colour_rests(colour)) {
-        if (!wide) SND_EACH(i, steps, SND_FOUR) right[i] = left[i];
+        if (!wide) SND_EACH(i, steps, ) right[i] = left[i];
         wide = 1;
     }
     if (wide) snd_colour_steps(colour, left, right, 1.0f / (SND_MOD_BEATS[r->mod] * r->beat), steps, thin);

@@ -60,7 +60,7 @@ static uint32_t joins(void)
         double most_lost = 0.0, most_bright = 0.0;
         const char *lost_by = "none", *bright_by = "none";
         for (uint32_t drum = 0; drum < SND_DRUMS; drum++) for (uint32_t way = 0; way < WAYS; way++) for (uint32_t changes = 0; changes < 2; changes++) for (uint32_t a = 0; a < sizeof AFTER; a++) {
-            uint32_t turns = AT + AFTER[a], other = changes ? (kit + 1u) % SND_KITS : SND_KITS, t = turns * SND_BLOCK;
+            uint32_t turns = AT + AFTER[a], other = changes ? (kit + 1u) % (SND_KITS ? SND_KITS : 1u) : SND_KITS, t = turns * SND_BLOCK;
             for (uint32_t which = 0; which < 4; which++) drum_heard(which, drum, way, turns, other);
             double usual = fmax(around(heard[FULL], t), around(heard[DULL], t));
             for (uint32_t which = FALLS; which <= RISES; which++) {

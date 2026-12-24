@@ -206,7 +206,7 @@ static inline float snd_ceiling(float x)
 static void snd_limiter_block(snd_limiter_t *l, float *left, float *right, uint32_t n)
 {
     float peak = 0.0f;
-    SND_EACH(i, n, SND_TWO) {
+    for (uint32_t i = 0; i < n; i++) {
         float a = snd_abs(left[i]), b = snd_abs(right[i]);
         if (a > peak) peak = a;
         if (b > peak) peak = b;
@@ -216,7 +216,7 @@ static void snd_limiter_block(snd_limiter_t *l, float *left, float *right, uint3
     float goal = l->level > 0.7f ? 0.7f / l->level : 1.0f, gain = snd_clamp(l->reduction, 0.0f, 1.0f), up = (goal - gain) / (float)n;
     if (gain >= 1.0f && goal >= 1.0f && peak <= 0.6f) return;
     l->reduction = goal;
-    SND_EACH(i, n, SND_TWO) {
+    for (uint32_t i = 0; i < n; i++) {
         gain += up;
         left[i] = snd_ceiling(left[i] * gain);
         right[i] = snd_ceiling(right[i] * gain);

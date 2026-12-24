@@ -104,7 +104,7 @@ uint32_t worst_setup(void)
     uint32_t tempo = next();
     snd_rig_tempo(&rig, 60.0f / (60.0f + (float)(tempo % 121u)));
     SAY("tempo %u;", 60u + tempo % 121u);
-    kit = next() % SND_KITS;
+    kit = next() % (SND_KITS ? SND_KITS : 1u);
     snd_rig_kit(&rig, kit);
     SAY(" kit %s;", SND_KIT_NAME[kit]);
     for (uint32_t k = 0; k < SND_KINDS; k++) {
@@ -185,7 +185,7 @@ uint32_t worst_setup(void)
     drum_hard = 1u + (g >> 8) % 127u;
     g = next();
     kit_at = g & 1u ? (g >> 1) % BLOCKS : ~0u;
-    kit = next() % SND_KITS;
+    kit = next() % (SND_KITS ? SND_KITS : 1u);
     g = next();
     throw_at = g & 1u ? (g >> 1) % BLOCKS : ~0u;
     throws = next() % 8u;

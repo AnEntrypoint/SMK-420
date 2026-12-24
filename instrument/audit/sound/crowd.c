@@ -39,7 +39,7 @@ static void begin(uint32_t style)
 {
     snd_rig_start(&rig, tape, sizeof tape, room);
     for (uint32_t k = 0; k < SND_KINDS; k++) snd_rig_sound(&rig, k, style);
-    snd_rig_kit(&rig, style % SND_KITS);
+    snd_rig_kit(&rig, style % (SND_KITS ? SND_KITS : 1u));
     for (uint32_t t = 0; t < SND_TRACKS; t++) { snd_rig_set(&rig, t, SND_TRACK_REVERB, 0); snd_rig_set(&rig, t, SND_TRACK_DELAY, 0); if (dress) snd_rig_set(&rig, t, SND_TRACK_DRIVE, 6000); if (dress > 1) snd_rig_set(&rig, t, SND_FILTER, 8600); }
 }
 static void block(float *both)

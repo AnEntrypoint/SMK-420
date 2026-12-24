@@ -42,7 +42,7 @@ static void knobs_and_roles(void)
     CHECK(fabsf(drums.rumble.amount - 0.25f) < 1e-3f, "half a rumble is %g", (double)drums.rumble.amount);
     CHECK(drums.kicks == (1u << SND_KICK | 1u << SND_KICK_SHORT), "kicks %x", drums.kicks);
     CHECK(drums.closes == 1u << SND_CLOSED_HAT && drums.closed == 1u << SND_OPEN_HAT, "hats %x %x", drums.closes, drums.closed);
-    CHECK(drums.throws == (1u << SND_RIM | 1u << SND_SNARE | 1u << SND_CLAP), "thrown drums %x", drums.throws);
+    CHECK(drums.throws == (1u << SND_RIM | 1u << SND_SNARE | 1u << SND_SECOND), "thrown drums %x", drums.throws);
 }
 
 static void healing(void)

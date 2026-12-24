@@ -43,7 +43,7 @@ QUIET static void fill(void)
         add(t, 0, IN_RIG, AT(level) + (size_t)t * sizeof(float), 1, "level", -1);
     }
 #define DRUM(field, with) add(SND_TRACK_DRUMS, d, IN_DRUM, offsetof(snd_drum_voice_t, field), with, "voice." #field " drum ", d)
-    for (int k = 0; k < 3; k++) { int d = (const int[]){SND_KICK, SND_CLAP, SND_OPEN_HAT}[k]; DRUM(loud, 0); DRUM(velocity, 0); DRUM(gain, 0); DRUM(band[0], 0); DRUM(heard[SND_DRUM_LEVEL], 0); DRUM(target[SND_DRUM_LEVEL], 1); DRUM(target[SND_DRUM_TUNE], 1); }
+    for (int k = 0; k < 3; k++) { int d = (const int[]){SND_KICK, SND_SECOND, SND_OPEN_HAT}[k]; DRUM(loud, 0); DRUM(velocity, 0); DRUM(gain, 0); DRUM(band[0], 0); DRUM(heard[SND_DRUM_LEVEL], 0); DRUM(target[SND_DRUM_LEVEL], 1); DRUM(target[SND_DRUM_TUNE], 1); }
 #define DRUMS(field, with) add(SND_TRACK_DRUMS, 0, IN_RIG, AT(field), with, #field, -1)
     DRUMS(drums.rest[0], 0); DRUMS(drums.rumble.follow, 0); DRUMS(drums.rumble.low[0], 0); DRUMS(drums.rumble.heard, 0); DRUMS(drums.rumble.amount, 1);
 #define BOTH(field, with) add(SHARED, 0, IN_RIG, AT(field), with, #field, -1)
@@ -62,7 +62,7 @@ QUIET static void fill(void)
 QUIET static void strike(snd_rig_t *r, int track, int source)
 {
     if (track >= 0 && track < SND_KINDS) snd_part_on_from(&r->part[track], 50, 110, (uint32_t)source);
-    else for (uint32_t d = 0; d < 3; d++) snd_rig_hit(r, (const uint32_t[]){SND_KICK, SND_CLAP, SND_OPEN_HAT}[d], 110);
+    else for (uint32_t d = 0; d < 3; d++) snd_rig_hit(r, (const uint32_t[]){SND_KICK, SND_SECOND, SND_OPEN_HAT}[d], 110);
     if (track < 0 || track == SHARED) for (uint32_t t = 0; t < SND_KINDS; t++) snd_part_on(&r->part[t], 50, 110);
 }
 

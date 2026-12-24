@@ -6,7 +6,7 @@
 
 static snd_drums_t drums;
 static float kick[LONGEST], to_reverb[SND_BLOCK], to_delay[SND_BLOCK];
-static const char *const NAME[SND_DRUMS] = {"KICK", "RIM", "SNARE", "CLAP", "KICK_SHORT", "LOW_PERC", "CLOSED_HAT", "HIGH_PERC", "SHAKER", "TOM", "OPEN_HAT", "RIDE"};
+static const char *const NAME[SND_DRUMS] = {"KICK", "RIM", "SNARE", "SECOND", "KICK_SHORT", "LOW_PERC", "CLOSED_HAT", "HIGH_PERC", "SHAKER", "TOM", "OPEN_HAT", "RIDE"};
 static const double WANT[SND_DRUMS] = {-15, -25, -20, -20, -17, -22, -28, -25, -28, -20, -25, -26};
 
 static void run(uint32_t from, uint32_t frames)

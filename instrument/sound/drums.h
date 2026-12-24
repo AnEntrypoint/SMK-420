@@ -7,7 +7,7 @@
 #include "sine.h"
 
 enum snd_drum_name {
-    SND_KICK, SND_RIM, SND_SNARE, SND_CLAP, SND_KICK_SHORT, SND_LOW_PERC, SND_CLOSED_HAT, SND_HIGH_PERC,
+    SND_KICK, SND_RIM, SND_SNARE, SND_SECOND, SND_KICK_SHORT, SND_LOW_PERC, SND_CLOSED_HAT, SND_HIGH_PERC,
     SND_SHAKER, SND_TOM, SND_OPEN_HAT, SND_RIDE, SND_DRUMS
 };
 enum snd_drum_control { SND_DRUM_TUNE, SND_DRUM_DECAY, SND_DRUM_RING, SND_DRUM_SHAPE, SND_DRUM_COLOUR, SND_DRUM_DRIVE, SND_DRUM_LEVEL,
@@ -15,9 +15,9 @@ enum snd_drum_control { SND_DRUM_TUNE, SND_DRUM_DECAY, SND_DRUM_RING, SND_DRUM_S
 enum { SND_KITS = 6 + SND_PASSED_KITS, SND_DRUM_RAMPS = 10, SND_HISS_WORDS = 34816, SND_HISS_TRIED = 1024, SND_DRUMS_LIVE = 2, SND_DRUM_GROUPS = 4, SND_DRUM_LINES = 5 };
 enum snd_drum_role { SND_ROLE_KICK = 1, SND_ROLE_CLOSES = 2, SND_ROLE_CLOSED = 4, SND_ROLE_THROWN = 8, SND_ROLE_PLAIN = 128 };
 enum snd_drum_stuff { SND_STUFF_LOW, SND_STUFF_SKIN, SND_STUFF_WOOD, SND_STUFF_METAL, SND_STUFF_NOISE };
-static const uint8_t SND_ROLE_OF[SND_DRUMS] = {[SND_KICK] = SND_ROLE_KICK, [SND_KICK_SHORT] = SND_ROLE_KICK, [SND_CLOSED_HAT] = SND_ROLE_CLOSES, [SND_OPEN_HAT] = SND_ROLE_CLOSED, [SND_RIM] = SND_ROLE_THROWN, [SND_SNARE] = SND_ROLE_THROWN, [SND_CLAP] = SND_ROLE_THROWN};
-static const uint16_t SND_HISS_LENGTH[SND_DRUMS] = {[SND_RIM] = 2048, [SND_SNARE] = 4096, [SND_CLAP] = 4096, [SND_CLOSED_HAT] = 8192, [SND_SHAKER] = 2048, [SND_TOM] = 2048, [SND_OPEN_HAT] = 8192, [SND_RIDE] = 4096};
-static const uint16_t SND_HISS_AT[SND_DRUMS] = {[SND_RIM] = 0, [SND_SNARE] = 2048, [SND_CLAP] = 6144, [SND_CLOSED_HAT] = 10240, [SND_SHAKER] = 18432, [SND_TOM] = 20480, [SND_OPEN_HAT] = 22528, [SND_RIDE] = 30720};
+static const uint8_t SND_ROLE_OF[SND_DRUMS] = {[SND_KICK] = SND_ROLE_KICK, [SND_KICK_SHORT] = SND_ROLE_KICK, [SND_CLOSED_HAT] = SND_ROLE_CLOSES, [SND_OPEN_HAT] = SND_ROLE_CLOSED, [SND_RIM] = SND_ROLE_THROWN, [SND_SNARE] = SND_ROLE_THROWN, [SND_SECOND] = SND_ROLE_THROWN};
+static const uint16_t SND_HISS_LENGTH[SND_DRUMS] = {[SND_RIM] = 2048, [SND_SNARE] = 4096, [SND_SECOND] = 4096, [SND_CLOSED_HAT] = 8192, [SND_SHAKER] = 2048, [SND_TOM] = 2048, [SND_OPEN_HAT] = 8192, [SND_RIDE] = 4096};
+static const uint16_t SND_HISS_AT[SND_DRUMS] = {[SND_RIM] = 0, [SND_SNARE] = 2048, [SND_SECOND] = 6144, [SND_CLOSED_HAT] = 10240, [SND_SHAKER] = 18432, [SND_TOM] = 20480, [SND_OPEN_HAT] = 22528, [SND_RIDE] = 30720};
 
 typedef struct {
     float note, drop, drop_time, snap, hold, decay, tone, push, click, ring, ratio;
@@ -100,7 +100,7 @@ static const snd_drum_t *snd_drum_of(const snd_drums_t *d, uint32_t drum)
     return v->sounds && v->of ? v->of : &d->kit[drum];
 }
 
-static uint32_t snd_drum_role(const snd_drum_t *kit, uint32_t drum) { return kit[drum].role ? kit[drum].role : SND_ROLE_OF[drum]; }
+static uint32_t snd_drum_role(const snd_drum_t *kit, uint32_t drum) { return kit && kit[drum].role ? kit[drum].role : SND_ROLE_OF[drum]; }
 
 static void snd_drums_room(snd_drums_t *d, const snd_drum_t *kit, uint16_t *length)
 {
@@ -966,9 +966,9 @@ static void snd_drum_alone(snd_drums_t *d, uint32_t drum, uint32_t core, uint32_
     }
     float one[SND_BLOCK], over = 1.0f / (float)n, wet = v->wet_was, echo = v->echo_was, apart = snd_drum_of(d, drum)->side;
     float wet_up = (v->heard[SND_DRUM_REVERB] - wet) * over, echo_up = (v->heard[SND_DRUM_DELAY] - echo) * over;
-    SND_EACH(i, n, SND_TWO) one[i] = 0.0f;
+    SND_EACH(i, n, ) one[i] = 0.0f;
     snd_drum_block(d, drum, one, n);
-    if (d->kicks >> drum & 1u) SND_EACH(i, n, SND_TWO) kick[i] += one[i];
+    if (d->kicks >> drum & 1u) SND_EACH(i, n, ) kick[i] += one[i];
     SND_EACH(i, n, SND_TWO) {
         float x = one[i];
         mid[i] += x;
@@ -1025,7 +1025,7 @@ static void snd_drums_close(snd_drums_t *d, float *left, float *right, float *ki
     }
     if (d->rest[0] != 0.0f || d->rest[2] != 0.0f || d->rest[3] != 0.0f) {
         float mid = d->rest[0], wide = d->rest[1], wet = d->rest[2], echo = d->rest[3];
-        SND_EACH(i, n, SND_TWO) {
+        SND_EACH(i, n, ) {
             mid *= 0.978f;
             wide *= 0.978f;
             wet *= 0.978f;
