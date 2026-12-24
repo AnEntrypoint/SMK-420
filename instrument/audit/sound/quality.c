@@ -1,8 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 lanmower */
+#define _GNU_SOURCE
 #include <fenv.h>
 #include <math.h>
 #include <pthread.h>
+#include <sched.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -45,7 +47,24 @@ static int midi_track_emit(uint32_t packet) { (void)packet; return 1; }
 static int32_t smk_pad_take(void) { return -1; }
 static int audio_worker_submit(void (*run)(void *), void *with) { run(with); return 1; }
 static int audio_worker_join(void) { return 1; }
-#include "../../instrument/sound/voice.h"
+static struct { uint32_t count; } fm1_core1_fault;
+#define FM1_TICKS_PER_US 1u
+static void fm1_aw_fence(void) {}
+static void fm1_aw_relax(void) {}
+static _Thread_local uint32_t yields;
+static int two_cores;
+static void waits(void) { if (two_cores && ++yields % 16u == 0) sched_yield(); }
+static void arrives(void) { if (two_cores && (yields = yields * 1664525u + 1013904223u) >> 29 == 0) sched_yield(); }
+#define SND_PAUSE() waits()
+#define SND_ARRIVE() arrives()
+#include "../../instrument/sound/jobs.h"
+#undef SND_FENCE
+#undef SND_LOAD
+#undef SND_STORE
+#undef SND_ARRIVE
+#undef SND_PAUSE
+#undef SND_STUCK
+#undef SND_JOB_RUN
 #include "instrument.c"
 
 enum { MOST = 44100 * 24, FRAMES = 32768 };
@@ -65,7 +84,7 @@ static double jolt(const float *x, uint32_t from, uint32_t to)
     return most;
 }
 static void begin(void) { memset(rig_room, 0, sizeof rig_room); snd_rig_start(&rig, rig_tape, TAPE_BYTES, rig_room); at_frame = 0; }
-static void as_played(float *l, float *r) { jobs_run((1u << JOBS) - 1u); snd_rig_mix_apart(&rig, l, r, SND_BLOCK); }
+static void as_played(float *l, float *r) { snd_jobs_start(&jobs); snd_jobs_run(&rig, &jobs, 0); snd_rig_mix_apart(&rig, l, r, SND_BLOCK); }
 static void run(uint32_t blocks) { while (blocks-- && at_frame + SND_BLOCK <= MOST) { as_played(left + at_frame, right + at_frame); at_frame += SND_BLOCK; } }
 static uint32_t dice(uint32_t *seed) { *seed ^= *seed << 13; *seed ^= *seed >> 17; *seed ^= *seed << 5; return *seed; }
 
@@ -272,11 +291,10 @@ static void folded(void)
         for (uint32_t at = 0; at < FRAMES; at += SND_BLOCK, phase += step * SND_BLOCK) {
             snd_stack_t k;
             float to[SND_BLOCK];
-            static float jumps[2][SND_BLOCK + 2];
-            float (*where)[SND_BLOCK + 2] = jumps;
+            static __typeof__(*k.jump) jumps[2];
             memset(jumps, 0, sizeof jumps);
             memset(&k, 0, sizeof k);
-            if (sizeof k.jump == sizeof where) memcpy(&k.jump, &where, sizeof where);
+            k.jump = jumps;
             if (wave == 2) snd_saw_synced(&k, SND_BLOCK, phase, step, 1.5f, 1.0f, 0.0f);
             else snd_saw(&k, SND_BLOCK, phase, step, 1.0f, 0.0f);
             if (wave == 1) snd_saw(&k, SND_BLOCK, phase + 0x60000000u, step, -1.0f, 0.0f);
@@ -428,30 +446,47 @@ static void paces(void)
     SAY(fabs(away) < 0.1, "after an hour at the chip's real rate the beat is %.2f s ahead, 124 plays as %.3f", away, beats / 60.0);
 }
 
+static uint32_t sum_of(float heard[2][SND_BLOCK])
+{
+    uint32_t sum = 2166136261u, words[2 * SND_BLOCK];
+    memcpy(words, heard, sizeof words);
+    for (uint32_t i = 0; i < 2 * SND_BLOCK; i++) sum = (sum ^ words[i]) * 16777619u;
+    return sum;
+}
+
+static void in_any_order(uint32_t *order)
+{
+    for (uint32_t done = 0; done != SND_JOB_ALL;) {
+        uint32_t ready[SND_JOBS], n = 0;
+        for (uint32_t job = 0; job < SND_JOBS; job++) if (!(done >> job & 1u) && snd_jobs_pick(SND_JOB_ALL & ~(1u << job), done) == job) ready[n++] = job;
+        uint32_t job = ready[dice(order) % n];
+        snd_job_run(&rig, job, dice(order) & 1u);
+        done |= 1u << job;
+    }
+}
+
 static void apart(void)
 {
     enum { BLOCKS = 20000, HEARD = 1500 * SND_BLOCK };
-    static const uint8_t orders[5][JOBS] = {{0, 1, 2, 3, 4, 5}, {5, 4, 3, 2, 1, 0}, {5, 0, 1, 2, 3, 4}, {3, 4, 2, 5, 0, 1}, {1, 5, 0, 4, 3, 2}};
     static uint32_t sums[BLOCKS];
     uint32_t other = 0;
     double most = 0;
     for (uint32_t o = 0; o < 5; o++) {
-        uint32_t seed = 4711;
+        uint32_t seed = 4711, order = 977u * o + 1u;
         begin();
         for (uint32_t block = 0; block < BLOCKS; block++) {
             float heard[2][SND_BLOCK];
             for (uint32_t k = dice(&seed) % 3u; k; k--) anything(&seed);
-            for (uint32_t k = 0; k < JOBS; k++) rig_job(orders[o][k]);
+            if (o) in_any_order(&order);
+            else { snd_jobs_start(&jobs); snd_jobs_run(&rig, &jobs, 0); }
             snd_rig_mix_apart(&rig, heard[0], heard[1], SND_BLOCK);
             most = fmax(most, fmax(peak(heard[0], SND_BLOCK), peak(heard[1], SND_BLOCK)));
-            uint32_t sum = 2166136261u, words[2 * SND_BLOCK];
-            memcpy(words, heard, sizeof words);
-            for (uint32_t i = 0; i < 2 * SND_BLOCK; i++) sum = (sum ^ words[i]) * 16777619u;
+            uint32_t sum = sum_of(heard);
             if (!o) sums[block] = sum;
             else other += sums[block] != sum;
         }
     }
-    SAY(!other && most <= 0.881, "tracks and effects in five orders give the same bits: %u of %u blocks differ, peak %.3f", other, 4 * BLOCKS, most);
+    SAY(!other && most <= 0.881, "the pieces of a block in any allowed order, on either core's desk, give the same bits: %u of %u blocks differ, peak %.3f", other, 4 * BLOCKS, most);
     static float kept[3][HEARD];
     for (uint32_t way = 0; way < 3; way++) {
         begin();
@@ -497,7 +532,7 @@ static void hiss(void)
     uint32_t tone_kit = 0, tone_drum = 0, seam_kit = 0, seam_drum = 0, apart_kit = 0, apart_drum = 0, heard = 0, tried = 0;
     for (uint32_t kit = 0; kit < SND_KITS; kit++) for (uint32_t d = 0; d < SND_DRUMS; d++) {
         if (!(SND_KIT[kit][d].noise > 0.0f)) continue;
-        uint32_t length = SND_HISS_LENGTH[d];
+        const uint32_t length = SND_HISS_LENGTH[d];
         double levels[2] = {0, 0}, bright[2] = {0, 0};
         for (uint32_t round = 0; round < 16; round++) for (uint32_t way = 0; way < 2; way++) {
             one_hit(kit, d, -1, way ? 1600 + 7 * round : round, 60);
@@ -510,58 +545,84 @@ static void hiss(void)
         double tone = 10 * log10(bright[1] / levels[1] / (bright[0] / levels[0]));
         if (fabs(tone) > fabs(tone_most)) { tone_most = tone; tone_kit = kit; tone_drum = d; }
         const int8_t *loop = rig.drums.loops + SND_HISS_AT[d];
-        double inside = 1, across = 0;
-        for (uint32_t i = 0; i < length; i++) {
-            double x[5];
-            for (uint32_t k = 0; k < 5; k++) x[k] = loop[(i + k) % length];
-            double jump = fabs(x[0] - 4 * x[1] + 6 * x[2] - 4 * x[3] + x[4]);
-            if (i + 4 < length) inside = fmax(inside, jump); else across = fmax(across, jump);
+        double most = 0, all = 0;
+        for (uint32_t i = 0; i + 4 < length; i++) {
+            double jump = (double)loop[i] - 4 * (double)loop[i + 1] + 6 * (double)loop[i + 2] - 4 * (double)loop[i + 3] + (double)loop[i + 4];
+            most = fmax(most, fabs(jump));
+            all += jump * jump;
         }
-        if (across / inside > seam) { seam = across / inside; seam_kit = kit; seam_drum = d; }
+        double stands = most / sqrt(all / (length - 4));
+        if (stands > seam) { seam = stands; seam_kit = kit; seam_drum = d; }
         for (uint32_t longer = 0; longer < 2; longer++) {
-            double same[2], fall = 0;
+            enum { PIECE = 2048, NEAR = 882, FAR = 17640 };
+            double same[2] = {0, 0}, fall = 0;
+            uint32_t lag[2] = {0, 0};
             for (uint32_t way = 0; way < 2; way++) {
                 one_hit(kit, d, longer ? SND_TOP : -1, way ? 1600 : 0, 1000);
-                const float *x = left + 2048, *y = x + length;
-                double both = 0, one = power(x, length), next = power(y, length);
-                for (uint32_t i = 0; i < length; i++) both += (double)x[i] * (double)y[i];
-                same[way] = both / sqrt(one * next);
-                fall = 10 * log10(next / one);
+                const float *x = left + 1024;
+                double one = power(x, PIECE), next = power(x + NEAR, PIECE);
+                for (uint32_t l = NEAR; l < FAR; l++) {
+                    double both = 0;
+                    for (uint32_t i = 0; i < PIECE; i++) both += (double)x[i] * (double)x[i + l];
+                    double like = both / sqrt(one * next), softer = 10 * log10(next / one);
+                    if (softer > -30 && like > same[way]) { same[way] = like; lag[way] = l; if (way) fall = softer; }
+                    next += (double)x[l + PIECE] * (double)x[l + PIECE] - (double)x[l] * (double)x[l];
+                }
             }
             tried++;
-            int again = same[1] > 0.5 && same[1] > same[0] + 0.3 && fall > -20;
+            int again = same[1] > 0.6 && same[1] > same[0] + 0.3;
             heard += again;
-            if (!kit || again) printf("    kit %u %-10s %s: every %3.0f ms the same again, likeness %.2f (without the loop %.2f), each time %.1f dB softer\n", kit, names[d], longer ? "longest" : "as it is", 1000.0 * length / REAL_RATE, same[1], same[0], -fall);
+            if (!kit || again) printf("    kit %u %-10s %s: likest itself after %3.0f ms, %.2f, %.1f dB softer (without the loop %.2f)\n", kit, names[d], longer ? "longest" : "as it is", 1000.0 * lag[1] / REAL_RATE, same[1], -fall, same[0]);
         }
     }
-    SAY(seam <= 1.0, "the ends of the loops meet: jump there at most %.2f of the largest inside, %s of kit %u", seam, names[seam_drum], seam_kit);
+    SAY(seam < 6.0, "no sample of a loop stands out: the largest bend is %.1f times the usual one, %s of kit %u", seam, names[seam_drum], seam_kit);
     SAY(fabs(apart_most) < 1.5, "worked out ahead or at the hit, the drum is as loud: at most %.2f dB apart, %s of kit %u", apart_most, names[apart_drum], apart_kit);
     SAY(fabs(tone_most) < 1.5, "and as bright: at most %.2f dB apart, %s of kit %u", tone_most, names[tone_drum], tone_kit);
-    SAY(!heard, "no hiss repeats itself less than 20 dB softer: %u of %u do", heard, tried);
+    SAY(!heard, "no hiss comes back within a hit, 20 to 400 ms later and less than 30 dB softer: %u of %u do", heard, tried);
 }
 
 static uint32_t races;
 __attribute__((no_sanitize_thread, used)) void __tsan_on_report(void *report) { (void)report; races++; }
-static void *second_core(void *jobs) { jobs_run((uint32_t)(uintptr_t)jobs); return 0; }
+static void *second_core(void *unused) { (void)unused; snd_jobs_run(&rig, &jobs, 1); return 0; }
 static void cores(void)
 {
-    uint32_t seed = 31, blocks = 0;
+    enum { BLOCKS = 2600 };
+    static uint32_t alone[BLOCKS];
+    uint32_t differ = 0, twice = 0, never = 0, shared = 0;
     int watched = 0;
 #ifdef __SANITIZE_THREAD__
     watched = 1;
 #endif
-    begin();
-    for (uint32_t t = 0; t < SND_TRACKS; t++) { snd_rig_set(&rig, t, SND_TRACK_REVERB, 9000); snd_rig_set(&rig, t, SND_TRACK_DELAY, 9000); }
-    for (uint32_t round = 0; round < 40; round++) for (uint32_t split = 0; split < 1u << JOBS; split++, blocks++) {
-        float l[SND_BLOCK], r[SND_BLOCK];
-        pthread_t far;
-        for (uint32_t k = dice(&seed) % 4u; k; k--) anything(&seed);
-        if (pthread_create(&far, 0, second_core, (void *)(uintptr_t)split)) { watched = 0; break; }
-        jobs_run(~split & ((1u << JOBS) - 1u));
-        pthread_join(far, 0);
-        snd_rig_mix_apart(&rig, l, r, SND_BLOCK);
+    for (uint32_t way = 0; way < 2; way++) {
+        uint32_t seed = 31;
+        begin();
+        two_cores = (int)way;
+        for (uint32_t t = 0; t < SND_TRACKS; t++) { snd_rig_set(&rig, t, SND_TRACK_REVERB, 9000); snd_rig_set(&rig, t, SND_TRACK_DELAY, 9000); }
+        for (uint32_t block = 0; block < BLOCKS; block++) {
+            float heard[2][SND_BLOCK];
+            pthread_t far;
+            for (uint32_t k = dice(&seed) % 4u; k; k--) anything(&seed);
+            snd_jobs_start(&jobs);
+            if (way && pthread_create(&far, 0, second_core, 0)) { watched = 0; break; }
+            snd_jobs_run(&rig, &jobs, 0);
+            if (way) {
+                pthread_join(far, 0);
+                uint32_t both = jobs.hand[0].done.word & jobs.hand[1].done.word, any = jobs.hand[0].done.word | jobs.hand[1].done.word;
+                twice += both != 0;
+                never += any != SND_JOB_ALL;
+                shared += jobs.hand[0].done.word && jobs.hand[1].done.word;
+            }
+            snd_rig_mix_apart(&rig, heard[0], heard[1], SND_BLOCK);
+            uint32_t sum = sum_of(heard);
+            if (way) differ += alone[block] != sum;
+            else alone[block] = sum;
+        }
     }
-    SAY(watched && !races, "every share of the jobs between two cores, %u blocks: %u places used by both at once%s", blocks, races, watched ? "" : ", nobody watched");
+    two_cores = 0;
+    SAY(watched && !races, "two cores over one list, %u blocks: %u places used by both at once%s", BLOCKS, races, watched ? "" : ", nobody watched");
+    SAY(shared > BLOCKS / 2, "both cores had pieces in %u of them", shared);
+    SAY(!twice && !never, "blocks with a piece done twice %u, never %u", twice, never);
+    SAY(!differ, "blocks that sound otherwise than on one core: %u", differ);
 }
 
 static const struct { const char *name; void (*test)(void); } TESTS[] = {{"hiss", hiss}, {"apart", apart}, {"cores", cores}, {"numbers", numbers}, {"healing", healing}, {"tiny", tiny}, {"offset", offset}, {"folded", folded}, {"tuned", tuned}, {"clicks", clicks}, {"whole", whole}, {"paces", paces}};

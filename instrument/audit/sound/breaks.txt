@@ -16,7 +16,9 @@ paces|controls/instrument.h|(256u * TICKS_A_BEAT)) *|(250u * TICKS_A_BEAT)) *
 healing|sound/voice.h|float voices = snd_clamp(p->heard[SND_WIDTH], 1.0f, (float)SND_OSCILLATORS), most|float voices = p->heard[SND_WIDTH], most
 ?apart|sound/rig.h|snd_rig_effects_of(r, &r->page[~r->front & 1u]);|snd_rig_effects_of(r, &r->page[r->front & 1u]);
 ?apart|sound/rig.h|snd_rig_effects_of(r, &r->page[~r->front & 1u], n);|snd_rig_effects_of(r, &r->page[r->front & 1u], n);
-?cores|sound/rig.h|wet[i] += 0.24f * x;|wet[i] += 0.24f * x; r->kick[i] = 0.0f;
-?cores|sound/rig.h|wet[i] += 0.12f * (x + y);|wet[i] += 0.12f * (x + y); r->kick[i] = 0.0f;
 hiss|sound/drums.h|y = snd_clamp(y * over, -127.0f, 127.0f);|y = snd_clamp(made == SND_HISS_TRIED ? 127.0f : y * over, -127.0f, 127.0f);
 hiss|sound/drums.h|h->size = h->peak * (1.0f / 127.0f);|h->size = h->peak * (1.0f / 64.0f);
+cores|sound/jobs.h|    if (sure && !(claimed >> job & 1u)) {|    if (1) {
+cores|sound/jobs.h|    if (!(SND_JOB_PAD_PARTS & ~done)) ready|    if (1) ready
+apart|sound/jobs.h|    if (!(SND_JOB_STAB_PARTS & ~done)) ready|    if (1) ready
+hiss|sound/drums.h|            if (strays) {|            if (0) {

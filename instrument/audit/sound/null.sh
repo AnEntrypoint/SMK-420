@@ -5,11 +5,14 @@ root=$(cd "$here/../../.." && pwd)
 before=${1:?usage: null.sh BEFORE AFTER WORK}
 after=${2:?usage: null.sh BEFORE AFTER WORK}
 work=${3:?usage: null.sh BEFORE AFTER WORK}
+export PYTHONPATH=$here
 mkdir -p "$work"
 for commit in "$before" "$after"; do
-    git -C "$root" cat-file -e "$commit^{commit}" 2>/dev/null || git -C "$root" fetch -q --depth 1 origin "$commit"
+    given=${commit%=}
+    git -C "$root" cat-file -e "$given^{commit}" 2>/dev/null || git -C "$root" fetch -q --depth 1 origin "$given"
     mkdir -p "$work/$commit"
-    git -C "$root" archive "$commit" instrument/sound | tar -x -C "$work/$commit"
+    git -C "$root" archive "$given" instrument/sound | tar -x -C "$work/$commit"
+    if [ "$given" != "$commit" ]; then python3 -c 'import pathlib, sys; from nearer import FULL, UNSEEN, put; put(pathlib.Path(sys.argv[1]), FULL); print(UNSEEN)' "$work/$commit/instrument/sound"; fi
 done
 own=$work/$after/instrument/sound
 grep -q 'if (t != SND_BASS) snd_rig_set' "$own/null.c"

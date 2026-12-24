@@ -27,14 +27,29 @@ WORST = [(2, 1, 81, 8192, 11468, 11500), (2, 1, 84, 8192, 11468, 11500), (2, 1, 
          (3, 1, 90, 8192, 11468, 10800), (3, 3, 90, 8192, 11468, 10800), (3, 3, 90, 16383, 11468, 9000), (3, 1, 75, 8192, 11468, 10800), (3, 0, 84, 8192, 11468, 10800)]
 
 
-def build(work, commit):
-    red, commit = commit.endswith('!'), commit.rstrip('!')
+FULL = [('voice.h', 'uint8_t halved = n == SND_BLOCK &&', 'uint8_t halved = 0 && n == SND_BLOCK &&'), ('drums.h', 'int slow = push ==', 'int slow = 0 && push ==')]
+UNSEEN = '''the reference is made of the same sources at full rate: it shares, and so cannot show, a fault in what both renderings run
+  not judged at all: loudness and balance, timbre, envelopes and patches, whether a sound is the one that was wanted
+  judged only by quality.c on its own scale: tuning, folding of the full rate itself, offset, clicks, repeating hiss, not-a-number
+  not covered by the switch: delay, reverb, returns and their raising, which run at half rate in both'''
+
+
+def put(folder, places):
+    for name, old, new in places:
+        text = (folder / name).read_text()
+        assert text.count(old) == 1, (name, old, text.count(old))
+        (folder / name).write_text(text.replace(old, new))
+
+
+def build(work, commit, faults=(), label=''):
+    red, full, commit = commit.endswith('!'), commit.endswith('='), commit.rstrip('!=')
     here = commit == 'here'
     if not here and subprocess.run(['git', '-C', ROOT, 'cat-file', '-e', commit + '^{commit}'], capture_output=True).returncode:
         subprocess.run(['git', '-C', ROOT, 'fetch', '-q', '--depth', '1', 'origin', commit], check=True)
-    folder = work / (commit[:12] + ('-red' if red else ''))
+    folder = work / (commit[:12] + label + ('-red' if red else '-full' if full else ''))
     folder.mkdir(parents=True, exist_ok=True)
     subprocess.run(f'cp {ROOT}/instrument/sound/*.h {folder}' if here else f'git -C {ROOT} archive {commit} instrument/sound | tar -x --strip-components=2 -C {folder}', shell=True, check=True)
+    put(folder, [*faults, *(FULL if full else [])])
     if red:
         path = folder / 'voice.h'
         text = path.read_text()
@@ -115,6 +130,8 @@ def main(work, commits, tones=False):
     work = pathlib.Path(work)
     programs = [build(work, commit) for commit in commits]
     names = [commit[:7] + commit[40:] for commit in commits]
+    if commits[0].endswith('='):
+        print(UNSEEN)
     drums = [(k, d, f'{STYLES[k]} {name}') for k in range(6) for d, name in enumerate(DRUMS)]
     groups = [(f'drums at velocity {v}', [(name, ('drum', k, d, HITS, v), 2048) for k, d, name in drums]) for v in (30, 70, 100, 127)]
     groups.append(('drums within half a second after another kit', [(name, ('fresh', k, d, HITS, 100), 2048) for k, d, name in drums]))
@@ -139,6 +156,8 @@ def main(work, commits, tones=False):
         for i, name in enumerate(names):
             loud = [said[i][0] for _, _, said in results]
             print(f'  {name}: over -60 dB in {sum(x > -60 for x in loud)}, worst {max(loud):.1f} dB, all together at most {max(said[i][2] for _, _, said in results):.1f} dB; {MORE} dB over {names[0]} and over -60 dB in {sum(said[i][0] > max(-60, said[0][0] + MORE) for _, _, said in results)}')
+        shared = [said[0] for _, _, said in results if said[0][0] > -60 and said[1][0] > -60]
+        print(f'  over -60 dB in {names[0]} and {names[1]} alike, so no fault of {names[1]} alone but a fault all the same: {len(shared)} plays, worst {max((x[0] for x in shared), default=-200):.1f} dB')
         def over(said):
             return said[1][0] - max(-60, said[0][0] + MORE)
 
@@ -159,13 +178,16 @@ def main(work, commits, tones=False):
 
 def short(work, before, after):
     programs = [build(pathlib.Path(work), commit) for commit in (before, after)]
-    bad = 0
+    bad = shared = 0
+    if before.endswith('='):
+        print(UNSEEN)
     with concurrent.futures.ThreadPoolExecutor(JOBS) as pool:
         for (k, s, note, shape, resonance), cut, (old, new) in pool.map(lambda c: folded(c[:5], programs, programs[1], c[5]), WORST):
             wrong = new[0] > max(-60, old[0] + MORE)
             bad += wrong
+            shared += new[0] > -60 and old[0] > -60
             print(f'{"FAIL" if wrong else "ok  "} {STYLES[s]} {KINDS[k]} note {note} shape {shape} resonance {resonance / 16383:.1f} cutoff {cut / 100}: {new[1]:.0f} Hz {new[0]:.1f} dB, before {old[1]:.0f} Hz {old[0]:.1f} dB', flush=True)
-    print(f'{bad} of {len(WORST)} fold above -60 dB and {MORE} dB more than {before[:7]}')
+    print(f'{bad} of {len(WORST)} fold above -60 dB and {MORE} dB more than {before[:7]}{before[40:]}; {shared} fold above -60 dB in both')
     return int(bad > 0)
 
 
