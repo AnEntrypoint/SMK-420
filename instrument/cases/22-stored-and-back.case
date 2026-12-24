@@ -286,7 +286,7 @@ played length under open by 30
 loop onsets 4 every 500
 
 case a-knob-turned-past-a-loop-of-half-a-beat-is-stored
-covers k4:s k1 k2 octave---and-+@held-1-s k8,-low-a@globe
+covers k4:s k5 k6:s octave---and-+@held-1-s k8,-low-a@globe
 in S
 tap PAD1
 wait 440
@@ -299,13 +299,13 @@ turn K4 -6 over 60
 wait 480
 turn K4 -6 over 60
 wait 700
-turn K1 20 over 200
+turn K5 8 over 200
 wait 700
-turn K2 20 over 200
-wait 700
+turn K6 8 over 200
+wait 2500
 knob K4 is moving
-knob K1 is 100
-knob K2 is 100
+knob K5 is moving
+knob K6 is moving
 short repeats every 250
 tap PLAY
 wait 3000
@@ -330,12 +330,12 @@ wait 800
 tap PLAY
 wait 3000
 knob K4 is moving
-knob K1 is 100
-knob K2 is 100
+knob K5 is moving
+knob K6 is moving
 light PAD1 green
 
 case a-knob-turned-past-a-loop-of-a-beat-is-stored
-covers k4:s k1 k2 octave---and-+@held-1-s k8,-low-a@globe
+covers k4:s k5 k6:s octave---and-+@held-1-s k8,-low-a@globe
 in S
 tap PAD1
 wait 440
@@ -348,13 +348,13 @@ turn K4 -6 over 60
 wait 480
 turn K4 -6 over 60
 wait 700
-turn K1 20 over 200
+turn K5 8 over 200
 wait 700
-turn K2 20 over 200
-wait 700
+turn K6 8 over 200
+wait 2500
 knob K4 is moving
-knob K1 is 100
-knob K2 is 100
+knob K5 is moving
+knob K6 is moving
 short repeats every 500
 tap PLAY
 wait 3000
@@ -379,8 +379,55 @@ wait 800
 tap PLAY
 wait 3000
 knob K4 is moving
-knob K1 is 100
-knob K2 is 100
+knob K5 is moving
+knob K6 is moving
+light PAD1 green
+
+case three-moves-in-a-loop-of-a-beat-are-stored
+covers k4:s k5 k6:s octave---and-+@held-1-s k8,-low-a@globe
+in S
+tap PAD1
+wait 440
+tap U1 100
+wait 400
+tap PAD1
+wait 700
+listen short 3000
+turn K4 -6 over 60
+wait 700
+turn K5 8 over 200
+wait 700
+turn K6 8 over 200
+wait 2500
+knob K4 is moving
+knob K5 is moving
+knob K6 is moving
+short repeats every 500
+tap PLAY
+wait 3000
+down OCT-
+down OCT+
+wait 1200
+up OCT+
+up OCT-
+wait 300
+tap OCT+
+wait 1000
+screen has "STORED"
+wait 2500
+power off-on
+down GLOBE
+wait 420
+tap L10
+up GLOBE
+wait 1000
+light PLAY faint
+wait 800
+tap PLAY
+wait 3000
+knob K4 is moving
+knob K5 is moving
+knob K6 is moving
 light PAD1 green
 
 case back-is-off-when-its-knob-turns-on-5-ms-later
