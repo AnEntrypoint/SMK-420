@@ -270,6 +270,16 @@ static void a_paced_loop_begins_at_play(void)
     loops_resume(&l, now);
     run(8);
     EXPECT("after PLAY a loop whose speed moves begins at its beginning", l.head[0] == 64u);
+    fresh();
+    take(0, 3840, 4);
+    uint32_t first = l.note[l.chain[l.loop[0].chain].head].note, laps = 0;
+    l.paced = 1;
+    l.pace[0] = -1;
+    run(3840u - (now - l.loop[0].origin) % 3840u);
+    heards = 0;
+    run(3840u * 6u);
+    for (uint32_t i = 0; i < heards; i++) laps += heard[i].velocity && heard[i].note == first;
+    EXPECT("each lap of a slowed loop begins at its beginning", laps >= 6u);
 }
 
 static void months(void)

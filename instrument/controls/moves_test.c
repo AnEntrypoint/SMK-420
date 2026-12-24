@@ -139,6 +139,73 @@ static void only_its_own_dial(void)
     EXPECT("sends, levels, effects and big moves never repeat", lines_on() == 2);
 }
 
+static void small_rules_of_moves(void)
+{
+    fresh();
+    static const uint8_t REPEATS[CONTROL_COUNT] = {[K4] = 1, [K5] = 1, [K6] = 1, [K7] = 1, [K8] = 1, [F3] = 1, [F4] = 1};
+    for (uint32_t c = 0; c < CONTROL_COUNT; c++) EXPECT("which dials of a drum repeat", key_repeats(KEY_DRUMS + CONTROL_COUNT + c) == REPEATS[c]);
+    line_t *e = lines_begin(&in.lines, 5, 0, 100, 50, 1);
+    EXPECT("a new move has no points", e && e->head == NO_NODE && e->tail == NO_NODE && e->base == NO_NODE && e->reads == NO_NODE);
+    EXPECT("sixteen bars at most", e && line_moves(&in.lines, e, 2u * LONGEST, 0, 100) && e->span == LONGEST);
+    fresh();
+    loop_of(0, 20, 4);
+    loop_of(3, 20, 4);
+    wait(300);
+    own_set(&in, NO_HOLD, K4, 9000);
+    line_t *newest = lines_find(&in.lines, sound_key(SOUND_BASS, J_FILTER));
+    EXPECT("a turn goes to the youngest loop of the sound", newest && newest->pad == 3u);
+    fresh();
+    loop_of(3, 20, 4);
+    loop_of(0, 20, 4);
+    wait(300);
+    own_set(&in, NO_HOLD, K4, 9000);
+    newest = lines_find(&in.lines, sound_key(SOUND_BASS, J_FILTER));
+    EXPECT("also when it lies before the older", newest && newest->pad == 0u);
+    fresh();
+    instrument_button(&in, KNOB_BANK, 1); instrument_button(&in, FADER_BANK, 1);
+    instrument_button(&in, FADER_BANK, 0); instrument_button(&in, KNOB_BANK, 0);
+    EXPECT("both banks pressed and let go are no tap", !in.automation && in.notice != SAYS_DROP);
+}
+
+static void a_moment_under_other_hands(void)
+{
+    fresh();
+    uint32_t free = 0;
+    while (free < CONTROL_KNOBS && !brief_at(&in, SCALE, free)) free++;
+    press(SCALE);
+    what_t w = what_at(&in, SCALE, free);
+    uint32_t key = key_of(&in, &w, free);
+    int32_t rests = value_at(&in, key);
+    own_set(&in, SCALE, free, rests > 8000 ? 1000 : 15000);
+    wait(50);
+    EXPECT("a moment is on", in.briefs && value_at(&in, key) != rests);
+    set_t held = in.now;
+    swap_keep(&in);
+    EXPECT("what is kept for the way back is the resting value", in.was.value[key / JOB_ROOM][key % JOB_ROOM] == rests && held.value[key / JOB_ROOM][key % JOB_ROOM] != rests);
+    own_set(&in, SCALE, free, rests > 8000 ? 1000 : 15000);
+    wait(50);
+    let(SCALE);
+    EXPECT("it is on its way back", in.briefs);
+    own_set(&in, NO_HOLD, free, 5000);
+    EXPECT("a lasting turn takes the value at once", value_at(&in, key) == 5000 && !in.briefs);
+    wait(1000);
+    EXPECT("and it stays", value_at(&in, key) == 5000);
+}
+
+static void volumes_go_on_in_the_take(void)
+{
+    fresh();
+    loop_of(0, 0, 4);
+    tap(FADER_BANK);
+    own_set(&in, NO_HOLD, K2, 12000);
+    goes_to(0, 950);
+    loop_of(1, 20, 4);
+    turn();
+    uint32_t later = (in.loops.loop[1].origin - in.loops.top) % SND_SHAPE_ROUND;
+    EXPECT("the take begins beside the top", loop_full(&in.loops.loop[1]) && later && own(1, OWN_SHAPES + 1) == 12000);
+    EXPECT("the volume effect stands where it stood", rig.shapes.began[1] == (rig.shapes.began[SND_SHAPED_LOOPS + in.now.sound] + later) % SND_SHAPE_ROUND);
+}
+
 static void a_moved_speed_holds_all_along(void)
 {
     fresh();
@@ -474,7 +541,7 @@ static void a_held_pad_has_the_knobs(void)
     int32_t level = own(1, OWN_LEVEL);
     instrument_turn(&in, K1, -800);
     EXPECT("rested, it takes the pad's", own(1, OWN_LEVEL) == level - 800 && in.loops.loop[1].state == LOOP_PLAYING);
-    instrument_turn(&in, K5, 320);
+    for (uint32_t n = 0; n < 12; n++) { instrument_turn(&in, K5, 32); wait(10); }
     EXPECT("drums keep their pitch", in.loops.loop[1].transpose == 0 && own(1, OWN_PITCH) == OWN_MIDDLE);
     instrument_pad(&in, 1, 0);
     wait(500);
@@ -659,6 +726,9 @@ int main(void)
     a_jump_stays_a_jump();
     the_seam_has_no_step();
     only_its_own_dial();
+    small_rules_of_moves();
+    a_moment_under_other_hands();
+    volumes_go_on_in_the_take();
     a_moved_speed_holds_all_along();
     moved_notes_begin_right_at_play();
     whole_loop_flat();

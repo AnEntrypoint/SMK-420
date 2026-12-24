@@ -26,10 +26,10 @@ memory.h|beat_test.c|if (rest >= by)|if (rest > by)
 instrument.h|instrument_test.c|if (!i->out.runs && !i->out.linked && !i->beat.follows) i->loops.top = i->top_at;|i->loops.top = i->top_at;
 values.h|instrument_test.c|pump * 2 > VALUE_TOP ? VALUE_TOP : pump * 2|0
 values.h|instrument_test.c|if (drum == SND_KICK) snd_rig_shared(r, SND_SHARED_RUMBLE|if (0) snd_rig_shared(r, SND_SHARED_RUMBLE
-values.h|instrument_test.c|(control == RUMBLE_KNOB && is_kick(drum)); }|control == RUMBLE_KNOB; }
+values.h|instrument_test.c|(control == RUMBLE_KNOB && is_kick(s, drum)); }|control == RUMBLE_KNOB; }
 instrument.h|instrument_test.c|    snd_rig_tempo(i->rig, beat_seconds(i));\n    rig_duck(i->rig, &i->now);|    snd_rig_tempo(i->rig, beat_seconds(i));
 instrument.h|instrument_test.c|    tempo_apply(i);\n    rig_drum(i->rig, &i->now, SND_KICK, RUMBLE_KNOB);|    tempo_apply(i);
-instrument.h|instrument_test.c|for (uint32_t s = 0; s < STYLES; s++) set_make(|for (uint32_t s = 0; s < STYLES - 1u; s++) set_make(
+instrument.h|instrument_test.c|for (uint32_t f = 0; f < FAMILIES; f++) set_make(|for (uint32_t f = 0; f < FAMILIES - 1u; f++) set_make(
 places.h|store_test.c|return check == h->check;|return 1;
 places.h|store_test.c|h.serial < oldest|h.serial > oldest
 places.h|store_test.c|parts == (1u << head[s].parts) - 1u|parts
@@ -49,7 +49,7 @@ store.h|store_test.c|    if (built < 0) { bring_drops(i);|    if (built < 0) {
 store.h|store_test.c|i->ms - s->touched_ms >= STORE_LEFT_MS|0
 ways.h|ways_test.c|room <= kept + (|room < 1u + 0u * (
 loops.h|instrument_test.c|picked < LOOP_COUNT && l->loop[picked].state == LOOP_EMPTY ? picked :|0 ? picked :
-instrument.h|instrument_test.c|/ CLICK_EDGES;|/ 64;
+instrument.h|instrument_test.c|FAMILY_EDGES : CLICK_EDGES|FAMILY_EDGES : 64
 instrument.h|instrument_test.c|if (loop_sounds(&l->loop[p])) l->loop[p].state = LOOP_MUTED;|(void)p;
 instrument.h|instrument_test.c|if (job == J_REPEAT_LATCH && job_place(job, i->now.value[0][job])) i->now.repeats = 1;|(void)0;
 values.h|instrument_test.c|ducks <= start ? VALUE_MIDDLE|0 ? VALUE_MIDDLE
@@ -87,7 +87,7 @@ far.h|link_test.c|return passed <= far_late(f) ? passed : 0u;|return passed;
 linked.h|link_test.c|    far_beat(&i->far, bpm, place, i->ms);|
 far.h|link_test.c|if (n == f->text_of && f->number[n] != b[i]) f->text_of = FAR_NO_PAGE;|
 far.h|link_test.c|if (page == PAGE_GLOBE && control == K1) return !f->inputs;|
-far.h|link_test.c|c == K1 && f->inputs ? (uint32_t)PAGE_GLOBE : page|page
+far.h|link_test.c|c == K1 && f->inputs && !f->shapes ? (uint32_t)PAGE_GLOBE : page|page
 instrument.h|store_test.c|    if (i->bring.state != BRING_NONE) { says(i, SAYS_NOT_THERE, NOBODY); return; }\n    swap_keep(i);|    swap_keep(i);
 store.h|store_test.c|writer_byte(w, s->sung[d]); writer_byte(w, s->sung_note[d]);|writer_byte(w, s->sung_note[d]); writer_byte(w, s->sung[d]);
 linked.h|link_test.c|            beat_top_at(&i->beat, i->out.start_at);|
@@ -97,7 +97,7 @@ linked.h|link_test.c|if (!down && link_down(l, MC, MC_REC))|if (0)
 loops.h|instrument_test.c|now - p->origin - l->note[i].at : 1u|now - p->origin - l->note[i].at : 0u
 instrument.h|instrument_test.c|i->loops.back[n].loop = loop_unheld(i->loops.back[n].loop);|(void)0;
 instrument.h|store_test.c|        if (!loop_full(p)) continue;\n        p->state|        p->state
-store.h|store_test.c|kept = loop_unheld(l->loop[pad])|kept = l->loop[pad]
+store.h|store_test.c|loop_t kept = loop_unheld(loop_wanted(l, pad));|loop_t kept = loop_wanted(l, pad);
 store.h|store_test.c|p->copied < SHORTEST|p->copied < p->content
 link.h|link_test.c|{ *owed \p= bit; l->owes = 1;|{ l->owes = 1;
 link.h|link_test.c|(l->packet[at % LINK_QUEUE] & 0x007F0F00u) \p 0x8008u|l->packet[at % LINK_QUEUE]
@@ -106,10 +106,10 @@ store.h|store_test.c|touched = memcmp(s, plain, sizeof *s) != 0|touched = 1
 store.h|store_test.c|    if (!reader_byte(r)) return lost;\n|    (void)reader_byte(r);\n
 instrument.h|instrument_test.c|(uint8_t)(notes[0] - BASS_LOWER)|notes[0]
 instrument.h|instrument_test.c|if (value_away(i, w->sound, w->job)) { swap_keep(i);|if (1) { swap_keep(i);
-lines.h|map_test.c|e->span = span > LONGEST ? LONGEST :|e->span = span > LONGEST / 2 ? LONGEST / 2 :
+lines.h|moves_test.c|(span > LONGEST ? (uint32_t)LONGEST :|(span > LONGEST / 2 ? (uint32_t)LONGEST / 2 :
 lines.h|moves_test.c|before = old->before; line_sleeps(old, step);|before = old->before; line_drop(l, old);
 lines.h|moves_test.c|if (old) { before = old->before;|if (old) {
-lines.h|moves_test.c|        else e->state = LINE_ON;|        else line_drop(l, e);
+lines.h|moves_test.c|        else { e->state = LINE_ON; *there \p= bit; }|        else line_drop(l, e);
 moves.h|moves_test.c|if (e->slide) { value =|if (0) { value =
 moves.h|moves_test.c|    return best == NO_PAD ? take : best;|    return best == NO_PAD ? take : 0u;
 moves.h|moves_test.c|(int16_t)(p->born - l->loop[best].born) >= 0)) best = pad;|0)) best = pad;
@@ -121,17 +121,16 @@ moves.h|moves_test.c|i->loops.loop[pad].own[OWN_SHAPES + k] = i->shape[k];|(void
 moves.h|moves_test.c|    l->paced = (uint16_t)paced;|    l->paced = 0;
 moves.h|moves_test.c|control >= F3; }|control > F4; }
 loops.h|store_test.c|if (p->held) { uint32_t own|if (0) { uint32_t own
-loops.h|moves_test.c|if (!part) l->head[pad] = 0;|(void)part;
+loops.h|loops_test.c|if (!part) l->head[pad] = 0;|(void)part;
 controls.h|moves_test.c|c->used \p= c->pair;|(void)0;
 instrument.h|moves_test.c|    if (!any) return;|    (void)any;
 instrument.h|moves_test.c|if (loops_finish(l, now, 0)) loops_settle|if (0) loops_settle
 instrument.h|moves_test.c|{ change_keep(i, key, NO_PAD, value_at(i, key)); value_to(i, key, 0); }|value_to(i, key, 0);
 instrument.h|moves_test.c|i->ms - i->drum_held_ms >= HOLD_MS|1
 instrument.h|moves_test.c|case LOW_DS: if (on) i->route.drums_low ^= 1u; return;|case LOW_DS: return;
-store.h|store_test.c|static uint32_t take_choice(reader_t *r, choice_t37 *c)\n{\n    uint32_t lost = !kit_where|static uint32_t take_choice(reader_t *r, choice_t37 *c)\n{\n    uint32_t lost = 0 & !kit_where
-store.h|store_test.c|lost \p= !sound_where(take_two(r), n,|(void)sound_where(take_two(r), n,
-values.h|store_test.c|int there = SND_SOUND[found % SND_SOUNDS].number == number;|int there = 1;
-store.h|store_test.c|value = e->before;|value = e->live;
+store.h|store_test.c|c->kit = (uint16_t)kit_or_first(take_two(r), &lost);\n    for|c->kit = (uint16_t)kit_or_first(take_two(r), &lost);\n    lost = 0;\n    for
+store.h|store_test.c|take_two(r), &lost);\n    return lost;|take_two(r), &lost);\n    return 0;
+values.h|store_test.c|return at && at->patch.kind == kind; }|return at != 0; }
 instrument.h|instrument_test.c|key == RESET_KEY && hold == GLOBE)|key == RESET_KEY)
 instrument.h|instrument_test.c|if (velocity && hold == NOTE_REPEAT &&|if (0 &&
 play.h|instrument_test.c|{1, 2, 3, 4, 5, 6, 7, 8};|{1, 3, 2, 4, 5, 6, 7, 8};
@@ -143,11 +142,11 @@ lines.h|moves_test.c|    if (!before \p\p before > passed) return 1;|    if (1) 
 lines.h|moves_test.c|        if (rest > 1u && !line_adds(l, e, now ? now - 1u : e->span - 1u, t->value)) return 0;|        (void)rest;
 lines.h|map_test.c|if (slope >= e->low && slope <= e->high) {|if (1) {
 lines.h|map_test.c|if (slope >= e->low && slope <= e->high) {|if (0) {
-lines.h|map_test.c|    line_flat(l, e);\n    return e;|    return e;
+lines.h|moves_test.c|    line_flat(l, e);\n    return e;|    return e;
 lines.h|map_test.c|l->used = (uint16_t)(l->used - e->nodes); }|}
 lines.h|moves_test.c|if (old) { before = old->before; line_sleeps(old, step); }|if (old) { before = old->before; line_drop(l, old); }
 lines.h|map_test.c|if (stretches && since) {|if (0) {
-lines.h|map_test.c|    if (passed > most) {|    if (0) {
+lines.h|moves_test.c|    if (passed > most \p\p e->leaps) {|    if (0) {
 lines.h|map_test.c|if (b >= LINE_NODES \p\p e->steps) return from.value;|if (b >= LINE_NODES) return from.value;
 store.h|store_test.c|        put_number(w, (here.at + span - at) % span);|        put_number(w, here.at);
 store.h|store_test.c|    put_two(w, e->from);|    put_two(w, e->at);
@@ -168,7 +167,7 @@ instrument.h|moves_test.c|brief_at(i, hold, control)) sound = SOUND_DRUMS;|0) so
 instrument.h|moves_test.c|static void swap_keep(instrument_t *i) { briefs_settle(i); |static void swap_keep(instrument_t *i) { 
 instrument.h|moves_test.c|            briefs_settle(i);\n            levels_out|            levels_out
 instrument.h|moves_test.c|    brief_settles(i, brief_of(i, key));|
-instrument.h|moves_test.c|line_runs_in(i, e, place) && !lines_find(&i->lines, e->key)) line_wakes(|0) line_wakes(
+instrument.h|moves_test.c|if (e->state == LINE_ASLEEP && line_runs_in(i, e, place)) line_wakes(|if (0) line_wakes(
 instrument.h|moves_test.c| && i->loops.loop[e->pad].born == e->loop_born; }|; }
 instrument.h|moves_test.c|        lines_keep(i, key, 0);\n|
 lines.h|moves_test.c|if (line_kept(e)) line_sleeps(e, step); else line_drop(l, e);|line_drop(l, e);

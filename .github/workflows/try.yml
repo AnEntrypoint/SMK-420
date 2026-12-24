@@ -12,7 +12,7 @@ jobs:
   test:
     if: inputs.tests != '' || inputs.proofs != '' || inputs.screen
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     env: {TESTS: '${{ inputs.tests }}', PROOFS: '${{ inputs.proofs }}'}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09

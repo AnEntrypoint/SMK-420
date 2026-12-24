@@ -1012,6 +1012,29 @@ static void printed_keys(void)
     EXPECT("RESET alone is a note, and stays one", state(0) == LOOP_PLAYING && struck_since(from, SOUND_BASS, notes, at) == 1 && !in.choices && !in.key[RESET_KEY].count);
 }
 
+static void small_rules_of_sound(void)
+{
+    fresh();
+    uint32_t lower = 0;
+    for (uint32_t kit = 0; kit < SND_KITS; kit++) for (uint32_t s = 0; s < SND_SOUNDS; s++) {
+        set_t set = in.now;
+        set.value[0][J_KIT] = (int16_t)SND_KIT_NUMBER[kit];
+        if (SND_SOUND[s].patch.kind == SOUND_BASS) set.value[0][J_SOUND] = (int16_t)SND_SOUND[s].number;
+        for (int32_t v = VALUE_MIDDLE; v <= VALUE_TOP; v += 97) { set.value[0][J_GATE_PUMP] = (int16_t)v; lower += pulse_value(&set) < VALUE_MIDDLE; }
+    }
+    EXPECT("PUMP never turns into the other half", !lower);
+    fresh();
+    for (uint32_t q = 0; q < LATER_COUNT; q++) in.later[q] = (later_t){instrument_tick(&in) + 1000000u, SOUND_BASS, 40, 0, 2, SND_LIVE};
+    in.again[0] = (recent_t){.tick = instrument_tick(&in) - 960u, .part = SOUND_BASS, .note = 52, .velocity = 100, .source = SND_LIVE};
+    in.agains = 1;
+    in.again_at = instrument_tick(&in) - 960u;
+    in.again_length = 240;
+    in.again_on = 1;
+    uint32_t held = 0;
+    for (uint32_t n = 0; n < 700u; n++) { again_run(&in, instrument_tick(&in) + n, instrument_tick(&in) + n + 1u); snd_rig_block(&rig, left, right, SND_BLOCK); for (uint32_t k = 0; k < SND_BLOCK; k++) held += snd_abs(left[k]) > 1e-3f; }
+    EXPECT("a roll starts no note whose end finds no place", !held);
+}
+
 int main(int count, char **words)
 {
     uint32_t minutes = count > 1 ? (uint32_t)atoi(words[1]) : 4u;
@@ -1024,6 +1047,7 @@ int main(int count, char **words)
     styles_pump();
     sounds_by_pads();
     families_by_knob();
+    small_rules_of_sound();
     keys_of_a_hold();
     both_at_once();
     echo_of_a_kit();

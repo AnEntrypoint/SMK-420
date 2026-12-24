@@ -944,8 +944,32 @@ static void automation_over_there(void)
     }
 }
 
+static void ends_are_owed_and_paid(void)
+{
+    static link_t l;
+    link_start(&l);
+    l.port = 0;
+    link_note(&l, 1, 60, 100);
+    link_note(&l, 2, 61, 100);
+    link_lets_go(&l);
+    uint32_t begins = 0, ends = 0;
+    for (uint32_t at = l.r; at != l.w; at++) { begins += (l.packet[at % LINK_QUEUE] & 15u) == 9u; ends += (l.packet[at % LINK_QUEUE] & 15u) == 8u; }
+    EXPECT("letting go starts no note that still waits", !begins && ends >= 2u);
+    link_start(&l);
+    l.port = 0;
+    link_note(&l, 1, 60, 100);
+    while (l.w - l.r < LINK_QUEUE) link_put(&l, 0, link_voice(0xB0u, 1, 7, 1));
+    link_note(&l, 1, 60, 0);
+    l.r = l.w;
+    link_pays_owed(&l);
+    ends = 0;
+    for (uint32_t at = l.r; at != l.w; at++) ends += (l.packet[at % LINK_QUEUE] & 15u) == 8u && (l.packet[at % LINK_QUEUE] >> 16 & 127u) == 60u;
+    EXPECT("an end that finds the queue full is sent later", ends == 1u && !l.owes);
+}
+
 int main(void)
 {
+    ends_are_owed_and_paid();
     automation_over_there();
     session();
     whose_side();

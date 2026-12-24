@@ -64,6 +64,16 @@ int main(void)
     reads(&way[1], 9);
     EXPECT("a link that went away with a note comes back silent", !sounding(&way[1]));
 
+    fresh();
+    sends(voice_packet(9, 5, 60, 100));
+    reads(&way[1], 9);
+    while (way[1].w - way[1].r < ROOM) way[1].packet[way[1].w++ % ROOM] = voice_packet(12, 0, 1, 0);
+    sends(voice_packet(8, 5, 60, 0));
+    EXPECT("a queue filled by others: the end is owed", sounding(&way[1]) == 1 && book[1].owes == 1);
+    for (uint32_t turn = 0; turn < 20; turn++) { reads(&way[1], 9); pays(); }
+    reads(&way[1], ROOM);
+    EXPECT("and paid", !sounding(&way[1]) && !book[1].owes);
+
     for (uint32_t round = 0; round < 200; round++) {
         fresh();
         for (uint32_t n = 0; n < 2000; n++) {
@@ -75,6 +85,7 @@ int main(void)
             else { uint32_t q = chance(3); if (chance(8) == 0) { way[q].up ^= 1; if (!way[q].up) { way[q].r = way[q].w; pays(); } } }
             for (uint32_t q = 0; q < 3; q++) if (way[q].up && chance(4) == 0) reads(&way[q], chance(8));
             if (chance(3) == 0) pays();
+            for (uint32_t q = 0; q < 3; q++) EXPECT("room is kept for every end", !book[q].owes);
         }
         for (uint32_t c = 0; c < 4; c++) { for (uint32_t n = 0; n < 128; n++) sends(voice_packet(8, c, n, 0)); sends(voice_packet(14, c, 0, 64)); }
         for (uint32_t q = 0; q < 3; q++) way[q].up = 1;

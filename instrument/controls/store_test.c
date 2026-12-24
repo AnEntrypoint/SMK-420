@@ -819,6 +819,11 @@ static void a_sound_that_is_gone(void)
     EXPECT("a set by hand", places_put(&in.places, &FLASH, &writer, 2, HOLDS_SET, tells, raw_says, &raw) == PUT_DONE);
     load(2);
     EXPECT("it opens, says so, and the first stab plays", in.notice == SAYS_SOUND_GONE && in.now.value[0][J_KIT] == SND_KIT_NUMBER[2] && in.now.value[SOUND_STAB][J_SOUND] == (int16_t)sound_first(SOUND_STAB, 0) && in.now.value[SOUND_PAD][J_SOUND] == (int16_t)snd_sound(SOUND_PAD, 3)->number);
+    bytes[1] = bytes[2] = 0xEE;
+    { uint32_t stab = SND_SOUND[SOUND_STAB * SND_STYLES + 3u].number; bytes[3 + 2 * SOUND_STAB] = (uint8_t)stab; bytes[4 + 2 * SOUND_STAB] = (uint8_t)(stab >> 8); }
+    EXPECT("another by hand", places_put(&in.places, &FLASH, &writer, 2, HOLDS_SET, tells, raw_says, &raw) == PUT_DONE);
+    load(2);
+    EXPECT("a kit that is gone is said too", in.notice == SAYS_SOUND_GONE && in.now.value[0][J_KIT] == (int16_t)kit_first(0));
 }
 
 static void mine_by_pads(void)
@@ -867,6 +872,33 @@ static void mine_by_pads(void)
     let(PATCH);
     tap(BACK);
     EXPECT("one step brings back what was before the hold", in.now.sound == SOUND_BASS && (uint32_t)in.now.value[SOUND_LEAD][J_SOUND] == lead && set_kit(&in.now) == kit && loops_sum(&in.loops) == sum);
+}
+
+static void every_kind_of_sound_comes_back(void)
+{
+    for (uint32_t s = SOUND_BASS; s < SOUND_DRUMS; s++) {
+        memset(chip, 0xFF, sizeof chip);
+        power_on();
+        in.now.sound = in.route.sound = (uint8_t)s;
+        uint32_t apart = 0;
+        for (uint32_t j = 1; j < J_COUNT; j++) if (JOB[j].scope == PER_SOUND && j != J_SOUND) {
+            uint32_t other = s == SOUND_BASS ? SOUND_LEAD : SOUND_BASS;
+            apart += set_base(&in.now, other, j) != set_base(&in.now, s, j);
+            in.now.value[s][j] = (int16_t)set_base(&in.now, other, j);
+        }
+        in.now.value[s][J_ARP_OCTAVES] = (int16_t)set_base(&in.moment[0], SOUND_BASS, J_ARP_OCTAVES);
+        int16_t was[J_COUNT];
+        memcpy(was, in.now.value[s], sizeof was);
+        stored_what = 2; stored_place = 1;
+        EXPECT("a sound of each kind stored", stores_set() && apart);
+        power_on();
+        press(PATCH);
+        in.now.value[0][J_FAMILY] = VALUE_TOP;
+        tap_pad(0);
+        wait(200);
+        let(PATCH);
+        for (uint32_t j = 1; j < J_COUNT; j++) if (JOB[j].scope == PER_SOUND) EXPECT("each of its values comes back", in.now.value[s][j] == was[j]);
+    }
 }
 
 static void a_change_that_waits_is_stored(void)
@@ -1036,6 +1068,7 @@ static void a_place_is_emptied(void)
 int main(void)
 {
     mine_by_pads();
+    every_kind_of_sound_comes_back();
     a_change_that_waits_is_stored();
     a_sound_that_is_gone();
     a_hold_ended_by_hand();
