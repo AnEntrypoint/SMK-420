@@ -4,7 +4,7 @@
 
 enum { PART_END, PART_NOW, PART_MOMENT, PART_LOOPS, PART_LINES, PART_SOUND, PART_KIT, PART_TEMPO, PART_PHRASE };
 enum { STORE_HOLD_MS = 1000, STORE_LEFT_MS = 10000, STORE_TOLD_MS = 1000, STORE_FAILED_MS = 2500, STORE_KNOB_STEP = 512, NOTES_A_BLOCK = 24, NODES_A_BLOCK = 48, LOOP_OLDEST = 4095 };
-static const uint8_t STORES[] = {HOLDS_SET, HOLDS_LOOPS, HOLDS_SOUND, HOLDS_KIT, HOLDS_START};
+static const uint8_t STORES[] = {HOLDS_SET, HOLDS_LOOPS, HOLDS_SOUND, HOLDS_KIT, HOLDS_START, HOLDS_NOTHING};
 
 static void put_two(writer_t *w, uint32_t v) { writer_byte(w, v & 255u); writer_byte(w, v >> 8 & 255u); }
 static void put_number(writer_t *w, uint32_t v) { while (v > 127u) { writer_byte(w, (v & 127u) | 128u); v >>= 7; } writer_byte(w, v); }
@@ -274,16 +274,24 @@ static int something_sounds(const instrument_t *i)
     return i->outside || i->sustain || phrase_sounds(i->phrases) || (i->drum_ms && i->ms - i->drum_ms < DRUM_RINGS_MS) || plays(i) || i->loops.take != NO_PAD || i->out.runs || held || i->again_on;
 }
 
-static int store_offers(const instrument_t *i) { return i->store.state == STORE_OPEN && !something_sounds(i) && i->bring.state == BRING_NONE && (i->store.place || STORES[i->store.what] == HOLDS_START); }
+static int store_offers(const instrument_t *i) { return i->store.state == STORE_OPEN && !something_sounds(i) && i->bring.state == BRING_NONE && (STORES[i->store.what] == HOLDS_NOTHING ? i->places.place[i->store.place].holds != 0 && i->store.place : i->store.place || STORES[i->store.what] == HOLDS_START); }
+
+static void store_looks(instrument_t *i)
+{
+    uint32_t empties = STORES[i->store.what] == HOLDS_NOTHING;
+    i->store.place = 0;
+    for (uint32_t p = PLACE_LAST; p && STORES[i->store.what] != HOLDS_START; p--) if ((i->places.place[p].holds != 0) == empties) i->store.place = (uint8_t)p;
+}
 
 static void store_closes(instrument_t *i) { i->store.state = STORE_CLOSED; i->store.both_ms = 0; i->revision++; }
 
 static void store_opens(instrument_t *i)
 {
     i->store.state = STORE_OPEN;
-    i->store.what = i->store.place = 0;
+    i->store.what = i->store.full = i->store.wants = i->store.frees = 0;
     i->store.turned[0] = i->store.turned[1] = 0;
-    for (uint32_t p = PLACE_LAST; p; p--) if (!i->places.place[p].holds) i->store.place = (uint8_t)p;
+    i->store.weighs = 1;
+    store_looks(i);
     i->store.touched_ms = i->ms;
     i->revision++;
 }
@@ -307,15 +315,14 @@ static int store_knob(instrument_t *i, uint32_t knob, int32_t by)
     int32_t steps = *turned / STORE_KNOB_STEP;
     if (!steps) return 1;
     *turned -= steps * STORE_KNOB_STEP;
-    int start = STORES[i->store.what] == HOLDS_START;
+    uint32_t was = STORES[i->store.what];
+    int start = was == HOLDS_START;
     uint8_t *there = knob == K1 ? &i->store.what : &i->store.place;
     int32_t lowest = knob == K1 || start || !i->store.place ? 0 : 1, most = knob == K1 ? (int32_t)sizeof STORES - 1 : start ? 1 : PLACE_LAST, to = *there + steps;
     *there = (uint8_t)(to < lowest ? lowest : to > most ? most : to);
-    int starts = STORES[i->store.what] == HOLDS_START;
-    if (knob == K1 && starts != start) {
-        i->store.place = 0;
-        for (uint32_t p = PLACE_LAST; p && !starts; p--) if (!i->places.place[p].holds) i->store.place = (uint8_t)p;
-    }
+    uint32_t is = STORES[i->store.what];
+    if (knob == K1 && (start != (is == HOLDS_START) || (was == HOLDS_NOTHING) != (is == HOLDS_NOTHING))) store_looks(i);
+    i->store.weighs = 1;
     i->revision++;
     return 1;
 }
@@ -345,12 +352,26 @@ static void store_tells(const instrument_t *i, uint8_t tells[4])
     tells[3] = (uint8_t)(tempo >> 8);
 }
 
+static void store_weighs(instrument_t *i, writer_t *w)
+{
+    uint32_t holds = STORES[i->store.what], place = holds == HOLDS_START ? (uint32_t)PLACE_START : i->store.place;
+    if (i->store.state != STORE_OPEN || i->bring.state != BRING_NONE) return;
+    if (something_sounds(i)) { i->store.weighs = 1; return; }
+    if (!i->store.weighs) return;
+    i->store.weighs = 0;
+    __asm__ volatile("" ::: "memory");
+    int nothing = holds == HOLDS_NOTHING || (holds == HOLDS_START && i->store.place);
+    i->store.wants = (uint8_t)(nothing ? 0u : places_want(&i->places, w, place, store_says, i));
+    i->store.frees = nothing ? 0 : w->frees;
+    i->store.full = i->store.wants > i->store.frees;
+}
+
 static void store_writes(instrument_t *i, const flash_t *f, writer_t *w)
 {
     uint32_t holds = STORES[i->store.what], place = holds == HOLDS_START ? (uint32_t)PLACE_START : i->store.place;
     uint8_t tells[4];
     store_tells(i, tells);
-    uint32_t done = !f ? PUT_FAILED : holds == HOLDS_START && i->store.place ? places_empty(&i->places, f, PLACE_START) : places_put(&i->places, f, w, place, holds, tells, store_says, i);
+    uint32_t done = !f ? PUT_FAILED : holds == HOLDS_NOTHING ? places_empty(&i->places, f, place) : holds == HOLDS_START && i->store.place ? places_empty(&i->places, f, PLACE_START) : places_put(&i->places, f, w, place, holds, tells, store_says, i);
     i->store.full = done == PUT_FULL;
     i->store.told = 0;
     __asm__ volatile("" ::: "memory");

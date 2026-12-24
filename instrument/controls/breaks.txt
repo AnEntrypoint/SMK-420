@@ -31,7 +31,6 @@ instrument.h|instrument_test.c|    snd_rig_tempo(i->rig, beat_seconds(i));\n    
 instrument.h|instrument_test.c|    tempo_apply(i);\n    rig_drum(i->rig, &i->now, SND_KICK, RUMBLE_KNOB);|    tempo_apply(i);
 instrument.h|instrument_test.c|for (uint32_t s = 0; s < STYLES; s++) set_make(|for (uint32_t s = 0; s < STYLES - 1u; s++) set_make(
 places.h|store_test.c|return check == h->check;|return 1;
-places.h|store_test.c|w->frees - parts + old < spare|0
 places.h|store_test.c|h.serial < oldest|h.serial > oldest
 places.h|store_test.c|parts == (1u << head[s].parts) - 1u|parts
 places.h|store_test.c|for (uint32_t b = 0; b < some; b++) if (back[b] != ((const uint8_t *)from)[at + b]) return 0;|
@@ -152,3 +151,7 @@ lines.h|map_test.c|    if (passed > most) {|    if (0) {
 lines.h|map_test.c|if (b >= LINE_NODES \p\p e->steps) return from.value;|if (b >= LINE_NODES) return from.value;
 store.h|store_test.c|        put_number(w, (here.at + span - at) % span);|        put_number(w, here.at);
 store.h|store_test.c|    put_two(w, e->from);|    put_two(w, e->at);
+store.h|store_test.c|    i->store.full = i->store.wants > i->store.frees;|    (void)0;
+store.h|store_test.c|holds == HOLDS_NOTHING ? places_empty(&i->places, f, place) :|
+places.h|store_test.c|return parts + (spare > old ? spare - old : 0u);|return parts;
+places.h|store_test.c|(at == NO_SECTOR \p\p h.serial < oldest)|(at == NO_SECTOR \p\p h.serial > oldest)

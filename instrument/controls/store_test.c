@@ -72,6 +72,7 @@ static const flash_t FLASH = {0, chip_read, chip_erase, chip_write, chip_rest};
 static void sent(void *self, uint32_t ports, uint32_t tick, uint8_t byte) { (void)self; (void)ports; (void)tick; (void)byte; }
 static void main_loop(void)
 {
+    store_weighs(&in, &writer);
     if (in.store.state == STORE_WRITES) store_writes(&in, &FLASH, &writer);
     if (in.bring.state == BRING_ASKED) bring_reads(&in, &FLASH);
 }
@@ -570,7 +571,8 @@ static void base_taken_away(void)
 {
     memset(chip, 0xFF, sizeof chip);
     power_on();
-    stored_what = sizeof STORES - 1u;
+    stored_what = 0;
+    while (STORES[stored_what] != HOLDS_START) stored_what++;
     stored_place = 0;
     for (uint32_t n = 1; n <= 2; n++) { in.now.value[0][J_KEYS] = (int16_t)(n * 1000u); EXPECT("the base state", stores_set()); }
     stored_place = 1;
@@ -886,6 +888,68 @@ static void a_hold_ended_by_hand(void)
     EXPECT("a held double speed over a stop leaves the loop on the beat", now == place || now - place < 3u || place - now < 3u);
 }
 
+static void a_place_is_emptied(void)
+{
+    memset(chip, 0xFF, sizeof chip);
+    power_on();
+    many_notes();
+    open_store();
+    EXPECT("room for it is seen when the page opens", !in.store.full && in.store.wants == 6 && in.store.frees == PLACE_SECTORS);
+    tap(OCTAVE_UP);
+    wait(1200);
+    EXPECT("a large set is stored", in.places.place[1].holds == HOLDS_SET);
+    uint32_t before = erases + writes, sum = loops_sum(&in.loops), parts = in.places.place[1].parts;
+    open_store();
+    turn_to(K8, -40);
+    EXPECT("over itself it fits only if the new copy fits beside it", in.store.place == 1 && in.store.wants == parts && in.store.full == (parts > in.store.frees));
+    turn_to(K8, 1);
+    EXPECT("a second one does not: said before anything is tried", in.store.full && in.store.wants > in.store.frees && in.store.frees == PLACE_SECTORS - parts);
+    turn_to(K1, 1);
+    turn_to(K1, 1);
+    EXPECT("a sound fits", !in.store.full && in.store.wants == 3);
+    turn_to(K1, 9);
+    EXPECT("EMPTY looks for a full place", STORES[in.store.what] == HOLDS_NOTHING && in.store.place == 1 && store_offers(&in) && !in.store.full);
+    turn_to(K8, 1);
+    EXPECT("an empty place offers nothing", !store_offers(&in));
+    tap(OCTAVE_UP);
+    EXPECT("until here nothing was written", erases + writes == before && in.store.state == STORE_OPEN);
+    turn_to(K8, -1);
+    tap(OCTAVE_UP);
+    EXPECT("emptied", in.store.state == STORE_DONE && !kept() && loops_sum(&in.loops) == sum);
+    EXPECT("by its sectors alone", erases + writes == before + parts);
+    uint8_t sector[PLACE_SECTORS];
+    EXPECT("all of them are free", places_free(&in.places, sector) == PLACE_SECTORS);
+    wait(1200);
+    open_store();
+    tap(OCTAVE_UP);
+    wait(1200);
+    EXPECT("stored again", in.places.place[1].holds == HOLDS_SET);
+    loops_clear(&in.loops, instrument_tick(&in));
+    open_store();
+    turn_to(K8, -40);
+    tap(OCTAVE_UP);
+    EXPECT("a small set over the large one frees its sectors", in.store.state == STORE_DONE && in.places.place[1].parts == 1 && places_free(&in.places, sector) == PLACE_SECTORS - 1u);
+    for (uint32_t cut = 1; cut <= parts; cut++) for (uint32_t way = 0; way < CUT_WAYS; way++) {
+        memset(chip, 0xFF, sizeof chip);
+        power_on();
+        many_notes();
+        stored_what = 0;
+        stored_place = 1;
+        EXPECT("stored", stores_set());
+        wait(1200);
+        open_store();
+        turn_to(K1, 9);
+        acts = 0;
+        cut_at = cut;
+        cut_way = way;
+        tap(OCTAVE_UP);
+        cut_at = 0;
+        power_on();
+        EXPECT("after a cut the set is whole or gone", !kept() || (in.places.place[1].holds == HOLDS_SET && in.places.place[1].parts == parts));
+        if (kept()) { load(1); wait(300); EXPECT("whole means whole", loops_sum(&in.loops) == sum); }
+    }
+}
+
 int main(void)
 {
     a_sound_that_is_gone();
@@ -897,6 +961,7 @@ int main(void)
     hands_and_guests();
     smaller();
     full();
+    a_place_is_emptied();
     pairing();
     fewest_and_cut();
     base_taken_away();

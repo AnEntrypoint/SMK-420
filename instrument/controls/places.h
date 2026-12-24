@@ -25,7 +25,7 @@ typedef struct {
     uint32_t bytes;
     sector_head_t head;
     uint16_t at;
-    uint8_t sector[PLACE_SECTORS], frees, failed;
+    uint8_t sector[PLACE_SECTORS], frees, parts, failed;
     uint8_t first[PAGE_BYTES], page[PAGE_BYTES];
 } writer_t;
 typedef struct { const flash_t *flash; const place_t *place; uint16_t at; uint8_t part, have, used, over, some[64]; } reader_t;
@@ -147,15 +147,21 @@ static void writer_byte(writer_t *w, uint32_t value)
 typedef void (*says_t)(void *self, writer_t *w);
 enum { PUT_DONE, PUT_FULL, PUT_FAILED };
 
-static uint32_t places_put(places_t *p, const flash_t *f, writer_t *w, uint32_t place, uint32_t holds, const uint8_t tells[4], says_t say, void *self)
+static uint32_t places_want(const places_t *p, writer_t *w, uint32_t place, says_t say, void *self)
 {
     memset(w, 0, sizeof *w);
     say(self, w);
-    uint32_t parts = (w->bytes + SECTOR_ROOM - 1u) / SECTOR_ROOM;
+    uint32_t parts = (w->bytes + SECTOR_ROOM - 1u) / SECTOR_ROOM, spare = place == PLACE_PAIRING ? 0u : p->place[PLACE_PAIRING].holds ? 1u : 2u, old = p->place[place].holds ? p->place[place].parts : 0u;
     memset(w, 0, sizeof *w);
     w->frees = (uint8_t)places_free(p, w->sector);
-    uint32_t spare = place == PLACE_PAIRING ? 0u : p->place[PLACE_PAIRING].holds ? 1u : 2u, old = p->place[place].holds ? p->place[place].parts : 0u;
-    if (!parts || parts > w->frees || w->frees - parts + old < spare) return PUT_FULL;
+    w->parts = (uint8_t)(parts > 255u ? 255u : parts);
+    return parts + (spare > old ? spare - old : 0u);
+}
+
+static uint32_t places_put(places_t *p, const flash_t *f, writer_t *w, uint32_t place, uint32_t holds, const uint8_t tells[4], says_t say, void *self)
+{
+    uint32_t wants = places_want(p, w, place, say, self), parts = w->parts;
+    if (!parts || wants > w->frees) return PUT_FULL;
     w->head = (sector_head_t){.magic = PLACE_MAGIC, .serial = p->newest + 1u, .place = (uint8_t)place, .holds = (uint8_t)holds, .parts = (uint8_t)parts, .layout = PLACE_LAYOUT};
     memcpy(w->head.tells, tells, sizeof w->head.tells);
     w->flash = f;
