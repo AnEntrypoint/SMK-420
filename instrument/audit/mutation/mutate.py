@@ -1,4 +1,4 @@
-import concurrent.futures, json, os, pathlib, random, re, shutil, subprocess, sys, tempfile, time
+import collections, concurrent.futures, hashlib, json, os, pathlib, random, re, shutil, subprocess, sys, tempfile, time
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 EMULATOR = pathlib.Path(os.environ.get('EMULATOR', ROOT.parents[1] / 'smk37-emulator')).resolve()
@@ -13,7 +13,10 @@ JUDGES = {
     'listen/check.py': (None, ['python3', '{folder}/check_test.py']),
 }
 GIVEN = {'far_test.c': [str(ROOT / 'screen/messages.txt')]}
-LEFT_OUT = {'check.h', 'faces.h'}
+LEFT_OUT = {'check.h', 'faces.h', 'test_homes.h'}
+ALONE = ['-fkeep-static-functions', '-fkeep-inline-functions', '-fno-inline', '-fno-partial-inlining', '-fno-ipa-cp', '-fno-ipa-bit-cp', '-fno-ipa-vrp', '-fno-ipa-sra', '-fno-ipa-pure-const', '-fno-ipa-reference', '-fno-ipa-modref', '-fno-ipa-icf', '-fno-ipa-ra']
+EQUAL = pathlib.Path(__file__).with_name('equal.txt')
+SECONDS = float(os.environ.get('LONGEST', 600))
 TOKEN = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|/\*.*?\*/|//[^\n]*|^[ \t]*#(?:\\\n|[^\n])*|->|<<=|>>=|<<|>>|<=|>=|==|!=|&&|\|\||\+\+|--|[-+*/%&|^]=|0[xX][0-9A-Fa-f]+[uUlL]*|(?:\d+\.\d*|\.\d+)(?:[eE][-+]?\d+)?[fF]?|\d+[uUlL]*|[A-Za-z_]\w*|\s+|.', re.S | re.M)
 SWAP = {'<': '<=', '<=': '<', '>': '>=', '>=': '>', '==': '!=', '!=': '==', '&&': '||', '||': '&&', '<<': '>>', '>>': '<<', '+=': '-=', '-=': '+=', '|=': '&=', '&=': '|=', '/': '*', '%': '+'}
 TYPES = {'const', 'static', 'return', 'if', 'for', 'while', 'else', 'do', 'switch', 'case', 'default', 'break', 'continue', 'typedef', 'struct', 'enum', 'goto', 'inline', 'extern', 'volatile'}
@@ -87,26 +90,91 @@ def tests_of(group):
     return sorted({os.path.relpath(t, folder) for p in patterns for t in (folder / pathlib.Path(p).parent).resolve().glob(pathlib.Path(p).name)})
 
 
-def plan(group, most):
-    folder, patterns, _, _ = GROUPS[group]
+def flat(text):
+    return ' '.join(text.split())
+
+
+def changed(text, at, old, new):
+    return text[:at] + new + text[at + len(old):]
+
+
+def bodies(text):
+    found, depth, before, start = [], 0, '', None
+    for at, t in tokens(text):
+        if t.isspace() or t.startswith(('/*', '//')) or t.strip()[:1] == '#':
+            continue
+        if t == '{':
+            if not depth:
+                start = at if before == ')' else None
+            depth += 1
+        elif t == '}':
+            depth -= 1
+            if not depth and start is not None:
+                found.append((start, at))
+        before = t
+    return found
+
+
+def named(name, text):
+    lines = text.splitlines()
+    met = collections.Counter()
+    out = []
+    for at, old, new, kind in sorted(mutants(text)):
+        begin = text.rfind('\n', 0, at) + 1
+        same = (kind, flat(lines[text.count('\n', 0, at)]), flat(text[begin:at]), flat(old), new)
+        met[same] += 1
+        out.append((hashlib.sha256(repr((name, same, met[same])).encode()).hexdigest()[:16], at, old, new, kind))
+    return out
+
+
+def lowest(found, quota, salt):
+    chosen = set()
+    for kind, share in (('statement', 0.4), ('operator', 0.4), ('number', 0.2)):
+        some = sorted((hashlib.sha256((salt + m[0]).encode()).hexdigest(), m[0]) for m in found if m[4] == kind)
+        chosen |= {key for _, key in some[:int(quota * share)]}
+    return chosen
+
+
+def commit_of():
+    said = subprocess.run(['git', '-C', str(ROOT), 'rev-parse', 'HEAD'], capture_output=True, text=True)
+    return os.environ.get('COMMIT') or said.stdout.strip() or 'none'
+
+
+def lines_since(commit, path):
+    said = subprocess.run(['git', '-C', str(path.parent), 'diff', '-U0', commit, 'HEAD', '--', path.name], capture_output=True, text=True, check=True).stdout
+    spans = [(int(a), int(n or 1)) for a, n in re.findall(r'^@@ \S+ \+(\d+)(?:,(\d+))? @@', said, re.M)]
+    return {line for a, n in spans for line in range(a, a + n)}
+
+
+def plan(group, most, only, everything, since):
+    folder = GROUPS[group][0]
     tests = tests_of(group)
     reach = {t: used((folder / t).resolve()) for t in tests}
+    commit = commit_of()
     out = []
     for header in sorted(folder.glob('*.h')):
-        if header.name in LEFT_OUT:
+        if header.name in LEFT_OUT or only and header.name not in only:
             continue
         text = header.read_text()
-        by_kind = {}
-        for m in mutants(text):
-            by_kind.setdefault(m[3], []).append(m)
-        chance = random.Random(header.name)
+        found = named(header.name, text)
         quota = max(45, min(most, text.count('\n') // 2))
-        chosen = []
-        for kind, share in (('statement', 0.4), ('operator', 0.4), ('number', 0.2)):
-            some = by_kind.get(kind, [])
-            chosen += chance.sample(some, min(len(some), int(quota * share)))
+        fixed, fresh = lowest(found, quota, ''), lowest(found, quota, commit)
+        touched = lines_since(since, header) if since else set()
         with_it = [t for t in tests if header.resolve() in reach[t]]
-        out += [(group, header.name, at, old, new, kind, with_it) for at, old, new, kind in sorted(chosen)]
+        for key, at, old, new, kind in found:
+            sets = [name for name, chosen in (('fixed', fixed), ('fresh', fresh)) if key in chosen]
+            line = text.count('\n', 0, at) + 1
+            if everything or (line in touched if since else sets):
+                out.append(dict(group=group, file=header.name, key=key, at=at, line=line, kind=kind, old=old, new=new, sets=sets, of=len(found), tests=with_it, text=text.splitlines()[line - 1].strip()[:200]))
+    return out
+
+
+def equals(group, name, text):
+    out = []
+    for line in EQUAL.read_text().splitlines() if EQUAL.exists() else []:
+        file, old, new, reason = line.split('\t')
+        if file == f'{group}/{name}' and flat(text).count(flat(old)) == 1:
+            out.append(flat(text).replace(flat(old), flat(new)))
     return out
 
 
@@ -145,91 +213,155 @@ def judges(blind, out, most):
     print({v: sum(r['verdict'] == v for r in results) for v in {r['verdict'] for r in results}})
 
 
-def run(args, limit):
+def run(args, limit, place=None):
     try:
-        done = subprocess.run(args, capture_output=True, timeout=limit)
+        done = subprocess.run(args, capture_output=True, timeout=limit, cwd=place)
         return done.returncode, (done.stdout + done.stderr).decode(errors='replace')
     except subprocess.TimeoutExpired:
         return 'time', ''
 
 
-def build(folder, test, flags):
-    binary = folder / (test + '.run')
+def built(folder, test, flags, binary):
     first = [f for f in flags if f != '-lm']
-    code, text = run(['gcc', '-std=gnu11', '-O2', '-w', *first, '-o', str(binary), str(folder / test), '-lm'], 300)
-    return binary if code == 0 else None
+    return run(['gcc', '-std=gnu11', '-O2', '-w', *first, '-o', str(binary), test, '-lm'], 300, folder)
 
 
-def judge(mutant, blind, base):
-    group, name, at, old, new, kind, with_it = mutant
-    source, _, flags, limit = GROUPS[group]
-    with tempfile.TemporaryDirectory() as place:
-        tree = pathlib.Path(place) / 'instrument'
-        for part in {'controls', 'sound', 'screen'} if group != 'sound' else {'sound'}:
-            shutil.copytree(ROOT / part, tree / part, ignore=shutil.ignore_patterns('chip', 'target'))
-        folder = tree / source.name
-        text = (folder / name).read_text()
-        assert text[at:at + len(old)] == old
-        (folder / name).write_text(text[:at] + new + text[at + len(old):])
-        if not with_it:
-            return 'NO TEST'
-        for test in with_it:
-            binary = build(folder, test, flags)
-            if binary is None:
-                return 'does not compile'
-            if blind:
-                continue
-            code, said = run([str(binary), *GIVEN.get(pathlib.Path(test).name, []), place], base[test] * 4 + 20)
-            if code != 0:
-                return 'caught'
-    return 'SURVIVED'
+def copied(group, place):
+    tree = pathlib.Path(place) / 'instrument'
+    for part in {'controls', 'sound', 'screen'} if group != 'sound' else {'sound'}:
+        shutil.copytree(ROOT / part, tree / part, ignore=shutil.ignore_patterns('chip', 'target'))
+    return tree / GROUPS[group][0].name
 
 
-def times(group):
-    folder, _, flags, limit = GROUPS[group]
-    out = {}
-    with tempfile.TemporaryDirectory() as place:
-        for test in tests_of(group):
-            binary = pathlib.Path(place) / pathlib.Path(test).name
-            code, said = run(['gcc', '-std=gnu11', '-O2', '-w', *[f for f in flags if f != '-lm'], '-o', str(binary), str(folder / test), '-lm'], 300)
+def print_of(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def alone(folder, name):
+    code, said = run(['gcc', '-std=gnu11', '-O2', '-w', *ALONE, '-S', '-o', '-', '-x', 'c', name], 300, folder)
+    return hashlib.sha256(said.encode()).hexdigest() if code == 0 else None
+
+
+def reached(folder, test, place):
+    binary = place / 'reached'
+    code, said = run(['gcc', '-std=gnu11', '-O0', '-w', '--coverage', '-fprofile-update=atomic', '-o', str(binary), str(folder / test), '-lm'], 300, place)
+    if code:
+        return None
+    code, said = run([str(binary), *GIVEN.get(pathlib.Path(test).name, []), str(place)], SECONDS, place)
+    notes = list(place.glob('*.gcda'))
+    if code or not notes:
+        return None
+    done = subprocess.run(['gcov', '--json-format', '--stdout', str(notes[0])], capture_output=True, text=True, cwd=place)
+    if done.returncode:
+        return None
+    lines = {}
+    for file in json.loads(done.stdout.splitlines()[0])['files']:
+        path = str((place / file['file']).resolve())
+        for line in file['lines']:
+            lines[path, line['line_number']] = lines.get((path, line['line_number']), 0) + line['count']
+    return lines
+
+
+def base_of(group, how):
+    flags = GROUPS[group][2]
+
+    def one(test):
+        with tempfile.TemporaryDirectory() as place:
+            folder = copied(group, place)
+            binary = pathlib.Path(place) / 'run'
+            code, said = built(folder, test, flags, binary)
             assert code == 0, said
             begun = time.time()
-            code, said = run([str(binary), *GIVEN.get(pathlib.Path(test).name, []), place], 600)
+            code, said = run([str(binary), *GIVEN.get(pathlib.Path(test).name, []), place], SECONDS)
+            took = time.time() - begun
             if code != 0:
-                print(f'unchanged {test} fails: {code}\n{said[-1500:]}')
-                out[test] = None
-            else:
-                out[test] = time.time() - begun
-            print(f'unchanged {test}: {out[test]}')
-    return out
+                print(f'unchanged {test} fails: {code}\n{said[-1500:]}', flush=True)
+                return test, None
+            lines = None
+            if how != 'quick':
+                here = pathlib.Path(place) / 'cover'
+                here.mkdir()
+                lines = reached(folder, test, here)
+                lines = lines and {(pathlib.Path(p).relative_to(pathlib.Path(place).resolve() / 'instrument').as_posix(), n): c for (p, n), c in lines.items() if p.startswith(str(pathlib.Path(place).resolve() / 'instrument'))}
+            print(f'unchanged {test}: {took:.1f} s, lines known {len(lines or {})}', flush=True)
+            return test, dict(took=took, code=print_of(binary), lines=lines)
+    with concurrent.futures.ThreadPoolExecutor(int(os.environ.get('JOBS', os.cpu_count()))) as pool:
+        return {t: b for t, b in pool.map(one, tests_of(group)) if b}
+
+
+def judge(m, blind, base, untouched):
+    group, name = m['group'], m['file']
+    flags = GROUPS[group][2]
+    if not m['tests']:
+        return 'NO TEST'
+    if not m['able']:
+        return 'only red tests'
+    with tempfile.TemporaryDirectory() as place:
+        folder = copied(group, place)
+        text = (folder / name).read_text()
+        assert text[m['at']:m['at'] + len(m['old'])] == m['old']
+        whole = changed(text, m['at'], m['old'], m['new'])
+        (folder / name).write_text(whole)
+        if untouched[name]:
+            by_itself = alone(folder, name)
+            if by_itself is None:
+                return 'does not compile'
+            if m['inside'] and by_itself == untouched[name]:
+                return 'same code'
+        ran = False
+        for test in m['able']:
+            count = (base[test]['lines'] or {}).get((f'{group}/{name}', m['line']))
+            if m['inside'] and count == 0:
+                continue
+            binary = folder / 'judged.run'
+            if built(folder, test, flags, binary)[0] != 0:
+                return 'does not compile'
+            if print_of(binary) == base[test]['code']:
+                continue
+            ran = True
+            if not blind and run([str(binary), *GIVEN.get(pathlib.Path(test).name, []), place], base[test]['took'] * 4 + 20)[0] != 0:
+                return 'caught'
+        if flat(whole) in equals(group, name, text):
+            return 'equal'
+    return 'SURVIVED' if ran else 'NEVER RUN'
 
 
 def main():
     group, share, out = sys.argv[1], sys.argv[2], pathlib.Path(sys.argv[3])
-    blind = 'blind' in sys.argv
+    words = dict(w.split('=', 1) if '=' in w else (w, '1') for w in sys.argv[4:])
+    assert not set(words) - {'blind', 'all', 'files', 'since', 'quick'}, words
+    blind = 'blind' in words
     if group == 'judges':
-        return judges(blind, out, 10000 if 'all' in sys.argv else 160)
+        return judges(blind, out, 10000 if 'all' in words else 160)
     number, of = map(int, share.split('/'))
-    everything = plan(group, int(os.environ.get('MOST', 90)))
-    random.Random(1).shuffle(everything)
-    mine = [m for i, m in enumerate(everything) if i % of == number]
-    base = times(group)
-    healthy = {t for t, took in base.items() if took is not None}
-    mine = [(*m[:6], sorted([t for t in m[6] if t in healthy], key=lambda t: base[t])) for m in mine]
-    print(f'{group}: {len(everything)} changes in all, {len(mine)} here', flush=True)
+    only = set(words['files'].split(',')) if 'files' in words else None
+    everything = plan(group, int(os.environ.get('MOST', 90)), only, 'all' in words, words.get('since'))
+    missing = (only or set()) - {m['file'] for m in everything}
+    assert not missing or 'since' in words, missing
+    mine = sorted((m for m in everything if int(m['key'], 16) % of == number), key=lambda m: (not m['sets'], m['key']))
+    print(f'{group}: {len(everything)} changes in all, {len(mine)} here, commit {commit_of()}', flush=True)
     results = []
-    end = time.time() + 60 * float(os.environ.get('MINUTES', 40))
-    with concurrent.futures.ThreadPoolExecutor(int(os.environ.get('JOBS', os.cpu_count()))) as pool:
-        def one(m):
-            return m, judge(m, blind, base) if time.time() < end else 'not run'
-        for m, verdict in pool.map(one, mine):
-            text = (GROUPS[group][0] / m[1]).read_text()
-            line = text.count('\n', 0, m[2]) + 1
-            whole = text.splitlines()[line - 1].strip()
-            results.append(dict(group=group, file=m[1], line=line, kind=m[5], old=m[3], new=m[4], verdict=verdict, text=whole[:200]))
+    if mine:
+        end = time.time() + 60 * float(os.environ.get('MINUTES', 40))
+        base = base_of(group, 'quick' if 'quick' in words else 'whole')
+        assert base, 'no test is green without a change'
+        source = GROUPS[group][0]
+        names = {m['file'] for m in mine}
+        spans = {n: bodies((source / n).read_text()) for n in names}
+        with tempfile.TemporaryDirectory() as place:
+            folder = copied(group, place)
+            untouched = {n: alone(folder, n) for n in names}
+        print('not compiled alone:', sorted(n for n in names if not untouched[n]), flush=True)
+        for m in mine:
+            m['able'] = sorted((t for t in m['tests'] if t in base), key=lambda t: base[t]['took'])
+            m['inside'] = any(a < m['at'] and m['at'] + len(m['old']) <= b for a, b in spans[m['file']])
+        with concurrent.futures.ThreadPoolExecutor(int(os.environ.get('JOBS', os.cpu_count()))) as pool:
+            verdicts = pool.map(lambda m: judge(m, blind, base, untouched) if time.time() < end else 'not run', mine)
+            for m, verdict in zip(mine, verdicts):
+                results.append({k: v for k, v in m.items() if k not in ('tests', 'able', 'inside', 'at')} | dict(verdict=verdict))
     out.mkdir(parents=True, exist_ok=True)
     (out / f'{group}-{number}.json').write_text(json.dumps(results))
-    print({v: sum(r['verdict'] == v for r in results) for v in {r['verdict'] for r in results}})
+    print(dict(collections.Counter(r['verdict'] for r in results)))
 
 
 if __name__ == '__main__':

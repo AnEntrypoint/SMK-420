@@ -33,7 +33,7 @@ def main():
         print(job, 'exit', done.returncode, done.stdout[-300:], flush=True)
     for kind in ('found', 'blind'):
         if (WORK / kind).exists():
-            done = do(f'{sys.executable} {here}/tell.py {WORK / kind}')
+            done = do(f'{sys.executable} {here}/tell.py {WORK / kind}' + ' --part' * any('files=' in job or not job.split()[1].endswith('/1') for job in JOBS))
             (WORK / f'{kind}.txt').write_text(done.stdout + done.stderr + f'\nexit {done.returncode}\n')
             print(kind, 'tell exit', done.returncode, flush=True)
 
