@@ -8,14 +8,14 @@
 #include "jobs.h"
 
 #ifndef PRESS
-#define PRESS 318
+#define PRESS 275
 #endif
 #ifndef HURRY
 #define HURRIED 0u
 #else
 #define HURRIED ((uint32_t)(rig.drums.hurried != 0) << 12)
 #endif
-enum { HANDS_REST = 116, HANDS_MOVE = 195, HANDS_PRESS = PRESS, HANDS_RARE = 3 };
+enum { HANDS_REST = 80, HANDS_MOVE = 126, HANDS_PRESS = PRESS, HANDS_ONCE = 2 };
 enum { TAPE = 66400, GENES = 384, BLOCKS = 160, DIALLED = 8, MOVED = 4, STRUCK = 5, DRUM_KNOBS = 12, WAYS = SND_KINDS };
 static snd_rig_t rig;
 static snd_jobs_t jobs;
@@ -80,11 +80,15 @@ static uint32_t next(void) { return at < GENES - 2u ? gene[at++] : (at++, 0u); }
 static int32_t knob(uint32_t g) { return (int32_t)(g >> 2); }
 
 #ifdef EARLY
+static uint32_t press_at(void)
+{
+    uint32_t g = gene[GENES - 2], struck = (g >> 1) % (WAYS + 1u);
+    return !(g & 1u) ? (g >> 1) % BLOCKS : struck < WAYS ? way[struck].offset : drum_offset;
+}
 uint32_t worst_controls(uint32_t block)
 {
-    static const uint16_t STEADY[] = {HANDS_REST, HANDS_MOVE, HANDS_PRESS};
-    uint32_t hands = gene[GENES - 1] & 3u, every = 2u + gene[GENES - 2] % 62u;
-    return hands < HANDS_RARE ? STEADY[hands] : block % every == every - 1u ? HANDS_PRESS : HANDS_REST;
+    uint32_t hands = gene[GENES - 1] & 3u;
+    return hands == HANDS_ONCE && block == press_at() ? HANDS_PRESS : hands == 1u ? HANDS_MOVE : HANDS_REST;
 }
 void worst_early(void) { snd_jobs_early(&jobs); own[0] = own[1] = (snd_own_t){0}; snd_rig_early(&rig, 1); }
 void worst_go(uint32_t microseconds) { snd_rig_beside(&rig, microseconds); snd_rig_crowd(&rig); snd_jobs_go(&jobs); }
@@ -217,8 +221,8 @@ uint32_t worst_setup(void)
 #endif
 #ifdef EARLY
     uint32_t hands = gene[GENES - 1] & 3u;
-    if (hands < HANDS_RARE) SAY(", %u us of controls in every block", worst_controls(0));
-    else SAY(", 116 us of controls, %u us every %u blocks", HANDS_PRESS, 2u + gene[GENES - 2] % 62u);
+    SAY(", %u us of controls", hands == 1u ? HANDS_MOVE : HANDS_REST);
+    if (hands == HANDS_ONCE) SAY(", one press of %u us at block %u", HANDS_PRESS, press_at());
 #endif
     SAY("\n");
     return at;
@@ -310,6 +314,13 @@ uint32_t worst_state(void) { uint32_t s = (uint32_t)rig.shed << 16 | HURRIED; fo
 #else
 uint32_t worst_seen(void) { return 0; }
 uint32_t worst_state(void) { return 0; }
+#endif
+#ifdef DULLS
+uint32_t worst_lost(void) { return rig.lost; }
+uint32_t worst_dull(void) { return rig.drums.dull != 0; }
+#else
+uint32_t worst_lost(void) { return 0; }
+uint32_t worst_dull(void) { return 0; }
 #endif
 uint32_t worst_blocks(void) { return BLOCKS; }
 uint32_t worst_jobs(void) { return SND_JOBS; }

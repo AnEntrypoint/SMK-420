@@ -14,8 +14,9 @@ cp "$here/worst.c" "$tree/source/worst.c"
 net=()
 if grep -q "seen, beside" "$tree/source/rig.h"; then net=(-DNET); fi
 ordered=
-if grep -q "snd_jobs_early" "$tree/source/jobs.h"; then net+=(-DEARLY "-DPRESS=${PRESS:-318}"); ordered=yes; fi
+if grep -q "snd_jobs_early" "$tree/source/jobs.h"; then net+=(-DEARLY "-DPRESS=${PRESS:-275}"); ordered=yes; fi
 if grep -q "hurried" "$tree/source/drums.h"; then net+=(-DHURRY); fi
+if grep -q "shed, lost" "$tree/source/rig.h"; then net+=(-DDULLS); fi
 [ -z "${DEAF:-}" ] || net+=(-DDEAF)
 gcc -std=gnu11 -O2 -w -DHOST "${net[@]}" -o "$tree/tell" "$tree/source/worst.c" -lm
 "$tools/pi32v2/bin/clang" -target pi32v2 -mcpu=r3 -mfprev1 -ffp-contract=off -O2 -fno-builtin -w "${net[@]}" -c "$tree/source/worst.c" -o "$tree/worst.o"
