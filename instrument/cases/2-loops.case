@@ -307,3 +307,81 @@ low differs from was
 listen accent 500
 during accent tap L3
 accent sound
+
+case a-kick-just-before-the-pad-is-in-the-take
+covers pad,-empty
+in S K
+given dry
+down L1
+wait 5
+down PAD1
+wait 60
+up L1
+up PAD1
+wait 430
+tap L4
+wait 1430
+tap PAD1
+wait 1000
+light PAD1 green
+listen loop 2000
+loop has drum L1
+loop has drum L4
+
+case a-kick-a-little-before-the-pad-is-in-the-take
+covers pad,-empty
+in S K
+given dry
+down L1
+wait 45
+down PAD1
+wait 60
+up L1
+up PAD1
+wait 430
+tap L4
+wait 1430
+tap PAD1
+wait 1000
+light PAD1 green
+listen loop 2000
+loop has drum L1
+loop has drum L4
+
+case a-kick-well-before-the-pad-is-not-in-the-take
+covers pad,-empty
+in S K
+given dry
+down L1
+wait 150
+down PAD1
+wait 60
+up L1
+up PAD1
+wait 430
+tap L4
+wait 1430
+tap PAD1
+wait 1000
+light PAD1 green
+listen loop 2000
+loop lacks drum L1
+loop has drum L4
+
+case a-hold-and-its-key-in-one-press
+covers low-octave,-k7@scale scale@tap
+in S
+down SCALE
+down L3
+wait 500
+up L3
+up SCALE
+wait 300
+light SCALE on
+down CHORD
+down L4
+wait 500
+up L4
+up CHORD
+wait 300
+light CHORD on

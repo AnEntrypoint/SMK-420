@@ -11,7 +11,7 @@ knob K3 named DELAY
 knob K4 named REVERB
 knob K5 named PITCH
 knob K6 named DECAY
-knob K7 named PAN
+knob K7 named DRIVE
 knob K8 named START
 turn K2 -60 over 300
 wait 2500
@@ -51,7 +51,7 @@ knob K3 named DELAY
 knob K4 named REVERB
 knob K5 named PITCH
 knob K6 named DECAY
-knob K7 named PAN
+knob K7 named DRIVE
 knob K8 named START
 listen touched 2000
 touched same as before
