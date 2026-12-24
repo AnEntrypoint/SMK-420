@@ -1122,6 +1122,43 @@ fn long(s: &Stage, r: &mut Report) {
 }
 
 const LOOPS: u8 = 16;
+const PART_NAMES: [&str; 11] = ["lead", "stab", "pad", "bass", "drums", "waiting", "mix", "whole", "hands", "effects", "far"];
+const WAITING: usize = 5;
+const WHOLE: usize = WHOLE_BLOCK as usize;
+const FAR: usize = 10;
+
+#[derive(Clone, Default)]
+struct Longest { whole: Vec<f64>, near: f64, far: f64, over: std::collections::BTreeMap<String, u32>, seen: u32 }
+
+impl Longest {
+    fn pass(&mut self, k: &mut Keyboard, cost: &Listed, ms: u64) {
+        let kinds = PART_NAMES.len() as u32;
+        let sums = |k: &mut Keyboard| -> Vec<u32> { (0..kinds).map(|i| k.word(cost.at + 4 + 4 * (kinds + i))).collect() };
+        let until = k.microseconds() + ms * 1000;
+        let (mut blocks, mut before) = (k.word(cost.at), sums(k));
+        while k.microseconds() < until {
+            k.m.run(1000).expect("the firmware goes on");
+            let now = k.word(cost.at);
+            if now == blocks { continue; }
+            let after = sums(k);
+            if now == blocks + 1 {
+                let parts: Vec<f64> = after.iter().zip(&before).map(|(a, b)| (a.wrapping_sub(*b) as f64 / TICKS_A_US).round()).collect();
+                self.seen += 1;
+                self.near = self.near.max(parts[WHOLE] - parts[WAITING]);
+                self.far = self.far.max(parts[FAR]);
+                if parts[WHOLE] > AIM_US {
+                    let largest = (0..parts.len()).filter(|i| ![WAITING, WHOLE, FAR].contains(i)).max_by(|a, b| parts[*a].total_cmp(&parts[*b])).unwrap_or(0);
+                    *self.over.entry(PART_NAMES[largest].to_string()).or_default() += 1;
+                }
+                if self.whole.is_empty() || parts[WHOLE] > self.whole[WHOLE] { self.whole = parts; }
+            }
+            (blocks, before) = (now, after);
+        }
+        let _ = k.m.soc.usb.midi_take();
+        k.m.soc.usb.events.clear();
+    }
+    fn parts(&self) -> String { PART_NAMES.iter().zip(&self.whole).map(|(n, v)| format!("{n} {v}")).collect::<Vec<_>>().join(", ") }
+}
 const MOVED_KNOBS: [u8; 6] = [1, 2, 3, 4, 5, 6];
 const DIALS_AT: u32 = 6 * 32;
 const DIAL: u32 = 26;
@@ -1175,7 +1212,8 @@ fn moving(s: &Stage, r: &mut Report) {
     let cost = s.all.iter().find(|x| x.name == "instrument_cost").expect("instrument_cost").clone();
     let kinds = (cost.length - 4) / 8;
     let count = at_of(&s.all, "jobs_count");
-    let mut hands = vec![];
+    assert_eq!(kinds as usize, PART_NAMES.len(), "the parts of instrument_cost");
+    let (mut hands, mut longest) = (vec![], vec![]);
     for moved in [false, true] {
         let mut k = Keyboard::on(&s.package, "moving", &s.folder, true, None);
         sixteen_loops(&mut k, moved);
@@ -1187,6 +1225,7 @@ fn moving(s: &Stage, r: &mut Report) {
             let late = k.starved();
             k.m.soc.turns.forget();
             k.forget();
+            let mut found = Longest::default();
             for beat in 0..32u8 {
                 if drums > 0 {
                     for (channel, notes) in [(0u8, vec![36u8, 43]), (1, vec![60, 67]), (2, vec![60, 63, 67, 70]), (3, vec![48, 55, 60, 63, 67])] {
@@ -1194,8 +1233,10 @@ fn moving(s: &Stage, r: &mut Report) {
                     }
                     for drum in 0..drums as u8 { k.send(&[0x94, 36 + drum, 110 - beat % 4]); }
                 }
-                k.wait(180);
+                found.pass(&mut k, &cost, 180);
             }
+            println!("  {what}, {name}: the longest block by part in us: {}; {} blocks looked at", found.parts(), found.seen);
+            longest.push(found);
             let blocks = k.word(cost.at).max(1);
             let most: Vec<f64> = (0..kinds).map(|i| (k.word(cost.at + 4 + 4 * i) as f64 / TICKS_A_US).round()).collect();
             let mean: Vec<f64> = (0..kinds).map(|i| (k.word(cost.at + 4 + 4 * (kinds + i)) as f64 / TICKS_A_US / blocks as f64).round()).collect();
@@ -1213,6 +1254,13 @@ fn moving(s: &Stage, r: &mut Report) {
         let moving = moving_dials(s, &mut k);
         r.expect(&format!("{what}: {moving} of 96 knobs move by themselves"), if moved { moving >= 80 } else { moving == 0 });
         r.expect("no restart", k.m.soc.resets == 0);
+    }
+    for (i, name) in ["loops alone", "with every note and 12 drums"].iter().enumerate() {
+        let (rest, moves) = (&longest[i], &longest[i + 2]);
+        println!("  {name}, longest in us, at rest | moving: whole {} | {}, core 0 without waiting {} | {}, core 1 {} | {}", rest.whole[WHOLE], moves.whole[WHOLE], rest.near, moves.near, rest.far, moves.far);
+        let apart: Vec<String> = PART_NAMES.iter().enumerate().map(|(p, n)| format!("{n} {:+}", moves.whole[p] - rest.whole[p])).collect();
+        println!("    the longest moving block against the longest at rest: {}", apart.join(", "));
+        println!("    blocks over {AIM_US} us by their largest part: at rest {:?}, moving {:?}", rest.over, moves.over);
     }
     println!("  the hands, longest and mean in us: at rest {:?} and {:?}, moving {:?} and {:?}", hands[0], hands[1], hands[2], hands[3]);
 }
