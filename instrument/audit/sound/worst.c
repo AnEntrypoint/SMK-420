@@ -58,6 +58,15 @@ static const char *const SHAPE_NAME[] = {"PUMP", "GATE", "OFFBEAT", "GALLOP", "T
 #endif
 #define COUNT(x) (sizeof(x) / sizeof *(x))
 
+static uint32_t choices(uint32_t kind) { uint32_t n = 0; for (uint32_t i = 0; i < SND_SOUNDS; i++) n += SND_SOUND[i].patch.kind == kind; return n; }
+static const snd_sound_t *choice(uint32_t kind, uint32_t which)
+{
+    which %= choices(kind);
+    for (uint32_t i = 0; i < SND_SOUNDS; i++) if (SND_SOUND[i].patch.kind == kind && !which--) return &SND_SOUND[i];
+    return SND_SOUND;
+}
+static void choose(uint32_t kind, uint32_t which) { snd_part_sound(&rig.part[kind], &choice(kind, which)->patch); snd_part_tempo(&rig.part[kind], rig.beat); }
+
 static uint32_t next(void) { return at < GENES ? gene[at++] : (at++, 0u); }
 static int32_t knob(uint32_t g) { return (int32_t)(g >> 2); }
 
@@ -74,9 +83,9 @@ uint32_t worst_setup(void)
     snd_rig_kit(&rig, kit);
     SAY(" kit %s;", SND_KIT_NAME[kit]);
     for (uint32_t k = 0; k < SND_KINDS; k++) {
-        uint32_t style = next() % SND_STYLES;
-        snd_rig_sound(&rig, k, style);
-        SAY("\n    %s %s:", TRACK[k], snd_sound(k, style)->name);
+        uint32_t style = next();
+        choose(k, style);
+        SAY("\n    %s %s:", TRACK[k], choice(k, style)->name);
         for (uint32_t i = 0; i < COUNT(PART_KNOBS); i++) {
             uint32_t g = next();
             if ((g & 3u) < 2u) continue;
@@ -138,10 +147,10 @@ uint32_t worst_setup(void)
         way[k].step = 1u + (g >> 8) % 7u;
         g = next();
         way[k].sound_at = g & 1u ? (g >> 1) % BLOCKS : ~0u;
-        way[k].sound = next() % SND_STYLES;
+        way[k].sound = next();
         SAY("\n    %s: %u notes from %u by %u from %s %u, from block %u on, ", TRACK[k], way[k].count, way[k].low, way[k].step, way[k].live ? "the keys, not loop" : "loop", way[k].loop, way[k].offset);
         if (way[k].period == 1000u) SAY("held"); else SAY("struck every %u blocks", way[k].period);
-        if (way[k].sound_at != ~0u) SAY(", sound %s at block %u", snd_sound(k, way[k].sound)->name, way[k].sound_at);
+        if (way[k].sound_at != ~0u) SAY(", sound %s at block %u", choice(k, way[k].sound)->name, way[k].sound_at);
     }
     uint32_t g = next();
     drum_mask = next() & 4095u;
@@ -258,7 +267,7 @@ void worst_events(uint32_t block)
     if (block == kit_at) snd_rig_kit(&rig, kit);
     if (block == throw_at) for (uint32_t w = 0; w < SND_THROWS; w++) if (throws >> w & 1u) snd_rig_throw(&rig, w, in_hand, 1);
     for (uint32_t k = 0; k < WAYS; k++) {
-        if (block == way[k].sound_at) snd_rig_sound(&rig, k, way[k].sound);
+        if (block == way[k].sound_at) choose(k, way[k].sound);
         if (block < way[k].offset || (block - way[k].offset) % way[k].period) continue;
         uint32_t source = way[k].live ? SND_LIVE : SND_LOOPS + way[k].loop;
         for (uint32_t i = 0; i < way[k].count; i++) {

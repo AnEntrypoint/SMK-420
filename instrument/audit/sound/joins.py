@@ -125,7 +125,8 @@ def main(work, after, before):
             wrong += over and not size
             least = size if over and least is None else least
         print(f'  {name}: ' + ', '.join(said) + ('; never seen' if least is None else f'; seen from {least:.3g} times up' if least else '; SEEN AS IT IS'))
-    print('FAIL' if wrong else 'ok  ', f'drums whose joins are louder than the rest by more than 1 dB: {wrong}; the one that stands out most: {worst:.1f} dB')
+    window = 10 * np.log10(1 + (10 ** 0.1 - 1) * 2 / 8)
+    print('FAIL' if wrong else 'ok  ', f'drums whose joins are louder than the rest by more than 1 dB: {wrong}; the one that stands out most: {worst:.1f} dB; 1 dB for 2 ms is {window:.2f} dB over the 8 ms the ear adds up, and noise must be 0.41 dB louder to be noticed (Miller 1947)')
     return int(wrong > 0)
 
 

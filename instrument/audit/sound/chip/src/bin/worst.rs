@@ -99,7 +99,7 @@ fn tried(image: &[u8], names: &Names, genes: Vec<u16>, line: u64, short: bool) -
             let seen = c.number("worst_seen") as f64;
             let state = c.number("worst_state");
             let mix = c.call("worst_mix", &[]);
-            for (i, limit) in [362.0, 600.0, 725.0].into_iter().enumerate() { found.over[i] += u32::from(end + mix > limit); }
+            for (i, limit) in [600.0, 650.0, 725.0].into_iter().enumerate() { found.over[i] += u32::from(end + mix > limit); }
             if (if short { end + mix - seen > found.short || number == 0 } else { end + mix > found.long }) { found.jobs = line; }
             if end + mix > found.long { (found.long, found.work, found.mix, found.block, found.seen, found.state) = (end + mix, work, mix, number, seen, state); }
             if number == 0 || end + mix - seen > found.short { (found.short, found.short_long, found.short_seen, found.short_block) = (end + mix - seen, end + mix, seen, number); }
@@ -189,7 +189,7 @@ fn all(image: &[u8], names: &Names, given: Vec<(Vec<u16>, u64)>, hands: usize, s
 }
 
 fn text(genes: &[u16]) -> String { genes.iter().map(|g| format!("{g:04x}")).collect() }
-fn said(f: &Found) -> String { format!("{:.1} us = pieces of both cores {:.0}, half of them {:.0}, mixing {:.0}, block {}, blocks over 362 / 600 / 725 us {} / {} / {}; the rule counted {:.0}, half rate / forced / thinned {:x} / {:x} / {:x}, let go {}; count furthest too low {:.0}: {:.0} us counted as {:.0} in block {}", f.long, f.work, f.work / 2.0, f.mix, f.block, f.over[0], f.over[1], f.over[2], f.seen, f.state & 15, f.state >> 4 & 15, f.state >> 8 & 15, f.state >> 16, f.short, f.short_long, f.short_seen, f.short_block) }
+fn said(f: &Found) -> String { format!("{:.1} us = pieces of both cores {:.0}, half of them {:.0}, mixing {:.0}, block {}, blocks over 600 / 650 / 725 us {} / {} / {}; the rule counted {:.0}, half rate / forced / thinned {:x} / {:x} / {:x}, let go {}; count furthest too low {:.0}: {:.0} us counted as {:.0} in block {}", f.long, f.work, f.work / 2.0, f.mix, f.block, f.over[0], f.over[1], f.over[2], f.seen, f.state & 15, f.state >> 4 & 15, f.state >> 8 & 15, f.state >> 16, f.short, f.short_long, f.short_seen, f.short_block) }
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();

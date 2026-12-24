@@ -464,6 +464,61 @@ static void unlike(unlike_t *u, float now[2][SND_BLOCK], float usual[2][SND_BLOC
 }
 static double unlike_level(const unlike_t *u) { return 10 * log10((u->left + 1e-20) / (u->whole + 1e-20)); }
 
+enum { BARKS = 24, MASK_BLOCKS = 10 };
+typedef struct { double state[2][2][BARKS][2][2], energy[2][2][BARKS], least, at_hz; uint32_t blocks, judged; } masked_t;
+static double bark_edge(uint32_t band)
+{
+    static const double EDGE[BARKS + 1] = {20, 100, 200, 300, 400, 510, 630, 770, 920, 1080, 1270, 1480, 1720, 2000, 2320, 2700, 3150, 3700, 4400, 5300, 6400, 7700, 9500, 12000, 15500};
+    return EDGE[band];
+}
+
+static void masked(masked_t *m, float now[2][SND_BLOCK], float usual[2][SND_BLOCK])
+{
+    static const double ROUNDED = 1.0 / 12.0 / 32768.0 / 32768.0;
+    static double b0[BARKS], a1[BARKS], a2[BARKS];
+    if (!m->blocks) m->least = 1e9;
+    if (b0[0] == 0) for (uint32_t b = 0; b < BARKS; b++) {
+        double middle = sqrt(bark_edge(b) * bark_edge(b + 1)), w = 2 * M_PI * middle / REAL_RATE, alpha = sin(w) * (bark_edge(b + 1) - bark_edge(b)) / middle / 2;
+        a1[b] = -2 * cos(w) / (1 + alpha);
+        a2[b] = (1 - alpha) / (1 + alpha);
+        b0[b] = alpha / (1 + alpha);
+    }
+    for (uint32_t side = 0; side < 2; side++) for (uint32_t what = 0; what < 2; what++) for (uint32_t b = 0; b < BARKS; b++) for (uint32_t i = 0; i < SND_BLOCK; i++) {
+        double x = what ? (double)now[side][i] - (double)usual[side][i] : (double)usual[side][i];
+        for (uint32_t stage = 0; stage < 2; stage++) {
+            double *z = m->state[side][what][b][stage], y = b0[b] * x + z[0];
+            z[0] = z[1] - a1[b] * y;
+            z[1] = -b0[b] * x - a2[b] * y;
+            x = y;
+        }
+        m->energy[side][what][b] += x * x;
+    }
+    if (++m->blocks % MASK_BLOCKS) return;
+    for (uint32_t side = 0; side < 2; side++) for (uint32_t b = 0; b < BARKS; b++) {
+        double music = m->energy[side][0][b], left = m->energy[side][1][b], quiet = ROUNDED * MASK_BLOCKS * SND_BLOCK * (bark_edge(b + 1) - bark_edge(b)) / (REAL_RATE / 2);
+        m->energy[side][0][b] = m->energy[side][1][b] = 0;
+        if (left <= quiet) continue;
+        double under = 10 * log10((music + 1e-30) / left) - (14.5 + b + 1);
+        m->judged++;
+        if (under < m->least) { m->least = under; m->at_hz = sqrt(bark_edge(b) * bark_edge(b + 1)); }
+    }
+}
+
+static void planted_like(masked_t *m, masked_t *planted, float before[2][SND_BLOCK], float now[2][SND_BLOCK], float usual[2][SND_BLOCK])
+{
+    float more[2][SND_BLOCK];
+    for (uint32_t side = 0; side < 2; side++) for (uint32_t i = 0; i < SND_BLOCK; i++) more[side][i] = now[side][i] + 0.01f * before[side][i];
+    masked(m, now, usual);
+    masked(planted, more, usual);
+    memcpy(before, usual, sizeof more);
+}
+
+static void masked_says(const masked_t *m, const masked_t *planted, const char *what)
+{
+    SAY(!m->judged || m->least > 0, "%s: what is left is masked, in every Bark band of every %.1f ms: %.1f dB under the least that is heard beside a tone (14.5 dB and one more each Bark, Johnston 1988), nearest at %.0f Hz; %u places are over the rounding of 16 bits", what, 1000.0 * MASK_BLOCKS * SND_BLOCK / REAL_RATE, m->judged ? m->least : 99.0, m->at_hz, m->judged);
+    SAY(planted->least < 0, "%s: and the same with a hundredth of the block before added would be heard: %.1f dB", what, planted->least);
+}
+
 static void in_any_order(uint32_t *order, uint32_t cores)
 {
     for (uint32_t done = 0; done != SND_JOB_ALL;) {
@@ -484,6 +539,11 @@ static void apart(void)
     for (uint32_t o = 0; o < 5; o++) {
         uint32_t seed = 4711, order = 977u * o + 1u, first[PLACES];
         unlike_t off[PLACES] = {{0, 0, 0}};
+        static masked_t heard_of, planted_of;
+        static float before[2][SND_BLOCK];
+        memset(&heard_of, 0, sizeof heard_of);
+        memset(&planted_of, 0, sizeof planted_of);
+        memset(before, 0, sizeof before);
         for (uint32_t t = 0; t < PLACES; t++) first[t] = BLOCKS;
         begin();
         for (uint32_t block = 0; block < BLOCKS; block++) {
@@ -495,6 +555,7 @@ static void apart(void)
             snd_rig_mix_apart(&rig, heard[SND_TRACKS][0], heard[SND_TRACKS][1], SND_BLOCK);
             most = fmax(most, fmax(peak(heard[SND_TRACKS][0], SND_BLOCK), peak(heard[SND_TRACKS][1], SND_BLOCK)));
             if (!o) { memcpy(usual[block], heard, sizeof heard); continue; }
+            planted_like(&heard_of, &planted_of, before, heard[SND_TRACKS], usual[block][SND_TRACKS]);
             for (uint32_t t = 0; t < PLACES; t++) {
                 unlike(&off[t], heard[t], usual[block][t]);
                 if (off[t].most > 0.00001 && first[t] == BLOCKS) first[t] = block;
@@ -503,6 +564,7 @@ static void apart(void)
         if (!o) continue;
         for (uint32_t t = 0; t < PLACES; t++) printf("    order %u on %s, %-5s: %6.1f dB is left, at most %.6f, over 0.00001 from block %u of %u\n", o, o < 3 ? "one desk " : "two desks", places[t], unlike_level(&off[t]), off[t].most, first[t], BLOCKS);
         SAY(unlike_level(&off[SND_TRACKS]) < -60 && off[SND_TRACKS].most < 0.002, "the pieces of a block in any allowed order, on %s: %.1f dB is left between them, at most %.6f", o < 3 ? "one desk" : "either core's desk", unlike_level(&off[SND_TRACKS]), off[SND_TRACKS].most);
+        masked_says(&heard_of, &planted_of, o < 3 ? "any order on one desk" : "any order on either desk");
     }
     SAY(most <= 0.881, "and at most %.3f", most);
     static float kept[3][HEARD];
@@ -622,6 +684,8 @@ static void cores(void)
     enum { BLOCKS = 2600 };
     static float alone[BLOCKS][2][SND_BLOCK];
     unlike_t off = {0, 0, 0};
+    static masked_t heard_of, planted_of;
+    static float before[2][SND_BLOCK];
     uint32_t twice = 0, never = 0, shared = 0;
     int watched = 0;
 #ifdef __SANITIZE_THREAD__
@@ -647,7 +711,7 @@ static void cores(void)
                 shared += jobs.hand[0].done.word && jobs.hand[1].done.word;
             }
             snd_rig_mix_apart(&rig, heard[0], heard[1], SND_BLOCK);
-            if (way) unlike(&off, heard, alone[block]);
+            if (way) { unlike(&off, heard, alone[block]); planted_like(&heard_of, &planted_of, before, heard, alone[block]); }
             else memcpy(alone[block], heard, sizeof heard);
         }
     }
@@ -656,6 +720,7 @@ static void cores(void)
     SAY(shared > BLOCKS / 2, "both cores had pieces in %u of them", shared);
     SAY(!twice && !never, "blocks with a piece done twice %u, never %u", twice, never);
     SAY(unlike_level(&off) < -55 && off.most < 0.005, "two cores against one: %.1f dB is left between them, at most %.6f", unlike_level(&off), off.most);
+    masked_says(&heard_of, &planted_of, "two cores against one");
 }
 
 static const struct { const char *name; void (*test)(void); } TESTS[] = {{"hiss", hiss}, {"apart", apart}, {"cores", cores}, {"numbers", numbers}, {"healing", healing}, {"tiny", tiny}, {"offset", offset}, {"folded", folded}, {"tuned", tuned}, {"clicks", clicks}, {"whole", whole}, {"paces", paces}};

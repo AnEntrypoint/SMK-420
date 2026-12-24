@@ -12,7 +12,7 @@ git -C "$root" cat-file -e "$commit^{commit}" 2>/dev/null || git -C "$root" fetc
 git -C "$root" archive "$commit" instrument/sound | tar -x --strip-components=2 -C "$tree/source"
 cp "$here/worst.c" "$tree/source/worst.c"
 net=()
-if grep -q "uint16_t seen, beside" "$tree/source/rig.h"; then net=(-DNET); fi
+if grep -q "seen, beside" "$tree/source/rig.h"; then net=(-DNET); fi
 [ -z "${DEAF:-}" ] || net+=(-DDEAF)
 gcc -std=gnu11 -O2 -w -DHOST "${net[@]}" -o "$tree/tell" "$tree/source/worst.c" -lm
 "$tools/pi32v2/bin/clang" -target pi32v2 -mcpu=r3 -mfprev1 -ffp-contract=off -O2 -fno-builtin -w "${net[@]}" -c "$tree/source/worst.c" -o "$tree/worst.o"
