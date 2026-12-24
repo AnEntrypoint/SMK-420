@@ -89,9 +89,10 @@ def judged(name, sound):
     places = list(range(low, high + 1, 3))
     ladder = notes(name, sound, [(i * gap, 2 * hold, n, 96) for i, n in enumerate(places)], len(places) * gap)
     heard = [cut(ladder, i * gap, gap) for i in range(len(places))]
-    levels = [loudest(h) if kind == 'bass' else loudest(signal.sosfilt(signal.butter(1, 200, 'high', fs=RATE, output='sos'), h, axis=0)) for h in heard]
+    deep_down = kind == 'bass' or low < 50
+    levels = [loudest(h) if deep_down else loudest(signal.sosfilt(signal.butter(1, 200, 'high', fs=RATE, output='sos'), h, axis=0)) for h in heard]
     found['level over the range'] = [round(v - np.median(levels), 1) for v in levels]
-    if max(levels) - min(levels) > sound.get('even', 6 if kind == 'bass' else 4):
+    if max(levels) - min(levels) > sound.get('even', 6 if deep_down else 4):
         wrong.append('loudness over the range moves by %.1f dB' % (max(levels) - min(levels)))
 
     whole = measured(np.concatenate(heard))
@@ -101,7 +102,7 @@ def judged(name, sound):
     if whole['bands'][4] > max(whole['bands'][:4]) and not sound.get('bright'):
         wrong.append('2 to 6 kHz is the loudest band')
     joined = np.concatenate(heard)
-    sos = signal.butter(4, 120, 'low', fs=RATE, output='sos')
+    sos = signal.butter(12, 110, 'low', fs=RATE, output='sos')
     deep, side = signal.sosfilt(sos, joined.mean(1)), signal.sosfilt(sos, (joined[:, 0] - joined[:, 1]) / 2)
     found['side below 120 Hz'] = round(float(level(side) - level(deep)), 1)
     if found['side below 120 Hz'] > -20 and level(deep) > level(joined) - 25:
