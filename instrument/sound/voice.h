@@ -1079,7 +1079,7 @@ static inline int snd_part_turns(const snd_part_t *p) { return (p->heard[SND_WID
 
 static int snd_part_struck(const snd_part_t *p)
 {
-    for (uint32_t i = 0; i < p->count; i++) if (p->voices[i].part_of_loud && p->voices[i].fresh) return 1;
+    for (uint32_t i = 0; i < p->count; i++) if (p->voices[i].part_of_loud && (p->voices[i].fresh || p->voices[i].part_of_open == 1u)) return 1;
     return 0;
 }
 
