@@ -1,0 +1,38 @@
+#include <stddef.h>
+#include "../../instrument/controls/lights.h"
+#define OF_PART offsetof(snd_rig_t, part)
+#define OF_VOICES offsetof(snd_rig_t, voices)
+const unsigned places[] = {
+    offsetof(instrument_t, now) + offsetof(set_t, value) + 2 * J_KEYS,
+    offsetof(instrument_t, now) + offsetof(set_t, value) + 2 * J_LOOPS,
+    offsetof(instrument_t, now) + offsetof(set_t, value) + 2 * J_OUTPUT,
+    offsetof(instrument_t, controls) + offsetof(controls_t, place),
+    offsetof(instrument_t, loops) + offsetof(loops_t, loop),
+    sizeof(loop_t),
+    offsetof(loop_t, state),
+    offsetof(loop_t, own) + 2 * OWN_LEVEL,
+    LOOP_MUTED,
+    OF_PART,
+    sizeof(snd_part_t),
+    offsetof(snd_part_t, level),
+    offsetof(snd_part_t, level_heard),
+    offsetof(snd_part_t, target) + 4 * SND_FILTER,
+    offsetof(snd_part_t, count),
+    OF_VOICES,
+    sizeof(snd_voice_t),
+    offsetof(snd_voice_t, key),
+    offsetof(snd_voice_t, gate),
+    offsetof(snd_voice_t, part_of_loud),
+    offsetof(snd_voice_t, source),
+    offsetof(snd_voice_t, loud),
+    offsetof(snd_voice_t, held_for),
+    offsetof(snd_rig_t, level),
+    offsetof(snd_rig_t, filter) + offsetof(snd_filter_t, position),
+    sizeof(snd_filter_t),
+    offsetof(snd_rig_t, stopping),
+    offsetof(snd_rig_t, stop),
+    offsetof(snd_rig_t, thrown),
+    offsetof(snd_rig_t, healed),
+    offsetof(snd_rig_t, loud),
+    offsetof(snd_rig_t, duck) + offsetof(snd_duck_t, gain),
+};

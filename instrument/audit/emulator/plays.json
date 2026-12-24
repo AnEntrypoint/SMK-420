@@ -47,6 +47,9 @@
     {"firmware":"newest","faults":"flicker wakes"},
     {"firmware":"counts","faults":"flicker"}
   ],
+  "quiet": [
+    {"firmware":"newest","faults":"long"}
+  ],
   "ears": [
     {"firmware":"ours","faults":"ears"}
   ],

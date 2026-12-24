@@ -5,6 +5,7 @@ out=$2
 what=${3:-places}
 case $what in
     places) names=(loops state soundings sounding sounding_size kick sounds loud velocity level duck healed);;
+    quiet) names=(keys loops output fader loop loop_size loop_state loop_level loop_muted part part_size level level_heard part_filter count voices voice_size key gate sounds source loud held_for track filter filter_size stopping stop thrown healed whole duck);;
     lines) names=(first size state kept on value row filter reverb delay drive phaser crush cloud noise scatter shimmer);;
 esac
 here=$(cd "$(dirname "$0")" && pwd)

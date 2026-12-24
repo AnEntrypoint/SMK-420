@@ -1111,6 +1111,123 @@ fn clocks(s: &Stage, r: &mut Report) {
     r.expect(&format!("the 24 MHz count runs over after 179 s: {silent} silent, starved {starved}, {} resets", k.m.soc.resets), silent == 0 && starved == 0 && k.m.soc.resets == 0);
 }
 
+const SOUNDS_AT: u32 = 100;
+const PART_OF: [&str; 5] = ["BASS", "LEAD", "STAB", "PAD", "DRUMS"];
+const FULL_VALUE: f32 = 16383.0;
+const PLAIN_OUTPUT: i16 = 12288;
+
+#[derive(Clone, Copy, PartialEq)]
+enum Held { Whole(u32), Part(u32), Flag(u32) }
+
+impl Held {
+    fn read(self, k: &mut Keyboard) -> f32 {
+        match self {
+            Held::Whole(at) => k.m.soc.read16(at) as i16 as f32,
+            Held::Part(at) => f32::from_bits(k.word(at)),
+            Held::Flag(at) => byte(k, at) as f32,
+        }
+    }
+    fn write(self, k: &mut Keyboard, value: f32) {
+        match self {
+            Held::Whole(at) => for (i, b) in (value as i16).to_le_bytes().into_iter().enumerate() { k.m.soc.write8(at + i as u32, b); },
+            Held::Part(at) => put(k, at, value.to_bits()),
+            Held::Flag(at) => k.m.soc.write8(at, value as u8),
+        }
+    }
+}
+
+struct Turned { name: String, held: Vec<Held>, plain: f32, hands: Vec<String>, value: f32, was: f32, at: u64, after: Vec<String> }
+
+struct Quiet { instrument: u32, rig: u32, places: std::collections::HashMap<String, u32>, turned: Vec<Turned> }
+
+impl Quiet {
+    fn of(s: &Stage, k: &mut Keyboard) -> Quiet {
+        let told = std::fs::read_to_string(format!("{}/quiet.txt", s.folder)).expect("quiet.txt from places.sh");
+        let places = told.lines().filter_map(|l| l.split_once(' ')).map(|(name, at)| (name.to_string(), at.trim().parse().expect("a number"))).collect();
+        let mut q = Quiet { instrument: s.symbol("instrument"), rig: s.symbol("rig"), places, turned: vec![] };
+        let hands = |which: &[&str]| which.iter().map(|h| h.to_string()).collect::<Vec<_>>();
+        let keys: Vec<Held> = (0..4).map(|p| Held::Part(q.part(p) + q.get("level"))).collect();
+        let mut all = vec![("KEYS fader".to_string(), keys, 1.0, hands(&["fader 0 ", "button "])), ("OUTPUT".into(), vec![Held::Whole(q.instrument + q.get("output"))], PLAIN_OUTPUT as f32, hands(&["fader ", "knob ", "button "])), ("TAPE STOP".into(), vec![Held::Flag(q.rig + q.get("stopping"))], 0.0, hands(&["button ", "pad "]))];
+        for (p, part) in PART_OF.iter().enumerate() {
+            let p = p as u32;
+            all.push((format!("LEVEL of {part}"), vec![Held::Part(q.rig + q.get("track") + 4 * p)], 1.0, hands(&["fader ", "knob ", "button "])));
+            let mut held = vec![Held::Part(q.rig + q.get("filter") + p * q.get("filter_size"))];
+            if p < 4 { held.push(Held::Part(q.part(p) + q.get("part_filter"))); }
+            all.push((format!("FILTER of {part}"), held, 0.0, hands(&["fader ", "knob ", "button ", "control 74 "])));
+        }
+        for (name, held, plain, hands) in all {
+            let value = held[0].read(k);
+            q.turned.push(Turned { name, held, plain, hands, value, was: value, at: 0, after: vec!["the start".into()] });
+        }
+        q
+    }
+
+    fn get(&self, name: &str) -> u32 { *self.places.get(name).unwrap_or_else(|| panic!("no place {name}")) }
+    fn part(&self, p: u32) -> u32 { self.rig + self.get("part") + p * self.get("part_size") }
+
+    fn look(&mut self, k: &mut Keyboard, did: &std::collections::VecDeque<(u64, String)>) {
+        let now = k.microseconds();
+        for t in &mut self.turned {
+            let value = t.held[0].read(k);
+            if value == t.value { continue; }
+            (t.was, t.value, t.at) = (t.value, value, now);
+            t.after = did.iter().rev().take(3).map(|d| d.1.clone()).collect();
+        }
+    }
+
+    fn by_hand(t: &Turned) -> bool { t.after.iter().any(|did| t.hands.iter().any(|hand| did.starts_with(hand.as_str()))) }
+
+    fn tell(&self, k: &mut Keyboard, channel: u32) {
+        let (of_instrument, of_rig) = (|name: &str| self.instrument + self.get(name), |name: &str| self.rig + self.get(name));
+        let faders: Vec<i32> = (0..4).map(|f| k.word(of_instrument("fader") + 4 * f) as i32).collect();
+        let whole = |k: &mut Keyboard, name: &str| Held::Whole(of_instrument(name)).read(k) / FULL_VALUE;
+        println!("    KEYS {:.3}, LOOPS {:.3}, OUTPUT {:.3} of full; faders stand at {faders:?} of 16383", whole(k, "keys"), whole(k, "loops"), whole(k, "output"));
+        println!("    tape stop {} at {:.3}, whole level {:.3}, duck {:.3}, tracks healed {}", byte(k, of_rig("stopping")), f32::from_bits(k.word(of_rig("stop"))), f32::from_bits(k.word(of_rig("whole"))), f32::from_bits(k.word(of_rig("duck"))), k.word(of_rig("healed")));
+        let mut first = of_rig("voices");
+        for p in 0..5u32 {
+            let float = |k: &mut Keyboard, at: u32| f32::from_bits(k.word(at));
+            let (level, filter, thrown) = (float(k, of_rig("track") + 4 * p), float(k, of_rig("filter") + p * self.get("filter_size")), byte(k, of_rig("thrown") + p));
+            if p == 4 { println!("    DRUMS: level {level:.3}, filter {filter:.3}, thrown {thrown}"); continue; }
+            let part = self.part(p);
+            let levels: Vec<f32> = [("level", 0), ("level", 4), ("level_heard", 0), ("level_heard", 4)].iter().map(|&(name, more)| float(k, part + self.get(name) + more)).collect();
+            let count = byte(k, part + self.get("count")) as u32;
+            let voices: Vec<String> = (0..count).filter_map(|v| {
+                let at = first + v * self.get("voice_size");
+                if byte(k, at + self.get("sounds")) == 0 { return None; }
+                Some(format!("key {} {} from {} loud {:.3} for {:.2} s", byte(k, at + self.get("key")), if byte(k, at + self.get("gate")) != 0 { "held" } else { "let go" }, byte(k, at + self.get("source")), float(k, at + self.get("loud")), float(k, at + self.get("held_for"))))
+            }).collect();
+            first += count * self.get("voice_size");
+            println!("    {}{}: level {level:.3}, filter {filter:.3}, thrown {thrown}, by hand {:.3} heard {:.3}, in loops {:.3} heard {:.3}, {} of {count} voices: {}", PART_OF[p as usize], if p == channel { " (quiet)" } else { "" }, levels[0], levels[2], levels[1], levels[3], voices.len(), voices.join("; "));
+        }
+        let loops: Vec<String> = (0..16u32).filter_map(|n| {
+            let at = of_instrument("loop") + n * self.get("loop_size");
+            let state = byte(k, at + self.get("loop_state")) as u32;
+            (state != 0).then(|| format!("{} {} at {:.2}", n + 1, if state == self.get("loop_muted") { "muted" } else { "not muted" }, Held::Whole(at + self.get("loop_level")).read(k) / PLAIN_OUTPUT as f32))
+        }).collect();
+        println!("    loops: {}", loops.join(", "));
+        for t in &self.turned { println!("    {}: {:.3}, before {:.3}, changed at {} ms after {}", t.name, t.value, t.was, t.at / 1000, t.after.join(", ")); }
+    }
+
+    fn why(&mut self, k: &mut Keyboard, channel: u8, note: u8) -> Option<String> {
+        let own = PART_OF[channel as usize];
+        let order: Vec<usize> = (0..self.turned.len()).filter(|&n| { let name = &self.turned[n].name; (name == "KEYS fader" && channel < 4) || name == "OUTPUT" || name == "TAPE STOP" || name.ends_with(&format!("of {own}")) }).collect();
+        let mut kept: Vec<(Held, f32)> = vec![];
+        let (mut before, mut raised, mut explained) = (sounds(k, channel, note), vec![], false);
+        for n in order {
+            for held in self.turned[n].held.clone() { kept.push((held, held.read(k))); held.write(k, self.turned[n].plain); }
+            k.wait(300);
+            let now = sounds(k, channel, note);
+            println!("    with {} at its plain value too: {now} instead of {before}", self.turned[n].name);
+            if now > before + before / 2 { raised.push(n); }
+            before = now;
+            if now > SOUNDS_AT { explained = true; break; }
+        }
+        for (held, value) in kept.into_iter().rev() { held.write(k, value); }
+        k.wait(300);
+        (explained && !raised.is_empty() && raised.iter().all(|&n| Quiet::by_hand(&self.turned[n]))).then(|| raised.iter().map(|&n| format!("{} at {:.3} after {}", self.turned[n].name, self.turned[n].value, self.turned[n].after.join(", "))).collect::<Vec<_>>().join("; "))
+    }
+}
+
 struct Witness { cost: Listed, pcs: std::collections::VecDeque<(u64, u32, u32)>, did: std::collections::VecDeque<(u64, String)>, cleared: u64, starved: u64, told_at: Option<u64>, before: u64, times: u32 }
 
 const LOOKED_BACK_US: u64 = 1_000_000;
@@ -1175,18 +1292,29 @@ fn long(s: &Stage, r: &mut Report) {
     let sound = s.symbol("smk_sound");
     let (began, mut dice, mut silent, mut minute) = (std::time::Instant::now(), Dice(77), vec![], 0);
     let witness = std::cell::RefCell::new(Witness::of(s, &k));
+    let quiet = std::cell::RefCell::new(Quiet::of(s, &mut k));
+    let mut unexplained = vec![];
     while (minute as f64) < hours * 60.0 {
         let (late, written) = (k.starved(), k.m.soc.flash.ops);
-        random_playing_with(&mut k, &mut dice, 58_000, &mut |k, ms| witness.borrow_mut().pass(s, k, ms), &mut |at, what| witness.borrow_mut().did.push_back((at, what)));
+        random_playing_with(&mut k, &mut dice, 58_000, &mut |k, ms| { let mut w = witness.borrow_mut(); w.pass(s, k, ms); quiet.borrow_mut().look(k, &w.did); }, &mut |at, what| witness.borrow_mut().did.push_back((at, what)));
         if k.starved() > late || k.m.soc.flash.ops > written { println!("  minute {minute}: {} blocks late, {} flash operations", k.starved() - late, k.m.soc.flash.ops - written); }
         let (channel, note) = ((minute % 5) as u8, if minute % 5 == 4 { 36 } else { 60 });
         let peak = sounds(&mut k, channel, note);
-        if peak <= 100 {
+        if peak <= SOUNDS_AT {
             silent.push(minute);
+            k.send(&[0x90 | channel, note, 110]);
+            k.wait(100);
+            quiet.borrow().tell(&mut k, channel as u32);
+            k.send(&[0x80 | channel, note, 0]);
+            k.wait(200);
             let others: Vec<u32> = (0..12).map(|d| sounds(&mut k, 4, 36 + d)).collect();
             let parts: Vec<u32> = (0..4).map(|c| sounds(&mut k, c, 60)).collect();
             println!("  minute {minute}: note {note} on channel {channel} reaches only {peak}; the twelve drums {others:?}, the four sounds {parts:?}, pads {:?}", k.pads());
             k.picture(&format!("silent-{minute}"));
+            match quiet.borrow_mut().why(&mut k, channel, note) {
+                Some(why) => println!("  minute {minute}: turned down by hand: {why}"),
+                None => { println!("  minute {minute}: not explained by what the hand did"); unexplained.push(minute); }
+            }
         }
         k.m.soc.periph.audio.clear();
         k.forget();
@@ -1195,7 +1323,7 @@ fn long(s: &Stage, r: &mut Report) {
         if began.elapsed().as_secs() > 5 * 3600 { break; }
     }
     println!("  {minute} minutes played in {} s, late {}, starved {}, silent minutes {silent:?}, fingerprint {:x}", began.elapsed().as_secs(), k.word(sound + 4), k.starved(), k.screen());
-    r.expect("it still sounds in every minute", silent.is_empty() && minute > 0);
+    r.expect(&format!("it still sounds in every minute, or the hand has turned it down; not explained {unexplained:?}"), unexplained.is_empty() && minute > 0);
     r.expect("no restart", k.m.soc.resets == 0);
     r.expect("no block came too late", k.starved() == 0);
     k.tap(smk37::keyboard::PLAY);

@@ -67,6 +67,8 @@ jobs:
       - run: bash tree/instrument/ci/build.sh "$RUNNER_TEMP/out"
       - if: contains(matrix.faults, 'moving') || contains(matrix.faults, 'recall') || contains(matrix.faults, 'crowd') || contains(matrix.faults, 'only') || contains(matrix.faults, 'many')
         run: bash instrument/audit/emulator/ears/places.sh tree "$RUNNER_TEMP/out" lines
+      - if: contains(matrix.faults, 'long')
+        run: bash instrument/audit/emulator/ears/places.sh tree "$RUNNER_TEMP/out" quiet
       - if: contains(matrix.faults, 'flicker')
         run: |
           gcc -std=gnu11 -O2 -w -I tree/instrument/screen -o "$RUNNER_TEMP/words" instrument/audit/emulator/words.c -lm
