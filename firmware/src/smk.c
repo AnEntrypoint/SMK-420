@@ -97,6 +97,8 @@ static volatile uint8_t sound_runs, sound_heard;
 static uint32_t sound_opened;
 volatile struct { uint32_t halves, late, most, nested; } smk_sound __attribute__((used));
 
+static __attribute__((noinline)) void store_turn(void), lights_turn(void), shown_turn(void), pairing_brings(void), view_start(void), instrument_wakes(void);
+
 static void audio_block(int32_t *out, uint32_t n)
 {
     instrument_block(out, n);
@@ -243,7 +245,7 @@ static pairing_t pairing_now(void)
     return p;
 }
 
-static __attribute__((noinline)) void pairing_brings(void)
+static void pairing_brings(void)
 {
     raw_t to = {(uint8_t *)&pairing.kept, sizeof pairing.kept};
     if (!raw_reads(&instrument.places, &STORE_FLASH, PLACE_PAIRING, HOLDS_PAIRING, to)) { memset(&pairing.kept, 0, sizeof pairing.kept); return; }
@@ -273,7 +275,7 @@ static int sound_rests(void)
     return 1;
 }
 
-static __attribute__((noinline)) void store_turn(void)
+static void store_turn(void)
 {
     if (instrument.bring.state == BRING_ASKED) bring_reads(&instrument, &STORE_FLASH);
     int stores = instrument.store.state == STORE_WRITES, pairs = !stores && pairing_waits();
@@ -360,7 +362,7 @@ static screen_t screen __attribute__((section(".pool"), aligned(4)));
 static screen_view_t view;
 screen_shown_t shown __attribute__((used, section(".pool")));
 
-static __attribute__((noinline)) void view_start(void)
+static void view_start(void)
 {
     static const int32_t VALUES[12] = {0, 0, 8192, 8192, 4096, 0, 8192, 8192, 12288, 12288, 12288, 8192};
     memset(&view, 0, sizeof view);
@@ -379,7 +381,7 @@ static __attribute__((noinline)) void view_start(void)
 static screen_live_t live __attribute__((section(".pool")));
 static screen_far_t far_shown __attribute__((section(".pool")));
 
-static __attribute__((noinline)) void lights_turn(void)
+static void lights_turn(void)
 {
     static uint32_t sent_ms;
     colour_t pad[PAD_COUNT];
@@ -413,7 +415,7 @@ static int view_turn(void)
 
 volatile struct { uint32_t took, most; } shown_cost __attribute__((used));
 
-static __attribute__((noinline)) void shown_turn(void)
+static void shown_turn(void)
 {
     static uint32_t shown_ms;
     if (fm1_ms - shown_ms < 50u) return;
@@ -511,7 +513,7 @@ static void half_started_twice(void)
     fm1_enter_uboot();
 }
 
-static __attribute__((noinline)) void instrument_wakes(void)
+static void instrument_wakes(void)
 {
     places_t kept = instrument.places;
     instrument_start();
