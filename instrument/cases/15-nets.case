@@ -1,7 +1,7 @@
 case one-step-back-after-clear-all-brings-everything
 covers highest-c@globe <@tap k1-k8@fader-bank-+-pad-held k7@seq
 in S K
-given pad-loop
+given bass-alone
 turn K4 -60 over 700
 down FB
 wait 100
@@ -35,6 +35,9 @@ up KB
 up SEQ
 wait 4000
 listen before 2000
+wait 4000
+listen rested 2000
+rested same as before
 down GLOBE
 wait 400
 tap U25
