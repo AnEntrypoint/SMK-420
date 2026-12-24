@@ -29,6 +29,14 @@ You may use, study, change and share Melodee under the GPL. If you distribute Me
 firmware derived from it, you must also give your recipients its complete corresponding
 source under the same licence. That includes devices that ship with modified Melodee inside.
 
+## The SMK-420's own sound code (GPL-3.0-only OR MIT)
+
+In `instrument/sound/`, the files headed `GPL-3.0-only OR MIT` may be used under either licence, at your choice
+(`LICENSE`, or `LICENSES/MIT-instrument-sound.txt`), Copyright (C) 2026 lanmower: `fast.h`, `sine.h`, `own.h`,
+`curves.h`, `shapes.h`, `patch.h`, `oscillators.h`, `drums.h`, `kits.h`, `sounds.h`, `passed.h`, `families.h`.
+They include no file that is GPL-3.0-only. The rest of `instrument/sound/` is GPL-3.0-only, among it the two
+files with a model taken from another project (`ladder.h`, `rumble.h`; see `instrument/sound/AGENTS.md`).
+
 ## The synth module SDK (MPL-2.0)
 
 The SDK that synth modules are built with, `firmware/modules/sdk/` (the module contract `mod_abi3.h`, the helpers
