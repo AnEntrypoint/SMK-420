@@ -399,7 +399,7 @@ static void snd_voice_rests(const snd_part_t *p, snd_voice_t *v, snd_desk_t *k, 
     if (snd_abs(v->rest[0]) + snd_abs(v->rest[1]) <= 1e-6f) { v->rest[0] = v->rest[1] = 0.0f; return; }
     float rest = v->rest[0], rest_side = v->rest[1], fade = p->halved ? 0.956484f : 0.978f;
     k->sided = 1;
-    SND_EACH(i, n, SND_FOUR) {
+    SND_EACH(i, n, SND_TWO) {
         rest *= fade;
         rest_side *= fade;
         mid[i] += rest;
@@ -581,7 +581,7 @@ static void snd_voice_block(const snd_part_t *p, snd_voice_t *v, snd_desk_t *k, 
     if (panned) {
         float up = (pan_goal - pan) * over;
         k->sided = 1;
-        SND_EACH(i, n, SND_FOUR) {
+        SND_EACH(i, n, SND_TWO) {
             pan += up;
             mid[i] += own[i];
             side[i] += own[i] * pan;
@@ -862,7 +862,7 @@ static void snd_part_soils(snd_part_t *p, float *x, uint32_t steps)
 {
     float dirt = p->patch.dirt, hot = 1.0f + 7.0f * dirt * dirt, lean = 0.4f * dirt, size = p->patch.level > 0.01f ? p->patch.level : 0.01f, into = hot / size, wet = snd_clamp(6.0f * dirt, 0.0f, 1.0f);
     float still = snd_sat(lean), out = size / (snd_sat(hot + lean) - still), centre = p->soiled, slow = 0.004f * (float)(SND_BLOCK / steps);
-    SND_EACH(i, steps, SND_FOUR) {
+    SND_EACH(i, steps, ) {
         float y = (snd_sat(x[i] * into + lean) - still) * out;
         centre += slow * (y - centre);
         x[i] += (y - centre - x[i]) * wet;

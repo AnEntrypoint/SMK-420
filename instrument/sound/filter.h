@@ -171,12 +171,12 @@ static void snd_send_steps(snd_send_t *room, snd_send_t *tape, float more, float
     if (!roomy) room->low[0][0] = room->low[0][1] = room->low[1][0] = room->low[1][1] = 0.0f;
     if (!taped) tape->low[0][0] = tape->low[0][1] = 0.0f;
     if (room->cut > 0.0f) {
-        if (roomy) SND_EACH(i, n, SND_TWO) {
+        if (roomy) SND_EACH(i, n, ) {
             to_room += room_up;
             sum[i] += to_room * snd_send_cut(room->low[0], room_cut, left[i] + right[i]);
             difference[i] += to_room * snd_send_cut(room->low[1], room_cut, left[i] - right[i]);
         }
-        if (taped) SND_EACH(i, n, SND_TWO) {
+        if (taped) SND_EACH(i, n, ) {
             to_tape += tape_up;
             echo[i] += to_tape * snd_send_cut(tape->low[0], tape_cut, left[i] + right[i]);
         }
@@ -192,26 +192,26 @@ static void snd_send_steps(snd_send_t *room, snd_send_t *tape, float more, float
         room_up += room_up;
         to_tape += to_tape;
         tape_up += tape_up;
-        SND_EACH(i, n, SND_TWO) {
+        SND_EACH(i, n, ) {
             float x = left[i];
             to_room += room_up;
             to_tape += tape_up;
             sum[i] += to_room * x;
             echo[i] += to_tape * x;
         }
-    } else if (roomy && taped) SND_EACH(i, n, SND_TWO) {
+    } else if (roomy && taped) SND_EACH(i, n, ) {
         float l = left[i], r = right[i], both = l + r;
         to_room += room_up;
         to_tape += tape_up;
         sum[i] += to_room * both;
         difference[i] += to_room * (l - r);
         echo[i] += to_tape * both;
-    } else if (roomy) SND_EACH(i, n, SND_TWO) {
+    } else if (roomy) SND_EACH(i, n, ) {
         float l = left[i], r = right[i];
         to_room += room_up;
         sum[i] += to_room * (l + r);
         difference[i] += to_room * (l - r);
-    } else if (taped) SND_EACH(i, n, SND_TWO) {
+    } else if (taped) SND_EACH(i, n, ) {
         to_tape += tape_up;
         echo[i] += to_tape * (left[i] + right[i]);
     }

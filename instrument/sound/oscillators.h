@@ -188,7 +188,7 @@ static void snd_sine_bent(float *mid, float *side, uint32_t n, uint32_t phase, u
 static void snd_sine_two(float *mid, float *side, uint32_t n, const uint32_t *phase, const uint32_t *step, const float *gain)
 {
     snd_spin_t a = snd_spin(phase[0], step[0], gain[0]), b = snd_spin(phase[1], step[1], gain[1]);
-    SND_EACH(i, n, SND_FOUR) {
+    SND_EACH(i, n, SND_TWO) {
         mid[i] += a.now + b.now;
         side[i] += a.now - b.now;
         a.move -= a.turn * a.now;
