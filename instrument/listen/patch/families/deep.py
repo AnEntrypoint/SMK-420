@@ -114,7 +114,7 @@ HUSH = dict(note=60, drop=0, drop_time=0.05, snap=0, hold=0, decay=0.1, tone=1, 
 
 KITS = {
     'SPARSE': {
-        'job': 'short kick, two or three high strokes a bar, room',
+        'echo': (10, 0, 12680), 'job': 'short kick, two or three high strokes a bar, room',
         'names': {'KICK': 'Short kick', 'KICK_SHORT': 'Floor answer', 'RIM': 'Empty room', 'SNARE': 'Curtain', 'CLAP': 'Door knuckle', 'LOW_PERC': 'Wood tongue', 'HIGH_PERC': 'Falling drop', 'TOM': 'Through wall', 'CLOSED_HAT': 'Grain', 'OPEN_HAT': 'Long hat', 'SHAKER': 'One shake', 'RIDE': 'Dark metal'},
         'stuff': {'KICK': 'LOW', 'KICK_SHORT': 'LOW', 'RIM': 'WOOD', 'SNARE': 'NOISE', 'CLAP': 'WOOD', 'LOW_PERC': 'WOOD', 'HIGH_PERC': 'WOOD', 'TOM': 'SKIN', 'CLOSED_HAT': 'NOISE', 'OPEN_HAT': 'NOISE', 'SHAKER': 'NOISE', 'RIDE': 'METAL'},
         'drums': {

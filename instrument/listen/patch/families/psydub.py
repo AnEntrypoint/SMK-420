@@ -59,7 +59,7 @@ HUSH = dict(note=60, drop=0, drop_time=.05, snap=0, hold=0, decay=.05, tone=0, p
 
 KITS = {
     'TRIPLETS': {
-        'job': 'dry rim, gliding hand drums between the main strokes, shaker', 'bpm': 69,
+        'echo': (6, 0, 7440), 'job': 'dry rim, gliding hand drums between the main strokes, shaker', 'bpm': 69,
         'names': {'KICK': 'Round kick', 'RIM': 'Dry rim', 'SNARE': 'Skin stick', 'CLAP': 'Closed hand', 'KICK_SHORT': 'Heel', 'LOW_PERC': 'Low hand, up', 'CLOSED_HAT': 'Seed tick', 'HIGH_PERC': 'High hand', 'SHAKER': 'Seed shaker', 'TOM': 'Gliding hand', 'OPEN_HAT': 'Jingles', 'RIDE': 'Dry cymbal'},
         'stuff': {'KICK': 'LOW', 'RIM': 'WOOD', 'SNARE': 'SKIN', 'CLAP': 'SKIN', 'KICK_SHORT': 'SKIN', 'LOW_PERC': 'SKIN', 'CLOSED_HAT': 'NOISE', 'HIGH_PERC': 'SKIN', 'SHAKER': 'NOISE', 'TOM': 'SKIN', 'OPEN_HAT': 'METAL', 'RIDE': 'METAL'},
         'drums': {
@@ -76,7 +76,7 @@ KITS = {
             'OPEN_HAT': HUSH | dict(metal=.75, note=81, noise=1, air=117, air_width=.5, air_high=.35, air_decay=.24, side=-.25, level=.3),
             'RIDE': HUSH | dict(metal=.6, note=63, noise=1, air=113, air_width=.9, air_high=.5, air_decay=.55, side=-.12, level=.2)}},
     'HALF TIME': {
-        'job': 'deep kick, one woody snare with a falling tail, much space', 'bpm': 74,
+        'echo': (10, 0, 7440), 'job': 'deep kick, one woody snare with a falling tail, much space', 'bpm': 74,
         'names': {'KICK': 'Deep kick', 'RIM': 'Wood, high', 'SNARE': 'Falling wood', 'CLAP': 'Box knock', 'KICK_SHORT': 'Soft kick', 'LOW_PERC': 'Low tick', 'CLOSED_HAT': 'Soft hat', 'HIGH_PERC': 'Wood, low', 'SHAKER': 'Breath', 'TOM': 'Falling tom', 'OPEN_HAT': 'Half open', 'RIDE': 'Dark cymbal'},
         'stuff': {'KICK': 'LOW', 'RIM': 'WOOD', 'SNARE': 'WOOD', 'CLAP': 'WOOD', 'KICK_SHORT': 'LOW', 'LOW_PERC': 'LOW', 'CLOSED_HAT': 'NOISE', 'HIGH_PERC': 'WOOD', 'SHAKER': 'NOISE', 'TOM': 'SKIN', 'OPEN_HAT': 'METAL', 'RIDE': 'METAL'},
         'drums': {

@@ -79,6 +79,16 @@ def held_reach(name, sound, dial):
     return round(size((c + d - a - b) / 2), 2), round(max(size(a - b), size(c - d)), 2)
 
 
+def chance_reach(name, sound, dial):
+    middle, hold = sound.get('note', sum(sound['range']) // 2), sound.get('hold', HOLD[sound['kind']])
+    found = []
+    for place in (0.02, 0.98):
+        heard = notes(name, sound, [(i, min(0.8, 2 * hold), middle, 100) for i in range(12)], 12, **{dial: TOP * place})
+        prints = [print_of(cut(heard, i, 1)) for i in range(1, 12)]
+        found.append(float(np.mean([apart(a, b) for a, b in zip(prints, prints[1:])])))
+    return round(abs(found[1] - found[0]), 2)
+
+
 def eighths(sound):
     f, power = signal.welch(sound.mean(1), RATE, nperseg=16384)
     edges = 40 * 2 ** (np.arange(0, 70) / 8)
@@ -160,7 +170,8 @@ def judged(name, sound):
         if reach < 1.5 and dial in ('motion', 'rate_of_motion'):
             far, chance = held_reach(name, sound, dial)
             found['held ' + dial] = [far, chance]
-            reach = 1.5 if far > max(1.0, 1.3 * chance) else reach
+            found['notes ' + dial] = chance_reach(name, sound, dial)
+            reach = 1.5 if far > max(1.0, 1.3 * chance) or found['notes ' + dial] >= 1.0 else reach
         if reach < 1.5:
             wrong.append(f'{dial} does nothing')
     return wrong, found

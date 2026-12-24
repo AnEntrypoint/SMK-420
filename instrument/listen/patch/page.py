@@ -47,6 +47,10 @@ def keep(path, sound):
     loud.save_mp3(path, sound, RATE, min(-18.0 - found['integrated'], -1.5 - found['peak']))
 
 
+def plain(name):
+    return '-'.join(''.join(c if c.isalnum() else ' ' for c in name.lower()).split())
+
+
 def button(path, label, title):
     return f'<button type="button" class="play" data-src="{html.escape(path)}" aria-label="{html.escape(title)}: {html.escape(label)}">{html.escape(label)}</button>'
 
@@ -86,9 +90,10 @@ def main():
         for name, kit in getattr(module, 'KITS', {}).items():
             buttons = ''
             for drum in (d for d in kit['drums'] if 'SND_' + d in DRUM):
-                path = f"{family}/kit-{name.replace(' ', '-').lower()}-{drum.lower()}.mp3"
+                label = kit.get('names', {}).get(drum, drum.replace('_', ' ').capitalize())
+                path = f"{family}/kit-{plain(name)}-{plain(label)}.mp3"
                 keep(out / path, hits(name, kit, drum))
-                buttons += button(path, kit.get('names', {}).get(drum, drum.replace('_', ' ').capitalize()), name)
+                buttons += button(path, label, name)
             cards.append(card(f'{title} kit {name}', name, kit['job'], buttons))
         if cards:
             parts.append(f'<h3>Kits</h3><div class="wall wide">{"".join(cards)}</div>')
