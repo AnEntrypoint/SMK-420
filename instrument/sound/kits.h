@@ -4,13 +4,13 @@
 #include "drums.h"
 
 enum { SND_KIT_ROWS = SND_KITS + 1 };
-static const char SND_KIT_NAME[SND_KIT_ROWS][13] = {"TECHNO", "PSYTRANCE", "DUB", "BROKEN", "PERCUSSIVE", "PSYDUB", SND_PASSED_KIT_NAME [SND_KITS] = ""};
-static const uint16_t SND_KIT_NUMBER[SND_KIT_ROWS] = {1, 2, 3, 4, 5, 6, SND_PASSED_KIT_NUMBER [SND_KITS] = 0};
-static const uint8_t SND_KIT_HOME[SND_KIT_ROWS] = {0, 0, 0, 0, 0, 0, SND_PASSED_KIT_HOME [SND_KITS] = 0};
-static const uint8_t SND_KIT_LOOK[SND_KIT_ROWS][3] = {{0}, {0}, {0}, {0}, {0}, {0}, SND_PASSED_KIT_LOOK [SND_KITS] = {0}};
-static const uint16_t SND_KIT_START[SND_KIT_ROWS][2] = {{0}, {0}, {0}, {0}, {0}, {0}, SND_PASSED_KIT_START [SND_KITS] = {0}};
-static const uint16_t SND_KIT_ECHO[SND_KIT_ROWS][3] = {{0}, {0}, {0}, {0}, {0}, {0}, SND_PASSED_KIT_ECHO [SND_KITS] = {0}};
-static const uint16_t SND_KIT_SPRING[SND_KIT_ROWS][2] = {{0}, {0}, {0}, {0}, {0}, {0}, SND_PASSED_KIT_SPRING [SND_KITS] = {0}};
+static const char SND_KIT_NAME[SND_KIT_ROWS][13] = {"TECHNO", "PSYTRANCE", "DUB", "BROKEN", "PERCUSSIVE", "PSYDUB", SND_PASSED_KIT_NAME};
+static const uint16_t SND_KIT_NUMBER[SND_KIT_ROWS] = {1, 2, 3, 4, 5, 6, SND_PASSED_KIT_NUMBER};
+static const uint8_t SND_KIT_HOME[SND_KIT_ROWS] = {0, 0, 0, 0, 0, 0, SND_PASSED_KIT_HOME};
+static const uint8_t SND_KIT_LOOK[SND_KIT_ROWS][3] = {{0}, {0}, {0}, {0}, {0}, {0}, SND_PASSED_KIT_LOOK};
+static const uint16_t SND_KIT_START[SND_KIT_ROWS][2] = {{0}, {0}, {0}, {0}, {0}, {0}, SND_PASSED_KIT_START};
+static const uint16_t SND_KIT_ECHO[SND_KIT_ROWS][3] = {{0}, {0}, {0}, {0}, {0}, {0}, SND_PASSED_KIT_ECHO};
+static const uint16_t SND_KIT_SPRING[SND_KIT_ROWS][2] = {{0}, {0}, {0}, {0}, {0}, {0}, SND_PASSED_KIT_SPRING};
 static const snd_drum_t SND_KIT[SND_KIT_ROWS][SND_DRUMS] = {
     {
         [SND_KICK] = {.note = 31.0f, .drop = 3.2f, .drop_time = 0.09f, .snap = 9.0f, .hold = 0.6f, .decay = 0.55f, .tone = 1.0f, .push = 1.4f, .click = 0.2f, .ratio = 1.0f, .air = 80.0f, .air_width = 1.0f, .air_decay = 0.01f, .level = 0.525f},
@@ -90,7 +90,7 @@ static const snd_drum_t SND_KIT[SND_KIT_ROWS][SND_DRUMS] = {
         [SND_OPEN_HAT] = {.note = 64.0f, .drop_time = 0.05f, .decay = 0.01f, .push = 1.0f, .ratio = 1.0f, .metal = 0.6f, .noise = 1.0f, .air = 113.0f, .air_width = 1.0f, .air_high = 0.75f, .air_decay = 0.34f, .side = -0.15f, .level = 0.322f},
         [SND_RIDE] = {.note = 69.0f, .drop_time = 0.05f, .decay = 0.01f, .push = 1.0f, .ratio = 1.0f, .metal = 0.9f, .noise = 1.0f, .air = 115.0f, .air_width = 0.8f, .air_high = 0.7f, .air_decay = 0.9f, .side = -0.15f, .level = 0.164f},
     },
-    SND_PASSED_KIT_DRUMS [SND_KITS] = {0}
+    SND_PASSED_KIT_DRUMS
 };
 
 static uint32_t snd_kit_numbered(uint32_t number)
