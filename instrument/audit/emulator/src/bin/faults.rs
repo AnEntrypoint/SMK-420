@@ -1121,13 +1121,109 @@ fn long(s: &Stage, r: &mut Report) {
     r.expect(&format!("silence when all is let go and PLAY stops the loops, level {left}"), left < 30);
 }
 
+const LOOPS: u8 = 16;
+const MOVED_KNOBS: [u8; 6] = [1, 2, 3, 4, 5, 6];
+const DIALS_AT: u32 = 6 * 32;
+const DIAL: u32 = 26;
+
+fn pad_down(k: &mut Keyboard, pad: u8, down: bool) { k.act(Action::Adc { ch: pad, value: if down { 900 } else { 0 } }); k.wait(100); }
+
+fn sixteen_loops(k: &mut Keyboard, moved: bool) {
+    k.wait(2500);
+    for channel in 0..5u8 { for control in [91, 93, 71, 75] { k.send(&[0xB0 | channel, control, 90]); } }
+    k.act(Action::Vel { us: 6000 });
+    for pad in 0..LOOPS {
+        touch(k, pad);
+        k.wait(440);
+        for beat in 0..4 {
+            let keys = [12 + (pad + 3 * beat) % 25, pad % 12];
+            for id in keys { k.act(Action::Key { id, down: true }); }
+            k.wait(150);
+            for id in keys { k.act(Action::Key { id, down: false }); }
+            k.wait(350);
+        }
+        touch(k, pad);
+        k.wait(200);
+        k.button(smk37::keyboard::PATCH, true);
+        k.wait(60);
+        k.button(smk37::keyboard::PATCH, false);
+        k.wait(100);
+    }
+    for pad in (0..LOOPS).filter(|_| moved) {
+        pad_down(k, pad, true);
+        for clicks in [-3, 3] { for _ in 0..12 { for enc in MOVED_KNOBS { k.act(Action::Enc { enc, clicks }); } k.wait(40); } }
+        pad_down(k, pad, false);
+    }
+    k.wait(3000);
+}
+
+fn moving_dials(s: &Stage, k: &mut Keyboard) -> u32 {
+    let shown = s.symbol("shown");
+    let mut moving = 0;
+    for pad in 0..LOOPS {
+        pad_down(k, pad, true);
+        for clicks in [1, -1] { k.act(Action::Enc { enc: 0, clicks }); k.wait(300); }
+        let mut seen = vec![std::collections::BTreeSet::new(); MOVED_KNOBS.len()];
+        for _ in 0..110 { k.wait(20); for (i, enc) in MOVED_KNOBS.iter().enumerate() { seen[i].insert(k.word(shown + DIALS_AT + *enc as u32 * DIAL + 24) as u16); } }
+        pad_down(k, pad, false);
+        moving += seen.iter().filter(|v| v.len() > 2).count() as u32;
+    }
+    moving
+}
+
+fn moving(s: &Stage, r: &mut Report) {
+    let cost = s.all.iter().find(|x| x.name == "instrument_cost").expect("instrument_cost").clone();
+    let kinds = (cost.length - 4) / 8;
+    let count = at_of(&s.all, "jobs_count");
+    let mut hands = vec![];
+    for moved in [false, true] {
+        let mut k = Keyboard::on(&s.package, "moving", &s.folder, true, None);
+        sixteen_loops(&mut k, moved);
+        let what = if moved { "16 loops, six moves on each" } else { "the same 16 loops at rest" };
+        println!("  {what}: pads {:?}", k.pads());
+        let full: [(&str, usize); 2] = [("loops alone", 0), ("with every note and 12 drums", 12)];
+        for (name, drums) in full {
+            for at in (0..cost.length).step_by(4) { put(&mut k, cost.at + at, 0); }
+            let late = k.starved();
+            k.m.soc.turns.forget();
+            k.forget();
+            for beat in 0..32u8 {
+                if drums > 0 {
+                    for (channel, notes) in [(0u8, vec![36u8, 43]), (1, vec![60, 67]), (2, vec![60, 63, 67, 70]), (3, vec![48, 55, 60, 63, 67])] {
+                        for note in notes { k.send(&[0x80 | channel, note, 0]); k.send(&[0x90 | channel, note, 110 - beat % 4]); }
+                    }
+                    for drum in 0..drums as u8 { k.send(&[0x94, 36 + drum, 110 - beat % 4]); }
+                }
+                k.wait(180);
+            }
+            let blocks = k.word(cost.at).max(1);
+            let most: Vec<f64> = (0..kinds).map(|i| (k.word(cost.at + 4 + 4 * i) as f64 / TICKS_A_US).round()).collect();
+            let mean: Vec<f64> = (0..kinds).map(|i| (k.word(cost.at + 4 + 4 * (kinds + i)) as f64 / TICKS_A_US / blocks as f64).round()).collect();
+            let late = k.starved() - late;
+            println!("  {what}, {name}: {blocks} blocks, {late} late, loudest {}, longest turn of the main loop {} us", k.loudest(), us(&k, k.m.soc.turns.longest));
+            println!("    in us, lead stab pad bass drums waiting mix whole hands effects far: longest {most:?}, mean {mean:?}");
+            r.expect(&format!("{what}, {name}: 0 blocks late, {late}"), late == 0);
+            r.expect(&format!("{what}, {name}: the longest block within {AIM_US} us, {}", most[WHOLE_BLOCK as usize]), most[WHOLE_BLOCK as usize] <= AIM_US);
+            hands.push((most[8], mean[8]));
+        }
+        if let Some(count) = count {
+            let words: Vec<u32> = (0..3).map(|i| k.word(count + 4 * i)).collect();
+            r.expect(&format!("{what}: pieces done twice, never, misread {words:?}"), words == [0, 0, 0]);
+        }
+        let moving = moving_dials(s, &mut k);
+        r.expect(&format!("{what}: {moving} of 96 knobs move by themselves"), if moved { moving >= 80 } else { moving == 0 });
+        r.expect("no restart", k.m.soc.resets == 0);
+    }
+    println!("  the hands, longest and mean in us: at rest {:?} and {:?}, moving {:?} and {:?}", hands[0], hands[1], hands[2], hands[3]);
+}
+
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let s = Stage { package: std::fs::read(&a[1]).expect("package"), folder: a[2].clone(), all: symbols(&a[2]) };
     let mut r = Report::default();
     let play: fn(&Stage, &mut Report) = match a[3].as_str() {
         "same" => same, "memory" => memory, "flicker" => flicker, "calibration" => calibration, "second_core" => second_core, "worn" => worn,
-        "link" => link, "cable" => cable, "flood" => flood, "orders" => orders, "clocks" => clocks, "battery" => battery, "plugs" => plugs, "replug" => replug, "unpaid" => unpaid, "unplugged" => unplugged, "wakes" => wakes, "given_up" => given_up, "store" => store, "pieces" => pieces, "scene" => scene, "stored_loops" => stored_loops, "speeds" => speeds, "stream" => stream, "long" => long,
+        "link" => link, "cable" => cable, "flood" => flood, "orders" => orders, "clocks" => clocks, "battery" => battery, "plugs" => plugs, "replug" => replug, "unpaid" => unpaid, "unplugged" => unplugged, "wakes" => wakes, "given_up" => given_up, "store" => store, "pieces" => pieces, "scene" => scene, "stored_loops" => stored_loops, "speeds" => speeds, "stream" => stream, "long" => long, "moving" => moving,
         other => panic!("no fault called {other}"),
     };
     play(&s, &mut r);

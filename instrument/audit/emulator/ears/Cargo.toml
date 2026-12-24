@@ -1,0 +1,15 @@
+[workspace]
+
+[package]
+name = "smk37-ears"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-only"
+publish = false
+
+[dependencies]
+smk37-live = { path = "../../../../../smk37-emulator/crates/smk37-live" }
+fm1-soc = { path = "../../../../../smk37-emulator/crates/fm1-soc" }
+
+[profile.release]
+opt-level = 3

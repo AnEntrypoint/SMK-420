@@ -63,12 +63,17 @@ jobs:
           sed -i 's/raise SystemExit("build: checks failed")/print("build: packed though checks failed")/' tree/tools/build.py
           grep -q 'packed though checks failed' tree/tools/build.py
       - run: bash tree/instrument/ci/build.sh "$RUNNER_TEMP/out"
-      - if: matrix.faults != 'load' && matrix.faults != 'loops'
+      - if: matrix.faults != 'load' && matrix.faults != 'loops' && matrix.faults != 'ears'
         run: bash instrument/audit/emulator/run.sh "$RUNNER_TEMP/out" ${{ matrix.firmware }} ${{ matrix.faults }}
       - if: matrix.faults == 'loops'
         run: |
           bash instrument/audit/emulator/run.sh "$RUNNER_TEMP/out" ours stored_loops
           STEPS=instrument/audit/emulator/cases/loops.steps FROM=3000 FLASH="$RUNNER_TEMP/out/loops.flash" bash instrument/audit/emulator/run.sh "$RUNNER_TEMP/out" ours scene
+      - if: matrix.faults == 'ears'
+        run: cargo run --release --manifest-path instrument/audit/emulator/ears/Cargo.toml -- "$RUNNER_TEMP/out"
+      - if: matrix.faults == 'ears'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: {name: missed-kick, path: '${{ runner.temp }}/out/piece', if-no-files-found: ignore, retention-days: 7}
       - if: matrix.faults == 'load'
         run: cargo build --release --locked -p smk37-live --manifest-path ../smk37-emulator/Cargo.toml --target-dir "$RUNNER_TEMP/target"
       - if: matrix.faults == 'load'

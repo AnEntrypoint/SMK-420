@@ -32,5 +32,13 @@
   "old": [
     {"firmware":"waits","faults":"store given_up"},
     {"firmware":"ours","faults":"loops"}
+  ],
+  "trial": [
+    {"firmware":"ours","faults":"load"},
+    {"firmware":"ours","faults":"loops"},
+    {"firmware":"ours","faults":"moving"}
+  ],
+  "ears": [
+    {"firmware":"ours","faults":"ears"}
   ]
 }
