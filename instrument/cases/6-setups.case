@@ -312,9 +312,11 @@ given own-loop
 tap BT
 down U1
 mc off
-wait 4000
+wait 3500
 up U1
 light BT off
+light PAD1 dark
+wait 2000
 light PAD1 green
 listen on 2000
 on onsets 4 every 500
