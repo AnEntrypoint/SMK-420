@@ -7,7 +7,7 @@ parts_of = runpy.run_path(str(here / 'parts.py'))['parts_of']
 BUTTONS = {'KNOB BANK': 'KB', 'FADER BANK': 'FB', '<': 'UNDO', '>': 'OUT', 'OCTAVE -': 'OCT-', 'OCTAVE +': 'OCT+', 'NOTE REPEAT': 'REP', **{b: b for b in 'ARP SCALE CHORD GLOBE BT PATCH PARA FX SEQ PLAY REC'.split()}}
 SETUPS = {'S': 'SK', 'M': 'MA', 'both': 'SKMA'}
 WORDS = {'S': 'Alone', 'K': 'With a KO', 'M': 'With an MC-420', 'A': 'With both'}
-NOTE = 'Played in the emulator, not on a keyboard. This is not a package to install.'
+NOTE = 'Played in the emulator, not on a keyboard. This is not a package to install. Wrong means that a check did not end as it should; the cause can be the firmware or the check.'
 named = lambda text: text.lower().replace(' / ', '-/-').replace(' ', '-')
 
 def blocks():
