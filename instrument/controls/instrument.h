@@ -904,6 +904,16 @@ SND_RARE static void speed_all(instrument_t *i, int32_t by)
             p->held = (int8_t)by;
             p->speed = (int8_t)(p->speed + by);
             p->origin = now - loop_ticks(p, at);
+            if (i->loops.changes >> pad & 1u) {
+                loop_t *c = &i->loops.coming[pad];
+                if (loop_full(c) && (int32_t)(c->origin - now) <= 0 && c->speed + by <= 3 && c->speed + by >= -3) {
+                    uint32_t cat = loop_position(c, now);
+                    c->before = c->origin;
+                    c->held = (int8_t)by;
+                    c->speed = (int8_t)(c->speed + by);
+                    c->origin = now - loop_ticks(c, cat);
+                }
+            }
         }
         i->loops.cursor[pad].ready = 0;
         loop_quiet(&i->loops, pad, now);
