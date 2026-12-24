@@ -1483,7 +1483,7 @@ static void happens(uint32_t kind, uint32_t with)
     case 4: (void)loops_undo(&instrument.loops, NO_PAD, instrument_tick(&instrument)); break;
     case 5: if (loop_full(&instrument.loops.loop[pad])) hand(own_key(pad, with % OWN_COUNT), (int32_t)(with * 37u % 16000u)); break;
     case 6: instrument_button(&instrument, PLAY, (int)(with & 1u)); break;
-    case 7: speed_all(&instrument, (int32_t)(with % 3u) - 1); break;
+    case 7: if (with % 3u == 1u || !instrument.half_double) speed_all(&instrument, (int32_t)(with % 3u) - 1); break;
     case 8: { loops_t *l = &instrument.loops; loops_erase(l, pad, instrument_tick(&instrument)); loop_t p = loop_of(pad, 4u * TICKS_A_BEAT, with); for (uint32_t n = 0; n < 40u; n++) (void)chain_add(l, p.chain, (note_t){(uint16_t)(n * 90u), 60, NO_NOTE, (uint8_t)(40u + n), 90, 1, 0}); loop_put(l, pad, p, instrument_tick(&instrument)); chain_drop(l, p.chain); break; }
     case 9: for (uint32_t n = with % LINE_COUNT; n < LINE_COUNT; n += 3u) line_drop(&instrument.lines, &instrument.lines.line[n]); break;
     default: if (loop_full(&instrument.loops.loop[pad]) && !lines_find(&instrument.lines, own_key(pad, OWN_FILTER))) line_of(own_key(pad, OWN_FILTER), pad, 30, with % 50u, 90); break;
