@@ -110,7 +110,7 @@ static void set_of(uint32_t notes, uint32_t moments, uint32_t salt)
         for (uint32_t n = 0; n < notes; n++) (void)chain_add(&i->loops, p.chain, (note_t){(uint16_t)(n * 470u + salt), 200, NO_NOTE, (uint8_t)((n + salt) % 60u + 30u), 100, (uint8_t)(n % 5u)});
         i->loops.loop[pad] = p;
     }
-    for (uint32_t m = 0; m < moments; m++) { i->moment[m].sung[m] = (uint8_t)(1u + m); i->moment[m].sung_note[m] = (uint8_t)(40u + salt); }
+    for (uint32_t m = 0; m < moments; m++) { i->moment[m].sung[m] = (uint8_t)(1u + m % SOUND_DRUMS); i->moment[m].sung_note[m] = (uint8_t)(40u + salt); }
     memset(&i->phrase, 0, sizeof i->phrase);
     for (uint32_t n = 0; moments && n < 8u + salt; n++) (void)phrase_add(&i->phrase, n * 480u, 200u, 48u + n, 90u + salt);
     i->loops.stopped = 1;
