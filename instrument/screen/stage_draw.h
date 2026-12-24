@@ -29,7 +29,7 @@ static scr_canvas_t stage_part(const scr_canvas_t *to, int32_t from, int32_t unt
     return part;
 }
 
-static void stage_draw_pad(const scr_canvas_t *to, const stage_item_t *i)
+static __attribute__((noinline)) void stage_draw_pad(const scr_canvas_t *to, const stage_item_t *i)
 {
     int32_t edge = i->y + i->h - i->at, line = i->h < 60 ? 24 : 34;
     uint32_t face = i->h < 60 ? SCR_FACE_TEXT : SCR_FACE_HERO;
@@ -42,7 +42,7 @@ static void stage_draw_pad(const scr_canvas_t *to, const stage_item_t *i)
     if (under.h > 0) stage_text(&under, i, i->x, i->y, i->w, line, face, 1, i->style || i->ink == SCR_RED ? SCR_INK : SCR_GROUND);
 }
 
-static void stage_draw_beats(const scr_canvas_t *to, const stage_item_t *i)
+static __attribute__((noinline)) void stage_draw_beats(const scr_canvas_t *to, const stage_item_t *i)
 {
     for (int32_t beat = 0; beat < 4; beat++) {
         int32_t left = beat * i->w / 4, wide = (beat + 1) * i->w / 4 - 3 - left, done = i->at - left;
@@ -66,7 +66,7 @@ static void stage_words_level(const scr_canvas_t *to, const stage_item_t *i, int
     stage_text(to, &line, i->x, foot - 16, i->w, 16, SCR_FACE_LABEL, 1, ink);
 }
 
-static void stage_draw_key(const scr_canvas_t *to, const stage_item_t *i)
+static __attribute__((noinline)) void stage_draw_key(const scr_canvas_t *to, const stage_item_t *i)
 {
     uint16_t ink = i->lit ? SCR_GROUND : i->ink;
     int32_t top = i->count, room = i->h - top - 3, size = i->w - (i->style ? 3 : 6);
@@ -89,7 +89,7 @@ static void stage_draw_key(const scr_canvas_t *to, const stage_item_t *i)
     sign_draw(to, &at, &s, ink, i->lit ? SCR_GROUND : SCR_INK, scr_mixed(i->paper, ink, 8));
 }
 
-static void stage_draw_rate(const scr_canvas_t *to, const stage_item_t *i)
+static __attribute__((noinline)) void stage_draw_rate(const scr_canvas_t *to, const stage_item_t *i)
 {
     int32_t from = i->y + (i->style ? 6 : i->h / 2 + 6), room = i->h / (i->style ? 1 : 2) - 12, each = i->count ? room * 16 / i->count : 0;
     scr_fill(to, i->x - 1, i->y, i->w + 2, i->h, SCR_GROUND);
@@ -97,7 +97,7 @@ static void stage_draw_rate(const scr_canvas_t *to, const stage_item_t *i)
     for (int32_t n = 0; n < i->count; n++) scr_fill(to, i->x + 6, from + n * each / 16, i->w - 12, each / 32 > 1 ? each / 32 : 1, i->lit ? SCR_GROUND : i->ink);
 }
 
-static void stage_draw_patch(const scr_canvas_t *to, const stage_item_t *i)
+static __attribute__((noinline)) void stage_draw_patch(const scr_canvas_t *to, const stage_item_t *i)
 {
     sign_t s;
     const sign_place_t at = {i->x + 2, i->y + 5, i->w - 4, i->text[0] ? i->h - 27 : i->h - 12};
@@ -108,7 +108,7 @@ static void stage_draw_patch(const scr_canvas_t *to, const stage_item_t *i)
     if (i->text[0]) stage_words_level(to, i, i->y + i->h - 2, ink);
 }
 
-static void stage_draw_back(const scr_canvas_t *to, const stage_item_t *i)
+static __attribute__((noinline)) void stage_draw_back(const scr_canvas_t *to, const stage_item_t *i)
 {
     int32_t now = 4 + i->v * 222 / SIGN_ONE, rest = 4 + i->rest * 222 / SIGN_ONE, low = now < rest ? now : rest, high = now < rest ? rest : now, middle = i->y + i->h / 2, way = now < rest ? 1 : -1;
     scr_fill(to, i->x, middle - 1, i->w, 2, SCR_SHADE);
@@ -117,7 +117,7 @@ static void stage_draw_back(const scr_canvas_t *to, const stage_item_t *i)
     scr_fill(to, now, i->y, 10, i->h, i->ink);
 }
 
-static void stage_draw_item(const scr_canvas_t *to, const stage_item_t *i, const screen_extra_t *e)
+static __attribute__((noinline)) void stage_draw_item(const scr_canvas_t *to, const stage_item_t *i, const screen_extra_t *e)
 {
     sign_t s;
     switch (i->kind) {
@@ -173,7 +173,7 @@ static void stage_marks_item(screen_t *s, int32_t x, int32_t y, int32_t w, int32
     stage_marks(s, x, y, w, h);
 }
 
-static void stage_compare(screen_t *s)
+static __attribute__((noinline)) void stage_compare(screen_t *s)
 {
     uint32_t most = s->items > s->many ? s->items : s->many;
     for (uint32_t n = 0; n < most; n++) {
@@ -222,7 +222,7 @@ static void stage_follow(screen_t *s, const screen_view_t *v)
     s->glides = step > STAGE_GLIDE_STEPS ? 0u : (uint8_t)step;
 }
 
-static void stage_build(screen_t *s, const screen_view_t *v)
+static __attribute__((noinline)) void stage_build(screen_t *s, const screen_view_t *v)
 {
     stage_follow(s, v);
     uint32_t scene = stage_scene(s, v);
@@ -263,7 +263,7 @@ static int screen_busy(const screen_t *s)
     return left != 0;
 }
 
-static int stage_piece(screen_t *s, uint32_t row, screen_rect_t *out, uint16_t *pixels)
+static __attribute__((noinline)) int stage_piece(screen_t *s, uint32_t row, screen_rect_t *out, uint16_t *pixels)
 {
     uint32_t first = 0, last;
     while (!(s->dirty[row] >> first & 1u)) first++;

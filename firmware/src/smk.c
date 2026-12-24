@@ -243,7 +243,7 @@ static pairing_t pairing_now(void)
     return p;
 }
 
-static void pairing_brings(void)
+static __attribute__((noinline)) void pairing_brings(void)
 {
     raw_t to = {(uint8_t *)&pairing.kept, sizeof pairing.kept};
     if (!raw_reads(&instrument.places, &STORE_FLASH, PLACE_PAIRING, HOLDS_PAIRING, to)) { memset(&pairing.kept, 0, sizeof pairing.kept); return; }
@@ -273,7 +273,7 @@ static int sound_rests(void)
     return 1;
 }
 
-static void store_turn(void)
+static __attribute__((noinline)) void store_turn(void)
 {
     if (instrument.bring.state == BRING_ASKED) bring_reads(&instrument, &STORE_FLASH);
     int stores = instrument.store.state == STORE_WRITES, pairs = !stores && pairing_waits();
@@ -360,7 +360,7 @@ static screen_t screen __attribute__((section(".pool"), aligned(4)));
 static screen_view_t view;
 screen_shown_t shown __attribute__((used, section(".pool")));
 
-static void view_start(void)
+static __attribute__((noinline)) void view_start(void)
 {
     static const int32_t VALUES[12] = {0, 0, 8192, 8192, 4096, 0, 8192, 8192, 12288, 12288, 12288, 8192};
     memset(&view, 0, sizeof view);
@@ -379,7 +379,7 @@ static void view_start(void)
 static screen_live_t live __attribute__((section(".pool")));
 static screen_far_t far_shown __attribute__((section(".pool")));
 
-static void lights_turn(void)
+static __attribute__((noinline)) void lights_turn(void)
 {
     static uint32_t sent_ms;
     colour_t pad[PAD_COUNT];
@@ -413,7 +413,7 @@ static int view_turn(void)
 
 volatile struct { uint32_t took, most; } shown_cost __attribute__((used));
 
-static void shown_turn(void)
+static __attribute__((noinline)) void shown_turn(void)
 {
     static uint32_t shown_ms;
     if (fm1_ms - shown_ms < 50u) return;
@@ -511,6 +511,14 @@ static void half_started_twice(void)
     fm1_enter_uboot();
 }
 
+static __attribute__((noinline)) void instrument_wakes(void)
+{
+    places_t kept = instrument.places;
+    instrument_start();
+    instrument.places = kept;
+    if (!bootguard.failed && !bootguard.plain) start_brings(&instrument, &STORE_FLASH);
+}
+
 static void fm1_main(void)
 {
     fm1__pc_out(6, 0);
@@ -534,10 +542,7 @@ static void fm1_main(void)
     smk_start.watchdog = (uint32_t)(fm1_wdt_arm(0x0D) || fm1_wdt_arm(0x0D));
     if (fm1_core1_boot_allowed(fm1_power_ready, bootguard.failed)) fm1_multicore_start();
     fm1_guard_enable(FM1_GUARD_PC);
-    places_t kept = instrument.places;
-    instrument_start();
-    instrument.places = kept;
-    if (!bootguard.failed && !bootguard.plain) start_brings(&instrument, &STORE_FLASH);
+    instrument_wakes();
     audio_silence();
     fm1_audio_init(sound_out, HALF_WORDS, isr_alnk0, 3);
     usb_start();

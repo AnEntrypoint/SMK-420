@@ -326,7 +326,7 @@ static void stage_drum(screen_t *s, const screen_view_t *v)
     stage_eight(s, v, 60, 83, ink);
 }
 
-static void stage_shapes(screen_t *s, const screen_view_t *v, uint32_t scene)
+static __attribute__((noinline)) void stage_shapes(screen_t *s, const screen_view_t *v, uint32_t scene)
 {
     static const uint8_t KEEPS = 4;
     const screen_extra_t *e = s->extra;
@@ -406,7 +406,7 @@ static void stage_patches(screen_t *s, const screen_view_t *v)
     }
 }
 
-static void stage_hold(screen_t *s, const screen_view_t *v)
+static __attribute__((noinline)) void stage_hold(screen_t *s, const screen_view_t *v)
 {
     if (v->page == PAGE_PATCH && v->patch && v->patches) { stage_patches(s, v); return; }
     uint16_t ink = STAGE_DOOR_INK[STAGE_BUTTON_OF[v->page]];
@@ -506,7 +506,7 @@ static void stage_moved(screen_t *s, const screen_view_t *v)
 }
 
 
-static void stage_store(screen_t *s, const screen_view_t *v)
+static __attribute__((noinline)) void stage_store(screen_t *s, const screen_view_t *v)
 {
     static const char *const DOING[10] = {"", "STORE", "STORE", "STORE", "STOP FIRST", "WRITING", "STORED", "NOT STORED", "FULL", "TOO BIG"};
     int offers = v->store == SCR_STORE_EMPTY_PLACE || v->store == SCR_STORE_REPLACES, replaces = v->store == SCR_STORE_REPLACES;
