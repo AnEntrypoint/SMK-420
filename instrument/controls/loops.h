@@ -30,6 +30,7 @@ typedef struct {
 typedef struct { loop_t loop; uint16_t step; uint8_t pad, thrown; } back_t;
 typedef struct { uint32_t off; uint8_t part, note, pad; } sounding_t;
 typedef struct { uint32_t lap; uint16_t note; uint8_t ready; } cursor_t;
+typedef struct { uint32_t due, after, laps, made, shift; } rest_t;
 typedef struct { uint32_t tick; uint16_t note; } just_t;
 typedef void (*play_t)(void *self, uint32_t tick, uint32_t part, uint32_t note, uint32_t velocity, uint32_t pad);
 
@@ -38,6 +39,7 @@ typedef struct {
     chain_t chain[CHAIN_COUNT];
     loop_t loop[LOOP_COUNT], coming[LOOP_COUNT];
     cursor_t cursor[LOOP_COUNT];
+    rest_t rest[LOOP_COUNT];
     back_t back[BACK_COUNT];
     sounding_t sounding[SOUNDING_COUNT];
     uint32_t top, turn_at[LOOP_COUNT], by_hand_to[LOOP_COUNT], read_to[LOOP_COUNT], head[LOOP_COUNT], shifted_at[LOOP_COUNT];
@@ -488,6 +490,13 @@ static int played_by_hand(const loops_t *l, uint32_t pad, const note_t *n, uint3
     return n->by_hand && l->by_hand >> pad & 1u && since < 0 && (int32_t)(from - loop_ticks(&l->loop[pad], (uint32_t)-since) - l->by_hand_to[pad]) < 0;
 }
 
+static rest_t loop_rests(const loops_t *l, const loop_t *p)
+{
+    return (rest_t){0, p->origin - l->top, (uint32_t)p->copied << 16 | p->room, (uint32_t)p->content << 16 | l->chain[p->chain].count, (uint32_t)p->start << 16 | (uint32_t)p->quantise << 8 | p->swing};
+}
+
+static int loop_same_rest(const rest_t *a, const rest_t *b) { return a->after == b->after && a->laps == b->laps && a->made == b->made && a->shift == b->shift; }
+
 static void loop_run(loops_t *l, uint32_t pad, uint32_t from, uint32_t read_from, uint32_t read_to, int32_t speed)
 {
     loop_t *p = &l->loop[pad];
@@ -496,6 +505,9 @@ static void loop_run(loops_t *l, uint32_t pad, uint32_t from, uint32_t read_from
     int64_t begin = read_from, end = read_to;
     if (l->read_to[pad] != read_from) c->ready = 0;
     l->read_to[pad] = read_to;
+    rest_t rest = loop_rests(l, p);
+    if (c->ready && read_to <= l->rest[pad].due && loop_same_rest(&rest, &l->rest[pad])) return;
+    int64_t due = INT64_MAX;
     if (!c->ready) {
         uint32_t period = loop_period(p), whole = begin > LATEST ? (uint32_t)(begin - LATEST) / period : 0;
         *c = (cursor_t){whole * loop_copies(p), l->chain[p->chain].head, 1};
@@ -505,8 +517,9 @@ static void loop_run(loops_t *l, uint32_t pad, uint32_t from, uint32_t read_from
         const note_t *n = &l->note[w.note];
         int there = n->at < loop_lap_length(p, w.lap);
         int64_t at = (int64_t)loop_lap(p, w.lap) + (there ? n->at : 0);
-        if (at >= end + EARLIEST) break;
+        if (at >= end + EARLIEST) { if (at - EARLIEST < due) due = at - EARLIEST; break; }
         int64_t heard = at + loop_shift(l, p, n);
+        if (heard >= end && there && heard < due) due = heard;
         if (heard >= begin && heard < end && there) {
             int again = !(l->take == pad && n->length == OPEN) && !played_by_hand(l, pad, n, from, at - begin);
             l->note[w.note].by_hand = 0;
@@ -515,6 +528,8 @@ static void loop_run(loops_t *l, uint32_t pad, uint32_t from, uint32_t read_from
         }
         w = cursor_next(l, p, w);
     }
+    rest.due = due <= 0 ? 0u : due < (int64_t)UINT32_MAX ? (uint32_t)due : UINT32_MAX;
+    l->rest[pad] = rest;
 }
 
 static void loop_reads(loops_t *l, uint32_t pad, uint32_t from, uint32_t to)

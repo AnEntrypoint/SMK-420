@@ -27,10 +27,13 @@ def caught(line):
     return "caught" if code else "NOT CAUGHT", source, old
 
 
-part, parts = map(int, sys.argv[2].split("/")) if len(sys.argv) > 2 else (0, 1)
+said = sys.argv[2] if len(sys.argv) > 2 else "0/1"
+lines = (here / "breaks.txt").read_text().splitlines()
+part, parts = map(int, said.split("/")) if "/" in said else (0, 1)
+lines = lines[part::parts] if "/" in said else [line for line in lines if any(line.startswith(word) for word in said.split(","))] if not said.isdigit() else lines[-int(said):]
 missed = 0
 with concurrent.futures.ThreadPoolExecutor(4 if parts > 1 else 2) as pool:
-    for verdict, source, old in pool.map(caught, (here / "breaks.txt").read_text().splitlines()[part::parts]):
+    for verdict, source, old in pool.map(caught, lines):
         print(verdict, source, repr(old[:70]), flush=True)
         missed += not verdict.startswith("caught")
 sys.exit(missed > 0)

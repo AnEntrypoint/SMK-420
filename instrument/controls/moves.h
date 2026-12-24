@@ -42,15 +42,16 @@ static void loop_paces(loops_t *l, uint32_t pad, int32_t value) { l->pace[pad] =
 static void own_put(instrument_t *i, uint32_t pad, uint32_t own, int32_t value)
 {
     loops_t *l = &i->loops;
-    loop_t *p = &l->loop[pad], was = *p;
+    loop_t *p = &l->loop[pad];
     if (p->state == LOOP_EMPTY) return;
+    uint32_t start = p->start, quantise = p->quantise, swing = p->swing;
     p->own[own] = (int16_t)value;
     loop_derives(p, own);
     if (l->changes >> pad & 1u && own != OWN_SPEED) { l->coming[pad].own[own] = (int16_t)value; loop_derives(&l->coming[pad], own); }
     if (own == OWN_SPEED) loop_paces(l, pad, value);
     if (own < OWN_START && RIG_OWN[own]) snd_rig_own(i->rig, pad, RIG_OWN[own] - 1u, value);
     if (own >= OWN_SHAPES && own < OWN_SHAPES + SND_SHAPES) snd_rig_shape(i->rig, pad, own - OWN_SHAPES, value);
-    if (was.start != p->start || was.quantise != p->quantise || was.swing != p->swing) loop_shifts(l, pad, instrument_tick(i));
+    if (start != p->start || quantise != p->quantise || swing != p->swing) loop_shifts(l, pad, instrument_tick(i));
 }
 
 static void live_shapes(instrument_t *i)
@@ -310,10 +311,15 @@ static void hand_turns(instrument_t *i, uint32_t key, int32_t value)
 
 static void line_reads(instrument_t *i, line_t *e, uint32_t ticks)
 {
-    if (line_runs(e)) e->reads = (uint16_t)line_node_at(&i->lines, e, ticks % e->span);
-    int32_t value = line_value(&i->lines, e, ticks);
+    int32_t value = e->live;
+    uint32_t place = !line_runs(e) || ticks < e->span ? ticks : ticks % e->span;
+    if (line_runs(e)) {
+        uint32_t n = line_node_at(&i->lines, e, place);
+        e->reads = (uint16_t)n;
+        value = line_between(&i->lines, e, n, i->lines.node[n].next, place);
+    }
     if (line_runs(e) && !e->steps) {
-        uint32_t passed = line_since(e, ticks % e->span, e->from);
+        uint32_t passed = line_since(e, place, e->from);
         if (passed < e->passed && e->passed - passed > SEAM_TICKS) e->slide = SLIDE_BLOCKS;
         e->passed = (uint16_t)passed;
         if (e->slide) { value = e->out + (value - e->out) / e->slide; e->slide--; }
@@ -326,23 +332,26 @@ static void instrument_moves(instrument_t *i, uint32_t to, uint32_t ticks)
 {
     briefs_run(i, ticks);
     loops_t *l = &i->loops;
-    uint32_t paced = 0;
+    uint32_t paced = 0, known = 0, place[LOOP_COUNT];
     i->moves_turn++;
     if (l->take != NO_PAD && l->loop[l->take].state == LOOP_RECORDING) i->took = (uint8_t)(l->take + 1u);
     if (l->fresh) loops_settle(i, l->step, 0, 0);
     for (uint32_t n = 0; n < LINE_COUNT; n++) {
         line_t *e = &i->lines.line[n];
         if (e->state != LINE_ON) continue;
+        int turn = ((n + i->moves_turn) & 3u) == 0u, speeds = of_loop(e->key) && (e->key - KEY_LOOPS) % OWN_ROOM == OWN_SPEED;
+        if (!turn && !speeds && !e->touched && !e->slide) continue;
         const loop_t *p = &l->loop[e->pad];
         if (e->touched) e->touched = i->ms - e->touched_ms >= TOUCH_MS ? HAND_OFF : i->ms - e->touched_ms >= HAND_MS ? HAND_RESTS : HAND_WRITES;
         if (l->stopped || (!e->taking && !loop_full(p)) || (int32_t)(p->origin - to) > 0) continue;
-        if (of_loop(e->key) && (e->key - KEY_LOOPS) % OWN_ROOM == OWN_SPEED) paced |= 1u << e->pad;
-        uint32_t ticks = line_place(i, e, to);
+        if (speeds) paced |= 1u << e->pad;
+        if (!e->taking && !(known >> e->pad & 1u)) { known |= 1u << e->pad; place[e->pad] = line_place(i, e, to); }
+        uint32_t ticks = e->taking ? line_place(i, e, to) : place[e->pad];
         if (e->touched == HAND_WRITES) {
             if (!line_goes_on(&i->lines, e, ticks)) says(i, SAYS_FLAT, e->pad);
             e->out = e->live;
             if (line_runs(e)) e->passed = (uint16_t)line_since(e, ticks % e->span, e->from);
-        } else if (e->slide || ((n + i->moves_turn) & 3u) == 0u) line_reads(i, e, ticks);
+        } else if (e->slide || turn) line_reads(i, e, ticks);
     }
     l->paced = (uint16_t)paced;
     if (i->shaped != (i->automation ? i->now.sound + 1u : 0u)) live_shapes(i);

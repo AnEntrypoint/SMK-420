@@ -3,6 +3,8 @@
 #ifndef SND_RARE
 #define SND_RARE __attribute__((noinline, section(".text.rare")))
 #endif
+static void hands_took(uint32_t part);
+#define HANDS_TOOK(part) hands_took(part)
 #include "../../instrument/controls/lights.h"
 #include "../../instrument/controls/ways.h"
 #include "../../instrument/controls/heard.h"
@@ -36,6 +38,8 @@ static volatile uint8_t instrument_rests;
 static uint8_t resting;
 static float said_last[2];
 volatile struct { uint32_t blocks, most[COSTS], sum[COSTS]; } instrument_cost __attribute__((used));
+volatile struct { uint32_t most[HANDS_PARTS], sum[HANDS_PARTS]; } hands_cost __attribute__((used));
+static uint32_t hands_since;
 volatile struct { uint32_t twice, never, unread; } jobs_count __attribute__((used));
 volatile uint32_t blocks_mended __attribute__((used));
 
@@ -46,6 +50,14 @@ static void cost_put(uint32_t which, uint32_t took)
 }
 
 static void cost_add(uint32_t which, uint32_t since) { cost_put(which, fm1_ticks() - since); }
+
+static void hands_took(uint32_t part)
+{
+    uint32_t now = fm1_ticks(), took = now - hands_since;
+    hands_since = now;
+    hands_cost.sum[part] += took;
+    if (took > hands_cost.most[part]) hands_cost.most[part] = took;
+}
 
 static void clock_sends(uint32_t ports, uint32_t packet)
 {
@@ -302,11 +314,15 @@ static void instrument_block(int32_t *out, uint32_t n)
     if (!rig_ready || resting >= REST_BLOCKS) { memset(out, 0, 2u * n * sizeof *out); rig_master = said_last[0] = said_last[1] = 0.0f; return; }
     if (instrument_rests) resting++;
     uint32_t whole = fm1_ticks(), since;
+    hands_since = whole;
     instrument_events();
+    hands_took(HANDS_COME);
     instrument_run(&instrument, fm1_ms, n);
     ways_pay();
     link_pays();
+    hands_took(HANDS_WAYS);
     cost_add(COST_HANDS, whole);
+    snd_rig_beside(&rig, (hands_since - whole + FM1_TICKS_PER_US - 1u) / FM1_TICKS_PER_US);
     snd_rig_crowd(&rig);
     snd_jobs_start(&jobs);
     jobs_since = fm1_ticks();

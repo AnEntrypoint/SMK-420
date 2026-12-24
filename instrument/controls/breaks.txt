@@ -208,3 +208,11 @@ moves.h|moves_test.c|[OWN_DELAY] = SND_OWN_DELAY + 1|[OWN_DELAY] = SND_OWN_REVER
 values.h|homes_test.c|        if (at) return at->number;|        if (0) return at->number;
 values.h|homes_test.c|        if (kit < SND_KITS) return SND_KIT_NUMBER[kit];|        if (0) return SND_KIT_NUMBER[kit];
 instrument.h|homes_test.c|{ return KIT_AT(family, place); }|{ uint32_t kit = KIT_AT(family, place); return kit < SND_KITS ? kit : 0u; }
+loops.h|loops_test.c|return a->after == b->after && a->laps|return a->laps
+loops.h|loops_test.c| && a->made == b->made && a->shift| && a->shift
+loops.h|loops_test.c| && a->made == b->made && a->shift == b->shift;| && a->made == b->made;
+loops.h|loops_test.c|if (heard >= end && there && heard < due) due = heard;|
+loops.h|loops_test.c|if (at - EARLIEST < due) due = at - EARLIEST; break;|if (at < due) due = at; break;
+moves.h|moves_test.c|        if (!turn && !speeds && !e->touched && !e->slide) continue;|        if (!turn && !e->touched && !e->slide) continue;
+moves.h|moves_test.c|        if (!turn && !speeds && !e->touched && !e->slide) continue;|        if (!turn && !speeds && !e->touched) continue;
+moves.h|moves_test.c|        if (!turn && !speeds && !e->touched && !e->slide) continue;|        if (!turn && !speeds && !e->slide) continue;

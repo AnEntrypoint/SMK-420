@@ -204,12 +204,25 @@ static void from_the_top(void)
     EXPECT("the others where they belong", (l.loop[1].origin - now) % 1920 == apart % 1920 || (now - l.loop[1].origin) % 1920 == (1920 - apart) % 1920);
 }
 
-static void a_random_player(void)
+enum { PLAYED = 400000 };
+static uint32_t told[PLAYED];
+
+static uint32_t heard_sum(void)
 {
+    uint32_t sum = heards;
+    for (uint32_t i = 0; i < heards; i++) sum = (sum ^ heard[i].tick ^ (uint32_t)heard[i].part << 28 ^ (uint32_t)heard[i].note << 20 ^ (uint32_t)heard[i].velocity << 12 ^ (uint32_t)heard[i].pad << 8) * 16777619u;
+    return sum;
+}
+
+static void a_random_player(uint32_t most, int rests)
+{
+    uint32_t apart = 0;
+    seed = 7;
     fresh();
-    for (uint32_t i = 0; i < 400000; i++) {
+    for (uint32_t i = 0; i < PLAYED; i++) {
         uint32_t pad = any(16);
-        switch (any(14)) {
+        if (any(20) == 0 && loop_full(&l.loop[pad])) { loop_t *p = &l.loop[pad]; switch (any(4)) { case 0: p->quantise = (uint8_t)any(130); break; case 1: p->swing = (uint8_t)any(121); break; case 2: p->start = (uint16_t)(any(loop_period(p) / TICKS_A_STEP + 1u) * TICKS_A_STEP); break; default: p->origin += TICKS_A_STEP; } }
+        switch (any(most < 5u ? 140 : 14)) {
         case 0: case 1: if (l.take == pad) loops_finish(&l, now, any(8) == 0); else if (l.loop[pad].state == LOOP_EMPTY) { if (l.take != NO_PAD) { loops_overdub_end(&l, now); loops_finish(&l, now, 0); } loops_record(&l, pad, now, any(2)); } else loop_mute(&l, pad, now); break;
         case 2: case 3: case 4: case 5: loops_note(&l, any(6), 30 + any(60), any(2) ? 1 + any(127) : 0, now); break;
         case 6: loops_erase(&l, pad, now); break;
@@ -221,9 +234,11 @@ static void a_random_player(void)
         case 12: loop_mute_at(&l, pad, now + any(3000)); break;
         case 13: if (any(20) == 0) loops_top(&l, now); break;
         }
-        uint32_t s = any(30);
+        uint32_t s = any(most);
+        if (!rests) for (uint32_t p = 0; p < LOOP_COUNT; p++) l.rest[p].due = 0;
         loops_run(&l, now, now + s);
         now += s;
+        if (rests) told[i] = heard_sum(); else apart += told[i] != heard_sum();
         if (i % 512 == 0) counts_agree();
         if (l.stopped) EXPECT("stopped is silent", !hanging());
         EXPECT("the list of what sounds is right", hanging() == l.soundings);
@@ -231,6 +246,7 @@ static void a_random_player(void)
     }
     loops_stop(&l, now);
     EXPECT("nothing hangs after hours", !hanging());
+    if (!rests) EXPECT("a loop with nothing due is looked at later and sounds the same", !apart);
 }
 
 static uint32_t lap_heard(uint32_t ticks)
@@ -356,7 +372,7 @@ int main(void)
     changes_land_when_it_comes_round();
     from_the_top();
     every_note_at_its_time_for_hours();
-    a_random_player();
+    for (uint32_t most = 3; most <= 30; most += 27) for (int rests = 1; rests >= 0; rests--) a_random_player(most, rests);
     printf("loops: %u of %u checks failed; %u bytes\n", bad, checks, (unsigned)sizeof l);
     return bad != 0;
 }

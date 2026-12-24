@@ -1537,6 +1537,11 @@ static void pads_held(instrument_t *i)
     }
 }
 
+#ifndef HANDS_TOOK
+#define HANDS_TOOK(part)
+#endif
+enum { HANDS_COME, HANDS_BEFORE, HANDS_MOVES, HANDS_SHAPES, HANDS_LOOPS, HANDS_PLAYERS, HANDS_REFRESH, HANDS_WAYS, HANDS_PARTS };
+
 static void instrument_run(instrument_t *i, uint32_t now_ms, uint32_t frames)
 {
     i->ms = now_ms;
@@ -1554,11 +1559,15 @@ static void instrument_run(instrument_t *i, uint32_t now_ms, uint32_t frames)
         i->revision++;
     }
     if (i->drops && (int32_t)(i->drop_at - to) < 0) { i->drops = 0; drop(i); }
+    HANDS_TOOK(HANDS_BEFORE);
     instrument_moves(i, to, to - from);
+    HANDS_TOOK(HANDS_MOVES);
     instrument_shapes(i, from, to);
+    HANDS_TOOK(HANDS_SHAPES);
     uint32_t waits = i->loops.waits, take = i->loops.take;
     loops_run(&i->loops, from, to);
     if (waits != i->loops.waits || take != i->loops.take) i->revision++;
+    HANDS_TOOK(HANDS_LOOPS);
     for (uint32_t s = 0; s < SOUND_DRUMS; s++) { i->last_struck_part = (uint8_t)s; arp_run(&i->arp[s], i->loops.top, from, to, arp_strikes, i); }
     repeat_run(&i->repeat, i->loops.top, from, to, repeat_strikes, i);
     later_run(i, to);
@@ -1571,7 +1580,9 @@ static void instrument_run(instrument_t *i, uint32_t now_ms, uint32_t frames)
     if (!roll && i->again_on && !(i->choices & 0x54Au)) again_ends(i);
     out_run(&i->out, from, to);
     snd_rig_clock(i->rig, (float)((to - i->loops.top) % (256u * TICKS_A_BEAT)) * (1.0f / (float)TICKS_A_BEAT));
+    HANDS_TOOK(HANDS_PLAYERS);
     instrument_refresh(i);
+    HANDS_TOOK(HANDS_REFRESH);
 }
 
 static void instrument_begin(instrument_t *i, snd_rig_t *rig, out_byte_t send, void *self)
