@@ -213,10 +213,10 @@ wait 40
 up PATCH
 wait 300
 light PAD6 dark
+light PAD1 green
 tap PATCH
 wait 300
 screen has "STAB"
-light PAD1 green
 
 case rec-works-while-choosing
 covers pad@patch rec@tap

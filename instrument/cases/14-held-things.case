@@ -4,7 +4,7 @@ in S K
 given pad-loop
 listen before 2000
 down PAD1
-wait 100
+wait 250
 knob K1 named LEVEL
 knob K2 named FILTER
 knob K3 named DELAY
@@ -91,6 +91,7 @@ one lacks note C3
 down FB
 given hold
 tap PAD2
+wait 250
 knob K1 named LEVEL
 up FB
 
