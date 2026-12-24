@@ -153,7 +153,7 @@ static void put_loops(writer_t *w, const instrument_t *i)
     writer_byte(w, l->any_beat);
     for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) {
         const loop_t kept = loop_unheld(l->loop[pad]), *p = &kept;
-        if (!loop_full(p) || p->chain == NO_CHAIN) continue;
+        if (!loop_full(p) || p->chain == NO_CHAIN || !p->copied) continue;
         uint32_t period = loop_ticks(p, loop_period(p)), ahead = (p->origin - l->top) % period, at = 0;
         if ((int32_t)(p->origin - l->top) < 0) ahead = (period - (l->top - p->origin) % period) % period;
         writer_byte(w, pad + 1u);
@@ -173,7 +173,7 @@ static void put_loops(writer_t *w, const instrument_t *i)
         writer_byte(w, 0);
         put_number(w, ahead);
         put_number(w, l->chain[p->chain].count);
-        for (uint32_t n = l->chain[p->chain].head; n != NO_NOTE; n = l->note[n].next) {
+        for (uint32_t n = l->chain[p->chain].head, left = NOTE_COUNT; n != NO_NOTE && left; n = l->note[n].next, left--) {
             const note_t *e = &l->note[n];
             put_number(w, e->at - at);
             put_number(w, e->length);
@@ -283,14 +283,16 @@ static void store_looks(instrument_t *i)
     for (uint32_t p = PLACE_LAST; p && STORES[i->store.what] != HOLDS_START; p--) if ((i->places.place[p].holds != 0) == empties) i->store.place = (uint8_t)p;
 }
 
-static void store_closes(instrument_t *i) { i->store.state = STORE_CLOSED; i->store.both_ms = 0; i->revision++; }
+static int store_empties(const instrument_t *i) { return STORES[i->store.what] == HOLDS_NOTHING || (STORES[i->store.what] == HOLDS_START && i->store.place); }
+
+static void store_closes(instrument_t *i) { i->store.state = STORE_CLOSED; i->store.both_ms = i->store.empties_ms = 0; i->revision++; }
 
 static void store_opens(instrument_t *i)
 {
     i->store.state = STORE_OPEN;
     i->store.what = i->store.full = i->store.wants = i->store.frees = 0;
     i->store.turned[0] = i->store.turned[1] = 0;
-    i->store.weighs = 1;
+    i->store.weighed = i->revision;
     store_looks(i);
     i->store.touched_ms = i->ms;
     i->revision++;
@@ -298,10 +300,12 @@ static void store_opens(instrument_t *i)
 
 static int store_button(instrument_t *i, uint32_t button, int down)
 {
+    if (button == OCTAVE_UP && !down) i->store.empties_ms = 0;
     if (i->store.state != STORE_OPEN || (button != OCTAVE_DOWN && button != OCTAVE_UP) || !down) return 0;
     if (button == OCTAVE_DOWN) { store_closes(i); says(i, SAYS_DROPPED, NOBODY); return 1; }
     if (mc_side(i) && mc_there(i)) { link_tap(&i->link, MC, MC_SAVE); store_closes(i); return 1; }
-    if (store_offers(i)) { levels_out(i, &i->now); i->store.state = STORE_WRITES; i->revision++; }
+    if (store_offers(i) && store_empties(i)) { i->store.empties_ms = i->ms ? i->ms : 1u; i->revision++; }
+    else if (store_offers(i)) { levels_out(i, &i->now); i->store.state = STORE_WRITES; i->revision++; }
     i->store.touched_ms = i->ms;
     return 1;
 }
@@ -309,6 +313,7 @@ static int store_button(instrument_t *i, uint32_t button, int down)
 static int store_knob(instrument_t *i, uint32_t knob, int32_t by)
 {
     if (i->store.state != STORE_OPEN || (knob != K1 && knob != K8)) return 0;
+    i->store.empties_ms = 0;
     int32_t *turned = &i->store.turned[knob == K8];
     *turned += by;
     i->store.touched_ms = i->ms;
@@ -322,7 +327,6 @@ static int store_knob(instrument_t *i, uint32_t knob, int32_t by)
     *there = (uint8_t)(to < lowest ? lowest : to > most ? most : to);
     uint32_t is = STORES[i->store.what];
     if (knob == K1 && (start != (is == HOLDS_START) || (was == HOLDS_NOTHING) != (is == HOLDS_NOTHING))) store_looks(i);
-    i->store.weighs = 1;
     i->revision++;
     return 1;
 }
@@ -337,6 +341,8 @@ static void store_run(instrument_t *i)
         if (i->ms - s->both_ms >= STORE_HOLD_MS) store_opens(i);
         return;
     }
+    if (s->empties_ms && !store_offers(i)) s->empties_ms = 0;
+    if (s->empties_ms && i->ms - s->empties_ms >= STORE_HOLD_MS) { s->empties_ms = 0; s->state = STORE_WRITES; i->revision++; return; }
     if ((s->state == STORE_DONE || s->state == STORE_FAILED) && !s->told) { s->told = 1; s->touched_ms = i->ms; }
     if (s->state == STORE_OPEN && i->ms - s->touched_ms >= STORE_LEFT_MS) { store_closes(i); says(i, SAYS_DROPPED, NOBODY); }
     if ((s->state == STORE_DONE && i->ms - s->touched_ms >= STORE_TOLD_MS) || (s->state == STORE_FAILED && i->ms - s->touched_ms >= STORE_FAILED_MS)) store_closes(i);
@@ -356,13 +362,14 @@ static void store_weighs(instrument_t *i, writer_t *w)
 {
     uint32_t holds = STORES[i->store.what], place = holds == HOLDS_START ? (uint32_t)PLACE_START : i->store.place;
     if (i->store.state != STORE_OPEN || i->bring.state != BRING_NONE) return;
-    if (something_sounds(i)) { i->store.weighs = 1; return; }
-    if (!i->store.weighs) return;
-    i->store.weighs = 0;
+    uint32_t revision = *(volatile uint32_t *)&i->revision;
+    if (something_sounds(i) || i->store.weighed == revision) return;
     __asm__ volatile("" ::: "memory");
-    int nothing = holds == HOLDS_NOTHING || (holds == HOLDS_START && i->store.place);
-    i->store.wants = (uint8_t)(nothing ? 0u : places_want(&i->places, w, place, store_says, i));
+    int nothing = store_empties(i);
+    uint32_t wants = nothing ? 0u : places_want(&i->places, w, place, store_says, i);
+    i->store.wants = (uint8_t)(wants > 255u ? 255u : wants);
     i->store.frees = nothing ? 0 : w->frees;
+    i->store.weighed = revision;
     i->store.full = i->store.wants > i->store.frees;
 }
 

@@ -155,3 +155,4 @@ store.h|store_test.c|    i->store.full = i->store.wants > i->store.frees;|    (v
 store.h|store_test.c|holds == HOLDS_NOTHING ? places_empty(&i->places, f, place) :|
 places.h|store_test.c|return parts + (spare > old ? spare - old : 0u);|return parts;
 places.h|store_test.c|(at == NO_SECTOR \p\p h.serial < oldest)|(at == NO_SECTOR \p\p h.serial > oldest)
+store.h|store_test.c|    if (store_offers(i) && store_empties(i)) {|    if (0) {

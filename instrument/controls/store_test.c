@@ -332,7 +332,7 @@ static void smaller(void)
     open_store();
     turn_to(K1, 4);
     turn_to(K8, 1);
-    tap(OCTAVE_UP);
+    press(OCTAVE_UP); wait(1010); let(OCTAVE_UP);
     EXPECT("ours again", in.store.state == STORE_DONE && !in.places.place[0].holds);
     power_on();
     EXPECT("is the first base state", in.now.value[0][J_KEYS] != 5000);
@@ -903,7 +903,16 @@ static void a_place_is_emptied(void)
     turn_to(K8, -40);
     EXPECT("over itself it fits only if the new copy fits beside it", in.store.place == 1 && in.store.wants == parts && in.store.full == (parts > in.store.frees));
     turn_to(K8, 1);
+    store_weighs(&in, &writer);
     EXPECT("a second one does not: said before anything is tried", in.store.full && in.store.wants > in.store.frees && in.store.frees == PLACE_SECTORS - parts);
+    uint8_t states[LOOP_COUNT];
+    for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) { states[pad] = in.loops.loop[pad].state; in.loops.loop[pad].state = LOOP_EMPTY; }
+    in.revision++;
+    wait(5);
+    EXPECT("what is erased meanwhile weighs nothing", in.store.wants < 6);
+    for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) in.loops.loop[pad].state = states[pad];
+    in.revision++;
+    wait(5);
     turn_to(K1, 1);
     turn_to(K1, 1);
     EXPECT("a sound fits", !in.store.full && in.store.wants == 3);
@@ -915,6 +924,10 @@ static void a_place_is_emptied(void)
     EXPECT("until here nothing was written", erases + writes == before && in.store.state == STORE_OPEN);
     turn_to(K8, -1);
     tap(OCTAVE_UP);
+    EXPECT("a short press empties nothing", in.store.state == STORE_OPEN && kept() == 1 && erases + writes == before);
+    press(OCTAVE_UP); wait(900); turn_to(K8, 1); turn_to(K8, -1); wait(300); let(OCTAVE_UP);
+    EXPECT("nor one with a turn in it", in.store.state == STORE_OPEN && kept() == 1);
+    press(OCTAVE_UP); wait(1010); let(OCTAVE_UP);
     EXPECT("emptied", in.store.state == STORE_DONE && !kept() && loops_sum(&in.loops) == sum);
     EXPECT("by its sectors alone", erases + writes == before + parts);
     uint8_t sector[PLACE_SECTORS];
@@ -942,7 +955,7 @@ static void a_place_is_emptied(void)
         acts = 0;
         cut_at = cut;
         cut_way = way;
-        tap(OCTAVE_UP);
+        press(OCTAVE_UP); wait(1010); let(OCTAVE_UP);
         cut_at = 0;
         power_on();
         EXPECT("after a cut the set is whole or gone", !kept() || (in.places.place[1].holds == HOLDS_SET && in.places.place[1].parts == parts));
