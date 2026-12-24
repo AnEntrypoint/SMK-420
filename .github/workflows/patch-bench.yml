@@ -1,0 +1,46 @@
+name: patch bench
+run-name: patch bench ${{ inputs.tag }}
+on:
+  workflow_dispatch:
+    inputs:
+      pack: {description: 'sealed candidates and commands, made by instrument/listen/patch/away.py', type: string, required: true}
+      tag: {description: 'name of this run', type: string, required: true}
+      engine: {description: 'commit or branch', type: string, default: main}
+      set: {description: 'run whose set is read', type: string, default: ''}
+permissions: {contents: read, actions: read}
+jobs:
+  bench:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ inputs.engine }}
+          persist-credentials: false
+      - run: pip install -q --break-system-packages numpy scipy soundfile matplotlib
+      - name: Open the pack
+        env:
+          BENCH_KEY: ${{ secrets.BENCH_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          PACK: ${{ inputs.pack }}
+          GIVEN: ${{ inputs.set }}
+        run: |
+          umask 077
+          printf %s "$BENCH_KEY" > /tmp/key
+          open() { openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -pass file:/tmp/key; }
+          printf %s "$PACK" | base64 -d | open > /tmp/pack.tar
+          if [[ $GIVEN =~ ^[0-9]+$ ]]; then
+              gh run download "$GIVEN" -R "$GITHUB_REPOSITORY" -n out -D /tmp/given
+              open < /tmp/given/out.sealed > /tmp/set.tar
+          fi
+          mv /tmp/key /dev/shm/bench-key
+      - run: python3 instrument/listen/patch/far.py
+      - name: Seal the answer
+        run: openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -pass file:/dev/shm/bench-key < /tmp/out.tar > /tmp/out.sealed
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: out
+          path: /tmp/out.sealed
+          retention-days: 3
+          compression-level: 0
+          if-no-files-found: error

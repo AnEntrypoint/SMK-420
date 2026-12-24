@@ -75,6 +75,8 @@ def player():
     WORK.mkdir(parents=True, exist_ok=True)
     binary = WORK / f'play-{stamp}'
     if not binary.exists():
+        if not any(os.environ.get(k) for k in ('GITHUB_ACTIONS',)):
+            sys.exit('nothing is compiled here: send the work with away.py')
         fresh = binary.with_suffix(f'.{os.getpid()}')
         subprocess.run(['gcc', '-std=gnu11', '-O2', '-w', f'-I{SOUND}', '-o', fresh, here / 'play.c', '-lm'], check=True)
         fresh.rename(binary)

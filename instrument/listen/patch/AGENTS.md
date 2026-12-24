@@ -57,6 +57,8 @@ Mix and match is a test of its own: every bass of a family with every kit, chord
 `even` and `save` level, `print_of` and `apart` tell how far two sounds are from each other (0 the same, the old table's nearest pairs 2.8 to 4). `SOUND=folder` takes another copy of the engine,
 to try what it cannot do yet. Work files go to /data/workspace/tmp/hyperagent/bench.
 
+Nothing is compiled or rendered on the owner's computer. `python3 away.py send NAME FOLDER +patches 'COMMAND'...` sends drafts to the workflow `patch bench` and `python3 away.py get NAME OUT MINUTES` brings the answer back: commands run side by side in a copy of the folder, `$TOOLS` holds these tools, what lands in `$OUT` returns. `many.py MODULE` tests and renders every sound and kit of a candidate file at once: mp3 clips and one json of measurements. Drafts and answers are sealed with a key that only the repository secret BENCH_KEY and the owner's computer hold, because runs of a public repository can be read by anybody. `%NAME` gives a job the `set` folder of an earlier job, for a judge who must not see names.
+
 `gate.py` tests sounds by number, `kits.py` drums, kits, and each bass of a family with each of its kits. Both read `families/{psy,psydub,roots,deep}.py`, or the folder named in `PATCHES` for drafts. A family file holds
 
 `kits.py` also refuses a drum that reads as a hand clap: three or more bursts within the first 80 ms that fall and rise by 5 dB each, in a sound that is noise between 700 and 5000 Hz (flatness 0.15 or more). Beating tones reach the same number of bursts with a flatness under 0.1 and pass.
