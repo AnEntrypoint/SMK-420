@@ -115,7 +115,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *d, size_t size)
     instrument_pedal(&in, 0);
     stalled = 0;
     far_talks = 1;
-    for (uint32_t n = 0; n < LINE_COUNT; n++) if (in.lines.line[n].bars) { lines_empty(&in.lines, &in.lines.line[n]); in.lines.line[n].bars = 0; }
+    for (uint32_t n = 0; n < LINE_COUNT; n++) line_drop(&in.lines, &in.lines.line[n]);
     in.now.value[0][J_ROLL] = in.now.value[0][J_REPEAT_LATCH] = 0;
     in.now.arps = in.now.repeats = 0;
     for (uint32_t s = 0; s < SOUND_DRUMS; s++) { in.now.value[s][J_ARP_LATCH] = 0; arps_set(&in, s); }

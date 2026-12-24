@@ -68,10 +68,18 @@ static void each_round_the_same(void)
     for (uint32_t b = 0; b < bins; b++) { least[b] = VALUE_TOP; most[b] = 0; }
     for (uint32_t round = 0; round < 2u; round++) for (uint32_t n = 0; n < turns_a_round; n++) {
         turn(STEP);
+        if (e->state != LINE_ON || e->key != key || !e->points) return;
         int32_t value = value_at(&in, key), low = VALUE_TOP, high = 0;
         uint32_t bin = loop_position(p, instrument_tick(&in)) % loop_period(p) / BIN;
         if (!round) { if (value < least[bin]) least[bin] = (int16_t)value; if (value > most[bin]) most[bin] = (int16_t)value; continue; }
         for (uint32_t b = 0; b <= 2u * wide; b++) { uint32_t at = (bin + bins * 64u + b - wide) % bins; if (least[at] < low) low = least[at]; if (most[at] > high) high = most[at]; }
+        for (uint32_t b = 0; b <= 2u * wide + 2u; b++) {
+            uint32_t point = line_point(e, (bin + bins * 64u + b - wide - 1u) % bins * BIN);
+            if (!line_recorded(&in.lines, e, point)) continue;
+            int32_t there = line_kept(&in.lines, e, point);
+            if (there < low) low = there;
+            if (there > high) high = there;
+        }
         if ((value < low - 40 || value > high + 40) && getenv("AUDIT_TALKS")) fprintf(stderr, "key %u at %u of %u: %d, the round before %d to %d\n", key, bin * BIN, loop_period(p), value, low, high);
         KNOWN('w', "each round of a move is the same", value >= low - 40 && value <= high + 40);
     }

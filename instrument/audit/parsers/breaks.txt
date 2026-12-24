@@ -82,3 +82,7 @@ fuzz_moves_past|instrument/controls/lines.h|b < LINE_PIECES; b++) if (e->chunk[b
 fuzz_moves_past|instrument/controls/lines.h|    if (old) { before = old->before; line_sleeps(old, step); }|    if (old) before = old->before;
 fuzz_moves_past|instrument/controls/lines.h|    e->at = (uint16_t)(e->at % e->points);\n|
 fuzz_moves_past|instrument/controls/lines.h|if (lines_find(l, e->key)) line_drop(l, e);\n        else e->state = LINE_ON;|e->state = LINE_ON;
+fuzz_link|instrument/controls/link.h|bit; l->owes = 1; l->owes_to = l->port; return; }|bit; return; }
+counts|instrument/controls/instrument.h|    uint32_t keys_step, recents, agains, phrase_from;|    uint32_t keys_step; uint16_t recents, agains; uint32_t phrase_from;
+load_moves_32|instrument/controls/instrument.h|if (i->lines.line[n].state == LINE_COMING) line_drop(&i->lines, &i->lines.line[n]);|if (i->lines.line[n].state == LINE_COMING) i->lines.line[n].state = LINE_FREE;
+load_moves|instrument/controls/instrument.h|        if (!loop_full(p)) continue;\n        p->state = p->state == LOOP_PLAYING ? LOOP_MUTED : LOOP_PLAYING;|        p->state = p->state == LOOP_PLAYING ? LOOP_MUTED : LOOP_PLAYING;
