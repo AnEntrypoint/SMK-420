@@ -358,7 +358,7 @@ static void fm1_fault(const fm1_crash_t *c)
     fm1_reboot();
 }
 
-typedef struct { uint32_t calibrated, watchdog; } smk_start_t;
+typedef struct { uint32_t calibrated, watchdog, skipped; } smk_start_t;
 volatile smk_start_t smk_start __attribute__((used));
 static screen_t screen __attribute__((section(".pool"), aligned(4)));
 static screen_view_t view;
@@ -409,7 +409,7 @@ static int view_turn(void)
     if (turned != turns) { turns = turned; screen_touch(&live, instrument.turned, fm1_ms); }
     screen_player(&live, &instrument, fm1_ms, &view);
     screen_far(&far_shown, &instrument.far, view.held ? controls_hold(&instrument.controls) : NO_HOLD, fm1_ms, &view);
-    view.warns = scr_warns(flash_ok, smk_trim_ok, (int)smk_start.watchdog, (int)bootguard.failed);
+    view.warns = scr_warns(flash_ok, smk_trim_ok, (int)smk_start.watchdog, (int)smk_start.skipped);
     return 1;
 }
 
@@ -545,6 +545,7 @@ static void fm1_main(void)
     fm1_adc_init();
     if (flash_ok) smk_trim_load(fm1_xip_ptr(SMK_TRIM_FLASH));
     smk_start.calibrated = smk_trim_ok;
+    smk_start.skipped = bootguard.failed != 0;
     smk_start.watchdog = (uint32_t)(fm1_wdt_arm(0x0D) || fm1_wdt_arm(0x0D));
     if (fm1_core1_boot_allowed(fm1_power_ready, bootguard.failed)) fm1_multicore_start();
     fm1_guard_enable(FM1_GUARD_PC);
