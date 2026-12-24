@@ -117,12 +117,12 @@ export const LOW_PLAIN = {
 
 export const CONTROLS = [
   { id: 'screen', name: 'Screen', at: 'screen', rows: [
-    { how: 'At rest, above', by: [], says: 'One column for each loop, its notes drawn from above to below. The green line is where the loop is now. The number below is its length in bars. The letter and the colour tell the sound: D drums, cream. B BASS, blue. L LEAD, pink. S STAB, light blue. P PAD, violet. A dim column is muted. A red one records. The second row of columns comes when it is needed.' },
-    { how: 'At rest, below', by: [], says: 'The sound in hand, the tempo, and the bar with its four beats. While there is no loop, the sound and the tempo are large. Which buttons are on, their own lights tell.' },
-    { how: 'When the keys go somewhere else', by: [], says: 'Two fields for a moment: where the 12 lowest keys go, and where the upper keys go. SMK-420 is this keyboard.' },
+    { how: 'At rest, above', by: ['the-picture-at-rest-with-loops'], says: 'One column for each loop, its notes drawn from above to below. The green line is where the loop is now. The number below is its length in bars. The letter and the colour tell the sound: D drums, cream. B BASS, blue. L LEAD, pink. S STAB, light blue. P PAD, violet. A dim column is muted. A red one records. The second row of columns comes when it is needed.' },
+    { how: 'At rest, below', by: ['the-picture-at-rest-without-a-loop'], says: 'The sound in hand, the tempo, and the bar with its four beats. While there is no loop, the sound and the tempo are large. Which buttons are on, their own lights tell.' },
+    { how: 'When the keys go somewhere else', by: ['where-the-keys-go-is-shown-for-a-moment'], says: 'Two fields for a moment: where the 12 lowest keys go, and where the upper keys go. SMK-420 is this keyboard.' },
     { how: 'While you turn or move', by: ['every-turn-is-seen-at-once', 'every-fader-is-seen-at-once'], says: 'One large picture of what changes: the curve of a filter, echoes getting quieter, a level. If a loop holds a movement of it, that movement runs below. The white line is where the loop is now. A small spring means: the value goes back when you let go.' },
     { how: 'While a button is held', by: ['every-hold-has-its-picture', 'holds-look-different-from-each-other'], says: 'The whole screen is for that button. The eight dots are K1 to K8 from left to right. K1, K3, K5 and K7 have their picture above the dots, K2, K4, K6 and K8 below. Dim pictures: these knobs keep their usual work. With some buttons, the 12 lowest keys come at the bottom after a moment, each with what it does. With PATCH, the 16 pads are drawn, each with its sound.' },
-    { how: 'While a loop records', by: [], says: 'Red, with the length so far in bars and beats.' }] },
+    { how: 'While a loop records', by: ['the-picture-while-a-loop-records'], says: 'Red, with the length so far in bars and beats.' }] },
   { id: 'pads', name: 'Pads', at: 'pad', rows: [
     { how: 'Press an empty pad', says: 'Records a loop. It begins with your first note. With other loops playing, it begins with the press.', covers: ['pad,-empty'] },
     { how: 'Press it again', says: 'The loop is closed at the nearest 1, 2, 4, 8, 16, 32 or 64 beats and plays. The first loop sets the tempo if none was set.', covers: ['pad,-recording'] },
@@ -160,15 +160,15 @@ export const CONTROLS = [
     { how: 'Hold and press a pad', says: 'Takes back the last change of this pad. The pads that can go back are lit.', covers: ['<@held-+-pad'] },
     { how: 'Hold and turn a knob', says: 'Puts this knob back to where the sound starts.', covers: ['<@held-+-touch'] },
     { how: 'Hold and press a button', by: ['back-to-base'], says: 'PATCH: the whole sound back. PARA: its inside back. FX: sends and effects back. KNOB BANK: the drop. SEQ: knob movements off. OCTAVE: octave 0. GLOBE: 120 BPM.' },
-    { how: 'Hold and press SEQ PLAY', by: [], says: 'All notes off, here and on the KO. Use it when a note hangs.' }] },
+    { how: 'Hold and press SEQ PLAY', by: ['a-hanging-note-is-let-go', 'a-hanging-note-is-let-go-on-the-ko'], says: 'All notes off, here and on the KO. Use it when a note hangs.' }] },
   { id: 'out', name: '&gt;', at: 'b3', plain: '> (out)', rows: [
     { how: 'Tap', setup: 'ko', says: 'The keys play the KO instead of the inner sounds. Tap again: back.', covers: ['>@tap-/-hold'] },
     { how: 'Hold', by: ['ko-visit'], setup: 'ko', says: 'The same, only while it is held.' },
     { how: 'With the drums off', by: ['ko-on-all-keys'], setup: 'ko', says: 'All 37 keys and the pitch wheel go to the KO. Hold GLOBE and press low D#: off, or on again.' },
-    { how: 'Alone', by: [], setup: 'alone', says: 'The keys you switch over are silent, because nothing is connected. Tap again to come back.' }] },
+    { how: 'Alone', by: ['out-alone-is-silent-and-back'], setup: 'alone', says: 'The keys you switch over are silent, because nothing is connected. Tap again to come back.' }] },
   { id: 'octave', name: 'OCTAVE −, OCTAVE +', at: 'b4 b5', rows: [
     { how: 'Tap', says: 'The upper keys an octave lower or higher, up to three. With the drums off: all keys.', covers: ['octave--,-+@tap'] },
-    { how: 'Hold both for a second', says: 'Opens the STORE page. K1 chooses what: the whole set, the loops, the sound in hand, the kit, or the state at switch-on. K8 chooses the place, 1 to 6. OCTAVE + stores, OCTAVE − leaves. It stores only in silence, up to 3 seconds after the last drum. {coming}If there is no room, the page says so. EMPTY, the last choice of K1, frees a place: hold OCTAVE + for a second.', covers: ['octave---and-+@held-1-s'], late: [] }] },
+    { how: 'Hold both for a second', says: 'Opens the STORE page. K1 chooses what: the whole set, the loops, the sound in hand, the kit, or the state at switch-on. K8 chooses the place, 1 to 6. OCTAVE + stores, OCTAVE − leaves. It stores only in silence, up to 3 seconds after the last drum. {coming}If there is no room, the page says so. EMPTY, the last choice of K1, frees a place: hold OCTAVE + for a second.', covers: ['octave---and-+@held-1-s'], late: ['store-says-full-when-every-place-is-taken', 'empty-frees-a-place'] }] },
   { id: 'play', name: 'SEQ PLAY', at: 'b16', rows: [
     { how: 'Press', says: 'Stops all loops. Press again: the same loops come back from the top.', covers: ['play@tap'] }] },
   { id: 'rec', name: 'SEQ REC', at: 'b17', rows: [

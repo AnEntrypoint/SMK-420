@@ -85,7 +85,7 @@ ${dock('Touch a control on the panel, or read on.')}
 <li>Hold a button and the knobs change their work. Let go, and they are back.</li>
 <li>"At switch-on" gives the value with the first sound, ${c.start.lines[2]}. Other sounds start with other values.</li>
 <li>Knobs move from the value they have. Nothing jumps. Turn fast for more.</li>
-<li>"Coming" means: the panel on this page has it, but it has not yet been played right in the emulator, with the whole firmware. Either that firmware did it wrong or does not have it yet, or no test has played it. What has no mark was right there, not on a keyboard. The marks are made from <a href="proofs/">the list of every function and its proof</a>.</li>
+<li>"Coming" means: the panel on this page has it, but it has not yet been played right in the emulator, with the whole firmware. Either a check of it ended wrong, or no test has played it. The cause can be the firmware or the check itself. What has no mark was right there, not on a keyboard. The marks are made from <a href="proofs/">the list of every function and its proof</a>.</li>
 <li>While a loop plays, the movement of most knobs repeats, exactly as long as the loop. Turn the knob again to replace it. Movements made with KNOB BANK do not repeat.</li>
 <li>Held a pad or a button by mistake? &lt; takes back the last ${facts.undo} changes of the loops.</li></ul>
 ${partsHtml}` },
@@ -151,7 +151,7 @@ ${analysis.cases ? `<h2 id="cases">Played on the whole firmware</h2>
 <p class="text">The whole firmware, built from version <a href="${repo}/commit/${c.played.commit}">${c.played.commit.slice(0, 7)}</a>, was played in the emulator, not on a keyboard. Each function counts once for each way of connecting. <a href="proofs/">Every function, its checks, its last run and its history</a>.</p>
 <table class="stack"><thead><tr><th>Keyboard</th><th>Functions</th><th>Right</th><th>Wrong</th><th>Not known</th><th>Proven</th></tr></thead><tbody>
 ${c.tally.map(t => `<tr><th scope="row">${t.group}</th><td>${t.all} functions</td><td>${t.right} right</td><td>${t.wrong} wrong</td><td>${t.unknown} not known</td><td>${t.proven} proven</td></tr>`).join('')}</tbody></table>
-<p class="text">Right: every part of it was played, and nothing was wrong. Proven: right, and every one of its checks has also shown that it finds a fault put there on purpose.</p>
+<p class="text">Right: every part of it was played, and nothing was wrong. Wrong: a check did not end as it should. The cause can be the firmware or the check itself; each one is being looked at. Proven: right, and every one of its checks has also shown that it finds a fault put there on purpose.</p>
 ${analysis.load ? `<h2 id="load">Time to compute the sound</h2>
 <p class="text">Measured in the emulator, not on a keyboard, with version <a href="${repo}/commit/${analysis.at}">${analysis.at}</a>, by the one who writes the sound code. The sound is made in blocks of 725 millionths of a second (µs), by two processors.</p>
 <table class="stack"><thead><tr><th>What plays</th><th>Longest block</th><th>Part of the time</th><th>Second processor</th></tr></thead><tbody>
