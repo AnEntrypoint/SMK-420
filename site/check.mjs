@@ -2,6 +2,8 @@ import { readFile, readdir, stat } from 'node:fs/promises';
 import { CONTROLS, MC_ROWS, DECIDED_NOT_BUILT, PLANNED, LEAVING, LOW_SAYS } from './content/controls.mjs';
 import { DEMOS } from './content/demos.mjs';
 import { PLAIN, stateOf } from './content/faults.mjs';
+import { HOLD, changedRows, proofOf, rowsOfKnob, spread } from './marks.mjs';
+import { faultsOf } from './proofs/sheet.mjs';
 
 const [out, live] = process.argv.slice(2), here = new URL('.', import.meta.url).pathname, wrong = [];
 const no = (where, what) => wrong.push(where + ': ' + what);
@@ -28,6 +30,7 @@ for (const f of html) {
     if (/^https:\/\/github\.com\/AnEntrypoint\/SMK-420|^https:\/\/jvitkauskas\.github\.io\/m-apps\//.test(to)) { if (/ src="/.test(m[0])) no(f, 'loads from elsewhere: ' + to); continue; }
     if (/^[a-z]+:/.test(to)) { no(f, 'link to an unlisted place: ' + to); continue; }
     const [path, hash] = to.split('#'), name = path === './' ? 'index.html' : path || f;
+    if (path === 'proofs/') continue;
     if (!files.includes(name)) no(f, 'broken link ' + to);
     else if (hash && !ids[name]?.includes(hash)) no(f, 'no such place ' + to);
   }
@@ -70,9 +73,8 @@ for (const [name, given, has, hasNot] of [
 }
 
 const covered = new Set([...CONTROLS.flatMap(c => c.rows.flatMap(r => r.covers ?? [])), ...MC_ROWS, ...DECIDED_NOT_BUILT, ...PLANNED]);
-const HOLD = { 'knob-bank': 1, 'fader-bank': 2, patch: 3, para: 4, fx: 5, seq: 6, arp: 7, 'note-repeat': 8, scale: 9, chord: 10, globe: 11 }, NAME = { 'fader-bank': 'FADER BANK' };
+const NAME = { 'fader-bank': 'FADER BANK' };
 const rows = (await readFile(here + '../instrument/cases/rows.txt', 'utf8')).split('\n').map(r => r.trim()).filter(r => r && !r.startsWith('#'));
-const spread = t => { const list = []; let last = null; for (const m of t.matchAll(/([kf])(\d)|-/g)) if (m[1]) { const n = (m[1] === 'f' ? 7 : -1) + +m[2]; if (last !== null && n > last + 1 && !/k\d-k\d-k/.test(t)) for (let i = last + 1; i < n; i++) list.push(i); list.push(n); last = n; } return list; };
 const answered = row => {
   if (covered.has(row)) return true;
   const [what, where] = row.replace(/:[sm]$/, '').split('@'), side = row.endsWith(':m') ? 1 : 0;
@@ -88,6 +90,43 @@ for (const row of rows) if (!answered(row)) no('controls.html', 'row of the cont
 for (const row of PLANNED) if (CONTROLS.some(c => c.rows.some(r => r.covers?.includes(row)))) no('controls.html', 'told as working and as planned: ' + row);
 for (const row of LEAVING) if (rows.includes(row)) no('controls.html', 'said to leave the control table, but it is there: ' + row);
 for (const row of covered) if (!rows.includes(row) && !LEAVING.includes(row)) no('controls.html', 'text for a row the control table no longer has: ' + row);
+
+const sheet = JSON.parse(await readFile(out + '/proofs/proofs.json', 'utf8')), history = JSON.parse(await readFile(out + '/proofs/history.json', 'utf8')), served = await readFile(out + '/proofs/index.html', 'utf8');
+for (const w of faultsOf(sheet)) no('proofs.json', w);
+if (sheet.instrument !== 'SMK-420' || !/not on a keyboard/.test(sheet.note ?? '') || !/not a package to install/.test(sheet.note ?? '')) no('proofs.json', 'must name the SMK-420 and say that it was played in the emulator and is nothing to install');
+if (!history.runs.some(r => r.run === sheet.run)) no('history.json', 'does not have the run of the sheet that is shown');
+if (/lanmower@|@gmail|\/home\/|192\.168\./.test(JSON.stringify(sheet) + served)) no('proofs', 'private text');
+const known = new Set((await readdir(here + '../instrument/cases')).filter(f => f.endsWith('.case')).length ? (await Promise.all((await readdir(here + '../instrument/cases')).filter(f => f.endsWith('.case')).map(f => readFile(here + '../instrument/cases/' + f, 'utf8')))).join('\n').match(/^case \S+/gm).map(l => l.slice(5)) : []);
+for (const c of CONTROLS) for (const r of c.rows) {
+  if (!r.by && !r.covers?.length) no('controls.html', c.id + ', ' + r.how + ': neither a row of the table nor a case behind it');
+  for (const name of [...r.by ?? [], ...r.late ?? []]) if (!known.has(name)) no('controls.html', c.id + ', ' + r.how + ': no such case ' + name);
+  if (r.by && !r.by.length) console.log('WANTED a case for', c.id + ', ' + r.how);
+}
+for (const low of Object.values(LOW_SAYS)) for (const name of low.late ?? []) if (!known.has(name)) no('controls.html', 'low keys: no such case ' + name);
+for (const [page, map] of facts.pages.entries()) map.map[0].forEach((id, i) => { if (id && !(page > 11 && i > 7) && !rowsOfKnob(rows, page, i).length) no('controls.html', 'knob ' + (i + 1) + ' of page ' + page + ' has no row of the table behind it'); });
+
+const table = await readFile(here + '../instrument/cases/map.tsv', 'utf8'), good = () => ({ functions: rows.flatMap(row => (row.endsWith(':s') ? 'SK' : row.endsWith(':m') ? 'MA' : 'SKMA').split('').map(s => ({ id: row + '/' + s, state: 'unknown', played: true, checks: [{ name: 'one', result: 'passed', fault: 'none' }] }))) });
+const planted = (name, change, row, setup, want, changed) => { const made = good(); change(made.functions.find(f => f.id === row + '/' + (setup === 'mc' ? 'M' : 'S')), made); if (proofOf(made, changed).row(row, setup) !== want) no('marks', name + ': the mark must ' + (want ? 'be gone' : 'be there')); };
+planted('all right', () => {}, 'k5', undefined, true);
+planted('one wrong', f => { f.state = 'wrong'; }, 'k5', undefined, false);
+planted('a failed check under a right state', f => { f.checks[0].result = 'failed'; }, 'k5', undefined, false);
+planted('switched off', f => { f.off = true; }, 'k5', undefined, false);
+planted('not played alone, right with a KO', f => { f.played = false; }, 'k5', undefined, true);
+planted('never played', (f, made) => { for (const x of made.functions) x.played = false; }, 'k5', undefined, false);
+planted('missing from the sheet', (f, made) => { made.functions = []; }, 'k5', undefined, false);
+planted('only the MC-420 wrong', (f, made) => { made.functions.find(x => x.id === 'k5/M').state = 'wrong'; }, 'k5', undefined, true);
+planted('the MC-420 wrong, read for the MC-420', f => { f.state = 'wrong'; }, 'k5', 'mc', false);
+const other = table.replace('RESONANCE\t0-100 %', 'RESONANCE\t0-50 %');
+if (other === table) no('marks', 'the planted change of the table found no place');
+planted('its rule changed since', () => {}, 'k5', undefined, false, changedRows(other, table));
+planted('another rule changed since', () => {}, 'k1', undefined, true, changedRows(other, table));
+if (proofOf(good()).text({ by: [] }) || proofOf(good()).text({ by: ['none such'] }) || !proofOf(good()).text({ by: ['one'] })) no('marks', 'a case that was not played must keep the mark');
+
+const told = text['controls.html'], bad = proofOf(sheet);
+for (const c of CONTROLS) for (const r of c.rows) if (r.setup !== 'mc' && !bad.text(r)) {
+  const part = told.slice(told.indexOf('<h2 id="' + c.id + '"')), at = part.indexOf('<dt>' + r.how.replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</dt>');
+  if (at < 0 || !/^<dt>[^]*?<\/dt><dd><strong class="mark">/.test(part.slice(at, at + 400))) no('controls.html', c.id + ', ' + r.how + ': not played right, but without a mark');
+}
 
 const size = async f => (await stat(out + '/' + f)).size, LIMIT = { 'index.html': 32e3, 'controls.html': 90e3, 'style.css': 20e3, 'app.js': 24e3, 'inter-tight.woff2': 60e3, 'ready.png': 16e3, 'live.wasm': 800e3 };
 for (const [f, most] of Object.entries(LIMIT)) { if (!files.includes(f)) no(f, 'missing'); else if (await size(f) > most) no(f, await size(f) + ' bytes, at most ' + most); }

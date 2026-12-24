@@ -97,13 +97,12 @@ export const JOB_SAYS = {
   SET: 'The place that LOAD takes.',
   OUTPUT: 'Level of the audio output.',
 };
-export const JOB_COMING = ['START', 'FAMILY'];
 export const FAMILIES = ['PSY', 'PSYDUB', 'ROOTS', 'DEEP', 'KITS', 'MINE'];
-const FREE = { how: 'Hold and turn a free knob', state: 'coming', says: 'A knob with no work of its own here changes the sound as usual, but only while the button is down. Let go, and it glides back. PITCH and TIME jump back.' };
+const FREE = { how: 'Hold and turn a free knob', says: 'A knob with no work of its own here changes the sound as usual, but only while the button is down. Let go, and it glides back. PITCH and TIME jump back.' };
 export const JOB_LATER = { SCATTER: 'The scattering itself. Turning it only brings in CLOUD, if that is at zero.' };
 
 export const LOW_SAYS = {
-  PATCH: { says: 'Empty place: a press stores the sound, the effects and which loops play. Full place: a press brings it back, held for a second it is emptied. <strong class="mark">Coming.</strong> It also remembers which movements of the loops run. From switch-on, the first four places hold sounds and a kit to start with: PSY, PSYDUB, ROOTS, DEEP. Until a page has sounds of its own, they come from the next one. The places are kept over switch-off only as part of a stored set. A# makes a drum from the sound in hand: hold A# and play a note, let go of A#, then press a drum key. Hold &lt; and press that drum key: the old drum is back. B puts a phrase on the keys: hold B, play up to 64 notes, let go. Each key then plays the phrase from its own note, with that sound, as long as the key is down. Hold B again and play nothing: the keys are single notes again.' },
+  PATCH: { late: ['moves-come-back-with-a-moment', 'psydub-is-one-press'], says: 'Empty place: a press stores the sound, the effects and which loops play. Full place: a press brings it back, held for a second it is emptied. {coming}It also remembers which movements of the loops run. From switch-on, the first four places hold sounds and a kit to start with: PSY, PSYDUB, ROOTS, DEEP. Until a page has sounds of its own, they come from the next one. The places are kept over switch-off only as part of a stored set. A# makes a drum from the sound in hand: hold A# and play a note, let go of A#, then press a drum key. Hold &lt; and press that drum key: the old drum is back. B puts a phrase on the keys: hold B, play up to 64 notes, let go. Each key then plays the phrase from its own note, with that sound, as long as the key is down. Hold B again and play nothing: the keys are single notes again.' },
   PARA: { says: 'White keys choose what the movement changes: FILTER, SHAPE, PITCH, LEVEL, PAN, BITE, WIDTH. Black keys choose its wave: SINE, SAW, SAW UP, SQUARE, RANDOM.' },
   FX: { says: 'Each lasts as long as the key is down. C throws the sound in hand to the reverb, D to the delay. E freezes the reverb. F cuts the bass, G sweeps the bass and the middle away, A cuts in sixteenths, B stops like a tape. The black keys repeat what was just played: a beat, a half, a quarter, an eighth, a sixteenth.' },
   SCALE: { says: 'The root note.' },
@@ -118,26 +117,26 @@ export const LOW_PLAIN = {
 
 export const CONTROLS = [
   { id: 'screen', name: 'Screen', at: 'screen', rows: [
-    { how: 'At rest, above', state: 'coming', says: 'One column for each loop, its notes drawn from above to below. The green line is where the loop is now. The number below is its length in bars. The letter and the colour tell the sound: D drums, cream. B BASS, blue. L LEAD, pink. S STAB, light blue. P PAD, violet. A dim column is muted. A red one records. The second row of columns comes when it is needed.' },
-    { how: 'At rest, below', state: 'coming', says: 'The sound in hand, the tempo, and the bar with its four beats. While there is no loop, the sound and the tempo are large. Which buttons are on, their own lights tell.' },
-    { how: 'When the keys go somewhere else', state: 'coming', says: 'Two fields for a moment: where the 12 lowest keys go, and where the upper keys go. SMK-420 is this keyboard.' },
-    { how: 'While you turn or move', state: 'coming', says: 'One large picture of what changes: the curve of a filter, echoes getting quieter, a level. If a loop holds a movement of it, that movement runs below. The white line is where the loop is now. A small spring means: the value goes back when you let go.' },
-    { how: 'While a button is held', state: 'coming', says: 'The whole screen is for that button. The eight dots are K1 to K8 from left to right. K1, K3, K5 and K7 have their picture above the dots, K2, K4, K6 and K8 below. Dim pictures: these knobs keep their usual work. With some buttons, the 12 lowest keys come at the bottom after a moment, each with what it does. With PATCH, the 16 pads are drawn, each with its sound.' },
-    { how: 'While a loop records', state: 'coming', says: 'Red, with the length so far in bars and beats.' }] },
+    { how: 'At rest, above', by: [], says: 'One column for each loop, its notes drawn from above to below. The green line is where the loop is now. The number below is its length in bars. The letter and the colour tell the sound: D drums, cream. B BASS, blue. L LEAD, pink. S STAB, light blue. P PAD, violet. A dim column is muted. A red one records. The second row of columns comes when it is needed.' },
+    { how: 'At rest, below', by: [], says: 'The sound in hand, the tempo, and the bar with its four beats. While there is no loop, the sound and the tempo are large. Which buttons are on, their own lights tell.' },
+    { how: 'When the keys go somewhere else', by: [], says: 'Two fields for a moment: where the 12 lowest keys go, and where the upper keys go. SMK-420 is this keyboard.' },
+    { how: 'While you turn or move', by: ['every-turn-is-seen-at-once', 'every-fader-is-seen-at-once'], says: 'One large picture of what changes: the curve of a filter, echoes getting quieter, a level. If a loop holds a movement of it, that movement runs below. The white line is where the loop is now. A small spring means: the value goes back when you let go.' },
+    { how: 'While a button is held', by: ['every-hold-has-its-picture', 'holds-look-different-from-each-other'], says: 'The whole screen is for that button. The eight dots are K1 to K8 from left to right. K1, K3, K5 and K7 have their picture above the dots, K2, K4, K6 and K8 below. Dim pictures: these knobs keep their usual work. With some buttons, the 12 lowest keys come at the bottom after a moment, each with what it does. With PATCH, the 16 pads are drawn, each with its sound.' },
+    { how: 'While a loop records', by: [], says: 'Red, with the length so far in bars and beats.' }] },
   { id: 'pads', name: 'Pads', at: 'pad', rows: [
     { how: 'Press an empty pad', says: 'Records a loop. It begins with your first note. With other loops playing, it begins with the press.', covers: ['pad,-empty'] },
     { how: 'Press it again', says: 'The loop is closed at the nearest 1, 2, 4, 8, 16, 32 or 64 beats and plays. The first loop sets the tempo if none was set.', covers: ['pad,-recording'] },
     { how: 'Press a playing pad', says: 'Mutes it at once. Press again: it plays again, in place.', covers: ['pad,-playing-/-muted'] },
-    { how: 'Hold a pad', state: 'coming', says: 'Held alone for {erase} seconds it is erased. In the last second it blinks. &lt; brings it back.', covers: ['pad'] },
-    { how: 'Hold a pad and turn', state: 'coming', says: 'The knobs are this loop\'s own. The first turn also takes back the mute, and the pad is not erased.', covers: ['k1-k8@pad-held,-or-touched-under-fader-bank:s'] },
-    { how: 'Light', says: 'Red: records. Green: plays. Yellow: muted. Faint red: the pad that SEQ REC takes next.' }], also: { page: 12, title: 'A loop\'s own knobs', how: 'With a pad held', says: 'While its pad is held, or while FADER BANK is held after you picked the loop.' } },
+    { how: 'Hold a pad', says: 'Held alone for {erase} seconds it is erased. In the last second it blinks. &lt; brings it back.', covers: ['pad'] },
+    { how: 'Hold a pad and turn', says: 'The knobs are this loop\'s own. The first turn also takes back the mute, and the pad is not erased.', covers: ['k1-k8@pad-held,-or-touched-under-fader-bank:s'] },
+    { how: 'Light', by: ['next-free-pad-is-shown', 'mutes-are-calm', 'take-stays-red-in-a-hold'], says: 'Red: records. Green: plays. Yellow: muted. Faint red: the pad that SEQ REC takes next.' }], also: { page: 12, title: 'A loop\'s own knobs', how: 'With a pad held', says: 'While its pad is held, or while FADER BANK is held after you picked the loop.' } },
   { id: 'low-keys', name: 'The 12 lowest keys', at: 'low', rows: [
     { how: 'Play', says: 'Twelve drums. Each kit has its own. {kit}, the kit at switch-on, from low C: {drums}.', covers: ['lowest-12-keys:s'] },
-    { how: 'Hold one', state: 'coming', says: 'After a third of a second, the knobs change this drum alone, as with FADER BANK. Not while NOTE REPEAT is on.' },
-    { how: 'With the drums off', state: 'coming', says: 'They play the sound in hand, like the other keys. Hold GLOBE and press low D#: off, or on again.' },
-    { how: 'Play with > lit', setup: 'ko', says: 'They play the pads of the KO: notes 36 to 47, channel 1.' },
+    { how: 'Hold one', by: ['a-held-drum-has-the-knobs'], says: 'After a third of a second, the knobs change this drum alone, as with FADER BANK. Not while NOTE REPEAT is on.' },
+    { how: 'With the drums off', by: ['drums-leave-the-low-keys'], says: 'They play the sound in hand, like the other keys. Hold GLOBE and press low D#: off, or on again.' },
+    { how: 'Play with > lit', by: ['ko-drums-with-the-left-hand'], setup: 'ko', says: 'They play the pads of the KO: notes 36 to 47, channel 1.' },
     { how: 'Play with BT lit', setup: 'mc', says: 'The MC-420\'s first twelve drums.', covers: ['lowest-12-keys:m'] },
-    { how: 'With a button held', says: 'With PATCH, PARA, FX, SCALE, CHORD or GLOBE held they choose something. The screen shows what each one does. See these buttons.' }] },
+    { how: 'With a button held', by: ['a-quick-low-key-is-the-choice'], says: 'With PATCH, PARA, FX, SCALE, CHORD or GLOBE held they choose something. The screen shows what each one does. See these buttons.' }] },
   { id: 'upper-keys', name: 'The 25 upper keys', at: 'key', rows: [
     { how: 'Play', says: 'The sound in hand. How hard you play is heard. {notes}', covers: ['upper-25-keys'] }] },
   { id: 'pitch', name: 'PITCH', at: 'pitch', rows: [
@@ -148,35 +147,35 @@ export const CONTROLS = [
     { how: 'Press', says: 'Holds the notes of the sound in hand until you let go. Not the drums. Never tried with a real pedal.', covers: ['pedal'] }] },
   { id: 'knob-bank', name: 'KNOB BANK', at: 'b0', page: 1, rows: [
     { how: 'Tap', says: 'The drop: all eight effects of this button go back at once. Pressed a little early, it waits for the beat. &lt; brings them back.', covers: ['knob-bank@tap'] },
-    { how: 'Hold with FADER BANK and turn', state: 'coming', says: 'Sets the knob flat: one value for the whole loop. A movement of this knob is gone.', covers: ['k4-k8,-f4@knob-bank-+-fader-bank:s'] }],
+    { how: 'Hold with FADER BANK and turn', says: 'Sets the knob flat: one value for the whole loop. A movement of this knob is gone.', covers: ['k4-k8,-f4@knob-bank-+-fader-bank:s'] }],
     holds: 'Eight effects over everything that plays.' },
   { id: 'fader-bank', name: 'FADER BANK', at: 'b1', page: 2, rows: [
-    { how: 'Tap', state: 'coming', says: 'Lit: K1 to K8 are eight volume effects on the sound in hand. Tap again: the knobs are back, the effects stay as you set them.', covers: ['fader-bank@tap', 'k1-k8@after-a-fader-bank-tap'] },
-    { how: 'Hold, and hold a pad too', state: 'coming', says: 'K1 to K8 are the same eight volume effects, on this loop alone. The loop plays on.', covers: ['k1-k8@fader-bank-+-pad-held'] },
-    { how: 'Hold and press a pad', state: 'coming', says: 'Picks this loop without muting it. When you let go of the pad, K1 to K8 are this loop\'s <a href="controls.html#pads">own knobs</a>.', covers: ['pad-or-drum-key@fader-bank'] },
+    { how: 'Tap', says: 'Lit: K1 to K8 are eight volume effects on the sound in hand. Tap again: the knobs are back, the effects stay as you set them.', covers: ['fader-bank@tap', 'k1-k8@after-a-fader-bank-tap'] },
+    { how: 'Hold, and hold a pad too', says: 'K1 to K8 are the same eight volume effects, on this loop alone. The loop plays on.', covers: ['k1-k8@fader-bank-+-pad-held'] },
+    { how: 'Hold and press a pad', says: 'Picks this loop without muting it. When you let go of the pad, K1 to K8 are this loop\'s <a href="controls.html#pads">own knobs</a>.', covers: ['pad-or-drum-key@fader-bank'] },
     { how: 'Hold, press a kick key, turn K3', says: 'RUMBLE: the low room behind the kick, one for both kicks. Each style starts with its own amount.', covers: ['k3@fader-bank-+-kick:s'] }],
     holds: 'The faders are the levels of the picked loop and its three neighbours.', also: { page: 13, title: 'Eight volume effects', how: 'After a tap on FADER BANK', says: 'After a tap: on the sound in hand. With a pad held too: on this loop.' } },
   { id: 'back', name: '&lt;', at: 'b2', plain: '< (back)', rows: [
     { how: 'Tap', says: 'Undo, up to {undo} steps. While a loop records: throws it away.', covers: ['<@tap'] },
     { how: 'Hold and press a pad', says: 'Takes back the last change of this pad. The pads that can go back are lit.', covers: ['<@held-+-pad'] },
     { how: 'Hold and turn a knob', says: 'Puts this knob back to where the sound starts.', covers: ['<@held-+-touch'] },
-    { how: 'Hold and press a button', says: 'PATCH: the whole sound back. PARA: its inside back. FX: sends and effects back. KNOB BANK: the drop. SEQ: knob movements off. OCTAVE: octave 0. GLOBE: 120 BPM.' },
-    { how: 'Hold and press SEQ PLAY', says: 'All notes off, here and on the KO. Use it when a note hangs.' }] },
+    { how: 'Hold and press a button', by: ['back-to-base'], says: 'PATCH: the whole sound back. PARA: its inside back. FX: sends and effects back. KNOB BANK: the drop. SEQ: knob movements off. OCTAVE: octave 0. GLOBE: 120 BPM.' },
+    { how: 'Hold and press SEQ PLAY', by: [], says: 'All notes off, here and on the KO. Use it when a note hangs.' }] },
   { id: 'out', name: '&gt;', at: 'b3', plain: '> (out)', rows: [
     { how: 'Tap', setup: 'ko', says: 'The keys play the KO instead of the inner sounds. Tap again: back.', covers: ['>@tap-/-hold'] },
-    { how: 'Hold', setup: 'ko', says: 'The same, only while it is held.' },
-    { how: 'With the drums off', setup: 'ko', state: 'coming', says: 'All 37 keys and the pitch wheel go to the KO. Hold GLOBE and press low D#: off, or on again.' },
-    { how: 'Alone', setup: 'alone', says: 'The keys you switch over are silent, because nothing is connected. Tap again to come back.' }] },
+    { how: 'Hold', by: ['ko-visit'], setup: 'ko', says: 'The same, only while it is held.' },
+    { how: 'With the drums off', by: ['ko-on-all-keys'], setup: 'ko', says: 'All 37 keys and the pitch wheel go to the KO. Hold GLOBE and press low D#: off, or on again.' },
+    { how: 'Alone', by: [], setup: 'alone', says: 'The keys you switch over are silent, because nothing is connected. Tap again to come back.' }] },
   { id: 'octave', name: 'OCTAVE −, OCTAVE +', at: 'b4 b5', rows: [
     { how: 'Tap', says: 'The upper keys an octave lower or higher, up to three. With the drums off: all keys.', covers: ['octave--,-+@tap'] },
-    { how: 'Hold both for a second', says: 'Opens the STORE page. K1 chooses what: the whole set, the loops, the sound in hand, the kit, or the state at switch-on. K8 chooses the place, 1 to 6. OCTAVE + stores, OCTAVE − leaves. It stores only in silence, up to 3 seconds after the last drum. <strong class="mark">Coming.</strong> If there is no room, the page says so. EMPTY, the last choice of K1, frees a place: hold OCTAVE + for a second.', covers: ['octave---and-+@held-1-s'] }] },
+    { how: 'Hold both for a second', says: 'Opens the STORE page. K1 chooses what: the whole set, the loops, the sound in hand, the kit, or the state at switch-on. K8 chooses the place, 1 to 6. OCTAVE + stores, OCTAVE − leaves. It stores only in silence, up to 3 seconds after the last drum. {coming}If there is no room, the page says so. EMPTY, the last choice of K1, frees a place: hold OCTAVE + for a second.', covers: ['octave---and-+@held-1-s'], late: [] }] },
   { id: 'play', name: 'SEQ PLAY', at: 'b16', rows: [
     { how: 'Press', says: 'Stops all loops. Press again: the same loops come back from the top.', covers: ['play@tap'] }] },
   { id: 'rec', name: 'SEQ REC', at: 'b17', rows: [
     { how: 'Press', says: 'Records into the next empty pad, the one with the faint red light. Press again: the loop is closed and plays. It works while any other button is held.', covers: ['rec@tap'] }] },
   { id: 'patch', name: 'PATCH', at: 'b12', page: 3, rows: [
     { how: 'Tap', says: 'The next sound for the upper keys: BASS, LEAD, STAB, PAD.', covers: ['patch@tap'] },
-    { how: 'Hold and press a pad', state: 'coming', says: 'Chooses a sound and gives it to the keys. Pads 1 to 4: BASS. 5 to 8: LEAD. 9 to 12: STAB. 13 to 16: PAD. The knobs go to where the new sound starts. Dark pads are still empty. &lt; brings the old sound back.', covers: ['pad@patch'] },
+    { how: 'Hold and press a pad', says: 'Chooses a sound and gives it to the keys. Pads 1 to 4: BASS. 5 to 8: LEAD. 9 to 12: STAB. 13 to 16: PAD. The knobs go to where the new sound starts. Dark pads are still empty. &lt; brings the old sound back.', covers: ['pad@patch'] },
     { ...FREE, how: 'Hold and turn K2 to K8', covers: ['k2-k8@patch:s'] }],
     holds: 'K1 chooses the page, a pad the sound or the drum kit.' },
   { id: 'para', name: 'PARA', at: 'b13', page: 4, rows: [
@@ -188,16 +187,16 @@ export const CONTROLS = [
   { id: 'seq', name: 'SEQ', at: 'b15', page: 6, rows: [
     { how: 'Tap', says: 'All loops out on the next bar. Tap again: in on the next bar.', covers: ['seq@tap'] },
     { how: 'Hold and press an empty pad', says: 'Keeps what you just played as a loop of 1, 2 or 4 bars, without having recorded.', covers: ['pad@seq'] },
-    { how: 'Hold and press a full pad', says: 'Picks this loop. If you turn and play nothing before letting go, it is muted on the next bar.' },
+    { how: 'Hold and press a full pad', by: ['mute-on-the-bar'], says: 'Picks this loop. If you turn and play nothing before letting go, it is muted on the next bar.' },
     { how: 'Hold and play', says: 'Adds the notes to the picked loop.', covers: ['upper-and-low-keys@seq'] }],
     holds: 'The picked loop.' },
   { id: 'arp', name: 'ARP', at: 'b6', page: 7, rows: [
     { how: 'Tap', says: 'Arpeggio on or off for the sound in hand.', covers: ['arp@tap'] },
     { how: 'Tap twice', says: 'On, and it goes on when you let go of the keys. One tap ends it.', covers: ['arp@twice'] },
-    { how: 'Hold and move a fader', state: 'coming', says: 'The fader does its usual work, but only while the button is down. Let go, and it glides back. The same with NOTE REPEAT, SCALE, CHORD, PATCH, FX, SEQ and KNOB BANK.', covers: ['f1-f4@any-of-arp,-note-repeat,-scale,-chord,-patch,-fx,-seq,-knob-bank:s'] }], holds: 'The arpeggio of the sound in hand.' },
+    { how: 'Hold and move a fader', says: 'The fader does its usual work, but only while the button is down. Let go, and it glides back. The same with NOTE REPEAT, SCALE, CHORD, PATCH, FX, SEQ and KNOB BANK.', covers: ['f1-f4@any-of-arp,-note-repeat,-scale,-chord,-patch,-fx,-seq,-knob-bank:s'] }], holds: 'The arpeggio of the sound in hand.' },
   { id: 'repeat', name: 'NOTE REPEAT', at: 'b7', page: 8, rows: [
     { how: 'Tap', says: 'Repeats a held drum key in time. With the drums off: a held note. Tap again: off.', covers: ['note-repeat@tap'] },
-    { how: 'Hold and press one of eight keys', state: 'coming', says: 'The 25th to the 32nd key from the left, from the third C up to the G above it: {rates}. This is the speed, and NOTE REPEAT is on.', covers: ['rate-keys@note-repeat'] },
+    { how: 'Hold and press one of eight keys', says: 'The 25th to the 32nd key from the left, from the third C up to the G above it: {rates}. This is the speed, and NOTE REPEAT is on.', covers: ['rate-keys@note-repeat'] },
     { how: 'Tap twice', says: 'On, and it goes on when you let go. One tap ends it.', covers: ['note-repeat@twice'] },
     { ...FREE, says: 'K2, K7 and K8 are DELAY, PITCH and SHAPE of the drums, only while the button is down.', covers: ['k2-k7-k8@note-repeat:s'] }], holds: 'The repeats.' },
   { id: 'scale', name: 'SCALE', at: 'b8', page: 9, rows: [
@@ -209,10 +208,10 @@ export const CONTROLS = [
     { ...FREE, covers: ['k1-k2-k4-k6@chord:s'] }], holds: 'Which chord, and how it is played.' },
   { id: 'globe', name: 'GLOBE', at: 'b10', page: 11, rows: [
     { how: 'Tap four times', says: 'Sets the tempo. The light then shows the beat, brighter on the first beat of a bar.', covers: ['globe@tap'] },
-    { how: 'Hold and press the highest key', state: 'coming', says: 'Clears all loops at once. &lt; brings them all back.', covers: ['highest-c@globe'] },
+    { how: 'Hold and press the highest key', says: 'Clears all loops at once. &lt; brings them all back.', covers: ['highest-c@globe'] },
     { ...FREE, how: 'Hold and turn a free knob, or move FADER1 to FADER3', covers: ['k1-k2-k5-k7@globe:s', 'f1-f3@globe:s'] }], holds: 'Tempo, light and output, and moves that change all loops.' },
   { id: 'bt', name: 'BT', at: 'b11', rows: [
-    { how: 'Tap', setup: 'alone', says: 'Says ALONE on the screen: no MC-420 is connected.' },
+    { how: 'Tap', by: ['bt-alone-does-nothing'], setup: 'alone', says: 'Says ALONE on the screen: no MC-420 is connected.' },
     { how: 'Tap', setup: 'mc', says: 'Turns the knobs and keys over to the MC-420. Hold: only while it is held.', covers: ['bt@tap-/-hold'] }] },
 ];
 export const DECIDED_NOT_BUILT = [];

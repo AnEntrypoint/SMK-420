@@ -2,11 +2,11 @@ name: site
 on:
   push:
     branches: [main]
-    paths: ['site/**', '.github/workflows/site.yml', 'instrument/screen/*.h', 'instrument/controls/*.h', 'instrument/sound/kits.h', 'instrument/sound/sounds.h', 'instrument/cases/rows.txt']
+    paths: ['site/**', '.github/workflows/site.yml', 'instrument/screen/*.h', 'instrument/controls/*.h', 'instrument/sound/kits.h', 'instrument/sound/sounds.h', 'instrument/sound/passed.h', 'instrument/cases/rows.txt']
   schedule:
     - cron: '17 * * * *'
   workflow_dispatch:
-permissions: {contents: read, pages: write, id-token: write}
+permissions: {contents: read, actions: read, pages: write, id-token: write}
 concurrency: {group: "${{ github.event_name == 'schedule' && 'site-due' || 'site' }}", cancel-in-progress: true}
 jobs:
   due:
@@ -38,7 +38,9 @@ jobs:
           "$RUNNER_TEMP/venv/bin/pip" -q install fonttools==4.61.0 brotli==1.2.0
           "$RUNNER_TEMP/venv/bin/fonttools" varLib.instancer 'assets/fonts/InterTight[wght].ttf' wght=400:700 -o "$RUNNER_TEMP/font.ttf"
           "$RUNNER_TEMP/venv/bin/pyftsubset" "$RUNNER_TEMP/font.ttf" --unicodes='U+20-7E,U+A0-FF,U+2013,U+2014,U+2018-201D,U+2026,U+2212,U+B5,U+B7,U+2192' --layout-features='kern,liga,tnum,calt,ccmp,locl,mark' --flavor=woff2 --output-file="$RUNNER_TEMP/inter-tight.woff2"
-      - run: FONT="$RUNNER_TEMP/inter-tight.woff2" node site/build.mjs "$RUNNER_TEMP/live" "$RUNNER_TEMP/site"
+      - run: node site/collect.mjs "$RUNNER_TEMP/proofs" https://anentrypoint.github.io/SMK-420
+        env: {GH_TOKEN: '${{ github.token }}'}
+      - run: FONT="$RUNNER_TEMP/inter-tight.woff2" node site/build.mjs "$RUNNER_TEMP/live" "$RUNNER_TEMP/site" "$RUNNER_TEMP/proofs"
       - run: node site/check.mjs "$RUNNER_TEMP/site" "$RUNNER_TEMP/live"
       - run: node --experimental-websocket site/visit.mjs "$RUNNER_TEMP/site" "$RUNNER_TEMP/live"
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b

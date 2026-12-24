@@ -1,17 +1,25 @@
 import { readFile, writeFile, mkdir, cp, readdir, stat } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { CONTROLS, FAMILIES, JOB_COMING, JOB_SAYS, JOB_LATER, LOW_SAYS, LOW_PLAIN } from './content/controls.mjs';
+import { CONTROLS, FAMILIES, JOB_SAYS, JOB_LATER, LOW_SAYS, LOW_PLAIN } from './content/controls.mjs';
 import { DEMOS } from './content/demos.mjs';
 import { rescue } from './content/rescue.mjs';
 import { pages, sheet } from './content/pages.mjs';
 import { stateOf } from './content/faults.mjs';
+import { changedRows, proofOf, rowsOfKnob, rowsOfLowKeys } from './marks.mjs';
+import { faultsOf, judge } from './proofs/sheet.mjs';
 
-const [live, out] = process.argv.slice(2), here = new URL('.', import.meta.url).pathname, root = here + '../', repo = 'https://github.com/AnEntrypoint/SMK-420';
+const [live, out, proofs] = process.argv.slice(2), here = new URL('.', import.meta.url).pathname, root = here + '../', repo = 'https://github.com/AnEntrypoint/SMK-420';
 const facts = JSON.parse(await readFile(live + '/facts.json', 'utf8')), read = path => readFile(path, 'utf8'), git = (...a) => execFileSync('git', ['-C', root, ...a], { encoding: 'utf8' }).trim();
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const commit = git('rev-parse', 'HEAD'), date = git('show', '-s', '--format=%cs', 'HEAD');
 await mkdir(out, { recursive: true });
+
+const proofText = await read(proofs + '/proofs.json'), played = JSON.parse(proofText), torn = faultsOf(played);
+if (torn.length) throw new Error('the proof sheet: ' + torn.slice(0, 5).join('; '));
+const table = await read(root + 'instrument/cases/map.tsv'), tableRows = (await read(root + 'instrument/cases/rows.txt')).split('\n').filter(Boolean);
+const proof = proofOf(played, changedRows(git('show', played.commit + ':instrument/cases/map.tsv'), table));
+const tally = ['Alone', 'With a KO', 'With an MC-420', 'With both'].map(group => { const all = played.functions.filter(f => f.group === group), states = all.map(f => judge(f).state), wrong = states.filter(s => s === 'wrong').length, right = all.filter((f, i) => f.played && states[i] !== 'wrong').length; return { group, all: all.length, right, wrong, unknown: all.length - right - wrong, proven: states.filter(s => s === 'proven').length }; });
 
 const audit = await read(root + 'ANALYSIS.md');
 const faults = [...audit.split('## Ways to fail')[0].matchAll(/^\| (A\d+) \|.*\|\s*([^|]*?)\s*\|$/gm)].map(m => ({ id: m[1], state: m[2] }));
@@ -36,20 +44,21 @@ const valueOf = j => {
   return least + ' to ' + j.most;
 };
 const KNOB = i => i < 8 ? 'K' + (i + 1) : 'FADER' + (i - 7), KEYS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-const fill = s => s.replace('{drums}', facts.drums.map(d => d.toLowerCase()).join('; ')).replace('{kit}', facts.kit).replace('{undo}', facts.undo).replace('{erase}', facts.eraseMs / 1000).replace('{rates}', facts.rates.join(', ')).replace('{notes}', 'Notes at once: ' + ['BASS', 'LEAD', 'STAB', 'PAD'].map((n, i) => n + ' ' + facts.notesOf[i]).join(', ') + '.');
+const fill = (s, late = []) => s.replace('{coming}', proof.allCases(late) ? '' : COMING).replace('{drums}', facts.drums.map(d => d.toLowerCase()).join('; ')).replace('{kit}', facts.kit).replace('{undo}', facts.undo).replace('{erase}', facts.eraseMs / 1000).replace('{rates}', facts.rates.join(', ')).replace('{notes}', 'Notes at once: ' + ['BASS', 'LEAD', 'STAB', 'PAD'].map((n, i) => n + ' ' + facts.notesOf[i]).join(', ') + '.');
 const say = id => { if (!JOB_SAYS[id]) throw new Error('no text for ' + id); return JOB_SAYS[id]; };
 const lowNames = { PATCH: LOW_PLAIN.PATCH, PARA: facts.inside, FX: facts.fx, SCALE: KEYS, CHORD: facts.chords, GLOBE: LOW_PLAIN.GLOBE, 'FADER BANK': facts.drums };
 const PAGE_NAME = { 2: 'FADER BANK', 3: 'PATCH', 4: 'PARA', 5: 'FX', 9: 'SCALE', 10: 'CHORD', 11: 'GLOBE' };
 const lowOf = p => { const name = PAGE_NAME[p], later = LOW_SAYS[name].later ?? []; return lowNames[name].map((n, i) => later.includes(i) ? `<i>${esc(n.toLowerCase())}</i>` : esc(name === 'SCALE' ? n : n.toLowerCase())); };
 
 const COMING = '<strong class="mark">Coming.</strong> ';
-const row = ({ how, says, setup, state }) => `<div class="row${setup ? ' only-' + setup : ''}"><dt>${esc(how)}</dt><dd>${state === 'later' || setup === 'mc' ? '<strong class="mark">Not there yet.</strong> ' : state === 'coming' ? COMING : ''}${fill(says)}</dd></div>`;
+const row = ({ how, says, setup, state, by, covers, late }) => `<div class="row${setup ? ' only-' + setup : ''}"><dt>${esc(how)}</dt><dd>${state === 'later' || setup === 'mc' ? '<strong class="mark">Not there yet.</strong> ' : proof.text({ by, covers, setup }) ? '' : COMING}${fill(says, late)}</dd></div>`;
 const holds = JSON.parse(await read(live + '/holds.json')), HOLD_OF = ['', 0, 1, 12, 13, 14, 15, 6, 7, 8, 9, 10];
-const markOf = (page, i, id) => page === 12 && !(facts.ownWorks >> i & 1) ? '<strong class="mark">Not there yet.</strong> ' : JOB_COMING.includes(id) || page > 11 ? COMING : '';
+const markOf = (page, i, id) => page === 12 && !(facts.ownWorks >> i & 1) ? '<strong class="mark">Not there yet.</strong> ' : proof.allRows(rowsOfKnob(tableRows, page, i)) ? '' : COMING;
+const lowMark = page => { const rows = rowsOfLowKeys(tableRows, page), late = rows.filter(r => !proof.row(r)); return !late.length ? '' : late.length === rows.length ? COMING : `<strong class="mark">Coming:</strong> ${late.map(r => r.split('@')[0].replace('highest-c', 'the highest key').replace(/^low-/, '').replace('c..a', 'C to A').replace('white-keys', 'the white keys').replace('black-keys', 'the black keys').replace(/^(k\d.*low-)?([a-g]#?)$/, (m, k, n) => n.toUpperCase()).replace('octave', 'the low keys').replace(/^the low keys,.*/, 'the low keys')).join(', ')}. `; };
 const jobRow = (i, id, side, page = 0) => {
   const j = facts.jobs[id];
   const shown = side ? '' : holds[HOLD_OF[page]]?.dials[i][1] ?? '', start = !shown || shown === '0' || /^(FAR_|FAMILY$|SET$|TEMPO$)/.test(j.id) || /FILTER$/.test(j.id) ? '' : /\ds$/.test(j.most) && /^[\d.]+$/.test(shown) ? shown + ' ms' : shown.replace(/^(\d+\/\d+)\.$/, '$1 dotted');
-  return `<div class="row${side === undefined ? '' : side ? ' only-mc' : ' not-mc'}"><dt>${KNOB(i)}: ${esc(j.name)}</dt><dd>${side ? '<strong class="mark">Not there yet.</strong> ' : page > 11 && facts.ownWorks >> i & 1 || page === 13 ? '' : markOf(page, i, j.id)}${say(j.id)}${JOB_LATER[j.id] ? ` <strong class="mark">Not there yet.</strong> ${JOB_LATER[j.id]}` : ''} <span>${esc(valueOf(j))}${start ? '. At switch-on: ' + esc(start) : ''}${start.endsWith('.') ? '' : '.'}</span></dd></div>`;
+  return `<div class="row${side === undefined ? '' : side ? ' only-mc' : ' not-mc'}"><dt>${KNOB(i)}: ${esc(j.name)}</dt><dd>${side ? '<strong class="mark">Not there yet.</strong> ' : page > 11 && !proof.allRows(rowsOfKnob(tableRows, page, i)) && (page === 13 || facts.ownWorks >> i & 1) ? '' : markOf(page, i, j.id)}${say(j.id)}${JOB_LATER[j.id] ? ` <strong class="mark">Not there yet.</strong> ${JOB_LATER[j.id]}` : ''} <span>${esc(valueOf(j))}${start ? '. At switch-on: ' + esc(start) : ''}${start.endsWith('.') ? '' : '.'}</span></dd></div>`;
 };
 const knobRows = page => facts.pages[page].map[0].map((id, i) => { const far = facts.pages[page].map[1][i]; return (id ? jobRow(i, id, far && far !== id ? 0 : undefined, page) : '') + (far && far !== id ? jobRow(i, far, 1, page) : ''); }).join('');
 
@@ -60,9 +69,9 @@ for (const c of CONTROLS) {
     const title = c.plain || c.name;
     html += `<h3>Hold ${title} and turn</h3><p>${c.holds}</p><img class="glass" src="hold-${HOLD_OF[c.page]}.png" width="240" height="240" loading="lazy" alt="The screen while ${title} is held."><dl>${knobRows(c.page)}</dl>`;
     const low = LOW_SAYS[title];
-    if (low) html += `<h3>Hold ${title} and press a low key</h3><p>${fill(low.says)}</p><dl class="low">${lowOf(c.page).map((n, i) => `<div class="row"><dt>${KEYS[i]}</dt><dd>${n.startsWith('<i>') ? n + ' (not there yet)' : n}</dd></div>`).join('')}</dl>`;
+    if (low) html += `<h3>Hold ${title} and press a low key</h3><p>${lowMark(c.page)}${fill(low.says, low.late)}</p><dl class="low">${lowOf(c.page).map((n, i) => `<div class="row"><dt>${KEYS[i]}</dt><dd>${n.startsWith('<i>') ? n + ' (not there yet)' : n}</dd></div>`).join('')}</dl>`;
   }
-  if (c.also) html += `<h3>${c.also.title}</h3><p>${COMING}${c.also.says}</p><dl>${facts.pages[c.also.page].map[0].slice(0, 8).map((id, i) => jobRow(i, id, undefined, c.also.page)).join('')}</dl>`;
+  if (c.also) html += `<h3>${c.also.title}</h3><p>${markOf(c.also.page, 0) && COMING}${c.also.says}</p><dl>${facts.pages[c.also.page].map[0].slice(0, 8).map((id, i) => jobRow(i, id, undefined, c.also.page)).join('')}</dl>`;
   parts[c.id] = html;
 }
 for (let i = 0; i < 12; i++) {
@@ -71,6 +80,7 @@ for (let i = 0; i < 12; i++) {
   const id = facts.pages[0].map[0][i], far = facts.pages[0].map[1][i];
   parts[(i < 8 ? 'k' : 'f') + (i < 8 ? i + 1 : i - 7)] = `<h2 id="${(i < 8 ? 'k' : 'f') + (i < 8 ? i + 1 : i - 7)}">${KNOB(i)}</h2><dl>${jobRow(i, id, far !== id ? 0 : undefined).replace(/<dt>[^<]*<\/dt>/, `<dt>${i < 8 ? 'Turn' : 'Move'}: ${esc(facts.jobs[id].name)}</dt>`)}${far !== id ? jobRow(i, far, 1) : ''}${list.join('')}</dl>`;
 }
+const lateNames = CONTROLS.flatMap(c => c.rows.filter(r => !r.setup && !proof.text(r)).map(r => c.name + ' ' + r.how)).length;
 const order = ['screen', 'k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7', 'k8', 'f1', 'f2', 'f3', 'f4', ...CONTROLS.map(c => c.id).filter(id => id !== 'screen')];
 const partsHtml = order.map(id => `<section class="part">${parts[id]}</section>`).join('\n');
 
@@ -79,6 +89,7 @@ for (const f of (await readdir(here + 'look')).sort()) build.update(await readFi
 for (const f of ['live.wasm', 'facts.json', 'ready.png']) build.update(await readFile(live + '/' + f));
 for (const f of (await readdir(here + 'content')).sort()) build.update(await readFile(here + 'content/' + f));
 build.update(audit);
+build.update(proofText);
 const id = build.digest('hex').slice(0, 12);
 
 const font = process.env.FONT;
@@ -98,7 +109,7 @@ const brief = Object.fromEntries(facts.jobs.filter(j => j.brief && j.name.length
 const start = holds[''], tapes = JSON.parse(await read(here + 'recordings/list.json'));
 for (const p of tapes.pieces) await cp(here + 'recordings/' + p.file + '.mp3', out + '/' + p.file + '.mp3');
 for (const f of (await readdir(live)).filter(f => /^hold(s\.json|-\d+\.png)$/.test(f))) await cp(live + '/' + f, out + '/' + f);
-const context = { brief, start, tapes, facts, demos: DEMOS, esc, repo, commit, date, analysis, changes, partsHtml, rescueApproved: approved.rescue === rescueSum, rescueRepo: approved.repo, kb: f => sizes[f] };
+const context = { proof, played, tally, brief, start, tapes, facts, demos: DEMOS, esc, repo, commit, date, analysis, changes, partsHtml, rescueApproved: approved.rescue === rescueSum, rescueRepo: approved.repo, kb: f => sizes[f] };
 const all = pages(context), nav = all.filter(p => p.nav);
 const shell = (p, body, print = false) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(p.title)}</title><meta name="description" content="${esc(p.description)}"><meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff"><meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d0e11"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">${print ? '<link rel="stylesheet" href="sheet.css">' : `<link rel="stylesheet" href="style.css"><link rel="preload" href="inter-tight.woff2" as="font" type="font/woff2" crossorigin>`}<link rel="icon" href="icon.svg" type="image/svg+xml"></head>
@@ -109,10 +120,16 @@ const frame = p => shell(p, `<a class="skip" href="#main">To the text</a>
 <main id="main" class="wide">${p.body}</main>
 <footer><div class="wide"><a href="source.html">Source and credits</a><a href="sheet.html">One printed page</a><a href="${repo}">GitHub</a><span>Not connected with M-VAVE.</span></div></footer><script src="app.js" defer></script>`);
 for (const p of all) await writeFile(out + '/' + p.path, frame(p));
+await mkdir(out + '/proofs', { recursive: true });
+const proofPage = await read(here + 'proofs/index.html');
+if (proofPage.split('<main>').length !== 2) throw new Error('the proof page has no single place for the way back');
+await writeFile(out + '/proofs/index.html', proofPage.replace('<main>', () => '<main>\n<p><a href="../state.html">SMK-420, what works</a></p>'));
+await cp(here + 'proofs/sheet.mjs', out + '/proofs/sheet.mjs');
+for (const f of ['proofs.json', 'history.json']) await cp(proofs + '/' + f, out + '/proofs/' + f);
 await writeFile(out + '/404.html', frame({ path: '404.html', title: 'Not found', description: 'This page does not exist.', body: '<h1>This page does not exist</h1><p>Use the search above, or go to the <a href="./">start</a>.</p>' }));
 await cp(here + 'look/sheet.css', out + '/sheet.css');
 await cp(here + 'look/icon.svg', out + '/icon.svg');
-await writeFile(out + '/sheet.html', shell({ title: 'SMK-420, all controls on one page', description: 'All controls on one page, A4, for printing.' }, `<p class="screen-only"><a href="controls.html">Back to the controls</a>. Print this page on A4 or Letter, across.</p><main>${sheet({ facts, valueOf: j => esc(valueOf(j)).replace(/ to /, '…'), commit, date, lowOf })}</main>`, true));
+await writeFile(out + '/sheet.html', shell({ title: 'SMK-420, all controls on one page', description: 'All controls on one page, A4, for printing.' }, `<p class="screen-only"><a href="controls.html">Back to the controls</a>. Print this page on A4 or Letter, across.</p><main>${sheet({ facts, valueOf: j => esc(valueOf(j)).replace(/ to /, '…'), commit, date, lowOf, late: lateNames })}</main>`, true));
 
 const strip = h => h.replace(/<[^>]*>/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 const index = [];
@@ -121,6 +138,7 @@ for (const d of DEMOS) index.push([d.title, d.short, 'play.html#' + ({ store: 's
 index.push(['Go back to V016', 'Back up, what not to do, what you see.', 'rescue.html', 'restore return factory original stock flash backup calibration reset brick dead']);
 index.push(['Install', 'There is nothing to install yet, and why.', 'install.html', 'download flash firmware update pro elite mke']);
 index.push(['Stuck note: all notes off', 'Hold < and press SEQ PLAY.', 'controls.html#back', 'hangs panic hanging']);
+index.push(['Every function and its proof', 'What was played, right, wrong or not known.', 'proofs/', 'test coverage status']);
 index.push(['Tempo', 'Tap GLOBE four times, or hold GLOBE and turn K3.', 'controls.html#globe', 'bpm speed tap']);
 for (const c of CONTROLS) index.push([strip(c.name), strip(fill(c.rows[0].how + ': ' + c.rows[0].says)), 'controls.html#' + c.id, '']);
 for (const c of CONTROLS) if (c.page) facts.pages[c.page].map[0].forEach((j, i) => { if (j) index.push([facts.jobs[j].name, 'Hold ' + strip(c.name) + ', turn ' + KNOB(i) + '. ' + say(facts.jobs[j].id), 'controls.html#' + c.id, '']); });
@@ -133,6 +151,6 @@ facts.kits.forEach((k, p) => { if (k.name) index.push([k.name, 'Drum kit, pad ' 
 await writeFile(out + '/search.json', JSON.stringify(index));
 await writeFile(out + '/parts.json', JSON.stringify(Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, v.replace(/ id="[^"]*"|<img class="glass"[^>]*>/g, '')]))));
 await writeFile(out + '/demos.json', JSON.stringify(DEMOS.map(({ id, short, says, events, before }) => ({ id, short, says, events, before }))));
-const kept = (await readdir(out)).filter(f => f !== 'sw.js' && !f.endsWith('.mp3') && f !== '404.html' && f !== 'index.html');
-await writeFile(out + '/sw.js', (await read(here + 'look/sw.js')).replace('%BUILD%', id + '-' + commit.slice(0, 7)).replace('%FILES%', JSON.stringify(['./', ...kept])));
+const kept = (await readdir(out)).filter(f => f !== 'sw.js' && f !== 'proofs' && !f.endsWith('.mp3') && f !== '404.html' && f !== 'index.html');
+await writeFile(out + '/sw.js', (await read(here + 'look/sw.js')).replace('%BUILD%', id + '-' + commit.slice(0, 7)).replace('%FILES%', JSON.stringify(['./', 'proofs/', 'proofs/sheet.mjs', 'proofs/proofs.json', 'proofs/history.json', ...kept])));
 console.log(all.length + 2, 'pages,', kept.length + 1, 'files for offline');

@@ -85,7 +85,7 @@ ${dock('Touch a control on the panel, or read on.')}
 <li>Hold a button and the knobs change their work. Let go, and they are back.</li>
 <li>"At switch-on" gives the value with the first sound, ${c.start.lines[2]}. Other sounds start with other values.</li>
 <li>Knobs move from the value they have. Nothing jumps. Turn fast for more.</li>
-<li>"Coming" means: the panel on this page does it already, but the newest version that was played through in the emulator does not have it yet. What has no mark was played there, not on a keyboard.</li>
+<li>"Coming" means: the panel on this page has it, but it has not yet been played right in the emulator, with the whole firmware. Either that firmware did it wrong or does not have it yet, or no test has played it. What has no mark was right there, not on a keyboard. The marks are made from <a href="proofs/">the list of every function and its proof</a>.</li>
 <li>While a loop plays, the movement of most knobs repeats, exactly as long as the loop. Turn the knob again to replace it. Movements made with KNOB BANK do not repeat.</li>
 <li>Held a pad or a button by mistake? &lt; takes back the last ${facts.undo} changes of the loops.</li></ul>
 ${partsHtml}` },
@@ -95,7 +95,7 @@ body: `<h1>Sound</h1>
 <p class="text">Press a name to hear it. The firmware's own sound code plays in your browser, dry, as it starts: no effects added. It is not a recording of the keyboard.</p>
 <div class="bar"><button type="button" class="go quiet" data-power aria-pressed="false">Switch on</button><p id="caption" role="status">${kb('live.wasm')} KB, loaded once.</p></div>
 <h2 id="sounds">Sounds</h2>
-<p class="text">Hold PATCH: K1 turns the pages, a pad chooses. <strong class="mark">Coming.</strong> The panel here has these sounds and kits already; the version played in the emulator still has older ones. A sound comes here when it has passed our measurements. A dash is a pad that is still dark. Notes at once: BASS ${facts.notesOf[0]}, LEAD ${facts.notesOf[1]}, STAB ${facts.notesOf[2]}, PAD ${facts.notesOf[3]}.</p>
+<p class="text">Hold PATCH: K1 turns the pages, a pad chooses. ${c.proof.row('pad@patch') ? '' : '<strong class="mark">Coming.</strong> The panel here has these sounds and kits; choosing them has not yet been played right with the whole firmware in the emulator. '}A sound comes here when it has passed our measurements. A dash is a pad that is still dark. Notes at once: BASS ${facts.notesOf[0]}, LEAD ${facts.notesOf[1]}, STAB ${facts.notesOf[2]}, PAD ${facts.notesOf[3]}.</p>
 ${facts.sounds.map((list, f) => `<h3>${FAMILIES[f]}</h3>${list.some(Boolean) ? `<div style="overflow-x:auto" tabindex="0" role="region" aria-label="Sounds of ${FAMILIES[f]}"><table style="table-layout:fixed;min-width:46rem"><tbody>${['BASS', 'LEAD', 'STAB', 'PAD'].map((kind, k) => `<tr><th scope="row">${kind}, pads ${k * 4 + 1} to ${k * 4 + 4}</th>${list.slice(k * 4, k * 4 + 4).map((n, p) => `<td>${n ? `<button type="button" class="go quiet" data-hear="sound ${f} ${k * 4 + p}">${esc(n)}</button>` : '–'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<p class="text">No sound has passed yet.</p>'}`).join('\n')}
 <h2 id="drums">Drum kits</h2>
 <p class="text">Page KITS. Each kit has its own twelve drums on the lowest keys, from low C up.</p>
@@ -147,13 +147,18 @@ body: `<h1>What works and what does not</h1>
 <ul class="text">${demos.map(d => `<li>${esc(d.title)}</li>`).join('')}</ul>
 ${analysis.cases ? `<h2 id="cases">Played on the whole firmware</h2>
 <p class="text">In the emulator, with version <a href="${repo}/commit/${analysis.cases[1]}">${analysis.cases[1]}</a>: ${analysis.cases[0]} cases of playing without an MC-420, ${analysis.cases[2]} right, ${analysis.cases[3]} wrong. ${analysis.cases[4]} cases with an MC-420 have not been played yet.</p>` : ''}
+<h2 id="proof">Every function, played</h2>
+<p class="text">The whole firmware, built from version <a href="${repo}/commit/${c.played.commit}">${c.played.commit.slice(0, 7)}</a>, was played in the emulator, not on a keyboard. Each function counts once for each way of connecting. <a href="proofs/">Every function, its checks, its last run and its history</a>.</p>
+<table class="stack"><thead><tr><th>Keyboard</th><th>Functions</th><th>Right</th><th>Wrong</th><th>Not known</th><th>Proven</th></tr></thead><tbody>
+${c.tally.map(t => `<tr><th scope="row">${t.group}</th><td>${t.all} functions</td><td>${t.right} right</td><td>${t.wrong} wrong</td><td>${t.unknown} not known</td><td>${t.proven} proven</td></tr>`).join('')}</tbody></table>
+<p class="text">Right: every part of it was played, and nothing was wrong. Proven: right, and its check has also shown that it finds a fault put there on purpose.</p>
 ${analysis.load ? `<h2 id="load">Time to compute the sound</h2>
 <p class="text">Measured in the emulator, not on a keyboard, with version <a href="${repo}/commit/${analysis.at}">${analysis.at}</a>, by the one who writes the sound code. The sound is made in blocks of 725 millionths of a second (µs), by two processors.</p>
 <table class="stack"><thead><tr><th>What plays</th><th>Longest block</th><th>Part of the time</th><th>Second processor</th></tr></thead><tbody>
 ${[['Usual playing', analysis.load.usual], ['Everything at once, with 12 drums', analysis.load.drums], ['From a change of kit on', analysis.load.kit], ['Everything at once, filter and phaser turned up', analysis.load.full]].map(([n, [a, b]]) => `<tr><th scope="row">${n}</th><td>${a} µs</td><td>${Math.round(a / 7.25)} %</td><td>${b} µs, ${Math.round(b / 7.25)} %</td></tr>`).join('')}</tbody></table>
 <p class="text">No block was missed. The aim: the longest block of the heaviest set takes 30 to 50 % of its time, on both processors. ${analysis.heavy > 50 ? 'This aim is not met yet.' : ''} Time from key to sound: not measured yet.</p>` : ''}
 <h2 id="not-yet">Not there yet</h2>
-<ul class="text"><li>GLOBE with the low keys F#, G# and A#: resample, input 1, input 2. While G# or A# is held, K1 will set the level of that input.</li><li>SCATTER, K6 with KNOB BANK, on its own.</li><li>What is marked "Coming" on the <a href="controls.html">controls page</a>. The panel here does it. A trial build with some of it was played in the emulator, and these were right: movements that repeat with the loop, a flat value for the whole loop, the volume effects, clearing all loops. The rest has not been played yet.</li><li>Playing together with an MC-420. The link has not come up in the emulator yet.</li><li>Storing is new. It works in this build, and faults A27 to A29, A37 and A40 below are about it.</li><li>A keyboard that runs it.</li></ul>
+<ul class="text"><li>GLOBE with the low keys F#, G# and A#: resample, input 1, input 2. While G# or A# is held, K1 will set the level of that input.</li><li>SCATTER, K6 with KNOB BANK, on its own.</li><li>What is marked "Coming" on the <a href="controls.html">controls page</a>. The panel here has it, but it was not yet played right with the whole firmware.</li><li>Playing together with an MC-420. The link has not come up in the emulator yet.</li><li>Storing is new. It works in this build, and faults A27 to A29, A37 and A40 below are about it.</li><li>A keyboard that runs it.</li></ul>
 <h2 id="faults">Faults our audit found</h2>
 <p class="text">In plain words. The exact text is in <a href="${repo}/blob/${commit}/ANALYSIS.md">ANALYSIS.md</a>. "Changed, not yet shown to work" means: the source was corrected, but no test has proved it.</p>
 <table class="stack"><thead><tr><th>No.</th><th>Fault</th><th>State</th></tr></thead><tbody>
@@ -178,7 +183,7 @@ body: `<div class="text"><h1>Source and credits</h1>
   ];
 };
 
-export const sheet = ({ facts, valueOf, commit, date, lowOf }) => {
+export const sheet = ({ facts, valueOf, commit, date, lowOf, late }) => {
   const knob = (p, n) => { const j = facts.pages[p].map[0][n]; return j ? facts.jobs[j] : null; };
   const names = { 1: 'KNOB BANK', 2: 'FADER BANK', 3: 'PATCH', 4: 'PARA', 5: 'FX', 6: 'SEQ', 7: 'ARP', 8: 'NOTE REPEAT', 9: 'SCALE', 10: 'CHORD', 11: 'GLOBE', 13: 'FADER BANK tapped' };
   const cell = j => j ? j.id === 'SCATTER' ? `<i>${j.name}</i>` : `<b>${j.name}</b> ${/FILTER$/.test(j.id) ? j.least + '…OPEN…' + j.most : /both ends/.test(valueOf(j)) ? j.most + '…0…' + j.most : valueOf(j)}` : '';
@@ -195,5 +200,5 @@ ${[['nothing', facts.drums.map(d => d.toLowerCase())], ...[3, 4, 5, 9, 10, 11].m
 <div><h2>Faders</h2><p><b>1</b> keys · <b>2</b> loops · <b>3</b> drums · <b>4</b> length. With <b>PARA</b>: attack, decay, sustain, release. With <b>FADER BANK</b>: levels of four loops. With <b>GLOBE</b>: 4 is the output.</p>
 <h2>Store</h2><p>Stop the loops. Hold both <b>OCTAVE</b> 1 s: K1 what, K8 place, <b>OCTAVE +</b> stores, <b>OCTAVE −</b> leaves. Load: hold <b>GLOBE</b>, K8 place, low A.</p>
 <h2>When it hangs</h2><p>Hold <b>&lt;</b>, press <b>SEQ PLAY</b>: all notes off.</p></div></div>
-<p class="foot">In grey: not there yet. FADER BANK tapped, START, PATCH with pads, drums on, off and Clear: coming. Not ready to install. Source ${commit.slice(0, 7)}, ${date}. anentrypoint.github.io/SMK-420</p>`;
+<p class="foot">In grey: not there yet. ${late ? `${late} ${late === 1 ? 'sentence' : 'sentences'} of the controls page still ${late === 1 ? 'has' : 'have'} the mark "Coming". ` : ''}Not ready to install. Source ${commit.slice(0, 7)}, ${date}. anentrypoint.github.io/SMK-420</p>`;
 };
