@@ -38,6 +38,8 @@ tap PAD2
 turn K2 -1 over 60
 up SEQ
 wait 4000
+tap PAD1
+wait 500
 listen back 4000
 back sound
 back has key U1 until 4000
@@ -85,7 +87,13 @@ straight onsets 4 every 500
 down SEQ
 wait 400
 tap PAD1
+down KB
+wait 60
+down FB
+wait 60
 dial K5 0
+up FB
+up KB
 up SEQ
 wait 2000
 listen played 2000
@@ -147,7 +155,9 @@ given beat
 down SEQ
 wait 400
 tap PAD1
-at beat tap L4
+wait 330
+tap L4
+wait 100
 up SEQ
 wait 4000
 listen both 2000
@@ -243,7 +253,7 @@ down L1
 listen both 2000
 during both at 250 tap U1 200
 both has key U1
-both has drum L1
+both has drum L1 at 0 500 1000 1500
 up L1
 
 case repeat-at-a-fixed-rate
@@ -333,8 +343,8 @@ dial K3 140
 knob K3 is 140
 up GLOBE
 wait 2000
-listen faster 3429
-faster onsets 8 every 428
+listen faster 1720
+faster onsets 4 every 430
 
 case globe-hold-takes-the-tap-back
 covers globe@tap
