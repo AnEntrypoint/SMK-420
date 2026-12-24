@@ -307,6 +307,7 @@ static void instrument_block(int32_t *out, uint32_t n)
     ways_pay();
     link_pays();
     cost_add(COST_HANDS, whole);
+    snd_rig_crowd(&rig);
     snd_jobs_start(&jobs);
     jobs_since = fm1_ticks();
     int far = audio_worker_submit(instrument_far, 0);

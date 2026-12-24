@@ -55,7 +55,7 @@ typedef struct {
     snd_filter_t cut;
     float position, cloud, cloud_heard, shimmer, shimmer_heard, noise, noise_heard, sweep, stop, loud, behind, behind_up;
     uint32_t seed, healed;
-    uint8_t place, kick_ducks, mod, low_cut, sweeping, stopping, thrown[SND_TRACKS];
+    uint8_t crowded[SND_KINDS], place, kick_ducks, mod, low_cut, sweeping, stopping, thrown[SND_TRACKS];
     snd_page_t page[2];
     snd_pair_t returned;
     float wet[SND_LOW], wet_side[SND_LOW], echo[SND_LOW], kick[SND_BLOCK], shine[SND_LOW], ducked, duck_beats, duck_up;
@@ -337,6 +337,33 @@ static void snd_rig_chain(snd_rig_t *r, uint32_t t, int wide, uint32_t thin, uin
         float *io = s ? right : left, g = gain;
         SND_FOUR
         for (uint32_t i = 0; i < steps; i++) { g += up; io[i] *= g; }
+    }
+}
+
+static void snd_rig_crowd(snd_rig_t *r)
+{
+    enum { ROOM = 570, SHARED = 125, TRACK = 12, DRUM = 13, STAYS = 180 };
+    static const uint8_t VOICE[SND_KINDS][2] = {{27, 22}, {43, 26}, {41, 26}, {44, 30}}, FIRST[3] = {SND_PAD, SND_STAB, SND_LEAD};
+    uint32_t whole[SND_TRACKS], half[SND_KINDS], all = SHARED;
+    for (uint32_t t = 0; t < SND_TRACKS; t++) {
+        uint32_t voices = 0, chain = TRACK + (r->drive[t].target > 0.0f ? 9u : 0u) + (r->filter[t].position != 0.0f ? 17u : 0u) + (snd_colour_rests(&r->colour[t]) ? 0u : 18u);
+        if (t == SND_TRACK_DRUMS) {
+            for (uint32_t d = 0; d < SND_DRUMS; d++) voices += r->drums.voice[d].sounds;
+            whole[t] = voices ? chain + voices * DRUM : 0u;
+        } else {
+            for (uint32_t i = 0; i < r->part[t].count; i++) voices += r->part[t].voices[i].part_of_loud != 0;
+            whole[t] = voices ? chain + voices * VOICE[t][0] : 0u;
+            half[t] = voices ? chain / 2u + voices * VOICE[t][1] : 0u;
+        }
+        all += whole[t];
+    }
+    for (uint32_t i = 0; i < 6; i++) {
+        uint32_t t = FIRST[i % 3u];
+        if ((i < 3u) != (r->part[t].halved != 0)) continue;
+        if (all > ROOM) r->crowded[t] = STAYS;
+        else if (r->crowded[t]) r->crowded[t]--;
+        if (r->crowded[t]) all -= whole[t] - half[t];
+        r->part[t].crowded = r->crowded[t] != 0;
     }
 }
 
@@ -624,6 +651,7 @@ static void snd_rig_mix_apart(snd_rig_t *r, float *left, float *right, uint32_t 
 
 static void snd_rig_block(snd_rig_t *r, float *left, float *right, uint32_t n)
 {
+    snd_rig_crowd(r);
     for (uint32_t t = 0; t < SND_TRACKS; t++) snd_rig_track(r, t, n);
     snd_rig_mix(r, left, right, n);
 }

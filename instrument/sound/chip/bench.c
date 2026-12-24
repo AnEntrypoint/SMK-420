@@ -77,7 +77,7 @@ void bench_sounds(uint32_t style) { for (uint32_t k = 0; k < SND_KINDS; k++) snd
 void bench_track(uint32_t track) { snd_rig_track(&rig, track, SND_BLOCK); }
 void bench_effects(void) { snd_rig_effects(&rig, SND_BLOCK); }
 void bench_mix(void) { snd_rig_mix_apart(&rig, left, right, SND_BLOCK); }
-void bench_begin(void) { snd_jobs_start(&jobs); own[0] = own[1] = (snd_own_t){0}; }
+void bench_begin(void) { snd_rig_crowd(&rig); snd_jobs_start(&jobs); own[0] = own[1] = (snd_own_t){0}; }
 uint32_t bench_take(uint32_t core) { return snd_jobs_take(&jobs, &own[core], core); }
 void bench_job(uint32_t job, uint32_t core) { snd_job_run(&rig, job, core); }
 void bench_did(uint32_t core, uint32_t job) { snd_jobs_did(&jobs, &own[core], core, job); }

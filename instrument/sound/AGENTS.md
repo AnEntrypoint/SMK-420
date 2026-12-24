@@ -144,6 +144,12 @@ A place in a kit has no fixed job. `role` of `snd_drum_t` says it: `KICK` ducks,
 
 None of these costs measurable time: the values are worked out at the hit.
 
+## Half the rate under load
+
+`snd_rig_crowd` runs once before the tracks of a block, on one core, and adds up estimates in microseconds of what sounds: voices, effects that are on, drums. Above `ROOM` the pad, then the stab, then the lead go to half the rate even if they are bright, and stay for 180 blocks (0.13 s) after the need ends; tracks that are at half the rate anyway are only kept there, which costs no sound at all. A caller that leaves it out gets what `snd_part_dark` decides alone; `null.c` does, and rests first, so that it compares the methods and not the load or the way a sound begins. An FM index whose upper sidebands would fold back is held down at half the rate. Loss of the 18 bright sounds at 9 to 12 kHz: up to 32 dB of a part that lies 33 to 69 dB below the whole; below 6 kHz nothing falls, some FM sounds gain up to 1.6 dB. Heaviest set with four drums: 357 us instead of 399.
+
+A sound chosen begins with its own values instead of gliding there from those of the last one (`anew`), since what still sounds keeps the old ones; the glide had cost up to 100 us in the first blocks.
+
 ## Changing sound or kit while something sounds
 
 `snd_part_sound` copies the part as it was into `past` when a voice still sounds, and marks those voices `old`: they keep patch, dials of the patch and envelope times, while pitch, bend, wheel, filter, shape, length and level go on following the hand. A third sound chosen before any note of the second leaves that copy alone. If notes of the second sound too, the copy becomes the second sound and what still rings of the first goes on in it. A drum that sounds keeps the row it was struck with (`snd_drum_of`); where its recorded noise has to make room, the two loudest go on with live noise and the noise of further ones ends. `snd_part_voice` chooses between part and copy outside of the voice, because choosing inside cost 1 us a voice.

@@ -19,17 +19,23 @@ static void begin(uint32_t style, const char *folder, const char *name)
     snd_rig_kit(&rig, style);
 }
 
+static void step_on(float *left, float *right)
+{
+    for (uint32_t t = 0; t < SND_TRACKS; t++) snd_rig_track(&rig, t, SND_BLOCK);
+    snd_rig_mix(&rig, left, right, SND_BLOCK);
+}
+
 static void rest(uint32_t blocks)
 {
     float left[SND_BLOCK], right[SND_BLOCK];
-    while (blocks--) snd_rig_block(&rig, left, right, SND_BLOCK);
+    while (blocks--) step_on(left, right);
 }
 
 static void play(uint32_t blocks)
 {
     float left[SND_BLOCK], right[SND_BLOCK], both[2 * SND_BLOCK];
     while (blocks--) {
-        snd_rig_block(&rig, left, right, SND_BLOCK);
+        step_on(left, right);
         for (uint32_t i = 0; i < SND_BLOCK; i++) { both[2 * i] = left[i]; both[2 * i + 1] = right[i]; }
         fwrite(both, sizeof both, 1, file);
     }
@@ -44,6 +50,7 @@ int main(int count, char **given)
         for (uint32_t k = 0; k < SND_KINDS; k++) {
             snprintf(name, sizeof name, "sound-%s", snd_sound(k, s)->name);
             begin(s, folder, name);
+            rest(2000);
             for (uint32_t i = 0; i < 4; i++) {
                 snd_part_on(&rig.part[k], root[k] + step[i], 70 + 15 * i);
                 if (k >= SND_STAB) snd_part_on(&rig.part[k], root[k] + step[i] + 7, 100);
@@ -65,6 +72,7 @@ int main(int count, char **given)
         for (uint32_t busy = 0; busy < 2; busy++) {
             snprintf(name, sizeof name, "all-%u-%s", (unsigned)busy, SND_KIT_NAME[s]);
             begin(s, folder, name);
+            rest(2000);
             for (uint32_t t = 0; busy && t < SND_TRACKS; t++) {
                 snd_rig_set(&rig, t, SND_TRACK_REVERB, 11520);
                 snd_rig_set(&rig, t, SND_TRACK_DELAY, 11520);
