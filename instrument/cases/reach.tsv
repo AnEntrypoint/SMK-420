@@ -64,4 +64,4 @@ own	sync	hold PARA, then K5
 own	restart		fixed per patch, no panel control
 own	sub_down		fixed per patch, no panel control
 own	wave	hold PARA, then low octave	
-own	delay		unused: not read by voice.h/rig.h and absent from play.c PATCH[]; pending sound-engine lead decision
+own	delay		unused by voice.h/rig.h; reachable in the patch harness PATCH[] (859409c), no panel control
