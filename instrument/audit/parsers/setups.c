@@ -7,7 +7,7 @@
 #include "hands.h"
 #include "lines_sound.h"
 #include "stored_form.h"
-enum { PADS = 3, SETUPS = 3, KEYS = 7, MOST_OPS = 9, DEEP = 16, SPAN = 3840 };
+enum { PADS = 3, SETUPS = 3, KEYS = 7, MOST_OPS = 9, DEEP = 16, SPAN = 3840, FREE_SETUP = 6 };
 enum { DO_TOUCH, DO_KEEP, DO_FREE, DO_CALL, DO_ERASE, DO_RECORD, STORE_SET, STORE_LOOPS, DO_LOAD, STEP_BACK, ACTS };
 static const char *const OP[ACTS] = {"touch", "keep", "empty", "call", "erase", "record", "store set", "store loops", "load", "undo"};
 typedef struct { uint32_t shape; uint8_t on, pad, loop; } move_t;
@@ -40,7 +40,7 @@ static void takes(uint32_t pad)
     instrument_pad(&in, pad, 100); wait(20); instrument_pad(&in, pad, 0);
     wait(2500);
 }
-static void a_setup_key(uint32_t s, uint32_t ms) { press(PATCH); wait(420); instrument_key(&in, s, 100); wait(ms); instrument_key(&in, s, 0); wait(20); let(PATCH); wait(700); }
+static void a_setup_key(uint32_t s, uint32_t ms) { press(PATCH); wait(420); instrument_key(&in, FREE_SETUP + s, 100); wait(ms); instrument_key(&in, FREE_SETUP + s, 0); wait(20); let(PATCH); wait(700); }
 static void writes(uint32_t what) { in.store.what = (uint8_t)what; in.store.place = 1; in.store.state = STORE_WRITES; for (uint32_t n = 0; n < 4000u && in.store.state == STORE_WRITES; n++) turn(); in.store.state = STORE_CLOSED; }
 static void erases(uint32_t pad) { loops_erase(&in.loops, pad, instrument_tick(&in)); loops_settle(&in, in.loops.step, 0, 0); wait(30); }
 
@@ -70,8 +70,8 @@ static int does(act_t a, uint32_t n)
         const line_t *e = lines_find(&in.lines, control_key[k]);
         world.run[k] = e && line_runs(e) ? (move_t){shape_of(e), 1, e->pad, world.loop[e->pad]} : (move_t){0};
         return 1; }
-    case DO_KEEP: if (setup[s].used) return 0; a_setup_key(s, 60); if (!in.moment[s].used) { snprintf(why, sizeof why, "the setup was not kept"); return -1; } setup[s].used = 1; memcpy(setup[s].run, world.run, sizeof world.run); return 1;
-    case DO_FREE: if (!setup[s].used) return 0; a_setup_key(s, 1200); if (in.moment[s].used) { snprintf(why, sizeof why, "the setup was not emptied"); return -1; } memset(&setup[s], 0, sizeof setup[s]); return 1;
+    case DO_KEEP: if (setup[s].used) return 0; a_setup_key(s, 60); if (!in.moment[FREE_SETUP + s].used) { snprintf(why, sizeof why, "the setup was not kept"); return -1; } setup[s].used = 1; memcpy(setup[s].run, world.run, sizeof world.run); return 1;
+    case DO_FREE: if (!setup[s].used) return 0; a_setup_key(s, 1200); if (in.moment[FREE_SETUP + s].used) { snprintf(why, sizeof why, "the setup was not emptied"); return -1; } memset(&setup[s], 0, sizeof setup[s]); return 1;
     case DO_CALL:
         if (!setup[s].used) return 0;
         keeps_past(1, 0);
@@ -258,37 +258,38 @@ static uint32_t keys_there(uint32_t *to, int of_setups)
 static void crowd(uint32_t values, const char *what)
 {
     static uint32_t key[400], shape[LINE_COUNT];
-    static uint16_t was[LINE_COUNT];
+    static uint16_t was[LINE_COUNT], slept[LINE_COUNT], slept_born[LINE_COUNT];
+    static uint8_t slept_kept[LINE_COUNT];
     sixteen(SPAN * 4u);
-    uint32_t count = keys_there(key, 1), all = keys_there(key, 0), lost = 0, flat = 0, kept_lost = 0, most = 0, given = 0;
+    uint32_t count = keys_there(key, 1), all = keys_there(key, 0), lost = 0, flat = 0, kept_lost = 0, most = 0, given = 0, kept_given = 0;
     (void)count;
     for (uint32_t round = 0; round < 4u; round++) {
         for (uint32_t k = 0; k < all && k < (round < 3u ? 50u : 130u); k++) {
-            uint32_t sleeping = 0, kept = 0;
-            for (uint32_t n = 0; n < LINE_COUNT; n++) { const line_t *e = &in.lines.line[n]; was[n] = e->state == LINE_ON && line_runs(e) ? e->key : NO_KEY; shape[n] = was[n] == NO_KEY ? 0u : shape_of(e); sleeping += e->state == LINE_ASLEEP && !line_kept(e); kept += e->state == LINE_ASLEEP && line_kept(e); }
+            uint32_t unkept_gone = 0, kept_gone = 0, unkept_left = 0;
+            for (uint32_t n = 0; n < LINE_COUNT; n++) { const line_t *e = &in.lines.line[n]; was[n] = e->state == LINE_ON && line_runs(e) ? e->key : NO_KEY; shape[n] = was[n] == NO_KEY ? 0u : shape_of(e); slept[n] = e->state == LINE_ASLEEP ? e->key : NO_KEY; slept_born[n] = e->born; slept_kept[n] = (uint8_t)line_kept(e); }
             in.notice = SAYS_NOTHING;
             for (uint32_t v = 0; v < values; v++) { hand_turns(&in, key[k], (int32_t)((v & 1u ? 12000u : 1000u) + (v * 37u + k) % 900u)); turn(); turn(); turn(); turn(); }
             flat += in.notice == SAYS_FLAT;
             if (in.lines.used > most) most = in.lines.used;
-            uint32_t sleeps = 0, keeps = 0;
             for (uint32_t n = 0; n < LINE_COUNT; n++) {
                 const line_t *e = &in.lines.line[n];
-                sleeps += e->state == LINE_ASLEEP && !line_kept(e);
-                keeps += e->state == LINE_ASLEEP && line_kept(e);
+                if (slept[n] != NO_KEY) { int gone = e->state != LINE_ASLEEP || e->key != slept[n] || e->born != slept_born[n]; unkept_gone += gone && !slept_kept[n]; kept_gone += gone && slept_kept[n]; unkept_left += !gone && !slept_kept[n]; }
                 if (was[n] == NO_KEY || was[n] == key[k]) continue;
                 lost += !(e->state == LINE_ON && e->key == was[n] && shape_of(e) == shape[n]);
             }
-            if (keeps < kept && sleeps > 1u) kept_lost++;
-            given += sleeps + keeps < sleeping + kept;
+            if (kept_gone && unkept_left) kept_lost++;
+            given += unkept_gone;
+            kept_given += kept_gone;
             const char *w = lines_are_sound(&in.lines, 1);
             if (w) { printf("%s\n", w); lost++; break; }
         }
         lines_keep(&in, round, 1);
+        if (round == 1u) lines_keep(&in, 0, 0);
     }
-    printf("%s: %u controls, %u moves run, %u sleep, most bends %u, told flat %u times, gave up a sleeping one %u times\n", what, all, in_state(LINE_ON), in_state(LINE_ASLEEP), most, flat, given);
+    printf("%s: %u controls, %u moves run, %u sleep, most bends %u, told flat %u times, gave up %u sleeping ones of no setup and %u of a setup\n", what, all, in_state(LINE_ON), in_state(LINE_ASLEEP), most, flat, given, kept_given);
     char text[120];
-    snprintf(text, sizeof text, "%s: no running move is given up", what); told(text, !lost && given);
-    snprintf(text, sizeof text, "%s: a move of a setup goes after those of none", what); told(text, !kept_lost);
+    snprintf(text, sizeof text, "%s: no running move is given up", what); told(text, !lost && given + kept_given);
+    snprintf(text, sizeof text, "%s: a move of a setup goes after those of none", what); told(text, !kept_lost && given && kept_given);
     static uint32_t on_key[LINE_COUNT], on_shape[LINE_COUNT];
     uint32_t on = 0, back = 0;
     wait(700);
