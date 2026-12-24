@@ -67,6 +67,8 @@ def judged(name, kit):
     if missing:
         wrong.append('missing ' + ', '.join(sorted(missing)))
     for drum in kit['drums']:
+        if kit.get('names', {}).get(drum) == 'Empty':
+            continue
         hits = struck(name, kit, drum, (40, 80, 120, 100, 100, 100))
         parts = [cut(hits, i * 2 + 0.5, 1.9) for i in range(6)]
         prints[drum] = print_of(parts[3])
