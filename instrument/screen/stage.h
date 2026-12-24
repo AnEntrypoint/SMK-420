@@ -420,7 +420,8 @@ static void stage_warned(screen_t *s, const screen_view_t *v)
 {
     const scr_warning_t *w = &SCR_WARNING[v->warns % SCR_WARNINGS];
     stage_word(s, 0, 0, 240, 18, w->what, SCR_FACE_LABEL, 0, SCR_RED);
-    stage_word(s, 0, 18, 240, 24, w->step, SCR_FACE_TEXT, 0, SCR_INK);
+    int keeps = w->cure == SCR_CURE_POWER && v->warns != SCR_WARNS_FLASH && !stage_no_loops(v);
+    stage_word(s, 0, 18, 240, 24, keeps ? "STORE>OFF>ON" : w->step, SCR_FACE_TEXT, 0, SCR_INK);
 }
 
 static void stage_warns(screen_t *s, const screen_view_t *v)
