@@ -7,7 +7,7 @@
 #include "hands.h"
 #include "lines_sound.h"
 #include "stored_form.h"
-enum { PADS = 3, SETUPS = 3, KEYS = 7, MOST_OPS = 9, DEEP = 16, SPAN = 3840, FREE_SETUP = 6 };
+enum { PADS = 3, SETUPS = 2, KEYS = 7, MOST_OPS = 14, DEEP = 16, SPAN = 3840, FREE_SETUP = 6 };
 enum { DO_TOUCH, DO_KEEP, DO_FREE, DO_CALL, DO_ERASE, DO_RECORD, STORE_SET, STORE_LOOPS, DO_LOAD, STEP_BACK, ACTS };
 static const char *const OP[ACTS] = {"touch", "keep", "empty", "call", "erase", "record", "store set", "store loops", "load", "undo"};
 typedef struct { uint32_t shape; uint8_t on, pad, loop; } move_t;
@@ -162,6 +162,8 @@ static void model(uint32_t many)
         act_t a[MOST_OPS];
         uint32_t count = 3u + rolls(MOST_OPS - 2u);
         for (uint32_t n = 0; n < count; n++) a[n] = (act_t){OFTEN[rolls(sizeof OFTEN)], (uint8_t)rolls(210)};
+        a[0] = (act_t){DO_TOUCH, (uint8_t)rolls(4)};
+        a[1] = (act_t){DO_KEEP, (uint8_t)rolls(SETUPS)};
         if (plays_right(a, count)) continue;
         fails++;
         if (fails > 25u) continue;
@@ -174,10 +176,10 @@ static void model(uint32_t many)
         (void)plays_right(best, shortest);
         tells = 0;
         printf("shortest:");
-        for (uint32_t n = 0; n < shortest; n++) { printf(" %s %u%s", OP[best[n].op], best[n].op == DO_TOUCH ? best[n].which % KEYS : best[n].op == STORE_SET || best[n].op == STORE_LOOPS || best[n].op == DO_LOAD || best[n].op == STEP_BACK ? 0u : best[n].which % 3u, n + 1u < shortest ? "," : ""); }
+        for (uint32_t n = 0; n < shortest; n++) { printf(" %s %u%s", OP[best[n].op], best[n].op == DO_TOUCH ? best[n].which % KEYS : best[n].op == STORE_SET || best[n].op == STORE_LOOPS || best[n].op == DO_LOAD || best[n].op == STEP_BACK ? 0u : best[n].which % (best[n].op == DO_ERASE || best[n].op == DO_RECORD ? 3u : 2u), n + 1u < shortest ? "," : ""); }
         printf(" -> %s\n", why);
     }
-    told("store, load, undo and setups give the moves of a plain model", !fails && wakes > many / 20u);
+    told("store, load, undo and setups give the moves of a plain model", !fails && wakes > many / 2u);
 }
 
 static void sixteen(uint32_t length)
@@ -264,6 +266,7 @@ static void crowd(uint32_t values, const char *what)
     uint32_t count = keys_there(key, 1), all = keys_there(key, 0), lost = 0, flat = 0, kept_lost = 0, most = 0, given = 0, kept_given = 0;
     (void)count;
     for (uint32_t round = 0; round < 4u; round++) {
+        wait(700);
         for (uint32_t k = 0; k < all && k < (round < 3u ? 50u : 130u); k++) {
             uint32_t unkept_gone = 0, kept_gone = 0, unkept_left = 0;
             for (uint32_t n = 0; n < LINE_COUNT; n++) { const line_t *e = &in.lines.line[n]; was[n] = e->state == LINE_ON && line_runs(e) ? e->key : NO_KEY; shape[n] = was[n] == NO_KEY ? 0u : shape_of(e); slept[n] = e->state == LINE_ASLEEP ? e->key : NO_KEY; slept_born[n] = e->born; slept_kept[n] = (uint8_t)line_kept(e); }
