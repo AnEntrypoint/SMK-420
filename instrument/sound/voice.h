@@ -102,7 +102,7 @@ SND_RARE static void snd_part_set(snd_part_t *p, uint32_t control, int32_t value
     case SND_ENVELOPE: p->target[control] = both * 72.0f; break;
     case SND_BITE: p->target[control] = part * part; break;
     case SND_SUB_NOISE: p->target[control] = both; break;
-    case SND_INTERVAL: p->target[control] = patch->interval = (float)(int32_t)(24.0f * both + (both < 0.0f ? -0.5f : 0.5f)); break;
+    case SND_INTERVAL: p->target[control] = patch->interval = (float)((value * 48 + SND_TOP / 2) / SND_TOP - 24); break;
     case SND_GLIDE: patch->mono = value > SND_MIDDLE; patch->glide = both > 0.0f ? 0.5f * both * both : 0.0f; break;
     case SND_ATTACK: patch->attack = snd_exponential(value, 0.001f, 11.96578f); break;
     case SND_DECAY: patch->decay = snd_exponential(value, 0.005f, 10.96578f); break;

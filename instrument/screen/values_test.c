@@ -129,7 +129,7 @@ static void drum_pitch(void)
 {
     for (int32_t value = 0; value <= VALUE_TOP; value++) {
         snd_drum_set(&rig.drums, SND_KICK, SND_DRUM_TUNE, value);
-        near("a drum's PITCH in semitones", J_COUNT, SCR_TWO_OCTAVES, value, rig.drums.target[SND_KICK][SND_DRUM_TUNE], 0.0f, 1.2f);
+        near("a drum's PITCH in semitones", J_COUNT, SCR_TWO_OCTAVES, value, rig.drums.voice[SND_KICK].target[SND_DRUM_TUNE], 0.0f, 1.2f);
     }
 }
 
