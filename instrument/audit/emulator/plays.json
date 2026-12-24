@@ -42,7 +42,7 @@
   ],
   "pass": [
     {"firmware":"ours","faults":"load"},
-    {"firmware":"ours","faults":"crowd crowd_loops"},
+    {"firmware":"ours","faults":"crowd_proof crowd crowd_loops"},
     {"firmware":"ours","faults":"resting moving"},
     {"firmware":"ours","faults":"recall"},
     {"firmware":"ours","faults":"chords"},
@@ -58,7 +58,7 @@
     {"firmware":"ours","faults":"pieces speeds"}
   ],
   "crowd": [
-    {"firmware":"ours","faults":"crowd crowd_loops"},
+    {"firmware":"ours","faults":"crowd_proof crowd crowd_loops"},
     {"firmware":"ours","faults":"recall"}
   ]
 }

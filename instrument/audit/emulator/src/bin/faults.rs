@@ -1499,6 +1499,35 @@ fn crowded(s: &Stage, r: &mut Report, loops: bool) {
     pieces_counted(s, &mut k, r, with);
 }
 
+fn crowd_proof(s: &Stage, r: &mut Report) {
+    let cost = cost_of(s);
+    let mut k = strictly(s, "crowd proof");
+    k.wait(2500);
+    let calm: [&[u8]; 4] = [&[], &[67], &[], &[]];
+    for (what, stopped, notes, how_many) in [("one note, both cores", false, &calm, 0), ("the second core stopped, everything turned up, chords and 12 drums", true, &HELD_WITH_BASS, 12)] {
+        if stopped {
+            for (hold, knobs) in [(None, [3u8].as_slice()), (None, [0, 1, 5].as_slice()), (Some(smk37::keyboard::FX), [4, 5].as_slice())] { for _ in 0..4 { up(&mut k, hold, knobs); next_sound(&mut k); } }
+            hold_core(&mut k, 1, true);
+            k.wait(500);
+        }
+        let told = measured(&mut k, &cost, what, |k, found| {
+            struck(k, notes, true);
+            found.pass(k, &cost, 1000);
+            for _ in 0..6 { drums(k, how_many); found.pass(k, &cost, 180); }
+            struck(k, notes, false);
+            found.pass(k, &cost, 400);
+        });
+        heard_when_missed(&k, what, &told);
+        let twice = missed_blocks(&k, told.from).0.len() as u64;
+        let longest = told.found.whole.get(WHOLE).copied().unwrap_or(0.0);
+        println!("  {what}: {} late, {twice} blocks found twice in the output, longest {longest} us", told.late);
+        if stopped {
+            r.expect("blocks that are surely missed are counted", told.late > 0 && longest > AIM_US);
+            r.expect(&format!("the block played again is found for each of them, {twice} of {}", told.late), told.late > 0 && twice.abs_diff(told.late) * 10 <= told.late);
+        } else { r.expect("nothing is counted or found in a calm passage", told.late == 0 && twice == 0 && longest <= AIM_US); }
+    }
+}
+
 fn crowd(s: &Stage, r: &mut Report) { crowded(s, r, false); }
 fn crowd_loops(s: &Stage, r: &mut Report) { crowded(s, r, true); }
 
@@ -1508,7 +1537,7 @@ fn main() {
     let mut r = Report::default();
     let play: fn(&Stage, &mut Report) = match a[3].as_str() {
         "same" => same, "memory" => memory, "flicker" => flicker, "calibration" => calibration, "second_core" => second_core, "worn" => worn,
-        "link" => link, "cable" => cable, "flood" => flood, "orders" => orders, "clocks" => clocks, "battery" => battery, "plugs" => plugs, "replug" => replug, "unpaid" => unpaid, "unplugged" => unplugged, "wakes" => wakes, "given_up" => given_up, "store" => store, "pieces" => pieces, "scene" => scene, "stored_loops" => stored_loops, "speeds" => speeds, "stream" => stream, "long" => long, "moving" => moving, "resting" => resting, "recall" => recall, "chords" => chords, "crowd" => crowd, "crowd_loops" => crowd_loops,
+        "link" => link, "cable" => cable, "flood" => flood, "orders" => orders, "clocks" => clocks, "battery" => battery, "plugs" => plugs, "replug" => replug, "unpaid" => unpaid, "unplugged" => unplugged, "wakes" => wakes, "given_up" => given_up, "store" => store, "pieces" => pieces, "scene" => scene, "stored_loops" => stored_loops, "speeds" => speeds, "stream" => stream, "long" => long, "moving" => moving, "resting" => resting, "recall" => recall, "chords" => chords, "crowd" => crowd, "crowd_proof" => crowd_proof, "crowd_loops" => crowd_loops,
         other => panic!("no fault called {other}"),
     };
     play(&s, &mut r);
