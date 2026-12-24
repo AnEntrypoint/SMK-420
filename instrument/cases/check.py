@@ -85,5 +85,7 @@ ready = here / 'ready.txt'
 bad += [f'ready.txt: no such case: {r}' for r in (ready.read_text().split() if ready.exists() else []) if r not in seen]
 reach = runpy.run_path(str(here / 'reach.py'))
 bad += reach['check'](here)
-print('\n'.join(bad) or f'{len(seen)} cases, {len(rows)} rows of the map, all covered; {len(own_parameters := reach["own_parameters"](here))} engine parameters reachable or fixed')
+reach_rows = [line.split('\t') for line in (here / 'reach.tsv').read_text().splitlines()[1:]]
+own = len(reach['own_parameters'](here))
+print('\n'.join(bad) or f'{len(seen)} cases, {len(rows)} rows of the map, all covered; {own} engine parameters: {sum(bool(r[2]) for r in reach_rows if len(r) == 4)} panel ways, {sum(bool(r[3]) for r in reach_rows if len(r) == 4)} fixed per patch')
 sys.exit(bool(bad))
