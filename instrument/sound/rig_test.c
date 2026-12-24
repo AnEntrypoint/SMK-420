@@ -608,7 +608,7 @@ static void drums_do_not_flutter(void)
             was = rig.drums.dull != 0;
         }
         if (turns > most_turns) most_turns = turns;
-        CHECK(turns <= 8, "beside %u us the drums change their rate %u times in four bars of chords on sixteenths", beside, turns);
+        CHECK(turns <= 4, "beside %u us the drums change their rate %u times in four bars of chords on sixteenths", beside, turns);
     }
     printf("chords on sixteenths: the drums change their rate at most %u times in four bars\n", most_turns);
 }
@@ -620,7 +620,12 @@ static void no_more_tails_than_needed(void)
         uint32_t most_going = 0, first = 0;
         begin();
         for (uint32_t k = SND_LEAD; k < SND_KINDS; k++) { snd_rig_sound(&rig, k, SND_TECHNO); rig.part[k].patch.release = 4.0f; rig.part[k].patch.sustain = 1.0f; }
-        for (uint32_t i = 0; i < 5; i++) for (uint32_t k = SND_STAB; k < SND_KINDS; k++) if (i < rig.part[k].count) { snd_part_on(&rig.part[k], 48u + 5u * i, i ? 12 : 127); snd_part_off(&rig.part[k], 48u + 5u * i); }
+        for (uint32_t i = 0; i < 5; i++) for (uint32_t k = SND_STAB; k < SND_KINDS; k++) if (i < rig.part[k].count) snd_part_on(&rig.part[k], 48u + 5u * i, i ? 4 : 127);
+        for (uint32_t b = 0; b < 100; b++) {
+            snd_rig_beside(&rig, 60);
+            snd_rig_block(&rig, heard_left, heard_right, SND_BLOCK);
+        }
+        for (uint32_t i = 0; i < 5; i++) for (uint32_t k = SND_STAB; k < SND_KINDS; k++) if (i < rig.part[k].count) snd_part_off(&rig.part[k], 48u + 5u * i);
         for (uint32_t b = 0; b < 400; b++) {
             snd_rig_beside(&rig, 60);
             snd_rig_block(&rig, heard_left, heard_right, SND_BLOCK);

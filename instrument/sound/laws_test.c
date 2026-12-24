@@ -277,14 +277,15 @@ static void reverb_heals(void)
     snd_reverb_heal(&reverb);
     uint32_t seed = 5;
     double most = 0, loud = 0;
+    uint32_t odd = 0;
     for (uint32_t at = 0; at + 16 <= SECOND; at += 16) {
         float sum[16], difference[16];
         for (uint32_t i = 0; i < 16; i++) { sum[i] = 0.3f * snd_noise(&seed); difference[i] = 0.1f * snd_noise(&seed); }
         snd_reverb_low(&reverb, sum, difference, heard_left + at, heard_right + at, 16);
         snd_reverb_low(&whole_reverb, sum, difference, other_left + at, other_right + at, 16);
-        for (uint32_t i = at; i < at + 16; i++) { most = fmax(most, fabs((double)(heard_left[i] - other_left[i]))); loud = fmax(loud, fabs((double)other_left[i])); }
+        for (uint32_t i = at; i < at + 16; i++) { odd += !isfinite(heard_left[i]) || !isfinite(heard_right[i]); most = fmax(most, fabs((double)(heard_left[i] - other_left[i]))); loud = fmax(loud, fabs((double)other_left[i])); }
     }
-    CHECK(loud > 0.05 && most < 0.25 * loud, "a healed reverb is %.4f away from a new one of %.4f", most, loud);
+    CHECK(loud > 0.05 && most < 0.25 * loud && !odd, "a healed reverb is %.4f away from a new one of %.4f, %u samples are no number", most, loud, odd);
 }
 
 int main(int count, char **given)

@@ -51,6 +51,7 @@ typedef struct {
     snd_dials_t own[SND_SHAPED_LOOPS];
     uint8_t dialled, early, shines;
     float usual;
+    uint32_t dulled;
     uint16_t strikes, seen, claimed, beside, forced[SND_KINDS];
     uint32_t shed, lost, now;
     snd_colour_t colour[SND_TRACKS];
@@ -443,6 +444,8 @@ static uint32_t snd_rig_going(const snd_rig_t *r)
     return going;
 }
 
+static int snd_rig_thin(const snd_part_t *p) { return p->halved || p->forced || (p->crowded && !snd_part_holds(p)); }
+
 SND_RARE static void snd_rig_shed(snd_rig_t *r, uint32_t much, int loud)
 {
     float power = 0.0f;
@@ -519,7 +522,7 @@ static void snd_rig_crowd(snd_rig_t *r)
         r->part[t].crowded = r->crowded[t] != 0;
     }
     work = shared + drums;
-    for (uint32_t k = 0; k < SND_KINDS; k++) work += r->part[k].halved || (r->part[k].crowded && !snd_part_holds(&r->part[k])) ? half[k] : whole[k];
+    for (uint32_t k = 0; k < SND_KINDS; k++) work += snd_rig_thin(&r->part[k]) ? half[k] : whole[k];
     uint32_t beside = r->beside < 500u ? r->beside : 500u, effects = r->early ? SND_CROWD_EFFECTS + (r->shines ? 16u : 0u) : 0u, early = effects < beside ? effects : beside;
     r->seen = (uint16_t)(22u + (work > early ? work - early : 0u) / 2u);
     r->usual += ((float)beside - r->usual) * (1.0f / (float)SND_CROWD_SLOW);
@@ -530,11 +533,14 @@ static void snd_rig_crowd(snd_rig_t *r)
         snd_part_t *p = &r->part[FIRST[i]];
         uint32_t k = FIRST[i];
         if (work > most && whole[k] != half[k]) {
-            if (!p->halved && !p->forced && !(p->crowded && !snd_part_holds(p))) work -= whole[k] - half[k];
+            if (!snd_rig_thin(p)) work -= whole[k] - half[k];
             p->forced = 1;
             r->forced[k] = SND_CROWD_STAYS;
         } else if (r->forced[k]) r->forced[k]--;
-        else if (p->forced && !snd_part_holds(p)) p->forced = p->slim = 0;
+        else if (p->forced && !snd_part_holds(p)) {
+            uint32_t more = p->halved || p->crowded ? 0u : whole[k] - half[k];
+            if (work + more <= most) { p->forced = p->slim = 0; work += more; }
+        }
     }
     uint16_t stays = SND_CROWD_DULL;
     for (uint32_t i = 0; i < SND_KINDS && work > most; i++) {
@@ -543,8 +549,10 @@ static void snd_rig_crowd(snd_rig_t *r)
         p->slim = 1;
         stays = SND_CROWD_NARROWS;
     }
-    if (work > most) r->drums.dull = r->drums.dull > stays ? r->drums.dull : stays;
-    else if (r->drums.dull) r->drums.dull--;
+    if (work > most) {
+        if (!r->drums.dull && r->dulled && r->now - r->dulled < SND_CROWD_STAYS) stays = SND_CROWD_STAYS;
+        if (r->drums.dull < stays) r->drums.dull = stays;
+    } else if (r->drums.dull && !--r->drums.dull) r->dulled = r->now;
     if (r->drums.dull) work -= less;
     if (work > long_run) snd_rig_shed(r, work - long_run, 1);
     r->claimed = (uint16_t)work;

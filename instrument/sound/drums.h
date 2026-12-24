@@ -742,9 +742,9 @@ static inline __attribute__((always_inline)) float snd_drum_tilt(snd_drum_voice_
     float over = 1.0f / (float)n, low = v->ramp[SND_RAMP_LOW], high = v->ramp[SND_RAMP_HIGH], goal[SND_RAMP_HIGH + 1] = {[SND_RAMP_LOW] = v->plan.goal[SND_RAMP_LOW], [SND_RAMP_HIGH] = v->plan.goal[SND_RAMP_HIGH]};
     if (half) {
         low *= 2.0f - low;
-        high *= 2.0f - high;
+        high = (high + high) / (1.0f + high);
         goal[SND_RAMP_LOW] *= 2.0f - goal[SND_RAMP_LOW];
-        goal[SND_RAMP_HIGH] *= 2.0f - goal[SND_RAMP_HIGH];
+        goal[SND_RAMP_HIGH] = 2.0f * goal[SND_RAMP_HIGH] / (1.0f + goal[SND_RAMP_HIGH]);
     }
     float dull = v->colour[0], deep = v->colour[1], low_up = (goal[SND_RAMP_LOW] - low) * over, high_up = (goal[SND_RAMP_HIGH] - high) * over;
     for (uint32_t i = 0; i < n; i++) {
