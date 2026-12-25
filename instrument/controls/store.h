@@ -514,6 +514,7 @@ static int bring_builds(instrument_t *i)
             b->tail = NO_NOTE;
             b->at = 0;
             if (p->content < SHORTEST || p->content > LONGEST || p->copied < SHORTEST || p->copied > LONGEST || p->room > LONGEST || b->notes > NOTE_COUNT || r->over) return -1;
+            if ((uint32_t)p->copied + p->room > LONGEST) p->room = (uint16_t)(LONGEST - p->copied);
             for (uint32_t own = 0; own < OWN_COUNT; own++) loop_derives(p, own);
             uint32_t chain = chain_new(l);
             if (chain == NO_CHAIN) return -1;
@@ -596,7 +597,7 @@ static void bring_lines(instrument_t *i)
         int there = e->state == LINE_COMING, first = there && !line_runs(e);
         if (r->over || by_place >= LONGEST) { lines_stop_coming(i); return; }
         b->at = first ? 0u : b->at + by_place;
-        if (there && by_place < e->span && b->at < e->span && !line_adds(l, e, first ? by_place : (l->node[e->tail].at + by_place) % e->span, value)) { line_drop(l, e); there = 0; }
+        if (there && by_place < e->span && b->at <= e->span && !line_adds(l, e, first ? by_place : (l->node[e->tail].at + by_place) % e->span, value)) { line_drop(l, e); there = 0; }
         b->value = (int16_t)value;
         if (--b->nodes) continue;
         if (there) { e->base = NO_NODE; line_arrives(i, e); }

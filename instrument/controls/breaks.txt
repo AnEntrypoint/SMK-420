@@ -23,7 +23,7 @@ loops.h|loops_test.c|    loops_overdub_end(l, now);\n    loops_throw(l, now);|  
 play.h|beat_test.c|every <= PLAY_STEP ? a->swing * every / PLAY_STEP : 0|every <= PLAY_STEP ? a->swing : 0
 play.h|beat_test.c|every <= PLAY_STEP ? r->swing * every / PLAY_STEP : 0|every <= PLAY_STEP ? r->swing : 0
 memory.h|beat_test.c|if (rest >= by)|if (rest > by)
-instrument.h|instrument_test.c|if (!i->out.runs && !i->out.linked && !i->beat.follows) i->loops.top = i->top_at;|i->loops.top = i->top_at;
+instrument.h|instrument_test.c|if (!i->out.runs && !i->out.linked && !i->beat.follows) loops_top_moves(&i->loops, i->top_at);|loops_top_moves(&i->loops, i->top_at);
 values.h|instrument_test.c|pump * 2 > VALUE_TOP ? VALUE_TOP : pump * 2|0
 values.h|instrument_test.c|if (drum == SND_KICK) snd_rig_shared(r, SND_SHARED_RUMBLE|if (0) snd_rig_shared(r, SND_SHARED_RUMBLE
 values.h|instrument_test.c|(control == RUMBLE_KNOB && is_kick(s, drum)); }|control == RUMBLE_KNOB; }
@@ -130,7 +130,7 @@ instrument.h|instrument_test.c|if (velocity && hold == NOTE_REPEAT &&|if (0 &&
 play.h|instrument_test.c|{1, 2, 3, 4, 5, 6, 7, 8};|{1, 3, 2, 4, 5, 6, 7, 8};
 linked.h|link_test.c|(key == LOW_B \p\p key == LOW_DS|(0 \p\p key == LOW_DS
 moves.h|store_test.c|    to.held = 0;|    (void)to;
-loops.h|store_test.c|if (p->held && !next.held) next.origin|if (0) next.origin
+loops.h|store_test.c|if (p->held && !next.held) { uint32_t own|if (0) { uint32_t own
 loops.h|store_test.c|next.origin = p->origin + loop_ticks(p, end / period * period);|next.origin = from + loop_ticks(p, end / period * period - begin);
 lines.h|moves_test.c|    if (!before \p\p before > passed) return 1;|    if (1) return 1;
 lines.h|moves_test.c|        if (rest > 1u && !line_adds(l, e, now ? now - 1u : e->span - 1u, t->value)) return 0;|        (void)rest;
@@ -238,7 +238,7 @@ instrument.h|instrument_test.c|(uint8_t)(r->source == RECENT_GATED ? BY_GATE : 0
 moves.h|instrument_test.c|    if (own == OWN_LEVEL) snd_rig_level(i->rig, pad, value);|
 instrument.h|instrument_test.c|    if (on && under == NO_HOLD && tapped_twice(i, button)) i->controls.used \p= 1u << button;|
 instrument.h|instrument_test.c|(job == J_INTERVAL \p\p job == J_SPEED) &&|0 &&
-store.h|store_test.c|b->at < e->span && !line_adds|b->at < e->span && by_place && !line_adds
+store.h|store_test.c|b->at <= e->span && !line_adds|b->at <= e->span && by_place && !line_adds
 instrument.h|instrument_test.c|    if (velocity) sound_anew(i, part);|
 moves.h|moves_test.c|went = 1u + ticks_at(i->loops.loop[e->pad].speed, passed) / (block + 1u); }|went = 1u; }
 reading.h|test.c|w->centre = fine; }|w->centre = fine; } w->low = 100 << PLACE_BITS; w->high = 924 << PLACE_BITS;
