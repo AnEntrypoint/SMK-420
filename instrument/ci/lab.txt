@@ -1,0 +1,15 @@
+base|fit||
+ten|fit look|SND_HOT=snd_part_plays snd_drum_block snd_voice_waves job_timed snd_rig_chain snd_rig_drums_close snd_drums_piece snd_drum_loop snd_line_heard snd_part_level_out|
+snd_part_plays|size|SND_HOT=snd_part_plays|
+snd_drum_block|size|SND_HOT=snd_drum_block|
+snd_voice_waves|size|SND_HOT=snd_voice_waves|
+job_timed|size|SND_HOT=job_timed|
+snd_rig_chain|size|SND_HOT=snd_rig_chain|
+snd_rig_drums_close|size|SND_HOT=snd_rig_drums_close|
+snd_drums_piece|size|SND_HOT=snd_drums_piece|
+snd_drum_loop|size|SND_HOT=snd_drum_loop|
+snd_line_heard|size|SND_HOT=snd_line_heard|
+snd_part_level_out|size|SND_HOT=snd_part_level_out|
+instrument_block|size|SND_HOT=instrument_block|
+three|fit|SND_HOT=snd_part_plays snd_rig_drums_close snd_drums_piece|
+eleven|fit|SND_HOT=snd_part_plays snd_drum_block snd_voice_waves job_timed snd_rig_chain snd_rig_drums_close snd_drums_piece snd_drum_loop snd_line_heard snd_part_level_out instrument_block|
