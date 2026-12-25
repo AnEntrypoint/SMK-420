@@ -234,6 +234,15 @@ static void the_reader_sees(void)
         agree(&busy, &glass, other, &in, light, 5000u + 100u * n);
     }
     right(!busy.wrong[AGREE_GLASS], "regions that arrive while others leave are no contradiction");
+    agree_t late = {0};
+    late.patient_ms = 100;
+    memset(other, 0, sizeof other);
+    agree(&late, &glass, other, &in, light, 5000);
+    agree(&late, &glass, other, &in, light, 5400);
+    right(!late.wrong[AGREE_WORDS] && !late.wrong[AGREE_LOOPS] && !late.wrong[AGREE_LETTER], "a picture on its way is not read");
+    agree(&late, &glass, other, &in, light, 5000u + AGREE_WIRE_MS + 200u);
+    agree(&late, &glass, other, &in, light, 5000u + AGREE_WIRE_MS + 400u);
+    right(late.wrong[AGREE_GLASS] > 0u, "one that never comes is told");
 }
 
 int main(int count, char **words)

@@ -54,6 +54,13 @@ static int agree_says(const screen_t *s, const char *wanted)
     return 0;
 }
 
+static int agree_arrives(const screen_t *s, const uint16_t *glass, const stage_item_t *i)
+{
+    for (uint32_t row = i->y / STAGE_BAND; row < STAGE_ROWS && row * STAGE_BAND < (uint32_t)i->y + i->h; row++)
+        for (uint32_t column = i->x / STAGE_COLUMN; column < STAGE_COLUMNS && column * STAGE_COLUMN < (uint32_t)i->x + i->w; column++) if (read_travels(s, glass, row, column)) return 1;
+    return 0;
+}
+
 static void agree_words(agree_t *a, const screen_t *s, const uint16_t *glass, uint32_t ms)
 {
     for (uint32_t n = 0; n < s->items; n++) {
@@ -62,6 +69,7 @@ static void agree_words(agree_t *a, const screen_t *s, const uint16_t *glass, ui
         if (i->kind != ITEM_TEXT) continue;
         read_plain(want, i->text);
         if (!want[0]) continue;
+        if (agree_arrives(s, glass, i)) continue;
         a->slot = n;
         int right = read_word(glass, i, has) && (read_plain(plain, has), !strcmp(want, plain));
         agree_on(a, AGREE_WORDS, right, ms, "\"%s\" reads \"%s\" at %u, %u, scene %s", want, has, i->x, i->y, READ_SCENE[s->scene]);
@@ -94,6 +102,7 @@ static void agree_loops(agree_t *a, const screen_t *s, const uint16_t *glass, co
         const stage_item_t *at = &s->item[n];
         if (at->kind != ITEM_PAD) continue;
         uint32_t pad = nth++ % LOOP_COUNT;
+        if (agree_arrives(s, glass, at)) { seen |= 1u << pad; continue; }
         const loop_t *p = &l->loop[pad];
         read_pad_t r = read_pad(glass, at);
         int waits = l->waits >> pad & 1u, takes = l->take == pad || p->state == LOOP_WAITING || p->state == LOOP_RECORDING, full = p->state == LOOP_PLAYING || p->state == LOOP_MUTED;
