@@ -7,7 +7,7 @@
 enum { SCR_FINE = TICKS_A_BEAT / SCR_BEAT, SCR_TOUCH_MS = 1500, SCR_START_MS = 1500, SCR_HOLD_MS = 200, SCR_LOW_MS = 1500, SCR_WARN_MS = 5000 };
 typedef struct {
     uint8_t outline[LOOP_COUNT][SCR_PARTS_MOST];
-    uint32_t shape[LOOP_COUNT], turned_ms;
+    uint32_t shape[LOOP_COUNT], turned_ms, turned_at;
     scr_levels_t levels;
     screen_extra_t extra;
     uint32_t touched_ms, began_ms, began, hold_ms, keys_ms;
@@ -50,18 +50,19 @@ static void screen_loops(screen_live_t *s, const loops_t *l, uint32_t now, uint3
 {
     uint32_t longest = 0, longest_at = 0, turns = now_ms - s->turned_ms >= SCR_LEVEL_MS;
     v->beat = (now - l->top) / SCR_FINE;
+    uint32_t passed = v->beat - s->turned_at;
     v->now_ms = now_ms;
     v->runs = !l->stopped;
     uint32_t take = scr_take_now(l);
     v->take = (uint8_t)take;
     v->picked = (uint8_t)(take != NO_PAD ? take : picked);
     v->next_free = (uint8_t)loops_offer(l, picked);
-    if (turns) s->turned_ms = now_ms;
+    if (turns) { s->turned_ms = now_ms; s->turned_at = v->beat; }
     for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) {
         scr_loop_t *to = &v->loop[pad];
         scr_live_loop(s, l, pad, now, volume[pad], to);
         uint32_t since = v->beat - to->start, sounds = to->state == SCR_PLAYS && !l->stopped;
-        if (turns) (void)scr_level_turn(&s->levels, pad, sounds ? scr_level(s->outline[pad], since, to->length, volume[pad]) : 0u);
+        if (turns) (void)scr_level_turn(&s->levels, pad, sounds ? scr_level_since(s->outline[pad], since, passed, to->length, volume[pad]) : 0u);
         to->loud = s->levels.step[pad];
         if (to->state != SCR_EMPTY && to->length > longest) { longest = to->length; longest_at = since % longest; }
     }

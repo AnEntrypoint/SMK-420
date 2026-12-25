@@ -7,18 +7,27 @@
 typedef struct {
     scr_levels_t levels;
     screen_extra_t extra;
-    uint32_t turned_ms, switched_ms;
+    uint32_t turned_ms, turned_at, switched_ms;
     uint8_t automated, switched;
     char state[12], text[FAR_TEXT];
 } screen_far_t;
 
-static uint32_t scr_far_part(const far_t *f, uint32_t loop, uint32_t groups, uint32_t since, uint32_t length) { return far_part(f, loop, since % length * (groups * FAR_GROUP) / length); }
+static uint32_t scr_far_loud(const far_t *f, uint32_t loop, uint32_t groups, uint32_t since, uint32_t passed, uint32_t length)
+{
+    uint32_t parts = groups * FAR_GROUP, at = since % length * parts / length, loud = far_part(f, loop, at);
+    for (uint32_t n = 1, all = scr_parts_passed(since, passed, length, parts); n < all; n++) {
+        at = (at ? at : parts) - 1u;
+        uint32_t is = far_part(f, loop, at);
+        if (is > loud) loud = is;
+    }
+    return loud;
+}
 
 static void scr_far_loops(screen_far_t *s, const far_t *f, uint32_t count, uint32_t now_ms, uint32_t picked, screen_view_t *v)
 {
     static const uint8_t STATE[8] = {SCR_EMPTY, SCR_RECORDS, SCR_RECORDS, SCR_PLAYS, SCR_MUTED};
-    uint32_t turns = now_ms - s->turned_ms >= SCR_LEVEL_MS, longest = 0, longest_at = 0;
-    if (turns) s->turned_ms = now_ms;
+    uint32_t turns = now_ms - s->turned_ms >= SCR_LEVEL_MS, longest = 0, longest_at = 0, passed = count - s->turned_at;
+    if (turns) { s->turned_ms = now_ms; s->turned_at = count; }
     if (picked >= LOOP_COUNT) picked = LOOP_COUNT - 1u;
     v->take = v->next_free = SCR_NOBODY;
     v->take_length = 0;
@@ -34,7 +43,7 @@ static void scr_far_loops(screen_far_t *s, const far_t *f, uint32_t count, uint3
         to->start = start - f->origin;
         to->level = (uint8_t)volume;
         to->sign = holds & FAR_HOLDS_DRUMS ? 'D' : holds & FAR_HOLDS_KEYS ? 'K' : holds & FAR_HOLDS_INPUT ? 'I' : 0;
-        uint32_t loud = to->state == SCR_PLAYS && parts && length ? scr_level_heard(scr_far_part(f, i, parts, count - start, length), volume) : 0u;
+        uint32_t loud = to->state == SCR_PLAYS && parts && length ? scr_level_heard(scr_far_loud(f, i, parts, count - start, passed, length), volume) : 0u;
         if (turns) (void)scr_level_turn(&s->levels, i, loud);
         to->loud = s->levels.step[i];
         if (to->state == SCR_RECORDS && v->take == SCR_NOBODY) v->take = (uint8_t)i;
