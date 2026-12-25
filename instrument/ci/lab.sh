@@ -6,7 +6,8 @@ while IFS='|' read -r name mode sets patch; do
   out=$RUNNER_TEMP/lab/$name
   mkdir -p "$out/pictures"
   [ -z "$patch" ] || git apply "$patch" || { echo "LAB $name patch refused"; continue; }
-  env ${sets:+"$sets"} bash instrument/ci/build.sh "$out" > "$out/told.txt" 2>&1 && ok=yes || ok=no
+  IFS=";" read -ra each <<< "$sets"
+  env "${each[@]}" bash instrument/ci/build.sh "$out" > "$out/told.txt" 2>&1 && ok=yes || ok=no
   [ -z "$patch" ] || git apply -R "$patch"
   echo "LAB $name built $ok: $(grep -aE 'fast memory:' "$out/build.log" | tail -1)"
   grep -a '^hot:' "$out/build.log" | sed "s/^/LAB $name /"
