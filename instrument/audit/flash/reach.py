@@ -13,6 +13,7 @@ COPY = re.compile(r"^\s*(r\d+) = (r\d+)\s*#?\s*$")
 WRITES = re.compile(r"^\s*(r\d+)(?:_r\d+)? (?:=|\+=|-=|&=|\|=|\^=|\*=|<<=|>>=)")
 CLOSES = re.compile(r"^\s*\}.*<.* : [0-9a-f]+ >\s*$")
 WHY = []
+MOVED = re.compile(r"\[(?:\+\+(r\d+)|(r\d+)\+\+)\s*=[^\]]*\]")
 BARE = re.compile(r"\[(r\d+)(?:\+\+|--)?\s*\]")
 MEMORY = re.compile(r"\[(r\d+)\s*\+\s*" + NUMBER + r"\]")
 
@@ -43,10 +44,14 @@ def touched(code, reached=None):
             if base in known:
                 at.add(known[base] + word(offset) & 0xFFFFFFFF)
                 if reached is not None and known[base] + word(offset) & 0xFFFFFFFF in SPI0:
-                    WHY.append(f"{place:x}: {text.strip()}  with {base} from {set_by.get(base)}: " + " | ".join(t.strip() for q, t in code if int((set_by.get(base) or "0:").split(":")[0], 16) <= q <= place)[:900])
+                    WHY.append(f"{place:x}: {text.strip()}  with {base} from {set_by.get(base)}")
             else:
                 seen.add(word(offset))
         at.update(known[base] for base in BARE.findall(text) if base in known)
+        for before, after in MOVED.findall(text):
+            if after in known:
+                at.add(known[after])
+            known.pop(before or after, None)
         for part in MEMORY.sub("", text).split("#"):
             add, copy, fixed, more = ADD.match(part), COPY.match(part), SET.match(part), MORE.match(part)
             if more:
@@ -95,7 +100,7 @@ def look(folder, program):
             if any(value in block for value in at):
                 facts[what].add(name)
                 if what == "SPI0" and name not in DRIVER:
-                    print(f"{program}: {name} reaches {what}:", *WHY[:1], sep="\n    ")
+                    print(f"{program}: {name} reaches {what}:", *WHY[:4], sep="\n    ")
             elif any(value in block for value in seen):
                 facts[what + ", a number like it that is not reached"].add(name)
         for _, text in lines:
