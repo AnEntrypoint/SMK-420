@@ -174,7 +174,10 @@ fn filled(old: &[u8]) -> Vec<u8> {
     let layout = mine[0][18];
     let others = 9 - 2 * mine.len() - 1;
     let mut sectors = mine.clone();
-    for n in 0..others { sectors.push(sector(layout, 50 + n as u32, 2 + n as u8, 1, 0, 1, &vec![n as u8 + 1; 900])); }
+    for n in 0..others {
+        let (at, part, parts) = (n.min(4), n.saturating_sub(4), if n < 4 || others < 5 { 1 } else { others - 4 });
+        sectors.push(sector(layout, 50 + at as u32, 2 + at as u8, 1, part as u8, parts as u8, &vec![n as u8 + 1; 900]));
+    }
     sectors.push(sector(layout, 90, 7, 6, 0, 1, &[0; 10]));
     sectors.resize(9, vec![0xFF; SECTOR]);
     let mut flash = old.to_vec();
@@ -223,8 +226,8 @@ pub fn refused(f: &Files, base: &[u8], r: &mut Report) {
     let Ok(sizes) = std::fs::read_to_string(format!("{}/sizes.txt", f.symbols)) else { return };
     let sizes: Vec<usize> = sizes.split_whitespace().map(|n| n.parse().unwrap()).collect();
     let first = symbol(&f.symbols, "instrument").unwrap() as usize + (4 + 3 * sizes[0] + 3) / 4 * 4;
-    let moments = |k: &mut Keyboard| -> Vec<Option<i16>> { (0..5).map(|m| { let at = (first + m * sizes[0]) as u32; (k.m.soc.read8(at + sizes[2] as u32) == 1).then(|| i16::from_le_bytes([k.m.soc.read8(at), k.m.soc.read8(at + 1)])) }).collect() };
-    let made = |salt: usize, count: usize| -> Vec<Option<i16>> { (0..5).map(|m| (m < count).then(|| ((salt * 131 + m * 17) % 16000) as i16)).collect() };
+    let moments = |k: &mut Keyboard| -> Vec<Option<i16>> { (0..5).map(|m| { let at = (first + m * sizes[0]) as u32; (k.m.soc.read8(at + sizes[2] as u32) == 1).then(|| i16::from_le_bytes([k.m.soc.read8(at + 2), k.m.soc.read8(at + 3)])) }).collect() };
+    let made = |salt: usize, count: usize| -> Vec<Option<i16>> { (0..5).map(|m| (m < count).then(|| ((7 + salt * 131 + m * 17) % 16000) as i16)).collect() };
     let large = moments(&mut k);
     k.wait(3000);
     k.button(GLOBE, true);

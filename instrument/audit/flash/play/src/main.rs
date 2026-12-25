@@ -216,6 +216,8 @@ fn failed_starts(f: &Files, base: &[u8], r: &mut Report) {
     r.expect(&format!("A5 failed starts end in download mode with words on the screen: {} lit dots", w.lit), w.downloads > 0 && w.lit > 300);
 }
 
+const DRIVER_WAITS_US: u64 = 500_000;
+
 fn slow_erase(f: &Files, base: &[u8], sector_us: u64, page_us: u64, seconds: u64, r: &mut Report) -> (u32, u32) {
     let mut flash = base.to_vec();
     flash[0xBB000..0xC0000].fill(0x55);
@@ -234,7 +236,9 @@ fn slow_erase(f: &Files, base: &[u8], sector_us: u64, page_us: u64, seconds: u64
     println!("  sector {} ms: {} writes, chip seen busy {in_driver} times inside the driver and {handed_back} times handed back, {} restarts, {} times in download mode, {} commands refused by a busy chip", sector_us / 1000, w.ops(), w.restarts, w.downloads, w.k.m.soc.flash.refused_while_busy);
     if seconds < 20 {
         r.expect(&format!("A6 a sector that takes {} ms is never handed back busy", sector_us / 1000), in_driver > 100 && handed_back == 0);
-        r.expect("W4 the damaged staging place is empty afterwards", w.k.flash()[0xBB000..0xC0000].iter().all(|&b| b == 0xFF));
+        let left = w.k.flash()[0xBC000..0xC0000].iter().all(|&b| b == 0x55);
+        if sector_us > DRIVER_WAITS_US { r.expect("W4 a sector slower than the driver waits is tried once, the others stay for another start", w.ops() == 1 && left); }
+        else { r.expect("W4 the damaged staging place is empty afterwards", w.k.flash()[0xBB000..0xC0000].iter().all(|&b| b == 0xFF)); }
     }
     (w.restarts, w.downloads)
 }
