@@ -1007,10 +1007,30 @@ static void a_strum_ends_with_its_link(void)
     EXPECT("a strum begun on the old link sounds nothing on the new one", !count_of(9, 13, 255) && !still_down());
 }
 
+static void ends_are_paid_after_the_link(void)
+{
+    fresh(1);
+    tap(BT);
+    for (uint32_t n = 0; n < 4u; n++) instrument_key(&in, 20 + n, 100);
+    wait(50);
+    EXPECT("four are down before the link ends", still_down() == 4u);
+    holds_back = 1;
+    talks = 2;
+    wait(5);
+    while (in.link.w - in.link.r < LINK_QUEUE - 1u) link_put(&in.link, 0, link_voice(0xB0u, 1, 7, 1));
+    told(FAR_BYE, "");
+    wait(20);
+    EXPECT("the link has ended and ends are owed", !mc_there(&in) && in.link.owes);
+    holds_back = 0;
+    wait(20);
+    EXPECT("ends that found the queue full are sent although the link is gone", !mc_there(&in) && !in.link.owes && !still_down());
+}
+
 int main(void)
 {
     ends_are_owed_and_paid();
     a_strum_ends_with_its_link();
+    ends_are_paid_after_the_link();
     automation_over_there();
     session();
     whose_side();
