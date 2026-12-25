@@ -68,6 +68,12 @@ static void begins_two_bars_later(uint32_t block, uint32_t phase)
     for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) { in.loops.loop[pad].origin = in.loops.loop[pad].before = begins; in.loops.cursor[pad].ready = 0; }
     in.loops.step++;
 }
+static void an_edit_moves_them_half_a_bar(uint32_t block, uint32_t phase)
+{
+    if (block != BEGINS_AT + phase) return;
+    for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) { in.loops.loop[pad].origin -= BAR_TICKS / 2u; in.loops.loop[pad].before -= BAR_TICKS / 2u; in.loops.cursor[pad].ready = 0; }
+    in.loops.step++;
+}
 static const scene_t SCENE[] = {
     {"nothing else happens", goes_on, 0, 1, 0},
     {"SPEED moves too", goes_on, 1, 1, 0},
@@ -77,6 +83,7 @@ static const scene_t SCENE[] = {
     {"double and half speed held", speed_is_held, 0, PHASES, 0},
     {"all loops to the top under a clock from outside", to_the_top_after_a_clock, 0, PHASES, 0},
     {"loops that begin two bars later", begins_two_bars_later, 0, PHASES, 0},
+    {"an edit moves the loops half a bar on", an_edit_moves_them_half_a_bar, 0, PHASES, 0},
 };
 
 static void reads_exactly(uint32_t block)
