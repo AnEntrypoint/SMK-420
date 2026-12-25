@@ -142,7 +142,7 @@ static void mc_beat(instrument_t *i, const uint8_t *b)
     far_beat(&i->far, bpm, place, i->ms);
     if (free) {
         int32_t since = (int32_t)(beat_now(&i->beat) - i->beat.bar);
-        i->loops.top = i->beat.bar + (uint32_t)(since < 0 ? -((BAR_TICKS - 1 - since) / BAR_TICKS) : since / BAR_TICKS) * BAR_TICKS;
+        loops_top_moves(&i->loops, i->beat.bar + (uint32_t)(since < 0 ? -((BAR_TICKS - 1 - since) / BAR_TICKS) : since / BAR_TICKS) * BAR_TICKS);
         i->out.top = i->loops.top;
     }
     uint32_t moved = bpm > was ? bpm - was : was - bpm;
@@ -163,7 +163,7 @@ static void mc_first_loop(instrument_t *i)
         i->far.beats = 0;
         if (own_rests(i) && i->beat.follows) {
             beat_top_at(&i->beat, i->out.start_at);
-            i->loops.top = i->beat.bar;
+            loops_top_moves(&i->loops, i->beat.bar);
         }
     }
     i->mc_played = (uint8_t)now;

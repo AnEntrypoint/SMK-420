@@ -652,7 +652,7 @@ static uint32_t take_ends(instrument_t *i)
     if (length && fresh) loops_settle(i, l->step, since, sets);
     if (!length || !fresh) return pad;
     if (sets) tempo_set(i, (uint32_t)long_divided((uint64_t)i->beat.bpm * length, since));
-    else if (first && !i->out.runs && !i->beat.follows) l->top = l->loop[pad].origin;
+    else if (first && !i->out.runs && !i->beat.follows) loops_top_moves(l, l->loop[pad].origin);
     loop_starts_ko(i, pad);
     return pad;
 }
@@ -1264,7 +1264,7 @@ static void instrument_key(instrument_t *i, uint32_t key, uint32_t velocity)
             i->waiting_pads = 0;
         }
         if (w.goes == GOES_DRUM ? i->now.repeats : w.goes == GOES_SOUND && i->arp[w.sound].on) {
-            if (!i->beat.follows && !plays(i) && !fingers(i) && (i->loops.take == NO_PAD || i->loops.loop[i->loops.take].state == LOOP_WAITING)) i->loops.top = now;
+            if (!i->beat.follows && !plays(i) && !fingers(i) && (i->loops.take == NO_PAD || i->loops.loop[i->loops.take].state == LOOP_WAITING)) loops_top_moves(&i->loops, now);
             i->tempo_set = 1;
         }
         if (w.goes != GOES_FAR_KEYS && w.goes != GOES_FAR_DRUMS) take_begins(i, now);
@@ -1542,6 +1542,8 @@ SND_RARE static void key_with_button(instrument_t *i, uint32_t button)
     if (button == FADER_BANK) { i->picked_drum = (uint8_t)key; i->picked_loop = NOBODY; controls_touch(&i->controls, button); return; }
     i->struck_ms = i->struck_was;
     if (!chooses(i, button)) return;
+    if (i->recents && i->recent[(i->recents - 1u) % RECENT_COUNT].part == DRUM_PART && i->recent[(i->recents - 1u) % RECENT_COUNT].note == key) i->recents--;
+    loops_unstrike(&i->loops, DRUM_PART, key, first_take(i));
     instrument_key(i, key, 0);
     instrument_key(i, key, i->struck_hard);
 }
@@ -1737,10 +1739,10 @@ enum { HANDS_COME, HANDS_BEFORE, HANDS_MOVES, HANDS_SHAPES, HANDS_LOOPS, HANDS_P
 SND_RARE static void all_to_the_top(instrument_t *i, uint32_t from)
 {
     i->tops = 0;
+    if (!i->out.runs && !i->out.linked && !i->beat.follows) loops_top_moves(&i->loops, i->top_at);
     for (uint32_t p = 0; p < LOOP_COUNT; p++) if (loop_full(&i->loops.loop[p])) { i->loops.loop[p].origin = i->loops.loop[p].before = i->top_at; i->loops.cursor[p].ready = 0; }
     moves_wake(i);
     loop_quiet(&i->loops, NO_PAD, from);
-    if (!i->out.runs && !i->out.linked && !i->beat.follows) i->loops.top = i->top_at;
     i->revision++;
 }
 

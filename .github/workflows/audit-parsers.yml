@@ -23,7 +23,7 @@ jobs:
       - if: inputs.commit != ''
         env: {COMMIT: '${{ inputs.commit }}'}
         run: git fetch -q --depth 1 origin "$COMMIT"; cp -r instrument/audit/parsers "$RUNNER_TEMP/parsers"; git rm -r -q --cached firmware instrument tests; rm -rf firmware instrument tests; git checkout -q "$COMMIT" -- firmware instrument tests; rm -rf instrument/audit/parsers; cp -r "$RUNNER_TEMP/parsers" instrument/audit/parsers; echo "sources of $COMMIT"
-      - run: sudo sysctl -q vm.mmap_rnd_bits=28; sudo apt-get install -y -q cbmc > /dev/null; cbmc --version; clang --version | head -1
+      - run: sudo sysctl -q vm.mmap_rnd_bits=28; sudo apt-get install -y -q cbmc gcc-multilib > /dev/null; cbmc --version; clang --version | head -1
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
           path: /tmp/audit-corpus

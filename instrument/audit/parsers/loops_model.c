@@ -84,6 +84,11 @@ static void model_top(void)
         uint32_t ahead = (uint32_t)floor_mod((int32_t)(pads[i].origin - top), pads[i].content);
         pads[i].origin = ahead ? now - (pads[i].content - ahead) : now;
     }
+    for (uint32_t n = 0; n < backs; n++) if (back[n].before.state == LOOP_PLAYING || back[n].before.state == LOOP_MUTED) {
+        model_pad_t *p = &back[n].before;
+        uint32_t ahead = (uint32_t)floor_mod((int32_t)(p->origin - top), p->content);
+        p->origin = ahead ? now - (p->content - ahead) : now;
+    }
     top = now;
 }
 

@@ -581,7 +581,9 @@ static int32_t place_of(uint32_t pad) { return ((int32_t)(in.loops.loop[pad].ori
 static loop_t unheld(uint32_t pad)
 {
 #ifdef LOOP_HELD
-    return loop_unheld(in.loops.loop[pad]);
+    loop_t kept = loop_unheld(loop_wanted(&in.loops, pad));
+    kept.state = in.loops.loop[pad].state;
+    return kept;
 #else
     return in.loops.loop[pad];
 #endif

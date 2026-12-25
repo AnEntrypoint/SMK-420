@@ -201,6 +201,13 @@ static void from_the_top(void)
     heards = 0; run(5000); EXPECT("stays silent", !heards);
     loops_resume(&l, now);
     EXPECT("the first loop at its top", l.loop[0].origin == now);
+    uint32_t top = l.top;
+    loops_erase(&l, 1, now);
+    run(777); loops_stop(&l, now); run(1234); loops_top_moves(&l, now - 55u); run(333);
+    EXPECT("a top that moves takes the resting loops along", l.top != top && l.loop[0].origin - l.top == 0u);
+    loops_resume(&l, now);
+    EXPECT("so PLAY still begins at the first loop's top", l.loop[0].origin == now);
+    EXPECT("an erased loop comes back", loops_undo(&l, NO_PAD, now) == 2);
     EXPECT("the others where they belong", (l.loop[1].origin - now) % 1920 == apart % 1920 || (now - l.loop[1].origin) % 1920 == (1920 - apart) % 1920);
 }
 

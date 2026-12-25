@@ -84,6 +84,7 @@ static uint32_t loop_position(const loop_t *p, uint32_t now)
 }
 static uint32_t loop_read_at(const loop_t *p, uint32_t now) { return loop_position(p, now) + p->start; }
 static uint32_t ticks_at(int32_t speed, uint32_t inside) { return speed >= 0 ? inside >> speed : inside << -speed; }
+static void loops_top_moves(loops_t *l, uint32_t top);
 static uint32_t loop_ticks(const loop_t *p, uint32_t inside) { return ticks_at(p->speed, inside); }
 static loop_t loop_unheld(loop_t p)
 {
@@ -217,17 +218,33 @@ static int loops_record(loops_t *l, uint32_t pad, uint32_t now, int first_key_st
     return 1;
 }
 
+SND_RARE static void chain_lets_go(loops_t *l, uint32_t chain, uint16_t *link)
+{
+    uint16_t gone = *link;
+    *link = l->note[gone].next;
+    l->note[gone].next = l->free;
+    l->free = gone;
+    l->notes_used--;
+    l->chain[chain].count--;
+}
+
 SND_RARE static void chain_cut(loops_t *l, uint32_t chain, uint32_t length)
 {
-    for (uint16_t *link = &l->chain[chain].head; *link != NO_NOTE;) {
-        uint16_t gone = *link;
-        note_t *n = &l->note[gone];
-        if (n->at < length) { link = &n->next; continue; }
-        *link = n->next;
-        n->next = l->free;
-        l->free = gone;
-        l->notes_used--;
-        l->chain[chain].count--;
+    for (uint16_t *link = &l->chain[chain].head; *link != NO_NOTE;) if (l->note[*link].at < length) link = &l->note[*link].next; else chain_lets_go(l, chain, link);
+}
+
+SND_RARE static void loops_unstrike(loops_t *l, uint32_t part, uint32_t note, int first_key_starts)
+{
+    if (l->take == NO_PAD) return;
+    loop_t *p = &l->loop[l->take];
+    if (p->state == LOOP_WAITING) return;
+    for (uint16_t *link = &l->chain[p->chain].head; *link != NO_NOTE; link = &l->note[*link].next) {
+        const note_t *n = &l->note[*link];
+        if (n->length != OPEN || n->note != note || n->part != part) continue;
+        uint32_t began = !n->at;
+        chain_lets_go(l, p->chain, link);
+        if (first_key_starts && began && !l->chain[p->chain].count) p->state = LOOP_WAITING;
+        return;
     }
 }
 
@@ -280,7 +297,7 @@ SND_RARE static uint32_t loops_finish(loops_t *l, uint32_t now, uint32_t sets_te
         }
     }
     chain_cut(l, p->chain, length);
-    if (sets_tempo) { p->origin = now - length; l->top = p->origin; }
+    if (sets_tempo) { p->origin = now - length; loops_top_moves(l, p->origin); }
     l->take = NO_PAD;
     loop_t done = *p;
     done.content = done.copied = (uint16_t)length;
@@ -434,18 +451,27 @@ static uint32_t loop_since_top(const loops_t *l, const loop_t *p)
 }
 static uint32_t loop_position_from_top(const loops_t *l, const loop_t *p) { return loop_position(p, p->origin + loop_since_top(l, p)); }
 
+static void loop_to_top(const loops_t *l, loop_t *p, uint32_t now)
+{
+    p->origin = now - loop_since_top(l, p);
+    if (p->held) { uint32_t own = ticks_at(p->speed - p->held, loop_period(p)); p->before = l->top - p->before; p->before = now - ((int32_t)p->before >= 0 ? p->before % own : (own - (0u - p->before) % own) % own); }
+}
+
 SND_RARE static void loops_top(loops_t *l, uint32_t now)
 {
     loop_quiet(l, NO_PAD, now);
     l->headed = 0;
-    for (uint32_t i = 0; i < LOOP_COUNT; i++) {
-        loop_t *p = &l->loop[i];
-        if (!loop_full(p)) continue;
-        p->origin = now - loop_since_top(l, p);
-        if (p->held) { uint32_t own = ticks_at(p->speed - p->held, loop_period(p)); p->before = l->top - p->before; p->before = now - ((int32_t)p->before >= 0 ? p->before % own : (own - (0u - p->before) % own) % own); }
-        l->cursor[i].ready = 0;
-    }
+    for (uint32_t i = 0; i < LOOP_COUNT; i++) if (loop_full(&l->loop[i])) { loop_to_top(l, &l->loop[i], now); l->cursor[i].ready = 0; }
+    for (uint32_t i = 0; i < l->backs; i++) if (loop_full(&l->back[i].loop)) loop_to_top(l, &l->back[i].loop, now);
     l->top = now;
+}
+
+SND_RARE static void loops_top_moves(loops_t *l, uint32_t top)
+{
+    uint32_t by = top - l->top;
+    for (uint32_t i = 0; by && i < l->backs; i++) { l->back[i].loop.origin += by; l->back[i].loop.before += by; }
+    for (uint32_t i = 0; by && l->stopped && i < LOOP_COUNT; i++) { l->loop[i].origin += by; l->loop[i].before += by; }
+    l->top = top;
 }
 
 static void loops_stop(loops_t *l, uint32_t now) { l->stopped = 1; loop_quiet(l, NO_PAD, now); }
