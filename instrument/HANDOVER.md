@@ -33,6 +33,8 @@ Nothing has run on a real keyboard, and nobody may flash it before the owner say
 - `audit-parsers`, `sleeping` and `sleeping_past`: one scene of nine, loops that begin two bars later with 96 moves, reads a move 15 blocks late where 14 are allowed (0.7 ms more). It depends on the block the scene begins in:
   before A89 the same showed in 4 of 12 begins (run 51850229317, lab branch), and since A89 the check begins in such a block. The limit is not loosened.
 - `random`, sixth round (run 51842356608): 130 of 134 right. Three keys have their start hidden by CRUSH or by a sound that runs already, and one pad's light answers after 62 ms where 60 are allowed.
+- `random`, seventh round (run 51851095920, the package of 69b0144): 122 of 124 right. One key only joins at the next step of what runs; the other find was the reader's own: a button let go 8 ms after the last click of a knob,
+  seen in one look. It takes them in the right order now.
 - `audit-parsers`, `loops_model`: the plain model does not know that a note just struck by hand is left out in its first round. `loops_model_past` leaves that out and is green.
 
 **Not judged, or changed since**

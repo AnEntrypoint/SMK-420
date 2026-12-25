@@ -46,7 +46,7 @@ int main(int count, char **words)
         uintptr_t apart = (uintptr_t)screen.extra - (uintptr_t)screen.notes, together = __builtin_offsetof(screen_live_t, extra) - __builtin_offsetof(screen_live_t, outline);
         screen.extra = screen.extra && apart != together ? &far_shown.extra : &live.extra;
         if (screen.notes) screen.notes = (const uint8_t (*)[SCREEN_PARTS])live.outline;
-        if (instrument.turns != turns) { turns = instrument.turns; touched = instrument.touched_ms; agree_turned(&all, instrument.turned, instrument.ms); }
+        if (instrument.turns != turns) { turns = instrument.turns; touched = instrument.touched_ms; agree_turned(&all, instrument.turned, instrument.ms); if (instrument.turned < CONTROL_KNOBS && (int32_t)(instrument.touched_ms - instrument.knob_ms[instrument.turned]) > 0) agree_touch(&all, instrument.ms); }
         else if (instrument.touched_ms != touched) { touched = instrument.touched_ms; agree_touch(&all, instrument.ms); }
         if (screen.scene >= (uint32_t)STAGE_SCENES || screen_busy(&screen)) { (void)agree_travels(&all, &screen, wire, instrument.ms); printf("{\"wrong\":[],\"drawing\":true}\n"); fflush(stdout); continue; }
         agree(&all, &screen, wire, &instrument, light, instrument.ms);
