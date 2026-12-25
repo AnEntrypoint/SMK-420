@@ -904,7 +904,7 @@ static void same_heard(const char *what)
         else b->note[m].found = 1;
         sounded += a->note[n].velocity != 0;
     }
-    for (uint32_t n = 0; n < b->notes; n++) extra += !b->note[n].found;
+    for (uint32_t n = 0; n < b->notes; n++) { extra += !b->note[n].found; if (!b->note[n].found && extra <= 6u) printf("  S24 %s: too many after loading: tick %d, pad %u, part %u, note %u, velocity %u\n", what, b->note[n].at, b->note[n].pad + 1u, b->note[n].part, b->note[n].note, b->note[n].velocity); }
     uint32_t turns = a->turns < b->turns ? a->turns : b->turns;
     for (uint32_t k = 0; k < SEEN_KEYS; k++) for (uint32_t n = 60; n + 60u < turns; n++) {
         int32_t low = 32767, high = -32768, is = a->value[n][k];
