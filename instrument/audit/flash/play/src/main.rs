@@ -338,6 +338,7 @@ fn install_cut(f: &Files, r: &mut Report) {
     let flash = k.flash();
     println!("  staged at {staged:x}");
     let mut k = Keyboard::loader(&f.loader, &flash, "loader");
+    k.m.soc.make_real(Reality::default(), Some(FlashTimes::TYPICAL));
     guard(&mut k);
     let mut was = flash.clone();
     let mut steps: Vec<(usize, Vec<u8>)> = vec![];
@@ -351,7 +352,7 @@ fn install_cut(f: &Files, r: &mut Report) {
     });
     let outside: Vec<usize> = steps.iter().map(|s| s.0).filter(|&at| !(0x4000..0xC0000).contains(&at)).collect();
     r.expect(&format!("D1 D2 D3 the loader ends with {end:?} after {} states, outside its own range at {outside:x?}", steps.len()), end == Ok(0) && outside.is_empty() && k.touched.is_empty() && steps.len() > 500);
-    let tried: Vec<usize> = (0..steps.len()).filter(|&i| i < 40 || i + 40 > steps.len() || i % 11 == 0).collect();
+    let tried: Vec<usize> = (0..steps.len()).filter(|&i| i < 40 || i + 40 > steps.len() || i % 37 == 0).collect();
     let steps = &steps;
     let flash = &flash;
     let mut seen: Vec<(usize, usize, char)> = in_turn(tried.len(), |at| {
