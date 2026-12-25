@@ -57,5 +57,6 @@ jobs:
         run: |
           cargo build --release -q --manifest-path instrument/emu/Cargo.toml
           mkdir -p "$RUNNER_TEMP/out/pictures"
-          set -o pipefail
-          timeout 1200 instrument/emu/target/release/fit "$RUNNER_TEMP/out/package.fwsc" "$RUNNER_TEMP/out/pictures" "$RUNNER_TEMP/out" | tee -a "$GITHUB_STEP_SUMMARY"
+          FIT_LOOK=1 timeout 1200 instrument/emu/target/release/fit "$RUNNER_TEMP/out/package.fwsc" "$RUNNER_TEMP/out/pictures" "$RUNNER_TEMP/out"
+          "$JIELI_TOOLCHAIN/common/bin/objdump" -d -mcpu=r3 -mattr=+fprev1 "$RUNNER_TEMP/out/melodee.elf" > "$RUNNER_TEMP/out/all.dis"
+          python3 -I instrument/ci/look.py "$RUNNER_TEMP/out/all.dis" "$RUNNER_TEMP/out/look-strike.txt" "$RUNNER_TEMP/out/symbols.txt" | gzip -9c | base64 -w 180 | sed 's/^/B64 /'

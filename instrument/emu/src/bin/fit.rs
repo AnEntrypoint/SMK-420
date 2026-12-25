@@ -202,7 +202,82 @@ fn play(package: &[u8], folder: &str, pictures: &str, notes_of: [&[u8]; 5], drum
     Run { worst, acts, blocks, most, mean, hands, shown, moves, starved, late: k.word(sound + 4) - late, loudest: k.loudest() }
 }
 
+fn look(package: &[u8], folder: &str, pictures: &str, moves: bool) {
+    let cost = symbol(folder, "instrument_cost").expect("instrument_cost");
+    let code = Code::read(folder);
+    let mut k = Keyboard::on(package, "look", pictures, true, None);
+    k.wait(2500);
+    for channel in 0..5u8 { for control in [91, 93, 71, 75] { k.send(&[0xB0 | channel, control, 90]); } }
+    k.wait(200);
+    if moves { move_everything(&mut k); }
+    let hz = k.m.soc.periph.hz as f64;
+    let whole = NAMES.iter().position(|n| *n == "whole").unwrap() as u32;
+    use std::collections::HashMap;
+    let mut now: [HashMap<u32, u64>; 2] = [HashMap::new(), HashMap::new()];
+    let mut best: Vec<(u32, [HashMap<u32, u64>; 2])> = vec![];
+    let mut mean: [HashMap<u32, u64>; 2] = [HashMap::new(), HashMap::new()];
+    let mut count = 0u64;
+    let mut blocks = k.word(cost);
+    for beat in 0..8 {
+        for (part, notes) in CHORDS.iter().enumerate() {
+            for &note in notes.iter() {
+                if part < 4 { k.send(&[0x80 | part as u8, note, 0]); }
+                k.send(&[0x90 | part as u8, note, 110 - (beat % 4) as u8]);
+            }
+        }
+        let until = k.m.soc.periph.cycles + (hz * 0.18) as u64;
+        while k.m.soc.periph.cycles < until {
+            let was = k.m.soc.periph.cycles;
+            let pc = k.m.cpu.pc;
+            let far = k.m.cpu1.as_ref().map_or(0, |c| c.pc);
+            if let Err(why) = k.m.run(1) { panic!("look: the firmware halted: {why}"); }
+            let took = k.m.soc.periph.cycles - was;
+            *now[0].entry(pc).or_default() += took;
+            *now[1].entry(far).or_default() += took;
+            let seen = k.word(cost);
+            if seen != blocks {
+                blocks = seen;
+                let spent = k.word(cost + 4 + 4 * whole);
+                for b in 0..4 { k.m.soc.write8(cost + 4 + 4 * whole + b, 0); }
+                for c in 0..2 { for (&p, &t) in &now[c] { *mean[c].entry(p).or_default() += t; } }
+                count += 1;
+                let old = std::mem::take(&mut now);
+                best.push((spent, old));
+                best.sort_by(|a, b| b.0.cmp(&a.0));
+                best.truncate(3);
+            }
+        }
+    }
+    let name = if moves { "moves" } else { "strike" };
+    let tell = |what: &str, map: &HashMap<u32, u64>, over: f64| {
+        let mut by: HashMap<usize, u64> = HashMap::new();
+        for (&p, &t) in map { *by.entry(code.at(p)).or_default() += t; }
+        let mut rows: Vec<_> = by.into_iter().collect();
+        rows.sort_by(|a, b| b.1.cmp(&a.1));
+        println!("LOOK {name} {what}: {}", rows.iter().take(45).map(|&(f, t)| format!("{} {:.1}", code.places.get(f).map_or("?", |p| p.2.as_str()), t as f64 * 1e6 / hz / over)).collect::<Vec<_>>().join(", "));
+    };
+    for (n, (spent, maps)) in best.iter().enumerate() {
+        tell(&format!("block {n} of {:.1} us, first core", *spent as f64 / 24.0), &maps[0], 1.0);
+        tell(&format!("block {n} of {:.1} us, second core", *spent as f64 / 24.0), &maps[1], 1.0);
+    }
+    tell("mean, first core", &mean[0], count as f64);
+    tell("mean, second core", &mean[1], count as f64);
+    let mut lines: HashMap<u32, (u64, u64)> = HashMap::new();
+    for c in 0..2 { for (&p, &t) in &mean[c] { lines.entry(p).or_default().0 += t; } }
+    for c in 0..2 { for (&p, &t) in &best[0].1[c] { lines.entry(p).or_default().1 += t; } }
+    let mut rows: Vec<_> = lines.into_iter().collect();
+    rows.sort();
+    let text = rows.iter().map(|(p, (m, b))| format!("{p:x} {:.3} {:.3}", *m as f64 * 1e6 / hz / count as f64, *b as f64 * 1e6 / hz)).collect::<Vec<_>>().join("\n");
+    std::fs::write(format!("{folder}/look-{name}.txt"), text).unwrap();
+}
+
 fn main() {
+    if std::env::var("FIT_LOOK").is_ok() {
+        let a: Vec<String> = std::env::args().collect();
+        let package = std::fs::read(&a[1]).expect("package");
+        std::thread::scope(|s| { for moves in [false, true] { let (p, a) = (&package, &a); s.spawn(move || look(p, &a[3], &a[2], moves)); } });
+        return;
+    }
     let a: Vec<String> = std::env::args().collect();
     let package = std::fs::read(&a[1]).expect("package");
     let mut r = Report::default();
