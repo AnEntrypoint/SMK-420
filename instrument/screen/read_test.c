@@ -176,6 +176,7 @@ static void the_reader_sees(void)
 {
     int32_t x = -1, y = -1;
     uint32_t words = 0, columns = 0;
+    right(!read_again(&glass, dots, &x, &y), "the resting picture is the drawn one");
     right(!read_wire(&glass, dots), "a settled glass has nothing on the wire");
     memcpy(other, dots, sizeof other);
     other[77 * 240 + 31] ^= 0x1000u;
