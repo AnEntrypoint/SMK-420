@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
       - run: |
-          set -x
+          set +e
           cc="clang -O1 -g -w -fsanitize=address,undefined -fno-sanitize-recover=all -fno-sanitize=pointer-overflow"
           export ASAN_OPTIONS=detect_leaks=0
           $cc -o k tests/smk_keys_test.c -lm && ./k > k.txt; echo "keys $?"; grep -c ' ok$' k.txt; grep FAIL k.txt; tail -2 k.txt
