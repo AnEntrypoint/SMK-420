@@ -9,6 +9,7 @@ attribute is an error on variables, so build.py compiles melodee.c to LLVM IR wi
 optimizer, this script adds 'minsize' to those definitions, and the IR is then compiled at -Os
 (without the edit, that round trip is byte-identical to compiling melodee.c directly).
   size_fns.py IN.ll OUT.ll"""
+import os
 import re
 import sys
 from pathlib import Path
@@ -71,6 +72,8 @@ NOINLINE_NAMES = {"ui_confirm_accept", "note_assign",
 # and on this core a taken branch costs as much as three or four of the operations between.
 HOT_NAMES = {"snd_part_plays", "snd_drum_block", "snd_voice_waves", "job_timed", "snd_rig_chain", "snd_rig_drums_close",
              "snd_drums_piece", "snd_drum_loop", "snd_line_heard", "snd_part_level_out"}
+if "SND_HOT" in os.environ: HOT_NAMES = set(os.environ["SND_HOT"].split())
+HOT_NAMES |= set(os.environ.get("SND_MORE", "").split())
 IR_DEF = re.compile(r"^(define [^\n]*?@\"?([\w.]+)\"?\([^\n]*\)(?: unnamed_addr| local_unnamed_addr)?)( #\d+[^\n]*\{)$",
                     re.M)
 
@@ -165,6 +168,7 @@ def main(src, dst):
         hit.add(m.group(2))
         return m.group(1) + " minsize" + (" cold" if m.group(2) in COLD_NAMES else "") + (" noinline" if m.group(2) in NOINLINE_NAMES | outlined else "") + m.group(3)
     ir = IR_DEF.sub(mark, original)
+    print("hot:", sum(m[2] in HOT_NAMES for m in IR_DEF.finditer(original)), "found")
     ir += "".join(f"\nattributes #{new} = " + groups[old].replace("optsize ", "") for old, new in fast.items()) + "\n"
     attrs = {int(n): a for n, a in re.findall(
         r"^attributes #(\d+) = (.*)$", ir, re.M)}

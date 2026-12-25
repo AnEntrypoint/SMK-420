@@ -56,6 +56,4 @@ jobs:
       - if: inputs.load
         run: |
           cargo build --release -q --manifest-path instrument/emu/Cargo.toml
-          mkdir -p "$RUNNER_TEMP/out/pictures"
-          set -o pipefail
-          timeout 1200 instrument/emu/target/release/fit "$RUNNER_TEMP/out/package.fwsc" "$RUNNER_TEMP/out/pictures" "$RUNNER_TEMP/out" | tee -a "$GITHUB_STEP_SUMMARY"
+          bash instrument/ci/lab.sh
