@@ -452,6 +452,16 @@ static void a_long_take_costs_no_more_a_hit(void)
     right = 0;
     for (uint32_t i = l.chain[l.loop[1].chain].head; i != NO_NOTE; i = l.note[i].next) right += l.note[i].length == 200u - l.note[i].at;
     EXPECT("more keys at once than are remembered all end", right == OPENS + 18u && chain_is_whole(1, OPENS + 18u));
+    fresh();
+    loops_record(&l, 2, now, 0);
+    for (uint32_t n = 0; n < 3u; n++) { (void)loops_note(&l, 1, n, 100, now + 10u * n); (void)loops_note(&l, 1, n, 0, now + 10u * n + 5u); }
+    (void)loops_note(&l, 1, 9, 100, now + 40u);
+    loops_unstrike(&l, 1, 9, 0);
+    uint32_t closed = l.closed;
+    (void)loops_note(&l, 1, 9, 0, now + 45u);
+    EXPECT("one taken back is not ended", l.closed == closed);
+    (void)loops_note(&l, 1, 10, 100, now + 50u);
+    EXPECT("the next one stands behind those that stayed", chain_is_whole(2, 4));
 }
 
 int main(void)
