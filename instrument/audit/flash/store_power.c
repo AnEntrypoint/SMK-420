@@ -864,15 +864,15 @@ static uint32_t seen_key(uint32_t n)
     if (n < 4u * OWN_COUNT) return own_key(n / OWN_COUNT, n % OWN_COUNT);
     return n == 4u * OWN_COUNT ? sound_key(SOUND_LEAD, J_FILTER) : n == 4u * OWN_COUNT + 1u ? sound_key(SOUND_BASS, J_PITCH) : KEY_DRUMS + 2u * CONTROL_COUNT + K4;
 }
-static void runs(uint32_t ms)
+static void block_runs(void)
 {
-    for (uint32_t until = instrument.ms + ms; instrument.ms < until;) {
-        if (instrument.bring.state == BRING_ASKED) bring_reads(&instrument, &STORE_FLASH);
-        instrument_run(&instrument, (uint32_t)((uint64_t)frames * 17u / 750u), SND_BLOCK);
-        frames += SND_BLOCK;
-        if (listens_to && listens_to->turns < SEEN_TURNS) { for (uint32_t n = 0; n < SEEN_KEYS; n++) listens_to->value[listens_to->turns][n] = (int16_t)value_at(&instrument, seen_key(n)); listens_to->turns++; }
-    }
+    if (instrument.bring.state == BRING_ASKED) bring_reads(&instrument, &STORE_FLASH);
+    instrument_run(&instrument, (uint32_t)((uint64_t)frames * 17u / 750u), SND_BLOCK);
+    frames += SND_BLOCK;
+    if (listens_to && listens_to->turns < SEEN_TURNS) { for (uint32_t n = 0; n < SEEN_KEYS; n++) listens_to->value[listens_to->turns][n] = (int16_t)value_at(&instrument, seen_key(n)); listens_to->turns++; }
 }
+static void runs(uint32_t ms) { for (uint32_t until = instrument.ms + ms; instrument.ms < until;) block_runs(); }
+static void runs_to_a_whole_tick(void) { while (frames % 750u) block_runs(); }
 static void presses(uint32_t button) { instrument_button(&instrument, button, 1); runs(40); instrument_button(&instrument, button, 0); runs(20); }
 static void starts_run(void) { empty_keyboard(); instrument.loops.play = listens; frames = 0; runs(600); }
 static void plays_into(heard_t *to)
@@ -892,7 +892,7 @@ static void same_heard(const char *what)
     heard_t *a = &heard[0], *b = &heard[1];
     uint32_t of_pad[LOOP_COUNT] = {0};
     int32_t last = 0;
-    uint32_t lost = 0, extra = 0, values = 0, first = ~0u, first_turn = 0, sounded = 0;
+    uint32_t lost = 0, extra = 0, values = 0, apart = 0, first = ~0u, first_turn = 0, sounded = 0;
     for (uint32_t n = 0; n < a->notes; n++) {
         uint32_t m = 0;
         while (m < b->notes && (b->note[m].found || b->note[m].part != a->note[n].part || b->note[m].note != a->note[n].note || b->note[m].velocity != a->note[n].velocity || b->note[m].pad != a->note[n].pad || abs(b->note[m].at - a->note[n].at) > 30)) m++;
@@ -901,7 +901,7 @@ static void same_heard(const char *what)
             while (m < b->notes && (b->note[m].found || b->note[m].part != a->note[n].part || b->note[m].note != a->note[n].note || b->note[m].velocity != a->note[n].velocity || abs(b->note[m].at - a->note[n].at) > 30)) m++;
         }
         if (m == b->notes) { of_pad[a->note[n].pad % LOOP_COUNT]++; last = a->note[n].at; if (!lost++) printf("  S24 %s: missing after loading: tick %d, pad %u, part %u, note %u, velocity %u\n", what, a->note[n].at, a->note[n].pad + 1u, a->note[n].part, a->note[n].note, a->note[n].velocity); }
-        else b->note[m].found = 1;
+        else { uint32_t by = (uint32_t)abs(b->note[m].at - a->note[n].at); b->note[m].found = 1; if (by > apart) apart = by; }
         sounded += a->note[n].velocity != 0;
     }
     for (uint32_t n = 0; n < b->notes; n++) extra += !b->note[n].found;
@@ -920,7 +920,7 @@ static void same_heard(const char *what)
         puts("");
     }
     if (lost) printf("  S24 %s: missing by pad %u %u %u %u, the last at tick %d\n", what, of_pad[0], of_pad[1], of_pad[2], of_pad[3], last);
-    printf("  S24 %s: %u notes on, %u events; %u missing, %u too many, %u of %u values apart\n", what, sounded, a->notes, lost, extra, values, turns * SEEN_KEYS);
+    printf("  S24 %s: %u notes on, %u events; %u missing, %u too many, at most %u ticks apart, %u of %u values apart\n", what, sounded, a->notes, lost, extra, apart, values, turns * SEEN_KEYS);
     expect(sounded > 40u && turns > 7000u, "S24", "too little was played");
     expect(!lost && !extra, "S24", "other notes play after loading");
     expect(!values, "S24", "a value runs otherwise after loading");
@@ -977,6 +977,7 @@ static void stops_and_compares(const char *what, uint32_t rest)
     moves_resume(&instrument);
     for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) instrument.loops.pace[pad] = 0;
     runs(600);
+    runs_to_a_whole_tick();
     plays_into(&heard[0]);
     power_on();
     frames = 0;
@@ -985,6 +986,7 @@ static void stops_and_compares(const char *what, uint32_t rest)
     bring_asks(&instrument, 1);
     runs(700);
     expect(instrument.bring.state == BRING_NONE && instrument.notice == SAYS_LOADED, "S24", "the played set is not loaded");
+    runs_to_a_whole_tick();
     plays_into(&heard[1]);
     same_heard(what);
     memcpy(&instrument, &held, sizeof held);
