@@ -12,6 +12,7 @@ MORE = re.compile(r"^\s*(r\d+) ([+-])= " + NUMBER + r"(?:\s|$)")
 COPY = re.compile(r"^\s*(r\d+) = (r\d+)\s*#?\s*$")
 WRITES = re.compile(r"^\s*(r\d+)(?:_r\d+)? (?:=|\+=|-=|&=|\|=|\^=|\*=|<<=|>>=)")
 CLOSES = re.compile(r"^\s*\}.*<.* : [0-9a-f]+ >\s*$")
+WHY = []
 BARE = re.compile(r"\[(r\d+)(?:\+\+|--)?\s*\]")
 MEMORY = re.compile(r"\[(r\d+)\s*\+\s*" + NUMBER + r"\]")
 
@@ -35,12 +36,14 @@ def word(text):
 
 
 def touched(code, reached=None):
-    known, seen, at = {}, set(), set() if reached is None else reached
-    for _, text in code:
+    known, seen, at, set_by = {}, set(), set() if reached is None else reached, {}
+    for place, text in code:
         text = re.sub(r"<[^>]*>|: [0-9a-f]+ >", "", text)
         for base, offset in MEMORY.findall(text):
             if base in known:
                 at.add(known[base] + word(offset) & 0xFFFFFFFF)
+                if reached is not None and known[base] + word(offset) & 0xFFFFFFFF in SPI0:
+                    WHY.append(f"{place:x}: {text.strip()}  with {base} from {set_by.get(base)}")
             else:
                 seen.add(word(offset))
         at.update(known[base] for base in BARE.findall(text) if base in known)
@@ -61,6 +64,7 @@ def touched(code, reached=None):
                 known[copy[1]] = known[copy[2]]
             elif fixed:
                 known[fixed[1]] = word(fixed[2])
+                set_by[fixed[1]] = f"{place:x}: {text.strip()}"
             else:
                 gone = WRITES.match(part)
                 if gone:
@@ -85,10 +89,13 @@ def look(folder, program):
     facts = collections.defaultdict(set)
     for name, lines in code.items():
         at = set()
+        WHY.clear()
         seen = touched(lines, at)
         for what, block in (("SPI0", SPI0), ("the cache port", CACHE_PORT), ("the flash pins", FLASH_PINS)):
             if any(value in block for value in at):
                 facts[what].add(name)
+                if what == "SPI0" and name not in DRIVER:
+                    print(f"{program}: {name} reaches {what}:", *WHY[:4], sep="\n    ")
             elif any(value in block for value in seen):
                 facts[what + ", a number like it that is not reached"].add(name)
         for _, text in lines:
