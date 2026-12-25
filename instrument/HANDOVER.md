@@ -1,26 +1,33 @@
-# Hand-over, 2026-12-23
+# Hand-over, 2026-12-25
 
-What must be true at the end: `/data/workspace/hyperagent/specs/mc-420-smk37.md`. The exact map: `smk37-quality-of-life.md` beside it.
+What the instrument must be: `AGENTS.md` beside this file. What was tried against it and what is still open in detail: [ANALYSIS.md](../ANALYSIS.md).
+Nothing has run on a real keyboard, and nobody may flash it before the owner says so.
 
-**What this is:** Melodee nightly 2.0 as the platform (Bluetooth, USB audio, controls, screen driver, storage driver, update path) with our own
-sound (`instrument/sound`), loop player and control map (`instrument/controls`) and screen (`instrument/screen`).
+**Shown on GitHub Actions**
+- Controls, screen, link, bounds and the emulated rig: green; each check has planted faults that it catches.
+- Time: every set of the fit list under 445 us a block on the first core, the tightest 428.5 (run 51758108137). Idle keys cost nothing in the input scan.
+- Storage: the model of STORE plays every scene with power cuts, 96 million comparisons, none wrong, and the proofs of the flash map hold (run 51766580876).
+  Its scene S24 now also loads loops with values of their own and catches the two planted faults it had missed (run 51781564727).
+- Loops of the second core that end at a value read from memory (A75): none left (run 51758975907).
+- Sounds: 64, and 13 kits, all in `sound/passed.h`.
 
-**Proven**
-- `instrument/controls`: fine values from encoders, faders, wheels and holds; the map as data; caught moves; clock, Start rules, key routes,
-  ARP, REPEAT, scales and chords (host tests in `controls.yml`, with deliberate breaks in `breaks.txt`).
-- Five parts inside the platform: 49,948 B flash and about 176 KB pool free. The platform's own synths took 3,314 us of the 2,902 us period
-  and dropped notes (run 51319427302).
-- Stock V016 erases 0xC0000-0xC2FFF at its own first start. An encoder read the platform's way loses steps above 3 turns a second and all of
-  them above 4.5, so ours are read every frame by `reading.h`.
+**Red, and known**
+- `sound`, job random-0: made-up extreme scenes take up to 903 us of 725. A set that dense loses notes by the rule for crowded blocks.
+- `audit-static`, chip part: the owner's aim of 362 us (half of a block) is missed, 414.8 on the first core and 378.0 on the second;
+  and hands with moves take 196 us in one block when the cache is emptied all the time.
+- `smk37-emulator`, `random`: after CLEAR ALL and UNDO the level meter of one loop tile can differ from before. What is heard is the same. Cause not found.
 
-**Not proven**
-- Our engine on the emulated keyboard: run 51321220151 did not link, "audio working arena below worst-case budget". No time per block yet.
-- `loops.h`: see the newest `controls` run.
-- `emu/src/bin/install.rs` (V016, ours, V016) is written and has not run.
-- Nothing has run on a real keyboard.
+**Not judged, or changed since**
+- The PSY kits TAIL, LONG KICK and BREATH were changed in 7a5ccf7 and have no verdict of the blind judge since. DEEP TINE and LOW ORGAN have none on record.
+- DEEP REST, HALF TIME, ONE DROP, WORN TAPE and SPARSE changed a little after they passed.
+- CELLS, BUBBLE and LAST CHORD were sent back by the owner's ear in 2bc6e69, made anew and passed in ce88708. The owner has not heard the new ones.
+- The judge needs the bench key, so it runs on the owner's computer.
+
+**Only the keyboard can show**
+- The first install, the way back to V016, both ways into download mode (A38, A39, A79), the real rate of misreads of the second core (A41, A75), brightness of the pads.
 
 **Next, in order**
-1. `firmware/src/smk.c`: a unit of our own without the platform's synths, patterns, pages and autosave; then delete those from the tree.
-2. Time per block with 13 notes and 12 drums, and key to sound for 32, 64 and 128 frames.
-3. `controls/instrument.h`: the state of the whole instrument, which the screen, the lights and the case runner read.
-4. The link in its final form (HELLO, BEAT, STATES, HOLDS, PENDING), STORE and the single writer, the whole test list with red proofs.
+1. The verdicts named above, then an own listen to the three new sounds and to a dense set.
+2. `audit-flash` with all its jobs on the package that is to be installed.
+3. The restore rehearsed on the keyboard with the owner's own backup, before the first install.
+4. The aim of 362 us.
