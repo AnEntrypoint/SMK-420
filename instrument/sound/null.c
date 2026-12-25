@@ -3,7 +3,7 @@
 #include "rig.h"
 #include <stdio.h>
 
-enum { TAPE = 66400 };
+enum { TAPE = 66400, CLAP_PLACE = 3 };
 static snd_rig_t rig;
 static uint8_t tape[TAPE];
 static int16_t room[SND_REVERB_WORDS];
@@ -62,6 +62,7 @@ int main(int count, char **given)
             fclose(file);
         }
         for (uint32_t d = 0; d < SND_DRUMS; d++) {
+            if (d == CLAP_PLACE) continue;
             int chance = SND_KIT[s][d].noise > 0.0f || SND_KIT[s][d].click > 0.0f;
             snprintf(name, sizeof name, "%s-%s-%02u", chance ? "hits" : "drum", SND_KIT_NAME[s], (unsigned)d);
             begin(s, folder, name);
@@ -88,7 +89,7 @@ int main(int count, char **given)
                     snd_part_on(&rig.part[k], root[k] + step[i % 4], 100);
                 }
                 if (busy) for (uint32_t t = 0; t < SND_KINDS; t++) snd_rig_set(&rig, t, SND_SHAPE, (int32_t)(i % 16 * 1000));
-                snd_rig_hit(&rig, i % SND_DRUMS, 110);
+                if (i % SND_DRUMS != CLAP_PLACE) snd_rig_hit(&rig, i % SND_DRUMS, 110);
                 if (i % 4 == 0) snd_rig_hit(&rig, SND_KICK, 110);
                 play(172);
             }

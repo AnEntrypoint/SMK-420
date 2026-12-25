@@ -24,7 +24,11 @@ def alike(x):
 
 def main(before, after):
     wrong = []
-    for path in sorted(pathlib.Path(before).glob('*.f32')):
+    played = [{path.name for path in pathlib.Path(side).glob('*.f32')} for side in (before, after)]
+    for name in sorted(played[0] ^ played[1]):
+        print(f'null {name[:-4]:22} FAIL: only one side plays it')
+        wrong.append(name[:-4])
+    for path in sorted(pathlib.Path(before) / name for name in played[0] & played[1]):
         a = np.fromfile(path, np.float32).reshape(-1, 2).astype(float)
         b = np.fromfile(pathlib.Path(after) / path.name, np.float32).reshape(-1, 2).astype(float)
         if a.shape != b.shape or not np.isfinite(b).all():
