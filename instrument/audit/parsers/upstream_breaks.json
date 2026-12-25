@@ -16,7 +16,7 @@
 {"test":"ble_driver_test","what":"the link layer hears nothing","must":true,"edits":[["firmware/src/ble/ble_ll.c","    if (n > BLE_LL_MAX_OCTETS)\n        return;","    if (n <= 255u)\n        return;"]]},
 {"test":"ble_central_test","what":"the link layer hears nothing","must":true,"edits":[["firmware/src/ble/ble_ll.c","    if (n > BLE_LL_MAX_OCTETS)\n        return;","    if (n <= 255u)\n        return;"]]},
 {"test":"ble_multilink_test","what":"the link layer hears nothing","must":true,"edits":[["firmware/src/ble/ble_ll.c","    if (n > BLE_LL_MAX_OCTETS)\n        return;","    if (n <= 255u)\n        return;"]]},
-{"test":"ble_multilink_driver_test","what":"the link layer hears nothing","must":true,"edits":[["firmware/src/ble/ble_ll.c","    if (n > BLE_LL_MAX_OCTETS)\n        return;","    if (n <= 255u)\n        return;"]]},
+{"test":"ble_multilink_driver_test","what":"a stop beside a live link waits as long as one alone","must":true,"edits":[["firmware/src/ble/ble_hw_wl82.c","    if (hw_other_live() && max_us > HW_STOP_SHARED_US)","    if (0 && max_us > HW_STOP_SHARED_US)"]]},
 {"test":"ble_central_driver_test","what":"the link layer hears nothing","must":true,"edits":[["firmware/src/ble/ble_ll.c","    if (n > BLE_LL_MAX_OCTETS)\n        return;","    if (n <= 255u)\n        return;"]]},
 {"test":"ble_scan_test","what":"MIDI devices are not recognised","must":true,"edits":[["firmware/src/ble/ble_scan.c","if (ble_eq(d + k, BLE_UUID_MIDI_SVC, 16))","if (0)"]]},
 {"test":"ble_scan_driver_test","what":"MIDI devices are not recognised","must":false,"edits":[["firmware/src/ble/ble_scan.c","if (ble_eq(d + k, BLE_UUID_MIDI_SVC, 16))","if (0)"]]},
