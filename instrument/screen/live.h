@@ -43,7 +43,7 @@ static void scr_live_loop(screen_live_t *s, const loops_t *l, uint32_t pad, uint
     to->level = (uint8_t)volume;
     to->length = (uint16_t)(full ? loop_ticks(p, loop_period(p)) / SCR_FINE : 0u);
     to->start = (uint32_t)((int32_t)(p->origin - l->top) / SCR_FINE);
-    if (full && (int32_t)(p->origin - now) > 0) to->start -= to->length;
+    if (full && to->length && (int32_t)(p->origin - now) > 0) to->start -= ((p->origin - now) / SCR_FINE / to->length + 1u) * to->length;
 }
 
 static void screen_loops(screen_live_t *s, const loops_t *l, uint32_t now, uint32_t now_ms, uint32_t picked, const uint8_t volume[LOOP_COUNT], screen_view_t *v)
