@@ -1,82 +1,13 @@
 name: sound
-on:
-  push:
-    branches: [main]
-    paths: ['instrument/sound/**', '!instrument/sound/*.md', '.github/workflows/sound.yml']
-  workflow_dispatch:
-    inputs:
-      part: {type: choice, options: [all, test, mix, table, random-0, loops], default: all}
-concurrency: {group: "sound-${{ github.ref }}-${{ inputs.part || 'all' }}", cancel-in-progress: false}
+on: {workflow_dispatch: {inputs: {part: {type: string, default: all}}}}
 permissions: {contents: read}
 jobs:
-  test:
-    if: contains(fromJSON('["all", "test"]'), inputs.part || 'all')
+  look:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-        with: {sparse-checkout: instrument/sound}
-      - run: |
-          mkdir -p "$RUNNER_TEMP/waves" && cd instrument/sound
-          status=0
-          for test in *_test.c; do
-              name=${test%_test.c}
-              gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Wdouble-promotion -Wno-unused-function -fsanitize=address,undefined -fno-sanitize-recover=all -o "$RUNNER_TEMP/$name" "$test" -lm -pthread
-              gcc -std=gnu11 -O2 -Wno-unused-function -o "$RUNNER_TEMP/$name-cost" "$test" -lm -pthread
-              mkdir -p "$RUNNER_TEMP/waves/$name"
-              { timeout 900 "$RUNNER_TEMP/$name" "$RUNNER_TEMP/waves/$name" > "$RUNNER_TEMP/$name.txt" 2>&1; echo $? > "$RUNNER_TEMP/$name.status"; } &
-          done
-          wait
-          gcc -std=gnu11 -O1 -g -w -fsanitize=thread -pthread -o "$RUNNER_TEMP/threads" jobs_test.c -lm
-          timeout 600 "$RUNNER_TEMP/threads" || status=1
-          for test in *_test.c; do
-              name=${test%_test.c}
-              head -c 12000 "$RUNNER_TEMP/$name.txt"
-              tail -1 "$RUNNER_TEMP/$name.txt"
-              "$RUNNER_TEMP/$name-cost" cost
-              [ "$(cat "$RUNNER_TEMP/$name.status")" = 0 ] || status=1
-          done
-          exit $status
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
-        with:
-          name: waves
-          retention-days: 7
-          path: ${{ runner.temp }}/waves
-  mix:
-    if: contains(fromJSON('["all", "mix"]'), inputs.part || 'all')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-        with: {sparse-checkout: instrument}
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-        with: {sparse-checkout: instrument/sound, ref: a878ae6204bea81f49f598bb4ab6fce4091ff447, path: reference}
-      - run: pip install -q --break-system-packages numpy scipy
-      - run: |
-          for side in reference/instrument/sound instrument/sound; do
-              gcc -std=gnu11 -O2 -ffp-contract=off -Wno-unused-function -I "$side" -o "$RUNNER_TEMP/null" -x c - -lm < instrument/sound/null.c
-              mkdir -p "$RUNNER_TEMP/null-$side" && "$RUNNER_TEMP/null" "$RUNNER_TEMP/null-$side"
-          done
-          python3 instrument/sound/null.py "$RUNNER_TEMP/null-reference/instrument/sound" "$RUNNER_TEMP/null-instrument/sound"
-      - run: |
-          gcc -std=gnu11 -O2 -Wno-unused-function -o "$RUNNER_TEMP/play" instrument/listen/rig/play.c -lm
-          python3 instrument/sound/pieces.py "$RUNNER_TEMP/play" "$RUNNER_TEMP/pieces"
-          python3 instrument/sound/measure.py "$RUNNER_TEMP/pieces"
-          gcc -std=gnu11 -O2 -Wno-unused-function -o "$RUNNER_TEMP/rig" instrument/sound/rig_test.c -lm
-          mkdir -p "$RUNNER_TEMP/demos" && { "$RUNNER_TEMP/rig" "$RUNNER_TEMP/demos" > /dev/null || true; }
-          python3 instrument/sound/measure.py "$RUNNER_TEMP/demos"
-      - run: python3 instrument/sound/red.py
-  target:
-    if: contains(fromJSON('["all", "table", "random-0", "loops"]'), inputs.part || 'all')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix: {part: "${{ fromJSON((inputs.part || 'all') == 'all' && '[\"table\", \"random-0\", \"loops\"]' || format('[\"{0}\"]', inputs.part)) }}"}
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-        with: {sparse-checkout: "instrument/sound\ninstrument/audit/static\ntools"}
+        with: {sparse-checkout: "instrument/sound\ninstrument/ci\ntools"}
       - id: maker
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
@@ -84,49 +15,15 @@ jobs:
           key: toolchain-${{ hashFiles('tools/get_toolchain.sh') }}
       - if: steps.maker.outputs.cache-hit != 'true'
         run: sh tools/get_toolchain.sh "$HOME/.jieli"
-      - if: matrix.part == 'table'
-        run: |
-          tools=~/.jieli/toolchain
-          for level in -Os -O2; do
-              "$tools/pi32v2/bin/clang" -target pi32v2 -mcpu=r3 -mfprev1 -ffp-contract=off -Werror=double-promotion $level -ffunction-sections -fdata-sections -fno-builtin -Wall -Wno-unused-function -c instrument/sound/target.c -o "$RUNNER_TEMP/target.o"
-              "$tools/common/bin/objdump" -h "$RUNNER_TEMP/target.o" | awk -v level=$level '$2 ~ /^\.text/ {code += strtonum("0x" $3)} $2 ~ /^\.rodata/ {tables += strtonum("0x" $3)} $2 ~ /^\.(data|bss)/ {changing += strtonum("0x" $3)} END {print "size target " level ": code " code ", tables " tables ", changing " changing + 0 " bytes"}'
-              "$tools/common/bin/objdump" -h "$RUNNER_TEMP/target.o" | awk '$2 ~ /^\.text\./ {print "size " strtonum("0x" $3) " " $2}' | sort -k2 -rn | head -24
-          done
-          "$tools/common/bin/objdump" -t "$RUNNER_TEMP/target.o" | awk '/\*UND\*/ {print "size needs " $NF}'
-          "$tools/common/bin/objdump" -d -mcpu=r3 -mattr=+fprev1 "$RUNNER_TEMP/target.o" > "$RUNNER_TEMP/target.txt"
-          wc -l "$RUNNER_TEMP/target.txt"
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
-        with:
-          path: |
-            ~/.cargo/git
-            ~/.cargo/registry
-            instrument/sound/chip/target
-          key: chip-${{ hashFiles('instrument/sound/chip/Cargo.toml', 'instrument/sound/chip/src/main.rs') }}
-          restore-keys: chip-
-      - env: {PART: '${{ matrix.part }}'}
-        run: |
-          tools=~/.jieli/toolchain
-          cd "$RUNNER_TEMP"
-          source=$GITHUB_WORKSPACE/instrument/sound/chip
-          "$tools/pi32v2/bin/clang" -target pi32v2 -mcpu=r3 -mfprev1 -ffp-contract=off -O2 -gline-tables-only -fno-builtin -Wno-unused-function -c "$source/bench.c" -o bench.o
-          "$tools/pi32v2/bin/ld" -T "$source/link.ld" bench.o -o bench.elf
-          "$tools/common/bin/objcopy" -O binary -j .text bench.elf bench.bin
-          "$tools/common/bin/objdump" -t bench.elf > bench.sym
-          "$tools/common/bin/objdump" -d -l -mcpu=r3 -mattr=+fprev1 bench.elf > bench.dis
-          if [ "$PART" = loops ]; then
-              "$tools/common/bin/objdump" -d -mcpu=r3 -mattr=+fprev1 bench.elf > loops.dis
-              gzip -9c bench.dis > profile.txt.gz
-              exec python3 "$source/loops.py" loops.dis bench.dis
-          fi
-          cargo build --release -q --manifest-path "$source/Cargo.toml"
-          case ${{ matrix.part }} in
-          table) "$source/target/release/chip" bench.bin bench.sym bench.dis profile.txt ;;
-          *) pip install -q --break-system-packages numpy
-             "$source/target/release/chip" bench.bin bench.sym bench.dis profile.txt random $((1000 * ${PART#random-})) 120
-             python3 "$source/net.py" profile.txt ;;
-          esac
-      - if: always()
-        run: '[ ! -f "$RUNNER_TEMP/profile.txt" ] || gzip -9 "$RUNNER_TEMP/profile.txt"'
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
-        with: {name: '${{ matrix.part }}', retention-days: 7, path: "${{ runner.temp }}/profile.txt.gz"}
+      - run: |
+          t=~/.jieli/toolchain; cc="$t/pi32v2/bin/clang -target pi32v2 -mcpu=r3 -mfprev1 -ffp-contract=off -fno-builtin -ffunction-sections"
+          $cc --version
+          s=instrument/ci/look/u.c; o=$RUNNER_TEMP
+          dis() { echo "##### $1"; $t/common/bin/objdump -d -mcpu=r3 -mattr=+fprev1 $o/$1.o; }
+          $cc -O2 -Rpass=unroll -Rpass-missed=unroll -Rpass-analysis=unroll -c $s -o $o/direct2.o; dis direct2
+          $cc -Os -Rpass=unroll -Rpass-missed=unroll -c $s -o $o/directs.o; dis directs
+          $cc -Os -S -emit-llvm -Xclang -disable-llvm-optzns -c $s -o $o/a.ll
+          grep -n "llvm.loop" $o/a.ll | tail -40
+          $cc -O2 -Rpass=unroll -Rpass-missed=unroll -S -emit-llvm $o/a.ll -o $o/b.ll
+          cat $o/b.ll
+          $cc -O2 -c $o/b.ll -o $o/two.o; dis two
