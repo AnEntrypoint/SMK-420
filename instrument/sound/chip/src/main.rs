@@ -69,7 +69,7 @@ fn both_cores(took: &[f64; 7]) -> f64 {
 
 const JOBS: usize = 19;
 const STYLES: u32 = 11;
-const TRACK_OF: [usize; JOBS] = [4, 3, 6, 2, 3, 4, 4, 4, 2, 2, 2, 2, 5, 1, 3, 3, 3, 4, 0];
+const TRACK_OF: [usize; JOBS] = [4, 3, 6, 2, 3, 5, 0, 1, 4, 4, 4, 2, 2, 2, 2, 3, 3, 3, 4];
 
 const CHOSEN: u32 = 0;
 const SETTLED: u32 = 1;
