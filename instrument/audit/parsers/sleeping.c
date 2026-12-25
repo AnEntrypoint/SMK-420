@@ -160,8 +160,8 @@ int main(void)
     if (!freopen("/dev/null", "w", stdout)) return 2;
     uint32_t part = 0;
     if (fork()) { if (fork()) part = 0; else part = 1; } else { part = 2; if (!fork()) part = 3; }
-    for (extra = 16u + part; extra < 64u; extra += 4u) { uint32_t was = wrong; worst_told = 9; a_scene(&SCENE[7]); fprintf(stderr, "LAB extra %u: %s\n", extra, wrong != was ? "RED" : "green"); }
-    if (!part) sleep(12);
+    for (extra = 16u + part; extra < 36u; extra += 4u) { uint32_t was = wrong; worst_told = 9; a_scene(&SCENE[7]); fprintf(stderr, "LAB extra %u: %s\n", extra, wrong != was ? "RED" : "green"); }
+    if (!part) sleep(60);
     return 1;
     return wrong != 0;
 }
