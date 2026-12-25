@@ -8,6 +8,7 @@ LINE = re.compile(r"^\s*([0-9a-f]+):\s+(?:[0-9a-f]{2} )+\s*\t(.*)$")
 NUMBER = r"(-?(?:0x[0-9A-Fa-f]+|\d+))"
 SET = re.compile(r"^\s*(r\d+) = " + NUMBER + r"(?:\s|$)")
 ADD = re.compile(r"^\s*(r\d+) = (r\d+) ([+-]) " + NUMBER + r"(?:\s|$)")
+MORE = re.compile(r"^\s*(r\d+) ([+-])= " + NUMBER + r"(?:\s|$)")
 COPY = re.compile(r"^\s*(r\d+) = (r\d+)\s*#?\s*$")
 WRITES = re.compile(r"^\s*(r\d+)(?:_r\d+)? (?:=|\+=|-=|&=|\|=|\^=|\*=|<<=|>>=)")
 CLOSES = re.compile(r"^\s*\}.*<.* : [0-9a-f]+ >\s*$")
@@ -32,21 +33,29 @@ def word(text):
     return int(text, 0) & 0xFFFFFFFF
 
 
-def touched(code):
-    known, seen = {}, set()
+def touched(code, apart=None):
+    known, seen, far = {}, set(), set() if apart is None else apart
     for _, text in code:
+        text = re.sub(r"<[^>]*>|: [0-9a-f]+ >", "", text)
         for base, offset in MEMORY.findall(text):
             if base in known:
                 seen.add(known[base] + word(offset) & 0xFFFFFFFF)
-        for value in re.findall(NUMBER, re.sub(r"<[^>]*>|: [0-9a-f]+ >", "", text)):
-            if value.lstrip("-") != "":
-                seen.add(word(value))
-        for part in text.split("#"):
-            add, copy, fixed = ADD.match(part), COPY.match(part), SET.match(part)
+            else:
+                far.add(word(offset))
+        for part in MEMORY.sub("", text).split("#"):
+            add, copy, fixed, more = ADD.match(part), COPY.match(part), SET.match(part), MORE.match(part)
+            if more:
+                add = (0, more[1], more[1], more[2], more[3])
             if add and add[2] in known:
                 known[add[1]] = known[add[2]] + (word(add[4]) if add[3] == "+" else -word(add[4])) & 0xFFFFFFFF
                 seen.add(known[add[1]])
-            elif copy and copy[2] in known:
+                continue
+            if add:
+                far.add(word(add[4]))
+                known.pop(add[1], None)
+                continue
+            seen.update(word(value) for value in re.findall(NUMBER, part))
+            if copy and copy[2] in known:
                 known[copy[1]] = known[copy[2]]
             elif fixed:
                 known[fixed[1]] = word(fixed[2])
@@ -73,10 +82,13 @@ def look(folder, program):
     callers = collections.defaultdict(set)
     facts = collections.defaultdict(set)
     for name, lines in code.items():
-        seen = touched(lines)
+        far = set()
+        seen = touched(lines, far)
         for what, block in (("SPI0", SPI0), ("the cache port", CACHE_PORT), ("the flash pins", FLASH_PINS)):
             if any(value in block for value in seen):
                 facts[what].add(name)
+            if any(value in block for value in far):
+                facts[what + ", as a distance from an address not known"].add(name)
         for _, text in lines:
             for value in re.findall(r": ([0-9a-f]+) >", text):
                 target = starts.get(int(value, 16))
@@ -161,7 +173,7 @@ def report(folder):
     lines = handed_on(folder)
     for program in ("melodee", "loader", "stub"):
         code, callers, facts = look(folder, program)
-        for what in ("SPI0", "the cache port", "the flash pins", "an address inside the driver"):
+        for what in ("SPI0", "the cache port", "the flash pins", "an address inside the driver", *(w for w in sorted(facts) if ", as a distance" in w)):
             lines.append(f"{program}: {what}: " + (", ".join(sorted(facts[what])) or "nobody"))
         for name in ("fl_erase4k_ram", "fl_prog_ram"):
             lines += [f"{program}: {name}: {path}" for path in paths(callers, name) if name in code]
