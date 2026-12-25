@@ -13,6 +13,7 @@ Nothing has run on a real keyboard, and nobody may flash it before the owner say
 - Random hands on the emulated keyboard (`smk37-emulator`, `random`): of 110 plays on 25 December 15 had finds. They led to repairs in UNDO after CLEAR ALL (a move that stood at STOP, a mute and a length
   that waited), the length of a late note on the glass, the FX lamp of a sound with its own echo, and in the player's own rules.
   A second round of 119 plays had 8 finds, and one was a fault: a long take with NOTE REPEAT on many drums made a block late (A83). A hit now costs the same however long the take is.
+  A third round of 101 plays had 7 finds, and one was a fault: the line of a loop that begins more than a round ahead stood in the wrong place on the glass (A84).
 - Loops of the second core that end at a value read from memory (A75): none left (run 51758975907).
 - Sounds: 64, and 13 kits, all in `sound/passed.h`.
 
@@ -20,8 +21,9 @@ Nothing has run on a real keyboard, and nobody may flash it before the owner say
 - `sound`, job random-0: made-up extreme scenes take up to 903 us of 725. A set that dense loses notes by the rule for crowded blocks.
 - `audit-static`, chip part: the owner's aim of 362 us (half of a block) is missed, 414.8 on the first core and 378.0 on the second;
   and hands with moves take 196 us in one block when the cache is emptied all the time.
-- `smk37-emulator`, `random`: three keys were called late (6.0 to 9.2 ms where 6 are allowed). Two had CRUSH turned up, one was almost silent, so the start of the sound could not be
-  seen in what is heard; that this is the whole reason is inferred. One pad's light answered after 67 ms where 60 are allowed (seed 11653860020, setup S), as its take ended; cause not found.
+- `smk37-emulator`, `random`: a key is sometimes called late, 6.0 to 9.2 ms where 6 are allowed. Looked at closely in seven plays: five had CRUSH at full or were almost silent, one sound rises slowly,
+  so the start cannot be seen in what is heard; one stays open (seed 11653800007, setup A, 6.9 ms, CRUSH at full behind a filter). One pad's light answered after 67 ms where 60 are allowed, as its take ended.
+  UNDO after CLEAR ALL brings a new length back at once that was still waiting for the seam (seed 72625560008): meant so, the player calls it a difference.
 - `audit-parsers`, `loops_model`: the plain model does not know that a note just struck by hand is left out in its first round. `loops_model_past` leaves that out and is green.
 
 **Not judged, or changed since**
