@@ -277,3 +277,4 @@ instrument.h|instrument_test.c|== LOOP_WAITING)) loops_top_moves(&i->loops, now)
 loops.h|instrument_test.c|        chain_lets_go(l, p->chain, link);\n|
 loops.h|instrument_test.c|if (first_key_starts && began && |if (0 && began && 
 instrument.h|instrument_test.c|else if (i->now.arps && !i->beat.follows) loops_top_moves(&i->loops, now); return;|else if (i->now.arps && !i->beat.follows) i->loops.top = now; return;
+lights.h|instrument_test.c|!= set_base(&i->now, s, EFFECTS[n])) return 1;|!= job_base(EFFECTS[n])) return 1;

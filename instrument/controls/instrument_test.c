@@ -1396,6 +1396,24 @@ static void a_drum_s_send_lights_fx(void)
     EXPECT("and the tap takes it back", lit[FX] == DARK && in.now.drum[3][K1] == drum_base(&in.now, 3, K1));
 }
 
+static void a_sound_with_its_own_echo_is_clean(void)
+{
+    static screen_view_t shown;
+    uint8_t lit[BUTTON_COUNT];
+    for (uint32_t n = 0; n < SND_SOUNDS; n++) {
+        const snd_sound_t *at = &SND_SOUND[n];
+        if (at->patch.kind >= SOUND_DRUMS || at->patch.delay == (uint32_t)job_base(J_DELAY)) continue;
+        fresh();
+        value_put(&in, at->patch.kind, J_SOUND, (int32_t)at->number);
+        wait(20);
+        lights_buttons(&in, &shown, lit);
+        EXPECT("the echo a sound comes with is clean", lit[FX] == DARK && in.now.value[at->patch.kind][J_DELAY] == (int32_t)at->patch.delay);
+        value_to(&in, sound_key(at->patch.kind, J_DELAY), 0);
+        lights_buttons(&in, &shown, lit);
+        EXPECT("without it it is not", lit[FX] == BRIGHT);
+    }
+}
+
 static void small_rules_of_sound(void)
 {
     fresh();
@@ -1445,6 +1463,7 @@ int main(int count, char **words)
     clear_all_lets_a_held_echo_throw_go();
     a_chosen_wave_lights_and_goes_back();
     a_drum_s_send_lights_fx();
+    a_sound_with_its_own_echo_is_clean();
     a_patch_gets_its_own_number_back();
     a_number_that_is_gone_is_a_passed_one();
     a_patch_delay_is_a_panel_value();
