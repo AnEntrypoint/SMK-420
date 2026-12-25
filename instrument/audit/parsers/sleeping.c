@@ -73,10 +73,10 @@ static const scene_t SCENE[] = {
     {"SPEED moves too", goes_on, 1, 1, 0},
     {"STOP, and PLAY 100 to 355 blocks later", stops_and_plays, 0, PHASES, 0},
     {"all loops to the top", to_the_top, 0, PHASES, 0},
-    {"the tempo jumps between 40 and 240", tempo_jumps, 0, PHASES, 1},
-    {"double and half speed held", speed_is_held, 0, PHASES, 1},
-    {"all loops to the top under a clock from outside", to_the_top_after_a_clock, 0, PHASES, 1},
-    {"loops that begin two bars later", begins_two_bars_later, 0, PHASES, 1},
+    {"the tempo jumps between 40 and 240", tempo_jumps, 0, PHASES, 0},
+    {"double and half speed held", speed_is_held, 0, PHASES, 0},
+    {"all loops to the top under a clock from outside", to_the_top_after_a_clock, 0, PHASES, 0},
+    {"loops that begin two bars later", begins_two_bars_later, 0, PHASES, 0},
 };
 
 static void reads_exactly(uint32_t block)
