@@ -3,7 +3,7 @@ melodee: places_write stands in the tables: STORE_FLASH
 melodee: ota_erase stands in the tables: none
 melodee: ota_prog stands in the tables: none
 melodee: fl_write stands in the tables: none
-melodee: STORE_FLASH is named by: bring_reads, fm1_main
+melodee: STORE_FLASH is named by: bring_reads, fm1_main, pairing_brings, store_turn
 melodee: SPI0: fl_erase4k_ram, fl_jedec_ram, fl_prog_ram, fl_read_ram, fl_status_ram
 melodee: the cache port: fl_erase4k_ram, fl_jedec_ram, fl_prog_ram, fl_read_ram, fl_status_ram
 melodee: the flash pins: fl_erase4k_ram, fl_jedec_ram, fl_prog_ram, fl_read_ram, fl_status_ram
