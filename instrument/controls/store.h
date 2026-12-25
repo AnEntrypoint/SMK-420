@@ -616,6 +616,24 @@ static void lines_aside(instrument_t *i, int brings)
 
 static void moments_swap(instrument_t *i) { for (uint32_t m = 0; m < MOMENTS; m++) sets_change_places(&i->moment[m], &i->aside[m]); }
 
+static loop_t bring_placed(const instrument_t *i, uint32_t pad, uint32_t now)
+{
+    loop_t p = i->bring.loop[pad];
+    uint32_t period = loop_ticks(&p, loop_period(&p)), from = i->loops.top + p.origin % period;
+    p.origin = now - ((int32_t)(now - from) >= 0 ? (now - from) % period : (period - (from - now) % period) % period);
+    return p;
+}
+
+static void bring_places(instrument_t *i, uint32_t n)
+{
+    bring_t *b = &i->bring;
+    uint32_t now = instrument_tick(i);
+    if (n < MOMENTS && b->holds == HOLDS_SET) sets_change_places(&i->moment[n], &i->aside[n]);
+    if (!(b->pads >> n & 1u)) return;
+    loop_t p = bring_placed(i, n, now);
+    b->before[n] = cursor_before(&i->loops, &p, now);
+}
+
 SND_RARE static void bring_loops_in(instrument_t *i)
 {
     loops_t *l = &i->loops;
@@ -628,11 +646,10 @@ SND_RARE static void bring_loops_in(instrument_t *i)
         if (loop_full(&l->loop[pad])) back_keep(l, pad, 0);
         else if (i->bring.pads >> pad & 1u) { l->loop[pad] = LOOP_NEW; back_keep(l, pad, 0); }
         if (!(i->bring.pads >> pad & 1u)) { loop_empty(l, pad, now); continue; }
-        loop_t p = i->bring.loop[pad];
-        uint32_t period = loop_ticks(&p, loop_period(&p)), from = l->top + p.origin % period;
+        loop_t p = bring_placed(i, pad, now);
         p.born = (uint16_t)(l->step - (p.born > LOOP_OLDEST ? (uint32_t)LOOP_OLDEST : p.born));
-        p.origin = now - ((int32_t)(now - from) >= 0 ? (now - from) % period : (period - (from - now) % period) % period);
         loop_put(l, pad, p, now);
+        l->cursor[pad] = i->bring.before[pad];
         chain_drop(l, p.chain);
     }
     i->bring.pads = 0;
@@ -674,11 +691,18 @@ SND_RARE static void bring_run(instrument_t *i)
         b->state = BRING_LOOPS;
         return;
     }
-    if (b->state != BRING_LOOPS) return;
-    int built = bring_builds(i);
+    if (b->state == BRING_LOOPS) {
+        int built = bring_builds(i);
+        i->revision++;
+        if (!built) return;
+        if (built < 0) { bring_drops(i); b->state = BRING_NONE; says(i, SAYS_FULL, NOBODY); return; }
+        b->at = 0;
+        b->state = BRING_PLACES;
+        return;
+    }
+    if (b->state != BRING_PLACES) return;
+    if (b->at < LOOP_COUNT) { bring_places(i, b->at++); return; }
     i->revision++;
-    if (!built) return;
-    if (built < 0) { bring_drops(i); b->state = BRING_NONE; says(i, SAYS_FULL, NOBODY); return; }
     bring_loops_in(i);
     i->loops.any_beat = b->any_beat & 1u;
     lines_leave(i, i->loops.step, KEY_LOOPS);
@@ -693,7 +717,6 @@ SND_RARE static void bring_run(instrument_t *i)
         i->now.value[0][J_LIGHT] = light;
         i->now.value[0][J_OUTPUT] = output;
         i->now.value[0][J_FAMILY] = page;
-        moments_swap(i);
         phrases_swap(i);
         i->route.sound = i->now.sound;
         instrument_everything(i);
