@@ -1321,6 +1321,25 @@ static void feedback_never_stays_above(void)
     }
 }
 
+static void clear_all_lets_a_held_echo_throw_go(void)
+{
+    fresh();
+    press(FX);
+    instrument_key(&in, LOW_D, 100);
+    wait(20);
+    for (uint32_t n = 0; n < 60u; n++) { instrument_turn(&in, K2, 300); wait(8); }
+    let(FX);
+    EXPECT("the throw holds the feedback up", rig.thrown[SND_TRACK_DRUMS] && in.now.value[0][J_FEEDBACK] == VALUE_TOP);
+    press(GLOBE);
+    instrument_key(&in, RESET_KEY, 100);
+    wait(20);
+    EXPECT("CLEAR ALL ends the throw", !rig.thrown[SND_TRACK_DRUMS] && !in.echo_thrown);
+    EXPECT("and its feedback falls to 95", in.now.value[0][J_FEEDBACK] == (VALUE_TOP * 95 + 55) / 110);
+    instrument_key(&in, RESET_KEY, 0);
+    let(GLOBE);
+    instrument_key(&in, LOW_D, 0);
+}
+
 static void a_drum_s_send_lights_fx(void)
 {
     static screen_view_t shown;
@@ -1383,6 +1402,7 @@ int main(int count, char **words)
     a_setup_comes_in_two_steps();
     a_setup_keeps_away_from_many_notes();
     feedback_never_stays_above();
+    clear_all_lets_a_held_echo_throw_go();
     a_chosen_wave_lights_and_goes_back();
     a_drum_s_send_lights_fx();
     a_patch_gets_its_own_number_back();
