@@ -8,7 +8,8 @@
 #undef main
 enum { MANY_MOVES = 96, OWN_KINDS = 6, BLOCKS_KEPT = 6000, PHASES = 16, PHASE_BLOCKS = 17, BEGINS_AT = 300, STRIKES_TAKE = 4, NEAR_ENOUGH = 2 * LINE_FINE };
 typedef struct { const char *name; void (*does)(uint32_t block, uint32_t phase); uint32_t paced, phases, open; } scene_t;
-static int16_t read_always[BLOCKS_KEPT][MANY_MOVES], read_when_due[BLOCKS_KEPT][MANY_MOVES];
+static int16_t read_always[BLOCKS_KEPT][MANY_MOVES], read_when_due[BLOCKS_KEPT][MANY_MOVES], exactly[BLOCKS_KEPT][MANY_MOVES];
+static uint8_t went[BLOCKS_KEPT][MANY_MOVES];
 static uint32_t move_key[MANY_MOVES], moves_there, slept, changed, worst_told;
 
 static void a_shaped_move(uint32_t m, uint32_t pad, uint32_t key)
@@ -78,6 +79,16 @@ static const scene_t SCENE[] = {
     {"loops that begin two bars later", begins_two_bars_later, 0, PHASES, 1},
 };
 
+static void reads_exactly(uint32_t block)
+{
+    for (uint32_t m = 0; m < moves_there; m++) {
+        const line_t *e = lines_find(&in.lines, move_key[m]);
+        const loop_t *p = &in.loops.loop[m % LOOP_COUNT];
+        uint32_t now = instrument_tick(&in);
+        went[block][m] = e && e->state == LINE_ON && !in.loops.stopped && loop_full(p) && (int32_t)(p->origin - now) <= 0;
+        exactly[block][m] = went[block][m] ? (int16_t)line_value(&in.lines, e, line_place(&in, e, now)) : read_always[block][m];
+    }
+}
 static void plays_scene(const scene_t *s, uint32_t phase, int always, int16_t to[BLOCKS_KEPT][MANY_MOVES])
 {
     in = in_first; rig = rig_first; frames = frames_first;
@@ -86,13 +97,20 @@ static void plays_scene(const scene_t *s, uint32_t phase, int always, int16_t to
         if (always) for (line_t *e = in.lines.line; e < in.lines.line + LINE_COUNT; e++) if (e->state == LINE_ON) { e->due = (uint16_t)in.moves_turn; e->rests = 0; }
         turn();
         for (uint32_t m = 0; m < moves_there; m++) to[block][m] = (int16_t)value_at(&in, move_key[m]);
+        if (always) reads_exactly(block);
         if (!always) for (const line_t *e = in.lines.line; e < in.lines.line + LINE_COUNT; e++) slept += e->state == LINE_ON && (uint16_t)(e->due - in.moves_turn - 1u) < MOVES_REST;
     }
+}
+static void widens(uint32_t block, uint32_t m, int32_t *low, int32_t *high)
+{
+    int32_t some[] = {read_always[block][m], exactly[block][m]};
+    for (uint32_t n = 0; n < 2u; n++) { if (some[n] < *low) *low = some[n]; if (some[n] > *high) *high = some[n]; }
 }
 static int one_round_apart(uint32_t block, uint32_t m, uint32_t round)
 {
     int32_t value = read_when_due[block][m], low = VALUE_TOP, high = 0;
-    for (uint32_t n = block - round; n <= block + round; n++) { int32_t v = read_always[n][m]; if (v < low) low = v; if (v > high) high = v; }
+    for (uint32_t n = block, gone = 0; gone <= round; n--) { widens(n, m, &low, &high); gone += went[n][m]; if (!n) break; }
+    for (uint32_t n = block; n <= block + round; n++) widens(n, m, &low, &high);
     return value >= low - NEAR_ENOUGH && value <= high + NEAR_ENOUGH;
 }
 static uint32_t longest_apart(uint32_t round, uint32_t *move, uint32_t *at)
