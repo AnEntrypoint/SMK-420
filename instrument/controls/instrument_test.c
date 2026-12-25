@@ -720,13 +720,13 @@ static void pads_offered_and_stopped(void)
     instrument_key(&in, LOW_KEYS, 0);
 }
 
-static uint32_t place_in_bar(uint32_t pad) { return ((in.loops.loop[pad].origin - in.loops.top) % BAR_TICKS + BAR_TICKS) % BAR_TICKS; }
+static int32_t place_in_bar(uint32_t pad) { return ((int32_t)(in.loops.loop[pad].origin - in.loops.top) % (int32_t)BAR_TICKS + (int32_t)BAR_TICKS) % (int32_t)BAR_TICKS; }
 static void keys_between_stop_and_play(void)
 {
     fresh();
     beat_loop(0);
     wait(700);
-    uint32_t was = place_in_bar(0);
+    int32_t was = place_in_bar(0);
     tap(PLAY); wait(333);
     tap(ARP); key(20, 200); wait(300); tap(ARP);
     press(PLAY);
