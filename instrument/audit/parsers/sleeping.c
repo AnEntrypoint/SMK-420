@@ -9,7 +9,7 @@
 enum { MANY_MOVES = 96, OWN_KINDS = 6, BLOCKS_KEPT = 6000, PHASES = 16, PHASE_BLOCKS = 17, BEGINS_AT = 300, STRIKES_TAKE = 4, NEAR_ENOUGH = 2 * LINE_FINE };
 typedef struct { const char *name; void (*does)(uint32_t block, uint32_t phase); uint32_t paced, phases, open; } scene_t;
 static int16_t read_always[BLOCKS_KEPT][MANY_MOVES], read_when_due[BLOCKS_KEPT][MANY_MOVES];
-static uint32_t move_key[MANY_MOVES], moves_there, slept, changed;
+static uint32_t move_key[MANY_MOVES], moves_there, slept, changed, worst_told;
 
 static void a_shaped_move(uint32_t m, uint32_t pad, uint32_t key)
 {
@@ -118,7 +118,7 @@ static void a_scene(const scene_t *s)
             plays_scene(s, phase * PHASE_BLOCKS, 1, read_always);
             plays_scene(s, phase * PHASE_BLOCKS, 0, read_when_due);
             uint32_t longest = longest_apart(round, &move, &at), late = longest ? longest + round : 0u;
-            if (late > worst) { worst = late; printf("%s, %u moves, phase %u: move %u of pad %u is up to %u blocks late (%u us), till block %u: %d and not %d\n", s->name, many, phase * PHASE_BLOCKS, (move_key[move] - KEY_LOOPS) % OWN_ROOM, (move_key[move] - KEY_LOOPS) / OWN_ROOM + 1u, late, late * SND_BLOCK * 68u / 3u, at, read_when_due[at][move], read_always[at][move]); }
+            if (late > worst) { worst = late; if (!worst_told++) for (uint32_t n = at > 40u ? at - 40u : 0u; n < at + 40u && n < BLOCKS_KEPT; n++) printf("%s%u:%d/%d", (n - (at > 40u ? at - 40u : 0u)) % 10u ? " " : "\n  block:due/always ", n, read_when_due[n][move], read_always[n][move]); if (worst_told == 1u) printf("\n"); printf("%s, %u moves, phase %u: move %u of pad %u is up to %u blocks late (%u us), till block %u: %d and not %d\n", s->name, many, phase * PHASE_BLOCKS, (move_key[move] - KEY_LOOPS) % OWN_ROOM, (move_key[move] - KEY_LOOPS) / OWN_ROOM + 1u, late, late * SND_BLOCK * 68u / 3u, at, read_when_due[at][move], read_always[at][move]); }
         }
     }
     char what[200];
