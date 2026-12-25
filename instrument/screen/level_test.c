@@ -148,6 +148,10 @@ static void whole_view(void)
     loops.loop[0].origin = now + 200u;
     looks(now, ms + 1010u);
     expect((view.beat - view.loop[0].start) % view.loop[0].length < view.loop[0].length && view.beat - view.loop[0].start < 1u << 20, "a loop that begins later has a place now", (int32_t)(view.beat - view.loop[0].start), 0);
+    uint32_t early = (view.beat - view.loop[0].start) % view.loop[0].length;
+    loops.loop[0].origin = now + 200u + 3u * loop_ticks(&loops.loop[0], loop_period(&loops.loop[0]));
+    looks(now, ms + 1010u);
+    expect((view.beat - view.loop[0].start) % view.loop[0].length == early, "the same place when it begins rounds later", (int32_t)((view.beat - view.loop[0].start) % view.loop[0].length), (int32_t)early);
     loops.loop[0].origin = origin;
     loops_record(&loops, 10, now, 0);
     loops_note(&loops, 1, 60, 90, now);
