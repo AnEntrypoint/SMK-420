@@ -920,8 +920,46 @@ static void a_move_rests_under_a_moment(void)
     EXPECT("a hand in the way back wins", is(SOUND_BASS, J_FILTER) == 9999);
 }
 
+static void clears_and_takes_back(void)
+{
+    press(GLOBE); wait(20); instrument_key(&in, RESET_KEY, 100); wait(20); instrument_key(&in, RESET_KEY, 0); let(GLOBE);
+    wait(100);
+    tap(BACK);
+    wait(100);
+}
+
+static void what_waited_comes_back(void)
+{
+    fresh();
+    loop_of(0, 20, 4);
+    draw(K4, NO_HOLD);
+    wait(2500);
+    tap(PLAY);
+    wait(100);
+    int32_t stood = is(SOUND_BASS, J_FILTER);
+    EXPECT("STOP leaves a move where it stood", in.loops.stopped && stood != set_base(&in.now, SOUND_BASS, J_FILTER));
+    clears_and_takes_back();
+    EXPECT("and there it stands after CLEAR ALL and <", in.loops.stopped && lines_on() == 1 && is(SOUND_BASS, J_FILTER) == stood);
+    fresh();
+    loop_of(0, 20, 4);
+    goes_to(0, 500);
+    loop_mute_at(&in.loops, 0, instrument_tick(&in) + 5000u);
+    clears_and_takes_back();
+    EXPECT("a loop that was to stop has stopped", in.loops.loop[0].state == LOOP_MUTED && !in.loops.waits);
+    loop_mute_at(&in.loops, 0, instrument_tick(&in) + 5000u);
+    clears_and_takes_back();
+    EXPECT("one that was to play plays", in.loops.loop[0].state == LOOP_PLAYING && !in.loops.waits);
+    goes_to(0, 500);
+    uint32_t period = loop_period(&in.loops.loop[0]), origin = in.loops.loop[0].origin;
+    own_set(&in, SEQ, K1, place_value(J_COPY, 1));
+    EXPECT("a new length waits for the seam", in.loops.changes == 1u && loop_period(&in.loops.loop[0]) == period);
+    clears_and_takes_back();
+    EXPECT("a length that waited is there", !in.loops.changes && loop_period(&in.loops.loop[0]) == 2u * period && (in.loops.loop[0].origin - origin) % period == 0);
+}
+
 int main(void)
 {
+    what_waited_comes_back();
     a_setup_brings_its_moves();
     moments_come_back();
     a_move_rests_under_a_moment();

@@ -29,7 +29,7 @@ static char scr_sign_of(const loops_t *l, const loop_t *p)
 
 static uint32_t scr_shape_of(const loops_t *l, const loop_t *p)
 {
-    return (((uint32_t)p->chain * 31u + l->step) * 31u + p->content) * 31u + p->copied + p->room * 7u + (uint32_t)(p->speed + 8) * 13u + (p->chain >= CHAIN_COUNT ? 0u : l->chain[p->chain].count * 131u) + 1u;
+    return (((uint32_t)p->chain * 31u + l->step) * 31u + p->content) * 31u + p->copied + p->room * 7u + (uint32_t)(p->speed + 8) * 13u + (p->chain >= CHAIN_COUNT ? 0u : l->chain[p->chain].count * 131u) + l->closed * 8191u + 1u;
 }
 
 static void scr_live_loop(screen_live_t *s, const loops_t *l, uint32_t pad, uint32_t now, uint32_t volume, scr_loop_t *to)

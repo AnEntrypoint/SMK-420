@@ -228,6 +228,7 @@ SND_RARE static void steps_back(instrument_t *i, uint32_t step, uint32_t pads)
     loops_settle(i, step, 0, 0);
     for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) empty |= (uint32_t)(i->loops.loop[pad].state == LOOP_EMPTY) << pad;
     if (running & empty) for (line_t *e = i->lines.line; e < i->lines.line + LINE_COUNT; e++) if (e->state == LINE_ON && i->loops.loop[e->pad].state == LOOP_EMPTY) line_leaves(i, e, step);
+    for (line_t *e = i->lines.line; i->loops.stopped && e < i->lines.line + LINE_COUNT; e++) if (e->state == LINE_ON && e->gone == (uint16_t)step && pads >> e->pad % 32u & 1u) value_to(i, e->key, e->out);
 }
 
 static int loop_has(const loops_t *l, uint32_t pad, uint32_t part, uint32_t drum)
