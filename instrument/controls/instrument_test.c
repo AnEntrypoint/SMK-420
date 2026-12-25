@@ -731,7 +731,6 @@ static void keys_between_stop_and_play(void)
     tap(ARP); key(20, 200); wait(300); tap(ARP);
     press(PLAY);
     EXPECT("PLAY begins the loops where they began, whatever was played on ARP before it", !in.loops.stopped && place_in_bar(0) == was);
-    printf("at PLAY: stopped %u, %d ticks into the bar, before %u\n", in.loops.stopped, (int32_t)(in.loops.loop[0].origin - in.loops.top), was);
     let(PLAY);
     wait(500);
     bass_loop(1);
@@ -742,7 +741,6 @@ static void keys_between_stop_and_play(void)
     tap(PLAY); wait(333); tap(PLAY); wait(300);
     tap(BACK);
     EXPECT("a loop taken back after STOP and PLAY stands at its old place in the bar", state(1) == LOOP_PLAYING && place_in_bar(1) == was);
-    printf("taken back: state %u, %d ticks into the bar, before %u\n", state(1), (int32_t)(in.loops.loop[1].origin - in.loops.top), was);
 }
 
 static void pump_dial(void)

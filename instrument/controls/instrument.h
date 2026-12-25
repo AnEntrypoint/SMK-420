@@ -1508,7 +1508,7 @@ static void own_tap(void *self, uint32_t button)
     case FADER_BANK:
         if (mc_shapes(i)) return;
         i->automation ^= 1u; live_shapes(i); says(i, SAYS_AUTOMATION, i->automation); return;
-    case ARP: i->now.arps ^= (uint8_t)(1u << sound); if (!(i->now.arps >> sound & 1u)) i->now.value[sound][J_ARP_LATCH] = 0; arps_set(i, sound); if (plays(i)) i->tempo_set = 1; else if (i->now.arps && !i->beat.follows) i->loops.top = now; return;
+    case ARP: i->now.arps ^= (uint8_t)(1u << sound); if (!(i->now.arps >> sound & 1u)) i->now.value[sound][J_ARP_LATCH] = 0; arps_set(i, sound); if (plays(i)) i->tempo_set = 1; else if (i->now.arps && !i->beat.follows) loops_top_moves(&i->loops, now); return;
     case NOTE_REPEAT: i->now.repeats ^= 1u; if (!i->now.repeats) { i->repeat.latched = 0; i->now.value[0][J_REPEAT_LATCH] = 0; } repeat_set(i); return;
     case SCALE: i->now.scales ^= 1u; instrument_apply(i, 0, J_PITCH); for (uint32_t s = 1; s < SOUND_DRUMS; s++) instrument_apply(i, s, J_PITCH); return;
     case CHORD: i->now.chords ^= (uint8_t)(1u << sound); return;
