@@ -793,7 +793,7 @@ static void half_loops(void)
         for (uint32_t n = 0; n < 4u; n++) (void)chain_add(&instrument.loops, p->chain, (note_t){(uint16_t)(n * CONTENT[c] / 4u), 60, NO_NOTE, (uint8_t)(50u + n), 100, 1, 0});
         p->content = (uint16_t)CONTENT[c];
         p->copied = (uint16_t)CONTENT[d];
-        p->room = (uint16_t)CONTENT[d];
+        p->room = (uint16_t)(CONTENT[d] * 2u <= LONGEST ? CONTENT[d] : LONGEST - CONTENT[d]);
         p->own[OWN_SWING] = (int16_t)(swing * VALUE_TOP / 120u);
         loop_derives(p, OWN_SWING);
         stores(HOLDS_SET, 1);
