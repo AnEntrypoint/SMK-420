@@ -482,6 +482,21 @@ static void a_drum_rings_out(void)
     }
 }
 
+static void a_colour_put_back_leaves_nothing(void)
+{
+    for (uint32_t kit = 0; kit < SND_KITS; kit++) for (uint32_t drum = 0; drum < SND_DRUMS; drum++) for (uint32_t dull = 0; dull < 2; dull++) {
+        uint32_t block = 0;
+        snd_drums_start(&drums, SND_KIT[kit], 3);
+        snd_drum_set(&drums, drum, SND_DRUM_COLOUR, 13000);
+        for (; block < 40; block++) run(0, SND_BLOCK);
+        snd_drum_hit(&drums, drum, 100);
+        for (; block < 60; block++) run(0, SND_BLOCK);
+        snd_drum_set(&drums, drum, SND_DRUM_COLOUR, SND_MIDDLE);
+        for (; block < 30000 && drums.voice[drum].sounds; block++) { drums.dull = dull ? 9 : 0; run(0, SND_BLOCK); }
+        CHECK(!drums.voice[drum].sounds, "%s %s never ends once its colour is put back: it stands at %g", SND_KIT_NAME[kit], NAME[drum], (double)drums.voice[drum].last);
+    }
+}
+
 int main(int count, char **given)
 {
     if (count > 1 && !strcmp(given[1], "cost")) {
@@ -513,6 +528,7 @@ int main(int count, char **given)
     hat_never_repeats();
     choke_and_rumble();
     a_drum_rings_out();
+    a_colour_put_back_leaves_nothing();
     extremes();
     return finish("drums");
 }
