@@ -572,12 +572,13 @@ static void freed_only_where_it_fits(void)
         rig = ready;
         snd_rig_beside(&rig, beside);
         snd_rig_crowd(&rig);
-        uint32_t half, whole = snd_rig_part_costs(&rig, SND_PAD, &half), most = 2u * (SND_CROWD_LONGEST - 22u - beside), claimed = rig.claimed;
+        uint32_t half, less, whole = snd_rig_shared_cost(&rig) + snd_rig_drums_cost(&rig, &less), most = 2u * (SND_CROWD_LONGEST - 22u - beside), claimed = rig.claimed;
+        for (uint32_t k = 0; k < SND_KINDS; k++) whole += snd_rig_part_costs(&rig, k, &half);
         snd_rig_track(&rig, SND_PAD, SND_BLOCK);
         freed += !rig.part[SND_PAD].forced;
         kept += rig.part[SND_PAD].forced;
         if (rig.part[SND_PAD].halved) continue;
-        CHECK(claimed <= most && claimed >= whole, "beside %u us the pad is freed and played whole, which takes %u, %u counted, room for %u", beside, whole, claimed, most);
+        CHECK(claimed <= most && claimed >= whole, "beside %u us the pad is freed and played whole, all takes %u, %u counted, room for %u", beside, whole, claimed, most);
     }
     CHECK(freed && kept, "the pad is freed %u times, kept %u times", freed, kept);
 }
