@@ -10,6 +10,8 @@ Nothing has run on a real keyboard, and nobody may flash it before the owner say
   Its scene S24 now also loads loops with values of their own and catches the two planted faults it had missed (run 51781564727).
 - Stored sets, messages, UNDO and moves: the audit's own programs (`audit-parsers`) are green but for the one named below. On 25 December they led to repairs in
   UNDO after STOP and PLAY, PLAY after notes on ARP, low keys that choose, damaged sets, speeds held over PLAY, and the last bend of a full round.
+- Random hands on the emulated keyboard: of 110 plays on 25 December 15 had finds. They led to repairs in UNDO after CLEAR ALL (a move that stood at STOP, a mute and a length
+  that waited), the length of a late note on the glass, the FX lamp of a sound with its own echo, and in the player's own rules.
 - Loops of the second core that end at a value read from memory (A75): none left (run 51758975907).
 - Sounds: 64, and 13 kits, all in `sound/passed.h`.
 
@@ -17,7 +19,6 @@ Nothing has run on a real keyboard, and nobody may flash it before the owner say
 - `sound`, job random-0: made-up extreme scenes take up to 903 us of 725. A set that dense loses notes by the rule for crowded blocks.
 - `audit-static`, chip part: the owner's aim of 362 us (half of a block) is missed, 414.8 on the first core and 378.0 on the second;
   and hands with moves take 196 us in one block when the cache is emptied all the time.
-- `smk37-emulator`, `random`: after CLEAR ALL and UNDO the level meter of one loop tile can differ from before. What is heard is the same. Cause not found.
 - `audit-parsers`, `loops_model`: the plain model does not know that a note just struck by hand is left out in its first round. `loops_model_past` leaves that out and is green.
 
 **Not judged, or changed since**

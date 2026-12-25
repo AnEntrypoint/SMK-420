@@ -747,6 +747,7 @@ static void snd_drum_tick(snd_drums_t *d, snd_drum_voice_t *v, float *out, uint3
 static inline __attribute__((always_inline)) float snd_drum_tilt(snd_drum_voice_t *v, float *out, uint32_t n, int half, int dulls, int thins)
 {
     float over = 1.0f / (float)n, low = v->ramp[SND_RAMP_LOW], high = v->ramp[SND_RAMP_HIGH], goal[SND_RAMP_HIGH + 1] = {[SND_RAMP_LOW] = v->plan.goal[SND_RAMP_LOW], [SND_RAMP_HIGH] = v->plan.goal[SND_RAMP_HIGH]};
+    if (thins && high <= 0.0f && goal[SND_RAMP_HIGH] <= 0.0f) high = goal[SND_RAMP_HIGH] = 0.0012558f;
     if (half) {
         low *= 2.0f - low;
         high = (high + high) / (1.0f + high);
