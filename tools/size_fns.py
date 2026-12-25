@@ -76,6 +76,7 @@ if "SND_HOT" in os.environ: HOT_NAMES = set(os.environ["SND_HOT"].split())
 HOT_NAMES |= set(os.environ.get("SND_MORE", "").split())
 HOT_APART = set(os.environ.get("SND_APART", "").split())
 HOT_NAMES |= HOT_APART
+HOT_NAMES -= set(os.environ.get("SND_LESS", "").split())
 IR_DEF = re.compile(r"^(define [^\n]*?@\"?([\w.]+)\"?\([^\n]*\)(?: unnamed_addr| local_unnamed_addr)?)( #\d+[^\n]*\{)$",
                     re.M)
 

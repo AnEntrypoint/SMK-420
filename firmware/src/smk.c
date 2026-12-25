@@ -214,7 +214,7 @@ static void say(const char *text, uint32_t row)
 #include "ota.c"
 
 _Static_assert(PLACES_FROM == FL_GAP_LO && PLACES_FROM + PLACE_SECTORS * SECTOR_BYTES == FL_GAP_HI, "STORE keeps to its own sectors");
-static writer_t store_writer __attribute__((section(".pool"), aligned(4)));
+static writer_t store_writer __attribute__((section(".late"), aligned(4)));
 static uint8_t store_may;
 static int view_turn(void);
 static void screen_turn(int seen);

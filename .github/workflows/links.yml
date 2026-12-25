@@ -11,7 +11,7 @@ permissions: {contents: read}
 jobs:
   link:
     name: every commit links and fits
-    strategy: {fail-fast: false, matrix: {lab: [apart, apartless, mixA, mixC]}}
+    strategy: {fail-fast: false, matrix: {lab: [sndall, notes, sndnodrum, loops]}}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
