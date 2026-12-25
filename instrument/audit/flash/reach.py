@@ -12,6 +12,7 @@ MORE = re.compile(r"^\s*(r\d+) ([+-])= " + NUMBER + r"(?:\s|$)")
 COPY = re.compile(r"^\s*(r\d+) = (r\d+)\s*#?\s*$")
 WRITES = re.compile(r"^\s*(r\d+)(?:_r\d+)? (?:=|\+=|-=|&=|\|=|\^=|\*=|<<=|>>=)")
 CLOSES = re.compile(r"^\s*\}.*<.* : [0-9a-f]+ >\s*$")
+BARE = re.compile(r"\[(r\d+)(?:\+\+|--)?\s*\]")
 MEMORY = re.compile(r"\[(r\d+)\s*\+\s*" + NUMBER + r"\]")
 
 
@@ -33,15 +34,16 @@ def word(text):
     return int(text, 0) & 0xFFFFFFFF
 
 
-def touched(code, apart=None):
-    known, seen, far = {}, set(), set() if apart is None else apart
+def touched(code, reached=None):
+    known, seen, at = {}, set(), set() if reached is None else reached
     for _, text in code:
         text = re.sub(r"<[^>]*>|: [0-9a-f]+ >", "", text)
         for base, offset in MEMORY.findall(text):
             if base in known:
-                seen.add(known[base] + word(offset) & 0xFFFFFFFF)
+                at.add(known[base] + word(offset) & 0xFFFFFFFF)
             else:
-                far.add(word(offset))
+                seen.add(word(offset))
+        at.update(known[base] for base in BARE.findall(text) if base in known)
         for part in MEMORY.sub("", text).split("#"):
             add, copy, fixed, more = ADD.match(part), COPY.match(part), SET.match(part), MORE.match(part)
             if more:
@@ -51,7 +53,7 @@ def touched(code, apart=None):
                 seen.add(known[add[1]])
                 continue
             if add:
-                far.add(word(add[4]))
+                seen.add(word(add[4]))
                 known.pop(add[1], None)
                 continue
             seen.update(word(value) for value in re.findall(NUMBER, part))
@@ -63,7 +65,7 @@ def touched(code, apart=None):
                 gone = WRITES.match(part)
                 if gone:
                     known.pop(gone[1], None)
-    return seen
+    return seen | at
 
 
 def sizes(folder, program):
@@ -82,13 +84,13 @@ def look(folder, program):
     callers = collections.defaultdict(set)
     facts = collections.defaultdict(set)
     for name, lines in code.items():
-        far = set()
-        seen = touched(lines, far)
+        at = set()
+        seen = touched(lines, at)
         for what, block in (("SPI0", SPI0), ("the cache port", CACHE_PORT), ("the flash pins", FLASH_PINS)):
-            if any(value in block for value in seen):
+            if any(value in block for value in at):
                 facts[what].add(name)
-            if any(value in block for value in far):
-                facts[what + ", as a distance from an address not known"].add(name)
+            elif any(value in block for value in seen):
+                facts[what + ", a number like it that is not reached"].add(name)
         for _, text in lines:
             for value in re.findall(r": ([0-9a-f]+) >", text):
                 target = starts.get(int(value, 16))
@@ -173,7 +175,7 @@ def report(folder):
     lines = handed_on(folder)
     for program in ("melodee", "loader", "stub"):
         code, callers, facts = look(folder, program)
-        for what in ("SPI0", "the cache port", "the flash pins", "an address inside the driver", *(w for w in sorted(facts) if ", as a distance" in w)):
+        for what in ("SPI0", "the cache port", "the flash pins", "an address inside the driver", *(w for w in sorted(facts) if ", a number like it" in w)):
             lines.append(f"{program}: {what}: " + (", ".join(sorted(facts[what])) or "nobody"))
         for name in ("fl_erase4k_ram", "fl_prog_ram"):
             lines += [f"{program}: {name}: {path}" for path in paths(callers, name) if name in code]
