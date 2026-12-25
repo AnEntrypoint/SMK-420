@@ -5,7 +5,7 @@ Nothing has run on a real keyboard, and nobody may flash it before the owner say
 
 **Shown on GitHub Actions**
 - Controls, screen, link, bounds and the emulated rig: green; each check has planted faults that it catches.
-- Time: every set of the fit list under 445 us a block on the first core, the tightest 428.5 (run 51800896737). Idle keys cost nothing in the input scan.
+- Time: every set of the fit list under 445 us a block on the first core, the tightest 428.5 (run 51800896737; the last package is run 51829798183). Idle keys cost nothing in the input scan.
 - Storage: the model of STORE plays every scene with power cuts, 96 million comparisons, none wrong, and the proofs of the flash map hold (run 51799653438).
   Its scene S24 now also loads loops with values of their own and catches the two planted faults it had missed (run 51781564727).
 - Stored sets, messages, UNDO and moves: the audit's own programs (`audit-parsers`) are green but for the one named below. On 25 December they led to repairs in
@@ -14,6 +14,8 @@ Nothing has run on a real keyboard, and nobody may flash it before the owner say
   that waited), the length of a late note on the glass, the FX lamp of a sound with its own echo, and in the player's own rules.
   A second round of 119 plays had 8 finds, and one was a fault: a long take with NOTE REPEAT on many drums made a block late (A83). A hit now costs the same however long the take is.
   A third round of 101 plays had 7 finds, and one was a fault: the line of a loop that begins more than a round ahead stood in the wrong place on the glass (A84).
+  A fourth round of 113 plays had 3 finds, and one was a fault: CLEAR ALL with a full UNDO took longer than a block, as did loading a set while it plays (A85). Both copy by words now.
+- The whole flash audit (`audit-flash`) runs again. Its plays had gone out of date with STORE's page and the size of a set; the red proofs `torn`, `broken` and `before` catch every planted fault.
 - Loops of the second core that end at a value read from memory (A75): none left (run 51758975907).
 - Sounds: 64, and 13 kits, all in `sound/passed.h`.
 
@@ -24,6 +26,8 @@ Nothing has run on a real keyboard, and nobody may flash it before the owner say
 - `smk37-emulator`, `random`: a key is sometimes called late, 6.0 to 9.2 ms where 6 are allowed. Looked at closely in seven plays: five had CRUSH at full or were almost silent, one sound rises slowly,
   so the start cannot be seen in what is heard; one stays open (seed 11653800007, setup A, 6.9 ms, CRUSH at full behind a filter). One pad's light answered after 67 ms where 60 are allowed, as its take ended.
   UNDO after CLEAR ALL brings a new length back at once that was still waiting for the seam (seed 72625560008): meant so, the player calls it a difference.
+- `audit-flash`, `now`: 173 of 174 hold. D8 is red and true: an install over V016 that is cut half way does not finish by itself. The keyboard goes to USB download mode, and a computer has to repeat the install,
+  because the start code only takes an update loader that our own firmware has put at 0xBB000, and V016 puts it at 0xBC000. Taking both would change the start code, which is the owner's to decide.
 - `audit-parsers`, `loops_model`: the plain model does not know that a note just struck by hand is left out in its first round. `loops_model_past` leaves that out and is green.
 
 **Not judged, or changed since**
