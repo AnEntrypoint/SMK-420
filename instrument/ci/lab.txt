@@ -1,4 +1,4 @@
-none|fit|SND_HOT=|
-ten|fit look||
-mix|fit||instrument/ci/lab/mix.patch
-tenplus|fit|SND_MORE=snd_curve snd_part_open snd_drums_open snd_rig_raise snd_filter_channel snd_filter_steps snd_rig_close|
+apart|fit look|SND_APART=snd_rig_mix_apart snd_rig_put snd_rig_raise|
+apartless|fit|SND_APART=snd_rig_mix_apart snd_rig_put snd_rig_raise snd_drums_open snd_filter_channel|
+mixA|fit|SND_APART=snd_rig_mix_apart snd_rig_put snd_rig_raise|instrument/ci/lab/mixA.patch
+mixC|fit look|SND_APART=snd_rig_mix_apart snd_rig_put snd_rig_raise|instrument/ci/lab/mixC.patch

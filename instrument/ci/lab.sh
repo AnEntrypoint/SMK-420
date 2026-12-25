@@ -2,7 +2,7 @@ set -uo pipefail
 root=$PWD
 fit=$root/instrument/emu/target/release/fit
 while IFS='|' read -r name mode sets patch; do
-  [ -n "$name" ] || continue
+  [ "$name" = "$LAB_ONLY" ] || continue
   out=$RUNNER_TEMP/lab/$name
   mkdir -p "$out/pictures"
   [ -z "$patch" ] || git apply "$patch" || { echo "LAB $name patch refused"; continue; }
@@ -10,7 +10,7 @@ while IFS='|' read -r name mode sets patch; do
   [ -z "$patch" ] || git apply -R "$patch"
   echo "LAB $name built $ok: $(grep -aE 'fast memory:' "$out/build.log" | tail -1)"
   grep -a '^hot:' "$out/build.log" | sed "s/^/LAB $name /"
-  [ $name != ten ] || awk '$1 ~ /^01c/ && $NF !~ /^_/ {print "SYM", $1, $(NF-2), $(NF-1), $NF}' "$out/symbols.txt"
+  awk '$1 ~ /^01c/ && $NF !~ /^_/ {print "SYM", $1, $(NF-2), $(NF-1), $NF}' "$out/symbols.txt"
   [ $ok = yes ] || { tail -4 "$out/told.txt" | sed "s/^/LAB $name /"; continue; }
   grep -aE ' snd_part_plays| snd_drum_block| job_timed| instrument_block|snd_rig_chain|snd_voice_waves|snd_rig_drums_close' "$out/symbols.txt" | awk -v n="$name" '{print "LAB", n, $NF, $(NF-1)}'
   case $mode in *fit*) echo "$name" >> "$RUNNER_TEMP/fits" ;; esac

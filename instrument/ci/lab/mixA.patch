@@ -12,7 +12,7 @@ index 9997838..fa0bc45 100644
      snd_job_run(&rig, SND_JOB_STAB_CLOSE, 0);
      snd_job_run(&rig, SND_JOB_PAD_CLOSE, 0);
 diff --git a/instrument/sound/chip/src/main.rs b/instrument/sound/chip/src/main.rs
-index d03e113..db738a9 100644
+index d03e113..c6f196c 100644
 --- a/instrument/sound/chip/src/main.rs
 +++ b/instrument/sound/chip/src/main.rs
 @@ -67,9 +67,9 @@ fn both_cores(took: &[f64; 7]) -> f64 {
@@ -23,7 +23,7 @@ index d03e113..db738a9 100644
 +const JOBS: usize = 19;
  const STYLES: u32 = 11;
 -const TRACK_OF: [usize; JOBS] = [4, 3, 4, 2, 3, 4, 4, 4, 2, 2, 2, 2, 5, 1, 3, 3, 3, 0];
-+const TRACK_OF: [usize; JOBS] = [4, 3, 6, 2, 3, 4, 4, 4, 2, 2, 2, 2, 5, 1, 3, 3, 3, 4, 0];
++const TRACK_OF: [usize; JOBS] = [4, 3, 6, 2, 3, 5, 0, 1, 4, 4, 4, 2, 2, 2, 2, 3, 3, 3, 4];
  
  const CHOSEN: u32 = 0;
  const SETTLED: u32 = 1;
@@ -46,7 +46,7 @@ index d03e113..db738a9 100644
          most = most.max(end + mix);
          under = under.max(end + mix - f64::from(seen));
 diff --git a/instrument/sound/jobs.h b/instrument/sound/jobs.h
-index 1a2668d..2af01dd 100644
+index 1a2668d..804b1ed 100644
 --- a/instrument/sound/jobs.h
 +++ b/instrument/sound/jobs.h
 @@ -25,9 +25,9 @@
@@ -54,10 +54,11 @@ index 1a2668d..2af01dd 100644
  enum { SND_PAD_PIECES = 3, SND_STAB_PIECES = 4 };
  enum {
 -    SND_JOB_DRUMS_OPEN, SND_JOB_PARTS_OPEN, SND_JOB_DRUMS_CLOSE, SND_JOB_STAB_CLOSE, SND_JOB_PAD_CLOSE, SND_JOB_DRUMS_PIECE,
-+    SND_JOB_DRUMS_OPEN, SND_JOB_PARTS_OPEN, SND_JOB_JOIN, SND_JOB_STAB_CLOSE, SND_JOB_PAD_CLOSE, SND_JOB_DRUMS_PIECE,
-     SND_JOB_STAB_PIECE = SND_JOB_DRUMS_PIECE + SND_DRUM_PIECES, SND_JOB_EFFECTS = SND_JOB_STAB_PIECE + SND_STAB_PIECES,
+-    SND_JOB_STAB_PIECE = SND_JOB_DRUMS_PIECE + SND_DRUM_PIECES, SND_JOB_EFFECTS = SND_JOB_STAB_PIECE + SND_STAB_PIECES,
 -    SND_JOB_LEAD, SND_JOB_PAD_PIECE, SND_JOB_BASS = SND_JOB_PAD_PIECE + SND_PAD_PIECES, SND_JOBS
-+    SND_JOB_LEAD, SND_JOB_PAD_PIECE, SND_JOB_DRUMS_CLOSE = SND_JOB_PAD_PIECE + SND_PAD_PIECES, SND_JOB_BASS, SND_JOBS
++    SND_JOB_DRUMS_OPEN, SND_JOB_PARTS_OPEN, SND_JOB_DRUMS_CLOSE, SND_JOB_JOIN, SND_JOB_STAB_CLOSE, SND_JOB_PAD_CLOSE, SND_JOB_EFFECTS, SND_JOB_BASS, SND_JOB_LEAD, SND_JOB_DRUMS_PIECE,
++    SND_JOB_STAB_PIECE = SND_JOB_DRUMS_PIECE + SND_DRUM_PIECES, SND_JOB_PAD_PIECE = SND_JOB_STAB_PIECE + SND_STAB_PIECES,
++    SND_JOBS = SND_JOB_PAD_PIECE + SND_PAD_PIECES
  };
  _Static_assert(SND_JOBS < 32, "a job is one bit");
  #define SND_JOB_BIT(job) (1u << (job))
@@ -70,31 +71,42 @@ index 1a2668d..2af01dd 100644
  typedef struct { volatile uint32_t word, seal; } snd_mark_t;
  typedef struct { snd_mark_t claimed, owned, done; uint32_t apart[2]; } snd_hand_t;
  typedef struct { snd_hand_t hand[2]; snd_mark_t go; } snd_jobs_t;
-@@ -76,6 +78,7 @@ static void snd_job_run(snd_rig_t *r, uint32_t job, uint32_t core)
+@@ -75,26 +77,28 @@ static void snd_jobs_start(snd_jobs_t *j) { snd_jobs_early(j); snd_jobs_go(j); }
+ static void snd_job_run(snd_rig_t *r, uint32_t job, uint32_t core)
  {
      if (job == SND_JOB_DRUMS_OPEN) snd_drums_open(&r->drums, SND_BLOCK);
-     else if (job == SND_JOB_PARTS_OPEN) { snd_rig_open(r, SND_STAB); snd_rig_open(r, SND_PAD); }
-+    else if (job == SND_JOB_JOIN) snd_rig_join(r, SND_BLOCK);
+-    else if (job == SND_JOB_PARTS_OPEN) { snd_rig_open(r, SND_STAB); snd_rig_open(r, SND_PAD); }
      else if (job == SND_JOB_DRUMS_CLOSE) snd_rig_drums_close(r, SND_BLOCK);
++    else if (job == SND_JOB_PARTS_OPEN) { snd_rig_open(r, SND_STAB); snd_rig_open(r, SND_PAD); }
++    else if (job == SND_JOB_JOIN) snd_rig_join(r, SND_BLOCK);
      else if (job == SND_JOB_STAB_CLOSE) snd_rig_close(r, SND_STAB);
      else if (job == SND_JOB_PAD_CLOSE) snd_rig_close(r, SND_PAD);
-@@ -83,13 +86,14 @@ static void snd_job_run(snd_rig_t *r, uint32_t job, uint32_t core)
-     else if (job < SND_JOB_EFFECTS) snd_rig_voices(r, SND_STAB, job - SND_JOB_STAB_PIECE, SND_STAB_PIECES, core);
+-    else if (job < SND_JOB_STAB_PIECE) snd_drums_piece(&r->drums, job - SND_JOB_DRUMS_PIECE, core, SND_BLOCK);
+-    else if (job < SND_JOB_EFFECTS) snd_rig_voices(r, SND_STAB, job - SND_JOB_STAB_PIECE, SND_STAB_PIECES, core);
      else if (job == SND_JOB_EFFECTS) snd_rig_effects(r, SND_BLOCK);
++    else if (job == SND_JOB_BASS) snd_rig_track_on(r, SND_BASS, core, SND_BLOCK);
      else if (job == SND_JOB_LEAD) snd_rig_track_on(r, SND_LEAD, core, SND_BLOCK);
 -    else if (job < SND_JOB_BASS) snd_rig_voices(r, SND_PAD, job - SND_JOB_PAD_PIECE, SND_PAD_PIECES, core);
-+    else if (job < SND_JOB_PAD_PIECE + SND_PAD_PIECES) snd_rig_voices(r, SND_PAD, job - SND_JOB_PAD_PIECE, SND_PAD_PIECES, core);
-     else snd_rig_track_on(r, SND_BASS, core, SND_BLOCK);
+-    else snd_rig_track_on(r, SND_BASS, core, SND_BLOCK);
++    else if (job < SND_JOB_STAB_PIECE) snd_drums_piece(&r->drums, job - SND_JOB_DRUMS_PIECE, core, SND_BLOCK);
++    else if (job < SND_JOB_PAD_PIECE) snd_rig_voices(r, SND_STAB, job - SND_JOB_STAB_PIECE, SND_STAB_PIECES, core);
++    else if (job >= SND_JOB_PAD_PIECE) snd_rig_voices(r, SND_PAD, job - SND_JOB_PAD_PIECE, SND_PAD_PIECES, core);
++    else snd_rig_drums_close(r, SND_BLOCK);
  }
  
  static uint32_t snd_job_tracks(uint32_t job)
  {
 -    if (job == SND_JOB_EFFECTS) return 1u << SND_TRACKS;
 +    if (job == SND_JOB_EFFECTS || job == SND_JOB_JOIN) return 1u << SND_TRACKS;
-+    if (job == SND_JOB_DRUMS_CLOSE) return 1u << SND_TRACK_DRUMS;
      if (job == SND_JOB_BASS) return 1u << SND_BASS;
      if (job == SND_JOB_LEAD) return 1u << SND_LEAD;
      if (job == SND_JOB_PARTS_OPEN) return 1u << SND_STAB | 1u << SND_PAD;
+     if (job == SND_JOB_PAD_CLOSE || job >= SND_JOB_PAD_PIECE) return 1u << SND_PAD;
+-    if (job == SND_JOB_STAB_CLOSE || (job >= SND_JOB_STAB_PIECE && job < SND_JOB_EFFECTS)) return 1u << SND_STAB;
++    if (job == SND_JOB_STAB_CLOSE || (job >= SND_JOB_STAB_PIECE && job < SND_JOB_PAD_PIECE)) return 1u << SND_STAB;
+     return 1u << SND_TRACK_DRUMS;
+ }
+ 
 @@ -106,6 +110,7 @@ static uint32_t snd_jobs_pick(uint32_t taken, uint32_t done)
      if (!(SND_JOB_DRUMS_PIECES & ~done)) ready |= SND_JOB_BIT(SND_JOB_DRUMS_CLOSE);
      if (!(SND_JOB_STAB_PARTS & ~done)) ready |= SND_JOB_BIT(SND_JOB_STAB_CLOSE);
