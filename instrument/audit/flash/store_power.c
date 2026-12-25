@@ -961,6 +961,7 @@ static void stops_and_compares(const char *what, uint32_t rest)
         instrument.loops.changes &= (uint16_t)~(1u << pad);
         instrument.loops.cursor[pad].ready = 0;
         loop_paces(&instrument.loops, pad, to.own[OWN_SPEED]);
+        instrument.loops.loop[pad] = loop_unheld(instrument.loops.loop[pad]);
         for (uint32_t own = 0; own < OWN_COUNT; own++) loop_derives(&instrument.loops.loop[pad], own);
     }
     moves_wake(&instrument);
