@@ -39,6 +39,9 @@
 #include "fm1_gpio.h"
 #include "fm1_cc.h"
 
+#ifndef ZEROED_AT_START
+#define ZEROED_AT_START ".pool"
+#endif
 #ifndef FM1_INPUT_IDLE
 #define FM1_INPUT_IDLE() ((void)0)
 #endif
@@ -123,8 +126,8 @@ static volatile uint8_t smk_padq_w, smk_padq_r;
 
 #define SMK_TRIM_FLASH 0xC1000u   /* USRTRIM: the factory calibration record ("trimdat"), never written here */
 /* 5-point velocity curves (trimdata, flash 0xC1000: +0x08 16 pads x 5 u16, +0xA8 37 keys x 5 u16) */
-static uint16_t smk_trim_pad[SMK_NPAD][5] __attribute__((section(".pool"), aligned(4)));   /* (.pool: RAM is full) */
-static uint16_t smk_trim_key[FM1_NKEY][5] __attribute__((section(".pool"), aligned(4)));
+static uint16_t smk_trim_pad[SMK_NPAD][5] __attribute__((section(ZEROED_AT_START), aligned(4)));   /* (.pool: RAM is full) */
+static uint16_t smk_trim_key[FM1_NKEY][5] __attribute__((section(ZEROED_AT_START), aligned(4)));
 static uint8_t smk_trim_ok;        /* 1: the factory record was taken (else the defaults) */
 /* VELOCITY (the menu, settings_persist.c): 0 NORMAL the curves as they are, 1 SOFT (lighter touch, louder),
  * 2 HARD, 3 FIXED 100 (as the FM-1's keys) */
@@ -132,7 +135,7 @@ static uint8_t smk_vel_curve;
 /* the last presses, for the console (`keys`): a key: src = key (| 0x40 struck again), a = T (0.1 ms units),
  * b = the curve's 1..1023; a pad: src = 0x80 | pad, a = the peak, b = the baseline; vel = what was sent */
 #define SMK_HITS 16u
-static struct { uint8_t src, vel; uint16_t a, b; } smk_hit[SMK_HITS] __attribute__((section(".pool"), aligned(4)));
+static struct { uint8_t src, vel; uint16_t a, b; } smk_hit[SMK_HITS] __attribute__((section(ZEROED_AT_START), aligned(4)));
 static uint8_t smk_hit_n;          /* presses logged (the next entry is smk_hit_n % SMK_HITS) */
 static void smk__log(uint32_t src, uint32_t vel, uint32_t a, uint32_t b)
 {
