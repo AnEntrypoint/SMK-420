@@ -93,6 +93,7 @@ Read = found by reading the source; run = reproduced by a machine.
 | A82 | A note let go while recording over a full loop stays on the glass as long as if it were still held; FX stays lit for a sound that comes with its own echo (REED GATE) | seeds 76816800024 and 76816800012 | a2ace41 | repaired on 25 December, with tests and breaks |
 | A83 | A long take with NOTE REPEAT on many drums makes blocks late: each hit, its end and its gate walk every note of the take | seed 11653820037, setup K, 62 s: hands 592 us, 729 of 725 | bbe4258 | repaired on 25 December: a hit starts from the one before, an end looks only at the notes that are open; test and breaks |
 | A84 | A loop whose beginning lies more than one round ahead (after STOP) shows its line in the wrong place, up to half the column off, until it begins | seed 72625500004, setup S, 13.5 s: row 128 instead of 78, for 1.04 s | 176967f | repaired on 25 December, with a test and a break |
+| A85 | One block comes too late when a stored set is loaded while loops play, and at CLEAR ALL when UNDO is full: sets and the places of UNDO are copied byte by byte, because they do not lie on whole words | `audit-flash` times (run 51822095712): hands 1108 to 1360 us of 725, 1 or 2 halves missed; seed 49116420033, setup K, 66.2 s: hands 728 us | 43c8eaf | repaired on 25 December: a set lies on whole words, copies and moves go by words |
 
 ## Ways to fail
 
