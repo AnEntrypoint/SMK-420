@@ -9,6 +9,19 @@ on:
 concurrency: {group: "sound-${{ github.ref }}-${{ inputs.part || 'all' }}", cancel-in-progress: false}
 permissions: {contents: read}
 jobs:
+  kits:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env: {BENCH: /tmp/bench, ONE_HELD: '1', PYTHONDONTWRITEBYTECODE: '1', OMP_NUM_THREADS: '1', OPENBLAS_NUM_THREADS: '1'}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with: {sparse-checkout: "instrument/sound\ninstrument/listen"}
+      - run: pip install -q --break-system-packages numpy scipy soundfile matplotlib
+      - run: |
+          cd instrument/listen/patch
+          python3 kits.py > /tmp/kits.txt 2>&1 & python3 gate.py > /tmp/gate.txt 2>&1 &
+          wait
+          grep -v '^    ' /tmp/kits.txt | cut -c1-400; echo ======; tail -90 /tmp/gate.txt | cut -c1-300
   test:
     if: contains(fromJSON('["all", "test"]'), inputs.part || 'all')
     runs-on: ubuntu-24.04
