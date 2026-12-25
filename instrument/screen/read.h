@@ -52,6 +52,21 @@ static uint32_t read_again(const screen_t *s, const uint16_t *glass, int32_t *x,
     return unlike;
 }
 
+static uint32_t read_wire(const screen_t *s, const uint16_t *glass)
+{
+    uint32_t on_wire = 0;
+    for (uint32_t row = 0; row < STAGE_ROWS; row++) for (uint32_t column = 0; column < STAGE_COLUMNS; column++) {
+        uint16_t piece[STAGE_BAND][STAGE_COLUMN];
+        for (uint32_t y = 0; y < STAGE_BAND; y++) for (uint32_t x = 0; x < STAGE_COLUMN; x++)
+            piece[y][x] = glass[(row * STAGE_BAND + y) * READ_SIDE + column * STAGE_COLUMN + x];
+        uint32_t sum = 2166136261u;
+        for (uint32_t y = 0; y < STAGE_BAND; y++) sum = scr_summed(sum, piece[y], STAGE_COLUMN / 2u);
+        if (!sum) sum = 1u;
+        if (sum != s->glass[row][column]) on_wire++;
+    }
+    return on_wire;
+}
+
 typedef struct { uint8_t ink[READ_SIDE][READ_SIDE]; int32_t w, h; } read_area_t;
 typedef struct { uint64_t of[4]; } read_column_t;
 

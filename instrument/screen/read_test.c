@@ -176,10 +176,11 @@ static void the_reader_sees(void)
 {
     int32_t x = -1, y = -1;
     uint32_t words = 0, columns = 0;
-    right(!read_again(&glass, dots, &x, &y), "the resting picture is the drawn one");
+    right(!read_wire(&glass, dots), "a settled glass has nothing on the wire");
     memcpy(other, dots, sizeof other);
     other[77 * 240 + 31] ^= 0x1000u;
     right(read_again(&glass, other, &x, &y) == 1u && x == 31 && y == 77, "one changed dot is found in its place");
+    right(read_wire(&glass, other) == 1u, "one changed dot is one column on the wire");
     for (uint32_t n = 0; n < glass.items; n++) {
         const stage_item_t *i = &glass.item[n];
         char has[READ_ROOM], want[READ_ROOM];
@@ -200,6 +201,19 @@ static void the_reader_sees(void)
         columns++;
     }
     right(words >= 2u && columns >= 1u, "words and columns stand on the resting picture");
+    memcpy(other, dots, sizeof other);
+    for (uint32_t row = 220; row < 240u; row++) other[row * 240u + 49] ^= 0x1000u;
+    right(read_wire(&glass, other) == 1u, "a beat line on the wire is one column");
+    colour_t light[PAD_COUNT];
+    lights_pads(&in, &view, light);
+    agree_t trial = {0};
+    trial.patient_ms = 100;
+    agree(&trial, &glass, other, &in, light, 1000);
+    agree(&trial, &glass, other, &in, light, 1000 + AGREE_WIRE_MS - 100);
+    right(!trial.wrong[AGREE_GLASS], "a piece on the wire is not a contradiction");
+    agree(&trial, &glass, other, &in, light, 1000 + AGREE_WIRE_MS + 200);
+    agree(&trial, &glass, other, &in, light, 1000 + AGREE_WIRE_MS + 400);
+    right(trial.wrong[AGREE_GLASS] > 0u, "a piece that never arrives is a contradiction");
 }
 
 int main(int count, char **words)

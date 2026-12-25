@@ -11,11 +11,11 @@ static const char *const AGREE_RULE[AGREE_RULES] = {
     "the glass is what was drawn", "a word on the glass is the word meant", "a column is the state of its loop", "a column has the letter of what sounds in it", "a column has the bars of its loop", "the line is where the loop is",
     "a pad's light is what its column says", "a held button shows its page", "a button let go is gone from the glass", "a turned control shows its value", "a turned control shows its name", "the tempo", "the sound", "how long the take is",
     "the lit key is the one chosen", "a loop shown as muted does not sound", "a loop shown as running sounds", "the beat"};
-enum { AGREE_SETTLES_MS = 350, AGREE_TOUCH_MS = 1700 };
+enum { AGREE_SETTLES_MS = 350, AGREE_TOUCH_MS = 1700, AGREE_WIRE_MS = 500 };
 typedef struct {
     uint32_t looked[AGREE_RULES], wrong[AGREE_RULES], told, hold, hold_ms, knob, knob_ms, touched_ms, still_ms[READ_PADS], runs_ms[READ_PADS], heard_ms[READ_PADS], latest[READ_PADS], period[READ_PADS];
     uint8_t still[READ_PADS], runs[READ_PADS], began;
-    uint32_t patient_ms, slot, failing[AGREE_RULES][READ_PADS];
+    uint32_t patient_ms, slot, wire_since_ms, failing[AGREE_RULES][READ_PADS];
     char list[4096];
 } agree_t;
 
@@ -234,8 +234,9 @@ static void agree(agree_t *a, const screen_t *s, const uint16_t *glass, const in
     a->list[0] = 0;
     a->slot = 0;
     for (uint32_t pad = 0; pad < PAD_COUNT; pad++) erases |= (uint32_t)agree_erases(i, pad);
-    uint32_t unlike = read_again(s, glass, &x, &y);
-    agree_on(a, AGREE_GLASS, !unlike, ms, "%u dots differ, the first at %d, %d, scene %s", unlike, x, y, READ_SCENE[s->scene]);
+    uint32_t unlike = read_again(s, glass, &x, &y), on_wire = read_wire(s, glass);
+    a->wire_since_ms = on_wire ? a->wire_since_ms ? a->wire_since_ms : ms : 0;
+    agree_on(a, AGREE_GLASS, !unlike || on_wire && ms - a->wire_since_ms < AGREE_WIRE_MS, ms, "%u dots differ, the first at %d, %d, scene %s, %u columns on the wire", unlike, x, y, READ_SCENE[s->scene], on_wire);
     agree_words(a, s, glass, ms);
     a->slot = 0;
     int between = mc_there(i) && ms - a->hold_ms < AGREE_SETTLES_MS;
