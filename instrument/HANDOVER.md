@@ -19,8 +19,9 @@ Nothing has run on a real keyboard, and nobody may flash it before the owner say
 - `sound`, job random-0: made-up extreme scenes take up to 903 us of 725. A set that dense loses notes by the rule for crowded blocks.
 - `audit-static`, chip part: the owner's aim of 362 us (half of a block) is missed, 414.8 on the first core and 378.0 on the second;
   and hands with moves take 196 us in one block when the cache is emptied all the time.
-- `smk37-emulator`, `random`: rarely an answer is a little late in a made-up scene: a key after 6.0 to 7.5 ms where 6 are allowed (linked to an MC-420, seeds 76816840022 and 11653800007),
-  a pad's light after 67 ms where 60 are (seed 11653860020), and once two pads just erased still stood as being erased (seed 11653800021, setup K). Causes not found.
+- `smk37-emulator`, `random`: rarely an answer is a little late in a made-up scene: a key after 6.0 to 9.2 ms where 6 are allowed (linked to an MC-420, seeds 76816840022, 11653800007 and 11653820018),
+  a pad's light after 67 ms where 60 are (seed 11653860020), and once two pads just erased still stood as being erased (seed 11653800021, setup K).
+  One play had a late block, two missed by the converter, just after CLEAR ALL and < (seed 11653820037, setup K, run 51797116538). Causes not found.
 - `audit-parsers`, `loops_model`: the plain model does not know that a note just struck by hand is left out in its first round. `loops_model_past` leaves that out and is green.
 
 **Not judged, or changed since**
