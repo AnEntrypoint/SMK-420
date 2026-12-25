@@ -217,7 +217,6 @@ static void links_lost(void)
 static void instrument_events(void)
 {
     static uint64_t keys_were;
-    static uint16_t faders_were[CONTROL_FADERS];
     if (instrument.acting) act_ends(&instrument);
     links_lost();
     link_looks();
@@ -269,7 +268,7 @@ static void instrument_events(void)
     }
     keys_were = keys;
     if (fm1_in.adc_ok > 64u) {
-        for (uint32_t f = 0; f < CONTROL_FADERS; f++) if (fm1_in.fad_raw[f] != faders_were[f]) { instrument_fader(&instrument, f, fm1_in.fad_raw[f]); faders_were[f] = fm1_in.fad_raw[f]; }
+        for (uint32_t f = 0; f < CONTROL_FADERS; f++) instrument_fader(&instrument, f, fm1_in.fad_raw[f]);
         instrument_bend(&instrument, wheel_bend(&bend_wheel, fm1_in.wheel[0], fm1_ms));
         pedal_turn(fm1_in.pedal);
         instrument_wheel(&instrument, wheel_up(&up_wheel, fm1_in.wheel[1]));
