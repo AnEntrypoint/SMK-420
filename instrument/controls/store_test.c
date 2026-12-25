@@ -754,6 +754,7 @@ static void hands_while_it_comes(void)
     for (uint32_t act = 0; act < ACTS; act++) for (uint32_t after = 0; after < 14; after++) {
         power_on();
         in.now.value[0][J_SET] = (int16_t)place_value(J_SET, 0);
+        in.moment[2].used = 0;
         bring_asks(&in, 1);
         for (uint32_t n = 0; n < 4000 && in.bring.state != BRING_LINES; n++) turn();
         EXPECT("moves are coming", in.bring.state == BRING_LINES);
