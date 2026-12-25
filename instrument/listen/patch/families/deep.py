@@ -323,7 +323,7 @@ KITS = {
             'HIGH_PERC': HUSH | dict(note=78, drop=0.45, drop_time=0.14, decay=0.42, click=0.03, ring=0.27, ratio=2, noise=0, side=0.28, level=0.22),
             'TOM': HUSH | dict(note=45, drop=0.2, decay=0.3, push=1.2, click=0.05, ring=0.4, ratio=2.0, noise=0, air=72, air_decay=0.05, side=-0.15, level=0.4674,
                         vary=0.15),
-            'CLOSED_HAT': HUSH | dict(tone=0, air=114, air_width=0.7, air_high=0.1, air_decay=0.035, side=-0.12, level=6.2, follow=0.3, vary=0.05, air_attack=0.003),
+            'CLOSED_HAT': HUSH | dict(tone=0, air=114, air_width=0.7, air_high=0.1, air_decay=0.035, side=-0.12, level=3.4, follow=0.3, vary=0.05, air_attack=0.003),
             'OPEN_HAT': HUSH | dict(note=93, tone=0.15, ring=1.2, ratio=2.0, air=106, air_width=0.75, air_high=0.2, air_decay=0.35, side=0.12, level=0.629, follow=0.3,
                         vary=0.08, air_attack=0.004),
             'SHAKER': HUSH | dict(tone=0.1, air=107, air_width=0.6, air_high=0.08, air_decay=0.15, side=0.25, level=1.5945, follow=0.3, vary=0.08, air_attack=0.006),
