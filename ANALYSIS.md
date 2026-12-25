@@ -92,6 +92,7 @@ Read = found by reading the source; run = reproduced by a machine.
 | A81 | A drum whose colour knob is put back to the middle while it sounds never ends: it stands at a constant level (165 of 32767 heard at the converter), counts as sounding in every block and is let go only by its next hit | seed 76816800012: no note, no echo, one drum with `sounds` set and a level that does not move | a2ace41 | repaired on 25 December, with a test over every drum of every kit |
 | A82 | A note let go while recording over a full loop stays on the glass as long as if it were still held; FX stays lit for a sound that comes with its own echo (REED GATE) | seeds 76816800024 and 76816800012 | a2ace41 | repaired on 25 December, with tests and breaks |
 | A83 | A long take with NOTE REPEAT on many drums makes blocks late: each hit, its end and its gate walk every note of the take | seed 11653820037, setup K, 62 s: hands 592 us, 729 of 725 | bbe4258 | repaired on 25 December: a hit starts from the one before, an end looks only at the notes that are open; test and breaks |
+| A84 | A loop whose beginning lies more than one round ahead (after STOP) shows its line in the wrong place, up to half the column off, until it begins | seed 72625500004, setup S, 13.5 s: row 128 instead of 78, for 1.04 s | 176967f | repaired on 25 December, with a test and a break |
 
 ## Ways to fail
 
