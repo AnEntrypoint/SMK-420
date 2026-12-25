@@ -745,6 +745,8 @@ static void hands_while_it_comes(void)
     in.phrase.sound = SOUND_PAD;
     phrase_t phrase = in.phrase;
     uint32_t whole = lines_kept(&in.lines, shaped[0]);
+    uint32_t setups = 0;
+    for (uint32_t m = 0; m < MOMENTS; m++) setups |= (uint32_t)(in.moment[m].used != 0) << m;
     EXPECT("two moves run, one sleeps for its setup", whole == 2);
     open_store();
     tap(OCTAVE_UP);
@@ -755,6 +757,9 @@ static void hands_while_it_comes(void)
         bring_asks(&in, 1);
         for (uint32_t n = 0; n < 4000 && in.bring.state != BRING_LINES; n++) turn();
         EXPECT("moves are coming", in.bring.state == BRING_LINES);
+        uint32_t used = 0;
+        for (uint32_t m = 0; m < MOMENTS; m++) used |= (uint32_t)(in.moment[m].used != 0) << m;
+        EXPECT("the setups of the set are all there", setups >> 2 & 1u && used == setups);
         if (act == PLAYED) play_pressed(&in);
         for (uint32_t n = 0; n < after && in.bring.state == BRING_LINES; n++) turn();
         if (act == TURNED) own_set(&in, NO_HOLD, K8, 5000);
