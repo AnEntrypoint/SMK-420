@@ -1,50 +1,15 @@
 name: try
-run-name: "try ${{ inputs.tests }} ${{ inputs.proofs }} ${{ inputs.load && 'load' || '' }}"
 on:
   workflow_dispatch:
-    inputs:
-      tests: {description: test programs of instrument/controls or instrument/sound without _test.c, type: string, default: ''}
-      proofs: {description: the last so many lines of breaks.txt or the file names they begin with, type: string, default: ''}
-      screen: {description: the screen's player and far tests, type: boolean, default: false}
-      load: {description: build the package and measure the block, type: boolean, default: false}
-concurrency: {group: "try-${{ (endsWith(github.run_number, '0') || endsWith(github.run_number, '2') || endsWith(github.run_number, '4') || endsWith(github.run_number, '6') || endsWith(github.run_number, '8')) && 'even' || 'odd' }}", queue: max}
 permissions: {contents: read}
 jobs:
-  test:
-    if: inputs.tests != '' || inputs.proofs != '' || inputs.screen
+  s24:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    env: {TESTS: '${{ inputs.tests }}', PROOFS: '${{ inputs.proofs }}'}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: {at: [HEAD, 85bd772, 1bc5ef7, e50720f]}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-      - if: inputs.tests != ''
-        run: |
-          one() {
-              from=instrument/controls; [ -f "$from/$1_test.c" ] || from=instrument/sound
-              mkdir -p "$RUNNER_TEMP/waves/$1"
-              gcc -std=gnu11 -O2 -Wall -Wextra -Wno-unused-function -fsanitize=address,undefined -fno-sanitize-recover=all -o "$RUNNER_TEMP/$1" "$from/$1_test.c" -lm -pthread && timeout 1500 "$RUNNER_TEMP/$1" "$RUNNER_TEMP/waves/$1" > "$RUNNER_TEMP/$1.txt" 2>&1
-              code=$?
-              echo "== $1 exit $code"
-              grep -m 30 -E "FAIL|ERROR|runtime error" "$RUNNER_TEMP/$1.txt" || true
-              tail -n 3 "$RUNNER_TEMP/$1.txt"
-              return $code
-          }
-          export -f one
-          printf '%s\n' $TESTS | grep -E '^[a-z_]+$' | xargs -P 4 -I{} bash -c 'one {}'
-      - if: always() && inputs.tests != ''
-        run: python3 instrument/controls/reach.py && python3 instrument/controls/writers.py
-      - if: always() && inputs.screen
-        run: |
-          for test in player far; do
-              gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Wno-unused-function -fsanitize=address,undefined -fno-sanitize-recover=all -o "$RUNNER_TEMP/${test}_test" "instrument/screen/${test}_test.c" -lm || failed=1
-          done
-          mkdir -p "$RUNNER_TEMP/player" "$RUNNER_TEMP/far"
-          "$RUNNER_TEMP/player_test" "$RUNNER_TEMP/player" || failed=1
-          "$RUNNER_TEMP/far_test" instrument/screen/messages.txt "$RUNNER_TEMP/far" || failed=1
-          exit ${failed:-0}
-      - if: always() && inputs.proofs != ''
-        run: python3 instrument/controls/breaks.py instrument/controls "$PROOFS"
-  package:
-    if: inputs.load
-    uses: ./.github/workflows/links.yml
-    with: {load: true}
+        with: {fetch-depth: 0}
+      - run: git checkout -q ${{ matrix.at }} -- instrument/audit/flash/store_power.c && AUDIT_JOBS=4 python3 instrument/audit/flash/store.py S24 | grep -vE "S24 .*(moves,|at most 0 ticks)"
