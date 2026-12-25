@@ -187,6 +187,9 @@ static volatile uint32_t smk_faint[2] = {0xFFFFFFFFu, 0xFFFFFFFFu};
 static volatile uint32_t smk_ledw[2]; /* per LED group: 0xFFFF0000 | low half (LED lines active low) */
 static volatile uint32_t smk_muxw = 0xFFFFFFC7u;  /* AND masks over the whole 32-bit word: only the low half */
 static uint8_t smk_col, smk_grp, smk_slot, smk_adc_slot = 0xFF;
+#define SMK_KEY_ROWS 0x1Fu
+#define SMK_BTN_ROWS 0x60u
+static uint8_t smk_moved = SMK_KEY_ROWS | SMK_BTN_ROWS;   /* rows that changed since the last frame, or are still being timed */
 
 /* ------------------------------------------------------------------ pins --- */
 static void smk__pin_in_pu(uint32_t port, uint32_t m)
@@ -395,9 +398,9 @@ static void smk__strike(uint32_t k, uint32_t now, uint32_t again)
     smk__log(k | (again ? 0x40u : 0u), vel, T, v);
 }
 
-static void smk__keys(uint32_t now)
+static uint32_t smk__keys(uint32_t now)              /* 1: a key is still being timed, so the next frame looks again */
 {
-    uint32_t k;
+    uint32_t k, timed = 0;
     for (k = 0; k < FM1_NKEY; k++) {
         uint32_t s = smk__closed(SMK_KEYC[k][0]) | smk__closed(SMK_KEYC[k][1]) << 1, st = fm1_in.ks_stab[k];
         uint32_t on = (uint32_t)(fm1_in.keys >> k) & 1u;
@@ -408,6 +411,7 @@ static void smk__keys(uint32_t now)
                 fm1_in.ks_rel[k] = 0;
                 continue;
             }
+            timed = 1;
             if (++fm1_in.ks_rel[k] < SMK_KEY_REL)
                 continue;
             fm1_in.ks_rel[k] = 0;
@@ -418,10 +422,13 @@ static void smk__keys(uint32_t now)
         }
         fm1_in.ks_rel[k] = 0;
         if (s == st) {                                    /* as settled; the note on with contact 2 open: count */
-            if (on && st == 1u && fm1_in.ks_open[k] != 0xFFu)
+            if (on && st == 1u && fm1_in.ks_open[k] != 0xFFu) {
                 fm1_in.ks_open[k]++;
+                timed = 1;
+            }
             continue;
         }
+        timed = 1;
         if (st == 0u)
             fm1_in.ks_t1[k] = now;                        /* contact 1 made (or both in one frame) */
         if (s == 3u) {                                    /* contact 2 made */
@@ -435,11 +442,12 @@ static void smk__keys(uint32_t now)
         }
         fm1_in.ks_stab[k] = (uint8_t)s;
     }
+    return timed;
 }
 
-static void smk__buttons(void)
+static uint32_t smk__buttons(void)                   /* 1: as smk__keys */
 {
-    uint32_t i;
+    uint32_t i, timed = (fm1_in.remote | fm1_in.remote_tap) != 0u;
     for (i = 0; i < FM1_NBTN; i++) {
         uint32_t closed = smk__closed(SMK_BTNC[i]), bit = 1u << i, on = (fm1_in.buttons & bit) != 0u;
         volatile uint8_t *c = &fm1_in.cnt[i];
@@ -452,6 +460,7 @@ static void smk__buttons(void)
             *c = 0;
             continue;
         }
+        timed = 1;
         if (++*c < (on ? SMK_DEB_RELEASE : SMK_DEB_PRESS))
             continue;
         *c = 0;
@@ -461,6 +470,7 @@ static void smk__buttons(void)
         else
             fm1_in.released |= bit;
     }
+    return timed;
 }
 
 static void smk__encoders(void)                    /* stock decoder: 3-state window, 4 counts a cycle */
@@ -514,11 +524,25 @@ static void smk__leds(void)                        /* the next frame shows the o
     smk_grp = (uint8_t)g;
 }
 
+FM1_INLINE void smk__column(uint32_t col, uint32_t rows)
+{
+    smk_moved |= (uint8_t)(rows ^ fm1_in.raw[col]);
+    fm1_in.raw[col] = (uint8_t)rows;
+}
+
+static void smk__contacts(uint32_t now)            /* the keys and the buttons, when a contact of theirs moved or is timed */
+{
+    uint32_t moved = smk_moved;
+    smk_moved = 0;
+    if ((moved & SMK_KEY_ROWS) && smk__keys(now))
+        smk_moved |= SMK_KEY_ROWS;
+    if (((moved & SMK_BTN_ROWS) || fm1_in.remote || fm1_in.remote_tap) && smk__buttons())
+        smk_moved |= SMK_BTN_ROWS;
+}
+
 static void fm1__frame(void)
 {
-    uint32_t now = fm1_ticks();
-    smk__keys(now);
-    smk__buttons();
+    smk__contacts(fm1_ticks());
     smk__encoders();
     smk__leds();
     fm1_in.frames++;
@@ -676,7 +700,7 @@ static void fm1_input_tick(void)
         SMK_ADC_CON = 0;
         smk_adc_slot = 0xFF;
     }
-    fm1_in.raw[col] = (uint8_t)smk__rows();
+    smk__column(col, smk__rows());
     if (col == 0u)                                           /* a new frame: its LED group */
         smk__common(smk_grp);
     smk__latch();                                            /* the word shifted last tick */
