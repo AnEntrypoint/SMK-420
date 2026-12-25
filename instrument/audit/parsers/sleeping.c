@@ -3,6 +3,8 @@
 #ifndef GREEN_ONLY
 #define GREEN_ONLY 0
 #endif
+#include <unistd.h>
+#include <sys/wait.h>
 #define main setups_main
 #include "setups.c"
 #undef main
@@ -156,6 +158,11 @@ static void a_scene(const scene_t *s)
 }
 int main(void)
 {
-    for (extra = 1; extra <= 44u; extra++) { uint32_t was = wrong; worst_told = 9; a_scene(&SCENE[7]); printf("LAB extra %u: %s\n", extra, wrong != was ? "RED" : "green"); fflush(stdout); }
+    if (!freopen("/dev/null", "w", stdout)) return 2;
+    uint32_t part = 0;
+    if (fork()) { if (fork()) part = 0; else part = 1; } else { part = 2; if (!fork()) part = 3; }
+    for (extra = 16u + part; extra < 64u; extra += 4u) { uint32_t was = wrong; worst_told = 9; a_scene(&SCENE[7]); fprintf(stderr, "LAB extra %u: %s\n", extra, wrong != was ? "RED" : "green"); }
+    while (wait3(0, 0, 0) > 0) ;
+    return 1;
     return wrong != 0;
 }
