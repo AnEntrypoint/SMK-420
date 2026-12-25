@@ -25,7 +25,7 @@ static void agree_on(agree_t *a, uint32_t rule, int right, uint32_t ms, const ch
     a->looked[rule]++;
     if (right) { *failing = 0; return; }
     if (a->patient_ms) {
-        if (!*failing || ms - *failed > AGREE_GAP_MS) *failing = ms | 1u;
+        if (!*failing || ms - *failed > AGREE_GAP_MS) *failing = ms ? ms : 1u;
         *failed = ms;
         if (ms - *failing < a->patient_ms) return;
     }
