@@ -422,6 +422,44 @@ static int chain_is_whole(uint32_t pad, uint32_t notes)
     return seen == notes && c->count == notes;
 }
 
+static void hear_nothing(void *self, uint32_t tick, uint32_t part, uint32_t note, uint32_t velocity, uint32_t pad) { (void)self; (void)tick; (void)part; (void)note; (void)velocity; (void)pad; }
+
+static void a_place_found_before_is_the_place(void)
+{
+    static loops_t found, sought;
+    uint32_t same = 0, near = 0, tries = 0;
+    for (uint32_t round = 0; round < 40u; round++) {
+        fresh();
+        take(0, SHORTEST << any(4), 4u + any(40));
+        loops_finish(&l, now, 0);
+        run(30);
+        loop_t *p = &l.loop[0];
+        if (!loop_full(p)) continue;
+        p->speed = (int8_t)((int32_t)any(5) - 2);
+        p->start = (uint16_t)any(loop_period(p));
+        p->swing = (uint8_t)any(100);
+        l.play = hear_nothing;
+        uint32_t period = loop_ticks(p, loop_period(p)), origin = p->origin;
+        for (uint32_t n = 0; n < 50u; n++) {
+            uint32_t early = now + any(4u * period), late = early + any(any(4) ? 40u : 3u * period);
+            p->origin = early - (early - origin) % period;
+            cursor_t before = cursor_before(&l, p, early);
+            p->origin = late - (late - origin) % period;
+            found = sought = l;
+            found.cursor[0] = before;
+            sought.cursor[0].ready = CURSOR_NOWHERE;
+            uint32_t from = loop_read_at(p, late);
+            near += cursor_at(&l, p, before) < (int64_t)from - LATEST;
+            loop_run(&found, 0, late, from, from + 1u, p->speed);
+            loop_run(&sought, 0, late, from, from + 1u, p->speed);
+            tries++;
+            same += found.cursor[0].lap == sought.cursor[0].lap && found.cursor[0].note == sought.cursor[0].note && found.cursor[0].ready == CURSOR_STANDS && found.rest[0].due == sought.rest[0].due;
+        }
+    }
+    EXPECT("a place found some blocks before leads to the same note", tries >= 1000u && same == tries);
+    EXPECT("mostly it lies before the note", near > tries / 3u && near < tries);
+}
+
 static void a_long_take_costs_no_more_a_hit(void)
 {
     enum { DRUMS = 9, HITS = 100, APART = 60, HOLDS = 30 };
@@ -467,6 +505,7 @@ static void a_long_take_costs_no_more_a_hit(void)
 int main(void)
 {
     a_long_take_costs_no_more_a_hit();
+    a_place_found_before_is_the_place();
     a_change_that_lands_keeps_the_downbeat();
     an_early_hit_over_a_loop_is_heard_once();
     the_last_hit_is_heard_once();
