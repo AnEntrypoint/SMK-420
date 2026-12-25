@@ -245,7 +245,7 @@ static void the_reader_sees(void)
     right(late.wrong[AGREE_GLASS] > 0u, "one that never comes is told");
     agree_t seldom = {0}, stands = {0};
     seldom.patient_ms = stands.patient_ms = 100;
-    for (uint32_t n = 0; n < 6u; n++) { agree_on(&seldom, AGREE_LINE, 0, 1000u + 1000u * n, "one look"); agree_on(&stands, AGREE_LINE, 0, 1000u + 50u * n, "many looks"); }
+    for (uint32_t n = 0; n < 6u; n++) { agree_on(&seldom, AGREE_LINE, 0, 1000u + 1000u * n, "one look"); agree_on(&stands, AGREE_LINE, 0, 1000u + 60u * n, "many looks"); }
     right(!seldom.wrong[AGREE_LINE] && stands.wrong[AGREE_LINE] == 4u, "single looks far apart are no contradiction, one that stands is");
 }
 
