@@ -217,6 +217,8 @@ static void links_lost(void)
 static void instrument_events(void)
 {
     static uint64_t keys_were;
+    static uint16_t faders_were[CONTROL_FADERS];
+    if (instrument.acting) act_ends(&instrument);
     links_lost();
     link_looks();
     HANDS_TOOK(HANDS_LINKS);
@@ -259,7 +261,7 @@ static void instrument_events(void)
     }
     unheard &= buttons;
     buttons_were = buttons;
-    for (uint32_t e = 0; e < CONTROL_KNOBS; e++) instrument_turn(&instrument, e, turned[e]);
+    for (uint32_t e = 0; e < CONTROL_KNOBS; e++) if (turned[e]) instrument_turn(&instrument, e, turned[e]);
     for (int32_t pad; (pad = smk_pad_take()) >= 0;) instrument_pad(&instrument, (uint32_t)pad >> 8, (uint32_t)pad & 127u);
     for (uint64_t moved = keys ^ keys_were; moved; moved &= moved - 1u) {
         uint32_t k = (uint32_t)moved ? (uint32_t)__builtin_ctz((uint32_t)moved) : 32u + (uint32_t)__builtin_ctz((uint32_t)(moved >> 32));
@@ -267,7 +269,7 @@ static void instrument_events(void)
     }
     keys_were = keys;
     if (fm1_in.adc_ok > 64u) {
-        for (uint32_t f = 0; f < CONTROL_FADERS; f++) instrument_fader(&instrument, f, fm1_in.fad_raw[f]);
+        for (uint32_t f = 0; f < CONTROL_FADERS; f++) if (fm1_in.fad_raw[f] != faders_were[f]) { instrument_fader(&instrument, f, fm1_in.fad_raw[f]); faders_were[f] = fm1_in.fad_raw[f]; }
         instrument_bend(&instrument, wheel_bend(&bend_wheel, fm1_in.wheel[0], fm1_ms));
         pedal_turn(fm1_in.pedal);
         instrument_wheel(&instrument, wheel_up(&up_wheel, fm1_in.wheel[1]));
