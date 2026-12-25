@@ -12,7 +12,10 @@ enum {
 };
 enum { LOOP_EMPTY, LOOP_WAITING, LOOP_RECORDING, LOOP_PLAYING, LOOP_MUTED };
 enum { OWN_LEVEL, OWN_FILTER, OWN_DELAY, OWN_REVERB, OWN_PITCH, OWN_DECAY, OWN_DRIVE, OWN_START, OWN_SHAPES, OWN_SPEED = OWN_SHAPES + 8, OWN_NOTE_LENGTH, OWN_QUANTISE, OWN_SWING, OWN_COUNT };
-enum { OWN_MIDDLE = 8192, OWN_NO_GAIN = 12288, GATED = 128, BY_HAND = 1, BY_GATE = 2, SHIFTED_TICKS = 2 * TICKS_A_STEP, JUST_COUNT = 4 };
+enum { OWN_MIDDLE = 8192, OWN_NO_GAIN = 12288, GATED = 128, BY_HAND = 1, BY_GATE = 2, SHIFTED_TICKS = 2 * TICKS_A_STEP, JUST_COUNT = 4, OPENS = 32 };
+#ifndef CHAIN_STEP
+#define CHAIN_STEP() ((void)0)
+#endif
 
 typedef struct { uint16_t at, length, next; uint8_t note, velocity, part, by_hand; } note_t;
 typedef struct { uint16_t head, count; uint8_t owners, parts; } chain_t;
@@ -48,9 +51,9 @@ typedef struct {
     uint8_t groove;
     uint8_t just_at[LOOP_COUNT];
     uint16_t paced, headed, shifted, fresh, undone;
-    uint16_t free, notes_used, step, waits, changes, by_hand;
+    uint16_t free, notes_used, step, waits, changes, by_hand, last, open[OPENS];
     int8_t moved;
-    uint8_t backs, soundings, take, stopped, any_beat, closed;
+    uint8_t backs, soundings, take, stopped, any_beat, closed, last_in, opens, opens_lost;
     play_t play;
     void *self;
 } loops_t;
@@ -61,6 +64,7 @@ static void loops_start(loops_t *l, play_t play, void *self)
     for (uint32_t i = 0; i < NOTE_COUNT; i++) l->note[i].next = (uint16_t)(i + 1u < NOTE_COUNT ? i + 1u : NO_NOTE);
     for (uint32_t i = 0; i < LOOP_COUNT; i++) l->loop[i] = LOOP_NEW;
     l->take = NO_PAD;
+    l->last = NO_NOTE;
     l->play = play;
     l->self = self;
 }
@@ -100,6 +104,7 @@ static int loop_full(const loop_t *p) { return p->state == LOOP_PLAYING || p->st
 static void chain_drop(loops_t *l, uint32_t chain)
 {
     if (chain == NO_CHAIN || --l->chain[chain].owners) return;
+    if (l->last_in == chain) l->last = NO_NOTE;
     for (uint32_t i = l->chain[chain].head; i != NO_NOTE;) {
         uint32_t next = l->note[i].next;
         l->note[i].next = l->free;
@@ -137,11 +142,12 @@ static uint32_t chain_add(loops_t *l, uint32_t chain, note_t note)
 {
     uint32_t i = note_new(l);
     if (i == NO_NOTE) return NO_NOTE;
-    uint16_t *link = &l->chain[chain].head;
-    while (*link != NO_NOTE && l->note[*link].at <= note.at) link = &l->note[*link].next;
+    uint16_t *link = l->last != NO_NOTE && l->last_in == chain && l->note[l->last].at <= note.at ? &l->note[l->last].next : &l->chain[chain].head;
+    while (*link != NO_NOTE && l->note[*link].at <= note.at) { CHAIN_STEP(); link = &l->note[*link].next; }
     note.next = *link;
     l->note[i] = note;
-    *link = (uint16_t)i;
+    *link = l->last = (uint16_t)i;
+    l->last_in = (uint8_t)chain;
     l->chain[chain].count++;
     l->chain[chain].parts |= (uint8_t)(1u << (note.part & 7u));
     return i;
@@ -215,12 +221,15 @@ static int loops_record(loops_t *l, uint32_t pad, uint32_t now, int first_key_st
     l->loop[pad].origin = now;
     l->loop[pad].state = first_key_starts ? LOOP_WAITING : LOOP_RECORDING;
     l->take = (uint8_t)pad;
+    l->opens = l->opens_lost = 0;
     return 1;
 }
 
 SND_RARE static void chain_lets_go(loops_t *l, uint32_t chain, uint16_t *link)
 {
     uint16_t gone = *link;
+    if (l->last == gone) l->last = NO_NOTE;
+    for (uint32_t n = 0; n < l->opens; n++) if (l->open[n] == gone) l->open[n--] = l->open[--l->opens];
     *link = l->note[gone].next;
     l->note[gone].next = l->free;
     l->free = gone;
@@ -347,6 +356,16 @@ static int loops_overdub(loops_t *l, uint32_t pad)
     back_keep(l, pad, 0);
     if (loop_own_chain(l, pad) == NO_CHAIN) { if (l->backs) back_remove(l, l->backs - 1u); return 0; }
     l->take = (uint8_t)pad;
+    l->opens = l->opens_lost = 0;
+    return 1;
+}
+
+static int note_ends(loops_t *l, const loop_t *p, note_t *n, uint32_t part, uint32_t note, uint32_t at)
+{
+    if (n->length != OPEN || n->note != note || n->part != part) return 0;
+    uint32_t held = loop_full(p) ? (at + p->content - n->at) % p->content : at - n->at;
+    n->length = (uint16_t)(held ? held : 1u);
+    l->closed++;
     return 1;
 }
 
@@ -363,21 +382,24 @@ static int loops_note(loops_t *l, uint32_t part, uint32_t note, uint32_t velocit
     if (loop_full(p)) at = loop_read_at(p, now) % p->content;
     else if (at >= LONGEST) return 0;
     if (velocity && loop_full(p)) { l->by_hand_to[l->take] = now + 1u; l->by_hand |= (uint16_t)(1u << l->take); }
-    if (velocity) return chain_add(l, p->chain, (note_t){(uint16_t)at, OPEN, 0, (uint8_t)note, (uint8_t)velocity, (uint8_t)part, 1}) != NO_NOTE;
-    for (uint32_t i = l->chain[p->chain].head; i != NO_NOTE; i = l->note[i].next) {
-        note_t *n = &l->note[i];
-        if (n->length != OPEN || n->note != note || n->part != part) continue;
-        uint32_t held = loop_full(p) ? (at + p->content - n->at) % p->content : at - n->at;
-        n->length = (uint16_t)(held ? held : 1u);
-        l->closed++;
+    if (velocity) {
+        uint32_t i = chain_add(l, p->chain, (note_t){(uint16_t)at, OPEN, 0, (uint8_t)note, (uint8_t)velocity, (uint8_t)part, 1});
+        if (i == NO_NOTE) return 0;
+        if (l->opens < OPENS) l->open[l->opens++] = (uint16_t)i; else l->opens_lost = 1;
+        return 1;
     }
+    for (uint32_t n = 0; n < l->opens;) if (note_ends(l, p, &l->note[l->open[n]], part, note, at)) l->open[n] = l->open[--l->opens]; else n++;
+    for (uint32_t i = l->opens_lost ? l->chain[p->chain].head : (uint32_t)NO_NOTE; i != NO_NOTE; i = l->note[i].next) { CHAIN_STEP(); (void)note_ends(l, p, &l->note[i], part, note, at); }
     return 1;
 }
+
+static void note_gated(note_t *n, uint32_t drum) { if (n->length == OPEN && n->part == DRUM_PART && n->note == drum) n->by_hand |= BY_GATE; }
 
 SND_RARE static void loops_gated(loops_t *l, uint32_t drum)
 {
     if (l->take == NO_PAD) return;
-    for (uint32_t i = l->chain[l->loop[l->take].chain].head; i != NO_NOTE; i = l->note[i].next) if (l->note[i].length == OPEN && l->note[i].part == DRUM_PART && l->note[i].note == drum) l->note[i].by_hand |= BY_GATE;
+    for (uint32_t n = 0; n < l->opens; n++) note_gated(&l->note[l->open[n]], drum);
+    for (uint32_t i = l->opens_lost ? l->chain[l->loop[l->take].chain].head : (uint32_t)NO_NOTE; i != NO_NOTE; i = l->note[i].next) { CHAIN_STEP(); note_gated(&l->note[i], drum); }
 }
 
 static void loop_lands(loops_t *l, uint32_t pad, uint32_t rounds)

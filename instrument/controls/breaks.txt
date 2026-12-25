@@ -282,3 +282,9 @@ moves.h|moves_test.c|i->loops.stopped && e < i->lines.line + LINE_COUNT; e++) if
 loops.h|moves_test.c|p->state = loop_sounds(p) ? LOOP_MUTED : LOOP_PLAYING; }|}
 loops.h|moves_test.c|    if (l->changes >> pad & 1u) loop_lands(l, pad, (int32_t)|    if (0) loop_lands(l, pad, (int32_t)
 instrument.h|moves_test.c|    if (done && i->picked >= LOOP_COUNT) i->picked = i->picked_was;\n|
+loops.h|loops_test.c|l->last != NO_NOTE && l->last_in == chain && l->note[l->last].at <= note.at ?|0 ?
+loops.h|loops_test.c|l->last_in == chain && l->note[l->last].at <= note.at ?|l->last_in == chain ?
+loops.h|loops_test.c| else l->opens_lost = 1;|
+loops.h|loops_test.c|    if (l->last_in == chain) l->last = NO_NOTE;\n|
+loops.h|loops_test.c|    if (l->last == gone) l->last = NO_NOTE;\n|
+loops.h|loops_test.c|if (l->open[n] == gone) l->open[n--] = l->open[--l->opens];|;
