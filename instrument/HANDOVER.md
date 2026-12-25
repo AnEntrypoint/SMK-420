@@ -5,8 +5,8 @@ Nothing has run on a real keyboard, and nobody may flash it before the owner say
 
 **Shown on GitHub Actions**
 - Controls, screen, link, bounds and the emulated rig: green; each check has planted faults that it catches.
-- Time: every set of the fit list under 445 us a block on the first core, the tightest 428.5 (run 51758108137). Idle keys cost nothing in the input scan.
-- Storage: the model of STORE plays every scene with power cuts, 96 million comparisons, none wrong, and the proofs of the flash map hold (run 51766580876).
+- Time: every set of the fit list under 445 us a block on the first core, the tightest 428.5 (run 51800896737). Idle keys cost nothing in the input scan.
+- Storage: the model of STORE plays every scene with power cuts, 96 million comparisons, none wrong, and the proofs of the flash map hold (run 51799653438).
   Its scene S24 now also loads loops with values of their own and catches the two planted faults it had missed (run 51781564727).
 - Stored sets, messages, UNDO and moves: the audit's own programs (`audit-parsers`) are green but for the one named below. On 25 December they led to repairs in
   UNDO after STOP and PLAY, PLAY after notes on ARP, low keys that choose, damaged sets, speeds held over PLAY, and the last bend of a full round.
@@ -19,6 +19,8 @@ Nothing has run on a real keyboard, and nobody may flash it before the owner say
 - `sound`, job random-0: made-up extreme scenes take up to 903 us of 725. A set that dense loses notes by the rule for crowded blocks.
 - `audit-static`, chip part: the owner's aim of 362 us (half of a block) is missed, 414.8 on the first core and 378.0 on the second;
   and hands with moves take 196 us in one block when the cache is emptied all the time.
+- `smk37-emulator`, `random`: rarely an answer is a little late in a made-up scene: a key after 6.0 to 7.5 ms where 6 are allowed (linked to an MC-420, seeds 76816840022 and 11653800007),
+  a pad's light after 67 ms where 60 are (seed 11653860020), and once two pads just erased still stood as being erased (seed 11653800021, setup K). Causes not found.
 - `audit-parsers`, `loops_model`: the plain model does not know that a note just struck by hand is left out in its first round. `loops_model_past` leaves that out and is green.
 
 **Not judged, or changed since**
