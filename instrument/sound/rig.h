@@ -419,7 +419,7 @@ static uint32_t snd_rig_drums_cost(snd_rig_t *r, uint32_t *dull)
         const snd_drum_t *k = snd_drum_of(&r->drums, d);
         sounding++;
         uint32_t live = v->looped ? 0u : k->metal > 0.0f ? 12u : k->noise > 0.0f ? 9u : 5u, driven = v->plan.goal[SND_RAMP_WET] > 0.0f ? 7u : 0u, coloured = v->plan.goal[SND_RAMP_LOW] < 1.0f || v->plan.goal[SND_RAMP_HIGH] > 0.0f ? 6u : 0u;
-        cost += 9u + live + (k->tone > 0.0f ? 4u : 0u) + (v->moving || v->turned ? 6u : 0u) + driven + coloured;
+        cost += 9u + live + (k->tone > 0.0f ? 7u : 0u) + (v->loud > 0.0f && v->ramp[SND_RAMP_INDEX] > 0.0f ? 4u : 0u) + (v->moving || v->turned ? 6u : 0u) + driven + coloured;
         if (!snd_drum_above(&v->plan)) less += driven / 2u + coloured / 2u + (k->tone > 0.0f && driven + coloured ? 1u : 0u);
     }
     if (snd_drum_lacks(&r->drums, snd_drums_next(&r->drums))) cost += snd_drums_made_at_once(&r->drums, sounding) / 5u;

@@ -78,7 +78,7 @@ float add or multiply 2, float to whole and back 2, divide 10 for whole numbers 
 A change for speed is compared with the reference, commit a878ae6: `null.c` plays every sound, every drum and full mixes with both versions, `null.py`
 prints what is left of the difference, after allowing for the 7 frames, and fails when a sound is not a number, keeps more than -15 dB, or moves by 0.3 dB in level or 1 dB in
 a band (2 dB in bands 40 dB and more below the loudest). A drum with noise or a click differs from hit to hit, so it is judged by the mean of 256 hits after its loop is ready:
-0.3 dB in level, 1 dB in every band within 20 dB of the strongest. No two neighbouring hits may be more alike than 0.95 (correlation), unless they are in the reference too; commit c39f9f1 fails this for every closed hat. The live noise before that is not judged. When a test fails, the sound is mended, never the limit; what cannot be mended is for the owner's ear. In full mixes only level and bands count, since the parts are late against the drums.
+0.3 dB in level, 1 dB in every band within 20 dB of the strongest. No two neighbouring hits may be more alike than 0.95 (correlation), unless they are in the reference too; commit c39f9f1 fails this for every closed hat. The live noise before that is not judged. When a test fails, the sound is mended, never the limit; what cannot be mended is for the owner's ear. In full mixes only level and bands count, since the parts are late against the drums. Place 3 is left out on both sides: the reference still has a clap there and no kit may have one any more (3c4d285), so its absence is no change of the sound. A drum that only one version plays is a failure.
 
 `chip` prints four worst blocks: with 4 drums (the control map asks for three at once), with all 12 and filter and phaser on every track, just after another sound was chosen, and in the heaviest set while kit and sounds change. For a closer look, give it five more
 numbers: style, busy, drums, part, and the least time of the blocks that go into the profile.
@@ -169,12 +169,14 @@ A sound chosen begins with its own values instead of gliding there from those of
 
 1. tails at least 24 dB under the sum are let go in 7 blocks (this one begins 40 us early);
 2. every part goes to half the rate at once, held notes too, and stays there for 4 s after the last need; stacks of more than three waves become thinner;
-3. drums that are driven or coloured are made at half the rate (`dull`, 1 s after the last need). It joins without a jump: the odd samples are worked out and the even ones lie between them;
+3. drums that are driven or coloured are made at half the rate (`dull`, 1 s after the last need). It joins without a jump: the odd samples are worked out and the even ones lie between them. A drum of noise whose filter lies above half the rate's top (`snd_drum_above`, "Hat in air") keeps the full rate, since nothing of it would be left;
 4. louder tails are let go too (`lost`).
 
 Never let go: a held note, bass, a kick, a drum before its last burst, and whatever was struck in the last 50 ms (step 4: 22 ms). Ordinary sets must not reach step 1; the bench ends red if one does.
 
 The random sets (`chip random`, `net.py`) are the measure: 40 sets without moves beside 116 us, 20 with 96 moves and 12 drums on sixteenths at 140 beats beside 195 us, 20 with 12 drums every 29 ms.
+
+The count of a drum is measured (random sets, 19,110 blocks of the profile, 2026-12-25): 9 us, the body 7, a body with an FM index 4 more. The body stood at 4 and the index at 0, so twelve bodies were counted 70 us too low.
 
 A drum with noise costs 15 us more a block until its loop is made. A sounding drum's loop comes first, 32 samples a block when the block is full, 64 or 128 when not.
 
