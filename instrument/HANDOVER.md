@@ -30,6 +30,9 @@ Nothing has run on a real keyboard, and nobody may flash it before the owner say
   UNDO after CLEAR ALL brings a new length back at once that was still waiting for the seam (seed 72625560008): meant so, the player calls it a difference.
 - `audit-flash`, `now`: 173 of 174 hold. D8 is red and true: an install over V016 that is cut half way does not finish by itself. The keyboard goes to USB download mode, and a computer has to repeat the install,
   because the start code only takes an update loader that our own firmware has put at 0xBB000, and V016 puts it at 0xBC000. Taking both would change the start code, which is the owner's to decide.
+- `audit-parsers`, `sleeping` and `sleeping_past`: one scene of nine, loops that begin two bars later with 96 moves, reads a move 15 blocks late where 14 are allowed (0.7 ms more). It depends on the block the scene begins in:
+  before A89 the same showed in 4 of 12 begins (run 51850229317, lab branch), and since A89 the check begins in such a block. The limit is not loosened.
+- `random`, sixth round (run 51842356608): 130 of 134 right. Three keys have their start hidden by CRUSH or by a sound that runs already, and one pad's light answers after 62 ms where 60 are allowed.
 - `audit-parsers`, `loops_model`: the plain model does not know that a note just struck by hand is left out in its first round. `loops_model_past` leaves that out and is green.
 
 **Not judged, or changed since**
