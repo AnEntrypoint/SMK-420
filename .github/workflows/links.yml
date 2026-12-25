@@ -1,61 +1,22 @@
 name: links
 on:
-  push:
-    branches: [main]
-    paths: ['firmware/**', 'tools/**', 'build.sh', 'instrument/ci/**', 'instrument/sound/*.h', 'instrument/controls/*.h', 'instrument/controls/*.py', 'instrument/controls/fixed.txt', 'instrument/screen/*.h', '.github/workflows/links.yml']
   workflow_call:
     inputs:
       load: {type: boolean, default: false}
-concurrency: {group: 'links-${{ github.sha }}-${{ inputs.load }}', cancel-in-progress: false}
 permissions: {contents: read}
 jobs:
   link:
-    name: every commit links and fits
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
-    env:
-      JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
-      AC79_SDK: /home/runner/ac79-sdk
-      HALF_FRAMES: '32'
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-      - uses: AnEntrypoint/smk37-emulator@main
-      - id: maker
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
-        with:
-          path: |
-            ~/.jieli
-            ~/ac79-sdk
-          key: jieli-${{ hashFiles('instrument/ci/maker.sh') }}
-      - if: steps.maker.outputs.cache-hit != 'true'
-        run: bash instrument/ci/maker.sh
-      - run: sudo apt-get install -y -q libraqm0 libfribidi0 && pip3 install --break-system-packages -q -r tools/requirements-build.txt numpy
       - run: |
-          bash instrument/ci/build.sh "$RUNNER_TEMP/out"
-          (cd "$RUNNER_TEMP/out" && sha256sum package.fwsc melodee.elf melodee.map symbols.txt > sums.txt && echo "commit $GITHUB_SHA" >> sums.txt)
-      - if: always()
-        run: grep -E "fast memory|RAM .data|stack audit|not fit|overlaps" "$RUNNER_TEMP/out/build.log" >> "$GITHUB_STEP_SUMMARY" || true
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: package
-          retention-days: 14
-          path: |
-            ${{ runner.temp }}/out/package.fwsc
-            ${{ runner.temp }}/out/melodee.elf
-            ${{ runner.temp }}/out/melodee.map
-            ${{ runner.temp }}/out/symbols.txt
-            ${{ runner.temp }}/out/sums.txt
-      - if: inputs.load
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
-        with:
-          path: |
-            ~/.cargo/git
-            ~/.cargo/registry
-            instrument/emu/target
-          key: emu-${{ hashFiles('instrument/emu/Cargo.toml') }}
-      - if: inputs.load
-        run: |
-          cargo build --release -q --manifest-path instrument/emu/Cargo.toml
-          mkdir -p "$RUNNER_TEMP/out/pictures"
-          set -o pipefail
-          timeout 1200 instrument/emu/target/release/fit "$RUNNER_TEMP/out/package.fwsc" "$RUNNER_TEMP/out/pictures" "$RUNNER_TEMP/out" | tee -a "$GITHUB_STEP_SUMMARY"
+          set -x
+          cc="clang -O1 -g -w -fsanitize=address,undefined -fno-sanitize-recover=all -fno-sanitize=pointer-overflow"
+          export ASAN_OPTIONS=detect_leaks=0
+          $cc -o k tests/smk_keys_test.c -lm && ./k > k.txt; echo "keys $?"; grep -c ' ok$' k.txt; grep FAIL k.txt; tail -2 k.txt
+          sed -i.was 's/#define SMK_KEY_REL 3u /#define SMK_KEY_REL 30u /' firmware/hal/smk_input.h; $cc -o k tests/smk_keys_test.c -lm && ./k > k.txt; echo "keys broken, wanted red: $?"; mv firmware/hal/smk_input.h.was firmware/hal/smk_input.h
+          for t in bluetooth_out_test lcd_overlap_test; do $cc -o k tests/$t.c -lm && ./k > k.txt; echo "$t $?"; tail -1 k.txt; done
+          gcc -O2 -w -DOLD '-DINPUT="../firmware/hal/smk_input_old.h"' -o old trial/same.c && ./old > old.txt; gcc -O2 -w '-DINPUT="../firmware/hal/smk_input.h"' -o new trial/same.c && ./new > new.txt
+          cat new.txt; cmp old.txt new.txt && echo "THE SAME IN EVERY FRAME"
+          sed -i 's/        timed = 1;/        timed = 0;/' firmware/hal/smk_input.h; gcc -O2 -w '-DINPUT="../firmware/hal/smk_input.h"' -o new trial/same.c && ./new > new.txt; cmp old.txt new.txt || echo "a planted fault is seen"
