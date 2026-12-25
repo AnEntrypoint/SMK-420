@@ -237,7 +237,7 @@ static void agree(agree_t *a, const screen_t *s, const uint16_t *glass, const in
     uint32_t unlike = read_again(s, glass, &x, &y), on_wire = read_wire(s, glass);
     if (on_wire) { if (!a->wire_since_ms) a->wire_since_ms = ms; }
     else a->wire_since_ms = 0;
-    agree_on(a, AGREE_GLASS, !unlike || on_wire && ms - a->wire_since_ms < AGREE_WIRE_MS, ms, "%u dots differ, the first at %d, %d, scene %s, %u columns on the wire", unlike, x, y, READ_SCENE[s->scene], on_wire);
+    agree_on(a, AGREE_GLASS, !unlike || (on_wire && ms - a->wire_since_ms < AGREE_WIRE_MS), ms, "%u dots differ, the first at %d, %d, scene %s, %u columns on the wire", unlike, x, y, READ_SCENE[s->scene], on_wire);
     agree_words(a, s, glass, ms);
     a->slot = 0;
     int between = mc_there(i) && ms - a->hold_ms < AGREE_SETTLES_MS;
