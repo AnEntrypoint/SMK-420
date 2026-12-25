@@ -32,6 +32,7 @@ static void a_set_of_moves(uint32_t many, uint32_t paced)
     brings();
     tempo_set(&in, 120000);
     if (in.loops.stopped) play_pressed(&in);
+    for (uint32_t n = 0; n < 16u; n++) turn();
     wait(700);
     in_first = in; rig_first = rig; frames_first = frames;
 }
