@@ -237,8 +237,8 @@ static void snd_voice_waves(const snd_pitches_t *w, const snd_gains_t *g, float 
             left--;
         }
     } else {
-        SND_EACH(i, n, ) mid[i] = 0.0f;
-        if (sides > 1u) SND_EACH(i, n, ) side[i] = 0.0f;
+        SND_EACH(i, n, SND_FOUR) mid[i] = 0.0f;
+        if (sides > 1u) SND_EACH(i, n, SND_FOUR) side[i] = 0.0f;
     }
     if (g->sine <= 1e-4f) return;
     if (w->index >= 1e-4f || w->index_was >= 1e-4f) {

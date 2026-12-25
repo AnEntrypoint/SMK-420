@@ -52,7 +52,7 @@ static inline __attribute__((always_inline)) float snd_ladder_steps(snd_ladder_t
         if (!spans) break;
         float a = now[POLE], b = now[LAG], gain = now[INPUT] * SND_LADDER_UNIT, loop = now[LOOP], a2 = a * a, twice = b + b;
         float back = loop * b * (1.0f - a), kept = loop * (1.0f - b), still = bias + bias_out * (kept + loop * b * (1.0f - a2 * a2));
-        SND_TWO
+        SND_FOUR
         for (uint32_t i = 0;;) {
             i = SND_SEEN(i);
             if (i >= SPAN) break;
