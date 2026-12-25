@@ -75,6 +75,9 @@ FAST_NAMES = {"job_timed"}
 STAYS_SMALL = {"snd_drum_block"}
 # The block's end runs on the first core alone, inside a caller that stays small.
 APART_NAMES = {"snd_rig_mix_apart", "snd_rig_put"}
+import os
+FAST_NAMES |= set(os.environ.get("SND_MORE", "").split())
+STAYS_SMALL |= set(os.environ.get("SND_LESS", "").split())
 IR_DEF = re.compile(r"^(define [^\n]*?@\"?([\w.]+)\"?\([^\n]*\)(?: unnamed_addr| local_unnamed_addr)?)( #\d+[^\n]*\{)$",
                     re.M)
 
