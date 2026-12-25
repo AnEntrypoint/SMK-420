@@ -100,10 +100,10 @@ static void tick(void)
         raw |= 1u << (a & 15u);
     if ((b >> 4) == p && closed_at(&c2, sim_us))
         raw |= 1u << (b & 15u);
-    fm1_in.raw[p] = (uint8_t)raw;
+    smk__column(p, raw);
     sim_col = p + 1u == FM1_NCOL ? 0u : p + 1u;
     if (sim_col == 0u)
-        smk__keys(sim_us * 24u);
+        smk__contacts(sim_us * 24u);
     sim_us += TICK_US;
 }
 
