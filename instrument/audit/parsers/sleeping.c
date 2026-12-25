@@ -19,6 +19,7 @@ static void a_shaped_move(uint32_t m, uint32_t pad, uint32_t key)
     if (m % 3u == 1u) { form_line(pad, 0, 0, key, 100, 1000, 3); form_round(SPAN, 0, 3700, 0); form_node(0, 1000); form_node(1900, 14000); form_node(1800, -14000); }
     if (m % 3u == 2u) { form_line(pad, 0, 0, key, 100, 9200, 4); form_round(SPAN, 0, turn_at + 201u, 0); form_node(0, 3000); form_node(turn_at, 200); form_node(1, 9000); form_node(200, -3000); }
 }
+static uint32_t extra;
 static void a_set_of_moves(uint32_t many, uint32_t paced)
 {
     const uint32_t owns[OWN_KINDS] = {OWN_LEVEL, OWN_FILTER, OWN_DECAY, OWN_PITCH, OWN_DRIVE, paced ? OWN_SPEED : OWN_SHAPES};
@@ -32,7 +33,7 @@ static void a_set_of_moves(uint32_t many, uint32_t paced)
     brings();
     tempo_set(&in, 120000);
     if (in.loops.stopped) play_pressed(&in);
-    for (uint32_t n = 0; n < 16u; n++) turn();
+    for (uint32_t n = 0; n < extra; n++) turn();
     wait(700);
     in_first = in; rig_first = rig; frames_first = frames;
 }
@@ -155,6 +156,6 @@ static void a_scene(const scene_t *s)
 }
 int main(void)
 {
-    for (const scene_t *s = SCENE; s < SCENE + sizeof SCENE / sizeof *SCENE; s++) if (!GREEN_ONLY || !s->open) a_scene(s);
+    for (extra = 1; extra <= 44u; extra++) { uint32_t was = wrong; worst_told = 9; a_scene(&SCENE[7]); printf("LAB extra %u: %s\n", extra, wrong != was ? "RED" : "green"); fflush(stdout); }
     return wrong != 0;
 }
