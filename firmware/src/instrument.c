@@ -222,10 +222,10 @@ static void instrument_events(void)
     link_looks();
     HANDS_TOOK(HANDS_LINKS);
     for (uint32_t left = 64; left && mi_r != mi_w; left--) {
-        uint32_t packet = midi_in_q[mi_r % MQ], status = packet >> 8 & 255u, note = packet >> 16 & 127u, value = packet >> 24 & 127u, from = midi_in_source[mi_r % MQ], at = mi_r;
+        uint32_t read = mi_r, at = read % MQ, packet = midi_in_q[at], status = packet >> 8 & 255u, note = packet >> 16 & 127u, value = packet >> 24 & 127u, from = midi_in_source[at];
+        mi_r = read + 1u;
         RING_PUBLISH();
-        mi_r++;
-        if (heard_stale(&heard, from, at)) continue;
+        if (heard_stale(&heard, from, read)) continue;
         if ((status & 0xE0u) == 0x80u && (status & 15u) < HEARD_PARTS) heard_note(&heard, from, status & 15u, note, (status & 0x10u) ? value : 0u);
         if ((status & 0xF0u) == 0x90u && value && (status & 15u) == SND_TRACK_DRUMS) instrument.drum_ms = fm1_ms ? fm1_ms : 1u;
         if ((status & 0xE0u) == 0x80u) instrument_note(status & 15u, note, (status & 0x10u) ? value : 0u);
