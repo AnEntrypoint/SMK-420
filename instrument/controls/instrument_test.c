@@ -1179,6 +1179,7 @@ static void a_number_that_is_gone_is_a_passed_one(void)
 {
     fresh();
     in.now.value[0][J_KIT] = 9999;
+    EXPECT("the second family's first kit", kit_first(1) == SND_KIT_NUMBER[KIT_AT(1, 0)]);
     EXPECT("a kit", SND_KIT_NUMBER[set_kit(&in.now)] == kit_first(0));
     for (uint32_t kind = 0; kind < SOUND_DRUMS; kind++) { in.now.value[kind][J_SOUND] = 9999; EXPECT("a sound", set_sound(&in.now, kind)->number == sound_first(kind, 0)); }
 }

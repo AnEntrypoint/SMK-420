@@ -262,10 +262,10 @@ lines.h|map_test.c|if (old) { before = old->before;|if (old) {
 moves.h|instrument_test.c|if (e->state == LINE_ON && i->loops.loop[e->pad].state == LOOP_EMPTY) line_leaves(i, e, step);|(void)e;
 lines.h|map_test.c|if (old) { before = old->before; line_sleeps(old, step); }|if (old) { before = old->before; line_drop(l, old); }
 instrument.h|moves_test.c|        i->pads_chose \p= (uint16_t)bit;\n        controls_touch|        controls_touch
-values.h|homes_test.c|        if (kit < SND_KITS) return SND_KIT_NUMBER[kit];|        if (0) return SND_KIT_NUMBER[kit];
+values.h|instrument_test.c|        if (kit < SND_KITS) return SND_KIT_NUMBER[kit];|        if (0) return SND_KIT_NUMBER[kit];
 moves.h|instrument_test.c|i->speeds \p= (uint16_t)(1u << e->pad); }|}
-instrument.h|homes_test.c|if (page > PATCHES_KITS && !(there >> page & 1u)) return PATCHES_KITS;\n    while (!(there >> page & 1u)) page++;|if (page > PATCHES_KITS && !(there >> page & 1u)) return PATCHES_KITS;
+instrument.h|homes_test.c|if (page > PATCHES_KITS && !(there >> page & 1u)) return PATCHES_KITS;\n    while (!(there >> page & 1u)) page++;|if (page > PATCHES_KITS && !(there >> page & 1u)) return PATCHES_KITS;\n    while (!(there >> page & 1u)) return PATCHES_KITS;
 lines.h|map_test.c|        *there \p= bit;|
 moves.h|store_test.c|\p\p faster > i->moves_bpm / 16u|
-values.h|homes_test.c|return kit < SND_KITS ? kit : snd_kit_numbered(kit_first(0));|return kit < SND_KITS ? kit : 0u;
-values.h|homes_test.c|snd_sound_numbered(sound_first(sound, 0))|snd_sound(sound, 0)
+values.h|instrument_test.c|return kit < SND_KITS ? kit : snd_kit_numbered(kit_first(0));|return kit < SND_KITS ? kit : snd_kit_numbered(kit_first(0)) + 1u;
+values.h|instrument_test.c|snd_sound_numbered(sound_first(sound, 0))|snd_sound(sound, 1)
