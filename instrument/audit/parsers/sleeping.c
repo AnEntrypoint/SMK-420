@@ -83,10 +83,10 @@ static void plays_scene(const scene_t *s, uint32_t phase, int always, int16_t to
     in = in_first; rig = rig_first; frames = frames_first;
     for (uint32_t block = 0; block < BLOCKS_KEPT; block++) {
         s->does(block, phase);
-        if (always) in.moves_wake = MOVES_WAKE;
+        if (always) for (line_t *e = in.lines.line; e < in.lines.line + LINE_COUNT; e++) if (e->state == LINE_ON) { e->due = (uint16_t)in.moves_turn; e->rests = 0; }
         turn();
         for (uint32_t m = 0; m < moves_there; m++) to[block][m] = (int16_t)value_at(&in, move_key[m]);
-        if (!always && !in.moves_wake) for (const line_t *e = in.lines.line; e < in.lines.line + LINE_COUNT; e++) slept += e->state == LINE_ON && (int8_t)((uint8_t)in.moves_turn - e->due) < 0;
+        if (!always) for (const line_t *e = in.lines.line; e < in.lines.line + LINE_COUNT; e++) slept += e->state == LINE_ON && (uint16_t)(e->due - in.moves_turn - 1u) < MOVES_REST;
     }
 }
 static int one_round_apart(uint32_t block, uint32_t m, uint32_t round)
@@ -112,7 +112,7 @@ static void a_scene(const scene_t *s)
     for (uint32_t some = 0; some < 2u; some++) {
         uint32_t many = some ? (uint32_t)LOOP_COUNT : (uint32_t)MANY_MOVES, turns = (many + 3u) / 4u, round = (many + turns - 1u) / turns + STRIKES_TAKE;
         a_set_of_moves(many, s->paced);
-        all_there &= in.moves_on == many && !in.loops.stopped;
+        all_there &= in_state(LINE_ON) == many && !in.loops.stopped;
         for (uint32_t phase = 0; phase < s->phases; phase++) {
             uint32_t move = 0, at = 0;
             plays_scene(s, phase * PHASE_BLOCKS, 1, read_always);

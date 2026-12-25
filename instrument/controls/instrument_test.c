@@ -511,6 +511,23 @@ static void button_and_key_at_once(void)
         EXPECT("while drumming it stays a drum", !in.choices);
         instrument_key(&in, 2, 0);
         let(WITH[b]);
+        fresh();
+        wait(3000);
+        tap_pad(0); wait(300);
+        instrument_key(&in, 2, 100); wait(apart);
+        instrument_button(&in, WITH[b], 1);
+        instrument_key(&in, 2, 0); wait(30);
+        let(WITH[b]);
+        EXPECT("a key that chose does not begin the first take", in.loops.take == 0 && state(0) == LOOP_WAITING && !in.recents);
+        fresh();
+        beat_loop(0);
+        wait(700);
+        tap_pad(1); wait(500);
+        instrument_key(&in, 2, 100); wait(apart);
+        instrument_button(&in, WITH[b], 1);
+        instrument_key(&in, 2, 0); wait(30);
+        let(WITH[b]);
+        EXPECT("nor leaves a hit in a later one", in.loops.take == 1 && state(1) == LOOP_RECORDING && !in.loops.chain[in.loops.loop[1].chain].count);
     }
 }
 
@@ -701,6 +718,29 @@ static void pads_offered_and_stopped(void)
     instrument_key(&in, LOW_KEYS, 100); wait(10);
     EXPECT("the others an octave above", in.key[LOW_KEYS].note[0] == 36);
     instrument_key(&in, LOW_KEYS, 0);
+}
+
+static uint32_t place_in_bar(uint32_t pad) { return ((in.loops.loop[pad].origin - in.loops.top) % BAR_TICKS + BAR_TICKS) % BAR_TICKS; }
+static void keys_between_stop_and_play(void)
+{
+    fresh();
+    beat_loop(0);
+    wait(700);
+    uint32_t was = place_in_bar(0);
+    tap(PLAY); wait(333);
+    tap(ARP); key(20, 200); wait(300); tap(ARP);
+    press(PLAY);
+    EXPECT("PLAY begins the loops where they began, whatever was played on ARP before it", !in.loops.stopped && place_in_bar(0) == was);
+    let(PLAY);
+    wait(500);
+    bass_loop(1);
+    wait(300);
+    was = place_in_bar(1);
+    instrument_pad(&in, 1, 100); wait(2100); instrument_pad(&in, 1, 0); wait(20);
+    EXPECT("erased", state(1) == LOOP_EMPTY);
+    tap(PLAY); wait(333); tap(PLAY); wait(300);
+    tap(BACK);
+    EXPECT("a loop taken back after STOP and PLAY stands at its old place in the bar", state(1) == LOOP_PLAYING && place_in_bar(1) == was);
 }
 
 static void pump_dial(void)
@@ -1417,6 +1457,7 @@ int main(int count, char **words)
     one_click_one_place();
     fast_hands();
     pads_offered_and_stopped();
+    keys_between_stop_and_play();
     pump_dial();
     printed_keys();
     taken_back();

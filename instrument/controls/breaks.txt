@@ -271,3 +271,8 @@ moves.h|moves_test.c|    if (brief) { brief->was = (int16_t)value; return; }|   
 instrument.h|store_test.c|for (uint32_t f = 0; f < FAMILIES; f++) set_make(|for (uint32_t f = 0; f < FAMILIES - 1u; f++) set_make(
 values.h|instrument_test.c|return kit < SND_KITS ? kit : snd_kit_numbered(kit_first(0));|return kit < SND_KITS ? kit : snd_kit_numbered(kit_first(0)) + 1u;
 values.h|instrument_test.c|snd_sound_numbered(sound_first(sound, 0))|snd_sound(sound, 1)
+loops.h|loops_test.c|for (uint32_t i = 0; by && l->stopped && i < LOOP_COUNT; i++)|for (uint32_t i = 0; 0 && i < LOOP_COUNT; i++)
+loops.h|instrument_test.c|if (loop_full(&l->back[i].loop)) loop_to_top(l, &l->back[i].loop, now);|;
+instrument.h|instrument_test.c|== LOOP_WAITING)) loops_top_moves(&i->loops, now);|== LOOP_WAITING)) i->loops.top = now;
+loops.h|instrument_test.c|        chain_lets_go(l, p->chain, link);\n|
+loops.h|instrument_test.c|if (first_key_starts && began && |if (0 && began && 

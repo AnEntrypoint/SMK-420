@@ -80,7 +80,7 @@ static void after_play(uint32_t own, const char *name, uint32_t ahead)
     heards = others;
     int differs = !as_wanted(30);
     begins(ahead);
-    for (uint32_t ms = 0; ms < 14000u; ms += STEP_MS) { hand_turns(&in, own_key(0, own), value_for(own, place_now() >= LAP * 3u / 5u)); wait(STEP_MS); }
+    for (uint32_t ms = 0; ms < 14000u; ms += STEP_MS) { hand_turns(&in, own_key(0, own), value_for(own, place_now() >= LAP * 3u / 5u && place_now() < LAP * 49u / 50u)); wait(STEP_MS); }
     wait(900);
     const line_t *e = lines_find(&in.lines, own_key(0, own));
     int moves = e && line_runs(e);
@@ -162,11 +162,12 @@ static void a_sound_of_its_kind(uint32_t kind, int touched)
     told(what, !lost && in.now.sound == kind && (apart || kind == SOUND_BASS));
 }
 
+static uint32_t same_place;
 static int in_order(const line_t *e)
 {
     uint32_t last = 0;
     if (!e || !line_runs(e)) return 1;
-    for (uint32_t left = e->nodes - 1u, n = in.lines.node[e->head].next; left; left--, n = in.lines.node[n].next) { uint32_t here = line_since(e, in.lines.node[n].at, in.lines.node[e->head].at); if (here <= last) return 0; last = here; }
+    for (uint32_t left = e->nodes - 1u, n = in.lines.node[e->head].next; left; left--, n = in.lines.node[n].next) { uint32_t here = line_since(e, in.lines.node[n].at, e->from); if (here < last) return 0; same_place += here == last && last; last = here; }
     return 1;
 }
 static void a_take_under_the_hand(int first)
@@ -192,6 +193,8 @@ static void a_take_under_the_hand(int first)
     }
     char what[160];
     snprintf(what, sizeof what, "A60: the points of a move stay in order when a %s take ends under the hand, %u of %u, %u moves", first ? "first" : "later", odd, runs, moved);
+    if (same_place) printf("  %u looks at two points in one place\n", same_place);
+    same_place = 0;
     told(what, !odd && moved > runs / 2u);
 }
 

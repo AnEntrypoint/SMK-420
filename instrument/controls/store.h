@@ -528,7 +528,7 @@ static int bring_builds(instrument_t *i)
         if (b->at >= p->content || length >= OPEN || part > KO_PART) continue;
         uint32_t n = note_new(l);
         if (n == NO_NOTE) return -1;
-        l->note[n] = (note_t){(uint16_t)b->at, (uint16_t)(length ? length : 1u), NO_NOTE, (uint8_t)(note & 127u), (uint8_t)(velocity & 127u ? velocity & 127u : 1u), (uint8_t)part, (uint8_t)(note & GATED ? BY_GATE : 0)};
+        l->note[n] = (note_t){(uint16_t)b->at, (uint16_t)(length ? length : 1u), NO_NOTE, (uint8_t)(note & 127u), (uint8_t)(velocity & 127u ? velocity & 127u : 1u), (uint8_t)part, (uint8_t)(note & GATED && part == DRUM_PART ? BY_GATE : 0)};
         if (b->tail == NO_NOTE) l->chain[p->chain].head = (uint16_t)n;
         else l->note[b->tail].next = (uint16_t)n;
         l->chain[p->chain].count++;
@@ -547,7 +547,7 @@ static int bring_line(instrument_t *i)
     come.before = (int16_t)value_fit((int16_t)take_two(r));
     come.live = come.out = (int16_t)value_fit((int16_t)take_two(r));
     come.kept = (uint16_t)((kept & ((1u << MOMENTS) - 1u)) | (kept && first & STORED_ASLEEP ? KEPT_ASLEEP : 0u));
-    uint32_t nodes = take_number(r), right = key_known(key) && pad <= LOOP_COUNT && !(of_loop(key) && (key - KEY_LOOPS) / OWN_ROOM != pad - 1u) && (!nodes || key_repeats(key));
+    uint32_t nodes = take_number(r), right = key_known(key) && pad <= LOOP_COUNT && (kept || !(first & STORED_ASLEEP)) && !(of_loop(key) && (key - KEY_LOOPS) / OWN_ROOM != pad - 1u) && (!nodes || key_repeats(key));
     if (nodes) { span = take_number(r); come.span = (uint16_t)span; come.from = (uint16_t)take_two(r); come.at = (uint16_t)take_two(r); come.full = reader_byte(r) & 1u; }
     if (r->over || nodes > LINE_NODES) return 0;
     if (nodes && (span > LONGEST || span < SHORTEST || nodes > come.span || come.at >= come.span || come.from >= come.span)) right = 0;

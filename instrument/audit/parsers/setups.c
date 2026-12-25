@@ -220,9 +220,9 @@ static void first_bytes(void)
         else a_line(0, 0, 0, sound_key(0, MAP[PAGE_FIXED][SIDE_SMK][K4]));
         brings();
         const char *w = lines_are_sound(&in.lines, 1);
-        uint32_t on = in_state(LINE_ON), asleep = in_state(LINE_ASLEEP), wants_asleep = can && (b & 96u) == 96u, wants_on = can ? 2u - wants_asleep : 0u;
+        uint32_t on = in_state(LINE_ON), asleep = in_state(LINE_ASLEEP), wants_asleep = can && (b & 96u) == 96u, wants_on = can ? 2u - wants_asleep : pad != 0u;
         for (const line_t *e = in.lines.line; e < in.lines.line + LINE_COUNT; e++) high += e->state != LINE_FREE && e->kept & ~((1u << MOMENTS) - 1u);
-        if (can && (b & 96u) == 64u) { runs += on == 2u; continue; }
+        if (can && (b & 96u) == 64u) { runs += on != 1u; odd += w != 0; continue; }
         if ((w || on != wants_on || asleep != wants_asleep) && odd++ < 5u) printf("first byte %u: %u run, %u sleep, wanted %u and %u, %s\n", b, on, asleep, wants_on, wants_asleep, w ? w : "sound");
     }
     if (OPEN_ONES) { printf("asleep without keys: %u of 64 first bytes wake the move\n", runs * 1u); told("a move said to sleep for no setup does not run", !runs); return; }
@@ -234,7 +234,7 @@ static void spans(void)
     static const uint32_t SPANS[] = {0, 1, 239, 240, 3840, 61440, 61441, 65535, 65536, 65536 + 240, 65536 + 3840, 131072 + 3840, 0x80000000u + 3840u, 0xFFFF0F00u};
     uint32_t odd = 0;
     for (uint32_t n = 0; n < sizeof SPANS / sizeof *SPANS; n++) for (uint32_t how = 0; how < 4u; how++) {
-        uint32_t much = SPANS[n], good = how == 0 ? much >= SHORTEST && much <= LONGEST : how == 1u ? much == 1u || (much >= 239u && much < SPAN) : how == 2u ? 0u : much < SPAN && much;
+        uint32_t much = SPANS[n], good = how == 0 ? much >= SHORTEST && much <= LONGEST : how == 2u ? 0u : much < LONGEST;
         head_of_a_set(LOOP_COUNT);
         if (how == 2u && much < 3u) continue;
         form_line(0, 0, 0, own_key(0, OWN_LEVEL), 100, 200, how == 2u ? much : 2u);
@@ -245,10 +245,9 @@ static void spans(void)
         brings();
         const char *w = lines_are_sound(&in.lines, 1);
         uint32_t on = lines_find(&in.lines, own_key(0, OWN_LEVEL)) != 0;
-        if (how == 3u && !much) good = 1;
         if ((w || on != good) && odd++ < 6u) printf("%s %u: the move %s, %s\n", how == 0 ? "span" : how == 1u ? "distance" : how == 2u ? "bends" : "first place", much, on ? "is taken" : "is refused", w ? w : "sound");
     }
-    told("a span, a distance or a count past 16 bits is refused, not cut", !odd);
+    told("a span or a count past 16 bits is refused, not cut, and a bend that lies wrong is left out", !odd);
 }
 
 static void ranges(void)
@@ -274,7 +273,8 @@ static void ranges(void)
         form_node(SPAN / 2 - 1u + more, 900);
         brings();
         int on = lines_find(&in.lines, own_key(0, OWN_LEVEL)) != 0;
-        if (on != (more == 0) && odd++ < 8u) printf("bends over %u of %u ticks: %s\n", (uint32_t)SPAN - 1u + more, (uint32_t)SPAN, on ? "taken" : "refused");
+        const char *w = lines_are_sound(&in.lines, 1);
+        if ((!on || w) && odd++ < 8u) printf("bends over %u of %u ticks: %s, %s\n", (uint32_t)SPAN - 1u + more, (uint32_t)SPAN, on ? "taken" : "refused", w ? w : "sound");
     }
     head_of_a_set(LOOP_COUNT + 1u);
     brings();
@@ -309,7 +309,9 @@ static void crowd(uint32_t values, const char *what)
                 const line_t *e = &in.lines.line[n];
                 if (slept[n] != NO_KEY) { int gone = e->state != LINE_ASLEEP || e->key != slept[n] || e->born != slept_born[n]; unkept_gone += gone && !slept_kept[n]; kept_gone += gone && slept_kept[n]; unkept_left += !gone && !slept_kept[n]; }
                 if (was[n] == NO_KEY || was[n] == key[k]) continue;
-                lost += !(e->state == LINE_ON && e->key == was[n] && shape_of(e) == shape[n]);
+                int gone = !(e->state == LINE_ON && e->key == was[n] && shape_of(e) == shape[n]);
+                if (gone && lost < 4u) printf("round %u, control %u of %u (key %u): the move of key %u is %s, key %u, touched %u\n", round, k, all, key[k], was[n], e->state == LINE_ON ? "another" : "gone", e->key, e->touched);
+                lost += gone;
             }
             if (kept_gone && unkept_left) kept_lost++;
             given += unkept_gone;
