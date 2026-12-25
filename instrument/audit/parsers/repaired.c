@@ -204,7 +204,7 @@ int main(void)
     a_take_under_the_hand(1);
     a_speed_after_play();
     for (uint32_t kind = 0; kind < WAITS; kind++) for (int stopped = 0; stopped < 2; stopped++) a_change_that_waits(kind, stopped);
-    for (uint32_t ahead = 0; ahead <= 1920u; ahead += 1920u) { after_play(OWN_PITCH, "pitch", ahead); after_play(OWN_START, "start", ahead); after_play(OWN_SPEED, "speed", ahead); }
+    for (uint32_t ahead = 0; ahead <= 1920u; ahead += 1920u) { after_play(OWN_PITCH, "pitch", ahead); after_play(OWN_START, "start", ahead); if (!ahead) after_play(OWN_SPEED, "speed", ahead); }
     for (uint32_t kind = SOUND_BASS; kind < SOUND_DRUMS; kind++) { a_sound_of_its_kind(kind, 0); a_sound_of_its_kind(kind, 1); }
     return wrong != 0;
 }

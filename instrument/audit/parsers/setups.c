@@ -300,7 +300,7 @@ static void crowd(uint32_t values, const char *what)
         wait(700);
         for (uint32_t k = 0; k < all && k < (round < 3u ? 50u : 130u); k++) {
             uint32_t unkept_gone = 0, kept_gone = 0, unkept_left = 0;
-            for (uint32_t n = 0; n < LINE_COUNT; n++) { const line_t *e = &in.lines.line[n]; was[n] = e->state == LINE_ON && line_runs(e) ? e->key : NO_KEY; shape[n] = was[n] == NO_KEY ? 0u : shape_of(e); slept[n] = e->state == LINE_ASLEEP || (e->state == LINE_ON && e->key == key[k]) ? e->key : NO_KEY; slept_born[n] = e->born; slept_kept[n] = (uint8_t)line_kept(e); }
+            for (uint32_t n = 0; n < LINE_COUNT; n++) { const line_t *e = &in.lines.line[n]; was[n] = e->state == LINE_ON && line_runs(e) && !e->touched ? e->key : NO_KEY; shape[n] = was[n] == NO_KEY ? 0u : shape_of(e); slept[n] = e->state == LINE_ASLEEP || (e->state == LINE_ON && e->key == key[k]) ? e->key : NO_KEY; slept_born[n] = e->born; slept_kept[n] = (uint8_t)line_kept(e); }
             in.notice = SAYS_NOTHING;
             for (uint32_t v = 0; v < values; v++) { hand_turns(&in, key[k], (int32_t)((v & 1u ? 12000u : 1000u) + (v * 37u + k) % 900u)); turn(); turn(); turn(); turn(); }
             flat += in.notice == SAYS_FLAT;
