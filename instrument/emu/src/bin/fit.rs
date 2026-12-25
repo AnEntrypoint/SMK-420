@@ -3,7 +3,7 @@ use smk37::keyboard::*;
 use smk37::Report;
 
 const NAMES: [&str; 11] = ["lead", "stab", "pad", "bass", "drums", "waiting", "mix", "whole", "hands", "effects", "far"];
-const HANDS: [&str; 11] = ["come", "before", "moves", "shapes", "loops", "players", "refresh", "ways", "early", "submit", "events"];
+const HANDS: [&str; 14] = ["come", "before", "moves", "shapes", "loops", "players", "refresh", "ways", "early", "submit", "links", "midi", "keys", "events"];
 const GOAL_US: f64 = 0.5 * 725.6;
 const HIGHEST_YET_US: f64 = 445.0;
 const LIMIT_US: f64 = if HIGHEST_YET_US > GOAL_US { HIGHEST_YET_US } else { GOAL_US };

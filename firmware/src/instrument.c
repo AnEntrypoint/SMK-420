@@ -219,6 +219,7 @@ static void instrument_events(void)
     static uint64_t keys_were;
     links_lost();
     link_looks();
+    HANDS_TOOK(HANDS_LINKS);
     for (uint32_t left = 64; left && mi_r != mi_w; left--) {
         uint32_t packet = midi_in_q[mi_r % MQ], status = packet >> 8 & 255u, note = packet >> 16 & 127u, value = packet >> 24 & 127u, from = midi_in_source[mi_r % MQ], at = mi_r;
         RING_PUBLISH();
@@ -242,6 +243,7 @@ static void instrument_events(void)
         midi_in_overflow = 0;
     }
     instrument.outside = (uint8_t)heard_any(&heard);
+    HANDS_TOOK(HANDS_MIDI);
     static uint32_t buttons_were, unheard;
     uint32_t ie = fm1_icfg();
     fm1_irq_off();
@@ -270,6 +272,7 @@ static void instrument_events(void)
         pedal_turn(fm1_in.pedal);
         instrument_wheel(&instrument, wheel_up(&up_wheel, fm1_in.wheel[1]));
     }
+    HANDS_TOOK(HANDS_KEYS);
 }
 
 enum { JOBS_STUCK_US = 2000 };
