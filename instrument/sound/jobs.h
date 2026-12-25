@@ -98,7 +98,7 @@ static uint32_t snd_job_tracks(uint32_t job)
     return 1u << SND_TRACK_DRUMS;
 }
 
-static uint32_t snd_jobs_pick(uint32_t taken, uint32_t done)
+static uint32_t snd_jobs_pick(uint32_t taken, uint32_t done, uint32_t core)
 {
     uint32_t ready = SND_JOB_FREE;
     if (done & SND_JOB_BIT(SND_JOB_DRUMS_OPEN)) ready |= SND_JOB_DRUMS_PIECES;
@@ -107,6 +107,12 @@ static uint32_t snd_jobs_pick(uint32_t taken, uint32_t done)
     if (!(SND_JOB_STAB_PARTS & ~done)) ready |= SND_JOB_BIT(SND_JOB_STAB_CLOSE);
     if (!(SND_JOB_PAD_PARTS & ~done)) ready |= SND_JOB_BIT(SND_JOB_PAD_CLOSE);
     ready &= ~taken;
+    if (core && ready) {
+        static const uint8_t RANK[SND_JOBS] = {13, 14, 15, 16, 17, 1, 2, 3, 9, 10, 11, 12, 0, 8, 4, 5, 6, 7};
+        uint32_t best = SND_JOBS, rank = 255;
+        for (uint32_t job = 0; job < SND_JOBS; job++) if (ready >> job & 1u && RANK[job] < rank) { rank = RANK[job]; best = job; }
+        if (best < SND_JOBS) return best;
+    }
     return ready ? (uint32_t)__builtin_ctz(ready) : (uint32_t)SND_JOBS;
 }
 
@@ -123,7 +129,7 @@ static uint32_t snd_jobs_take(snd_jobs_t *j, snd_own_t *own, uint32_t core)
     if (!snd_marked(&other->claimed, &claimed) || !snd_marked(&other->done, &done)) return SND_TAKE_LATER;
     if ((claimed | own->claimed) == SND_JOB_ALL) return SND_TAKE_NONE;
     SND_ARRIVE();
-    uint32_t job = snd_jobs_pick(claimed | own->claimed | waits, done | own->done);
+    uint32_t job = snd_jobs_pick(claimed | own->claimed | waits, done | own->done, core);
     if (job >= SND_JOBS) return SND_TAKE_LATER;
     snd_mark(&mine->claimed, own->claimed | 1u << job);
     SND_FENCE();
@@ -179,7 +185,7 @@ static void snd_jobs_rest(snd_rig_t *r, snd_jobs_t *j)
         if (!snd_marked(&j->hand[core].claimed, &claimed[core])) claimed[core] = SND_JOB_ALL;
         if (!snd_marked(&j->hand[core].done, &done[core])) done[core] = 0;
     }
-    for (uint32_t job; (job = snd_jobs_pick(claimed[0] | claimed[1], done[0] | done[1])) < SND_JOBS;) {
+    for (uint32_t job; (job = snd_jobs_pick(claimed[0] | claimed[1], done[0] | done[1], 0)) < SND_JOBS;) {
         SND_JOB_RUN(r, job, 0);
         claimed[0] |= 1u << job;
         done[0] |= 1u << job;

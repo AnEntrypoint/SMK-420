@@ -170,8 +170,8 @@ QUIET static void step(result_t *out, int recorded, const fault_t *f, int late)
     if (recorded) for (uint32_t j = 0; j < SND_JOBS; j++) { memset(wrote[j], 0, ROOM); memset(read_[j], 0, ROOM); }
     while (claimed != SND_JOB_ALL) {
         luck = luck * 1664525u + 1013904223u;
-        uint32_t skip = luck >> 8 & SND_JOB_ALL, job = snd_jobs_pick(claimed | skip, done), healed = rig[0].healed;
-        if (job >= SND_JOBS) job = snd_jobs_pick(claimed, done);
+        uint32_t skip = luck >> 8 & SND_JOB_ALL, job = snd_jobs_pick(claimed | skip, done, 0), healed = rig[0].healed;
+        if (job >= SND_JOBS) job = snd_jobs_pick(claimed, done, 0);
         core[job] = luck >> 4 & 1u;
         if (recorded) now = (int)job;
         if (out && cause_at != ~0u && recorded) { now = -1; memset(read_[job], 0, ROOM); compare(); now = (int)job; }

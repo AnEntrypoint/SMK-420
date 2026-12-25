@@ -29,8 +29,9 @@ static const uint32_t NEEDS[SND_JOBS] = {0, 0, 1u << 3 | 1u << 4, 1u << 0, 1u <<
 #endif
 #define SND_JOB_BIT(job) (1u << (job))
 #define SND_JOB_ALL ((1u << SND_JOBS) - 1u)
-static uint32_t snd_jobs_pick(uint32_t taken, uint32_t done)
+static uint32_t snd_jobs_pick(uint32_t taken, uint32_t done, uint32_t core = 0)
 {
+    (void)core;
     for (uint32_t j = 0; j < SND_JOBS; j++) if (!(taken >> j & 1u) && !(NEEDS[j] & ~done)) return j;
     return SND_JOBS;
 }

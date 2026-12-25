@@ -111,7 +111,7 @@ QUIET static const char *where(uint32_t s)
 static __attribute__((noinline)) void one(uint32_t job, uint32_t core) { snd_job_run(&rig[0], job, core); }
 QUIET static uint32_t orders(void)
 {
-    for (uint32_t done = 0, again = 1; again;) { again = 0; for (uint32_t j = 0; j < SND_JOBS; j++) if (!(done >> j & 1u)) { uint32_t all = SND_JOB_ALL & ~(1u << j), need = 0; for (uint32_t k = 0; k < SND_JOBS; k++) if (k != j && !(SND_JOB_FREE >> j & 1u) && snd_jobs_pick(~(1u << j) & SND_JOB_ALL, all & ~(1u << k)) != j) need |= 1u << k; before[j] = need; } done = SND_JOB_ALL; }
+    for (uint32_t done = 0, again = 1; again;) { again = 0; for (uint32_t j = 0; j < SND_JOBS; j++) if (!(done >> j & 1u)) { uint32_t all = SND_JOB_ALL & ~(1u << j), need = 0; for (uint32_t k = 0; k < SND_JOBS; k++) if (k != j && !(SND_JOB_FREE >> j & 1u) && snd_jobs_pick(~(1u << j) & SND_JOB_ALL, all & ~(1u << k), 0) != j) need |= 1u << k; before[j] = need; } done = SND_JOB_ALL; }
     for (uint32_t n = 0; n < SND_JOBS; n++) for (uint32_t j = 0; j < SND_JOBS; j++) for (uint32_t k = 0; k < SND_JOBS; k++) if (before[j] >> k & 1u) before[j] |= before[k];
     uint32_t edges = 0; for (uint32_t j = 0; j < SND_JOBS; j++) edges += (uint32_t)__builtin_popcount(before[j]);
     return edges;
@@ -131,8 +131,8 @@ QUIET int main(void)
         for (uint32_t j = 0; j < SND_JOBS; j++) { memset(wrote[j], 0, ROOM); memset(read_[j], 0, ROOM); }
         while (claimed != SND_JOB_ALL) {
             luck = luck * 1664525u + 1013904223u;
-            uint32_t skip = luck >> 8 & SND_JOB_ALL, job = snd_jobs_pick(claimed | skip, done);
-            if (job >= SND_JOBS) job = snd_jobs_pick(claimed, done);
+            uint32_t skip = luck >> 8 & SND_JOB_ALL, job = snd_jobs_pick(claimed | skip, done, 0);
+            if (job >= SND_JOBS) job = snd_jobs_pick(claimed, done, 0);
             core[job] = luck >> 4 & 1u;
             now = (int)job; __asm__ volatile("" ::: "memory"); one(job, core[job]); __asm__ volatile("" ::: "memory"); now = -1; ran_jobs++;
             claimed |= 1u << job; done |= 1u << job;
