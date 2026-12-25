@@ -286,6 +286,7 @@ SND_RARE static uint32_t lines_step_back(lines_t *l, uint32_t step, uint32_t pad
         if (e->state != LINE_ASLEEP || e->gone != (uint16_t)step || e->born == (uint16_t)step || !(pads >> e->pad % 32u & 1u)) continue;
         uint32_t *there = &on[e->key / 32u % (LINE_KEYS / 32)], bit = 1u << (e->key & 31u);
         if (*there & bit) { line_drop(l, e); continue; }
+        if (e->kept & KEPT_ASIDE) e->kept = 0;
         e->state = LINE_ON;
         *there |= bit;
         running |= 1u << e->pad % 32u;
