@@ -933,6 +933,10 @@ static void four_loops(void)
         loop_t p = loop_of(pad, 8u * TICKS_A_BEAT, 0);
         p.origin = l->top;
         p.state = LOOP_PLAYING;
+        if (pad == 1u) { p.own[OWN_PITCH] = 11000; p.own[OWN_NOTE_LENGTH] = 5000; }
+        if (pad == 2u) { p.own[OWN_QUANTISE] = 14000; p.own[OWN_SWING] = 9000; p.own[OWN_START] = 4000; }
+        for (uint32_t own = 0; own < OWN_PITCH; own++) p.own[own] = (int16_t)(9000u + 300u * own + 100u * pad);
+        for (uint32_t own = 0; own < OWN_COUNT; own++) loop_derives(&p, own);
         for (uint32_t n = 0; n < 16u; n++) (void)chain_add(l, p.chain, (note_t){(uint16_t)(n * 480u + n * 37u % 90u), 200, NO_NOTE, (uint8_t)(n % 5u == 4u ? n % 8u : 36u + n), (uint8_t)(60u + n), (uint8_t)(n % 5u), 0});
         loop_put(l, pad, p, instrument_tick(&instrument));
         chain_drop(l, p.chain);
@@ -984,6 +988,11 @@ static void stops_and_compares(const char *what, uint32_t rest)
     bring_asks(&instrument, 1);
     runs(700);
     expect(instrument.bring.state == BRING_NONE && instrument.notice == SAYS_LOADED, "S24", "the played set is not loaded");
+    for (uint32_t n = 0; n < LINE_COUNT; n++) {
+        const line_t *e = &instrument.lines.line[n];
+        uint32_t own = of_loop(e->key) ? ((uint32_t)e->key - KEY_LOOPS) % OWN_ROOM : (uint32_t)OWN_COUNT;
+        if (e->state == LINE_ON && line_runs(e) && own < OWN_COUNT && !line_of_notes(own)) expect(value_at(&instrument, e->key) == e->before, "S24", "before PLAY a moved value does not stand where it stood before the move");
+    }
     runs_to_a_whole_tick();
     plays_into(&heard[1]);
     same_heard(what);
