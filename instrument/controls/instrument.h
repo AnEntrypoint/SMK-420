@@ -25,7 +25,7 @@ enum { LOW_C, LOW_CS, LOW_D, LOW_DS, LOW_E, LOW_F, LOW_FS, LOW_G, LOW_GS, LOW_A,
 enum { SAYS_NOTHING, SAYS_FULL, SAYS_ALONE, SAYS_CLEAN, SAYS_DROP, SAYS_STOP, SAYS_PLAY, SAYS_BACK, SAYS_THROWN, SAYS_STORED, SAYS_CALLED, SAYS_EMPTIED, SAYS_KEPT, SAYS_NOT_THERE, SAYS_CLEARED, SAYS_DROPPED, SAYS_LOADED, SAYS_ARP_LATCHED, SAYS_REPEAT_LATCHED, SAYS_SCALE, SAYS_PADS, SAYS_DRUM, SAYS_PHRASE, SAYS_PHRASE_OFF, SAYS_FLAT, SAYS_AUTOMATION, SAYS_SOUND_GONE };
 enum { SWAPPED_NOTHING, SWAPPED_SET, SWAPPED_ALL, SWAPPED_LOOPS, SWAPPED_MOMENT, SWAPPED_PHRASE, SWAPPED_CHOICE };
 enum { STORE_CLOSED, STORE_OPEN, STORE_WRITES, STORE_DONE, STORE_FAILED };
-enum { BRING_NONE, BRING_ASKED, BRING_READY, BRING_LOOPS, BRING_LINES };
+enum { BRING_NONE, BRING_ASKED, BRING_READY, BRING_LOOPS, BRING_LINES, BRING_PLACES };
 
 typedef struct { uint32_t tick, length; uint8_t part, note, velocity, source; } recent_t;
 enum { RECENT_GATED = 255 };
@@ -36,7 +36,7 @@ typedef struct { uint8_t kind, sound, job, drum; } what_t;
 typedef struct { uint16_t key, left; int16_t was, from; uint8_t hold; } brief_t;
 enum { WHAT_VALUE, WHAT_DRUM, WHAT_LOOP, WHAT_LEVEL, WHAT_PADS, WHAT_LIVE };
 typedef struct { volatile uint8_t state; uint8_t what, place, full, told, wants, frees; uint32_t both_ms, touched_ms, empties_ms, weighed; int32_t turned[2]; } store_t;
-typedef struct { volatile uint8_t state; uint8_t place, holds, pad, any_beat, line, lost, kind; uint16_t pads, notes, tail, nodes; int16_t value; uint32_t bpm, at; loop_t loop[LOOP_COUNT]; reader_t reader; } bring_t;
+typedef struct { volatile uint8_t state; uint8_t place, holds, pad, any_beat, line, lost, kind; uint16_t pads, notes, tail, nodes; int16_t value; uint32_t bpm, at; loop_t loop[LOOP_COUNT]; cursor_t before[LOOP_COUNT]; reader_t reader; } bring_t;
 
 typedef struct {
     snd_rig_t *rig;

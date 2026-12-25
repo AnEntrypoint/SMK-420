@@ -32,6 +32,7 @@ typedef struct {
 #define LOOP_NEW ((loop_t)LOOP_PLAIN)
 typedef struct { loop_t loop; uint16_t step; uint8_t pad, thrown; } back_t;
 typedef struct { uint32_t off; uint8_t part, note, pad; } sounding_t;
+enum { CURSOR_NOWHERE, CURSOR_STANDS, CURSOR_BEFORE };
 typedef struct { uint32_t lap; uint16_t note; uint8_t ready; } cursor_t;
 typedef struct { uint32_t due, after, laps, made, shift; } rest_t;
 typedef struct { uint32_t tick; uint16_t note; } just_t;
@@ -584,6 +585,24 @@ static cursor_t cursor_next(const loops_t *l, const loop_t *p, cursor_t c)
     return c;
 }
 
+static int64_t cursor_at(const loops_t *l, const loop_t *p, cursor_t c) { return (int64_t)loop_lap(p, c.lap) + (l->note[c.note].at < loop_lap_length(p, c.lap) ? l->note[c.note].at : 0); }
+
+static cursor_t cursor_first(const loops_t *l, const loop_t *p, int64_t begin)
+{
+    uint32_t whole = begin > LATEST ? (uint32_t)(begin - LATEST) / loop_period(p) : 0;
+    return (cursor_t){whole * loop_copies(p), l->chain[p->chain].head, CURSOR_STANDS};
+}
+
+static cursor_t cursor_before(const loops_t *l, const loop_t *p, uint32_t now)
+{
+    if (!l->chain[p->chain].count) return (cursor_t){0, 0, CURSOR_NOWHERE};
+    int64_t begin = loop_read_at(p, now);
+    cursor_t c = cursor_first(l, p, begin);
+    for (cursor_t next = c; cursor_at(l, p, next) < begin - LATEST; next = cursor_next(l, p, next)) c = next;
+    c.ready = CURSOR_BEFORE;
+    return c;
+}
+
 static int played_by_hand(const loops_t *l, uint32_t pad, const note_t *n, uint32_t from, int64_t since)
 {
     return n->by_hand & BY_HAND && l->by_hand >> pad & 1u && since < 0 && (int32_t)(from - loop_ticks(&l->loop[pad], (uint32_t)-since) - l->by_hand_to[pad]) < 0;
@@ -602,16 +621,14 @@ static void loop_run(loops_t *l, uint32_t pad, uint32_t from, uint32_t read_from
     cursor_t *c = &l->cursor[pad];
     if (!l->chain[p->chain].count) return;
     int64_t begin = read_from, end = read_to;
-    if (l->read_to[pad] != read_from) c->ready = 0;
+    if (l->read_to[pad] != read_from && c->ready == CURSOR_STANDS) c->ready = CURSOR_NOWHERE;
     l->read_to[pad] = read_to;
     rest_t rest = loop_rests(l, p);
-    if (c->ready && read_to <= l->rest[pad].due && loop_same_rest(&rest, &l->rest[pad])) return;
+    if (c->ready == CURSOR_STANDS && read_to <= l->rest[pad].due && loop_same_rest(&rest, &l->rest[pad])) return;
     int64_t due = INT64_MAX;
-    if (!c->ready) {
-        uint32_t period = loop_period(p), whole = begin > LATEST ? (uint32_t)(begin - LATEST) / period : 0;
-        *c = (cursor_t){whole * loop_copies(p), l->chain[p->chain].head, 1};
-    }
-    while ((int64_t)loop_lap(p, c->lap) + (l->note[c->note].at < loop_lap_length(p, c->lap) ? l->note[c->note].at : 0) < begin - LATEST) *c = cursor_next(l, p, *c);
+    if (c->ready == CURSOR_NOWHERE || (c->ready == CURSOR_BEFORE && cursor_at(l, p, *c) >= begin - LATEST)) *c = cursor_first(l, p, begin);
+    c->ready = CURSOR_STANDS;
+    while (cursor_at(l, p, *c) < begin - LATEST) *c = cursor_next(l, p, *c);
     for (cursor_t w = *c;;) {
         const note_t *n = &l->note[w.note];
         int there = n->at < loop_lap_length(p, w.lap);

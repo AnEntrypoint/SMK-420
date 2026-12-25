@@ -290,3 +290,6 @@ loops.h|loops_test.c|    if (l->last == gone) l->last = NO_NOTE;\n|
 loops.h|loops_test.c|if (l->open[n] == gone) l->open[n--] = l->open[--l->opens];|;
 linked.h|link_test.c|    for (uint32_t q = 0; q < LATER_COUNT; q++) if (i->later[q].part >= FAR_KEYS_PART) i->later[q].waits = 0;\n|
 linked.h|link_test.c|{ link_pays_owed(l); return; }|return;
+loops.h|loops_test.c|c->ready == CURSOR_BEFORE && cursor_at(l, p, *c) >= begin - LATEST|0
+loops.h|loops_test.c|next = cursor_next(l, p, next)) c = next;|next = cursor_next(l, p, next)) c = cursor_next(l, p, next);
+store.h|store_test.c|if (n < MOMENTS && b->holds == HOLDS_SET)|if (n > 2u && n < MOMENTS && b->holds == HOLDS_SET)
