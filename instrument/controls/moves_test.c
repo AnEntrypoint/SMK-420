@@ -951,7 +951,7 @@ static void what_waited_comes_back(void)
     EXPECT("one that was to play plays", in.loops.loop[0].state == LOOP_PLAYING && !in.loops.waits);
     goes_to(0, 500);
     uint32_t period = loop_period(&in.loops.loop[0]), origin = in.loops.loop[0].origin;
-    in.picked = 0;
+    EXPECT("the loop in hand is in hand again", in.picked == 0);
     own_set(&in, SEQ, K1, place_value(J_COPY, 1));
     EXPECT("a new length waits for the seam", in.loops.changes == 1u && loop_period(&in.loops.loop[0]) == period);
     clears_and_takes_back();
