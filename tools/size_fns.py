@@ -68,9 +68,8 @@ NOINLINE_NAMES = {"ui_confirm_accept", "note_assign",
                   "d9_biquad_set", "d9_shape_prep", "d9_smp_rate",
                   "step_note_resize", "note_line"}
 # Built for size, LLVM keeps every short inner loop a loop, whatever its unroll pragma asks, and on this core a taken branch
-# costs as much as three or four of the operations between. So the sound's own functions (snd_) lose optsize, and the one that
-# its jobs are laid into. The drum voice's
-# body keeps it: it grows by 5.8 KB of fast memory and gets no faster.
+# costs as much as three or four of the operations between. So the sound's own functions (snd_) lose optsize, and the one
+# its jobs are laid into. The drum voice's body keeps it: it grows by 5.8 KB of fast memory and gets no faster.
 FAST_NAMES = {"job_timed"}
 STAYS_SMALL = {"snd_drum_block"}
 # The block's end runs on the first core alone, inside a caller that stays small.

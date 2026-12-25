@@ -28,6 +28,7 @@
 #define CTL 32u
 #define FS 44100u
 #define INSTRUMENT_ON_KEYBOARD 1
+#define ZEROED_AT_START ".late"
 #define SND_RARE __attribute__((noinline, section(".text.rare")))
 
 #include <stdint.h>
@@ -55,7 +56,7 @@ static int32_t smk_turned[8];
 #define RING_PUBLISH() __asm__ volatile("" ::: "memory")
 #include "lcd.c"
 #include "smk_uart_tx.h"
-#define SMO_SECTION __attribute__((section(".pool"), aligned(4)))
+#define SMO_SECTION __attribute__((section(ZEROED_AT_START), aligned(4)))
 #include "smk_midi_out.h"
 #define MIDI_TIME_NOW() fm1_ticks()
 #define MIDI_TICKS_PER_MS (1000u * FM1_TICKS_PER_US)
@@ -199,7 +200,7 @@ static void mel_ble_radio_start(const struct ble_rf_trims *trims)
     fm1_icfg_set(ie);
 }
 
-static uint16_t strip[240u * 24u] __attribute__((section(".late"), aligned(4)));
+static uint16_t strip[240u * 24u] __attribute__((section(ZEROED_AT_START), aligned(4)));
 
 static void say(const char *text, uint32_t row)
 {
@@ -214,7 +215,7 @@ static void say(const char *text, uint32_t row)
 #include "ota.c"
 
 _Static_assert(PLACES_FROM == FL_GAP_LO && PLACES_FROM + PLACE_SECTORS * SECTOR_BYTES == FL_GAP_HI, "STORE keeps to its own sectors");
-static writer_t store_writer __attribute__((section(".late"), aligned(4)));
+static writer_t store_writer __attribute__((section(ZEROED_AT_START), aligned(4)));
 static uint8_t store_may;
 static int view_turn(void);
 static void screen_turn(int seen);
@@ -359,9 +360,9 @@ static void fm1_fault(const fm1_crash_t *c)
 
 typedef struct { uint32_t calibrated, watchdog, skipped; } smk_start_t;
 volatile smk_start_t smk_start __attribute__((used));
-static screen_t screen __attribute__((section(".late"), aligned(4)));
+static screen_t screen __attribute__((section(ZEROED_AT_START), aligned(4)));
 static screen_view_t view;
-screen_shown_t shown __attribute__((used, section(".pool")));
+screen_shown_t shown __attribute__((used, section(ZEROED_AT_START)));
 
 static void view_start(void)
 {
@@ -380,7 +381,7 @@ static void view_start(void)
 }
 
 static screen_live_t live;
-static screen_far_t far_shown __attribute__((section(".late")));
+static screen_far_t far_shown __attribute__((section(ZEROED_AT_START)));
 
 static void lights_turn(void)
 {

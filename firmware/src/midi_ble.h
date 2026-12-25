@@ -1,6 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Kerem Kilic (Ellic Studio) */
 #pragma once
+#ifndef ZEROED_AT_START
+#define ZEROED_AT_START ".pool"
+#endif
 #define BLE_API static
 #define BLE_DEVICE_NAME "SMK-420"
 #define BLE_CENTRAL 1
@@ -8,14 +11,14 @@
 #define FELUCCA_BLE_BOND 1
 #define BLE_DIAG 0
 #define BLE_DMA_MEMORY __attribute__((section(".pool"), aligned(4)))
-#define FM1_RF_CAL_MEMORY __attribute__((section(".late")))
+#define FM1_RF_CAL_MEMORY __attribute__((section(ZEROED_AT_START)))
 /* Stock uses 27-octet PDUs. Keep that radio-tested limit until DLE is measured. */
 #define BLE_LL_MAX_OCTETS 27u
 /* BLE_LINKS (ble_cfg.h, build.py MELODEE_BLE_LINKS): the device build's 2 = a computer's link and a device's at once, 1 one
- * (docs/BLE-MULTILINK.md). The two links' banked stack state lives in .late (zeroed at boot): .data + .bss has under 1 KB
+ * (docs/BLE-MULTILINK.md). The two links' banked stack state lives in .pool (zeroed at boot; smk.c: .late): .data + .bss has under 1 KB
  * free, the audio arena some 30 KB over its minimum. The device's link frames are small: a 512-B TX ring for it */
 #if BLE_LINKS > 1
-#define BLE_STATE_MEMORY __attribute__((section(".late")))
+#define BLE_STATE_MEMORY __attribute__((section(ZEROED_AT_START)))
 #define BLE_LL_TX_RING_CENTRAL 512u
 #endif
 #define BLE_BARRIER() RING_PUBLISH()
@@ -59,6 +62,6 @@ typedef struct {
 #define MEL_BLE_MAGIC 0x31454C42u /* BLE1 */
 #define MB_VISIBLE 1u   /* Mode VISIBLE: advertise for a computer or phone, never scan */
 #define MB_RADIO 2u     /* the radio as last set: started again at power-on */
-static mel_ble_saved_t mb_saved __attribute__((section(".late")));
+static mel_ble_saved_t mb_saved __attribute__((section(ZEROED_AT_START)));
 static volatile uint32_t mb_revision;
 static uint32_t mb_committed;
