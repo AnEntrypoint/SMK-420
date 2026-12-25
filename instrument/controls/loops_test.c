@@ -2,6 +2,8 @@
  * Copyright (C) 2026 lanmower */
 #include <stdio.h>
 #include <stdlib.h>
+static unsigned long chain_steps;
+#define CHAIN_STEP() ((void)chain_steps++)
 #include "loops.h"
 
 static uint32_t bad, checks;
@@ -412,8 +414,49 @@ static void a_change_that_lands_keeps_the_downbeat(void)
     for (uint32_t i = 0; i < heards; i++) started += heard[i].velocity != 0;
     EXPECT("a change that lands inside a block keeps the first note", started == 1);}
 
+static int chain_is_whole(uint32_t pad, uint32_t notes)
+{
+    const chain_t *c = &l.chain[l.loop[pad].chain];
+    uint32_t seen = 0, was = 0;
+    for (uint32_t i = c->head; i != NO_NOTE && seen <= NOTE_COUNT; i = l.note[i].next, seen++) { if (l.note[i].at < was) return 0; was = l.note[i].at; }
+    return seen == notes && c->count == notes;
+}
+
+static void a_long_take_costs_no_more_a_hit(void)
+{
+    enum { DRUMS = 9, HITS = 100, APART = 60, HOLDS = 30 };
+    fresh();
+    loops_record(&l, 0, now, 0);
+    unsigned long most = 0;
+    for (uint32_t hit = 0; hit < HITS; hit++) for (uint32_t d = 0; d < DRUMS; d++) {
+        uint32_t at = now + hit * APART;
+        unsigned long was = chain_steps;
+        EXPECT("a hit is taken", loops_note(&l, DRUM_PART, d, 100, at));
+        loops_gated(&l, d);
+        (void)loops_note(&l, DRUM_PART, d, 0, at + HOLDS);
+        if (chain_steps - was > most) most = chain_steps - was;
+    }
+    EXPECT("a hit finds its place without the notes before it", most <= DRUMS);
+    EXPECT("all in order", chain_is_whole(0, HITS * DRUMS));
+    uint32_t right = 0;
+    for (uint32_t i = l.chain[l.loop[0].chain].head; i != NO_NOTE; i = l.note[i].next) right += l.note[i].length == HOLDS && l.note[i].by_hand & BY_GATE;
+    EXPECT("each as long as it was held, and gated", right == HITS * DRUMS);
+    (void)loops_note(&l, DRUM_PART, 3, 100, now + 10);
+    EXPECT("an earlier one is put in its place", chain_is_whole(0, HITS * DRUMS + 1u));
+    fresh();
+    loops_record(&l, 1, now, 0);
+    for (uint32_t n = 0; n < OPENS + 20u; n++) (void)loops_note(&l, 1, n, 100, now + n);
+    loops_unstrike(&l, 1, 7, 0);
+    loops_unstrike(&l, 1, OPENS + 8u, 0);
+    for (uint32_t n = 0; n < OPENS + 20u; n++) (void)loops_note(&l, 1, n, 0, now + 200u);
+    right = 0;
+    for (uint32_t i = l.chain[l.loop[1].chain].head; i != NO_NOTE; i = l.note[i].next) right += l.note[i].length == 200u - l.note[i].at;
+    EXPECT("more keys at once than are remembered all end", right == OPENS + 18u && chain_is_whole(1, OPENS + 18u));
+}
+
 int main(void)
 {
+    a_long_take_costs_no_more_a_hit();
     a_change_that_lands_keeps_the_downbeat();
     an_early_hit_over_a_loop_is_heard_once();
     the_last_hit_is_heard_once();
