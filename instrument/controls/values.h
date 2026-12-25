@@ -9,11 +9,13 @@ enum { FAMILIES = SND_FAMILIES, KIT_DRUMS = SND_DRUMS, LEVELS = 16, SPEED_PLACES
 _Static_assert((int)SOUND_BASS == (int)SND_BASS && (int)SOUND_LEAD == (int)SND_LEAD && (int)SOUND_STAB == (int)SND_STAB && (int)SOUND_PAD == (int)SND_PAD && (int)SOUND_DRUMS == (int)SND_TRACK_DRUMS, "one order of sounds");
 
 typedef struct {
-    int16_t value[SOUND_COUNT][J_COUNT], drum[KIT_DRUMS][CONTROL_COUNT];
+    _Alignas(4) int16_t value[SOUND_COUNT][J_COUNT];
+    int16_t drum[KIT_DRUMS][CONTROL_COUNT];
     uint16_t playing;
     uint8_t level[LEVELS], chord[SOUND_COUNT], moves[SOUND_COUNT], wave[SOUND_COUNT];
     uint8_t arps, chords, repeats, scales, root, sound, used, sung[KIT_DRUMS], sung_note[KIT_DRUMS];
 } set_t;
+enum { SET_TELLS = __builtin_offsetof(set_t, sung_note) + KIT_DRUMS };
 
 static const float SPEED_BEATS[SPEED_PLACES] = {32.0f, 16.0f, 8.0f, 4.0f, 2.0f, 1.3333333f, 1.0f, 0.6666667f, 0.5f, 0.3333333f, 0.25f, 0.1666667f, 0.125f};
 static const uint8_t WAVE_OF[5] = {SND_WAVE_SINE, SND_WAVE_DOWN, SND_WAVE_UP, SND_WAVE_SQUARE, SND_WAVE_RANDOM};

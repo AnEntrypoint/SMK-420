@@ -789,10 +789,10 @@ static void act_asked(instrument_t *i, uint32_t what, uint32_t place) { if (i->a
 
 static void sets_change_places(set_t *a, set_t *b)
 {
-    _Static_assert(sizeof(set_t) % 2u == 0u && _Alignof(set_t) >= 2u, "a set is whole halfwords");
-    typedef uint16_t __attribute__((may_alias)) halfword_t;
-    halfword_t *x = (halfword_t *)a, *y = (halfword_t *)b;
-    for (uint32_t n = 0; n < sizeof(set_t) / 2u; n++) { uint16_t was = x[n]; x[n] = y[n]; y[n] = was; }
+    _Static_assert(sizeof(set_t) % 4u == 0u && _Alignof(set_t) >= 4u, "a set is whole words");
+    typedef uint32_t __attribute__((may_alias)) word_t;
+    word_t *x = (word_t *)a, *y = (word_t *)b;
+    for (uint32_t n = 0; n < sizeof(set_t) / 4u; n++) { uint32_t was = x[n]; x[n] = y[n]; y[n] = was; }
 }
 
 SND_RARE static void swap_returns(instrument_t *i)

@@ -106,7 +106,7 @@ static void set_plain(set_t *plain, const set_t *of)
 static void put_set(writer_t *w, const set_t *s, set_t *plain)
 {
     set_plain(plain, s);
-    int touched = memcmp(s, plain, sizeof *s) != 0;
+    int touched = memcmp(s, plain, SET_TELLS) != 0;
     put_choice(w, s);
     writer_byte(w, (uint32_t)touched);
     if (!touched) return;
@@ -614,16 +614,7 @@ static void lines_aside(instrument_t *i, int brings)
     }
 }
 
-static void moments_swap(instrument_t *i)
-{
-    uint8_t *a = (uint8_t *)i->moment, *b = (uint8_t *)i->aside, was[60];
-    for (uint32_t n = 0, piece = sizeof was; n < sizeof i->moment; n += piece) {
-        if (piece > sizeof i->moment - n) piece = sizeof i->moment - n;
-        memcpy(was, a + n, piece);
-        memcpy(a + n, b + n, piece);
-        memcpy(b + n, was, piece);
-    }
-}
+static void moments_swap(instrument_t *i) { for (uint32_t m = 0; m < MOMENTS; m++) sets_change_places(&i->moment[m], &i->aside[m]); }
 
 SND_RARE static void bring_loops_in(instrument_t *i)
 {
