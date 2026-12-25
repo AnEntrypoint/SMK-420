@@ -872,7 +872,7 @@ static void block_runs(void)
     if (listens_to && listens_to->turns < SEEN_TURNS) { for (uint32_t n = 0; n < SEEN_KEYS; n++) listens_to->value[listens_to->turns][n] = (int16_t)value_at(&instrument, seen_key(n)); listens_to->turns++; }
 }
 static void runs(uint32_t ms) { for (uint32_t until = instrument.ms + ms; instrument.ms < until;) block_runs(); }
-static void runs_to_a_whole_tick(void) { while (frames % 750u) block_runs(); }
+static void runs_to_a_whole_tick(void) { while (frames % 750u) block_runs(); instrument.beat.at &= ~(uint64_t)UINT32_MAX; }
 static void presses(uint32_t button) { instrument_button(&instrument, button, 1); runs(40); instrument_button(&instrument, button, 0); runs(20); }
 static void starts_run(void) { empty_keyboard(); instrument.loops.play = listens; frames = 0; runs(600); }
 static void plays_into(heard_t *to)
