@@ -45,6 +45,24 @@ static uint32_t scr_level(const uint8_t part[SCR_PARTS_MOST], uint32_t since, ui
     return scr_level_heard(length ? part[since % length * scr_parts(length) / length] & 7u : 0u, volume);
 }
 
+static uint32_t scr_parts_passed(uint32_t since, uint32_t passed, uint32_t length, uint32_t parts)
+{
+    if (passed > since) passed = since;
+    if (passed + length / parts >= length) return parts;
+    return (since % length * parts / length + parts - (since - passed) % length * parts / length) % parts;
+}
+
+static uint32_t scr_level_since(const uint8_t part[SCR_PARTS_MOST], uint32_t since, uint32_t passed, uint32_t length, uint32_t volume)
+{
+    if (!length) return 0;
+    uint32_t parts = scr_parts(length), at = since % length * parts / length, loud = part[at] & 7u;
+    for (uint32_t n = 1, all = scr_parts_passed(since, passed, length, parts); n < all; n++) {
+        at = (at ? at : parts) - 1u;
+        if ((part[at] & 7u) > loud) loud = part[at] & 7u;
+    }
+    return scr_level_heard(loud, volume);
+}
+
 static uint32_t scr_level_turn(scr_levels_t *s, uint32_t pad, uint32_t heard)
 {
     if (heard >= s->step[pad]) { s->step[pad] = (uint8_t)heard; s->still[pad] = 0; }

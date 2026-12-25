@@ -164,6 +164,28 @@ static void whole_view(void)
     loops.stopped = 0;
 }
 
+static uint32_t loudest_passed(const uint8_t *part, uint32_t since, uint32_t passed, uint32_t length)
+{
+    uint32_t most = scr_level(part, since, length, 127), was = length ? (since - passed) % length * scr_parts(length) / length : 0u;
+    for (uint32_t back = 1; length && back < passed && back < length && back <= since; back++) {
+        uint32_t is = scr_level(part, since - back, length, 127);
+        if (is > most && (since - back) % length * scr_parts(length) / length != was) most = is;
+    }
+    return most;
+}
+
+static void short_hits(void)
+{
+    static const uint8_t LENGTH[3] = {32, 64, 128};
+    for (uint32_t which = 0; which < 3u; which++) for (uint32_t hit = 0; hit < 32u; hit++) for (uint32_t phase = 0; phase < 16u; phase++) {
+        uint8_t part[SCR_PARTS_MOST] = {0};
+        uint32_t length = LENGTH[which], most = 0, since = 1024u + phase;
+        part[hit] = 7;
+        for (uint32_t gone = 0; gone < length + 16u; gone += 16u) { since += 16u; uint32_t is = scr_level_since(part, since, 16, length, 127); if (is > most) most = is; }
+        expect(most == 4u, "a hit in a short loop is seen, wherever the looks fall", (int32_t)(which * 1000u + hit), (int32_t)phase);
+    }
+}
+
 static void levels_move(void)
 {
     static uint8_t heard[LOOP_COUNT];
@@ -171,14 +193,14 @@ static void levels_move(void)
     memset(&live, 0, sizeof live);
     memset(volume, 127, sizeof volume);
     for (uint32_t n = 0; n < 2000u; n++) {
-        uint32_t now = start + n * 24u, ms = 9000u + n * 13u, turned = live.turned_ms;
+        uint32_t now = start + n * 24u, ms = 9000u + n * 13u, turned = live.turned_ms, at = live.turned_at;
         uint8_t was[LOOP_COUNT];
         memcpy(was, live.levels.step, sizeof was);
         looks(now, ms);
         int turns = ms - turned >= SCR_LEVEL_MS;
         expect(live.turned_ms == (turns ? ms : turned), "levels turn twenty times a second", (int32_t)ms, (int32_t)live.turned_ms);
         for (uint32_t pad = 0; pad < 8u; pad++) {
-            uint32_t since = view.beat - view.loop[pad].start, sounds = scr_level(live.outline[pad], since, view.loop[pad].length, 127), is = view.loop[pad].loud;
+            uint32_t since = view.beat - view.loop[pad].start, sounds = turns ? loudest_passed(live.outline[pad], since, view.beat - at, view.loop[pad].length) : 0u, is = view.loop[pad].loud;
             heard[pad] |= is > 0;
             if (!turns) expect(is == was[pad], "between turns a level stands", (int32_t)pad, (int32_t)is);
             else expect(is >= sounds && (is == sounds || is == was[pad] || is + 1u == was[pad]), "a level follows its loop", (int32_t)pad, (int32_t)is);
@@ -232,6 +254,7 @@ int main(void)
     outlines();
     letters();
     whole_view();
+    short_hits();
     levels_move();
     changed();
     routes();
