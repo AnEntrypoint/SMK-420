@@ -8,6 +8,8 @@ Nothing has run on a real keyboard, and nobody may flash it before the owner say
 - Time: every set of the fit list under 445 us a block on the first core, the tightest 428.5 (run 51758108137). Idle keys cost nothing in the input scan.
 - Storage: the model of STORE plays every scene with power cuts, 96 million comparisons, none wrong, and the proofs of the flash map hold (run 51766580876).
   Its scene S24 now also loads loops with values of their own and catches the two planted faults it had missed (run 51781564727).
+- Stored sets, messages, UNDO and moves: the audit's own programs (`audit-parsers`) are green but for the one named below. On 25 December they led to repairs in
+  UNDO after STOP and PLAY, PLAY after notes on ARP, low keys that choose, damaged sets, speeds held over PLAY, and the last bend of a full round.
 - Loops of the second core that end at a value read from memory (A75): none left (run 51758975907).
 - Sounds: 64, and 13 kits, all in `sound/passed.h`.
 
@@ -16,6 +18,7 @@ Nothing has run on a real keyboard, and nobody may flash it before the owner say
 - `audit-static`, chip part: the owner's aim of 362 us (half of a block) is missed, 414.8 on the first core and 378.0 on the second;
   and hands with moves take 196 us in one block when the cache is emptied all the time.
 - `smk37-emulator`, `random`: after CLEAR ALL and UNDO the level meter of one loop tile can differ from before. What is heard is the same. Cause not found.
+- `audit-parsers`, `loops_model`: the plain model does not know that a note just struck by hand is left out in its first round. `loops_model_past` leaves that out and is green.
 
 **Not judged, or changed since**
 - The PSY kits TAIL, LONG KICK and BREATH were changed in 7a5ccf7 and have no verdict of the blind judge since. DEEP TINE and LOW ORGAN have none on record.
