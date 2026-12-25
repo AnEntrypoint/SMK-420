@@ -238,7 +238,7 @@ instrument.h|instrument_test.c|(uint8_t)(r->source == RECENT_GATED ? BY_GATE : 0
 moves.h|instrument_test.c|    if (own == OWN_LEVEL) snd_rig_level(i->rig, pad, value);|
 instrument.h|instrument_test.c|    if (on && under == NO_HOLD && tapped_twice(i, button)) i->controls.used \p= 1u << button;|
 instrument.h|instrument_test.c|(job == J_INTERVAL \p\p job == J_SPEED) &&|0 &&
-store.h|store_test.c|b->at <= e->span && !line_adds|b->at <= e->span && by_place && !line_adds
+store.h|store_test.c|l->node[e->head].at)) && !line_adds|l->node[e->head].at)) && by_place && !line_adds
 instrument.h|instrument_test.c|    if (velocity) sound_anew(i, part);|
 moves.h|moves_test.c|went = 1u + ticks_at(i->loops.loop[e->pad].speed, passed) / (block + 1u); }|went = 1u; }
 reading.h|test.c|w->centre = fine; }|w->centre = fine; } w->low = 100 << PLACE_BITS; w->high = 924 << PLACE_BITS;

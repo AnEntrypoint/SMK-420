@@ -636,6 +636,7 @@ static void loops_run(loops_t *l, uint32_t from, uint32_t to)
                 loop_t next = l->coming[pad];
                 next.origin = p->origin + loop_ticks(p, end / period * period);
                 if (p->held && !next.held) { uint32_t own = ticks_at(p->speed - p->held, period), since = next.origin - p->before; next.origin -= (int32_t)since >= 0 ? since % own : (own - (0u - since) % own) % own; }
+                if (p->held && next.held) next.before = p->before;
                 next.state = p->state;
                 *p = next;
                 l->cursor[pad].ready = 0;

@@ -77,7 +77,7 @@ load_moves|instrument/controls/instrument.h|        if (!loop_full(p)) continue;
 held_flat|instrument/controls/loops.h|if (p->held && !next.held) { uint32_t own|if (0) { uint32_t own
 fuzz_held_past|instrument/controls/loops.h|if (p->held && !next.held) { uint32_t own|if (0) { uint32_t own
 fuzz_store_legal_past|instrument/controls/store.h|        b->value = (int16_t)value;\n        if (--b->nodes) continue;|        b->value = 0;\n        if (--b->nodes) continue;
-setups|instrument/controls/store.h|by_place < e->span && b->at <= e->span|b->at <= e->span
+setups|instrument/controls/store.h|by_place < e->span && b->at|b->at
 setups|instrument/controls/store.h| || come.at >= come.span || come.from >= come.span|
 coming|instrument/controls/store.h|int there = e->state == LINE_COMING, first|int there = 1, first
 fuzz_store_hands_past|instrument/controls/lines.h|l->free = e->head; l->used = (uint16_t)(l->used - e->nodes);|l->free = e->head;

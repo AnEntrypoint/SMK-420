@@ -110,7 +110,7 @@ static void a_scene(const scene_t *s)
     uint32_t worst = 0, all_there = 1;
     slept = changed = 0;
     for (uint32_t some = 0; some < 2u; some++) {
-        uint32_t many = some ? (uint32_t)LOOP_COUNT : (uint32_t)MANY_MOVES, turns = (many + 3u) / 4u, at_worst = (HANDS_ROOM - 2u * WALK_COSTS) / MOVE_COSTS, a_block = turns < at_worst ? turns : at_worst, round = (many + a_block - 1u) / a_block + STRIKES_TAKE;
+        uint32_t many = some ? (uint32_t)LOOP_COUNT : (uint32_t)MANY_MOVES, turns = (many + 3u) / 4u, at_worst = (HANDS_ROOM - 2u * WALK_COSTS) / MOVE_COSTS, a_block = turns < at_worst ? turns : at_worst, round = (many + a_block - 1u) / a_block + STRIKES_TAKE + LINE_COUNT / (LINE_COUNT / 2u);
         a_set_of_moves(many, s->paced);
         all_there &= in_state(LINE_ON) == many && !in.loops.stopped;
         for (uint32_t phase = 0; phase < s->phases; phase++) {
