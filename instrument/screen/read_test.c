@@ -225,6 +225,15 @@ static void the_reader_sees(void)
     agree(&big, &glass, other, &in, light, 5000u + AGREE_WIRE_MS + 200u);
     agree(&big, &glass, other, &in, light, 5000u + AGREE_WIRE_MS + 400u);
     right(big.wrong[AGREE_GLASS] > 0u, "a region that never arrives is a contradiction");
+    agree_t busy = {0};
+    busy.patient_ms = 100;
+    for (uint32_t n = 0; n < 60u; n++) {
+        memcpy(other, dots, sizeof other);
+        uint32_t left = n % 3u * 72u;
+        for (uint32_t row = 216; row < 240u; row++) for (uint32_t at = left; at < left + 24u; at++) other[row * 240u + at] ^= 0x1000u;
+        agree(&busy, &glass, other, &in, light, 5000u + 100u * n);
+    }
+    right(!busy.wrong[AGREE_GLASS], "regions that arrive while others leave are no contradiction");
 }
 
 int main(int count, char **words)

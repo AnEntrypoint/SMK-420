@@ -15,7 +15,7 @@ enum { AGREE_SETTLES_MS = 350, AGREE_TOUCH_MS = 1700, AGREE_WIRE_MS = 2000, AGRE
 typedef struct {
     uint32_t looked[AGREE_RULES], wrong[AGREE_RULES], told, hold, hold_ms, knob, knob_ms, touched_ms, still_ms[READ_PADS], runs_ms[READ_PADS], heard_ms[READ_PADS], latest[READ_PADS], period[READ_PADS];
     uint8_t still[READ_PADS], runs[READ_PADS], began;
-    uint32_t patient_ms, slot, wire_since_ms, failing[AGREE_RULES][READ_PADS];
+    uint32_t patient_ms, slot, wire_ms[STAGE_ROWS][STAGE_COLUMNS], failing[AGREE_RULES][READ_PADS];
     char list[4096];
 } agree_t;
 
@@ -225,6 +225,18 @@ static void agree_moved(agree_t *a, const screen_t *s, const instrument_t *i, ui
     if (name) agree_on(a, AGREE_NAME, agree_says(s, name), ms, "control %u is %s, the glass says \"%s\"", a->knob, name, s->item[s->items > 2u ? s->items - 2u : 0u].text);
 }
 
+static uint32_t agree_travels(agree_t *a, const screen_t *s, const uint16_t *glass, uint32_t ms)
+{
+    uint32_t longest = 0;
+    for (uint32_t row = 0; row < STAGE_ROWS; row++) for (uint32_t column = 0; column < STAGE_COLUMNS; column++) {
+        uint32_t *since = &a->wire_ms[row][column];
+        if (!read_travels(s, glass, row, column)) { *since = 0; continue; }
+        if (!*since) *since = ms | 1u;
+        if ((int32_t)(ms - *since) > (int32_t)longest) longest = ms - *since;
+    }
+    return longest;
+}
+
 static void agree(agree_t *a, const screen_t *s, const uint16_t *glass, const instrument_t *i, const colour_t *light, uint32_t ms)
 {
     uint32_t hold = controls_hold(&i->controls), said = i->notice && i->ms - i->notice_ms < NOTICE_MS + 50u, taps = i->tapped && i->ms - i->taps_ms[(i->tapped - 1u) & 3u] < 1600u, erases = 0;
@@ -234,10 +246,8 @@ static void agree(agree_t *a, const screen_t *s, const uint16_t *glass, const in
     a->list[0] = 0;
     a->slot = 0;
     for (uint32_t pad = 0; pad < PAD_COUNT; pad++) erases |= (uint32_t)agree_erases(i, pad);
-    uint32_t unlike = read_again(s, glass, &x, &y), on_wire = read_wire(s, glass);
-    if (on_wire) { if (!a->wire_since_ms) a->wire_since_ms = ms; }
-    else a->wire_since_ms = 0;
-    int on_the_wire = on_wire && ((unlike <= AGREE_WIRE_COLUMNS * STAGE_BAND && on_wire <= AGREE_WIRE_COLUMNS) || ms - a->wire_since_ms < AGREE_WIRE_MS);
+    uint32_t unlike = read_again(s, glass, &x, &y), on_wire = read_wire(s, glass), travels = agree_travels(a, s, glass, ms);
+    int on_the_wire = on_wire && ((unlike <= AGREE_WIRE_COLUMNS * STAGE_BAND && on_wire <= AGREE_WIRE_COLUMNS) || travels < AGREE_WIRE_MS);
     agree_on(a, AGREE_GLASS, !unlike || on_the_wire, ms, "%u dots differ, the first at %d, %d, scene %s, %u columns on the wire", unlike, x, y, READ_SCENE[s->scene], on_wire);
     agree_words(a, s, glass, ms);
     a->slot = 0;

@@ -265,7 +265,6 @@ static __attribute__((noinline)) int stage_piece(screen_t *s, uint32_t row, scre
     uint32_t first = 0, last;
     while (!(s->dirty[row] >> first & 1u)) first++;
     for (last = first; last + 1u < STAGE_COLUMNS && last + 1u < first + STAGE_WIDE && s->dirty[row] >> (last + 1u) & 1u; last++);
-    s->dirty[row] &= ~((STAGE_FULL >> (STAGE_COLUMNS - 1u - (last - first))) << first);
     const scr_canvas_t to = {pixels, (int16_t)(first * STAGE_COLUMN), (int16_t)(row * STAGE_BAND), (int16_t)((last - first + 1u) * STAGE_COLUMN), STAGE_BAND};
     __builtin_memset(pixels, 0, (uint32_t)to.w * STAGE_BAND * sizeof *pixels);
     for (uint32_t n = 0; n < s->items; n++) {
@@ -284,6 +283,7 @@ static __attribute__((noinline)) int stage_piece(screen_t *s, uint32_t row, scre
         if (from == STAGE_COLUMNS) from = c;
         until = c + 1u;
     }
+    s->dirty[row] &= ~((STAGE_FULL >> (STAGE_COLUMNS - 1u - (last - first))) << first);
     if (from == STAGE_COLUMNS) return 0;
     uint32_t wide = (until - from) * STAGE_COLUMN, inset = (from - first) * STAGE_COLUMN;
     if (wide < (uint32_t)to.w) for (uint32_t y = 0; y < STAGE_BAND; y++) for (uint32_t x = 0; x < wide; x++) pixels[y * wide + x] = pixels[y * (uint32_t)to.w + inset + x];

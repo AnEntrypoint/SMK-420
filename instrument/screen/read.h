@@ -52,18 +52,20 @@ static uint32_t read_again(const screen_t *s, const uint16_t *glass, int32_t *x,
     return unlike;
 }
 
+static int read_travels(const screen_t *s, const uint16_t *glass, uint32_t row, uint32_t column)
+{
+    uint16_t piece[STAGE_BAND][STAGE_COLUMN];
+    for (uint32_t y = 0; y < STAGE_BAND; y++) for (uint32_t x = 0; x < STAGE_COLUMN; x++)
+        piece[y][x] = glass[(row * STAGE_BAND + y) * READ_SIDE + column * STAGE_COLUMN + x];
+    uint32_t sum = 2166136261u;
+    for (uint32_t y = 0; y < STAGE_BAND; y++) sum = scr_summed(sum, piece[y], STAGE_COLUMN / 2u);
+    return (sum ? sum : 1u) != s->glass[row][column];
+}
+
 static uint32_t read_wire(const screen_t *s, const uint16_t *glass)
 {
     uint32_t on_wire = 0;
-    for (uint32_t row = 0; row < STAGE_ROWS; row++) for (uint32_t column = 0; column < STAGE_COLUMNS; column++) {
-        uint16_t piece[STAGE_BAND][STAGE_COLUMN];
-        for (uint32_t y = 0; y < STAGE_BAND; y++) for (uint32_t x = 0; x < STAGE_COLUMN; x++)
-            piece[y][x] = glass[(row * STAGE_BAND + y) * READ_SIDE + column * STAGE_COLUMN + x];
-        uint32_t sum = 2166136261u;
-        for (uint32_t y = 0; y < STAGE_BAND; y++) sum = scr_summed(sum, piece[y], STAGE_COLUMN / 2u);
-        if (!sum) sum = 1u;
-        if (sum != s->glass[row][column]) on_wire++;
-    }
+    for (uint32_t row = 0; row < STAGE_ROWS; row++) for (uint32_t column = 0; column < STAGE_COLUMNS; column++) on_wire += (uint32_t)read_travels(s, glass, row, column);
     return on_wire;
 }
 
