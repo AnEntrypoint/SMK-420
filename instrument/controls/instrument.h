@@ -90,6 +90,9 @@ typedef struct {
     uint8_t slips, acting, act_waits, act_place, drum_by[DRUM_KEYS], families, moves_at, anew, struck_key, struck_hard, live, takes_note, next_sung, next_note, takes_phrase, outside, arps_far, dead, mc_seen, mc_played, picked_far, mc_choice[CHOICES];
 } instrument_t;
 
+enum { FEEDBACK_RUNS_AWAY = VALUE_TOP * 100 / 110, FEEDBACK_FALLS_TO = (VALUE_TOP * 95 + 55) / 110 };
+static void feedback_held(instrument_t *i, int32_t may_stay);
+
 static const uint32_t OWN_HOLDS = 1u << SEQ | 1u << BACK | 1u << ARP | 1u << NOTE_REPEAT | 1u << SCALE | 1u << CHORD | 1u << FADER_BANK | 1u << OCTAVE_DOWN | 1u << OCTAVE_UP;
 
 static uint32_t instrument_tick(const instrument_t *i) { return beat_now(&i->beat); }
@@ -872,6 +875,7 @@ SND_RARE static void clear_all(instrument_t *i)
     int any = anything_to_clear(i);
     if (take != NO_PAD && l->loop[take].state == LOOP_RECORDING && l->chain[l->loop[take].chain].count) { uint32_t since = now - l->loop[take].origin; if (loops_finish(l, now, 0)) loops_settle(i, l->step, since, 0); }
     if (l->take != NO_PAD && !loop_full(&l->loop[l->take])) { loops_throw(l, now); loops_settle(i, l->step, 0, 0); }
+    if (i->echo_thrown) { i->echo_thrown = 0; snd_rig_throw(i->rig, SND_THROW_DELAY, i->now.sound, 0); feedback_held(i, FEEDBACK_FALLS_TO); }
     if (!any) return;
     loops_clear(l, now);
     for (uint32_t key = KEY_LIVE; key <= KEY_AUTOMATION; key++) if (value_at(i, key)) { change_keep(i, key, NO_PAD, value_at(i, key)); value_to(i, key, 0); }
@@ -1010,8 +1014,6 @@ static void act_goes_on(instrument_t *i)
     if (waited == ACT_LEAVES || (waited && i->hits > ACT_BUSY_HITS)) { i->act_waits--; return; }
     act_step(i);
 }
-
-enum { FEEDBACK_RUNS_AWAY = VALUE_TOP * 100 / 110, FEEDBACK_FALLS_TO = (VALUE_TOP * 95 + 55) / 110 };
 
 static void feedback_held(instrument_t *i, int32_t may_stay)
 {
