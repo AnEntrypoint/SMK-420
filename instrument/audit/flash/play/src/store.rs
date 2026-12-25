@@ -336,13 +336,13 @@ pub fn old_layouts(f: &Files, base: &[u8], r: &mut Report) {
     }
 }
 
-struct Spots { bring: u32, store: u32, full: u32, notes: u32, choice: u32, places: [i16; 2], what: u32, start: u8 }
+struct Spots { bring: u32, store: u32, full: u32, notes: u32, choice: u32, places: [i16; 2], what: u32, start: u8, stopped: u32 }
 
 fn spots(f: &Files) -> Option<Spots> {
     let text = std::fs::read_to_string(format!("{}/spots.txt", f.symbols)).ok()?;
     let n: Vec<u32> = text.split_whitespace().map(|n| n.parse().unwrap()).collect();
     let from = symbol(&f.symbols, "instrument")?;
-    Some(Spots { bring: from + n[0], store: from + n[1], full: from + n[2], notes: from + n[3], choice: from + n[4], places: [n[5] as i16, n[6] as i16], what: from + n[7], start: n[8] as u8 })
+    Some(Spots { bring: from + n[0], store: from + n[1], full: from + n[2], notes: from + n[3], choice: from + n[4], places: [n[5] as i16, n[6] as i16], what: from + n[7], start: n[8] as u8, stopped: from + n[9] })
 }
 
 fn until(k: &mut Keyboard, at: u32, wanted: impl Fn(u8) -> bool, most_ms: u64) -> Option<u64> {
@@ -353,6 +353,8 @@ fn until(k: &mut Keyboard, at: u32, wanted: impl Fn(u8) -> bool, most_ms: u64) -
     }
     None
 }
+
+fn runs(k: &mut Keyboard, at: &Spots, wanted: bool) { if (k.m.soc.read8(at.stopped) == 0) != wanted { k.tap(PLAY); } }
 
 fn loads(k: &mut Keyboard, at: &Spots, place: usize) -> (Option<u64>, u64, u32) {
     for (n, b) in at.places[place - 1].to_le_bytes().iter().enumerate() { k.m.soc.write8(at.choice + n as u32, *b); }
@@ -392,10 +394,12 @@ pub fn times(f: &Files, base: &[u8], r: &mut Report) {
             println!("  S37 {parts} sectors, {chip}: loading at rest takes {:?} ms, {missed} halves missed, {notes} notes there", took.map(|t| t as f32 / 1000.0));
             r.expect(&format!("S37 {parts} sectors, {chip}: loaded at rest without a missed block"), took.is_some() && missed == 0 && notes > 0);
             let missed = k.starved();
-            k.tap(PLAY);
+            runs(&mut k, &at, true);
+            k.forget();
             k.wait(8000);
-            let missed = k.starved() - missed;
-            k.tap(PLAY);
+            let (missed, loud) = (k.starved() - missed, k.loudest());
+            r.expect(&format!("S37 {parts} sectors, {chip}: it is heard, {loud}"), loud > 200);
+            runs(&mut k, &at, false);
             k.wait(4000);
             println!("  S37 {parts} sectors, {chip}: loaded at rest, then playing for 8 s: {missed} halves missed");
             r.expect(&format!("S37 {parts} sectors, {chip}: plays without a missed block"), missed == 0);
@@ -422,7 +426,7 @@ pub fn times(f: &Files, base: &[u8], r: &mut Report) {
         let mut k = Keyboard::on(&f.ours, "times playing", &f.out, true, Some(&flash));
         k.wait(5000);
         let (small, _, had) = loads(&mut k, &at, 2);
-        k.tap(PLAY);
+        runs(&mut k, &at, true);
         for key in [20, 24, 27, 31, 34] { k.key(key, true); }
         k.wait(3000);
         k.forget();
