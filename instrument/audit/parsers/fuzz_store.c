@@ -194,6 +194,7 @@ static void in_range(void)
         KNOWN('l', "note length", p->note_length >= SHORTEST_SHARE && p->note_length <= LONGEST_SHARE);
     }
     for (uint32_t b = 0; b < l->backs; b++) if (l->back[b].loop.chain != NO_CHAIN) owners[l->back[b].loop.chain]++;
+    for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) if (in.bring.pads >> pad & 1u) owners[in.bring.loop[pad].chain]++;
     for (uint32_t c = 0; c < CHAIN_COUNT; c++) {
         MUST("no chain is lost", l->chain[c].owners == owners[c]);
         if (!owners[c]) continue;
@@ -706,7 +707,7 @@ static int held_session(void)
         case 10: if (loop_full(&in.loops.loop[what % 3u])) { instrument_pad(&in, what % 3u, 100); ticks(40); instrument_pad(&in, what % 3u, 0); } break;
         case 11: if (looks_past('k') && topped) break; button(BACK, 1); turn(SMALL); button(BACK, 0); break;
         case 12: if (in.places.place[PLACE].holds) bring_asks(&in, PLACE); break;
-        case 13: in_range(); if (!set_aside) beat_right(); if (!set_aside && !comes_back()) { KNOWN0('f', "a set just written comes back as it was", 0); } break;
+        case 13: in_range(); if (in.bring.state != BRING_NONE) break; if (!set_aside) beat_right(); if (!set_aside && !comes_back()) { KNOWN0('f', "a set just written comes back as it was", 0); } break;
         }
         turn(SMALL);
         if (set_aside) return 0;
