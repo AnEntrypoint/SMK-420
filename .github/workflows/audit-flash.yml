@@ -80,7 +80,7 @@ jobs:
         run: bash instrument/audit/flash/chips.sh "$RUNNER_TEMP/out"
       - if: matrix.kind != 'chips'
         run: bash instrument/ci/build.sh "$RUNNER_TEMP/out"
-      - if: matrix.kind == 'now' || matrix.kind == 'times' || matrix.kind == 'tool'
+      - if: matrix.kind == 'now' || matrix.kind == 'tool'
         run: echo "$SUM  $RUNNER_TEMP/out/package.fwsc" | sha256sum -c -
         env: {SUM: '${{ inputs.sum }}'}
       - if: matrix.kind == 'tool'

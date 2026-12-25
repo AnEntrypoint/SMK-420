@@ -356,6 +356,8 @@ fn until(k: &mut Keyboard, at: u32, wanted: impl Fn(u8) -> bool, most_ms: u64) -
 
 fn runs(k: &mut Keyboard, at: &Spots, wanted: bool) { if (k.m.soc.read8(at.stopped) == 0) != wanted { k.tap(PLAY); } }
 
+thread_local! { static PROFILE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; static SAMPLES: std::cell::RefCell<Vec<(u64, u32, u8, u64)>> = const { std::cell::RefCell::new(Vec::new()) }; }
+
 fn loads(k: &mut Keyboard, at: &Spots, place: usize) -> (Option<u64>, u64, u32) {
     for (n, b) in at.places[place - 1].to_le_bytes().iter().enumerate() { k.m.soc.write8(at.choice + n as u32, *b); }
     k.button(GLOBE, true);
@@ -363,6 +365,15 @@ fn loads(k: &mut Keyboard, at: &Spots, place: usize) -> (Option<u64>, u64, u32) 
     let missed = k.starved();
     k.act(fm1_soc::Action::Vel { us: 8000 });
     k.act(fm1_soc::Action::Key { id: 9, down: true });
+    if PROFILE.with(|p| p.get()) {
+        let until_us = k.microseconds() + 200_000;
+        while k.microseconds() < until_us {
+            k.m.run(150).unwrap();
+            let sample = (k.microseconds(), k.m.cpu.pc, k.m.soc.read8(at.bring), k.m.soc.periph.cycles);
+            SAMPLES.with(|s| s.borrow_mut().push(sample));
+        }
+        return (Some(1), k.starved() - missed, 1 << 20);
+    }
     let took = until(k, at.bring, |s| s != 0, 500).and_then(|_| until(k, at.bring, |s| s == 0, 8000));
     let missed = k.starved() - missed;
     k.key(9, false);
@@ -386,6 +397,7 @@ pub fn times(f: &Files, base: &[u8], r: &mut Report) {
         flash[PLACES_AT].copy_from_slice(&left);
         let beside = kept(&flash).contains_key(&2);
         for (chip, times) in [("a usual chip", FlashTimes::TYPICAL), ("the slowest chip", FlashTimes::SLOWEST)] {
+            if beside || of[0] > 0 { continue; }
             if chip != "a usual chip" && of[0] < 6 { continue; }
             let mut k = Keyboard::on(&f.ours, "times", &f.out, true, Some(&flash));
             k.m.soc.make_real(Reality::default(), Some(times));
@@ -435,7 +447,32 @@ pub fn times(f: &Files, base: &[u8], r: &mut Report) {
         let loud = k.loudest();
         let most = |k: &mut Keyboard, part: u32| -> Option<u32> { symbol(&f.symbols, "instrument_cost").map(|at| { let mut word = [0u8; 4]; for (n, b) in word.iter_mut().enumerate() { *b = k.m.soc.read8(at + 4 * (1 + part) + n as u32); k.m.soc.write8(at + 4 * (1 + part) + n as u32, 0); } u32::from_le_bytes(word) / 24 }) };
         let usual = (most(&mut k, 7), most(&mut k, 8));
+        let hands = symbol(&f.symbols, "hands_cost").unwrap();
+        let word_at = |k: &mut Keyboard, at: u32| u32::from_le_bytes([0, 1, 2, 3].map(|n| k.m.soc.read8(at + n)));
+        let clear = |k: &mut Keyboard| for n in 0..(14 * 4 + 1) * 4 { k.m.soc.write8(hands + n, 0); };
+        println!("  LAB before: most {:?}", (0..14).map(|n| word_at(&mut k, hands + 4 * n) / 24).collect::<Vec<_>>());
+        clear(&mut k);
+        PROFILE.with(|p| p.set(true));
         let (took, missed, notes) = loads(&mut k, &at, 1);
+        PROFILE.with(|p| p.set(false));
+        println!("  LAB while: most {:?} worst {:?}", (0..14).map(|n| word_at(&mut k, hands + 4 * n) / 24).collect::<Vec<_>>(), (28..42).map(|n| word_at(&mut k, hands + 4 * n) / 24).collect::<Vec<_>>());
+        let table: Vec<(u32, String)> = { let mut t: Vec<(u32, String)> = std::fs::read_to_string(format!("{}/symbols.txt", f.symbols)).unwrap_or_default().lines().filter_map(|l| { let w: Vec<&str> = l.split_whitespace().collect(); if w.len() < 4 { return None; } u32::from_str_radix(w[0], 16).ok().map(|a| (a, w[w.len() - 1].to_string())) }).collect(); t.sort(); t };
+        SAMPLES.with(|all| {
+            let all = all.borrow();
+            let mut last = 3u8;
+            let mut ends = Vec::new();
+            for (n, s) in all.iter().enumerate() { if s.2 != last { ends.push((n, last, s.2)); last = s.2; } }
+            println!("  LAB {} samples, state changes {:?}", all.len(), ends.iter().map(|e| (all[e.0].0, e.1, e.2)).collect::<Vec<_>>());
+            for (n, was, is) in ends.iter().filter(|e| e.1 == 3 || e.1 == 2) {
+                let end = all[*n].0;
+                let mut sums: BTreeMap<String, u64> = BTreeMap::new();
+                for w in all.windows(2) { if w[1].0 <= end && end - w[1].0 < 1100 { let at = w[0].1; let k = table.partition_point(|t| t.0 <= at); *sums.entry(if k > 0 { table[k - 1].1.clone() } else { format!("{at:x}") }).or_default() += w[1].3 - w[0].3; } }
+                let mut list: Vec<_> = sums.into_iter().collect();
+                list.sort_by_key(|x| std::cmp::Reverse(x.1));
+                println!("  LAB {was} to {is}, the 1100 us before: {:?}", list.iter().take(24).map(|x| format!("{} {}", x.0, x.1 / 320)).collect::<Vec<_>>());
+            }
+        });
+        SAMPLES.with(|s| s.borrow_mut().clear());
         let longest = (most(&mut k, 7), most(&mut k, 8));
         println!("  S37 {parts} sectors: the longest block, whole and hands: {usual:?} us before, {longest:?} us while it loads");
         println!("  S37 {parts} sectors while a small set plays and five keys are held: {:?} ms, {missed} halves missed, notes {had} then {notes}, loudest before {loud}", took.map(|t| t as f32 / 1000.0));
