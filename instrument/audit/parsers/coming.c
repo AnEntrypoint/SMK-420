@@ -42,7 +42,7 @@ int main(void)
         const char *w = lines_are_sound(&in.lines, 1);
         mine = lines_find(&in.lines, FIRST);
         e = lines_find(&in.lines, SECOND);
-        int strange = mine && how == 0 && mine->nodes > most, gone = !e || shape_of(e) != second;
+        int strange = mine && (how == 2 || (how == 0 && mine->nodes > most)), gone = !e || shape_of(e) != second;
         if ((w || strange || gone) && odd++ < 5u) printf("way %u, %u blocks into the load: %s, %u bends in the hand's move, the next move %s\n", how, after, w ? w : "sound", mine ? mine->nodes : 0u, gone ? "is not whole" : "whole");
     }
     printf("%u blocks, %u touches while the move came in\n", blocks, touched);
