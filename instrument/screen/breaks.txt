@@ -30,7 +30,7 @@ far.h|far_test.c|    if (live) s->extra.automation = AUTOMATION_LIVE;|    if (li
 player.h|view_test.c|i->route.drums_low ? "DRUMS" : "KEYS"|i->route.drums_low ? "KEYS" : "DRUMS"
 live.h|view_test.c|whole_length(now - p->origin, l->any_beat)|whole_length(now - p->origin, 0)
 patches.h|view_test.c|to->lasts = look[1];|to->lasts = look[0];
-read.h|read_test.c|if (sum != s->glass[row][column]) on_wire++;|if (sum != s->glass[row][column]) on_wire += 0;
+read.h|read_test.c|return (sum ? sum : 1u) != s->glass[row][column];|if (sum != s->glass[row][column]) on_wire += 0;
 read.h|read_test.c|if ((c >= 'A' && c <= 'Z') \p\p (c >= '0' && c <= '9') \p\p c == ' ') to[many++] = c;|if (1) to[many++] = c;
 level.h|level_test.c|all = scr_parts_passed(since, passed, length, parts); n < all; n++|all = 1; n < all; n++
 live.h|level_test.c|    uint32_t passed = v->beat - s->turned_at;|    uint32_t passed = 0;
