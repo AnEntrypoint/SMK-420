@@ -82,6 +82,10 @@ def judged(name, kit):
         found[drum] = {'level': round(loudest(parts[3], 0.05), 1), 'soft to hard': round(loudest(parts[2], 0.05) - loudest(parts[0], 0.05), 1),
                        'tone soft to hard': apart(print_of(even(parts[0])), print_of(even(parts[2]))), 'equal hits apart': apart(print_of(parts[3]), print_of(parts[4]))}
         found[drum]['bursts'] = min(bursts(parts[i]) for i in (2, 3, 4, 5))
+        equal = [loudest(parts[i], 0.05) for i in (3, 4, 5)]
+        found[drum]['equal hit level jump'] = round(max(equal) - min(equal), 1)
+        if max(equal) - min(equal) > 3:
+            wrong.append(f'{drum} equal hits jump {found[drum]["equal hit level jump"]:.1f} dB of level')
         if found[drum]['bursts'] >= 3:
             wrong.append(f'{drum} has {found[drum]["bursts"]} bursts and reads as a hand clap')
         if found[drum]['soft to hard'] < 6:
