@@ -5,11 +5,11 @@ permissions: {contents: read}
 jobs:
   s24:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     strategy:
       fail-fast: false
-      matrix: {at: [HEAD, 85bd772, 1bc5ef7, e50720f]}
+      matrix: {what: ['S24', 'short', 'alone']}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with: {fetch-depth: 0}
-      - run: git checkout -q ${{ matrix.at }} -- instrument/audit/flash/store_power.c && AUDIT_JOBS=4 python3 instrument/audit/flash/store.py S24 | grep -vE "S24 .*(moves,|at most 0 ticks)"
+      - run: AUDIT_JOBS=4 python3 instrument/audit/flash/store.py ${{ matrix.what }} | grep -vE "S24 .*(moves,|at most 0 ticks)"
