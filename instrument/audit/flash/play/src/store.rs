@@ -405,6 +405,7 @@ pub fn times(f: &Files, base: &[u8], r: &mut Report) {
             r.expect(&format!("S37 {parts} sectors, {chip}: plays without a missed block"), missed == 0);
             k.both(OCTAVE_DOWN, OCTAVE_UP, 1300);
             k.knob(0, 90);
+            k.wait(3000);
             k.button(OCTAVE_UP, true);
             k.wait(1400);
             k.button(OCTAVE_UP, false);
