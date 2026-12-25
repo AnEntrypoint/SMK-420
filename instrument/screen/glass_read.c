@@ -48,7 +48,7 @@ int main(int count, char **words)
         if (screen.notes) screen.notes = (const uint8_t (*)[SCREEN_PARTS])live.outline;
         if (instrument.turns != turns) { turns = instrument.turns; touched = instrument.touched_ms; agree_turned(&all, instrument.turned, instrument.ms); }
         else if (instrument.touched_ms != touched) { touched = instrument.touched_ms; agree_touch(&all, instrument.ms); }
-        if (screen.scene >= (uint32_t)STAGE_SCENES || screen_busy(&screen)) { printf("{\"wrong\":[],\"drawing\":true}\n"); fflush(stdout); continue; }
+        if (screen.scene >= (uint32_t)STAGE_SCENES || screen_busy(&screen)) { (void)agree_travels(&all, &screen, wire, instrument.ms); printf("{\"wrong\":[],\"drawing\":true}\n"); fflush(stdout); continue; }
         agree(&all, &screen, wire, &instrument, light, instrument.ms);
         printf("{\"wrong\":[%s],\"drawing\":false,\"reading\":", all.list);
         read_tell_open(stdout, instrument.ms, &screen, wire);
