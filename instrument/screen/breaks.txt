@@ -34,3 +34,4 @@ read.h|read_test.c|return (sum ? sum : 1u) != s->glass[row][column];|if (sum != 
 read.h|read_test.c|if ((c >= 'A' && c <= 'Z') \p\p (c >= '0' && c <= '9') \p\p c == ' ') to[many++] = c;|if (1) to[many++] = c;
 level.h|level_test.c|all = scr_parts_passed(since, passed, length, parts); n < all; n++|all = 1; n < all; n++
 live.h|level_test.c|    uint32_t passed = v->beat - s->turned_at;|    uint32_t passed = 0;
+live.h|level_test.c| + l->closed * 8191u + 1u;| + 1u;

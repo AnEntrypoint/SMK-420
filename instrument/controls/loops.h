@@ -50,7 +50,7 @@ typedef struct {
     uint16_t paced, headed, shifted, fresh, undone;
     uint16_t free, notes_used, step, waits, changes, by_hand;
     int8_t moved;
-    uint8_t backs, soundings, take, stopped, any_beat;
+    uint8_t backs, soundings, take, stopped, any_beat, closed;
     play_t play;
     void *self;
 } loops_t;
@@ -273,7 +273,7 @@ static void loops_overdub_end(loops_t *l, uint32_t now)
     loop_t *p = &l->loop[l->take];
     uint32_t at = loop_read_at(p, now) % p->content;
     for (uint32_t i = l->chain[p->chain].head; i != NO_NOTE; i = l->note[i].next)
-        if (l->note[i].length == OPEN) { uint32_t held = (at + p->content - l->note[i].at) % p->content; l->note[i].length = (uint16_t)(held ? held : 1u); }
+        if (l->note[i].length == OPEN) { uint32_t held = (at + p->content - l->note[i].at) % p->content; l->note[i].length = (uint16_t)(held ? held : 1u); l->closed++; }
     l->take = NO_PAD;
 }
 
@@ -369,6 +369,7 @@ static int loops_note(loops_t *l, uint32_t part, uint32_t note, uint32_t velocit
         if (n->length != OPEN || n->note != note || n->part != part) continue;
         uint32_t held = loop_full(p) ? (at + p->content - n->at) % p->content : at - n->at;
         n->length = (uint16_t)(held ? held : 1u);
+        l->closed++;
     }
     return 1;
 }
@@ -379,9 +380,30 @@ SND_RARE static void loops_gated(loops_t *l, uint32_t drum)
     for (uint32_t i = l->chain[l->loop[l->take].chain].head; i != NO_NOTE; i = l->note[i].next) if (l->note[i].length == OPEN && l->note[i].part == DRUM_PART && l->note[i].note == drum) l->note[i].by_hand |= BY_GATE;
 }
 
+static void loop_lands(loops_t *l, uint32_t pad, uint32_t rounds)
+{
+    loop_t *p = &l->loop[pad], next = l->coming[pad];
+    uint32_t period = loop_period(p);
+    next.origin = p->origin + loop_ticks(p, rounds * period);
+    if (p->held && !next.held) { uint32_t own = ticks_at(p->speed - p->held, period), since = next.origin - p->before; next.origin -= (int32_t)since >= 0 ? since % own : (own - (0u - since) % own) % own; }
+    if (p->held && next.held) next.before = p->before;
+    next.state = p->state;
+    *p = next;
+    l->cursor[pad].ready = 0;
+    l->changes &= (uint16_t)~(1u << pad);
+}
+
+static void loop_changes_now(loops_t *l, uint32_t pad, uint32_t now)
+{
+    loop_t *p = &l->loop[pad];
+    if (l->waits >> pad & 1u) { l->waits &= (uint16_t)~(1u << pad); p->state = loop_sounds(p) ? LOOP_MUTED : LOOP_PLAYING; }
+    if (l->changes >> pad & 1u) loop_lands(l, pad, (int32_t)(p->origin - now) > 0 ? 0u : loop_position(p, now) / loop_period(p));
+}
+
 static void loops_erase(loops_t *l, uint32_t pad, uint32_t now)
 {
     if (!loop_full(&l->loop[pad]) || l->loop[pad].chain == NO_CHAIN || l->take == pad) return;
+    loop_changes_now(l, pad, now);
     l->step++;
     back_keep(l, pad, 0);
     loop_empty(l, pad, now);
@@ -392,7 +414,7 @@ static void loops_clear(loops_t *l, uint32_t now)
     loops_overdub_end(l, now);
     loops_throw(l, now);
     l->step++;
-    for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) if (loop_full(&l->loop[pad])) { back_keep(l, pad, 0); loop_empty(l, pad, now); }
+    for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) if (loop_full(&l->loop[pad])) { loop_changes_now(l, pad, now); back_keep(l, pad, 0); loop_empty(l, pad, now); }
 }
 
 SND_RARE static uint32_t loops_undo(loops_t *l, uint32_t pad, uint32_t now)
@@ -632,16 +654,7 @@ static void loops_run(loops_t *l, uint32_t from, uint32_t to)
         if (l->waits >> pad & 1u && (int32_t)(l->turn_at[pad] - to) < 0) { l->waits &= (uint16_t)~(1u << pad); loop_mute(l, pad, from); }
         if (l->changes >> pad & 1u) {
             uint32_t period = loop_period(p), begin = loop_position(p, from), end = loop_position(p, to);
-            if (begin / period != end / period) {
-                loop_t next = l->coming[pad];
-                next.origin = p->origin + loop_ticks(p, end / period * period);
-                if (p->held && !next.held) { uint32_t own = ticks_at(p->speed - p->held, period), since = next.origin - p->before; next.origin -= (int32_t)since >= 0 ? since % own : (own - (0u - since) % own) % own; }
-                if (p->held && next.held) next.before = p->before;
-                next.state = p->state;
-                *p = next;
-                l->cursor[pad].ready = 0;
-                l->changes &= (uint16_t)~(1u << pad);
-            }
+            if (begin / period != end / period) loop_lands(l, pad, end / period);
         }
         if ((int32_t)(p->origin - from) > 0) { if ((int32_t)(p->origin - to) >= 0) continue; }
         if (loop_sounds(p)) loop_reads(l, pad, (int32_t)(p->origin - from) > 0 ? p->origin : from, to);

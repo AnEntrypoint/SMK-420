@@ -233,6 +233,22 @@ static void changed(void)
     expect(scr_shape_of(&loops, &loops.loop[pad]) != was, "a note more is another shape", 5, 0);
     loops.chain[loops.loop[pad].chain].count--;
     expect(scr_shape_of(&loops, &loops.loop[pad]) == was && was, "the same loop is the same shape", 6, 0);
+    const loop_t *p = &loops.loop[pad];
+    uint32_t begins = p->origin + loop_ticks(p, loop_period(p)) * ((played_to - p->origin) / loop_ticks(p, loop_period(p)) + 1u);
+    loops_overdub(&loops, pad);
+    loops_note(&loops, SOUND_PAD, 60, 127, begins + 240u);
+    looks(begins + 241u, 9000);
+    uint8_t open[SCR_PARTS_MOST];
+    memcpy(open, live.outline[pad], sizeof open);
+    loops_note(&loops, SOUND_PAD, 60, 0, begins + 260u);
+    looks(begins + 261u, 9001);
+    expect(memcmp(open, live.outline[pad], sizeof open) != 0, "a note let go is as long on the glass as it was held", 7, 0);
+    loops_note(&loops, SOUND_PAD, 62, 127, begins + 300u);
+    looks(begins + 301u, 9002);
+    memcpy(open, live.outline[pad], sizeof open);
+    loops_overdub_end(&loops, begins + 320u);
+    looks(begins + 321u, 9003);
+    expect(memcmp(open, live.outline[pad], sizeof open) != 0, "and one that ends with the take too", 8, 0);
 }
 
 static void routes(void)
