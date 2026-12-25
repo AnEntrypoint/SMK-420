@@ -779,7 +779,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *d, size_t size)
         uint32_t was = in.bring.state;
         turn(SMALL);
 #if HANDS && PHRASES
-        if (!ONE_FIELD && holds == HOLDS_SET && was == BRING_LOOPS && in.notice == SAYS_LOADED && in.swapped == SWAPPED_ALL) KNOWN0('p', "the phrase that comes is the one that was stored", phrase_same(&in.phrase, &wanted_phrase));
+        if (!ONE_FIELD && holds == HOLDS_SET && was == BRING_PLACES && in.notice == SAYS_LOADED && in.swapped == SWAPPED_ALL) KNOWN0('p', "the phrase that comes is the one that was stored", phrase_same(&in.phrase, &wanted_phrase));
 #endif
         (void)was;
     }
