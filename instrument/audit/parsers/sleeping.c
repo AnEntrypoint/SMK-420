@@ -48,7 +48,7 @@ static void speed_is_held(uint32_t block, uint32_t phase)
     if (block == BEGINS_AT + 2400u + phase) speed_all(&in, -1);
     if (block == BEGINS_AT + 1200u + phase || block == BEGINS_AT + 3600u + phase) speed_all(&in, 0);
 }
-static void stops_and_plays(uint32_t block, uint32_t phase) { if (block == BEGINS_AT || block == BEGINS_AT + 100u + phase) play_pressed(&in); }
+static void stops_and_plays(uint32_t block, uint32_t phase) { if (block == BEGINS_AT || block == BEGINS_AT + 10u + phase) play_pressed(&in); }
 static void to_the_top(uint32_t block, uint32_t phase)
 {
     if (block != BEGINS_AT + phase && block != BEGINS_AT + 2000u + phase) return;
@@ -71,7 +71,7 @@ static void begins_two_bars_later(uint32_t block, uint32_t phase)
 static const scene_t SCENE[] = {
     {"nothing else happens", goes_on, 0, 1, 0},
     {"SPEED moves too", goes_on, 1, 1, 0},
-    {"STOP, and PLAY 100 to 355 blocks later", stops_and_plays, 0, PHASES, 0},
+    {"STOP, and PLAY 10 to 265 blocks later", stops_and_plays, 0, PHASES, 0},
     {"all loops to the top", to_the_top, 0, PHASES, 0},
     {"the tempo jumps between 40 and 240", tempo_jumps, 0, PHASES, 0},
     {"double and half speed held", speed_is_held, 0, PHASES, 0},
