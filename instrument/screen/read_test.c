@@ -223,7 +223,8 @@ static void the_reader_sees(void)
     big.patient_ms = 100;
     agree(&big, &glass, other, &in, light, 5000);
     agree(&big, &glass, other, &in, light, 5000u + AGREE_WIRE_MS + 200u);
-    agree(&big, &glass, other, &in, light, 5000u + AGREE_WIRE_MS + 400u);
+    agree(&big, &glass, other, &in, light, 5000u + AGREE_WIRE_MS + 270u);
+    agree(&big, &glass, other, &in, light, 5000u + AGREE_WIRE_MS + 340u);
     right(big.wrong[AGREE_GLASS] > 0u, "a region that never arrives is a contradiction");
     agree_t busy = {0};
     busy.patient_ms = 100;
@@ -241,7 +242,8 @@ static void the_reader_sees(void)
     agree(&late, &glass, other, &in, light, 5400);
     right(!late.wrong[AGREE_WORDS] && !late.wrong[AGREE_LOOPS] && !late.wrong[AGREE_LETTER], "a picture on its way is not read");
     agree(&late, &glass, other, &in, light, 5000u + AGREE_WIRE_MS + 200u);
-    agree(&late, &glass, other, &in, light, 5000u + AGREE_WIRE_MS + 400u);
+    agree(&late, &glass, other, &in, light, 5000u + AGREE_WIRE_MS + 270u);
+    agree(&late, &glass, other, &in, light, 5000u + AGREE_WIRE_MS + 340u);
     right(late.wrong[AGREE_GLASS] > 0u, "one that never comes is told");
     agree_t seldom = {0}, stands = {0};
     seldom.patient_ms = stands.patient_ms = 100;
