@@ -67,6 +67,10 @@ NOINLINE_NAMES = {"ui_confirm_accept", "note_assign",
                   # Reused controls: share the target's identical note setup.
                   "d9_biquad_set", "d9_shape_prep", "d9_smp_rate",
                   "step_note_resize", "note_line"}
+# The sound's sample loops. Built for size, LLVM keeps every short inner loop a loop, whatever its unroll pragma asks,
+# and on this core a taken branch costs as much as three or four of the operations between.
+HOT_NAMES = {"snd_part_plays", "snd_drum_block", "snd_voice_waves", "job_timed", "snd_rig_chain", "snd_rig_drums_close",
+             "snd_drums_piece", "snd_drum_loop", "snd_line_heard", "snd_part_level_out"}
 IR_DEF = re.compile(r"^(define [^\n]*?@\"?([\w.]+)\"?\([^\n]*\)(?: unnamed_addr| local_unnamed_addr)?)( #\d+[^\n]*\{)$",
                     re.M)
 
@@ -148,12 +152,20 @@ def main(src, dst):
     original = Path(src).read_text()
     outlined = outlined_names(original, names)
 
+    groups = {int(n): a for n, a in re.findall(r"^attributes #(\d+) = (.*)$", original, re.M)}
+    fast = {}
+
     def mark(m):
+        if m.group(2) in HOT_NAMES:
+            old = int(re.match(r" #(\d+)", m.group(3))[1])
+            new = fast.setdefault(old, max(groups) + 1 + len(fast))
+            return m.group(1) + m.group(3).replace(f"#{old}", f"#{new}", 1)
         if m.group(2) not in names:
             return m.group(0)
         hit.add(m.group(2))
         return m.group(1) + " minsize" + (" cold" if m.group(2) in COLD_NAMES else "") + (" noinline" if m.group(2) in NOINLINE_NAMES | outlined else "") + m.group(3)
     ir = IR_DEF.sub(mark, original)
+    ir += "".join(f"\nattributes #{new} = " + groups[old].replace("optsize ", "") for old, new in fast.items()) + "\n"
     attrs = {int(n): a for n, a in re.findall(
         r"^attributes #(\d+) = (.*)$", ir, re.M)}
     nextattr = max(attrs)+1

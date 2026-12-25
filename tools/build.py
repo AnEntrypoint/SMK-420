@@ -137,6 +137,10 @@ def fast_memory_fits(path):
     used, room = sum(parts.values()), FAST_REGION - FAST_ARENA
     told = ", ".join(f"{name} {size}" for name, size in parts.items())
     print(f"fast memory: {used} B of {room} ({told}), {abs(room - used)} B {'free' if used <= room else 'TOO MUCH'}")
+    late = sizes.get(".late", 0)
+    print(f"fast memory after the start: {late} B of the {FAST_ARENA} B that unpacking had")
+    if late > FAST_ARENA:
+        raise SystemExit(f"build: .late is {late - FAST_ARENA} B over the {FAST_ARENA} B that unpacking gives back")
     if used > room:
         raise SystemExit(f"build: fast memory is {used - room} B over its limit of {room} B: {told}; "
                          f"{FAST_ARENA} B stay free for unpacking at the start")
