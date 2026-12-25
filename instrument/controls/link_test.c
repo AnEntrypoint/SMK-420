@@ -984,9 +984,33 @@ static void ends_are_owed_and_paid(void)
     EXPECT("an end that finds the queue full is sent later", ends == 1u && !l.owes);
 }
 
+static void a_strum_ends_with_its_link(void)
+{
+    fresh(1);
+    tap(BT);
+    in.now.chords |= 1u << in.now.sound;
+    in.now.value[in.now.sound][J_STRUM] = VALUE_TOP;
+    clear();
+    instrument_key(&in, 23, 100);
+    wait(10);
+    EXPECT("the first note of a strum is over there", mc_there(&in) && still_down() == 1u);
+    told(FAR_BYE, "");
+    wait(5);
+    EXPECT("the link has ended", !mc_there(&in) && !still_down());
+    announces();
+    wait(5);
+    EXPECT("the link is back before the strum is through", mc_there(&in));
+    clear();
+    wait(300);
+    instrument_key(&in, 23, 0);
+    wait(100);
+    EXPECT("a strum begun on the old link sounds nothing on the new one", !count_of(9, 13, 255) && !still_down());
+}
+
 int main(void)
 {
     ends_are_owed_and_paid();
+    a_strum_ends_with_its_link();
     automation_over_there();
     session();
     whose_side();

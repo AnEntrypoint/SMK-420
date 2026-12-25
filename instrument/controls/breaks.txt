@@ -288,3 +288,4 @@ loops.h|loops_test.c| else l->opens_lost = 1;|
 loops.h|loops_test.c|    if (l->last_in == chain) l->last = NO_NOTE;\n|
 loops.h|loops_test.c|    if (l->last == gone) l->last = NO_NOTE;\n|
 loops.h|loops_test.c|if (l->open[n] == gone) l->open[n--] = l->open[--l->opens];|;
+linked.h|link_test.c|    for (uint32_t q = 0; q < LATER_COUNT; q++) if (i->later[q].part >= FAR_KEYS_PART) i->later[q].waits = 0;\n|

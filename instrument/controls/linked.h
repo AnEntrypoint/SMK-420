@@ -112,6 +112,7 @@ SND_RARE static void mc_ends(instrument_t *i)
     i->repeat.latched &= (uint16_t)~i->repeats_far;
     i->arps_far = 0;
     i->repeats_far = 0;
+    for (uint32_t q = 0; q < LATER_COUNT; q++) if (i->later[q].part >= FAR_KEYS_PART) i->later[q].waits = 0;
     for (uint32_t k = 0; k < KEY_COUNT; k++) if (i->route.went[k].goes == GOES_FAR_KEYS || i->route.went[k].goes == GOES_FAR_DRUMS) i->route.went[k] = (went_t){0, 0, 0};
     controls_far(&i->controls, 0);
     mc_goes_to(i, SIDE_SMK);
