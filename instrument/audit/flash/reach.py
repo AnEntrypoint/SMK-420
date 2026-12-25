@@ -187,8 +187,10 @@ def report(folder):
     lines = handed_on(folder)
     for program in ("melodee", "loader", "stub"):
         code, callers, facts = look(folder, program)
-        for what in ("SPI0", "the cache port", "the flash pins", "an address inside the driver", *(w for w in sorted(facts) if ", a number like it" in w)):
+        for what in ("SPI0", "the cache port", "the flash pins", "an address inside the driver"):
             lines.append(f"{program}: {what}: " + (", ".join(sorted(facts[what])) or "nobody"))
+        for what in sorted(w for w in facts if ", a number like it" in w):
+            print(f"{program}: {what}: " + ", ".join(sorted(facts[what])))
         for name in ("fl_erase4k_ram", "fl_prog_ram"):
             lines += [f"{program}: {name}: {path}" for path in paths(callers, name) if name in code]
     spans = sizes(folder, "melodee")
