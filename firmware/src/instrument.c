@@ -325,9 +325,12 @@ static void instrument_block(int32_t *out, uint32_t n)
     uint32_t whole = fm1_ticks(), since;
     hands_since = whole;
     snd_jobs_early(&jobs);
+    HANDS_TOOK(HANDS_EARLY);
     int far = audio_worker_submit(instrument_far, 0);
     snd_rig_early(&rig, far);
+    HANDS_TOOK(HANDS_SUBMIT);
     instrument_events();
+    HANDS_TOOK(HANDS_EVENTS);
     hands_took(HANDS_COME);
     instrument_run(&instrument, fm1_ms, n);
     ways_pay();
