@@ -256,16 +256,16 @@ linked.h|link_test.c|int32_t since = (int32_t)(beat_now(&i->beat) - i->beat.bar)
 lights.h|instrument_test.c|    if (inside_chosen(&i->now, i->now.sound)) return 1;\n|
 instrument.h|instrument_test.c|    if (!chosen) return;\n|    return;\n
 instrument.h|store_test.c|for (uint32_t f = 0; f < FAMILIES; f++) set_make(|for (uint32_t f = 0; f < FAMILIES - 1u; f++) set_make(
-ways.h|instrument_test.c|room <= kept + (|room < 1u + 0u * (
-instrument.h|instrument_test.c|        if (!loop_full(p)) continue;\n        p->state|        p->state
-lines.h|map_test.c|if (old) { before = old->before;|if (old) {
-moves.h|instrument_test.c|if (e->state == LINE_ON && i->loops.loop[e->pad].state == LOOP_EMPTY) line_leaves(i, e, step);|(void)e;
-lines.h|map_test.c|if (old) { before = old->before; line_sleeps(old, step); }|if (old) { before = old->before; line_drop(l, old); }
-instrument.h|moves_test.c|        i->pads_chose \p= (uint16_t)bit;\n        controls_touch|        controls_touch
+moves.h|moves_test.c|    l->paced = (uint16_t)paced;|    l->paced = 0;
+lines.h|moves_test.c|    line_flat(l, e);\n    return e;|    return e;
+lines.h|map_test.c|l->used = (uint16_t)(l->used - e->nodes); }|}
+moves.h|moves_test.c|    if (brief) { brief->was = (int16_t)value; return; }|    (void)brief;
+instrument.h|store_test.c|for (uint32_t f = 0; f < FAMILIES; f++) set_make(|for (uint32_t f = 0; f < FAMILIES - 1u; f++) set_make(
+moves.h|moves_test.c|    l->paced = (uint16_t)paced;|    l->paced = 0;
 values.h|instrument_test.c|        if (kit < SND_KITS) return SND_KIT_NUMBER[kit];|        if (0) return SND_KIT_NUMBER[kit];
-moves.h|instrument_test.c|i->speeds \p= (uint16_t)(1u << e->pad); }|}
-instrument.h|homes_test.c|if (page > PATCHES_KITS && !(there >> page & 1u)) return PATCHES_KITS;\n    while (!(there >> page & 1u)) page++;|if (page > PATCHES_KITS && !(there >> page & 1u)) return PATCHES_KITS;\n    while (!(there >> page & 1u)) return PATCHES_KITS;
-lines.h|map_test.c|        *there \p= bit;|
-moves.h|store_test.c|\p\p faster > i->moves_bpm / 16u|
+lines.h|moves_test.c|    line_flat(l, e);\n    return e;|    return e;
+lines.h|map_test.c|l->used = (uint16_t)(l->used - e->nodes); }|}
+moves.h|moves_test.c|    if (brief) { brief->was = (int16_t)value; return; }|    (void)brief;
+instrument.h|store_test.c|for (uint32_t f = 0; f < FAMILIES; f++) set_make(|for (uint32_t f = 0; f < FAMILIES - 1u; f++) set_make(
 values.h|instrument_test.c|return kit < SND_KITS ? kit : snd_kit_numbered(kit_first(0));|return kit < SND_KITS ? kit : snd_kit_numbered(kit_first(0)) + 1u;
 values.h|instrument_test.c|snd_sound_numbered(sound_first(sound, 0))|snd_sound(sound, 1)
