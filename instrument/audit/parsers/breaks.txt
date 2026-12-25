@@ -1,6 +1,6 @@
 loops_model_past|instrument/controls/loops.h|for (uint32_t c = 0; c < copies; c++) for (uint32_t i = l->chain[old].head|for (uint32_t c = 0; c < copies; c++) for (uint32_t i = l->note[l->chain[old].head].next
 loops_model_past|instrument/controls/loops.h|n->length = (uint16_t)(since - n->at > 1u ? since - n->at : 1u);|n->length = (uint16_t)(since - n->at);
-loops_model_past|instrument/controls/loops.h|(held ? held : 1u); }\n    l->take = NO_PAD;|(held); }\n    l->take = NO_PAD;
+loops_model_past|instrument/controls/loops.h|(held ? held : 1u); l->closed++; }\n    l->take = NO_PAD;|(held); l->closed++; }\n    l->take = NO_PAD;
 loops_shift|instrument/controls/loops.h|if ((int32_t)(p->origin - l->top) < 0) ahead|if (p->origin < l->top) ahead
 loops_shift|instrument/controls/loops.h|if (l->loop[pad].chain != NO_CHAIN) l->chain[l->loop[pad].chain].owners++;|
 fuzz_usb|firmware/src/usb.c|if (sx_pos < sizeof sx_frame)|if (sx_pos <= sizeof sx_frame)
