@@ -204,7 +204,7 @@ static void mc_run(instrument_t *i)
     l->was_up = l->up;
     if (i->dead && (int32_t)(i->ms - i->dead_ms) >= 0) { i->dead = 0; i->revision++; }
     out_link(&i->out, mc_there(i), i->far.flags >> 4 & 1u, i->ms);
-    if (l->port >= LINK_PORTS) return;
+    if (l->port >= LINK_PORTS) { link_pays_owed(l); return; }
     far_turn(&i->far, i->ms);
     if (!i->far.there) { mc_ends(i); out_link(&i->out, 0, i->far.flags >> 4 & 1u, i->ms); return; }
     mc_first_loop(i);

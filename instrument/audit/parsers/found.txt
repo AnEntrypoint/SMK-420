@@ -13,3 +13,4 @@ fuzz_moves|007031|a control turned longer than its loop
 fuzz_moves|5b572666ae81c78b283592edff775d406ed34777|a take thrown and brought back holds a note past its end
 fuzz_link_voice|6b010000ad8a679ca87e8e26f8a34980be64d3ab44e78db577265632094a04fcde45|BACK is held while the link comes up
 fuzz_link_voice|a7539729bd36e5aad24c33a92f36ab72b42450fd3a63|the link drops and comes back while a strummed chord still has notes to come
+fuzz_link|6ea6ffd639b388888888ec752a291caeff171caee5de90290eff1caeffd61caee52990290effff6729d61cae92291caeffaee5deff6729|the link ends while the queue is full, and not every end of a note finds room
