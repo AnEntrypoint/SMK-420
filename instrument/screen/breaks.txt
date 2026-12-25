@@ -36,3 +36,4 @@ level.h|level_test.c|all = scr_parts_passed(since, passed, length, parts); n < a
 live.h|level_test.c|    uint32_t passed = v->beat - s->turned_at;|    uint32_t passed = 0;
 live.h|level_test.c| + l->closed * 8191u + 1u;| + 1u;
 live.h|level_test.c|((p->origin - now) / SCR_FINE / to->length + 1u) * to->length|to->length
+player.h|read_test.c|: strip_beside(i, touched - 1u);|: strip_now(i);

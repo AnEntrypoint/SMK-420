@@ -148,6 +148,7 @@ static void every_rule(void)
     pad(8, 100); pass(1500); pad(8, 0); pass(1500);
     pad(3, 100); pass(2400); pad(3, 0); pass(1800);
     tap(PLAY); pass(2500); tap(PLAY); pass(1500);
+    knob(K7, -3000); pass(60); instrument_pad(&in, 0, 100); pass(250); right(held_pads(&in) && what_at(&in, NO_HOLD, K7).kind == WHAT_VALUE, "a pad pressed while a knob turns leaves the knob its value"); pad(0, 0); pass(1900);
 }
 
 static void musician(uint32_t for_ms)

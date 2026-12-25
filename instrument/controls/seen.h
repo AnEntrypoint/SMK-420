@@ -37,6 +37,7 @@ static int line_shown(const instrument_t *i, uint32_t hold, uint32_t control, li
 
 #define SEEN_STRIP 1
 static uint32_t strip_now(const instrument_t *i) { uint32_t pad = pad_in_hand(i); return controls_hold(&i->controls) == NO_HOLD ? pad : (uint32_t)NOBODY; }
+static uint32_t strip_beside(const instrument_t *i, uint32_t touched) { return touched < CONTROL_KNOBS && knob_turns(i, touched) && i->knobs_keep >> touched & 1u ? (uint32_t)NOBODY : strip_now(i); }
 static uint32_t strip_works(void) { return 255u; }
 static int32_t strip_value(const instrument_t *i, uint32_t pad, uint32_t knob) { return i->loops.loop[pad % LOOP_COUNT].own[knob & 7u]; }
 static uint32_t volume_effect(const instrument_t *i, uint32_t of, uint32_t shape) { return (uint32_t)(of < LOOP_COUNT ? i->loops.loop[of].own[OWN_SHAPES + shape % SND_SHAPES] : i->shape[shape % SND_SHAPES]) >> 4; }
