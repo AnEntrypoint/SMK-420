@@ -972,6 +972,7 @@ static void stops_and_compares(const char *what, uint32_t rest)
     printf("  S24 %s: %u moves, %u sectors, full %u\n", what, moved, instrument.places.place[1].parts, full);
     memcpy(&held, &instrument, sizeof held);
     held_frames = frames;
+    moves_resume(&instrument);
     runs(600);
     plays_into(&heard[0]);
     power_on();
