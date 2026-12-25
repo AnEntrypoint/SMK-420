@@ -963,6 +963,7 @@ static void stops_and_compares(const char *what, uint32_t rest)
         loop_paces(&instrument.loops, pad, to.own[OWN_SPEED]);
     }
     moves_wake(&instrument);
+    runs(700);
     uint32_t moved = lines_on(&instrument), full;
     stores(HOLDS_SET, 1);
     full = instrument.store.full;
@@ -971,7 +972,7 @@ static void stops_and_compares(const char *what, uint32_t rest)
     printf("  S24 %s: %u moves, %u sectors, full %u\n", what, moved, instrument.places.place[1].parts, full);
     memcpy(&held, &instrument, sizeof held);
     held_frames = frames;
-    runs(700);
+    runs(600);
     plays_into(&heard[0]);
     power_on();
     frames = 0;
