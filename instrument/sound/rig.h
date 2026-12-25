@@ -67,10 +67,10 @@ typedef struct {
     uint16_t crowded[SND_KINDS];
     uint8_t place, kick_ducks, mod, low_cut, sweeping, stopping, thrown[SND_TRACKS];
     snd_page_t page[2];
-    snd_pair_t returned;
+    snd_pair_t returned, raised;
     float wet[SND_LOW], wet_side[SND_LOW], echo[SND_LOW], kick[SND_BLOCK], shine[SND_LOW], ducked, duck_beats, duck_up;
     float low_was[2][SND_LATE], full_was[2][SND_LATE], soft_was[2][2];
-    uint8_t front;
+    uint8_t front, joined;
 } snd_rig_t;
 
 static void snd_rig_listen(snd_rig_t *r)
@@ -344,6 +344,7 @@ SND_RARE static void snd_rig_heal_shared(snd_rig_t *r)
         r->soft_was[s][0] = r->soft_was[s][1] = 0.0f;
         for (uint32_t i = 0; i < SND_LATE; i++) r->low_was[s][i] = r->full_was[s][i] = 0.0f;
     }
+    r->joined = 0;
     snd_rig_listen(r);
     r->healed++;
 }
@@ -793,9 +794,9 @@ static void snd_rig_raise(snd_rig_t *r, const float *low, const float *full, flo
     } else if (late > 0.0f) for (uint32_t i = 0; i < SND_LATE; i++) was[i] = 0.0f;
 }
 
-static void snd_rig_finish(snd_rig_t *r, float *left, float *right, uint32_t n)
+static void snd_rig_joins(snd_rig_t *r, uint32_t n)
 {
-    const snd_page_t *page = snd_rig_front(r);
+    float *left = r->raised.left, *right = r->raised.right;
     snd_pair_t full;
     int bright;
     snd_rig_dry(r, &r->returned, &full, &bright);
@@ -809,10 +810,23 @@ static void snd_rig_finish(snd_rig_t *r, float *left, float *right, uint32_t n)
         right[i] += 0.16f * hiss * snd_noise(&r->seed);
     }
     snd_pulse_pump(&r->pulse, r->position, left, right, n);
+    r->joined = 1;
+}
+
+static void snd_rig_join(snd_rig_t *r, uint32_t n)
+{
+    snd_rig_ducks(r, n);
+    snd_rig_joins(r, n);
+}
+
+static void snd_rig_finish(snd_rig_t *r, float *left, float *right, uint32_t n)
+{
+    const snd_page_t *page = snd_rig_front(r);
+    r->joined = 0;
     SND_TWO
     for (uint32_t i = 0; i < n; i++) {
-        left[i] += page->bus[SND_TRACK_DRUMS].left[i];
-        right[i] += page->bus[SND_TRACK_DRUMS].right[i];
+        left[i] = r->raised.left[i] + page->bus[SND_TRACK_DRUMS].left[i];
+        right[i] = r->raised.right[i] + page->bus[SND_TRACK_DRUMS].right[i];
     }
     float beats = (float)n / (SND_RATE * r->beat);
     r->sweep = snd_clamp(r->sweep + 0.25f * beats, 0.0f, 1.0f);
@@ -843,12 +857,13 @@ static void snd_rig_mix(snd_rig_t *r, float *left, float *right, uint32_t n)
 {
     snd_rig_ducks(r, n);
     snd_rig_effects_of(r, snd_rig_front(r));
+    snd_rig_joins(r, n);
     snd_rig_finish(r, left, right, n);
 }
 
 static void snd_rig_mix_apart(snd_rig_t *r, float *left, float *right, uint32_t n)
 {
-    snd_rig_ducks(r, n);
+    if (!r->joined) snd_rig_join(r, n);
     snd_rig_finish(r, left, right, n);
 }
 

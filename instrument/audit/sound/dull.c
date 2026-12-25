@@ -133,7 +133,7 @@ static uint32_t leaving(void)
 static void renders(void)
 {
     for (uint32_t job = 0; job < SND_JOBS; job++) if (job == SND_JOB_DRUMS_OPEN || job == SND_JOB_PARTS_OPEN) snd_job_run(&rig, job, 0);
-    for (uint32_t job = 0; job < SND_JOBS; job++) if (job >= SND_JOB_DRUMS_PIECE && job != SND_JOB_EFFECTS) snd_job_run(&rig, job, 0);
+    for (uint32_t job = 0; job < SND_JOBS; job++) if (job >= SND_JOB_DRUMS_PIECE && job != SND_JOB_EFFECTS && job != SND_JOB_DRUMS_CLOSE) snd_job_run(&rig, job, 0);
     snd_job_run(&rig, SND_JOB_DRUMS_CLOSE, 0);
     snd_job_run(&rig, SND_JOB_STAB_CLOSE, 0);
     snd_job_run(&rig, SND_JOB_PAD_CLOSE, 0);

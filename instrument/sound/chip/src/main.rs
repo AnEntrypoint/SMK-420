@@ -67,9 +67,9 @@ fn both_cores(took: &[f64; 7]) -> f64 {
     busy[0].max(busy[1]) + took[6]
 }
 
-const JOBS: usize = 18;
+const JOBS: usize = 19;
 const STYLES: u32 = 11;
-const TRACK_OF: [usize; JOBS] = [4, 3, 4, 2, 3, 4, 4, 4, 2, 2, 2, 2, 5, 1, 3, 3, 3, 0];
+const TRACK_OF: [usize; JOBS] = [4, 3, 6, 2, 3, 4, 4, 4, 2, 2, 2, 2, 5, 1, 3, 3, 3, 4, 0];
 
 const CHOSEN: u32 = 0;
 const SETTLED: u32 = 1;
@@ -164,7 +164,7 @@ fn shared(c: &mut Chip, style: u32, busy: u32, drums: u32, way: u32) -> Timed {
         let mix = c.call("bench_mix", &[]);
         let mut took = [0.0; 7];
         for job in 0..JOBS { took[TRACK_OF[job]] += each[job]; t.jobs[job] = t.jobs[job].max(each[job]); }
-        took[6] = mix;
+        took[6] += mix;
         for part in 0..7 { t.mean[part] += took[part] / BLOCKS as f64; t.most[part] = t.most[part].max(took[part]); }
         let long = end + mix;
         if long > t.longest { (t.longest, t.sum, t.idle) = (long, worked + mix, 2.0 * end - worked); }
@@ -195,7 +195,7 @@ fn random(c: &mut Chip, seed: u32, scene: u32, out: &mut String) -> (f64, f64) {
         let mix = c.call("bench_mix", &[]);
         let mut took = [0.0; 7];
         for job in 0..JOBS { took[TRACK_OF[job]] += each[job]; }
-        took[6] = mix;
+        took[6] += mix;
         *out += &format!("{seen} {:.1} {beside} {scene} {} | {} | {}\n", end + mix, lost, took.iter().map(|x| format!("{x:.1}")).collect::<Vec<_>>().join(" "), rows.join(" | "));
         most = most.max(end + mix);
         under = under.max(end + mix - f64::from(seen));

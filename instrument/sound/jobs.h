@@ -25,9 +25,9 @@
 
 enum { SND_PAD_PIECES = 3, SND_STAB_PIECES = 4 };
 enum {
-    SND_JOB_DRUMS_OPEN, SND_JOB_PARTS_OPEN, SND_JOB_DRUMS_CLOSE, SND_JOB_STAB_CLOSE, SND_JOB_PAD_CLOSE, SND_JOB_DRUMS_PIECE,
+    SND_JOB_DRUMS_OPEN, SND_JOB_PARTS_OPEN, SND_JOB_JOIN, SND_JOB_STAB_CLOSE, SND_JOB_PAD_CLOSE, SND_JOB_DRUMS_PIECE,
     SND_JOB_STAB_PIECE = SND_JOB_DRUMS_PIECE + SND_DRUM_PIECES, SND_JOB_EFFECTS = SND_JOB_STAB_PIECE + SND_STAB_PIECES,
-    SND_JOB_LEAD, SND_JOB_PAD_PIECE, SND_JOB_BASS = SND_JOB_PAD_PIECE + SND_PAD_PIECES, SND_JOBS
+    SND_JOB_LEAD, SND_JOB_PAD_PIECE, SND_JOB_DRUMS_CLOSE = SND_JOB_PAD_PIECE + SND_PAD_PIECES, SND_JOB_BASS, SND_JOBS
 };
 _Static_assert(SND_JOBS < 32, "a job is one bit");
 #define SND_JOB_BIT(job) (1u << (job))
@@ -38,6 +38,8 @@ _Static_assert(SND_JOBS < 32, "a job is one bit");
 #define SND_JOB_STAB_PARTS SND_JOB_BITS(SND_JOB_STAB_PIECE, SND_STAB_PIECES)
 #define SND_JOB_PAD_PARTS SND_JOB_BITS(SND_JOB_PAD_PIECE, SND_PAD_PIECES)
 #define SND_JOB_FREE (SND_JOB_BIT(SND_JOB_DRUMS_OPEN) | SND_JOB_BIT(SND_JOB_PARTS_OPEN) | SND_JOB_BIT(SND_JOB_EFFECTS) | SND_JOB_BIT(SND_JOB_LEAD) | SND_JOB_BIT(SND_JOB_BASS))
+
+#define SND_JOB_JOINED (SND_JOB_BIT(SND_JOB_STAB_CLOSE) | SND_JOB_BIT(SND_JOB_PAD_CLOSE) | SND_JOB_BIT(SND_JOB_EFFECTS) | SND_JOB_BIT(SND_JOB_LEAD) | SND_JOB_BIT(SND_JOB_BASS))
 
 typedef struct { volatile uint32_t word, seal; } snd_mark_t;
 typedef struct { snd_mark_t claimed, owned, done; uint32_t apart[2]; } snd_hand_t;
@@ -76,6 +78,7 @@ static void snd_job_run(snd_rig_t *r, uint32_t job, uint32_t core)
 {
     if (job == SND_JOB_DRUMS_OPEN) snd_drums_open(&r->drums, SND_BLOCK);
     else if (job == SND_JOB_PARTS_OPEN) { snd_rig_open(r, SND_STAB); snd_rig_open(r, SND_PAD); }
+    else if (job == SND_JOB_JOIN) snd_rig_join(r, SND_BLOCK);
     else if (job == SND_JOB_DRUMS_CLOSE) snd_rig_drums_close(r, SND_BLOCK);
     else if (job == SND_JOB_STAB_CLOSE) snd_rig_close(r, SND_STAB);
     else if (job == SND_JOB_PAD_CLOSE) snd_rig_close(r, SND_PAD);
@@ -83,13 +86,14 @@ static void snd_job_run(snd_rig_t *r, uint32_t job, uint32_t core)
     else if (job < SND_JOB_EFFECTS) snd_rig_voices(r, SND_STAB, job - SND_JOB_STAB_PIECE, SND_STAB_PIECES, core);
     else if (job == SND_JOB_EFFECTS) snd_rig_effects(r, SND_BLOCK);
     else if (job == SND_JOB_LEAD) snd_rig_track_on(r, SND_LEAD, core, SND_BLOCK);
-    else if (job < SND_JOB_BASS) snd_rig_voices(r, SND_PAD, job - SND_JOB_PAD_PIECE, SND_PAD_PIECES, core);
+    else if (job < SND_JOB_PAD_PIECE + SND_PAD_PIECES) snd_rig_voices(r, SND_PAD, job - SND_JOB_PAD_PIECE, SND_PAD_PIECES, core);
     else snd_rig_track_on(r, SND_BASS, core, SND_BLOCK);
 }
 
 static uint32_t snd_job_tracks(uint32_t job)
 {
-    if (job == SND_JOB_EFFECTS) return 1u << SND_TRACKS;
+    if (job == SND_JOB_EFFECTS || job == SND_JOB_JOIN) return 1u << SND_TRACKS;
+    if (job == SND_JOB_DRUMS_CLOSE) return 1u << SND_TRACK_DRUMS;
     if (job == SND_JOB_BASS) return 1u << SND_BASS;
     if (job == SND_JOB_LEAD) return 1u << SND_LEAD;
     if (job == SND_JOB_PARTS_OPEN) return 1u << SND_STAB | 1u << SND_PAD;
@@ -106,6 +110,7 @@ static uint32_t snd_jobs_pick(uint32_t taken, uint32_t done)
     if (!(SND_JOB_DRUMS_PIECES & ~done)) ready |= SND_JOB_BIT(SND_JOB_DRUMS_CLOSE);
     if (!(SND_JOB_STAB_PARTS & ~done)) ready |= SND_JOB_BIT(SND_JOB_STAB_CLOSE);
     if (!(SND_JOB_PAD_PARTS & ~done)) ready |= SND_JOB_BIT(SND_JOB_PAD_CLOSE);
+    if (!(SND_JOB_JOINED & ~done)) ready |= SND_JOB_BIT(SND_JOB_JOIN);
     ready &= ~taken;
     return ready ? (uint32_t)__builtin_ctz(ready) : (uint32_t)SND_JOBS;
 }
@@ -197,8 +202,12 @@ static void snd_jobs_count(const snd_jobs_t *j, uint32_t *twice, uint32_t *never
 
 static uint32_t snd_jobs_lost(const snd_jobs_t *j)
 {
-    uint32_t done[2], lost = 0;
-    for (uint32_t core = 0; core < 2; core++) if (!snd_marked(&j->hand[core].done, &done[core])) done[core] = 0;
-    for (uint32_t job = 0; job < SND_JOBS; job++) if (!((done[0] | done[1]) >> job & 1u)) lost |= snd_job_tracks(job);
+    uint32_t claimed[2], done[2], lost = 0;
+    for (uint32_t core = 0; core < 2; core++) {
+        if (!snd_marked(&j->hand[core].claimed, &claimed[core])) claimed[core] = SND_JOB_ALL;
+        if (!snd_marked(&j->hand[core].done, &done[core])) done[core] = 0;
+    }
+    uint32_t begun = claimed[0] | claimed[1] | (SND_JOB_ALL & ~SND_JOB_BIT(SND_JOB_JOIN));
+    for (uint32_t job = 0; job < SND_JOBS; job++) if ((begun & ~(done[0] | done[1])) >> job & 1u) lost |= snd_job_tracks(job);
     return lost;
 }
