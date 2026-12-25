@@ -33,7 +33,7 @@ jobs:
         with: {fetch-depth: 0}
       - run: bash instrument/audit/flash/candidate.sh "$ASKED"
         env: {ASKED: '${{ inputs.commit }}'}
-      - run: python3 instrument/audit/flash/store.py S1 S2 S9
+      - run: python3 instrument/audit/flash/store.py S1 S2 S9 S24
         env: {AUDIT_JOBS: '4'}
       - if: ${{ !cancelled() }}
         run: python3 instrument/audit/flash/store.py alone
