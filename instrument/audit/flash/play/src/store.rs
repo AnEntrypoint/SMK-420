@@ -432,7 +432,11 @@ pub fn times(f: &Files, base: &[u8], r: &mut Report) {
         k.forget();
         k.wait(500);
         let loud = k.loudest();
+        let most = |k: &mut Keyboard, part: u32| -> Option<u32> { symbol(&f.symbols, "instrument_cost").map(|at| { let mut word = [0u8; 4]; for (n, b) in word.iter_mut().enumerate() { *b = k.m.soc.read8(at + 4 * (1 + part) + n as u32); k.m.soc.write8(at + 4 * (1 + part) + n as u32, 0); } u32::from_le_bytes(word) / 24 }) };
+        let usual = (most(&mut k, 7), most(&mut k, 8));
         let (took, missed, notes) = loads(&mut k, &at, 1);
+        let longest = (most(&mut k, 7), most(&mut k, 8));
+        println!("  S37 {parts} sectors: the longest block, whole and hands: {usual:?} us before, {longest:?} us while it loads");
         println!("  S37 {parts} sectors while a small set plays and five keys are held: {:?} ms, {missed} halves missed, notes {had} then {notes}, loudest before {loud}", took.map(|t| t as f32 / 1000.0));
         r.expect(&format!("S37 {parts} sectors loaded while it plays without a missed block"), small.is_some() && took.is_some() && missed == 0 && loud > 200 && notes > had);
         let missed = k.starved();
