@@ -40,11 +40,10 @@ static void once_and_in_order(void)
     uint32_t packet, ms, sent = 0, taken = 0, refused = 0;
     fresh();
     while (taken < 4u * MBQ) {
-        if (sent < 4u * MBQ) {
-            if (mel_ble_room()) { assert(mel_ble_emit(note(sent & 127u))); sent++; }
-            else refused++;
-        }
-        if (sent < 4u * MBQ && sent % 3u) continue;
+        uint32_t full = sent < 4u * MBQ && !mel_ble_room();
+        if (full) refused++;
+        else if (sent < 4u * MBQ) { assert(mel_ble_emit(note(sent & 127u))); sent++; }
+        if (sent < 4u * MBQ && sent % 3u && !full) continue;
         assert(ble_app_midi_peek(&packet, &ms) && packet == note(taken & 127u));
         assert(ble_app_midi_peek(&packet, &ms) && packet == note(taken & 127u));
         ble_app_midi_pop();
