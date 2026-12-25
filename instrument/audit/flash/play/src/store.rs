@@ -372,7 +372,8 @@ fn loads(k: &mut Keyboard, at: &Spots, place: usize) -> (Option<u64>, u64, u32) 
     (took, missed, notes)
 }
 
-pub fn times(f: &Files, base: &[u8], r: &mut Report) {
+pub const TIMES_PARTS: usize = 3;
+pub fn times(f: &Files, base: &[u8], part: usize, r: &mut Report) {
     let Some(at) = spots(f) else { r.expect("S37 spots.txt is there", false); return };
     let mut seen = 0;
     let mut names: Vec<String> = std::fs::read_dir(&f.symbols).unwrap().filter_map(|e| e.unwrap().file_name().into_string().ok()).filter(|n| n.starts_with("large-") && n.ends_with(".bin")).collect();
@@ -382,6 +383,7 @@ pub fn times(f: &Files, base: &[u8], r: &mut Report) {
         let of: Vec<u32> = name[6..name.len() - 4].split('-').map(|n| n.parse().unwrap()).collect();
         let parts = format!("{} moves in {}", of[1], of[0]);
         seen += 1;
+        if (seen - 1) % TIMES_PARTS != part { continue; }
         let mut flash = base.to_vec();
         flash[PLACES_AT].copy_from_slice(&left);
         let beside = kept(&flash).contains_key(&2);
