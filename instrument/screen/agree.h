@@ -115,7 +115,7 @@ static void agree_loops(agree_t *a, const screen_t *s, const uint16_t *glass, co
             if (r.state != want || (want != READ_RUNS && want != READ_STILL)) continue;
             uint32_t holds = i->far.holds[pad], length = i->far.length[pad], high = at->h;
             char letter = holds & FAR_HOLDS_DRUMS ? 'D' : holds & FAR_HOLDS_KEYS ? 'K' : holds & FAR_HOLDS_INPUT ? 'I' : 0;
-            if (letter) agree_on(a, AGREE_LETTER, r.letter == (uint8_t)letter, ms, "loop %u of the MC-420 holds %c and shows %c", pad + 1u, letter, r.letter ? r.letter : '?');
+            if (letter && at->at > at->align + 1) agree_on(a, AGREE_LETTER, r.letter == (uint8_t)letter, ms, "loop %u of the MC-420 holds %c and shows %c", pad + 1u, letter, r.letter ? r.letter : '?');
             if (!length || r.line < 0) continue;
             int32_t letters = high < 60u ? 18 : 34, room = (int32_t)high - letters - (high >= 120u && length >= 256u && length % 256u == 0 ? 22 : 0) - 2;
             uint32_t place = (far_count(&i->far, i->ms) - i->far.start[pad]) % length;
@@ -127,7 +127,7 @@ static void agree_loops(agree_t *a, const screen_t *s, const uint16_t *glass, co
         agree_on(a, AGREE_LOOPS, r.state == wanted || (waits && full && !takes && (r.state == READ_RUNS || r.state == READ_STILL)), ms, "pad %u is %s and shown as %s, scene %s", pad + 1u, READ_STATE[wanted], READ_STATE[r.state], READ_SCENE[s->scene]);
         if (r.state != wanted) continue;
         char letter = agree_letter(l, p);
-        if (wanted != READ_NO_LOOP && letter && !takes) agree_on(a, AGREE_LETTER, r.letter == (uint8_t)letter, ms, "pad %u holds %c and shows %c", pad + 1u, letter, r.letter ? r.letter : '?');
+        if (wanted != READ_NO_LOOP && letter && !takes && at->at > at->align + 1) agree_on(a, AGREE_LETTER, r.letter == (uint8_t)letter, ms, "pad %u holds %c and shows %c", pad + 1u, letter, r.letter ? r.letter : '?');
         uint32_t ticks = full ? agree_ticks(p) : 0u, whole = ticks >= BAR_TICKS && ticks % BAR_TICKS < TICKS_A_BEAT / 64u, bars = whole ? ticks / BAR_TICKS : 0u, high = at->h;
         if (full && !takes && high >= 120u && bars < 100u) agree_on(a, AGREE_BARS, r.bars == bars, ms, "pad %u is %u bars and shows %u", pad + 1u, bars, r.bars);
         if (full && !takes && ticks && r.line >= 0) {

@@ -81,7 +81,7 @@ typedef struct {
     uint16_t repeat_offs, speeds, speeds_seen;
     uint16_t hand_key, hand_step;
     uint8_t changes, automation, shaped, took, drum_held;
-    uint8_t picked, picked_drum, picked_loop, last_struck_part;
+    uint8_t picked, picked_drum, picked_loop, picked_was, last_struck_part;
     uint8_t station, tempo_set, tapped, notice, notice_with, swapped, sustain, half_double, echo_thrown, drops, tops, again_on, chosen, refresh_sound, refresh_job, refreshing, loop_place[CONTROL_KNOBS], loop_seen;
     uint16_t swapped_step, called_step;
     uint8_t tries, hand_was;
@@ -843,6 +843,7 @@ SND_RARE static void undo(instrument_t *i)
     uint32_t done = back && newest == step ? loops_undo(l, NO_PAD, now) : 0u;
     done |= changes_undo(i, step, NO_PAD);
     steps_back(i, step, ~0u);
+    if (done && i->picked >= LOOP_COUNT) i->picked = i->picked_was;
     says(i, SAYS_BACK, done ? (uint32_t)__builtin_ctz(done) : (uint32_t)NOBODY);
 }
 
@@ -880,6 +881,7 @@ SND_RARE static void clear_all(instrument_t *i)
     loops_clear(l, now);
     for (uint32_t key = KEY_LIVE; key <= KEY_AUTOMATION; key++) if (value_at(i, key)) { change_keep(i, key, NO_PAD, value_at(i, key)); value_to(i, key, 0); }
     loops_settle(i, l->step, 0, 0);
+    i->picked_was = i->picked;
     i->picked = LOOP_COUNT;
     says(i, SAYS_CLEARED, 0);
 }
@@ -1815,7 +1817,7 @@ static void instrument_begin(instrument_t *i, snd_rig_t *rig, out_byte_t send, v
     i->now = i->moment[0];
     i->families = (uint8_t)families_filled();
     i->tapped_once.button = NOBODY;
-    i->picked = LOOP_COUNT;
+    i->picked = i->picked_was = LOOP_COUNT;
     i->picked_drum = i->picked_loop = i->chosen = i->loop_seen = NOBODY;
     i->struck_ms = 0u - DRUMMING_MS;
     for (uint32_t s = 0; s < SOUND_DRUMS; s++) { arp_start(&i->arp[s], s ? 7 : 0); arps_set(i, s); }
