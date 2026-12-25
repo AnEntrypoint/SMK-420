@@ -57,6 +57,8 @@ SECTIONS
         KEEP(*(.cpu1_stacks))
         _cpu1_stacks_hi = .; _resource_start = .;
     } > POOL
+    /* smk.c: buffers that lie where the boot decoder's tables were (_resource_start, 29K), cleared after unpacking. */
+    .late (NOLOAD) : { . = ALIGN(4); _late_start = .; *(.late*) . = ALIGN(4); _late_end = .; } > POOL
     _cpu1_ustack_top = _cpu1_stacks_lo + 7168;
     _cpu1_sstack_top = _cpu1_stacks_lo + 8192;
     _resource_end = ORIGIN(POOL) + LENGTH(POOL);

@@ -170,7 +170,10 @@ static void lcd_wake_now(void)
  * padled_flush() only sends when a colour changed. */
 #define PADLED_N 16u
 #define PADLED_LATCH 250u
-static uint8_t padled_buf[PADLED_LATCH + PADLED_N * 24u] __attribute__((section(".pool"), aligned(4)));   /* (zeroed at boot: the latch; RAM is full) */
+#ifndef ZEROED_AT_START
+#define ZEROED_AT_START ".pool"
+#endif
+static uint8_t padled_buf[PADLED_LATCH + PADLED_N * 24u] __attribute__((section(ZEROED_AT_START), aligned(4)));   /* (zeroed at boot: the latch; RAM is full) */
 static uint32_t padled_rgb[PADLED_N];
 static uint8_t padled_dirty = 1;
 static uint32_t padled_hold_until;              /* (console padtest: the UI leaves the pads alone until then) */
