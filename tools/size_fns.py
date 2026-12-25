@@ -9,6 +9,7 @@ attribute is an error on variables, so build.py compiles melodee.c to LLVM IR wi
 optimizer, this script adds 'minsize' to those definitions, and the IR is then compiled at -Os
 (without the edit, that round trip is byte-identical to compiling melodee.c directly).
   size_fns.py IN.ll OUT.ll"""
+import os
 import re
 import sys
 from pathlib import Path
@@ -145,15 +146,27 @@ def outlined_names(ir, names):
 
 def main(src, dst):
     names, hit = size_names(), set()
+    hot_names = set(os.environ.get("SND_HOT", "").split())
     original = Path(src).read_text()
     outlined = outlined_names(original, names)
 
+    groups = {int(n): a for n, a in re.findall(r"^attributes #(\d+) = (.*)$", original, re.M)}
+    fast = {}
+
     def mark(m):
+        if m.group(2) in hot_names:
+            found.add(m.group(2))
+            old = int(re.match(r" #(\d+)", m.group(3))[1])
+            new = fast.setdefault(old, max(groups) + 1 + len(fast))
+            return m.group(1) + m.group(3).replace(f"#{old}", f"#{new}", 1)
         if m.group(2) not in names:
             return m.group(0)
         hit.add(m.group(2))
         return m.group(1) + " minsize" + (" cold" if m.group(2) in COLD_NAMES else "") + (" noinline" if m.group(2) in NOINLINE_NAMES | outlined else "") + m.group(3)
+    found = set()
     ir = IR_DEF.sub(mark, original)
+    ir += "".join(f"\nattributes #{new} = " + groups[old].replace("optsize ", "") for old, new in fast.items()) + "\n"
+    print(f"hot: {len(found)} functions, not found: {sorted(hot_names - found)}")
     attrs = {int(n): a for n, a in re.findall(
         r"^attributes #(\d+) = (.*)$", ir, re.M)}
     nextattr = max(attrs)+1

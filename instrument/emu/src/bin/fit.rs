@@ -115,6 +115,7 @@ fn play(package: &[u8], folder: &str, pictures: &str, notes_of: [&[u8]; 5], drum
     let whole = NAMES.iter().position(|n| *n == "hands").unwrap() as u32;
     let block = NAMES.iter().position(|n| *n == "whole").unwrap() as u32;
     let mut acts = vec![];
+    if std::env::var("FIT_QUICK").is_ok() { return Run { worst, acts, blocks, most, mean, hands, shown, moves, starved, late: k.word(sound + 4) - late, loudest: k.loudest() }; }
     if moves > 0 {
         const LOW: u8 = 100;
         let steps: [(&'static str, &[(u8, bool)]); 9] = [("PATCH and a free key, which keeps", &[(PATCH, true), (LOW + 5, true), (LOW + 5, false), (PATCH, false)]), ("PATCH and a key, 96 moves to sleep", &[(PATCH, true), (LOW, true), (LOW, false), (PATCH, false)]), ("PATCH and a key, 96 moves woken", &[(PATCH, true), (LOW + 5, true), (LOW + 5, false), (PATCH, false)]), ("< of that", &[(BACK, true), (BACK, false)]), ("PLAY stops", &[(PLAY, true), (PLAY, false)]), ("PLAY begins", &[(PLAY, true), (PLAY, false)]), ("<", &[(BACK, true), (BACK, false)]), ("< again", &[(BACK, true), (BACK, false)]), ("AUTOMATION", &[(FADER_BANK, true), (FADER_BANK, false)])];
