@@ -5,7 +5,7 @@ the driver erases @@ driver @@ if (!FL_GUARD(off, 0x1000u) || (off & 0xFFFu)) @@
 the driver programs @@ driver @@ ((off & 0xFFu) + n) > 256u @@ ((off & 0xFFu) + n) > 257u
 the driver erases @@ driver @@         while (rc == -4 && (fl_rdsr(0x05) & 1u)) ; @@ 
 the driver programs @@ driver @@         while (rc == -4 && (fl_rdsr(0x05) & 1u)) ; @@ 
-the update erases @@ smk @@ return FL_IN(from, n, OTA_AREA, OTA_AREA + OTA_AREA_LEN); @@ return from + n <= OTA_AREA + OTA_AREA_LEN;
+the update erases @@ smk @@ return FL_IN(from, n, OTA_AREA, OTA_AREA + OTA_AREA_LEN); @@ return from + n <= OTA_AREA + OTA_AREA_LEN; @@ map @@ #define FL_GUARD(off, n) (FL_RANGE_OK(off, n) && !FL_PROTECTED(off, n)) @@ #define FL_GUARD(off, n) 1
 the update programs @@ smk @@ return FL_IN(from, n, OTA_AREA, OTA_AREA + OTA_AREA_LEN); @@ return from >= OTA_AREA && from + n <= OTA_AREA + OTA_AREA_LEN;
 the update programs @@ driver @@ uint32_t chunk = 256u - (off & 0xFFu); @@ uint32_t chunk = 256u;
 the loader erases @@ map @@ #define FL_LDR_RANGE_OK(off, n) (FL_IN(off, n, FL_APP_LO, FL_APP_HI) || FL_IN(off, n, FL_REC_LO, FL_REC_HI)) @@ #define FL_LDR_RANGE_OK(off, n) 1
