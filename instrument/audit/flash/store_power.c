@@ -973,6 +973,7 @@ static void stops_and_compares(const char *what, uint32_t rest)
     memcpy(&held, &instrument, sizeof held);
     held_frames = frames;
     moves_resume(&instrument);
+    for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) instrument.loops.pace[pad] = 0;
     runs(600);
     plays_into(&heard[0]);
     power_on();
