@@ -87,5 +87,6 @@ ua_host_volume_q8|main timer
 ua_nif|main timer
 ua_paused|main timer
 ua_rate_pending|main timer
+up_wheel|main sound
 usb|main sound timer
 way|main sound
