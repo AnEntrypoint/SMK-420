@@ -1,4 +1,4 @@
-use crate::store::{places_table, stored};
+use crate::store::{places_table, stored_start};
 use crate::Files;
 use fm1_core::Bus;
 use fm1_soc::{smk, Action};
@@ -123,7 +123,7 @@ fn state(f: &Files, flash: &[u8], held: &[u8], clicks: i32) -> State {
 }
 
 pub fn left_out(f: &Files, base: &[u8], r: &mut Report) {
-    let with = stored(f, base, TURNED, (0, 20));
+    let with = stored_start(f, base, TURNED);
     r.expect("K26 our start state is stored", places_table(&with).contains_key(&0));
     let (empty, turned, brought) = (state(f, base, &[], 0), state(f, base, &[], TURNED), state(f, &with, &[], 0));
     let half = |s: &State, at: usize| i16::from_le_bytes([s.bytes[at], s.bytes[at + 1]]);

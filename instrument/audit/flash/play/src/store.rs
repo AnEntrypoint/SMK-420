@@ -118,6 +118,18 @@ pub fn stored(f: &Files, flash: &[u8], clicks: i32, what: (u8, i32)) -> Vec<u8> 
     k.flash()
 }
 
+pub fn stored_start(f: &Files, flash: &[u8], clicks: i32) -> Vec<u8> {
+    let at = spots(f).expect("spots.txt");
+    let mut k = Keyboard::on(&f.ours, "stores", &f.out, false, Some(flash));
+    k.wait(5000);
+    k.knob(0, clicks);
+    k.both(OCTAVE_DOWN, OCTAVE_UP, 1300);
+    for _ in 0..90 { if k.m.soc.read8(at.what) == at.start { break; } k.knob(0, 1); }
+    k.tap(OCTAVE_UP);
+    k.wait(2500);
+    k.flash()
+}
+
 fn same_kept(a: &[u8], b: &[u8]) -> bool { KEPT.iter().all(|(_, span)| a[span.clone()] == b[span.clone()]) }
 
 pub fn what_store_leaves(f: &Files, r: &mut Report) {
@@ -321,13 +333,13 @@ pub fn old_layouts(f: &Files, base: &[u8], r: &mut Report) {
     }
 }
 
-struct Spots { bring: u32, store: u32, full: u32, notes: u32, choice: u32, places: [i16; 2] }
+struct Spots { bring: u32, store: u32, full: u32, notes: u32, choice: u32, places: [i16; 2], what: u32, start: u8 }
 
 fn spots(f: &Files) -> Option<Spots> {
     let text = std::fs::read_to_string(format!("{}/spots.txt", f.symbols)).ok()?;
     let n: Vec<u32> = text.split_whitespace().map(|n| n.parse().unwrap()).collect();
     let from = symbol(&f.symbols, "instrument")?;
-    Some(Spots { bring: from + n[0], store: from + n[1], full: from + n[2], notes: from + n[3], choice: from + n[4], places: [n[5] as i16, n[6] as i16] })
+    Some(Spots { bring: from + n[0], store: from + n[1], full: from + n[2], notes: from + n[3], choice: from + n[4], places: [n[5] as i16, n[6] as i16], what: from + n[7], start: n[8] as u8 })
 }
 
 fn until(k: &mut Keyboard, at: u32, wanted: impl Fn(u8) -> bool, most_ms: u64) -> Option<u64> {

@@ -64,7 +64,7 @@ jobs:
           key: jieli-${{ hashFiles('instrument/ci/maker.sh') }}
       - if: steps.maker.outputs.cache-hit != 'true'
         run: bash instrument/ci/maker.sh
-      - run: sudo apt-get install -y -q libraqm0 libfribidi0 && pip3 install --break-system-packages -q -r tools/requirements-build.txt numpy
+      - run: sudo apt-get install -y -q libraqm0 libfribidi0 gcc-multilib && pip3 install --break-system-packages -q -r tools/requirements-build.txt numpy
       - if: matrix.kind == 'before'
         run: git checkout -q "$BEFORE" -- firmware tools assets build.sh instrument/ci instrument/sound instrument/screen instrument/controls
       - if: matrix.kind == 'broken'
