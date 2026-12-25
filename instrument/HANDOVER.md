@@ -14,7 +14,7 @@ Nothing has run on a real keyboard, and nobody may flash it before the owner say
   that waited), the length of a late note on the glass, the FX lamp of a sound with its own echo, and in the player's own rules.
   A second round of 119 plays had 8 finds, and one was a fault: a long take with NOTE REPEAT on many drums made a block late (A83). A hit now costs the same however long the take is.
   A third round of 101 plays had 7 finds, and one was a fault: the line of a loop that begins more than a round ahead stood in the wrong place on the glass (A84).
-  A fourth round of 113 plays had 3 finds, and one was a fault: CLEAR ALL with a full UNDO took longer than a block, as did loading a set while it plays (A85). Both copy by words now, and a load is put in place over 16 blocks (A89): at most 615 us of 725.
+  A fourth round of 113 plays had 3 finds, and one was a fault: CLEAR ALL with a full UNDO took longer than a block, as did loading a set while it plays (A85). Both copy by words now, and a load is put in place over 16 blocks (A89): at most 622 us of 725 (run 51857781897, all sets, on main).
   A fifth round of 125 plays (run 51832940335) had 2 finds with one cause: a loop's pad pressed in the middle of a turn made the glass name the control of the loop (A88).
 - `audit-parsers` found two ways to leave a note on the MC-420 when the link ends: in the middle of a strum (A86), and while the queue is full (A87). Both inputs are kept in `found.txt`.
 - The whole flash audit (`audit-flash`) runs again. Its plays had gone out of date with STORE's page and the size of a set; the red proofs `torn`, `broken` and `before` catch every planted fault.
