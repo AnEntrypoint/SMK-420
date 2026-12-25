@@ -597,7 +597,7 @@ static void bring_lines(instrument_t *i)
         int there = e->state == LINE_COMING, first = there && !line_runs(e);
         if (r->over || by_place >= LONGEST) { lines_stop_coming(i); return; }
         b->at = first ? 0u : b->at + by_place;
-        if (there && by_place < e->span && b->at <= e->span && !line_adds(l, e, first ? by_place : (l->node[e->tail].at + by_place) % e->span, value)) { line_drop(l, e); there = 0; }
+        if (there && by_place < e->span && b->at <= e->span + (first ? 0u : line_since(e, e->from, l->node[e->head].at)) && !line_adds(l, e, first ? by_place : (l->node[e->tail].at + by_place) % e->span, value)) { line_drop(l, e); there = 0; }
         b->value = (int16_t)value;
         if (--b->nodes) continue;
         if (there) { e->base = NO_NODE; line_arrives(i, e); }

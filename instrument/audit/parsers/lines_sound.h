@@ -49,7 +49,7 @@ static int line_can_be_read(const lines_t *l, const line_t *e)
     if (!e->nodes) return 1;
     if (e->span < SHORTEST) return 0;
     for (uint32_t n = e->head, next; (next = l->node[n].next) != NO_NODE; n = next) { uint32_t by = line_since(e, l->node[next].at, l->node[n].at); whole += by; }
-    return whole <= e->span;
+    return whole <= e->span + line_since(e, e->from, l->node[e->head].at);
 }
 static int line_same(const lines_t *la, const line_t *a, const lines_t *lb, const line_t *b)
 {
