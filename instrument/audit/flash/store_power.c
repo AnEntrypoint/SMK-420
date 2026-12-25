@@ -933,6 +933,9 @@ static void four_loops(void)
         loop_t p = loop_of(pad, 8u * TICKS_A_BEAT, 0);
         p.origin = l->top;
         p.state = LOOP_PLAYING;
+        if (pad == 1u) { p.own[OWN_PITCH] = 11000; p.own[OWN_NOTE_LENGTH] = 5000; }
+        if (pad == 2u) { p.own[OWN_QUANTISE] = 14000; p.own[OWN_SWING] = 9000; p.own[OWN_START] = 4000; }
+        for (uint32_t own = 0; own < OWN_COUNT; own++) loop_derives(&p, own);
         for (uint32_t n = 0; n < 16u; n++) (void)chain_add(l, p.chain, (note_t){(uint16_t)(n * 480u + n * 37u % 90u), 200, NO_NOTE, (uint8_t)(n % 5u == 4u ? n % 8u : 36u + n), (uint8_t)(60u + n), (uint8_t)(n % 5u), 0});
         loop_put(l, pad, p, instrument_tick(&instrument));
         chain_drop(l, p.chain);
