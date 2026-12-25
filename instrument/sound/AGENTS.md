@@ -206,6 +206,10 @@ One chain of four stages works on the middle of the track, and a fifth gives the
 
 Everything the audio interrupt can reach lies in fast memory, which has little room left. A function marked `SND_RARE` stays in flash; `tools/audio_ram.py` leaves it out together with what only it calls. This is allowed because flash is only written while the instrument rests. Its first call after a while waits for the flash, so only what happens at a change belongs there: a knob, a sound, a kit, a repair. What runs in every block or at a strike stays in fast memory.
 
+The package is built for size, except this folder: `tools/size_fns.py` lets every function whose name begins with `snd_` be built for speed, else no loop is unrolled whatever `SND_FULL`, `SND_FOUR` or `SND_TWO` ask. A function of the sound keeps that beginning.
+29 KB behind the pool hold the boot decoder's tables and are free afterwards: buffers with `ZEROED_AT_START` lie there (`.late`). The build prints what is left of both rooms.
+Tried and slower or no better (2026-12-25): the longest ready job on the second core; raising the joined tracks as a job of its own beside the drums' closing, in three orders.
+
 `snd_rig_put` is the last guard: a sample that is no number or lies beyond 1 leaves as 0, and the block is counted in `blocks_mended`. It looks at the bits, since how the chip compares something that is no number is not known.
 
 ## A count that was misread
