@@ -7,7 +7,10 @@
 enum { PATCH_KITS = SND_FAMILIES, PATCH_MINE, PATCH_PAGES, PATCH_MINES = 6 };
 _Static_assert(SND_FAMILIES == 4 && SND_FAMILY_PLACES == 4 && SCREEN_PATCHES == 16, "a page has sixteen places");
 _Static_assert(SND_DRUMS == 12 && (uint32_t)SND_KINDS == 4u, "twelve drums, four kinds of sound");
-static struct { screen_patch_t patch[SCREEN_PATCHES]; screen_drum_t drum[12]; uint32_t kit, named; } screen_kept __attribute__((section(".pool")));
+#ifndef ZEROED_AT_START
+#define ZEROED_AT_START ".pool"
+#endif
+static struct { screen_patch_t patch[SCREEN_PATCHES]; screen_drum_t drum[12]; uint32_t kit, named; } screen_kept __attribute__((section(ZEROED_AT_START)));
 
 static void screen_patch_is(uint32_t place, const char *name, const uint8_t look[3], char sign)
 {
