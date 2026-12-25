@@ -66,7 +66,7 @@ jobs:
         run: bash instrument/ci/maker.sh
       - run: sudo apt-get install -y -q libraqm0 libfribidi0 && pip3 install --break-system-packages -q -r tools/requirements-build.txt numpy
       - if: matrix.kind == 'before'
-        run: git checkout -q "$BEFORE" -- firmware tools build.sh instrument/ci instrument/sound instrument/screen instrument/controls
+        run: git checkout -q "$BEFORE" -- firmware tools assets build.sh instrument/ci instrument/sound instrument/screen instrument/controls
       - if: matrix.kind == 'broken'
         run: python3 instrument/audit/flash/break.py
       - if: matrix.kind == 'torn'
@@ -85,6 +85,8 @@ jobs:
         env: {SUM: '${{ inputs.sum }}'}
       - if: matrix.kind == 'tool'
         run: |
+          cargo build --release -q -p smk37-live --manifest-path "$(dirname "$GITHUB_WORKSPACE")/smk37-emulator/Cargo.toml"
+          PATH="$(dirname "$GITHUB_WORKSPACE")/smk37-emulator/target/release:$PATH"
           smk37 "$RUNNER_TEMP/out" flash > "$RUNNER_TEMP/out/tool-flash.txt" 2>&1 || echo "flash ends with $?" >> "$RUNNER_TEMP/out/tool-flash.txt"
           timeout 2700 smk37 "$RUNNER_TEMP/out" flash --against shelf > "$RUNNER_TEMP/out/tool-against.txt" 2>&1 || echo "flash --against ends with $?" >> "$RUNNER_TEMP/out/tool-against.txt"
           cat "$RUNNER_TEMP"/out/tool-*.txt
