@@ -202,6 +202,11 @@ static void the_reader_sees(void)
         columns++;
     }
     right(words >= 2u && columns >= 1u, "words and columns stand on the resting picture");
+    char plain[READ_ROOM];
+    read_plain(plain, "Wood, high");
+    right(!strcmp(plain, "WOOD HIGH"), "a comma in a name is not read as a letter");
+    read_plain(plain, "126.4");
+    right(!strcmp(plain, "1264"), "a number keeps its digits");
     memcpy(other, dots, sizeof other);
     for (uint32_t row = 220; row < 240u; row++) other[row * 240u + 49] ^= 0x1000u;
     right(read_wire(&glass, other) == 1u, "a beat line on the wire is one column");
@@ -209,12 +214,17 @@ static void the_reader_sees(void)
     lights_pads(&in, &view, light);
     agree_t trial = {0};
     trial.patient_ms = 100;
-    agree(&trial, &glass, other, &in, light, 1000);
-    agree(&trial, &glass, other, &in, light, 1000 + AGREE_WIRE_MS - 100);
-    right(!trial.wrong[AGREE_GLASS], "a piece on the wire is not a contradiction");
-    agree(&trial, &glass, other, &in, light, 1000 + AGREE_WIRE_MS + 200);
-    agree(&trial, &glass, other, &in, light, 1000 + AGREE_WIRE_MS + 400);
-    right(trial.wrong[AGREE_GLASS] > 0u, "a piece that never arrives is a contradiction");
+    for (uint32_t at_ms = 1000; at_ms <= 1000u + 3u * AGREE_WIRE_MS; at_ms += 500u) agree(&trial, &glass, other, &in, light, at_ms);
+    right(!trial.wrong[AGREE_GLASS], "a last beat line on the wire is not a contradiction");
+    memcpy(other, dots, sizeof other);
+    for (uint32_t row = 216; row < 240u; row++) for (uint32_t at = 48; at < 72u; at++) other[row * 240u + at] ^= 0x1000u;
+    right(read_wire(&glass, other) == 3u, "a region on the wire is three columns");
+    agree_t big = {0};
+    big.patient_ms = 100;
+    agree(&big, &glass, other, &in, light, 5000);
+    agree(&big, &glass, other, &in, light, 5000u + AGREE_WIRE_MS + 200u);
+    agree(&big, &glass, other, &in, light, 5000u + AGREE_WIRE_MS + 400u);
+    right(big.wrong[AGREE_GLASS] > 0u, "a region that never arrives is a contradiction");
 }
 
 int main(int count, char **words)
