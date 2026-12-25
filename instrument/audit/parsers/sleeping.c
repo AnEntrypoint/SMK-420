@@ -21,7 +21,7 @@ static void a_shaped_move(uint32_t m, uint32_t pad, uint32_t key)
 }
 static void a_set_of_moves(uint32_t many, uint32_t paced)
 {
-    const uint32_t owns[OWN_KINDS] = {OWN_LEVEL, OWN_FILTER, OWN_DELAY, OWN_PITCH, OWN_DRIVE, paced ? OWN_SPEED : OWN_REVERB};
+    const uint32_t owns[OWN_KINDS] = {OWN_LEVEL, OWN_FILTER, OWN_DECAY, OWN_PITCH, OWN_DRIVE, paced ? OWN_SPEED : OWN_SHAPES};
     moves_there = many;
     head_of_a_set(LOOP_COUNT);
     for (uint32_t m = 0; m < many; m++) {
