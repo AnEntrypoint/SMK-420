@@ -74,6 +74,8 @@ HOT_NAMES = {"snd_part_plays", "snd_drum_block", "snd_voice_waves", "job_timed",
              "snd_drums_piece", "snd_drum_loop", "snd_line_heard", "snd_part_level_out"}
 if "SND_HOT" in os.environ: HOT_NAMES = set(os.environ["SND_HOT"].split())
 HOT_NAMES |= set(os.environ.get("SND_MORE", "").split())
+HOT_APART = set(os.environ.get("SND_APART", "").split())
+HOT_NAMES |= HOT_APART
 IR_DEF = re.compile(r"^(define [^\n]*?@\"?([\w.]+)\"?\([^\n]*\)(?: unnamed_addr| local_unnamed_addr)?)( #\d+[^\n]*\{)$",
                     re.M)
 
@@ -162,7 +164,7 @@ def main(src, dst):
         if m.group(2) in HOT_NAMES:
             old = int(re.match(r" #(\d+)", m.group(3))[1])
             new = fast.setdefault(old, max(groups) + 1 + len(fast))
-            return m.group(1) + m.group(3).replace(f"#{old}", f"#{new}", 1)
+            return m.group(1) + (" noinline" if m.group(2) in HOT_APART else "") + m.group(3).replace(f"#{old}", f"#{new}", 1)
         if m.group(2) not in names:
             return m.group(0)
         hit.add(m.group(2))
