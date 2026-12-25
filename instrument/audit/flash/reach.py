@@ -43,7 +43,7 @@ def touched(code, reached=None):
             if base in known:
                 at.add(known[base] + word(offset) & 0xFFFFFFFF)
                 if reached is not None and known[base] + word(offset) & 0xFFFFFFFF in SPI0:
-                    WHY.append(f"{place:x}: {text.strip()}  with {base} from {set_by.get(base)}")
+                    WHY.append(f"{place:x}: {text.strip()}  with {base} from {set_by.get(base)}: " + " | ".join(t.strip() for q, t in code if int((set_by.get(base) or "0:").split(":")[0], 16) <= q <= place)[:900])
             else:
                 seen.add(word(offset))
         at.update(known[base] for base in BARE.findall(text) if base in known)
@@ -95,7 +95,7 @@ def look(folder, program):
             if any(value in block for value in at):
                 facts[what].add(name)
                 if what == "SPI0" and name not in DRIVER:
-                    print(f"{program}: {name} reaches {what}:", *WHY[:4], sep="\n    ")
+                    print(f"{program}: {name} reaches {what}:", *WHY[:1], sep="\n    ")
             elif any(value in block for value in seen):
                 facts[what + ", a number like it that is not reached"].add(name)
         for _, text in lines:
