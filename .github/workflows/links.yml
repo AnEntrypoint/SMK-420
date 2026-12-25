@@ -11,12 +11,14 @@ permissions: {contents: read}
 jobs:
   link:
     name: every commit links and fits
+    strategy: {fail-fast: false, matrix: {lab: [rule, events, run, mixC]}}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
       JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
       AC79_SDK: /home/runner/ac79-sdk
       HALF_FRAMES: '32'
+      LAB_ONLY: '${{ matrix.lab }}'
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
       - uses: AnEntrypoint/smk37-emulator@main
@@ -30,21 +32,6 @@ jobs:
       - if: steps.maker.outputs.cache-hit != 'true'
         run: bash instrument/ci/maker.sh
       - run: sudo apt-get install -y -q libraqm0 libfribidi0 && pip3 install --break-system-packages -q -r tools/requirements-build.txt numpy
-      - run: |
-          bash instrument/ci/build.sh "$RUNNER_TEMP/out"
-          (cd "$RUNNER_TEMP/out" && sha256sum package.fwsc melodee.elf melodee.map symbols.txt > sums.txt && echo "commit $GITHUB_SHA" >> sums.txt)
-      - if: always()
-        run: grep -E "fast memory|RAM .data|stack audit|not fit|overlaps" "$RUNNER_TEMP/out/build.log" >> "$GITHUB_STEP_SUMMARY" || true
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: package
-          retention-days: 14
-          path: |
-            ${{ runner.temp }}/out/package.fwsc
-            ${{ runner.temp }}/out/melodee.elf
-            ${{ runner.temp }}/out/melodee.map
-            ${{ runner.temp }}/out/symbols.txt
-            ${{ runner.temp }}/out/sums.txt
       - if: inputs.load
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
@@ -56,6 +43,4 @@ jobs:
       - if: inputs.load
         run: |
           cargo build --release -q --manifest-path instrument/emu/Cargo.toml
-          mkdir -p "$RUNNER_TEMP/out/pictures"
-          set -o pipefail
-          timeout 1200 instrument/emu/target/release/fit "$RUNNER_TEMP/out/package.fwsc" "$RUNNER_TEMP/out/pictures" "$RUNNER_TEMP/out" | tee -a "$GITHUB_STEP_SUMMARY"
+          bash instrument/ci/lab.sh

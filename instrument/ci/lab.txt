@@ -1,0 +1,4 @@
+rule|safe fit look||
+events|fit|SND_MORE=fm1_timer5_irq fm1_input_tick sie_rd sie_wr midi_enqueue smk__pad loop_run instrument_note way_pays value_to line_reads|
+run|fit|SND_MORE=instrument_run loop_run;SND_LESS=snd_rig_heal_shared|
+mixC|fit||instrument/ci/lab/mixC.patch

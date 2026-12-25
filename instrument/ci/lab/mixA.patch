@@ -1,0 +1,211 @@
+diff --git a/instrument/audit/sound/dull.c b/instrument/audit/sound/dull.c
+index 9997838..fa0bc45 100644
+--- a/instrument/audit/sound/dull.c
++++ b/instrument/audit/sound/dull.c
+@@ -133,7 +133,7 @@ static uint32_t leaving(void)
+ static void renders(void)
+ {
+     for (uint32_t job = 0; job < SND_JOBS; job++) if (job == SND_JOB_DRUMS_OPEN || job == SND_JOB_PARTS_OPEN) snd_job_run(&rig, job, 0);
+-    for (uint32_t job = 0; job < SND_JOBS; job++) if (job >= SND_JOB_DRUMS_PIECE && job != SND_JOB_EFFECTS) snd_job_run(&rig, job, 0);
++    for (uint32_t job = 0; job < SND_JOBS; job++) if (job >= SND_JOB_DRUMS_PIECE && job != SND_JOB_EFFECTS && job != SND_JOB_DRUMS_CLOSE) snd_job_run(&rig, job, 0);
+     snd_job_run(&rig, SND_JOB_DRUMS_CLOSE, 0);
+     snd_job_run(&rig, SND_JOB_STAB_CLOSE, 0);
+     snd_job_run(&rig, SND_JOB_PAD_CLOSE, 0);
+diff --git a/instrument/sound/chip/src/main.rs b/instrument/sound/chip/src/main.rs
+index d03e113..c6f196c 100644
+--- a/instrument/sound/chip/src/main.rs
++++ b/instrument/sound/chip/src/main.rs
+@@ -67,9 +67,9 @@ fn both_cores(took: &[f64; 7]) -> f64 {
+     busy[0].max(busy[1]) + took[6]
+ }
+ 
+-const JOBS: usize = 18;
++const JOBS: usize = 19;
+ const STYLES: u32 = 11;
+-const TRACK_OF: [usize; JOBS] = [4, 3, 4, 2, 3, 4, 4, 4, 2, 2, 2, 2, 5, 1, 3, 3, 3, 0];
++const TRACK_OF: [usize; JOBS] = [4, 3, 6, 2, 3, 5, 0, 1, 4, 4, 4, 2, 2, 2, 2, 3, 3, 3, 4];
+ 
+ const CHOSEN: u32 = 0;
+ const SETTLED: u32 = 1;
+@@ -164,7 +164,7 @@ fn shared(c: &mut Chip, style: u32, busy: u32, drums: u32, way: u32) -> Timed {
+         let mix = c.call("bench_mix", &[]);
+         let mut took = [0.0; 7];
+         for job in 0..JOBS { took[TRACK_OF[job]] += each[job]; t.jobs[job] = t.jobs[job].max(each[job]); }
+-        took[6] = mix;
++        took[6] += mix;
+         for part in 0..7 { t.mean[part] += took[part] / BLOCKS as f64; t.most[part] = t.most[part].max(took[part]); }
+         let long = end + mix;
+         if long > t.longest { (t.longest, t.sum, t.idle) = (long, worked + mix, 2.0 * end - worked); }
+@@ -195,7 +195,7 @@ fn random(c: &mut Chip, seed: u32, scene: u32, out: &mut String) -> (f64, f64) {
+         let mix = c.call("bench_mix", &[]);
+         let mut took = [0.0; 7];
+         for job in 0..JOBS { took[TRACK_OF[job]] += each[job]; }
+-        took[6] = mix;
++        took[6] += mix;
+         *out += &format!("{seen} {:.1} {beside} {scene} {} | {} | {}\n", end + mix, lost, took.iter().map(|x| format!("{x:.1}")).collect::<Vec<_>>().join(" "), rows.join(" | "));
+         most = most.max(end + mix);
+         under = under.max(end + mix - f64::from(seen));
+diff --git a/instrument/sound/jobs.h b/instrument/sound/jobs.h
+index 1a2668d..804b1ed 100644
+--- a/instrument/sound/jobs.h
++++ b/instrument/sound/jobs.h
+@@ -25,9 +25,9 @@
+ 
+ enum { SND_PAD_PIECES = 3, SND_STAB_PIECES = 4 };
+ enum {
+-    SND_JOB_DRUMS_OPEN, SND_JOB_PARTS_OPEN, SND_JOB_DRUMS_CLOSE, SND_JOB_STAB_CLOSE, SND_JOB_PAD_CLOSE, SND_JOB_DRUMS_PIECE,
+-    SND_JOB_STAB_PIECE = SND_JOB_DRUMS_PIECE + SND_DRUM_PIECES, SND_JOB_EFFECTS = SND_JOB_STAB_PIECE + SND_STAB_PIECES,
+-    SND_JOB_LEAD, SND_JOB_PAD_PIECE, SND_JOB_BASS = SND_JOB_PAD_PIECE + SND_PAD_PIECES, SND_JOBS
++    SND_JOB_DRUMS_OPEN, SND_JOB_PARTS_OPEN, SND_JOB_DRUMS_CLOSE, SND_JOB_JOIN, SND_JOB_STAB_CLOSE, SND_JOB_PAD_CLOSE, SND_JOB_EFFECTS, SND_JOB_BASS, SND_JOB_LEAD, SND_JOB_DRUMS_PIECE,
++    SND_JOB_STAB_PIECE = SND_JOB_DRUMS_PIECE + SND_DRUM_PIECES, SND_JOB_PAD_PIECE = SND_JOB_STAB_PIECE + SND_STAB_PIECES,
++    SND_JOBS = SND_JOB_PAD_PIECE + SND_PAD_PIECES
+ };
+ _Static_assert(SND_JOBS < 32, "a job is one bit");
+ #define SND_JOB_BIT(job) (1u << (job))
+@@ -39,6 +39,8 @@ _Static_assert(SND_JOBS < 32, "a job is one bit");
+ #define SND_JOB_PAD_PARTS SND_JOB_BITS(SND_JOB_PAD_PIECE, SND_PAD_PIECES)
+ #define SND_JOB_FREE (SND_JOB_BIT(SND_JOB_DRUMS_OPEN) | SND_JOB_BIT(SND_JOB_PARTS_OPEN) | SND_JOB_BIT(SND_JOB_EFFECTS) | SND_JOB_BIT(SND_JOB_LEAD) | SND_JOB_BIT(SND_JOB_BASS))
+ 
++#define SND_JOB_JOINED (SND_JOB_BIT(SND_JOB_STAB_CLOSE) | SND_JOB_BIT(SND_JOB_PAD_CLOSE) | SND_JOB_BIT(SND_JOB_EFFECTS) | SND_JOB_BIT(SND_JOB_LEAD) | SND_JOB_BIT(SND_JOB_BASS))
++
+ typedef struct { volatile uint32_t word, seal; } snd_mark_t;
+ typedef struct { snd_mark_t claimed, owned, done; uint32_t apart[2]; } snd_hand_t;
+ typedef struct { snd_hand_t hand[2]; snd_mark_t go; } snd_jobs_t;
+@@ -75,26 +77,28 @@ static void snd_jobs_start(snd_jobs_t *j) { snd_jobs_early(j); snd_jobs_go(j); }
+ static void snd_job_run(snd_rig_t *r, uint32_t job, uint32_t core)
+ {
+     if (job == SND_JOB_DRUMS_OPEN) snd_drums_open(&r->drums, SND_BLOCK);
+-    else if (job == SND_JOB_PARTS_OPEN) { snd_rig_open(r, SND_STAB); snd_rig_open(r, SND_PAD); }
+     else if (job == SND_JOB_DRUMS_CLOSE) snd_rig_drums_close(r, SND_BLOCK);
++    else if (job == SND_JOB_PARTS_OPEN) { snd_rig_open(r, SND_STAB); snd_rig_open(r, SND_PAD); }
++    else if (job == SND_JOB_JOIN) snd_rig_join(r, SND_BLOCK);
+     else if (job == SND_JOB_STAB_CLOSE) snd_rig_close(r, SND_STAB);
+     else if (job == SND_JOB_PAD_CLOSE) snd_rig_close(r, SND_PAD);
+-    else if (job < SND_JOB_STAB_PIECE) snd_drums_piece(&r->drums, job - SND_JOB_DRUMS_PIECE, core, SND_BLOCK);
+-    else if (job < SND_JOB_EFFECTS) snd_rig_voices(r, SND_STAB, job - SND_JOB_STAB_PIECE, SND_STAB_PIECES, core);
+     else if (job == SND_JOB_EFFECTS) snd_rig_effects(r, SND_BLOCK);
++    else if (job == SND_JOB_BASS) snd_rig_track_on(r, SND_BASS, core, SND_BLOCK);
+     else if (job == SND_JOB_LEAD) snd_rig_track_on(r, SND_LEAD, core, SND_BLOCK);
+-    else if (job < SND_JOB_BASS) snd_rig_voices(r, SND_PAD, job - SND_JOB_PAD_PIECE, SND_PAD_PIECES, core);
+-    else snd_rig_track_on(r, SND_BASS, core, SND_BLOCK);
++    else if (job < SND_JOB_STAB_PIECE) snd_drums_piece(&r->drums, job - SND_JOB_DRUMS_PIECE, core, SND_BLOCK);
++    else if (job < SND_JOB_PAD_PIECE) snd_rig_voices(r, SND_STAB, job - SND_JOB_STAB_PIECE, SND_STAB_PIECES, core);
++    else if (job >= SND_JOB_PAD_PIECE) snd_rig_voices(r, SND_PAD, job - SND_JOB_PAD_PIECE, SND_PAD_PIECES, core);
++    else snd_rig_drums_close(r, SND_BLOCK);
+ }
+ 
+ static uint32_t snd_job_tracks(uint32_t job)
+ {
+-    if (job == SND_JOB_EFFECTS) return 1u << SND_TRACKS;
++    if (job == SND_JOB_EFFECTS || job == SND_JOB_JOIN) return 1u << SND_TRACKS;
+     if (job == SND_JOB_BASS) return 1u << SND_BASS;
+     if (job == SND_JOB_LEAD) return 1u << SND_LEAD;
+     if (job == SND_JOB_PARTS_OPEN) return 1u << SND_STAB | 1u << SND_PAD;
+     if (job == SND_JOB_PAD_CLOSE || job >= SND_JOB_PAD_PIECE) return 1u << SND_PAD;
+-    if (job == SND_JOB_STAB_CLOSE || (job >= SND_JOB_STAB_PIECE && job < SND_JOB_EFFECTS)) return 1u << SND_STAB;
++    if (job == SND_JOB_STAB_CLOSE || (job >= SND_JOB_STAB_PIECE && job < SND_JOB_PAD_PIECE)) return 1u << SND_STAB;
+     return 1u << SND_TRACK_DRUMS;
+ }
+ 
+@@ -106,6 +110,7 @@ static uint32_t snd_jobs_pick(uint32_t taken, uint32_t done)
+     if (!(SND_JOB_DRUMS_PIECES & ~done)) ready |= SND_JOB_BIT(SND_JOB_DRUMS_CLOSE);
+     if (!(SND_JOB_STAB_PARTS & ~done)) ready |= SND_JOB_BIT(SND_JOB_STAB_CLOSE);
+     if (!(SND_JOB_PAD_PARTS & ~done)) ready |= SND_JOB_BIT(SND_JOB_PAD_CLOSE);
++    if (!(SND_JOB_JOINED & ~done)) ready |= SND_JOB_BIT(SND_JOB_JOIN);
+     ready &= ~taken;
+     return ready ? (uint32_t)__builtin_ctz(ready) : (uint32_t)SND_JOBS;
+ }
+@@ -197,8 +202,12 @@ static void snd_jobs_count(const snd_jobs_t *j, uint32_t *twice, uint32_t *never
+ 
+ static uint32_t snd_jobs_lost(const snd_jobs_t *j)
+ {
+-    uint32_t done[2], lost = 0;
+-    for (uint32_t core = 0; core < 2; core++) if (!snd_marked(&j->hand[core].done, &done[core])) done[core] = 0;
+-    for (uint32_t job = 0; job < SND_JOBS; job++) if (!((done[0] | done[1]) >> job & 1u)) lost |= snd_job_tracks(job);
++    uint32_t claimed[2], done[2], lost = 0;
++    for (uint32_t core = 0; core < 2; core++) {
++        if (!snd_marked(&j->hand[core].claimed, &claimed[core])) claimed[core] = SND_JOB_ALL;
++        if (!snd_marked(&j->hand[core].done, &done[core])) done[core] = 0;
++    }
++    uint32_t begun = claimed[0] | claimed[1] | (SND_JOB_ALL & ~SND_JOB_BIT(SND_JOB_JOIN));
++    for (uint32_t job = 0; job < SND_JOBS; job++) if ((begun & ~(done[0] | done[1])) >> job & 1u) lost |= snd_job_tracks(job);
+     return lost;
+ }
+diff --git a/instrument/sound/rig.h b/instrument/sound/rig.h
+index 36bfde5..938b11c 100644
+--- a/instrument/sound/rig.h
++++ b/instrument/sound/rig.h
+@@ -67,10 +67,10 @@ typedef struct {
+     uint16_t crowded[SND_KINDS];
+     uint8_t place, kick_ducks, mod, low_cut, sweeping, stopping, thrown[SND_TRACKS];
+     snd_page_t page[2];
+-    snd_pair_t returned;
++    snd_pair_t returned, raised;
+     float wet[SND_LOW], wet_side[SND_LOW], echo[SND_LOW], kick[SND_BLOCK], shine[SND_LOW], ducked, duck_beats, duck_up;
+     float low_was[2][SND_LATE], full_was[2][SND_LATE], soft_was[2][2];
+-    uint8_t front;
++    uint8_t front, joined;
+ } snd_rig_t;
+ 
+ static void snd_rig_listen(snd_rig_t *r)
+@@ -344,6 +344,7 @@ SND_RARE static void snd_rig_heal_shared(snd_rig_t *r)
+         r->soft_was[s][0] = r->soft_was[s][1] = 0.0f;
+         for (uint32_t i = 0; i < SND_LATE; i++) r->low_was[s][i] = r->full_was[s][i] = 0.0f;
+     }
++    r->joined = 0;
+     snd_rig_listen(r);
+     r->healed++;
+ }
+@@ -793,9 +794,9 @@ static void snd_rig_raise(snd_rig_t *r, const float *low, const float *full, flo
+     } else if (late > 0.0f) for (uint32_t i = 0; i < SND_LATE; i++) was[i] = 0.0f;
+ }
+ 
+-static void snd_rig_finish(snd_rig_t *r, float *left, float *right, uint32_t n)
++static void snd_rig_joins(snd_rig_t *r, uint32_t n)
+ {
+-    const snd_page_t *page = snd_rig_front(r);
++    float *left = r->raised.left, *right = r->raised.right;
+     snd_pair_t full;
+     int bright;
+     snd_rig_dry(r, &r->returned, &full, &bright);
+@@ -809,10 +810,23 @@ static void snd_rig_finish(snd_rig_t *r, float *left, float *right, uint32_t n)
+         right[i] += 0.16f * hiss * snd_noise(&r->seed);
+     }
+     snd_pulse_pump(&r->pulse, r->position, left, right, n);
++    r->joined = 1;
++}
++
++static void snd_rig_join(snd_rig_t *r, uint32_t n)
++{
++    snd_rig_ducks(r, n);
++    snd_rig_joins(r, n);
++}
++
++static void snd_rig_finish(snd_rig_t *r, float *left, float *right, uint32_t n)
++{
++    const snd_page_t *page = snd_rig_front(r);
++    r->joined = 0;
+     SND_TWO
+     for (uint32_t i = 0; i < n; i++) {
+-        left[i] += page->bus[SND_TRACK_DRUMS].left[i];
+-        right[i] += page->bus[SND_TRACK_DRUMS].right[i];
++        left[i] = r->raised.left[i] + page->bus[SND_TRACK_DRUMS].left[i];
++        right[i] = r->raised.right[i] + page->bus[SND_TRACK_DRUMS].right[i];
+     }
+     float beats = (float)n / (SND_RATE * r->beat);
+     r->sweep = snd_clamp(r->sweep + 0.25f * beats, 0.0f, 1.0f);
+@@ -843,12 +857,13 @@ static void snd_rig_mix(snd_rig_t *r, float *left, float *right, uint32_t n)
+ {
+     snd_rig_ducks(r, n);
+     snd_rig_effects_of(r, snd_rig_front(r));
++    snd_rig_joins(r, n);
+     snd_rig_finish(r, left, right, n);
+ }
+ 
+ static void snd_rig_mix_apart(snd_rig_t *r, float *left, float *right, uint32_t n)
+ {
+-    snd_rig_ducks(r, n);
++    if (!r->joined) snd_rig_join(r, n);
+     snd_rig_finish(r, left, right, n);
+ }
+ 
