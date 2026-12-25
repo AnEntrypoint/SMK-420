@@ -336,6 +336,29 @@ static void half_the_rate_joins(void)
     printf("drums at half the rate: below 700 Hz at most %.1f dB from the same band, where over -14 at most %.1f dB under the whole drum; %.1f dB above 5 kHz\n", worst, deepest, bright);
 }
 
+static void colour_is_the_same_at_half_the_rate(void)
+{
+    static const float LOW[3] = {1.0f, 0.2f, 0.35f}, HIGH[3] = {0.1f, 0.0f, 0.05f};
+    for (uint32_t c = 0; c < 3; c++) for (double hertz = 200.0; hertz < 3300.0; hertz *= 2.0) {
+        double power[2] = {0};
+        for (uint32_t half = 0; half < 2; half++) {
+            static snd_drum_voice_t v;
+            float out[SND_BLOCK];
+            uint32_t n = half ? SND_BLOCK / 2 : SND_BLOCK;
+            v = (snd_drum_voice_t){0};
+            v.ramp[SND_RAMP_LOW] = v.plan.goal[SND_RAMP_LOW] = LOW[c];
+            v.ramp[SND_RAMP_HIGH] = v.plan.goal[SND_RAMP_HIGH] = HIGH[c];
+            for (uint32_t block = 0; block < 900; block++) {
+                for (uint32_t i = 0; i < n; i++) out[i] = (float)sin(6.283185307 * hertz * (double)(block * n + i) / (half ? 22050.0 : 44100.0));
+                snd_drum_colour(&v, out, n, (int)half);
+                if (block >= 200) for (uint32_t i = 0; i < n; i++) power[half] += (double)out[i] * (double)out[i] / (double)n;
+            }
+        }
+        double apart = 10.0 * log10(power[1] / power[0]);
+        CHECK(fabs(apart) < 0.8, "colour %u at %.0f Hz is %.2f dB apart at half the rate", c, hertz, apart);
+    }
+}
+
 static void dials_arrive_in_time(void)
 {
     static float trace[3][400][SND_DRUM_LEVEL];
@@ -485,6 +508,7 @@ int main(int count, char **given)
     only_whole_blocks();
     dials_arrive_in_time();
     half_the_rate_joins();
+    colour_is_the_same_at_half_the_rate();
     noise_anywhere();
     hat_never_repeats();
     choke_and_rumble();

@@ -826,6 +826,8 @@ static void snd_drum_ready(snd_drums_t *d, uint32_t drum, uint32_t n)
     v->fresh = 0;
 }
 
+static int snd_drum_above(const snd_drum_plan_t *p) { return p->noise > 0.0f && p->out[0] > 0.5f && p->a[2] > 1.0f; }
+
 static void snd_drum_block(snd_drums_t *d, uint32_t drum, float *to, uint32_t n)
 {
     snd_drum_voice_t *v = &d->voice[drum];
@@ -838,7 +840,7 @@ static void snd_drum_block(snd_drums_t *d, uint32_t drum, float *to, uint32_t n)
     int coloured = v->ramp[SND_RAMP_LOW] < 1.0f || goal[SND_RAMP_LOW] < 1.0f || v->ramp[SND_RAMP_HIGH] > 0.0f || goal[SND_RAMP_HIGH] > 0.0f || v->colour[1] != 0.0f;
     int apart = driven || live || coloured, ticks = p->click > 0.0f && v->snap > 1e-4f;
     float own = apart ? 1.0f : gain, own_up = apart ? 0.0f : up, whole[SND_BLOCK];
-    uint32_t dull = apart && d->dull && n == SND_BLOCK, steps = dull ? n / 2u : n;
+    uint32_t dull = apart && d->dull && n == SND_BLOCK && !snd_drum_above(p), steps = dull ? n / 2u : n;
     if (apart) { out = one; SND_EACH(i, steps, SND_FOUR) one[i] = 0.0f; }
     if (k->tone > 0.0f) last = snd_drum_body(v, k, out, n, own, own_up, (int)dull);
     else v->loud = 0.0f;
