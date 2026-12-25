@@ -10,7 +10,7 @@ Nothing has run on a real keyboard, and nobody may flash it before the owner say
   Its scene S24 now also loads loops with values of their own and catches the two planted faults it had missed (run 51781564727).
 - Stored sets, messages, UNDO and moves: the audit's own programs (`audit-parsers`) are green but for the one named below. On 25 December they led to repairs in
   UNDO after STOP and PLAY, PLAY after notes on ARP, low keys that choose, damaged sets, speeds held over PLAY, and the last bend of a full round.
-- Random hands on the emulated keyboard: of 110 plays on 25 December 15 had finds. They led to repairs in UNDO after CLEAR ALL (a move that stood at STOP, a mute and a length
+- Random hands on the emulated keyboard (`smk37-emulator`, `random`): of 110 plays on 25 December 15 had finds. They led to repairs in UNDO after CLEAR ALL (a move that stood at STOP, a mute and a length
   that waited), the length of a late note on the glass, the FX lamp of a sound with its own echo, and in the player's own rules.
 - Loops of the second core that end at a value read from memory (A75): none left (run 51758975907).
 - Sounds: 64, and 13 kits, all in `sound/passed.h`.
