@@ -67,10 +67,14 @@ NOINLINE_NAMES = {"ui_confirm_accept", "note_assign",
                   # Reused controls: share the target's identical note setup.
                   "d9_biquad_set", "d9_shape_prep", "d9_smp_rate",
                   "step_note_resize", "note_line"}
-# The sound's sample loops. Built for size, LLVM keeps every short inner loop a loop, whatever its unroll pragma asks,
-# and on this core a taken branch costs as much as three or four of the operations between.
-HOT_NAMES = {"snd_part_plays", "snd_drum_block", "snd_voice_waves", "job_timed", "snd_rig_chain", "snd_rig_drums_close",
-             "snd_drums_piece", "snd_drum_loop", "snd_line_heard", "snd_part_level_out"}
+# Built for size, LLVM keeps every short inner loop a loop, whatever its unroll pragma asks, and on this core a taken branch
+# costs as much as three or four of the operations between. So the sound's own functions (snd_) lose optsize, and the one that
+# its jobs are laid into. The drum voice's
+# body keeps it: it grows by 5.8 KB of fast memory and gets no faster.
+FAST_NAMES = {"job_timed"}
+STAYS_SMALL = {"snd_drum_block"}
+# The block's end runs on the first core alone, inside a caller that stays small.
+APART_NAMES = {"snd_rig_mix_apart", "snd_rig_put"}
 IR_DEF = re.compile(r"^(define [^\n]*?@\"?([\w.]+)\"?\([^\n]*\)(?: unnamed_addr| local_unnamed_addr)?)( #\d+[^\n]*\{)$",
                     re.M)
 
@@ -128,6 +132,10 @@ def size_names():
     return names
 
 
+def is_fast(name):
+    return (name.startswith("snd_") or name in FAST_NAMES) and name not in STAYS_SMALL
+
+
 def outlined_names(ir, names):
     """Outline substantial cold/control work; preserve explicit hot inlining.
 
@@ -156,10 +164,10 @@ def main(src, dst):
     fast = {}
 
     def mark(m):
-        if m.group(2) in HOT_NAMES:
+        if is_fast(m.group(2)) and 'section "' not in m.group(3):
             old = int(re.match(r" #(\d+)", m.group(3))[1])
             new = fast.setdefault(old, max(groups) + 1 + len(fast))
-            return m.group(1) + m.group(3).replace(f"#{old}", f"#{new}", 1)
+            return m.group(1) + (" noinline" if m.group(2) in APART_NAMES else "") + m.group(3).replace(f"#{old}", f"#{new}", 1)
         if m.group(2) not in names:
             return m.group(0)
         hit.add(m.group(2))
