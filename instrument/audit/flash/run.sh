@@ -39,7 +39,7 @@ esac
 [ "$kind" != torn ] || export JOBS=3
 running=()
 for group in $groups; do
-    timeout 3000 "$here/play/target/release/audit-flash" "$out" "$out/stock-016.fwsc" "$group" > "$out/play-${group%%,*}.txt" 2>&1 &
+    timeout 3300 "$here/play/target/release/audit-flash" "$out" "$out/stock-016.fwsc" "$group" > "$out/play-${group%%,*}.txt" 2>&1 &
     running+=($!)
 done
 ended=0
