@@ -99,7 +99,7 @@ store.h|store_test.c|p->copied < SHORTEST|p->copied < p->content
 link.h|link_test.c|{ *owed \p= bit; l->owes = 1;|{ l->owes = 1;
 link.h|link_test.c|(l->packet[at % LINK_QUEUE] & 0x007F0F00u) \p 0x8008u|l->packet[at % LINK_QUEUE]
 link.h|link_test.c|l->owed[channel][n] \p= l->down[channel][n];|(void)0;
-store.h|store_test.c|touched = memcmp(s, plain, sizeof *s) != 0|touched = 1
+store.h|store_test.c|touched = memcmp(s, plain, SET_TELLS) != 0|touched = 1
 store.h|store_test.c|    if (!reader_byte(r)) return lost;\n|    (void)reader_byte(r);\n
 instrument.h|instrument_test.c|(uint8_t)(notes[0] - BASS_LOWER)|notes[0]
 instrument.h|instrument_test.c|if (value_away(i, w->sound, w->job)) { swap_keep(i);|if (1) { swap_keep(i);
