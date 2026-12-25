@@ -230,17 +230,6 @@ static void read_wanted(const char *text, char wanted[READ_ROOM])
     wanted[many] = 0;
 }
 
-static void read_plain(char to[READ_ROOM], const char *from)
-{
-    uint32_t many = 0;
-    for (; *from && many + 1u < READ_ROOM; from++) {
-        char c = *from >= 'a' && *from <= 'z' ? (char)(*from - 32) : *from;
-        if ((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == ' ') to[many++] = c;
-    }
-    while (many && to[many - 1u] == ' ') many--;
-    to[many] = 0;
-}
-
 static read_pad_t read_pad(const uint16_t *glass, const stage_item_t *i)
 {
     read_pad_t p = {.there = 1, .line = -1};

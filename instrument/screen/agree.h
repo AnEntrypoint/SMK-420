@@ -11,7 +11,7 @@ static const char *const AGREE_RULE[AGREE_RULES] = {
     "the glass is what was drawn", "a word on the glass is the word meant", "a column is the state of its loop", "a column has the letter of what sounds in it", "a column has the bars of its loop", "the line is where the loop is",
     "a pad's light is what its column says", "a held button shows its page", "a button let go is gone from the glass", "a turned control shows its value", "a turned control shows its name", "the tempo", "the sound", "how long the take is",
     "the lit key is the one chosen", "a loop shown as muted does not sound", "a loop shown as running sounds", "the beat"};
-enum { AGREE_SETTLES_MS = 350, AGREE_TOUCH_MS = 1700, AGREE_WIRE_MS = 2000, AGREE_WIRE_COLUMNS = 2 };
+enum { AGREE_SETTLES_MS = 350, AGREE_TOUCH_MS = 1700, AGREE_WIRE_MS = 500 };
 typedef struct {
     uint32_t looked[AGREE_RULES], wrong[AGREE_RULES], told, hold, hold_ms, knob, knob_ms, touched_ms, still_ms[READ_PADS], runs_ms[READ_PADS], heard_ms[READ_PADS], latest[READ_PADS], period[READ_PADS];
     uint8_t still[READ_PADS], runs[READ_PADS], began;
@@ -58,12 +58,12 @@ static void agree_words(agree_t *a, const screen_t *s, const uint16_t *glass, ui
 {
     for (uint32_t n = 0; n < s->items; n++) {
         const stage_item_t *i = &s->item[n];
-        char want[READ_ROOM], has[READ_ROOM], plain[READ_ROOM];
+        char want[READ_ROOM], has[READ_ROOM];
         if (i->kind != ITEM_TEXT) continue;
-        read_plain(want, i->text);
+        read_wanted(i->text, want);
         if (!want[0]) continue;
         a->slot = n;
-        int right = read_word(glass, i, has) && (read_plain(plain, has), !strcmp(want, plain));
+        int right = read_word(glass, i, has) && !strcmp(want, has);
         agree_on(a, AGREE_WORDS, right, ms, "\"%s\" reads \"%s\" at %u, %u, scene %s", want, has, i->x, i->y, READ_SCENE[s->scene]);
     }
 }
@@ -237,8 +237,7 @@ static void agree(agree_t *a, const screen_t *s, const uint16_t *glass, const in
     uint32_t unlike = read_again(s, glass, &x, &y), on_wire = read_wire(s, glass);
     if (on_wire) { if (!a->wire_since_ms) a->wire_since_ms = ms; }
     else a->wire_since_ms = 0;
-    int on_the_wire = on_wire && ((unlike <= AGREE_WIRE_COLUMNS * STAGE_BAND && on_wire <= AGREE_WIRE_COLUMNS) || ms - a->wire_since_ms < AGREE_WIRE_MS);
-    agree_on(a, AGREE_GLASS, !unlike || on_the_wire, ms, "%u dots differ, the first at %d, %d, scene %s, %u columns on the wire", unlike, x, y, READ_SCENE[s->scene], on_wire);
+    agree_on(a, AGREE_GLASS, !unlike || (on_wire && ms - a->wire_since_ms < AGREE_WIRE_MS), ms, "%u dots differ, the first at %d, %d, scene %s, %u columns on the wire", unlike, x, y, READ_SCENE[s->scene], on_wire);
     agree_words(a, s, glass, ms);
     a->slot = 0;
     int between = mc_there(i) && ms - a->hold_ms < AGREE_SETTLES_MS;

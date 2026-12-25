@@ -31,4 +31,3 @@ player.h|view_test.c|i->route.drums_low ? "DRUMS" : "KEYS"|i->route.drums_low ? 
 live.h|view_test.c|whole_length(now - p->origin, l->any_beat)|whole_length(now - p->origin, 0)
 patches.h|view_test.c|to->lasts = look[1];|to->lasts = look[0];
 read.h|read_test.c|if (sum != s->glass[row][column]) on_wire++;|if (sum != s->glass[row][column]) on_wire += 0;
-read.h|read_test.c|if ((c >= 'A' && c <= 'Z') \p\p (c >= '0' && c <= '9') \p\p c == ' ') to[many++] = c;|if (1) to[many++] = c;
