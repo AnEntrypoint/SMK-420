@@ -745,16 +745,17 @@ fn worn(s: &Stage, r: &mut Report) {
     let mut k = s.on("worn", None);
     k.m.soc.make_real(Reality::worn(), Some(FlashTimes::SLOWEST));
     for f in 0..4u8 { k.act(Action::Adc { ch: 16 + f, value: 512 }); }
-    k.wait(3000);
     let shown = s.symbol("shown");
+    k.wait(5000);
     let rest = shown_name(&mut k, shown);
-    let mut flipped: Vec<String> = vec![];
-    for _ in 0..10u32 {
+    let (mut last, mut flips) = (rest.clone(), vec![]);
+    for n in 1..=50u32 {
         k.wait(200);
         let now = shown_name(&mut k, shown);
-        if now != rest && !flipped.contains(&now) { flipped.push(now); }
+        if now != last { flips.push(format!("{now} at {} ms", 5000 + n * 200)); }
+        last = now;
     }
-    r.expect(&format!("worn noise on resting faders leaves the screen at rest ({rest:?}; flipped to {flipped:?})"), flipped.is_empty());
+    r.expect(&format!("worn noise on resting faders leaves the screen at rest for 10 s ({rest:?}; then {flips:?})"), flips.is_empty());
     let mut dumb = vec![];
     for round in 0..3u32 {
         for key in 12..37u8 {

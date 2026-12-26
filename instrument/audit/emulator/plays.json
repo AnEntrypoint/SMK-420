@@ -104,5 +104,6 @@
   "hangs": [
     {"firmware":"ours","faults":"hangs"},
     {"firmware":"feeds","faults":"hangs"}
-  ]
+  ],
+  "worn": [{"firmware":"ours","faults":"worn"}]
 }
