@@ -951,6 +951,7 @@ static void every_job_has_a_place(void)
     for (uint32_t job = 1; job < J_COUNT; job++) {
         uint32_t places = job == J_SOUND || job == J_KIT;
         for (uint32_t page = 0; page < PAGE_COUNT; page++) for (uint32_t side = 0; side < 2; side++) for (uint32_t c = 0; c < CONTROL_COUNT; c++) places += MAP[page][side][c] == job;
+        for (uint32_t number = SND_BANK_FIRST; number <= SND_BANK_LAST; number++) for (uint32_t c = 0; c < CONTROL_COUNT; c++) places += SND_BANK[number][c] == job;
         if (!places) printf("no place for %s\n", JOB[job].name);
         EXPECT("every job is on the panel", places);
     }

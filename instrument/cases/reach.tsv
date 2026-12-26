@@ -10,14 +10,14 @@ own	tone.open	hold PARA, then K4
 own	cutoff	K4	
 own	resonance	K5	
 own	contour	hold PARA, then K4	
-own	track		fixed per patch: key-tracking depth, no panel control
+own	track	hold PARA, then K1-K8	
 own	attack	hold PARA, then F1-F4	
 own	decay	hold PARA, then F1-F4	
 own	sustain	hold PARA, then F1-F4	
 own	release	hold PARA, then F1-F4	
-own	open_attack		fixed per patch: open-filter envelope baked per patch, no panel control
-own	open_decay		fixed per patch: open-filter envelope baked per patch, no panel control
-own	open_sustain		fixed per patch: open-filter envelope baked per patch, no panel control
+own	open_attack	hold PARA, then K1-K8; hold PARA, then F1-F4	
+own	open_decay	hold PARA, then K1-K8; hold PARA, then F1-F4	
+own	open_sustain	hold PARA, then K1-K8	
 own	detune	hold PARA, then K7	
 own	interval	hold PARA, then K7	
 own	spread	hold PARA, then K1	
@@ -36,32 +36,32 @@ own	glide	hold PARA, then K8
 own	push	hold FX, then low white keys	
 own	level	F1	
 own	full	K6	
-own	press		fixed per patch, no panel control
-own	strike		fixed per patch: transient/bite shaping, no panel control
-own	puff		fixed per patch: shapes noise with the open envelope, no panel control
+own	press	hold PARA, then K1-K8	
+own	strike	hold PARA, then K1-K8	
+own	puff	hold PARA, then K1-K8	
 own	bend	pitch wheel	
-own	bend_time		fixed per patch: patch bend rate; SND_BEND is the wheel amount, no panel control
-own	band		fixed per patch, no panel control
-own	squelch		fixed per patch, no panel control
-own	squelch_time		fixed per patch, no panel control
-own	vary		fixed per patch, no panel control
-own	wander		fixed per patch, no panel control
-own	wander_speed		fixed per patch, no panel control
-own	grow		fixed per patch, no panel control
+own	bend_time	hold PARA, then K1-K8	
+own	band	hold PARA, then K1-K8	
+own	squelch	hold PARA, then K1-K8	
+own	squelch_time	hold PARA, then K1-K8	
+own	vary	hold PARA, then K1-K8	
+own	wander	hold PARA, then K1-K8	
+own	wander_speed	hold PARA, then K1-K8	
+own	grow	hold PARA, then K1-K8; hold PARA, then F1-F4	
 own	strum	hold CHORD, then low octave, K3 K7 K8	
-own	uneven		fixed per patch, no panel control
-own	vowel		fixed per patch, no panel control
-own	mouth[2]		fixed per patch, no panel control
-own	mouth_to[2]		fixed per patch, no panel control
-own	mouth_time		fixed per patch, no panel control
-own	motion_mouth		fixed per patch, no panel control
-own	beats		fixed per patch, no panel control
-own	dirt		fixed per patch, no panel control
+own	uneven	hold PARA, then K1-K8	
+own	vowel	hold PARA, then K1-K8	
+own	mouth[2]	hold PARA, then K1-K8	
+own	mouth_to[2]	hold PARA, then K1-K8	
+own	mouth_time	hold PARA, then K1-K8; hold PARA, then F1-F4	
+own	motion_mouth	hold PARA, then K1-K8	
+own	beats	hold PARA, then K1-K8; hold PARA, then F1-F4	
+own	dirt	hold PARA, then K1-K8	
 own	kind	hold PATCH, then pad	
 own	width	hold PARA, then K1	
 own	mono	hold PARA, then K8	
 own	sync	hold PARA, then K5	
-own	restart		fixed per patch, no panel control
-own	sub_down		fixed per patch, no panel control
+own	restart	hold PARA, then K1-K8	
+own	sub_down	hold PARA, then K1-K8	
 own	wave	hold PARA, then low octave	
 own	delay	K2	

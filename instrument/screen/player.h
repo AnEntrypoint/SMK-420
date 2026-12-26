@@ -9,6 +9,7 @@ static const char SCR_TIME_NAME[14][8] = {"1/64", "1/32", "1/16T", "1/32.", "1/1
 static const char SCR_ROLL_NAME[5][8] = {"OFF", "1/4", "1/8", "1/16", "1/32"};
 static const char SCR_RATE_NAME[10][8] = {"1/1", "1/2", "1/2T", "1/4", "1/4T", "1/8", "1/8T", "1/16", "1/16T", "1/32"};
 static const char SCR_SPEED_NAME[SPEED_PLACES][8] = {"8 BARS", "4 BARS", "2 BARS", "1/1", "1/2", "1/2T", "1/4", "1/4T", "1/8", "1/8T", "1/16", "1/16T", "1/32"};
+static const char SCR_BEAT_NAME[SND_BEAT_PLACES][8] = {"FREE", "1/16", "1/8", "1/4", "3/8", "1/2", "3/4", "1", "1.5", "2", "3", "4", "6", "8", "12", "16"};
 static const char SCR_MOD_NAME[8][8] = {"8 BARS", "4 BARS", "2 BARS", "1/1", "1/2", "1/4", "1/8", "1/16"};
 static const char SCR_ARP_NAME[ARP_RATES][8] = {"ROLL", "1/1", "1/2", "1/4", "1/4T", "1/8", "1/8T", "1/16", "1/16T", "1/32", "1/32T"};
 static const char SCR_WAY_NAME[5][8] = {"UP", "DOWN", "UP DOWN", "RANDOM", "PLAYED"};
@@ -94,6 +95,7 @@ static const char *scr_given_at(screen_live_t *s, const instrument_t *i, const w
     case J_ROLL: return SCR_ROLL_NAME[place];
     case J_RATE: return SCR_RATE_NAME[place];
     case J_SPEED: return SCR_SPEED_NAME[place];
+    case J_BEATS: return SCR_BEAT_NAME[place];
     case J_MOD_RATE: return SCR_MOD_NAME[place];
     case J_ARP_RATE: return SCR_ARP_NAME[place];
     case J_ARP_DIRECTION: return SCR_WAY_NAME[place];
@@ -329,6 +331,7 @@ static void screen_player(screen_live_t *s, const instrument_t *i, uint32_t now_
     s->loop = i->picked_loop;
     scr_player_loops(s, i, now_ms, v);
     s->acts = i->choices || held_pads(i);
+    v->bank = sound_bank(set_sound(&i->now, sound)->number);
     screen_controls(s, &i->controls, now_ms, v);
     screen_route(&i->route, v);
     uint8_t keys_to = (uint8_t)(1u + v->keys_to + 4u * v->low_to);

@@ -61,7 +61,7 @@ wait 40
 down PARA
 wait 400
 tap L1
-dial K2 100
+dial K7 100
 up PARA
 listen moving 4000
 during moving tap U13 3500

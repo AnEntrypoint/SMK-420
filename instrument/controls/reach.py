@@ -1,7 +1,7 @@
 import pathlib, re, sys
 
 here = pathlib.Path(__file__).resolve().parent
-ENUMS = {'voice.h': ['snd_control', 'snd_moved', 'snd_source'], 'patch.h': ['snd_wave', 'snd_kind'], 'rig.h': ['snd_track_control', 'snd_shared_control', 'snd_throw'], 'drums.h': ['snd_drum_control']}
+ENUMS = {'voice.h': ['snd_control', 'snd_setting', 'snd_moved', 'snd_source'], 'patch.h': ['snd_wave', 'snd_kind'], 'rig.h': ['snd_track_control', 'snd_shared_control', 'snd_throw'], 'drums.h': ['snd_drum_control']}
 COUNTS = {'SND_CONTROLS', 'SND_WAVES', 'SND_MOVED', 'SND_KINDS', 'SND_SOURCES', 'SND_TRACK_CONTROLS', 'SND_SHARED_CONTROLS', 'SND_THROWS', 'SND_DRUM_CONTROLS'}
 
 

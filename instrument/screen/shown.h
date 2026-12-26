@@ -24,6 +24,11 @@ static int32_t scr_tenths(uint32_t shows, uint32_t places, int32_t value)
     case SCR_BARS: return (place + 1) * 10;
     case SCR_COUNT: case SCR_GIVEN: case SCR_ON: case SCR_SPEED: return place * 10;
     case SCR_MILLISECONDS: return value * 1200 / VALUE_TOP;
+    case SCR_QUICK: return (int32_t)((scr_doubled(500u, (uint32_t)value * 3u) + 50000u) / 100000u);
+    case SCR_LONG: return (int32_t)((scr_doubled(500u, (uint32_t)value * 61u / 16u) + 50000u) / 100000u);
+    case SCR_NOTE: return (int32_t)(((uint32_t)value * 1320u + VALUE_TOP / 2) / VALUE_TOP);
+    case SCR_SEMIS: return (int32_t)(((uint32_t)value * 480u + VALUE_TOP / 2) / VALUE_TOP);
+    case SCR_HZ: return (int32_t)(scr_doubled(5u, (uint32_t)value * 2u) / 10u);
     default: return percent * 10;
     }
 }
