@@ -58,6 +58,7 @@ heard.h|heard_test.c|if (f != from) others|if (0) others
 loops.h|loops_test.c| && !played_by_hand(l, pad, n, from, at - begin)|
 loops.h|loops_test.c|return n->by_hand & BY_HAND && l->by_hand|return l->by_hand
 loops.h|loops_test.c|l->by_hand_to[l->take] = now + 1u;|
+loops.h|loops_test.c|since <= 0 && (int32_t)|since < 0 && (int32_t)
 instrument.h|instrument_test.c|i->ms - i->tapped_once.at_ms > TWICE_MS|1
 instrument.h|instrument_test.c|if (r.part != DRUM_PART && q == LATER_COUNT) continue;|
 instrument.h|instrument_test.c|    i->agains = 0;\n|

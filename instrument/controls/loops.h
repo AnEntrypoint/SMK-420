@@ -605,7 +605,7 @@ static cursor_t cursor_before(const loops_t *l, const loop_t *p, uint32_t now)
 
 static int played_by_hand(const loops_t *l, uint32_t pad, const note_t *n, uint32_t from, int64_t since)
 {
-    return n->by_hand & BY_HAND && l->by_hand >> pad & 1u && since < 0 && (int32_t)(from - loop_ticks(&l->loop[pad], (uint32_t)-since) - l->by_hand_to[pad]) < 0;
+    return n->by_hand & BY_HAND && l->by_hand >> pad & 1u && since <= 0 && (int32_t)(from - loop_ticks(&l->loop[pad], (uint32_t)-since) - l->by_hand_to[pad]) < 0;
 }
 
 static rest_t loop_rests(const loops_t *l, const loop_t *p)

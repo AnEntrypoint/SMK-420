@@ -334,6 +334,32 @@ static void clear_while_overdubbing(void)
     EXPECT("one undo brings it back with what was added", l.loop[3].state == LOOP_PLAYING && l.chain[l.loop[3].chain].count == 5);
 }
 
+static void a_tap_shorter_than_a_block_is_heard_once(void)
+{
+    fresh();
+    l.top = now;
+    EXPECT("records", loops_record(&l, 0, now, 0));
+    loops_note(&l, DRUM_PART, 40, 100, now);
+    run(100);
+    loops_note(&l, DRUM_PART, 40, 0, now);
+    run(3740);
+    loops_finish(&l, now, 0);
+    run(3840);
+    EXPECT("overdubs", loops_overdub(&l, 0));
+    run(l.loop[0].origin + 3840u * 2u + 860u - now);
+    loops_note(&l, DRUM_PART, 36, 100, now);
+    loops_note(&l, DRUM_PART, 36, 0, now);
+    heards = 0;
+    loops_run(&l, now, now + 480u);
+    now += 480u;
+    uint32_t mine = 0;
+    for (uint32_t i = 0; i < heards; i++) mine += heard[i].velocity && heard[i].note == 36;
+    EXPECT("a tap that begins and ends before one long block is not heard again", !mine);
+    run(3840);
+    for (uint32_t i = 0; i < heards; i++) mine += heard[i].velocity && heard[i].note == 36;
+    EXPECT("and comes round once", mine == 1);
+}
+
 static void the_last_hit_is_heard_once(void)
 {
     fresh();
@@ -508,6 +534,7 @@ int main(void)
     a_place_found_before_is_the_place();
     a_change_that_lands_keeps_the_downbeat();
     an_early_hit_over_a_loop_is_heard_once();
+    a_tap_shorter_than_a_block_is_heard_once();
     the_last_hit_is_heard_once();
     months();
     a_paced_loop_begins_at_play();
