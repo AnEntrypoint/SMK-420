@@ -78,7 +78,7 @@ static void model_finish(uint32_t when)
     empty(pad);
     push(pad);
     pads[pad] = done;
-    hand_to[pad] = now;
+    hand_to[pad] = now + (when != now);
     for (uint32_t i = 0; i < p->count; i++) p->note[i].hand = model_line(p, &p->note[i]) >= (int64_t)(now - p->origin);
 }
 

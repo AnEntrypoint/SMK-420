@@ -358,6 +358,21 @@ static void a_tap_shorter_than_a_block_is_heard_once(void)
     run(3840);
     for (uint32_t i = 0; i < heards; i++) mine += heard[i].velocity && heard[i].note == 36;
     EXPECT("and comes round once", mine == 1);
+    fresh();
+    l.top = now;
+    EXPECT("records", loops_record(&l, 0, now, 0));
+    loops_note(&l, 1, 40, 100, now);
+    run(100);
+    loops_note(&l, 1, 40, 0, now);
+    run(LONGEST - 60u - 100u);
+    loops_note(&l, 1, 41, 100, now);
+    loops_note(&l, 1, 41, 0, now);
+    heards = 0;
+    loops_run(&l, now, now + 480u);
+    now += 480u;
+    uint32_t first = 0, last = 0;
+    for (uint32_t i = 0; i < heards; i++) if (heard[i].velocity) { first += heard[i].note == 40; last += heard[i].note == 41; }
+    EXPECT("the longest take ends inside a block, and its last note is not heard again there", l.take == NO_PAD && first == 1 && !last);
 }
 
 static uint32_t heard_of(uint32_t note)

@@ -122,7 +122,7 @@ controls/loops.h	(uint64_t)length * 100u < (uint64_t)since * 71u;	(uint64_t)leng
 controls/loops.h	if (ticks >= LONGEST) return LONGEST;	if (ticks > LONGEST) return LONGEST;	LONGEST itself comes out as LONGEST below as well
 controls/loops.h	while (low * 2u <= ticks) low *= 2u;	while (low * 2u < ticks) low *= 2u;	at an exact double the rounding up on the next line gives the same
 controls/loops.h	slot->chain = chain;	;	done already holds the same chain
-controls/loops.h	l->cursor[pad].ready = 0; l->by_hand_to[pad] = now;	; l->by_hand_to[pad] = now;	a pad that records was emptied through loop_put or loops_start and no run reads it, so ready is already 0
+controls/loops.h	l->cursor[pad].ready = 0; loop_by_hand(l, pad, now, now);	; loop_by_hand(l, pad, now, now);	a pad that records was emptied through loop_put or loops_start and no run reads it, so ready is already 0
 controls/loops.h	(note_t){(uint16_t)at, OPEN, 0, (uint8_t)note	(note_t){(uint16_t)at, OPEN, 1, (uint8_t)note	chain_add overwrites next
 controls/loops.h	if ((int32_t)(p->origin - l->top) < 0) ahead	if ((int32_t)(p->origin - l->top) <= 0) ahead	at origin equal to top both ways give 0
 controls/loops.h	l->cursor[i].ready = 0; } l->top = now;	; } l->top = now;	a cursor is reused only when a read starts where the last one ended, and there it is still right
