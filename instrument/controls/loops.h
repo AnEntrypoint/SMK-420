@@ -289,6 +289,14 @@ static void loops_overdub_end(loops_t *l, uint32_t now)
 }
 
 static int32_t loop_shift(const loops_t *l, const loop_t *p, const note_t *n);
+SND_RARE static void loop_by_hand(loops_t *l, uint32_t pad, uint32_t from, uint32_t to)
+{
+    const loop_t *p = &l->loop[pad];
+    l->by_hand_to[pad] = to;
+    l->by_hand |= (uint16_t)(1u << pad);
+    for (uint32_t i = l->chain[p->chain].head; i != NO_NOTE; i = l->note[i].next) l->note[i].by_hand = (uint8_t)((l->note[i].by_hand & BY_GATE) | ((int64_t)l->note[i].at + loop_shift(l, p, &l->note[i]) >= (int64_t)loop_position(p, from)));
+}
+
 SND_RARE static uint32_t loops_finish(loops_t *l, uint32_t now, uint32_t sets_tempo)
 {
     if (l->take == NO_PAD) return 0;
@@ -323,9 +331,7 @@ SND_RARE static uint32_t loops_finish(loops_t *l, uint32_t now, uint32_t sets_te
     *slot = done;
     slot->chain = chain;
     l->cursor[pad].ready = 0;
-    l->by_hand_to[pad] = now;
-    l->by_hand |= (uint16_t)(1u << pad);
-    for (uint32_t i = l->chain[chain].head; i != NO_NOTE; i = l->note[i].next) l->note[i].by_hand = (uint8_t)((l->note[i].by_hand & BY_GATE) | ((int64_t)l->note[i].at + loop_shift(l, slot, &l->note[i]) >= (int64_t)loop_position(slot, now)));
+    loop_by_hand(l, pad, now, now);
     return length;
 }
 
@@ -693,7 +699,7 @@ static void loops_run(loops_t *l, uint32_t from, uint32_t to)
 {
     loops_nearer(l, from);
     loop_offs(l, to);
-    if (l->take != NO_PAD && l->loop[l->take].state == LOOP_RECORDING && to - l->loop[l->take].origin >= LONGEST) loops_finish(l, l->loop[l->take].origin + LONGEST, 0);
+    if (l->take != NO_PAD && l->loop[l->take].state == LOOP_RECORDING && to - l->loop[l->take].origin >= LONGEST) { uint32_t pad = l->take; (void)loops_finish(l, l->loop[pad].origin + LONGEST, 0); loop_by_hand(l, pad, from, from + 1u); }
     if (l->stopped) return;
     for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) {
         loop_t *p = &l->loop[pad];

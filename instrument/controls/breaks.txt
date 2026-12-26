@@ -59,6 +59,7 @@ loops.h|loops_test.c| && !played_by_hand(l, pad, n, from, at - begin)|
 loops.h|loops_test.c|return n->by_hand & BY_HAND && l->by_hand|return l->by_hand
 loops.h|loops_test.c|l->by_hand_to[l->take] = now + 1u;|
 loops.h|loops_test.c|since <= 0 && (int32_t)|since < 0 && (int32_t)
+loops.h|loops_test.c|loop_by_hand(l, pad, from, from + 1u);|
 loops.h|loops_test.c|if (loop_full(p)) cursor_sees(|if (0) cursor_sees(
 loops.h|loops_test.c|if (l->cursor[pad].note == gone) l->cursor[pad].ready = 0;|(void)pad;
 instrument.h|instrument_test.c|i->ms - i->tapped_once.at_ms > TWICE_MS|1
