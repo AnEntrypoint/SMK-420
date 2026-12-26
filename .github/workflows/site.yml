@@ -26,7 +26,6 @@ jobs:
     if: "!cancelled() && (github.event_name != 'schedule' || needs.due.outputs.go == 'true')"
     concurrency: {group: site-build, cancel-in-progress: false}
     runs-on: ubuntu-24.04
-    environment: {name: github-pages, url: '${{ steps.deploy.outputs.page_url }}'}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
@@ -55,5 +54,3 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with: {name: live, path: '${{ runner.temp }}/live', retention-days: 14}
-      - id: deploy
-        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
