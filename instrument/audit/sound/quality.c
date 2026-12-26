@@ -35,7 +35,7 @@ static struct { uint32_t w, r; uint8_t dead; } smo;
 static uint8_t trs_out, midi_usb_lost, midi_ble_lost, midi_in_source[MQ];
 static uint32_t midi_out_q[MQ], mo_w, mo_r;
 static int mel_ble_emit_to(uint32_t packet, uint32_t links) { (void)packet; (void)links; return 1; }
-static struct { uint64_t keys; uint32_t buttons, adc_ok; uint8_t key_vel[37]; uint16_t fad_raw[4], wheel[2], pedal; } fm1_in;
+static struct { uint64_t keys; uint32_t buttons, adc_ok; uint8_t key_vel[37]; uint16_t fad_raw[4], wheel[2], pedal; uint8_t fader[4]; } fm1_in;
 static uint32_t fm1_ticks(void) { return 0; }
 static uint32_t fm1_icfg(void) { return 0; }
 static void fm1_irq_off(void) {}

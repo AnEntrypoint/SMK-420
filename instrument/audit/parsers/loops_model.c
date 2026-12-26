@@ -105,7 +105,7 @@ static void model_run(uint32_t from, uint32_t to)
         model_note_t *n = &p->note[i];
         int64_t first = model_line(p, n), later = first - n->at, begin = from - p->origin, end = to - p->origin;
         for (int64_t at = first; at < end; at += p->content) if (at >= begin) {
-            int by_hand = n->hand && at - later < begin && (int32_t)(p->origin + (uint32_t)(at - later) - p->hand_to) < 0;
+            int by_hand = n->hand && at - later <= begin && (int32_t)(p->origin + (uint32_t)(at - later) - p->hand_to) < 0;
             n->hand = 0;
             if (!by_hand && !n->open && wanteds < EVENTS) wanted[wanteds++] = (event_t){p->origin + (uint32_t)at, pad << 24 | (uint32_t)n->part << 16 | (uint32_t)n->note << 8 | n->velocity};
         }
