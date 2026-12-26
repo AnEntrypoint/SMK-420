@@ -12,7 +12,7 @@ ASAN = CC + " -std=gnu11 -g -O2 -w -fsanitize=address,undefined -fno-sanitize-re
 BLE = "-DBLE_LINKS=2 -DBLE_CENTRAL=1 -Itests -Ifirmware/src "
 INCLUDE = "-Ifirmware/hal -Ifirmware/src "
 FUZZERS = {
-    "loops_model": "", "loops_model_past": "", "loops_shift": "", "loops_once": "", "loops_once_over": "",
+    "loops_model": "", "loops_shift": "", "loops_once": "", "loops_once_over": "",
     "fuzz_ways": "", "fuzz_store": "", "fuzz_store_legal": "", "fuzz_store_past": "", "fuzz_store_legal_past": "", "fuzz_store_hands": "", "fuzz_store_hands_past": "", "fuzz_store_whole": "", "fuzz_store_field": "", "fuzz_store_field_hands": "", "fuzz_moves": "", "fuzz_moves_past": "", "fuzz_held": "", "fuzz_held_past": "", "fuzz_link": "", "fuzz_link_past": "", "fuzz_link_voice": "",
     "fuzz_usb": "-Itests -DBOARD_SMK37=1 " + INCLUDE,
     "fuzz_ota": INCLUDE, "fuzz_ble": BLE,
@@ -21,7 +21,7 @@ PLAIN = {"usb_lost": ASAN + "-Itests -DBOARD_SMK37=1 " + INCLUDE, "two_cores": C
 PROOFS = {"proof_shift": 4, "proof_length": 12, "proof_ring": 5, "proof_pulse": 4, "proof_apart": 3, "proof_scale": 14, "proof_chord": 8}
 FAULTS = re.findall(r'^    apart\("([^"]+)"', (root / here / "faults.c").read_text(), re.M)
 STARTS = 60
-RED_TODAY = ["usb_lost", "loops_model", "fuzz_store", "fuzz_moves", "fuzz_store_legal", "fuzz_store_hands", "fuzz_held", "round_stored", "stop_undo", "setups_open", "thrown", "undo_held", "by_hand", "fuzz_store_whole", "flat_stored", "flood", "sleeping"]
+RED_TODAY = ["usb_lost", "fuzz_store", "fuzz_moves", "fuzz_store_legal", "fuzz_store_hands", "fuzz_held", "round_stored", "stop_undo", "setups_open", "thrown", "undo_held", "by_hand", "fuzz_store_whole", "flat_stored", "flood", "sleeping"]
 NO_START = r"ThreadSanitizer: (CHECK failed: tsan_platform_linux|unexpected memory mapping)"
 KEPT = pathlib.Path(os.environ.get("AUDIT_CORPUS", "/tmp/audit-corpus"))
 AT_COMMIT = os.environ.get("AUDIT_COMMIT")

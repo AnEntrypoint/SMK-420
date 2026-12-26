@@ -5,16 +5,12 @@
 #include "../../controls/loops.h"
 
 enum { NOTES = 300, PUSHES = 28, EVENTS = 60000 };
-typedef struct { uint32_t at, length, struck; uint8_t note, velocity, part, open; } model_note_t;
-typedef struct { int state; uint32_t origin, content, count; model_note_t note[NOTES]; } model_pad_t;
+typedef struct { uint32_t at, length; uint8_t note, velocity, part, open, hand; } model_note_t;
+typedef struct { int state; uint32_t origin, content, count, hand_to; model_note_t note[NOTES]; } model_pad_t;
 typedef struct { uint32_t step, pad; model_pad_t before; } model_back_t;
-typedef struct { uint32_t tick, what, just_struck; } event_t;
+typedef struct { uint32_t tick, what; } event_t;
 
-#ifndef PAST
-#define PAST 0
-#endif
 static loops_t real;
-static uint32_t struck_last;
 static model_pad_t pads[LOOP_COUNT];
 static model_back_t back[PUSHES + LOOP_COUNT];
 static event_t got[EVENTS], wanted[EVENTS];
@@ -33,7 +29,7 @@ static void hear(void *self, uint32_t tick, uint32_t part, uint32_t note, uint32
 
 static int64_t floor_mod(int64_t a, int64_t b) { int64_t m = a % b; return m < 0 ? m + b : m; }
 static int full(uint32_t pad) { return pads[pad].state == LOOP_PLAYING || pads[pad].state == LOOP_MUTED; }
-static void empty(uint32_t pad) { pads[pad].state = LOOP_EMPTY; pads[pad].origin = pads[pad].content = pads[pad].count = 0; }
+static void empty(uint32_t pad) { pads[pad].state = LOOP_EMPTY; pads[pad].origin = pads[pad].content = pads[pad].count = pads[pad].hand_to = 0; }
 static void push(uint32_t pad) { back[backs++] = (model_back_t){step, pad, pads[pad]}; pushes++; }
 
 static uint32_t nearest(uint32_t ticks)
@@ -44,6 +40,12 @@ static uint32_t nearest(uint32_t ticks)
         if (d <= away) { away = d; best = length; }
     }
     return best;
+}
+
+static int64_t model_line(const model_pad_t *p, const model_note_t *n)
+{
+    int64_t place = floor_mod((int32_t)(p->origin - top), 480) + n->at, away = (place + 120) / 240 * 240 - place;
+    return (int64_t)n->at + (n->part == 4 ? away : away / 2);
 }
 
 static void model_close(uint32_t pad)
@@ -76,6 +78,8 @@ static void model_finish(uint32_t when)
     empty(pad);
     push(pad);
     pads[pad] = done;
+    p->hand_to = now;
+    for (uint32_t i = 0; i < p->count; i++) p->note[i].hand = model_line(p, &p->note[i]) >= (int64_t)(now - p->origin);
 }
 
 static void model_top(void)
@@ -97,13 +101,14 @@ static void model_run(uint32_t from, uint32_t to)
     if (take != NO_PAD && pads[take].state == LOOP_RECORDING && to - pads[take].origin >= 61440) model_finish(pads[take].origin + 61440);
     if (stopped) return;
     for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) if (pads[pad].state == LOOP_PLAYING) for (uint32_t i = 0; i < pads[pad].count; i++) {
-        const model_pad_t *p = &pads[pad];
-        const model_note_t *n = &p->note[i];
-        if (n->open) continue;
-        int64_t place = floor_mod((int32_t)(p->origin - top), 480) + n->at, line = (place + 120) / 240 * 240, away = line - place;
-        int64_t first = (int64_t)n->at + (n->part == 4 ? away : away / 2), begin = from - p->origin, end = to - p->origin;
-        for (int64_t at = first; at < end; at += p->content) if (at >= begin && wanteds < EVENTS)
-            wanted[wanteds++] = (event_t){p->origin + (uint32_t)at, pad << 24 | (uint32_t)n->part << 16 | (uint32_t)n->note << 8 | n->velocity, p->origin + (uint32_t)at - n->struck <= 120u};
+        model_pad_t *p = &pads[pad];
+        model_note_t *n = &p->note[i];
+        int64_t first = model_line(p, n), later = first - n->at, begin = from - p->origin, end = to - p->origin;
+        for (int64_t at = first; at < end; at += p->content) if (at >= begin) {
+            int by_hand = n->hand && at - later < begin && (int32_t)(p->origin + (uint32_t)(at - later) - p->hand_to) < 0;
+            n->hand = 0;
+            if (!by_hand && !n->open && wanteds < EVENTS) wanted[wanteds++] = (event_t){p->origin + (uint32_t)at, pad << 24 | (uint32_t)n->part << 16 | (uint32_t)n->note << 8 | n->velocity};
+        }
     }
 }
 
@@ -112,8 +117,7 @@ static int by_tick(const void *a, const void *b)
     const event_t *x = a, *y = b;
     int32_t d = (int32_t)(x->tick - y->tick);
     if (d) return d < 0 ? -1 : 1;
-    if (x->what != y->what) return x->what < y->what ? -1 : 1;
-    return (int)x->just_struck - (int)y->just_struck;
+    return x->what < y->what ? -1 : x->what > y->what;
 }
 
 static void compare(void)
@@ -145,9 +149,9 @@ static void note(uint32_t part, uint32_t key, uint32_t velocity)
     uint32_t at = full(take) ? (now - p->origin) % p->content : now - p->origin;
     if (velocity) {
         uint32_t i = p->count++;
-        struck_last = now;
+        if (full(take)) p->hand_to = now + 1u;
         while (i && p->note[i - 1].at > at) { p->note[i] = p->note[i - 1]; i--; }
-        p->note[i] = (model_note_t){at, 0, now, (uint8_t)key, (uint8_t)velocity, (uint8_t)part, 1};
+        p->note[i] = (model_note_t){at, 0, (uint8_t)key, (uint8_t)velocity, (uint8_t)part, 1, 1};
         notes_made++;
         return;
     }
@@ -176,17 +180,13 @@ static void run(uint32_t ticks)
     now += ticks;
     qsort(got, gots, sizeof *got, by_tick);
     qsort(wanted, wanteds, sizeof *wanted, by_tick);
-    uint32_t k = 0;
     if (getenv("AUDIT_TALKS")) {
         fprintf(stderr, "run %u to %u, loop 0 begins at %u\n", now - ticks, now, pads[0].origin);
         for (uint32_t i = 0; i < gots; i++) fprintf(stderr, "  heard  at %u: %08x\n", got[i].tick, got[i].what);
-        for (uint32_t i = 0; i < wanteds; i++) fprintf(stderr, "  wanted at %u: %08x%s\n", wanted[i].tick, wanted[i].what, wanted[i].just_struck ? " or not, just struck" : "");
+        for (uint32_t i = 0; i < wanteds; i++) fprintf(stderr, "  wanted at %u: %08x\n", wanted[i].tick, wanted[i].what);
     }
-    for (uint32_t i = 0; i < gots; i++, k++) {
-        while (k < wanteds && (wanted[k].just_struck || (PAST && wanted[k].tick - struck_last <= 240u)) && (got[i].tick != wanted[k].tick || got[i].what != wanted[k].what)) k++;
-        MUST("which note sounds when", k < wanteds && got[i].tick == wanted[k].tick && got[i].what == wanted[k].what);
-    }
-    for (; k < wanteds; k++) MUST("a note is missing", wanted[k].just_struck || (PAST && wanted[k].tick - struck_last <= 240u));
+    for (uint32_t i = 0; i < gots; i++) MUST("which note sounds when", i < wanteds && got[i].tick == wanted[i].tick && got[i].what == wanted[i].what);
+    MUST("a note is missing", gots == wanteds);
 }
 
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
