@@ -149,6 +149,7 @@ static void snd_part_level(snd_part_t *p, uint32_t source, float level) { p->lev
 static void snd_part_tempo(snd_part_t *p, float beat_seconds) { if (p->patch.beats > 0.0f) p->patch.speed = snd_clamp(1.0f / (p->patch.beats * beat_seconds), 0.005f, 40.0f); }
 
 static void snd_part_speed(snd_part_t *p, float hertz) { p->patch.speed = snd_clamp(hertz, 0.005f, 40.0f); }
+static void snd_part_spread(snd_part_t *p, float spread) { p->patch.spread = snd_clamp(spread, 0.0f, 1.0f); }
 static void snd_part_wave(snd_part_t *p, uint32_t wave) { p->patch.wave = (uint8_t)(wave % SND_WAVES); }
 
 static void snd_part_moves(snd_part_t *p, uint32_t what)

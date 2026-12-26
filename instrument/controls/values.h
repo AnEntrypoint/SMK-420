@@ -299,9 +299,17 @@ static void rig_duck(snd_rig_t *r, const set_t *s)
 
 static float gain_of(int32_t value) { float part = snd_part_of(value); return part * part * 1.7777778f; }
 
+static float spread_of(const snd_patch_t *p, int32_t value)
+{
+    int32_t base = sound_base(p, J_WIDTH);
+    if (value < base) return p->spread * (float)value / (float)base;
+    return base < VALUE_TOP ? p->spread + (1.0f - p->spread) * (float)(value - base) / (float)(VALUE_TOP - base) : p->spread;
+}
+
 static void rig_apply(snd_rig_t *r, const set_t *s, uint32_t sound, uint32_t job, float beat_seconds)
 {
     int32_t value = s->value[slot_of(job, sound)][job];
+    if (job == J_WIDTH && sound < SOUND_DRUMS) { snd_rig_set(r, sound, SND_WIDTH, value); snd_part_spread(&r->part[sound], spread_of(&set_sound(s, sound)->patch, value)); return; }
     for (uint32_t i = 0; i < sizeof RIG_OF / sizeof RIG_OF[0]; i++) if (RIG_OF[i].job == job) { snd_rig_set(r, sound, RIG_OF[i].control, value); return; }
     for (uint32_t i = 0; i < sizeof SHARED_OF / sizeof SHARED_OF[0]; i++) if (SHARED_OF[i].job == job) { snd_rig_shared(r, SHARED_OF[i].control, value); return; }
     switch (job) {
