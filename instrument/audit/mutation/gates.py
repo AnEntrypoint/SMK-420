@@ -17,6 +17,8 @@ def cases_with(change):
     with tempfile.TemporaryDirectory() as place:
         folder = pathlib.Path(place) / 'cases'
         shutil.copytree(root / 'cases', folder)
+        for beside in ('sound', 'controls'):
+            (folder.parent / beside).symlink_to(root / beside)
         change(folder)
         return subprocess.run([sys.executable, '-I', folder / 'check.py', folder], capture_output=True).returncode
 
