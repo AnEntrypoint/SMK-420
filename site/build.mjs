@@ -61,6 +61,9 @@ const jobRow = (i, id, side, page = 0) => {
   const shown = side ? '' : holds[HOLD_OF[page]]?.dials[i][1] ?? '', start = !shown || shown === '0' || /^(FAR_|FAMILY$|SET$|TEMPO$)/.test(j.id) || /FILTER$/.test(j.id) ? '' : /\ds$/.test(j.most) && /^[\d.]+$/.test(shown) ? shown + ' ms' : shown.replace(/^(\d+\/\d+)\.$/, '$1 dotted');
   return `<div class="row${side === undefined ? '' : side ? ' only-mc' : ' not-mc'}"><dt>${KNOB(i)}: ${esc(j.name)}</dt><dd>${side ? proof.allRows(rowsOfKnob(table, page, i, 'm'), 'mc') ? '' : '<strong class="mark">Not there yet.</strong> ' : page > 11 && !proof.allRows(rowsOfKnob(table, page, i)) && (page === 13 || facts.ownWorks >> i & 1) ? '' : markOf(page, i, j.id)}${say(j.id)}${JOB_LATER[j.id] ? ` <strong class="mark">Not there yet.</strong> ${JOB_LATER[j.id]}` : ''} <span>${esc(valueOf(j))}${start ? '. At switch-on: ' + esc(start) : ''}${start.endsWith('.') ? '' : '.'}</span></dd></div>`;
 };
+const bankJobs = [...new Set(facts.banks.flat(2))].sort((a, b) => a - b), bankMark = [...Array(12).keys()].every(i => proof.allRows(rowsOfKnob(table, 4, i))) ? '' : COMING;
+const bankTables = facts.banks.map((list, f) => `<h4>${FAMILIES[f]}</h4><div style="overflow-x:auto" tabindex="0" role="region" aria-label="PARA in the sounds of ${FAMILIES[f]}"><table style="min-width:64rem"><thead><tr><th>Sound</th>${[...Array(12).keys()].map(i => `<th>${KNOB(i)}</th>`).join('')}</tr></thead><tbody>${list.map((jobs, p) => facts.sounds[f][p] ? `<tr><th scope="row">${esc(facts.sounds[f][p])}</th>${jobs.map(j => `<td>${esc(facts.jobs[j].name)}</td>`).join('')}</tr>` : '').join('')}</tbody></table></div>`).join('');
+const bankSays = `<h4>What they do</h4><dl>${bankJobs.map(id => { const j = facts.jobs[id]; return `<div class="row"><dt>${esc(j.name)}</dt><dd>${say(j.id)} <span>${esc(valueOf(j))}.</span></dd></div>`; }).join('')}</dl>`;
 const knobRows = page => facts.pages[page].map[0].map((id, i) => { const far = facts.pages[page].map[1][i]; return (id ? jobRow(i, id, far && far !== id ? 0 : undefined, page) : '') + (far && far !== id ? jobRow(i, far, 1, page) : ''); }).join('');
 
 const parts = {};
@@ -68,7 +71,7 @@ for (const c of CONTROLS) {
   let html = `<h2 id="${c.id}">${c.name}</h2><dl>${c.rows.map(row).join('')}</dl>`;
   if (c.page) {
     const title = c.plain || c.name;
-    html += `<h3>Hold ${title} and turn</h3><p>${c.holds}</p><img class="glass" src="hold-${HOLD_OF[c.page]}.png" width="240" height="240" loading="lazy" alt="The screen while ${title} is held."><dl>${knobRows(c.page)}</dl>`;
+    html += `<h3>Hold ${title} and turn</h3><p>${c.holds}</p><img class="glass" src="hold-${HOLD_OF[c.page]}.png" width="240" height="240" loading="lazy" alt="The screen while ${title} is held.">${c.banks ? bankMark + bankTables + bankSays : `<dl>${knobRows(c.page)}</dl>`}`;
     const low = LOW_SAYS[title];
     if (low) html += `<h3>Hold ${title} and press a low key</h3><p>${lowMark(c.page)}${fill(low.says, low.late)}</p><dl class="low">${lowOf(c.page).map((n, i) => `<div class="row"><dt>${KEYS[i]}</dt><dd>${n.startsWith('<i>') ? n + ' (not there yet)' : n}</dd></div>`).join('')}</dl>`;
   }
@@ -77,7 +80,7 @@ for (const c of CONTROLS) {
 }
 for (let i = 0; i < 12; i++) {
   const list = [];
-  for (let p = 1; p < facts.pages.length; p++) { const id = facts.pages[p].map[0][i]; if (id) { const holder = CONTROLS.find(c => c.page === p), after = CONTROLS.find(c => c.also?.page === p && i < 8); if (holder || after) list.push(`<div class="row"><dt>${after ? after.also.how : 'With ' + holder.name + ' held'}</dt><dd>${markOf(p, i, facts.jobs[id].id)}<a href="controls.html#${(holder ?? after).id}">${esc(facts.jobs[id].name)}</a>. ${say(facts.jobs[id].id)}</dd></div>`); } }
+  for (let p = 1; p < facts.pages.length; p++) { if (p === 4) { list.push(`<div class="row"><dt>With PARA held</dt><dd>${bankMark}<a href="controls.html#para">Its own control in each sound</a>, with its name on the screen.</dd></div>`); continue; } const id = facts.pages[p].map[0][i]; if (id) { const holder = CONTROLS.find(c => c.page === p), after = CONTROLS.find(c => c.also?.page === p && i < 8); if (holder || after) list.push(`<div class="row"><dt>${after ? after.also.how : 'With ' + holder.name + ' held'}</dt><dd>${markOf(p, i, facts.jobs[id].id)}<a href="controls.html#${(holder ?? after).id}">${esc(facts.jobs[id].name)}</a>. ${say(facts.jobs[id].id)}</dd></div>`); } }
   const id = facts.pages[0].map[0][i], far = facts.pages[0].map[1][i];
   parts[(i < 8 ? 'k' : 'f') + (i < 8 ? i + 1 : i - 7)] = `<h2 id="${(i < 8 ? 'k' : 'f') + (i < 8 ? i + 1 : i - 7)}">${KNOB(i)}</h2><dl>${jobRow(i, id, far !== id ? 0 : undefined).replace(/<dt>[^<]*<\/dt>/, `<dt>${i < 8 ? 'Turn' : 'Move'}: ${esc(facts.jobs[id].name)}</dt>`)}${far !== id ? jobRow(i, far, 1) : ''}${list.join('')}</dl>`;
 }
@@ -142,7 +145,8 @@ index.push(['Stuck note: all notes off', 'Hold < and press SEQ PLAY.', 'controls
 index.push(['Every function and its proof', 'What was played, right, wrong or not known.', 'proofs/', 'test coverage status']);
 index.push(['Tempo', 'Tap GLOBE four times, or hold GLOBE and turn K3.', 'controls.html#globe', 'bpm speed tap']);
 for (const c of CONTROLS) index.push([strip(c.name), strip(fill(c.rows[0].how + ': ' + c.rows[0].says)), 'controls.html#' + c.id, '']);
-for (const c of CONTROLS) if (c.page) facts.pages[c.page].map[0].forEach((j, i) => { if (j) index.push([facts.jobs[j].name, 'Hold ' + strip(c.name) + ', turn ' + KNOB(i) + '. ' + say(facts.jobs[j].id), 'controls.html#' + c.id, '']); });
+for (const id of bankJobs) index.push([facts.jobs[id].name, 'Hold PARA; the sound decides which knob it is. ' + say(facts.jobs[id].id), 'controls.html#para', 'inside of the sound bank']);
+for (const c of CONTROLS) if (c.page && !c.banks) facts.pages[c.page].map[0].forEach((j, i) => { if (j) index.push([facts.jobs[j].name, 'Hold ' + strip(c.name) + ', turn ' + KNOB(i) + '. ' + say(facts.jobs[j].id), 'controls.html#' + c.id, '']); });
 for (const c of CONTROLS) if (c.also) facts.pages[c.also.page].map[0].slice(0, 8).forEach((j, i) => index.push([facts.jobs[j].name, strip(c.also.how) + ', turn ' + KNOB(i) + '. ' + say(facts.jobs[j].id), 'controls.html#' + c.id, c.also.title]));
 facts.pages[0].map[0].forEach((j, i) => index.push([facts.jobs[j].name, KNOB(i) + '. ' + say(facts.jobs[j].id), 'controls.html#' + (i < 8 ? 'k' + (i + 1) : 'f' + (i - 7)), '']));
 facts.fx.forEach((n, i) => index.push([n, 'Hold FX, hold low ' + KEYS[i] + '.', 'controls.html#fx', { 0: 'reverb', 2: 'delay echo', 5: 'bass', 9: 'gate stutter', 11: 'brake' }[i] || '']));

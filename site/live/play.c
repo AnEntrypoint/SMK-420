@@ -199,6 +199,17 @@ GIVES(tell) const char *tell(void)
         for (uint32_t p = 0; p < PAD_COUNT; p++) { const snd_sound_t *at = patch_sound_at(p / 4u, f, p % 4u); if (p) fact(","); fact_text(at ? at->name : ""); }
         fact("]");
     }
+    fact("],\"banks\":[");
+    for (uint32_t f = 0; f < FAMILIES; f++) {
+        fact(f ? ",[" : "[");
+        for (uint32_t p = 0; p < PAD_COUNT; p++) {
+            const snd_sound_t *at = patch_sound_at(p / 4u, f, p % 4u);
+            fact(p ? ",[" : "[");
+            for (uint32_t c = 0; at && c < CONTROL_COUNT; c++) { if (c) fact(","); fact_number((int32_t)job_banked(PAGE_PARA, SIDE_SMK, c, sound_bank(at->number))); }
+            fact("]");
+        }
+        fact("]");
+    }
     fact("],\"kits\":[");
     for (uint32_t p = 0; p < PAD_COUNT; p++) {
         uint32_t kit = patch_kit_at(p / 4u, p % 4u);
