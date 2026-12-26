@@ -393,8 +393,9 @@ static void a_hit_before_the_next_note_of_a_loop_counts(void)
     loops_note(&l, DRUM_PART, 40, 0, now);
     run(820);
     loops_finish(&l, now, 0);
-    run(3840 + 860);
+    run(3840 + 800);
     EXPECT("overdubs", loops_overdub(&l, 0));
+    run(60);
     loops_note(&l, DRUM_PART, 36, 100, now);
     run(20);
     loops_note(&l, DRUM_PART, 36, 0, now);
