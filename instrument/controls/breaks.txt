@@ -294,3 +294,4 @@ loops.h|loops_test.c|c->ready == CURSOR_BEFORE && cursor_at(l, p, *c) >= begin -
 store.h|store_test.c|if (n < MOMENTS && b->holds == HOLDS_SET)|if (n > 2u && n < MOMENTS && b->holds == HOLDS_SET)
 store.h|store_test.c|put_two(w, kept_of_key(e->key));|put_two(w, e->key);
 store.h|store_test.c|        uint32_t key = key_of_kept(kept);|        uint32_t key = kept;
+values.h|instrument_test.c| snd_part_spread(&r->part[sound], spread_of(&set_sound(s, sound)->patch, value));|
