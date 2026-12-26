@@ -62,7 +62,7 @@ const jobRow = (i, id, side, page = 0) => {
   return `<div class="row${side === undefined ? '' : side ? ' only-mc' : ' not-mc'}"><dt>${KNOB(i)}: ${esc(j.name)}</dt><dd>${side ? proof.allRows(rowsOfKnob(table, page, i, 'm'), 'mc') ? '' : '<strong class="mark">Not there yet.</strong> ' : page > 11 && !proof.allRows(rowsOfKnob(table, page, i)) && (page === 13 || facts.ownWorks >> i & 1) ? '' : markOf(page, i, j.id)}${say(j.id)}${JOB_LATER[j.id] ? ` <strong class="mark">Not there yet.</strong> ${JOB_LATER[j.id]}` : ''} <span>${esc(valueOf(j))}${start ? '. At switch-on: ' + esc(start) : ''}${start.endsWith('.') ? '' : '.'}</span></dd></div>`;
 };
 const bankJobs = [...new Set(facts.banks.flat(2))].sort((a, b) => a - b), bankMark = [...Array(12).keys()].every(i => proof.allRows(rowsOfKnob(table, 4, i))) ? '' : COMING;
-const bankTables = facts.banks.map((list, f) => `<h4>${FAMILIES[f]}</h4><div style="overflow-x:auto" tabindex="0" role="region" aria-label="PARA in the sounds of ${FAMILIES[f]}"><table style="min-width:64rem"><thead><tr><th>Sound</th>${[...Array(12).keys()].map(i => `<th>${KNOB(i)}</th>`).join('')}</tr></thead><tbody>${list.map((jobs, p) => facts.sounds[f][p] ? `<tr><th scope="row">${esc(facts.sounds[f][p])}</th>${jobs.map(j => `<td>${esc(facts.jobs[j].name)}</td>`).join('')}</tr>` : '').join('')}</tbody></table></div>`).join('');
+const bankTables = facts.banks.map((list, f) => `<h3>${FAMILIES[f]}</h3><div style="overflow-x:auto" tabindex="0" role="region" aria-label="PARA in the sounds of ${FAMILIES[f]}"><table style="min-width:64rem"><thead><tr><th>Sound</th>${[...Array(12).keys()].map(i => `<th>${KNOB(i)}</th>`).join('')}</tr></thead><tbody>${list.map((jobs, p) => facts.sounds[f][p] ? `<tr><th scope="row">${esc(facts.sounds[f][p])}</th>${jobs.map(j => `<td>${esc(facts.jobs[j].name)}</td>`).join('')}</tr>` : '').join('')}</tbody></table></div>`).join('');
 const bankSays = `<h4>What they do</h4><dl>${bankJobs.map(id => { const j = facts.jobs[id]; return `<div class="row"><dt>${esc(j.name)}</dt><dd>${say(j.id)} <span>${esc(valueOf(j))}.</span></dd></div>`; }).join('')}</dl>`;
 const knobRows = page => facts.pages[page].map[0].map((id, i) => { const far = facts.pages[page].map[1][i]; return (id ? jobRow(i, id, far && far !== id ? 0 : undefined, page) : '') + (far && far !== id ? jobRow(i, far, 1, page) : ''); }).join('');
 
@@ -71,7 +71,7 @@ for (const c of CONTROLS) {
   let html = `<h2 id="${c.id}">${c.name}</h2><dl>${c.rows.map(row).join('')}</dl>`;
   if (c.page) {
     const title = c.plain || c.name;
-    html += `<h3>Hold ${title} and turn</h3><p>${c.holds}</p><img class="glass" src="hold-${HOLD_OF[c.page]}.png" width="240" height="240" loading="lazy" alt="The screen while ${title} is held.">${c.banks ? bankMark + bankTables + bankSays : `<dl>${knobRows(c.page)}</dl>`}`;
+    html += `<h3>Hold ${title} and turn</h3><p>${c.holds}</p><img class="glass" src="hold-${HOLD_OF[c.page]}.png" width="240" height="240" loading="lazy" alt="The screen while ${title} is held.">${c.banks ? `<p>${bankMark}<a href="sound.html#inside">Which control sits where in each sound</a>.</p>` + bankSays : `<dl>${knobRows(c.page)}</dl>`}`;
     const low = LOW_SAYS[title];
     if (low) html += `<h3>Hold ${title} and press a low key</h3><p>${lowMark(c.page)}${fill(low.says, low.late)}</p><dl class="low">${lowOf(c.page).map((n, i) => `<div class="row"><dt>${KEYS[i]}</dt><dd>${n.startsWith('<i>') ? n + ' (not there yet)' : n}</dd></div>`).join('')}</dl>`;
   }
@@ -113,7 +113,7 @@ const brief = Object.fromEntries(facts.jobs.filter(j => j.brief && j.name.length
 const start = holds[''], tapes = JSON.parse(await read(here + 'recordings/list.json'));
 for (const p of tapes.pieces) await cp(here + 'recordings/' + p.file + '.mp3', out + '/' + p.file + '.mp3');
 for (const f of (await readdir(live)).filter(f => /^hold(s\.json|-\d+\.png)$/.test(f))) await cp(live + '/' + f, out + '/' + f);
-const context = { proof, played, tally, brief, start, tapes, facts, demos: DEMOS, esc, repo, commit, date, analysis, changes, partsHtml, rescueApproved: approved.rescue === rescueSum, rescueRepo: approved.repo, kb: f => sizes[f] };
+const context = { bankTables, bankMark, proof, played, tally, brief, start, tapes, facts, demos: DEMOS, esc, repo, commit, date, analysis, changes, partsHtml, rescueApproved: approved.rescue === rescueSum, rescueRepo: approved.repo, kb: f => sizes[f] };
 const all = pages(context), nav = all.filter(p => p.nav);
 const shell = (p, body, print = false) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(p.title)}</title><meta name="description" content="${esc(p.description)}"><meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff"><meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d0e11"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">${print ? '<link rel="stylesheet" href="sheet.css">' : `<link rel="stylesheet" href="style.css"><link rel="preload" href="inter-tight.woff2" as="font" type="font/woff2" crossorigin>`}<link rel="icon" href="icon.svg" type="image/svg+xml"></head>

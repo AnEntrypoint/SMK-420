@@ -97,6 +97,9 @@ body: `<h1>Sound</h1>
 <h2 id="sounds">Sounds</h2>
 <p class="text">Hold PATCH: K1 turns the pages, a pad chooses. ${c.proof.row('pad@patch') ? '' : '<strong class="mark">Coming.</strong> The panel here has these sounds and kits; choosing them has not yet been played right with the whole firmware in the emulator. '}A sound comes here when it has passed our measurements. A dash is a pad that is still dark. Notes at once: BASS ${facts.notesOf[0]}, LEAD ${facts.notesOf[1]}, STAB ${facts.notesOf[2]}, PAD ${facts.notesOf[3]}.</p>
 ${facts.sounds.map((list, f) => `<h3>${FAMILIES[f]}</h3>${list.some(Boolean) ? `<div style="overflow-x:auto" tabindex="0" role="region" aria-label="Sounds of ${FAMILIES[f]}"><table style="table-layout:fixed;min-width:46rem"><tbody>${['BASS', 'LEAD', 'STAB', 'PAD'].map((kind, k) => `<tr><th scope="row">${kind}, pads ${k * 4 + 1} to ${k * 4 + 4}</th>${list.slice(k * 4, k * 4 + 4).map((n, p) => `<td>${n ? `<button type="button" class="go quiet" data-hear="sound ${f} ${k * 4 + p}">${esc(n)}</button>` : '–'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<p class="text">No sound has passed yet.</p>'}`).join('\n')}
+<h2 id="inside">With PARA held</h2>
+<p class="text">${c.bankMark}Each sound has its own twelve controls under PARA, the ones that change it most. <a href="controls.html#para">What each one does</a>.</p>
+${c.bankTables}
 <h2 id="drums">Drum kits</h2>
 <p class="text">Page KITS. Each kit has its own twelve drums on the lowest keys, from low C up.</p>
 ${facts.kits.map((k, p) => k.name ? `<h3>${esc(k.name)}, pad ${p + 1}</h3><p class="text"><button type="button" class="go quiet" data-hear="kit ${p}" aria-label="Kit ${esc(k.name)}">${esc(k.name)}</button></p><p class="text">${k.drums.map(esc).join('; ')}.</p>` : '').join('\n')}
