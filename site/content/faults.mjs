@@ -87,6 +87,8 @@ export const PLAIN = {
   A87: 'A note stayed on the MC-420 when the connection ended while many notes were waiting to be sent.',
   A88: 'The screen named the wrong control when a loop\'s pad was pressed while a knob was still turning.',
   A89: 'Loading a set while loops play dropped the sound for under a thousandth of a second.',
+  A90: 'WIDTH jumped at its first click in 17 sounds, and &lt; did not bring it back.',
+  A91: 'Recording over a loop, a hit could stay silent for one round, or sound twice when it was very short.',
   A74: 'Four small ones about undo and recording. One of them: a key struck just before the button it belongs to can stay in the recording as a hit.',
 };
 export function stateOf(text) {
