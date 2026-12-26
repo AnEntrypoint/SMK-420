@@ -143,7 +143,7 @@ static void a_change_that_waits(uint32_t kind, int stopped)
 static void a_sound_of_its_kind(uint32_t kind, int touched)
 {
     static const char *const KIND[SOUND_DRUMS] = {"bass", "lead", "stab", "pad"};
-    int16_t was[J_COUNT];
+    int16_t was[J_IN_SET];
     memset(stub_chip, 0xFF, sizeof stub_chip);
     power_on();
     set_t *s = &in.now;

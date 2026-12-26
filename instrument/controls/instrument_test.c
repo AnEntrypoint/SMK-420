@@ -1004,7 +1004,7 @@ static void random_player(uint32_t seed, uint32_t minutes)
         wait(chance(40));
         colours(pad, lit);
         for (uint32_t p = 0; p < PAD_COUNT; p++) EXPECT("no light above the limit", pad[p].red <= 48 && pad[p].green <= 48 && pad[p].blue <= 48);
-        for (uint32_t s = 0; s < SOUND_COUNT; s++) for (uint32_t j = 0; j < J_COUNT; j++) EXPECT("values stay in range", in.now.value[s][j] >= 0);
+        for (uint32_t s = 0; s < SOUND_COUNT; s++) for (uint32_t j = 0; j < J_IN_SET; j++) EXPECT("values stay in range", in.now.value[s][j] >= 0);
         EXPECT("sound stays finite", left[0] == left[0] && snd_abs(left[0]) < 4.0f);
     }
     for (uint32_t k = 0; k < KEY_COUNT; k++) if (keys >> k & 1u) instrument_key(&in, k, 0);

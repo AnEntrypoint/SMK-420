@@ -292,3 +292,5 @@ linked.h|link_test.c|    for (uint32_t q = 0; q < LATER_COUNT; q++) if (i->later
 linked.h|link_test.c|{ link_pays_owed(l); return; }|return;
 loops.h|loops_test.c|c->ready == CURSOR_BEFORE && cursor_at(l, p, *c) >= begin - LATEST|0
 store.h|store_test.c|if (n < MOMENTS && b->holds == HOLDS_SET)|if (n > 2u && n < MOMENTS && b->holds == HOLDS_SET)
+store.h|store_test.c|put_two(w, kept_of_key(e->key));|put_two(w, e->key);
+store.h|store_test.c|        uint32_t key = key_of_kept(kept);|        uint32_t key = kept;

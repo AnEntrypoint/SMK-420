@@ -5,7 +5,7 @@ static void form_line(uint32_t pad, uint32_t bits, uint32_t kept, uint32_t key, 
 {
     say_byte((pad + 1u) | bits);
     if (bits & STORED_KEPT) say_two(kept);
-    say_two(key); say_two(before); say_two(live); say_number(nodes);
+    say_two(kept_of_key(key)); say_two(before); say_two(live); say_number(nodes);
 }
 static void form_round(uint32_t span, uint32_t from, uint32_t at, uint32_t full) { say_number(span); say_two(from); say_two(at); say_byte(full); }
 static void form_node(uint32_t by, int32_t rises) { say_number(by); say_number(rises < 0 ? (uint32_t)-rises << 1 | 1u : (uint32_t)rises << 1); }

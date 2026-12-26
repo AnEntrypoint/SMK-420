@@ -139,14 +139,32 @@ enum { FROM_ZERO, FROM_MIDDLE, FROM_RIGHT, IN_PLACES };
     X(RESTART, "RESTART", PER_SOUND, FROM_ZERO, 2, 0, 1) \
     X(SUB_DOWN, "SUB DOWN", PER_SOUND, FROM_ZERO, 2, 0, 1)
 
-#define JOB_NAME(id, name, scope, draw, places, base, repeats) J_##id,
-enum { JOBS(JOB_NAME) J_COUNT };
-#undef JOB_NAME
+#define IN_SET_PER_SOUND(...) __VA_ARGS__
+#define IN_SET_OF_ALL(...) __VA_ARGS__
+#define IN_SET_OF_LOOP(...)
+#define IN_SET_OF_LINK(...)
+#define NO_SET_PER_SOUND(...)
+#define NO_SET_OF_ALL(...)
+#define NO_SET_OF_LOOP(...) __VA_ARGS__
+#define NO_SET_OF_LINK(...) __VA_ARGS__
+#define JOB_IN_SET(id, name, scope, draw, places, base, repeats) IN_SET_##scope(J_##id,)
+#define JOB_NO_SET(id, name, scope, draw, places, base, repeats) NO_SET_##scope(J_##id,)
+#define JOB_KEPT(id, name, scope, draw, places, base, repeats) KEPT_##id,
+enum { JOBS(JOB_IN_SET) J_IN_SET, J_LAST_IN_SET = J_IN_SET - 1, JOBS(JOB_NO_SET) J_COUNT };
+enum { JOBS(JOB_KEPT) KEPT_COUNT };
+#undef JOB_IN_SET
+#undef JOB_NO_SET
+#undef JOB_KEPT
 
 typedef struct { const char *name; uint8_t scope, draw; uint16_t places, base; uint8_t repeats; } job_t;
-#define JOB_ROW(id, name, scope, draw, places, base, repeats) {name, scope, draw, places, base, repeats},
+#define JOB_ROW(id, name, scope, draw, places, base, repeats) [J_##id] = {name, scope, draw, places, base, repeats},
 static const job_t JOB[J_COUNT] = {JOBS(JOB_ROW)};
 #undef JOB_ROW
+#define JOB_BY_KEPT(id, name, scope, draw, places, base, repeats) [KEPT_##id] = J_##id,
+#define KEPT_BY_JOB(id, name, scope, draw, places, base, repeats) [J_##id] = KEPT_##id,
+static const uint8_t JOB_OF_KEPT[KEPT_COUNT] = {JOBS(JOB_BY_KEPT)}, KEPT_OF_JOB[J_COUNT] = {JOBS(KEPT_BY_JOB)};
+#undef JOB_BY_KEPT
+#undef KEPT_BY_JOB
 
 #define SAME(...) {{__VA_ARGS__}, {__VA_ARGS__}}
 #define J(x) J_##x
