@@ -6,7 +6,7 @@
 
 enum { NOTES = 300, PUSHES = 28, EVENTS = 60000 };
 typedef struct { uint32_t at, length; uint8_t note, velocity, part, open, hand; } model_note_t;
-typedef struct { int state; uint32_t origin, content, count, hand_to; model_note_t note[NOTES]; } model_pad_t;
+typedef struct { int state; uint32_t origin, content, count; model_note_t note[NOTES]; } model_pad_t;
 typedef struct { uint32_t step, pad; model_pad_t before; } model_back_t;
 typedef struct { uint32_t tick, what; } event_t;
 
@@ -14,7 +14,7 @@ static loops_t real;
 static model_pad_t pads[LOOP_COUNT];
 static model_back_t back[PUSHES + LOOP_COUNT];
 static event_t got[EVENTS], wanted[EVENTS];
-static uint32_t gots, wanteds, backs, step, top, now, take, stopped, pushes, notes_made, sounding_on[8][128];
+static uint32_t hand_to[LOOP_COUNT], gots, wanteds, backs, step, top, now, take, stopped, pushes, notes_made, sounding_on[8][128];
 
 #define MUST(what, ok) do { if (!(ok)) { fprintf(stderr, "MODEL: %s, line %d\n", what, __LINE__); abort(); } } while (0)
 
@@ -29,7 +29,7 @@ static void hear(void *self, uint32_t tick, uint32_t part, uint32_t note, uint32
 
 static int64_t floor_mod(int64_t a, int64_t b) { int64_t m = a % b; return m < 0 ? m + b : m; }
 static int full(uint32_t pad) { return pads[pad].state == LOOP_PLAYING || pads[pad].state == LOOP_MUTED; }
-static void empty(uint32_t pad) { pads[pad].state = LOOP_EMPTY; pads[pad].origin = pads[pad].content = pads[pad].count = pads[pad].hand_to = 0; }
+static void empty(uint32_t pad) { pads[pad].state = LOOP_EMPTY; pads[pad].origin = pads[pad].content = pads[pad].count = 0; }
 static void push(uint32_t pad) { back[backs++] = (model_back_t){step, pad, pads[pad]}; pushes++; }
 
 static uint32_t nearest(uint32_t ticks)
@@ -78,7 +78,7 @@ static void model_finish(uint32_t when)
     empty(pad);
     push(pad);
     pads[pad] = done;
-    p->hand_to = now;
+    hand_to[pad] = now;
     for (uint32_t i = 0; i < p->count; i++) p->note[i].hand = model_line(p, &p->note[i]) >= (int64_t)(now - p->origin);
 }
 
@@ -105,7 +105,7 @@ static void model_run(uint32_t from, uint32_t to)
         model_note_t *n = &p->note[i];
         int64_t first = model_line(p, n), later = first - n->at, begin = from - p->origin, end = to - p->origin;
         for (int64_t at = first; at < end; at += p->content) if (at >= begin) {
-            int by_hand = n->hand && at - later <= begin && (int32_t)(p->origin + (uint32_t)(at - later) - p->hand_to) < 0;
+            int by_hand = n->hand && at - later <= begin && (int32_t)(p->origin + (uint32_t)(at - later) - hand_to[pad]) < 0;
             n->hand = 0;
             if (!by_hand && !n->open && wanteds < EVENTS) wanted[wanteds++] = (event_t){p->origin + (uint32_t)at, pad << 24 | (uint32_t)n->part << 16 | (uint32_t)n->note << 8 | n->velocity};
         }
@@ -149,7 +149,7 @@ static void note(uint32_t part, uint32_t key, uint32_t velocity)
     uint32_t at = full(take) ? (now - p->origin) % p->content : now - p->origin;
     if (velocity) {
         uint32_t i = p->count++;
-        if (full(take)) p->hand_to = now + 1u;
+        if (full(take)) hand_to[take] = now + 1u;
         while (i && p->note[i - 1].at > at) { p->note[i] = p->note[i - 1]; i--; }
         p->note[i] = (model_note_t){at, 0, (uint8_t)key, (uint8_t)velocity, (uint8_t)part, 1, 1};
         notes_made++;
