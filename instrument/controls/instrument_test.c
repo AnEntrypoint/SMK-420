@@ -1461,14 +1461,14 @@ static void a_bank_turns_its_own_sound_and_comes_back(void)
             HEARD_AS(low);
             value_put(&in, s, w.job, VALUE_TOP); wait(3);
             HEARD_AS(high);
-            if (!memcmp(&low, &high, sizeof low)) { dead++; printf("%u %s: %s turns nothing\n", number, at->name, JOB[w.job].name); }
+            if (!memcmp(&low, &high, sizeof low)) { dead++; printf("FAIL %u %s: %s turns nothing\n", number, at->name, JOB[w.job].name); }
         }
         press(BACK); press(PARA); let(PARA); let(BACK);
         wait(20);
         HEARD_AS(is);
         for (uint32_t n = 0; n < FIELDS + SND_CONTROLS; n++) {
             float before = n < FIELDS ? ((const float *)&was.patch)[n] : was.target[n - FIELDS], after = n < FIELDS ? ((const float *)&is.patch)[n] : is.target[n - FIELDS];
-            if (snd_abs(after - before) > 0.02f * snd_abs(before) + 0.003f) { lost++; printf("%u %s: %s %u was %g, comes back as %g\n", number, at->name, n < FIELDS ? "field" : "target", n < FIELDS ? n : n - FIELDS, (double)before, (double)after); }
+            if (snd_abs(after - before) > 0.02f * snd_abs(before) + 0.003f) { lost++; printf("FAIL %u %s: %s %u was %g, comes back as %g\n", number, at->name, n < FIELDS ? "field" : "target", n < FIELDS ? n : n - FIELDS, (double)before, (double)after); }
         }
         lost += (uint32_t)(memcmp(&was.patch.kind, &is.patch.kind, 7) != 0);
         EXPECT("PARA holds the bank of the sound in hand", !others);
