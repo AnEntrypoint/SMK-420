@@ -18,7 +18,7 @@ export const pages = c => {
   const dock = text => `<div id="dock"><button type="button" id="dock-name" aria-expanded="false" aria-controls="says"></button><div id="says" class="part" aria-live="polite"><p class="soft">${text}</p></div><div id="large" aria-hidden="true"><canvas width="240" height="240"></canvas><img src="ready.png" width="240" height="240" alt=""></div></div>`;
   const hold = HOLD.replace('SECONDS', facts.tapMs / 1000);
   const signed = analysis.signed;
-  const nothing = `<strong>There is nothing to install yet.</strong> The firmware has not run on a keyboard, and our audit has not signed it. <a href="install.html">What is missing</a>`;
+  const nothing = `<strong>There is nothing to install yet.</strong> The firmware runs on one keyboard since 26 December, where little has been tried yet, and our audit has not signed it. <a href="install.html">What is missing</a>`;
 
   return [
 { path: 'index.html', nav: '', title: 'SMK-420, firmware for the M-VAVE SMK-37 Elite', description: 'Sixteen loops, four sounds, drums and dub effects on the SMK-37 Elite. Try the panel in the browser. Not ready to install.',
@@ -33,7 +33,7 @@ body: `<h1>SMK-420, firmware for the M-VAVE SMK-37 Elite</h1>
 ${live('A button with ▶ shows it here, with sound. Or touch a control to read what it does.')}
 <div class="bar">${setups}<p class="soft">KO: a KO II or EP-40 on the MIDI jack. MC-420: our other instrument, not shown working together yet.</p></div>
 ${dock(`Touch a control on the panel. Its taps, holds and turns appear here. ${hold}`)}
-<div class="state"><p>The firmware has not run on a keyboard, and our audit has not signed it. V016 is the maker's firmware; keep it for now. The page keeps its sound (${kb('live.wasm')} KB) for use without a connection.</p></div>` },
+<div class="state"><p>The firmware runs on one keyboard since 26 December, where little has been tried yet, and our audit has not signed it. V016 is the maker's firmware; keep it for now. The page keeps its sound (${kb('live.wasm')} KB) for use without a connection.</p></div>` },
 
 { path: 'play.html', nav: 'Play', title: 'Ways to play', description: 'A first loop, a dub set, a drop, playing with a KO.',
 body: `<h1>Ways to play</h1>
@@ -117,7 +117,7 @@ body: rescueApproved ? `<div class="text">${rescue({ repo: c.rescueRepo })}</div
 
 { path: 'install.html', nav: 'Install', title: 'Install', description: 'Why there is nothing to install yet, and on which keyboards it will run.',
 body: signed ? (() => { throw new Error('The analysis is signed: write the install page with the auditor before publishing it.'); })() : `<div class="text"><h1>There is nothing to install yet</h1>
-<p>The firmware is built and tested in an emulator. It has not run on a keyboard. Our own audit, made apart from those who write the firmware, must sign one exact build first, by its SHA-256. No download is offered before that.</p>
+<p>The firmware is built and tested in an emulator. It runs on one keyboard since 26 December, where little has been tried yet. Our own audit, made apart from those who write the firmware, must sign one exact build first, by its SHA-256. No download is offered before that.</p>
 <h2 id="missing">What is missing</h2>
 <ul><li>The way there and the way back, shown with a power cut at any moment, with the calibration unchanged.</li>
 <li>Every fault that was found, closed or shown to do no harm. Now: ${analysis.closed} of ${analysis.count} are closed, ${analysis.changed} changed but not yet shown to work, ${analysis.open} open. <a href="state.html#faults">The list</a></li>
@@ -130,7 +130,7 @@ ${analysis.load ? `<li>Time to spare in the heaviest set: its longest block took
 
 { path: 'connect.html', nav: 'Connect', title: 'Connections: MIDI, clock, USB, Bluetooth', description: 'What goes in and out of the SMK-37 Elite with this firmware.',
 body: `<h1>Connections</h1>
-<p class="text">What the present build does. Nothing here has been tried on a real keyboard yet.</p>
+<p class="text">What the present build does. On a real keyboard it has only been started once and played a little.</p>
 <table class="stack"><thead><tr><th>Socket</th><th>Does</th><th>Does not</th></tr></thead><tbody>
 <tr id="jack"><th scope="row">MIDI OUT, 3.5 mm</th><td>Clock from switch-on. Start with the first loop, stop with SEQ PLAY. Notes for a KO on channel 1 while &gt; is lit.</td><td>Notes of the inner sounds are not sent.</td></tr>
 <tr id="usb-audio"><th scope="row">USB-C, audio</th><td>Stereo to and from the computer, 44,100 Hz, 16 or 24 bit, without a driver.</td><td>The sound from the computer cannot be recorded into a loop.</td></tr>

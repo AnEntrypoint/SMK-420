@@ -1,7 +1,7 @@
 # Hand-over, 2026-12-25
 
 What the instrument must be: `AGENTS.md` beside this file. What was tried against it and what is still open in detail: [ANALYSIS.md](../ANALYSIS.md).
-Nothing has run on a real keyboard, and nobody may flash it before the owner says so.
+The package of 69b0144 (run 51843145302) runs on the owner's keyboard since 26 December, see the end. Nobody flashes another one before the owner says so.
 
 **Shown on GitHub Actions**
 - Controls, screen, link, bounds and the emulated rig: green; each check has planted faults that it catches.
@@ -44,15 +44,20 @@ Nothing has run on a real keyboard, and nobody may flash it before the owner say
 - The judge needs the bench key, so it runs on the owner's computer.
 
 **Only the keyboard can show**
-- The first install, the way back to V016, both ways into download mode (A38, A39, A79), the real rate of misreads of the second core (A41, A75), brightness of the pads.
+- The way back to V016, both ways into download mode (A38, A39, A79), the real rate of misreads of the second core (A41, A75), brightness of the pads.
 
 **Next, in order**
 1. The verdicts named above, then an own listen to the three new sounds and to a dense set.
-2. `audit-flash` with all its jobs on the package that is to be installed.
-3. The restore rehearsed on the keyboard with the owner's own backup, before the first install.
+2. The banks tried by hand on the keyboard with the next package: 64 sounds, twelve controls each (`BANKS.md`).
+3. The restore rehearsed on the keyboard with the owner's own backup.
 4. The aim of 362 us.
 
 ## 2026-12-26: owner decision and first flash
 - D8 decision: follow Melodee's handling for the SMK-37 Elite. The start code accepts only our staged loader at 0xBB000, not V016's at 0xBC000; an install over V016 cut half way enters USB download mode and the host repeats the install.
 - The owner directed the flash with the keyboard on stock V016. Package SMK-37 Elite_92000 from build run 51843145302 (69b0144, SHA-256 5070b26224c892290e79343153bc8c143d998d871b434f7deb6f200f270b67c2) was written with m-flasher firmware in download mode to 0x04000-0x9CFFF, keeping bootloader and calibration. It restarted into the SMK-420 USB audio/MIDI device; a MIDI note sounded and released.
 - Sounds and timings are to be judged on the flashed unit.
+
+## 2026-12-26: the banks fit
+- The 27 new jobs made each set 270 bytes longer, and there are 23 sets in fast memory: 4,092 bytes too many (run 51943053795). A set now holds only the 93 jobs that have a value in it, not the 33 of loops and of the link (`map.h`, `J_IN_SET`).
+- What is stored keeps its numbers: a job is written under its place in `JOBS` (`KEPT_OF_JOB`, `JOB_OF_KEPT`), so sets stored with 69b0144 load as before. New jobs still go to the end of `JOBS`; there is room for two more (`JOB_ROOM` 128).
+- `instrument_test.c` turns all twelve controls of all 64 banks from end to end: each turns something, and `<` with PARA gives the sound back. It found that WIDTH took another spread at its first click and kept it after `<` (17 sounds, in 69b0144 too). It now starts at the spread of the sound.
