@@ -1288,7 +1288,7 @@ impl Quiet {
     }
 }
 
-fn judged(k: &mut Keyboard, quiet: &mut Quiet, channel: u8, note: u8) -> (u32, Option<Result<String, String>>) {
+fn quiet_judged(k: &mut Keyboard, quiet: &mut Quiet, channel: u8, note: u8) -> (u32, Option<Result<String, String>>) {
     let peak = sounds(k, channel, note);
     if peak > SOUNDS_AT { return (peak, None); }
     k.send(&[0x90 | channel, note, 110]);
@@ -1342,7 +1342,7 @@ fn long_proof(s: &Stage, r: &mut Report) {
         for w in &written { w.write(&mut k, 0.0); }
         hand.rests(&mut k, &mut quiet, 3000);
         println!("  {what}");
-        let (peak, verdict) = judged(&mut k, &mut quiet, channel, note);
+        let (peak, verdict) = quiet_judged(&mut k, &mut quiet, channel, note);
         println!("  {what}: {before} before, {peak} after, {verdict:?}");
         r.expect(&format!("{what}: it sounded before, {before}, and is quiet now, {peak}"), before > SOUNDS_AT && verdict.is_some());
         r.expect(&format!("{what}: the verdict is {}", if by_hand { "turned down by hand" } else { "red" }), verdict.is_some_and(|v| v.is_ok() == by_hand));
@@ -1422,7 +1422,7 @@ fn long(s: &Stage, r: &mut Report) {
         random_playing_with(&mut k, &mut dice, 58_000, &mut |k, ms| { let mut w = witness.borrow_mut(); w.pass(s, k, ms); quiet.borrow_mut().look(k, &w.did); }, &mut |at, what| witness.borrow_mut().did.push_back((at, what)));
         if k.starved() > late || k.m.soc.flash.ops > written { println!("  minute {minute}: {} blocks late, {} flash operations", k.starved() - late, k.m.soc.flash.ops - written); }
         let (channel, note) = ((minute % 5) as u8, if minute % 5 == 4 { 36 } else { 60 });
-        let (peak, verdict) = judged(&mut k, &mut quiet.borrow_mut(), channel, note);
+        let (peak, verdict) = quiet_judged(&mut k, &mut quiet.borrow_mut(), channel, note);
         if let Some(verdict) = verdict {
             silent.push(minute);
             let others: Vec<u32> = (0..12).map(|d| sounds(&mut k, 4, 36 + d)).collect();
