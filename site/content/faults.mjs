@@ -72,12 +72,27 @@ export const PLAIN = {
   A71: 'A movement turned past the end of its loop, and all movements after it, are lost when the set is stored and loaded.',
   A72: 'With an MC-420: its undo can stay pressed when you turn a knob while letting go of &lt;.',
   A73: 'DELAY or REVERB of a single loop comes back as 0 after storing and loading, and the movement of its FILTER is lost.',
+  A75: 'One wrong read by the second core can stop the firmware. Loops that end at a number read from memory are gone since; how often such reads happen on a keyboard is not known.',
+  A76: 'The four sounds were nearly silent for a minute in one random play while the drums went on. Most likely the player had turned KEYS down.',
+  A77: 'In crowded moments the rule that lets sounds go counted some of them twice.',
+  A78: 'Tape stop divided by zero on a very low metal drum.',
+  A79: 'If the way back to V016 is cut half way, a computer is needed to finish it. The order that leaves a way in has not been tried on a keyboard.',
+  A80: 'UNDO after CLEAR ALL forgot what was not running yet: a loop about to play, a length that waited, a value set by a move.',
+  A81: 'A drum whose colour knob was put back to the middle while it sounded never ended.',
+  A82: 'A note let go while recording over a full loop stayed on the screen, and FX stayed lit for a sound with an echo of its own.',
+  A83: 'A long take with NOTE REPEAT on many drums made the sound late.',
+  A84: 'After STOP the line of a loop that begins later stood in the wrong place on the screen until it began.',
+  A85: 'CLEAR ALL with a full UNDO dropped the sound for under a thousandth of a second.',
+  A86: 'A note stayed on the MC-420 when the connection ended in the middle of a strum.',
+  A87: 'A note stayed on the MC-420 when the connection ended while many notes were waiting to be sent.',
+  A88: 'The screen named the wrong control when a loop\'s pad was pressed while a knob was still turning.',
+  A89: 'Loading a set while loops play dropped the sound for under a thousandth of a second.',
   A74: 'Four small ones about undo and recording. One of them: a key struck just before the button it belongs to can stay in the recording as a hit.',
 };
 export function stateOf(text) {
   if (/^closed|^clock closed/.test(text)) return 'closed';
   if (/^fixed in \w+( \(\w+\))? by reading/.test(text)) return 'changed, not yet shown to work';
-  if (/^repaired in \w+/i.test(text)) return 'changed, not yet shown to work';
+  if (/^(CLEAR ALL )?repaired (in \w+|on \d+ \w+)/i.test(text)) return 'changed, not yet shown to work';
   if (/^withdrawn/.test(text)) return 'was no fault';
   if (/^open.*Stays open until the real keyboard has shown it/.test(text)) return 'open: mended and tried in the emulator, not yet on a real keyboard';
   if (/^open/.test(text)) return 'open';
