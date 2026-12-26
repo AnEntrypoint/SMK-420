@@ -359,6 +359,7 @@ impl List {
     fn owned(self, k: &mut Keyboard) -> u32 { k.word(self.jobs + 32 + 8) }
     fn done(self, k: &mut Keyboard, core: u32) -> u32 { k.word(self.jobs + 32 * core + 16) }
     fn busy(self, k: &mut Keyboard) -> bool { k.word(self.worker) != k.word(self.worker + 36) }
+    fn open_to(self, k: &mut Keyboard, job: usize) -> bool { JOB_NAMES[job] == "effects" || k.word(self.jobs + 64) == 1 }
 }
 
 fn heavy(k: &mut Keyboard) {
@@ -378,7 +379,7 @@ enum Where { InThePiece, BetweenClaimAndOwned }
 fn caught_in(k: &mut Keyboard, list: List, dice: &mut Dice, job: usize, place: Where) -> Result<bool, String> {
     while list.busy(k) { k.m.run(64)?; }
     for attempt in 0..60u32 {
-        while !list.busy(k) { k.m.run(16)?; }
+        while !(list.busy(k) && list.open_to(k, job)) { k.m.run(16)?; }
         hold_core(k, 0, true);
         let mut caught = false;
         for _ in 0..400_000 {
