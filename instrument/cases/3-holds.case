@@ -387,24 +387,24 @@ tap PATCH
 wait 40
 down PARA
 given hold
-knob K1 named WIDTH
-knob K2 named MOTION
-knob K3 named SPEED
-knob K4 named ENVELOPE
-knob K5 named BITE
-knob K7 named INTERVAL
+knob K1 named MONO
+knob K2 named "BEND TIME"
+knob K3 named PRESS
+knob K4 named STRIKE
+knob K5 named "KEY TRACK"
+knob K7 named MOTION
 down U13
 wait 200
 listen plain 500
 dial K7 7
-dial K5 60
+dial K5 90
 listen changed 500
 changed differs from plain
 up U13
 up PARA
 knob K4 named FILTER
 tap PARA
-knob K4 named ENVELOPE
+knob K4 named STRIKE
 fader F2 0
 wait 100
 tap PARA
@@ -418,7 +418,7 @@ wait 40
 down PARA
 wait 400
 tap L6
-dial K2 100
+dial K7 100
 up PARA
 listen moving 4000
 during moving tap U13 3500
@@ -441,7 +441,7 @@ up U13
 up U20
 down PARA
 given hold
-dial K8 60
+dial K1 60
 up PARA
 down U13
 wait 200

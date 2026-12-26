@@ -24,6 +24,13 @@ static const struct { uint8_t job, control; } RIG_OF[] = {
     {J_SHAPE, SND_SHAPE}, {J_LENGTH, SND_LENGTH}, {J_WIDTH, SND_WIDTH}, {J_MOTION, SND_MOTION}, {J_ENVELOPE, SND_ENVELOPE}, {J_BITE, SND_BITE},
     {J_SUB_NOISE, SND_SUB_NOISE}, {J_INTERVAL, SND_INTERVAL}, {J_GLIDE, SND_GLIDE}, {J_ATTACK, SND_ATTACK}, {J_DECAY, SND_DECAY},
     {J_SUSTAIN, SND_SUSTAIN}, {J_RELEASE, SND_RELEASE}, {J_PHASER, SND_TRACK_COLOUR}, {J_CRUSH, SND_TRACK_CRUSH},
+    {J_TRACK, SND_TRACK}, {J_OPEN_ATTACK, SND_OPEN_ATTACK}, {J_OPEN_DECAY, SND_OPEN_DECAY}, {J_OPEN_SUSTAIN, SND_OPEN_SUSTAIN},
+    {J_PRESS, SND_PRESS}, {J_STRIKE, SND_STRIKE}, {J_PUFF, SND_PUFF}, {J_BEND_TIME, SND_BEND_TIME}, {J_BAND, SND_BAND},
+    {J_SQUELCH, SND_SQUELCH}, {J_SQUELCH_TIME, SND_SQUELCH_TIME}, {J_VARY, SND_VARY}, {J_WANDER, SND_WANDER},
+    {J_WANDER_SPEED, SND_WANDER_SPEED}, {J_GROW, SND_GROW}, {J_UNEVEN, SND_UNEVEN}, {J_VOWEL, SND_VOWEL},
+    {J_MOUTH_LOW, SND_MOUTH_LOW}, {J_MOUTH_HIGH, SND_MOUTH_HIGH}, {J_MOUTH_TO_LOW, SND_MOUTH_TO_LOW},
+    {J_MOUTH_TO_HIGH, SND_MOUTH_TO_HIGH}, {J_MOUTH_TIME, SND_MOUTH_TIME}, {J_MOTION_MOUTH, SND_MOTION_MOUTH},
+    {J_DIRT, SND_DIRT}, {J_RESTART, SND_RESTART}, {J_SUB_DOWN, SND_SUB_DOWN},
 };
 static const struct { uint8_t job, control; } SHARED_OF[] = {
     {J_TAIL, SND_SHARED_TAIL}, {J_FEEDBACK, SND_SHARED_FEEDBACK}, {J_TONE, SND_SHARED_TONE}, {J_WARBLE, SND_SHARED_WARBLE}, {J_SPREAD, SND_SHARED_SPREAD},
@@ -40,7 +47,12 @@ static const kit_start_t STYLE_START[SND_STYLES] = {
     [SND_TECHNO] = {11500, 8192, 8500}, [SND_PSYTRANCE] = {7400, 0, 0}, [SND_DUB] = {8500, 6083, 5000},
     [SND_BROKEN] = {9000, 6900, 0}, [SND_PERCUSSIVE] = {10000, 8192, 0}, [SND_PSYDUB] = {6500, 8192, 3500},
 };
-static const uint8_t INSIDE[] = {J_WIDTH, J_MOTION, J_SPEED, J_ENVELOPE, J_BITE, J_SUB_NOISE, J_INTERVAL, J_GLIDE, J_ATTACK, J_DECAY, J_SUSTAIN, J_RELEASE};
+static const uint8_t INSIDE[] = {
+    J_WIDTH, J_MOTION, J_SPEED, J_ENVELOPE, J_BITE, J_SUB_NOISE, J_INTERVAL, J_GLIDE, J_ATTACK, J_DECAY, J_SUSTAIN, J_RELEASE,
+    J_TRACK, J_OPEN_ATTACK, J_OPEN_DECAY, J_OPEN_SUSTAIN, J_PRESS, J_STRIKE, J_PUFF, J_BEND_TIME, J_BAND,
+    J_SQUELCH, J_SQUELCH_TIME, J_VARY, J_WANDER, J_WANDER_SPEED, J_GROW, J_UNEVEN, J_VOWEL, J_MOUTH_LOW, J_MOUTH_HIGH,
+    J_MOUTH_TO_LOW, J_MOUTH_TO_HIGH, J_MOUTH_TIME, J_MOTION_MOUTH, J_BEATS, J_DIRT, J_RESTART, J_SUB_DOWN,
+};
 static const uint8_t OUTSIDE[] = {J_REVERB, J_DELAY, J_FILTER, J_DRIVE, J_PITCH, J_SHAPE, J_LENGTH, J_PHASER, J_CRUSH};
 static const uint8_t BIG[] = {J_CLOUD, J_ROLL, J_RATE, J_ALL_FILTER, J_NOISE, J_SCATTER, J_SHIMMER, J_GATE_PUMP};
 static const uint8_t EFFECTS[] = {J_REVERB, J_DELAY, J_PHASER, J_CRUSH};
@@ -94,6 +106,33 @@ static int32_t sound_base(const snd_patch_t *p, uint32_t job)
     case J_DECAY: return value_of(log2_of(p->decay * 200.0f) * (1.0f / 10.96578f));
     case J_SUSTAIN: return value_of(p->sustain);
     case J_RELEASE: return value_of(log2_of(p->release * 200.0f) * (1.0f / 10.96578f));
+    case J_TRACK: return value_two_sided(p->track * 0.5f);
+    case J_OPEN_ATTACK: return value_of(log2_of(p->open_attack * 1000.0f) * (1.0f / 11.96578f));
+    case J_OPEN_DECAY: return value_of(log2_of(p->open_decay * 200.0f) * (1.0f / 10.96578f));
+    case J_OPEN_SUSTAIN: return value_of(p->open_sustain);
+    case J_PRESS: return value_of(p->press);
+    case J_STRIKE: return value_of(p->strike);
+    case J_PUFF: return value_of(p->puff);
+    case J_BEND_TIME: return value_of(log2_of(p->bend_time * 2000.0f) * (1.0f / 11.96578f));
+    case J_BAND: return value_of(p->band);
+    case J_SQUELCH: return value_of(p->squelch);
+    case J_SQUELCH_TIME: return value_of(log2_of(p->squelch_time * 2000.0f) * (1.0f / 11.96578f));
+    case J_VARY: return value_of(p->vary);
+    case J_WANDER: return value_of(p->wander * (1.0f / 48.0f));
+    case J_WANDER_SPEED: return value_of(log2_of(p->wander_speed * 20.0f) * (1.0f / 8.0f));
+    case J_GROW: return value_of(p->grow * 0.125f);
+    case J_UNEVEN: return value_of(p->uneven);
+    case J_VOWEL: return value_of(p->vowel);
+    case J_MOUTH_LOW: return value_of(snd_clamp(p->mouth[0], 0.0f, 132.0f) * (1.0f / 132.0f));
+    case J_MOUTH_HIGH: return value_of(snd_clamp(p->mouth[1], 0.0f, 132.0f) * (1.0f / 132.0f));
+    case J_MOUTH_TO_LOW: return value_of(snd_clamp(p->mouth_to[0], 0.0f, 132.0f) * (1.0f / 132.0f));
+    case J_MOUTH_TO_HIGH: return value_of(snd_clamp(p->mouth_to[1], 0.0f, 132.0f) * (1.0f / 132.0f));
+    case J_MOUTH_TIME: return value_of(log2_of(p->mouth_time * 2000.0f) * (1.0f / 15.28771f));
+    case J_MOTION_MOUTH: return value_of(p->motion_mouth);
+    case J_BEATS: return place_value(J_BEATS, snd_beat_place_of(p->beats));
+    case J_DIRT: return value_of(p->dirt);
+    case J_RESTART: return place_value(J_RESTART, p->restart ? 1u : 0u);
+    case J_SUB_DOWN: return place_value(J_SUB_DOWN, p->sub_down ? 1u : 0u);
     default: return job_base(job);
     }
 }
@@ -282,6 +321,17 @@ static void rig_apply(snd_rig_t *r, const set_t *s, uint32_t sound, uint32_t job
         rig_apply(r, s, 0, J_TIME, beat_seconds);
         return;
     case J_SPEED: if (sound < SOUND_DRUMS) snd_part_speed(&r->part[sound], 1.0f / (SPEED_BEATS[job_place(job, value)] * beat_seconds)); return;
+    case J_BEATS:
+        if (sound < SOUND_DRUMS) {
+            snd_rig_set(r, sound, SND_BEATS, value);
+            snd_rig_tempo(r, r->beat);
+            for (uint32_t k = 0; k < SOUND_DRUMS; k++) {
+                int32_t moved = s->value[k][J_SPEED];
+                if (moved != set_base(s, k, J_SPEED)) snd_part_speed(&r->part[k], 1.0f / (SPEED_BEATS[job_place(J_SPEED, moved)] * r->beat));
+                else if (k == sound && r->part[k].patch.beats <= 0.0f) snd_part_speed(&r->part[k], set_sound(s, k)->patch.speed);
+            }
+        }
+        return;
     case J_PITCH:
         if (sound < SOUND_DRUMS) snd_part_pitch(&r->part[sound], (float)pitch_steps(s, job_place(job, value)));
         else snd_rig_set(r, sound, SND_PITCH, value);

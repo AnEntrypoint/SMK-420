@@ -150,14 +150,14 @@ k1-k8@para:m	K5	M A	BITE	-	-	-	tap BT	message	radio turns 15 4	-	stays
 k1-k8@para:m	K6	M A	-	-	-	-	tap BT	message	radio turns 15 5	-	stays
 k1-k8@para:m	K7	M A	INTERVAL	-	-	-	tap BT	message	radio turns 15 6	-	stays
 k1-k8@para:m	K8	M A	-	-	-	-	tap BT	message	radio turns 15 7	-	stays
-k1@para:s	K1	S K	WIDTH	0	100	-	-	lead	high width over low by 3	PARA faint	repeats
-k2@para:s	K2	S K	MOTION	0	100	-	-	held	high differs from low	PARA faint	repeats
-k3@para:s	K3	S K	SPEED	"8 BARS"	"1/32"	-	down PARA; given hold; dial K2 100; up PARA	held	high differs from low	PARA faint	repeats
-k4@para:s	K4	S K	ENVELOPE	-100	100	-	-	lead	high brightness over low by 0.3	PARA faint	repeats
-k5@para:s	K5	S K	BITE	0	100	-	-	lead	high brightness over low by 0.2	PARA faint	repeats
-k6@para:s	K6	S K	-	-100	100	-	-	lead	high brightness over low by 1	PARA faint	repeats
-k7@para:s	K7	S K	INTERVAL	-24	24	-	-	lead	high differs from low	PARA faint	repeats
-k8@para:s	K8	S K	-	-	-	-	-	two notes	low has key U13; high lacks key U13; high has key U20	PARA faint	repeats
+k1@para:s	K1	S K	WIDTH	0	100	-	-	by hand	para-inside-the-sound	-	-
+k2@para:s	K2	S K	MOTION	0	100	-	-	by hand	para-inside-the-sound	-	-
+k3@para:s	K3	S K	SPEED	"8 BARS"	"1/32"	-	down PARA; given hold; dial K2 100; up PARA	by hand	para-inside-the-sound	-	-
+k4@para:s	K4	S K	ENVELOPE	-100	100	-	-	by hand	para-inside-the-sound	-	-
+k5@para:s	K5	S K	BITE	0	100	-	-	by hand	para-inside-the-sound	-	-
+k6@para:s	K6	S K	-	-100	100	-	-	by hand	para-inside-the-sound	-	-
+k7@para:s	K7	S K	INTERVAL	-24	24	-	-	by hand	para-inside-the-sound	-	-
+k8@para:s	K8	S K	-	-	-	-	-	by hand	para-inside-the-sound	-	-
 f1-f4@para	F1	S K	ATTACK	-	-	-	-	lead	high level under low by 10	PARA faint	repeats
 f1-f4@para	F2	S K	DECAY	-	-	-	down PARA; given hold; fader F3 300; fader F3 0; up PARA	lead long	high level over low by 6 from 800	PARA faint	repeats
 f1-f4@para	F3	S K	SUSTAIN	-	-	-	-	lead long	high level over low by 6 from 800 or silent	PARA faint	repeats

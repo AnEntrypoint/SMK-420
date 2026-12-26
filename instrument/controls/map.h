@@ -110,7 +110,34 @@ enum { FROM_ZERO, FROM_MIDDLE, FROM_RIGHT, IN_PLACES };
     X(TREMOLO, "TREMOLO", OF_LOOP, FROM_ZERO, 0, 0, 1) \
     X(SHORTEN, "SHORTEN", OF_LOOP, FROM_ZERO, 0, 0, 1) \
     X(SWELL, "SWELL", OF_LOOP, FROM_ZERO, 0, 0, 1) \
-    X(DROPS, "DROPS", OF_LOOP, FROM_ZERO, 0, 0, 1)
+    X(DROPS, "DROPS", OF_LOOP, FROM_ZERO, 0, 0, 1) \
+    X(TRACK, "KEY TRACK", PER_SOUND, FROM_MIDDLE, 0, 8192, 1) \
+    X(OPEN_ATTACK, "OPEN ATTACK", PER_SOUND, FROM_ZERO, 0, 0, 1) \
+    X(OPEN_DECAY, "OPEN DECAY", PER_SOUND, FROM_ZERO, 0, 0, 1) \
+    X(OPEN_SUSTAIN, "OPEN SUS", PER_SOUND, FROM_ZERO, 0, 0, 1) \
+    X(PRESS, "PRESS", PER_SOUND, FROM_ZERO, 0, 0, 1) \
+    X(STRIKE, "STRIKE", PER_SOUND, FROM_ZERO, 0, 0, 1) \
+    X(PUFF, "PUFF", PER_SOUND, FROM_ZERO, 0, 0, 1) \
+    X(BEND_TIME, "BEND TIME", PER_SOUND, FROM_ZERO, 0, 0, 1) \
+    X(BAND, "BAND", PER_SOUND, FROM_ZERO, 0, 0, 1) \
+    X(SQUELCH, "SQUELCH", PER_SOUND, FROM_ZERO, 0, 0, 1) \
+    X(SQUELCH_TIME, "SQUELCH T", PER_SOUND, FROM_ZERO, 0, 0, 1) \
+    X(VARY, "VARY", PER_SOUND, FROM_ZERO, 0, 0, 1) \
+    X(WANDER, "WANDER", PER_SOUND, FROM_ZERO, 0, 0, 1) \
+    X(WANDER_SPEED, "WANDER RATE", PER_SOUND, FROM_ZERO, 0, 0, 1) \
+    X(GROW, "GROW", PER_SOUND, FROM_ZERO, 0, 0, 1) \
+    X(UNEVEN, "UNEVEN", PER_SOUND, FROM_ZERO, 0, 0, 1) \
+    X(VOWEL, "VOWEL", PER_SOUND, FROM_ZERO, 0, 0, 1) \
+    X(MOUTH_LOW, "MOUTH 1", PER_SOUND, FROM_ZERO, 0, 0, 1) \
+    X(MOUTH_HIGH, "MOUTH 2", PER_SOUND, FROM_ZERO, 0, 0, 1) \
+    X(MOUTH_TO_LOW, "TO MOUTH 1", PER_SOUND, FROM_ZERO, 0, 0, 1) \
+    X(MOUTH_TO_HIGH, "TO MOUTH 2", PER_SOUND, FROM_ZERO, 0, 0, 1) \
+    X(MOUTH_TIME, "MOUTH TIME", PER_SOUND, FROM_ZERO, 0, 0, 1) \
+    X(MOTION_MOUTH, "MOUTH MOVE", PER_SOUND, FROM_ZERO, 0, 0, 1) \
+    X(BEATS, "BEATS", PER_SOUND, FROM_ZERO, 16, 0, 1) \
+    X(DIRT, "DIRT", PER_SOUND, FROM_ZERO, 0, 0, 1) \
+    X(RESTART, "RESTART", PER_SOUND, FROM_ZERO, 2, 0, 1) \
+    X(SUB_DOWN, "SUB DOWN", PER_SOUND, FROM_ZERO, 2, 0, 1)
 
 #define JOB_NAME(id, name, scope, draw, places, base, repeats) J_##id,
 enum { JOBS(JOB_NAME) J_COUNT };
@@ -163,4 +190,12 @@ static int32_t job_base(uint32_t job)
 static uint32_t job_place(uint32_t job, int32_t value)
 {
     return (uint32_t)((value * (JOB[job].places - 1) + VALUE_TOP / 2) / VALUE_TOP);
+}
+
+#include "banks.h"
+
+static uint32_t job_banked(uint32_t page, uint32_t side, uint32_t control, const uint8_t *bank)
+{
+    if (page == PAGE_PARA && side == SIDE_SMK && bank && bank[control]) return bank[control];
+    return job_at(page, side, control);
 }

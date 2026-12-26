@@ -16,6 +16,11 @@ static void the_map_is_whole(void)
         EXPECT("no control is ever dead", job != J_NONE);
         reached[job] = 1;
     }
+    for (uint32_t number = SND_BANK_FIRST; number <= SND_BANK_LAST; number++) for (uint32_t c = 0; c < CONTROL_COUNT; c++) {
+        uint32_t job = SND_BANK[number][c];
+        EXPECT("every banked sound fills all twelve controls", job != J_NONE && job < J_COUNT && JOB[job].scope == PER_SOUND);
+        if (job < J_COUNT) reached[job] = 1;
+    }
     for (uint32_t job = 1; job < J_COUNT; job++) {
         EXPECT("every job has a place", reached[job] || job == J_SOUND || job == J_KIT);
         EXPECT("its base is in range", job_base(job) >= 0 && job_base(job) <= VALUE_TOP);

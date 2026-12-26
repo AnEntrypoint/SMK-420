@@ -373,12 +373,13 @@ static what_t what_at(const instrument_t *i, uint32_t hold, uint32_t control)
     if ((page == PAGE_LOOPS || hold == NO_HOLD) && drum != NOBODY && drum_turns(&i->now, drum, control)) return (what_t){WHAT_DRUM, 0, (uint8_t)control, control == RUMBLE_KNOB ? (uint8_t)SND_KICK : (uint8_t)drum};
     if (hold == NO_HOLD && i->automation && control < CONTROL_KNOBS) return (what_t){WHAT_LIVE, (uint8_t)sound, (uint8_t)(J_PUMP + control), 0};
     if (page == PAGE_FIXED && i->station && hold == NO_HOLD && control < CONTROL_KNOBS) page = PAGE_PARA;
+    const uint8_t *bank = page == PAGE_PARA ? sound_bank(set_sound(&i->now, sound)->number) : 0;
     if (page == PAGE_LOOPS) {
         if (i->picked_loop == NOBODY) return (what_t){WHAT_VALUE, (uint8_t)sound, (uint8_t)job_at(PAGE_FIXED, SIDE_SMK, control), 0};
         if (control >= CONTROL_KNOBS) return (what_t){WHAT_LEVEL, 0, (uint8_t)(i->picked_loop / 4u * 4u + control - CONTROL_KNOBS), 0};
         return (what_t){WHAT_VALUE, (uint8_t)sound, (uint8_t)job_at(PAGE_FIXED, SIDE_SMK, control), 0};
     }
-    uint32_t job = job_at(page, SIDE_SMK, control);
+    uint32_t job = job_banked(page, SIDE_SMK, control, bank);
     if (hold == NOTE_REPEAT && control < CONTROL_KNOBS && brief_at(i, hold, control)) sound = SOUND_DRUMS;
     if (page == PAGE_SEQ && control < CONTROL_KNOBS) return (what_t){WHAT_LOOP, 0, (uint8_t)job, 0};
     return (what_t){WHAT_VALUE, (uint8_t)sound, (uint8_t)job, 0};

@@ -105,7 +105,7 @@ static void screen_controls(screen_live_t *s, const controls_t *c, uint32_t now_
     v->touched = s->touched ? (uint8_t)(s->touched - 1u) : SCR_NOBODY;
     for (uint32_t i = 0; i < CONTROL_COUNT; i++) {
         v->value[i] = held->get(held->self, hold, i);
-        v->base[i] = job_base(job_at(page, c->side, i));
+        v->base[i] = job_base(job_banked(page, c->side, i, v->bank));
     }
     for (uint32_t i = 0; i < 4u; i++) v->envelope[i] = plays->get(plays->self, PARA, F1 + i);
     v->cutoff = plays->get(plays->self, NO_HOLD, c->side ? K6 : K4);

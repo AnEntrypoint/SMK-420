@@ -36,6 +36,7 @@ typedef struct {
     const screen_extra_t *extra;
     const uint8_t (*notes)[SCREEN_PARTS];
     const uint32_t *shapes;
+    const uint8_t *bank;
     const screen_patch_t *patch;
     const screen_drum_t *drum;
     const char *family_name;
@@ -199,6 +200,17 @@ static void scr_say_value(char *to, uint32_t room, uint32_t shows, uint32_t plac
     case SCR_DECAY: scr_say_milliseconds(to, room, scr_doubled(5000u, (uint32_t)value * 11u / 4u)); break;
     case SCR_MILLISECONDS: scr_say_number(to, room, value * 120 / VALUE_TOP); scr_say(to, room, "ms"); break;
     case SCR_SWING: scr_say_number(to, room, 50 + value * 25 / VALUE_TOP); break;
+    case SCR_QUICK: scr_say_milliseconds(to, room, scr_doubled(500u, (uint32_t)value * 3u)); break;
+    case SCR_LONG: scr_say_milliseconds(to, room, scr_doubled(500u, (uint32_t)value * 61u / 16u)); break;
+    case SCR_NOTE: scr_say_number(to, room, (int32_t)(((uint32_t)value * 132u + VALUE_TOP / 2) / VALUE_TOP)); break;
+    case SCR_SEMIS: scr_say_number(to, room, (int32_t)(((uint32_t)value * 48u + VALUE_TOP / 2) / VALUE_TOP)); break;
+    case SCR_HZ: {
+        uint32_t hz100 = scr_doubled(5u, (uint32_t)value * 2u);
+        if (hz100 >= 10u) scr_say_tenths(to, room, (int32_t)((hz100 + 5u) / 10u));
+        else { scr_say(to, room, "0.0"); scr_say_number(to, room, (int32_t)hz100); }
+        scr_say(to, room, "Hz");
+        break;
+    }
     case SCR_ON: scr_say(to, room, place ? "ON" : "OFF"); break;
     default: scr_say(to, room, "-"); break;
     }
@@ -227,13 +239,13 @@ static uint32_t scr_job(const screen_view_t *v, uint32_t control)
 {
     static const uint8_t OF_DRUM[CONTROL_COUNT] = {J_REVERB, J_DELAY, J_TIME, J_TONE, J_RESONANCE, J_DRIVE, SCR_TUNE, J_SHAPE, J_KEYS, J_LOOPS, J_DRUMS, J_LENGTH};
     if (v->inputs && v->held && v->page == PAGE_GLOBE && control == K1) return J_FAR_INPUT;
-    if (v->station && !v->held && control < CONTROL_KNOBS) return v->side ? SCR_STATION[control] : job_at(PAGE_PARA, SIDE_SMK, control);
+    if (v->station && !v->held && control < CONTROL_KNOBS) return v->side ? SCR_STATION[control] : job_banked(PAGE_PARA, SIDE_SMK, control, v->bank);
     if (v->extra && control < CONTROL_KNOBS && ((v->extra->automation == AUTOMATION_HELD && v->extra->loop < 16u) || (v->extra->automation == AUTOMATION_LIVE && !v->held && !v->extra->drum_held))) return J_PUMP + control;
     if (scr_strip(v) && control < CONTROL_KNOBS) return job_at(PAGE_STRIP, SIDE_SMK, control);
     if (((v->held && v->page == PAGE_LOOPS) || (v->extra && v->extra->drum_held && !v->held)) && v->picks) return v->picks == SCR_PICKS_KICK && control == K3 ? SCR_RUMBLE : v->picks >= SCR_PICKS_DRUM ? OF_DRUM[control] : MAP[PAGE_FIXED][v->side][control];
     if (v->held && v->page == PAGE_PATCH && v->side && control == K4) return SCR_FILTER_TYPE;
     if (scr_strip(v)) return job_at(PAGE_STRIP, SIDE_SMK, control);
-    return job_at(v->page, v->side, control);
+    return job_banked(v->page, v->side, control, v->bank);
 }
 
 static int scr_of_hold(const screen_view_t *v, uint32_t control)
