@@ -105,5 +105,6 @@
     {"firmware":"ours","faults":"hangs"},
     {"firmware":"feeds","faults":"hangs"}
   ],
-  "worn": [{"firmware":"ours","faults":"worn"}]
+  "worn": [{"firmware":"ours","faults":"worn"}],
+  "pieces": [{"firmware":"ours","faults":"pieces"}]
 }
