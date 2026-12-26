@@ -737,10 +737,24 @@ fn store(s: &Stage, r: &mut Report) {
     }
 }
 
+fn shown_name(k: &mut Keyboard, shown: u32) -> String {
+    (0..32u32).map(|i| k.m.soc.read8(shown + 128 + i)).take_while(|&b| b != 0).map(|b| b as char).collect()
+}
+
 fn worn(s: &Stage, r: &mut Report) {
     let mut k = s.on("worn", None);
     k.m.soc.make_real(Reality::worn(), Some(FlashTimes::SLOWEST));
+    for f in 0..4u8 { k.act(Action::Adc { ch: 16 + f, value: 512 }); }
     k.wait(3000);
+    let shown = s.symbol("shown");
+    let rest = shown_name(&mut k, shown);
+    let mut flipped: Vec<String> = vec![];
+    for _ in 0..10u32 {
+        k.wait(200);
+        let now = shown_name(&mut k, shown);
+        if now != rest && !flipped.contains(&now) { flipped.push(now); }
+    }
+    r.expect(&format!("worn noise on resting faders leaves the screen at rest ({rest:?}; flipped to {flipped:?})"), flipped.is_empty());
     let mut dumb = vec![];
     for round in 0..3u32 {
         for key in 12..37u8 {
