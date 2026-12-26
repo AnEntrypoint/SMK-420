@@ -24,7 +24,7 @@ static int key_repeats(uint32_t key)
 
 static int key_known(uint32_t key)
 {
-    if (key < KEY_DRUMS) return key % JOB_ROOM < J_COUNT;
+    if (key < KEY_DRUMS) return key % JOB_ROOM < J_IN_SET;
     return key < KEY_LOOPS || (of_loop(key) && (key - KEY_LOOPS) % OWN_ROOM < OWN_COUNT);
 }
 

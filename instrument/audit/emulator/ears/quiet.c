@@ -8,7 +8,7 @@ const unsigned places[] = {
     offsetof(instrument_t, now) + offsetof(set_t, value) + 2 * J_OUTPUT,
     offsetof(instrument_t, now) + offsetof(set_t, value) + 2 * J_DRUMS,
     offsetof(instrument_t, now) + offsetof(set_t, value) + 2 * J_FILTER,
-    2 * J_COUNT,
+    2 * J_IN_SET,
     offsetof(instrument_t, controls) + offsetof(controls_t, place),
     offsetof(instrument_t, loops) + offsetof(loops_t, loop),
     sizeof(loop_t),

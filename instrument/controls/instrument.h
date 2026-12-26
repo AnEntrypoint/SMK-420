@@ -329,7 +329,7 @@ SND_RARE static void instrument_refresh(instrument_t *i)
         uint32_t s = i->refresh_sound, j = i->refresh_job;
         if (s < SOUND_COUNT) {
             if (slot_of(j, s) == s && j != J_TEMPO && !(s < SOUND_DRUMS && inside_untouched(i, s, j))) instrument_apply(i, s, j);
-            if (++i->refresh_job == J_COUNT) { i->refresh_job = 0; i->refresh_sound++; }
+            if (++i->refresh_job == J_IN_SET) { i->refresh_job = 0; i->refresh_sound++; }
         } else {
             uint32_t d = s - SOUND_COUNT;
             if (d == KIT_DRUMS) { i->refreshing = 0; return; }

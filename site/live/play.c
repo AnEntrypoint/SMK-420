@@ -167,7 +167,7 @@ static void fact_colour(const char *name, colour_t c)
 {
     fact_text(name); fact(":["); fact_number(c.red); fact(","); fact_number(c.green); fact(","); fact_number(c.blue); fact("],");
 }
-#define JOB_ID(id, name, scope, draw, places, base, repeats) #id,
+#define JOB_ID(id, name, scope, draw, places, base, repeats) [J_##id] = #id,
 static const char *const JOB_IDS[J_COUNT] = {JOBS(JOB_ID)};
 #undef JOB_ID
 #define LIST(name, table) fact_list(name, table[0], sizeof table[0], sizeof table / sizeof table[0])

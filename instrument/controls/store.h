@@ -20,18 +20,21 @@ static int key_stored(uint32_t key)
 {
     uint32_t job = key % JOB_ROOM;
     if (key >= KEY_DRUMS) return key < KEY_LOOPS;
-    return job && job < J_COUNT && job != J_FAMILY && job != J_SOUND && job != J_KIT && (JOB[job].scope == PER_SOUND || (JOB[job].scope == OF_ALL && key < JOB_ROOM));
+    return job && job < J_IN_SET && job != J_FAMILY && job != J_SOUND && job != J_KIT && (JOB[job].scope == PER_SOUND || key < JOB_ROOM);
 }
+static uint32_t kept_of_key(uint32_t key) { uint32_t job = key % JOB_ROOM; return key < KEY_DRUMS && job < J_COUNT ? key - job + KEPT_OF_JOB[job] : key; }
+static uint32_t key_of_kept(uint32_t kept) { uint32_t job = kept % JOB_ROOM; return kept < KEY_DRUMS && job < KEPT_COUNT ? kept - job + JOB_OF_KEPT[job] : kept; }
 static int16_t *set_at(set_t *s, uint32_t key) { return key < KEY_DRUMS ? &s->value[key / JOB_ROOM][key % JOB_ROOM] : &s->drum[(key - KEY_DRUMS) / CONTROL_COUNT][(key - KEY_DRUMS) % CONTROL_COUNT]; }
 
 static void put_words(writer_t *w, const set_t *s, const set_t *plain, uint32_t from, uint32_t to)
 {
     uint32_t next = from;
-    for (uint32_t key = from; key < to; key++) {
+    for (uint32_t kept = from; kept < to; kept++) {
+        uint32_t key = key_of_kept(kept);
         if (!key_stored(key) || *set_at((set_t *)(uintptr_t)s, key) == *set_at((set_t *)(uintptr_t)plain, key)) continue;
-        put_number(w, key - next + 1u);
+        put_number(w, kept - next + 1u);
         put_two(w, (uint32_t)*set_at((set_t *)(uintptr_t)s, key));
-        next = key + 1u;
+        next = kept + 1u;
     }
     put_number(w, 0);
 }
@@ -39,10 +42,10 @@ static void put_words(writer_t *w, const set_t *s, const set_t *plain, uint32_t 
 static void take_words(reader_t *r, set_t *s, uint32_t from, uint32_t to)
 {
     for (uint32_t next = from, skip; !r->over && (skip = take_number(r)) != 0u && skip <= to - next;) {
-        uint32_t key = next + skip - 1u;
+        uint32_t kept = next + skip - 1u, key = key_of_kept(kept);
         int32_t value = value_fit((int16_t)take_two(r));
         if (key_stored(key)) *set_at(s, key) = (int16_t)value;
-        next = key + 1u;
+        next = kept + 1u;
     }
 }
 
@@ -222,7 +225,7 @@ static void put_lines(writer_t *w, const instrument_t *i, int moments)
         if (e->taking || (e->state != LINE_ON && !(e->state == LINE_ASLEEP && kept))) continue;
         writer_byte(w, (e->pad + 1u) | (kept ? STORED_KEPT : 0u) | (e->state == LINE_ASLEEP ? STORED_ASLEEP : 0u));
         if (kept) put_two(w, kept);
-        put_two(w, e->key);
+        put_two(w, kept_of_key(e->key));
         put_two(w, (uint32_t)e->before);
         put_two(w, (uint32_t)e->live);
         put_number(w, e->nodes);
@@ -542,7 +545,7 @@ static int bring_builds(instrument_t *i)
 static int bring_line(instrument_t *i)
 {
     reader_t *r = &i->bring.reader;
-    uint32_t first = reader_byte(r), pad = first & 31u, kept = first & STORED_KEPT ? take_two(r) : 0u, key = take_two(r), span = 0;
+    uint32_t first = reader_byte(r), pad = first & 31u, kept = first & STORED_KEPT ? take_two(r) : 0u, key = key_of_kept(take_two(r)), span = 0;
     if (!pad || r->over) return 0;
     line_t come = {.key = (uint16_t)key, .born = i->swapped_step, .pad = (uint8_t)(pad - 1u), .state = LINE_COMING};
     come.before = (int16_t)value_fit((int16_t)take_two(r));

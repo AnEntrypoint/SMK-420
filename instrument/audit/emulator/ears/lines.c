@@ -7,7 +7,7 @@ const unsigned places[] = {
     offsetof(line_t, kept),
     LINE_ON,
     offsetof(instrument_t, now) + offsetof(set_t, value),
-    J_COUNT * 2,
+    J_IN_SET * 2,
     J_FILTER,
     J_REVERB,
     J_DELAY,

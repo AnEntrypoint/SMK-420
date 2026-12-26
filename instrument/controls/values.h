@@ -9,7 +9,7 @@ enum { FAMILIES = SND_FAMILIES, KIT_DRUMS = SND_DRUMS, LEVELS = 16, SPEED_PLACES
 _Static_assert((int)SOUND_BASS == (int)SND_BASS && (int)SOUND_LEAD == (int)SND_LEAD && (int)SOUND_STAB == (int)SND_STAB && (int)SOUND_PAD == (int)SND_PAD && (int)SOUND_DRUMS == (int)SND_TRACK_DRUMS, "one order of sounds");
 
 typedef struct {
-    _Alignas(4) int16_t value[SOUND_COUNT][J_COUNT];
+    _Alignas(4) int16_t value[SOUND_COUNT][J_IN_SET];
     int16_t drum[KIT_DRUMS][CONTROL_COUNT];
     uint16_t playing;
     uint8_t level[LEVELS], chord[SOUND_COUNT], moves[SOUND_COUNT], wave[SOUND_COUNT];
@@ -250,7 +250,7 @@ static void set_drums(set_t *s)
 static void set_chosen(set_t *s, const choice_t37 *c)
 {
     memset(s, 0, sizeof *s);
-    for (uint32_t sound = 0; sound < SOUND_COUNT; sound++) for (uint32_t job = 0; job < J_COUNT; job++) s->value[sound][job] = (int16_t)job_base(job);
+    for (uint32_t sound = 0; sound < SOUND_COUNT; sound++) for (uint32_t job = 0; job < J_IN_SET; job++) s->value[sound][job] = (int16_t)job_base(job);
     for (uint32_t sound = 0; sound < SOUND_DRUMS; sound++) {
         s->value[sound][J_SOUND] = (int16_t)c->sound[sound];
         set_inside(s, sound);

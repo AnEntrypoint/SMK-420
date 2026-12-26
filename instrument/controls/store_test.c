@@ -842,7 +842,7 @@ static void mine_by_pads(void)
     in.now.sound = in.route.sound = SOUND_LEAD;
     in.now.value[SOUND_LEAD][J_SOUND] = (int16_t)snd_sound(SOUND_LEAD, 2)->number;
     set_fresh(&in.now, SOUND_LEAD);
-    int16_t lead_was[J_COUNT];
+    int16_t lead_was[J_IN_SET];
     uint32_t apart = 0;
     for (uint32_t j = 1; j < J_COUNT; j++) if (JOB[j].scope == PER_SOUND && j != J_SOUND && set_base(&in.moment[0], SOUND_BASS, j) != set_base(&in.now, SOUND_LEAD, j)) { in.now.value[SOUND_LEAD][j] = (int16_t)set_base(&in.moment[0], SOUND_BASS, j); apart++; }
     EXPECT("a lead rests elsewhere than a bass", apart);
@@ -860,7 +860,7 @@ static void mine_by_pads(void)
     power_on();
     two_loops();
     uint32_t lead = (uint32_t)in.now.value[SOUND_LEAD][J_SOUND], kit = set_kit(&in.now), sum = loops_sum(&in.loops);
-    int16_t bass[J_COUNT];
+    int16_t bass[J_IN_SET];
     memcpy(bass, in.now.value[SOUND_BASS], sizeof bass);
     press(PATCH);
     EXPECT("MINE is there, the set stays dark in it", patch_there(&in) >> PATCHES_MINE & 1u && patch_mine(&in) == (1u << 2 | 1u << 4));
@@ -893,7 +893,7 @@ static void every_kind_of_sound_comes_back(void)
             in.now.value[s][j] = (int16_t)set_base(&in.now, other, j);
         }
         in.now.value[s][J_ARP_OCTAVES] = (int16_t)set_base(&in.moment[0], SOUND_BASS, J_ARP_OCTAVES);
-        int16_t was[J_COUNT];
+        int16_t was[J_IN_SET];
         memcpy(was, in.now.value[s], sizeof was);
         stored_what = 2; stored_place = 1;
         EXPECT("a sound of each kind stored", stores_set() && apart);
@@ -996,6 +996,33 @@ static void what_a_loop_keeps_flat_comes_back(void)
     const line_t *e = lines_find(&in.lines, own_key(1, OWN_FILTER));
     EXPECT("the loop's delay", in.loops.loop[0].own[OWN_DELAY] == 12287);
     EXPECT("and the other's move after it", e && line_runs(e));
+}
+
+static void a_move_inside_a_sound_keeps_its_number(void)
+{
+    static const struct { uint8_t job, kept; } NUMBER[] = {{J_REVERB, 1}, {J_FILTER, 4}, {J_LENGTH, 12}, {J_CLOUD, 18}, {J_WIDTH, 33}, {J_RELEASE, 44}, {J_CHORD_SPREAD, 78}, {J_GROOVE, 81}, {J_TRACK, 99}, {J_SUB_DOWN, 125}};
+    for (uint32_t n = 0; n < sizeof NUMBER / sizeof *NUMBER; n++) for (uint32_t s = 0; s < SOUND_COUNT; s++) {
+        EXPECT("the number a set is stored under stays", kept_of_key(s * JOB_ROOM + NUMBER[n].job) == s * JOB_ROOM + NUMBER[n].kept);
+        EXPECT("and is found again", key_of_kept(s * JOB_ROOM + NUMBER[n].kept) == s * JOB_ROOM + NUMBER[n].job);
+    }
+    for (uint32_t key = KEY_DRUMS; key < KEY_LIVE; key++) EXPECT("a drum or a loop has one number", kept_of_key(key) == key && key_of_kept(key) == key);
+    memset(chip, 0xFF, sizeof chip);
+    power_on();
+    two_loops();
+    wait(500);
+    uint32_t key = sound_key(in.now.sound, J_ENVELOPE);
+    for (uint32_t n = 0; n < 20u; n++) { hand_turns(&in, key, (int32_t)(3000u + n * 400u)); wait(20); }
+    wait(700);
+    const line_t *e = lines_find(&in.lines, key);
+    EXPECT("a move of ENVELOPE is there", e && line_runs(e));
+    uint32_t nodes = e ? e->nodes : 0u;
+    stored_what = 0; stored_place = 1;
+    EXPECT("stored", stores_set());
+    power_on();
+    load(1);
+    wait(300);
+    e = lines_find(&in.lines, key);
+    EXPECT("and comes back to ENVELOPE", e && line_runs(e) && e->nodes == nodes);
 }
 
 static void a_change_that_waits_is_stored(void)
@@ -1166,6 +1193,7 @@ int main(void)
 {
     mine_by_pads();
     every_kind_of_sound_comes_back();
+    a_move_inside_a_sound_keeps_its_number();
     a_change_that_waits_is_stored();
     a_take_thrown_and_back_is_stored();
     a_move_past_its_loop_is_stored();

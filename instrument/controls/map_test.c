@@ -30,8 +30,7 @@ static void the_map_is_whole(void)
     for (uint32_t k = K1; k <= K2; k++) EXPECT("same place on both sides", MAP[PAGE_FIXED][0][k] == MAP[PAGE_FIXED][1][k]);
 }
 
-enum { STORED_JOBS = J_DROPS + 1 };
-#define JOBS_IN_ORDER 0x82ECF485u
+#define JOBS_IN_ORDER 0x0DC7F153u
 static lines_t l;
 static int32_t reads(uint32_t ticks) { const line_t *e = lines_find(&l, 7); return e ? line_value(&l, e, ticks) : -1; }
 
@@ -145,9 +144,13 @@ static void hands_need_few_bends(void)
 static void the_order_of_jobs_is_stored(void)
 {
     uint32_t sum = 2166136261u;
-    for (uint32_t job = 0; job < STORED_JOBS; job++) for (const char *c = JOB[job].name; ; c++) { sum = (sum ^ (uint8_t)*c) * 16777619u; if (!*c) break; }
+    for (uint32_t job = 0; job < KEPT_COUNT; job++) for (const char *c = JOB[JOB_OF_KEPT[job]].name; ; c++) { sum = (sum ^ (uint8_t)*c) * 16777619u; if (!*c) break; }
     if (sum != JOBS_IN_ORDER) printf("jobs in order: 0x%08x\n", sum);
     EXPECT("a new job goes to the end: sets keep the number of each", sum == JOBS_IN_ORDER);
+    for (uint32_t job = 0; job < J_COUNT; job++) {
+        EXPECT("a job and its stored number find each other", JOB_OF_KEPT[KEPT_OF_JOB[job]] == job);
+        EXPECT("a set holds a value for each job of a sound or of all, and for no other", (job < J_IN_SET) == (JOB[job].scope == PER_SOUND || JOB[job].scope == OF_ALL));
+    }
 }
 
 int main(void)
