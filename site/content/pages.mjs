@@ -190,14 +190,14 @@ export const sheet = ({ facts, valueOf, commit, date, lowOf, late }) => {
   return `<h1>SMK-420, all controls</h1>
 ${drawing()}
 <table class="map"><thead><tr><th>Hold</th>${[1, 2, 3, 4, 5, 6, 7, 8].map(n => `<th>K${n}</th>`).join('')}</tr></thead><tbody>
-${[0, 13, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(p => `<tr><th scope="row">${p ? names[p] : 'nothing'}</th>${[0, 1, 2, 3, 4, 5, 6, 7].map(n => `<td>${cell(knob(p, n))}</td>`).join('')}</tr>`).join('')}
+${[0, 13, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(p => p === 4 ? `<tr><th scope="row">PARA</th><td colspan="8">each sound has its own eight here, and its own four on the faders; the screen names them</td></tr>` : `<tr><th scope="row">${p ? names[p] : 'nothing'}</th>${[0, 1, 2, 3, 4, 5, 6, 7].map(n => `<td>${cell(knob(p, n))}</td>`).join('')}</tr>`).join('')}
 </tbody></table>
 <table class="map"><thead><tr><th>Low keys</th>${['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'].map(n => `<th>${n}</th>`).join('')}</tr></thead><tbody>
 ${[['nothing', facts.drums.map(d => d.toLowerCase())], ...[3, 4, 5, 9, 10, 11].map(p => [names[p], lowOf(p)])].map(([name, list]) => `<tr><th scope="row">${name}</th>${list.map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}
 </tbody></table>
 <div class="cols"><div><h2>Tap</h2><p><b>PATCH</b> next sound · <b>FX</b> effects clean · <b>KNOB BANK</b> drop · <b>SEQ</b> all loops out, in · <b>FADER BANK</b> knobs are volume effects · <b>PARA</b> knobs on the inside · <b>ARP, NOTE REPEAT, SCALE, CHORD</b> on, off · <b>GLOBE</b> four times: tempo · <b>&lt;</b> undo · <b>&gt;</b> low keys play the KO · <b>OCTAVE</b> upper keys</p><h2>Tap twice</h2><p><b>ARP, NOTE REPEAT</b> stays on when you let go, one tap ends it · <b>SCALE</b> next scale</p></div>
 <div><h2>Pads</h2><p><b>empty</b> record · <b>red</b> close the loop · <b>green</b> mute · <b>yellow</b> play · <b>held ${facts.eraseMs / 1000} s</b> erase · with <b>&lt;</b> this pad's last change · with <b>SEQ</b> empty: keep what you played, full: pick · with <b>FADER BANK</b> pick, for the knobs and levels · with <b>PATCH</b> choose a sound: 1–4 BASS, 5–8 LEAD, 9–12 STAB, 13–16 PAD</p><h2>Clear</h2><p>Hold <b>GLOBE</b>, press the highest key: all loops gone. <b>&lt;</b> brings them back.</p></div>
-<div><h2>Faders</h2><p><b>1</b> keys · <b>2</b> loops · <b>3</b> drums · <b>4</b> length. With <b>PARA</b>: attack, decay, sustain, release. With <b>FADER BANK</b>: levels of four loops. With <b>GLOBE</b>: 4 is the output.</p>
+<div><h2>Faders</h2><p><b>1</b> keys · <b>2</b> loops · <b>3</b> drums · <b>4</b> length. With <b>PARA</b>: four of the sound's own, most often attack, decay, sustain, release. With <b>FADER BANK</b>: levels of four loops. With <b>GLOBE</b>: 4 is the output.</p>
 <h2>Store</h2><p>Stop the loops. Hold both <b>OCTAVE</b> 1 s: K1 what, K8 place, <b>OCTAVE +</b> stores, <b>OCTAVE −</b> leaves. Load: hold <b>GLOBE</b>, K8 place, low A.</p>
 <h2>When it hangs</h2><p>Hold <b>&lt;</b>, press <b>SEQ PLAY</b>: all notes off.</p></div></div>
 <p class="foot">In grey: not there yet. ${late ? `${late} ${late === 1 ? 'sentence' : 'sentences'} of the controls page still ${late === 1 ? 'has' : 'have'} the mark "Coming". ` : ''}Not ready to install. Source ${commit.slice(0, 7)}, ${date}. anentrypoint.github.io/SMK-420</p>`;
