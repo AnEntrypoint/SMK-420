@@ -35,7 +35,6 @@ The package of 69b0144 (run 51843145302) runs on the owner's keyboard since 26 D
 - `random`, sixth round (run 51842356608): 130 of 134 right. Three keys have their start hidden by CRUSH or by a sound that runs already, and one pad's light answers after 62 ms where 60 are allowed.
 - `random`, seventh round (run 51851095920, the package of 69b0144): 122 of 124 right. One key only joins at the next step of what runs; the other find was the reader's own: a button let go 8 ms after the last click of a knob,
   seen in one look. It takes them in the right order now.
-- `audit-parsers`, `loops_model`: the plain model does not know that a note just struck by hand is left out in its first round. `loops_model_past` leaves that out and is green.
 
 **Not judged, or changed since**
 - The PSY kits TAIL, LONG KICK and BREATH were changed in 7a5ccf7 and have no verdict of the blind judge since. DEEP TINE and LOW ORGAN have none on record.
@@ -61,3 +60,4 @@ The package of 69b0144 (run 51843145302) runs on the owner's keyboard since 26 D
 - The 27 new jobs made each set 270 bytes longer, and there are 23 sets in fast memory: 4,092 bytes too many (run 51943053795). A set now holds only the 93 jobs that have a value in it, not the 33 of loops and of the link (`map.h`, `J_IN_SET`).
 - What is stored keeps its numbers: a job is written under its place in `JOBS` (`KEPT_OF_JOB`, `JOB_OF_KEPT`), so sets stored with 69b0144 load as before. New jobs still go to the end of `JOBS`; there is room for two more (`JOB_ROOM` 128).
 - `instrument_test.c` turns all twelve controls of all 64 banks from end to end: each turns something, and `<` with PARA gives the sound back. It found that WIDTH took another spread at its first click and kept it after `<` (17 sounds, in 69b0144 too). It now starts at the spread of the sound.
+- `loops_model` now knows exactly which strikes the hand played, and `loops_model_past` is gone. It found one repeat: over a loop, a tap that began and ended before the same block, with its beat in that block, was heard again on the beat (`played_by_hand`, `loops_test.c`).
