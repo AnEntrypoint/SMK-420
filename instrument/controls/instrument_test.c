@@ -1438,6 +1438,46 @@ static void small_rules_of_sound(void)
     EXPECT("a roll starts no note whose end finds no place", !held);
 }
 
+static void a_bank_turns_its_own_sound_and_comes_back(void)
+{
+    enum { FIELDS = __builtin_offsetof(snd_patch_t, kind) / 4 };
+    typedef struct { snd_patch_t patch; float target[SND_CONTROLS]; } heard_as_t;
+#define HEARD_AS(to) do { memset(&(to), 0, sizeof(to)); memcpy(&(to).patch, &rig.part[s].patch, sizeof(snd_patch_t)); memcpy((to).target, rig.part[s].target, sizeof (to).target); } while (0)
+    static heard_as_t was, low, high, is;
+    fresh();
+    for (uint32_t number = SND_BANK_FIRST; number <= SND_BANK_LAST; number++) {
+        const snd_sound_t *at = snd_sound_numbered(number);
+        EXPECT("a bank belongs to a sound", at != 0);
+        if (!at) continue;
+        uint32_t s = at->patch.kind, dead = 0, lost = 0, others = 0;
+        in.now.sound = in.route.sound = (uint8_t)s;
+        value_put(&in, s, J_SOUND, (int32_t)number);
+        wait(60);
+        HEARD_AS(was);
+        for (uint32_t c = 0; c < CONTROL_COUNT; c++) {
+            what_t w = what_at(&in, PARA, c);
+            others += w.job != SND_BANK[number][c] || w.sound != s;
+            value_put(&in, s, w.job, 0); wait(3);
+            HEARD_AS(low);
+            value_put(&in, s, w.job, VALUE_TOP); wait(3);
+            HEARD_AS(high);
+            if (!memcmp(&low, &high, sizeof low)) { dead++; printf("%u %s: %s turns nothing\n", number, at->name, JOB[w.job].name); }
+        }
+        press(BACK); press(PARA); let(PARA); let(BACK);
+        wait(20);
+        HEARD_AS(is);
+        for (uint32_t n = 0; n < FIELDS + SND_CONTROLS; n++) {
+            float before = n < FIELDS ? ((const float *)&was.patch)[n] : was.target[n - FIELDS], after = n < FIELDS ? ((const float *)&is.patch)[n] : is.target[n - FIELDS];
+            if (snd_abs(after - before) > 0.02f * snd_abs(before) + 0.003f) { lost++; printf("%u %s: %s %u was %g, comes back as %g\n", number, at->name, n < FIELDS ? "field" : "target", n < FIELDS ? n : n - FIELDS, (double)before, (double)after); }
+        }
+        lost += (uint32_t)(memcmp(&was.patch.kind, &is.patch.kind, 7) != 0);
+        EXPECT("PARA holds the bank of the sound in hand", !others);
+        EXPECT("each control of a bank turns something", !dead);
+        EXPECT("< and PARA give the sound back as it was", !lost);
+    }
+#undef HEARD_AS
+}
+
 int main(int count, char **words)
 {
     uint32_t minutes = count > 1 ? (uint32_t)atoi(words[1]) : 4u;
@@ -1483,6 +1523,7 @@ int main(int count, char **words)
     taken_back();
     three_from_the_low_keys();
     every_job_has_a_place();
+    a_bank_turns_its_own_sound_and_comes_back();
     a_roll_ends();
     for (uint32_t seed = 1; seed <= 6 && bad < 20; seed++) { uint32_t was = bad; random_player(seed * 7919u, minutes); if (bad != was) printf("seed %u\n", seed); }
     printf("instrument: %u checks, %u wrong\n", checks, bad);
