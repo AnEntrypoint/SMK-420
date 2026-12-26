@@ -1470,7 +1470,8 @@ static void a_bank_turns_its_own_sound_and_comes_back(void)
             float before = n < FIELDS ? ((const float *)&was.patch)[n] : was.target[n - FIELDS], after = n < FIELDS ? ((const float *)&is.patch)[n] : is.target[n - FIELDS];
             if (snd_abs(after - before) > 0.02f * snd_abs(before) + 0.003f) { lost++; printf("FAIL %u %s: %s %u was %g, comes back as %g\n", number, at->name, n < FIELDS ? "field" : "target", n < FIELDS ? n : n - FIELDS, (double)before, (double)after); }
         }
-        lost += (uint32_t)(memcmp(&was.patch.kind, &is.patch.kind, 7) != 0);
+        const uint8_t *small_was = &was.patch.kind, *small_is = &is.patch.kind;
+        for (uint32_t n = 0; n < 7u; n++) if (small_was[n] != small_is[n]) { lost++; printf("FAIL %u %s: small field %u was %u, comes back as %u\n", number, at->name, n, small_was[n], small_is[n]); }
         EXPECT("PARA holds the bank of the sound in hand", !others);
         EXPECT("each control of a bank turns something", !dead);
         EXPECT("< and PARA give the sound back as it was", !lost);
