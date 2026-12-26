@@ -230,6 +230,7 @@ SND_RARE static void chain_lets_go(loops_t *l, uint32_t chain, uint16_t *link)
 {
     uint16_t gone = *link;
     if (l->last == gone) l->last = NO_NOTE;
+    for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) if (l->cursor[pad].note == gone) l->cursor[pad].ready = 0;
     for (uint32_t n = 0; n < l->opens; n++) if (l->open[n] == gone) l->open[n--] = l->open[--l->opens];
     *link = l->note[gone].next;
     l->note[gone].next = l->free;
@@ -370,6 +371,7 @@ static int note_ends(loops_t *l, const loop_t *p, note_t *n, uint32_t part, uint
     return 1;
 }
 
+static void cursor_sees(loops_t *l, uint32_t pad, uint32_t note, uint32_t lap);
 static int loops_note(loops_t *l, uint32_t part, uint32_t note, uint32_t velocity, uint32_t now)
 {
     if (l->take == NO_PAD) return 0;
@@ -386,6 +388,7 @@ static int loops_note(loops_t *l, uint32_t part, uint32_t note, uint32_t velocit
     if (velocity) {
         uint32_t i = chain_add(l, p->chain, (note_t){(uint16_t)at, OPEN, 0, (uint8_t)note, (uint8_t)velocity, (uint8_t)part, 1});
         if (i == NO_NOTE) return 0;
+        if (loop_full(p)) cursor_sees(l, l->take, i, loop_read_at(p, now) / p->content);
         if (l->opens < OPENS) l->open[l->opens++] = (uint16_t)i; else l->opens_lost = 1;
         return 1;
     }
@@ -586,6 +589,12 @@ static cursor_t cursor_next(const loops_t *l, const loop_t *p, cursor_t c)
 }
 
 static int64_t cursor_at(const loops_t *l, const loop_t *p, cursor_t c) { return (int64_t)loop_lap(p, c.lap) + (l->note[c.note].at < loop_lap_length(p, c.lap) ? l->note[c.note].at : 0); }
+
+static void cursor_sees(loops_t *l, uint32_t pad, uint32_t note, uint32_t lap)
+{
+    cursor_t new_one = {lap, (uint16_t)note, CURSOR_STANDS};
+    if (l->cursor[pad].ready == CURSOR_STANDS && cursor_at(l, &l->loop[pad], l->cursor[pad]) > cursor_at(l, &l->loop[pad], new_one)) l->cursor[pad] = new_one;
+}
 
 static cursor_t cursor_first(const loops_t *l, const loop_t *p, int64_t begin)
 {

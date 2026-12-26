@@ -360,6 +360,48 @@ static void a_tap_shorter_than_a_block_is_heard_once(void)
     EXPECT("and comes round once", mine == 1);
 }
 
+static uint32_t heard_of(uint32_t note)
+{
+    uint32_t n = 0;
+    for (uint32_t i = 0; i < heards; i++) n += heard[i].velocity && heard[i].note == note;
+    return n;
+}
+
+static void a_hit_before_the_next_note_of_a_loop_counts(void)
+{
+    fresh();
+    l.top = now;
+    EXPECT("records", loops_record(&l, 0, now, 0));
+    run(3000);
+    loops_note(&l, DRUM_PART, 40, 100, now);
+    run(20);
+    loops_note(&l, DRUM_PART, 40, 0, now);
+    run(820);
+    loops_finish(&l, now, 0);
+    run(3840 + 860);
+    EXPECT("overdubs", loops_overdub(&l, 0));
+    loops_note(&l, DRUM_PART, 36, 100, now);
+    run(20);
+    loops_note(&l, DRUM_PART, 36, 0, now);
+    run(3840 + 40);
+    heards = 0;
+    loops_note(&l, DRUM_PART, 41, 100, now);
+    run(20);
+    loops_note(&l, DRUM_PART, 41, 0, now);
+    run(300);
+    EXPECT("a hit beside it doesn't silence the one from the round before", heard_of(36) == 1 && !heard_of(41));
+    run(1000);
+    loops_note(&l, DRUM_PART, 42, 100, now);
+    run(200);
+    loops_unstrike(&l, DRUM_PART, 42, 0);
+    heards = 0;
+    run(1500);
+    EXPECT("one taken back leaves the notes after it", heard_of(40) == 1 && !heard_of(42));
+    heards = 0;
+    run(3840);
+    EXPECT("and every note comes round once", heard_of(36) == 1 && heard_of(40) == 1 && heard_of(41) == 1 && !heard_of(42));
+}
+
 static void the_last_hit_is_heard_once(void)
 {
     fresh();
@@ -535,6 +577,7 @@ int main(void)
     a_change_that_lands_keeps_the_downbeat();
     an_early_hit_over_a_loop_is_heard_once();
     a_tap_shorter_than_a_block_is_heard_once();
+    a_hit_before_the_next_note_of_a_loop_counts();
     the_last_hit_is_heard_once();
     months();
     a_paced_loop_begins_at_play();
