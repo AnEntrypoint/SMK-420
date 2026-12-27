@@ -54,6 +54,9 @@
     {"firmware":"newest","faults":"flicker wakes"},
     {"firmware":"counts","faults":"flicker"}
   ],
+  "long": [
+    {"firmware":"ours","faults":"long long_proof"}
+  ],
   "quiet": [
     {"firmware":"newest","faults":"long long_proof"}
   ],
