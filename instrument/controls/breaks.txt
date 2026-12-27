@@ -316,6 +316,7 @@ instrument.h|link_in_test.c|loops_resume(&i->loops, link_in_resumes(i));|loops_r
 instrument.h|link_in_test.c|link_in_starts(i, i->loops.top + BAR_TICKS)|i->loops.top + BAR_TICKS
 instrument.h|link_in_test.c|if (w.kind == WHAT_VALUE && w.job == J_TEMPO) link_in_hand_tempo(i);\n}|}
 heard.h|heard_test.c|heard_part_off(heard_t *h, uint32_t from, uint32_t part, heard_off_t off, void *self)\n{\n    from %= HEARD_FROM;|heard_part_off(heard_t *h, uint32_t from, uint32_t part, heard_off_t off, void *self)\n{\n    from %= HEARD_FROM; part = 0;
+instrument.h|link_in_test.c|(i->loops.top - now) % BAR_TICKS + BAR_TICKS) % BAR_TICKS|(i->loops.top - now) % LINK_IN_PHRASE + LINK_IN_PHRASE) % LINK_IN_PHRASE
 reading.h|test.c|if (fine - w->origin < near && w->origin - fine < near && now_ms|if (fine - w->centre < near && w->centre - fine < near && now_ms
 play.h|beat_test.c|return since < 0 ? 0u - ((uint32_t)-since + every - 1u) / every : (uint32_t)since / every;|return (uint32_t)since / every;
 moves.h|instrument_test.c|(uint32_t)(((int32_t)(i->loops.loop[pad].origin - i->loops.top) % (int32_t)SND_SHAPE_ROUND + (int32_t)SND_SHAPE_ROUND) % (int32_t)SND_SHAPE_ROUND)|(i->loops.loop[pad].origin - i->loops.top) % SND_SHAPE_ROUND

@@ -197,7 +197,7 @@ static void first_loops_land_on_the_grid(void)
     EXPECT("the first loop does not set the tempo", in.beat.far_bpm == 120000 && !link_in_tempo_request(&in.follow));
     EXPECT("nor the top", (in.loops.top - top) % LINK_IN_PHRASE == 0);
     wait(20000);
-    EXPECT("the KO starts once, on a phrase of the session", starts == 1 && (start_tick - in.loops.top) % LINK_IN_PHRASE == 0);
+    EXPECT("the KO starts once", starts == 1);
     EXPECT("grid held", away_ms(16) < 8);
     tap(PLAY);
     wait(3000);
@@ -207,7 +207,7 @@ static void first_loops_land_on_the_grid(void)
     wait(10);
     EXPECT("resumes on the grid of the session", !in.loops.stopped && away_ms(16) < 8 && in.loops.loop[0].state == LOOP_PLAYING);
     wait(12000);
-    EXPECT("the KO again on a phrase", starts == 1 && (start_tick - in.loops.top) % LINK_IN_PHRASE == 0 && away_ms(16) < 8);
+    EXPECT("the KO again on a bar of the session", starts == 1 && (start_tick - in.loops.top) % BAR_TICKS == 0 && away_ms(16) < 8);
     tap(PLAY);
     wait(2000);
     uint32_t held = 0;
@@ -287,6 +287,30 @@ static void the_player_asks_the_tempo(void)
     wait(3000);
     for (uint32_t n = 0; n < 4; n++) { tap(GLOBE); wait(300); }
     EXPECT("alone, a hand's tempo is still told", link_in_tempo_request(&in.follow));
+}
+
+static void a_start_waits_no_longer_than_alone(void)
+{
+    for (uint32_t followed = 0; followed < 2u; followed++) {
+        fresh();
+        if (followed) session(120, 1.0, 3);
+        wait(2000);
+        beat_loop(0);
+        uint32_t ended = instrument_tick(&in);
+        const loop_t *p = &in.loops.loop[0];
+        uint32_t turn = loop_ticks(p, loop_period(p));
+        wait(20000);
+        EXPECT("the first start at the next turn of the loop", starts == 1 && (int32_t)(start_tick - ended) <= (int32_t)turn && (start_tick - p->origin) % turn == 0);
+        tap(PLAY);
+        wait(3000);
+        while ((instrument_tick(&in) - in.loops.top) % LINK_IN_PHRASE / BEAT_TICKS != 1u) wait(10);
+        starts = 0;
+        uint32_t pressed = instrument_tick(&in);
+        tap(PLAY);
+        wait(12000);
+        EXPECT("after PLAY the start is at most a bar away", starts == 1 && (int32_t)(start_tick - pressed) <= BAR_TICKS + BEAT_TICKS / 8);
+        EXPECT("and on a bar", (start_tick - in.loops.top) % BAR_TICKS == 0 && (!followed || away_ms(4) < 12));
+    }
 }
 
 static void alone_the_first_loop_is_told(void)
@@ -376,6 +400,7 @@ int main(void)
     nothing_handed_changes_nothing();
     follows_a_session();
     first_loops_land_on_the_grid();
+    a_start_waits_no_longer_than_alone();
     the_grid_shifts_under_a_playing_loop();
     the_player_asks_the_tempo();
     alone_the_first_loop_is_told();
