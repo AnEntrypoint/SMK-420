@@ -90,7 +90,8 @@ static int fm1_power_init(void)
     vdc14 = fm1_p33_read(0x06u);
     sysvdd = fm1_p33_read(0x09u);
 #if defined(MELODEE_WIFI) && MELODEE_WIFI
-    return fm1_p33_timeouts == timeouts && (mode & 0x0Cu) != 0u &&
+    (void)mode;
+    return fm1_p33_timeouts == timeouts &&
 #else
     return fm1_p33_timeouts == timeouts && (mode & 0x0Cu) == 0x08u &&
 #endif
