@@ -80,7 +80,7 @@ A second package, built with `MELODEE_WIFI=1` by the `wifi` workflow (artifact `
 
 **What it does.** Five seconds after power-on it joins the open network `ticker` (channel 6, the lowest BSSID), takes an address by DHCP and joins the Link session (start and stop are not shared). The bottom line of the screen says where it is.
 Nothing is muted or buffered for it: keys, pads, MIDI and sound run in interrupts, and Wi-Fi is polled in the main loop with interrupts on. It hosts no network itself and carries no notes over Wi-Fi.
-It does not switch the 1.3 V regulator. The default package moves it to DC-DC, and that setting may survive a restart: switch the keyboard fully off and on once after installing.
+Its supply setup at boot is the default package's: 1.3 V on the DC-DC converter and the same raised voltages, as 69b0144 already runs on this keyboard. On top of that only the radio's own 1.2 V regulator is set, to automatic, as the radio starts.
 
 **First trial**
 1. Keep your own backup of the flash, and the package that runs now (69b0144 or f2c7d90).
@@ -109,7 +109,7 @@ It does not switch the 1.3 V regulator. The default package moves it to DC-DC, a
 - A crash or a watchdog reset while the radio ran leaves Wi-Fi off (`WIFI OFF: CRASHED`) until the keyboard is fully switched off and on. Two failed starts go to USB download mode by themselves.
 - Hold KNOB BANK and REC while switching on: USB download mode, before anything of Wi-Fi runs. Install the earlier package from the computer.
 
-**Only the keyboard can show:** that the radio receives and sends at all, the join, DHCP, how tight the beat stays, whether Bluetooth MIDI lags beside Wi-Fi, the current drawn on the linear regulator, clean flash reads and no click as the radio starts.
+**Only the keyboard can show:** that the radio receives and sends at all, the join, DHCP, how tight the beat stays, whether Bluetooth MIDI lags beside Wi-Fi, whether the supply holds with the radio drawing current, clean flash reads and no click as the radio starts.
 The emulator has no Wi-Fi radio: the block time it measures with Wi-Fi on has no frame in it. The join, the loss and rejoin and the hung radio run only on a computer, against a made-up radio (`firmware/radio/net/smk_wifi_test.c`).
 
 ## 2026-12-27: follows a Link session and a MIDI clock (not flashed)
