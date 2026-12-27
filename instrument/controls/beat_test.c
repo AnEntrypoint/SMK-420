@@ -260,9 +260,61 @@ static void a_top_a_moment_ahead(void)
     }
 }
 
+typedef struct { beat_t b; double far; uint32_t frames, next; } rests_t;
+
+static double rests_away(const rests_t *r)
+{
+    double away = (double)(r->b.at % ((uint64_t)BAR_TICKS << 32)) / 4294967296.0 / BEAT_TICKS - (r->far - 4 * (uint64_t)(r->far / 4));
+    while (away > 2) away -= 4;
+    while (away < -2) away += 4;
+    return away < 0 ? -away : away;
+}
+
+static void rests_heard(rests_t *r, double late_seconds, int may_jump) { beat_heard(&r->b, 120000, (uint32_t)((r->far - late_seconds * 2) * 1024) & 131071, may_jump); }
+
+static double rests_run(rests_t *r, double seconds, int may_jump)
+{
+    double worst = 0;
+    for (uint32_t until = r->frames + (uint32_t)(seconds * 750000 / 17); r->frames < until;) {
+        r->frames += 32;
+        r->far += 32.0 * 17 / 750000 * 2;
+        beat_run(&r->b, 32);
+        if (r->frames >= r->next) { r->next += 22182; rests_heard(r, 0, may_jump); }
+        if (rests_away(r) > worst) worst = rests_away(r);
+    }
+    return worst;
+}
+
+static void a_resting_keyboard_goes_where_the_beat_went(void)
+{
+    rests_t r = {.far = 8};
+    beat_start(&r.b);
+    rests_run(&r, 10, 1);
+    EXPECT("with the far beat", rests_away(&r) < 0.02);
+    r.far += 1.7;
+    rests_run(&r, 0.52, 1);
+    EXPECT("a far beat that jumped ahead is taken with its first message", rests_away(&r) < 0.02);
+    rests_run(&r, 10, 1);
+    r.far -= 1.7;
+    rests_run(&r, 1.2, 1);
+    EXPECT("one that fell back is taken when a second message says so", rests_away(&r) < 0.02);
+    rests_run(&r, 10, 1);
+    rests_heard(&r, 0.6, 1);
+    EXPECT("one late message moves nothing", rests_run(&r, 3, 1) < 0.05);
+    rests_heard(&r, 0.9, 1);
+    rests_heard(&r, 0.4, 1);
+    EXPECT("nor does a radio that held two back", rests_run(&r, 3, 1) < 0.05);
+    r.far += 1.7;
+    rests_run(&r, 3, 0);
+    EXPECT("while it plays the beat is only steered", rests_away(&r) > 1.5);
+    rests_run(&r, 0.6, 1);
+    EXPECT("and jumps as soon as it rests", rests_away(&r) < 0.02);
+}
+
 int main(void)
 {
     a_top_a_moment_ahead();
+    a_resting_keyboard_goes_where_the_beat_went();
     divides();
     a_day_without_drift();
     follows_a_radio();
