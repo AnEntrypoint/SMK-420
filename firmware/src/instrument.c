@@ -233,6 +233,7 @@ static void instrument_events(void)
         if ((status & 0xF0u) == 0x90u && value && (status & 15u) == SND_TRACK_DRUMS) instrument.drum_ms = fm1_ms ? fm1_ms : 1u;
         if ((status & 0xE0u) == 0x80u) instrument_note(status & 15u, note, (status & 0x10u) ? value : 0u);
         else if ((status & 0xF0u) == 0xB0u && (status & 15u) < SND_TRACKS) {
+            if ((note == 120u || note == 123u) && (status & 15u) < HEARD_PARTS) heard_part_off(&heard, from, status & 15u, heard_ends, 0);
             if (note == 91u) snd_rig_set(&rig, status & 15u, SND_TRACK_REVERB, (int32_t)value << 7);
             if (note == 93u) snd_rig_set(&rig, status & 15u, SND_TRACK_DELAY, (int32_t)value << 7);
             if (note == 74u) snd_rig_set(&rig, status & 15u, SND_FILTER, (int32_t)value << 7);
