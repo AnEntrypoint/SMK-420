@@ -29,6 +29,9 @@
     {"firmware":"ours","faults":"load","turn":6},
     {"firmware":"ours","faults":"store given_up","turn":7}
   ],
+  "planted": [
+    {"firmware":"planted","faults":"watched memory"}
+  ],
   "old": [
     {"firmware":"waits","faults":"store given_up"}
   ],
@@ -56,6 +59,9 @@
   ],
   "long": [
     {"firmware":"ours","faults":"long long_proof"}
+  ],
+  "long_proof": [
+    {"firmware":"ours","faults":"long_proof"}
   ],
   "quiet": [
     {"firmware":"newest","faults":"long long_proof"}

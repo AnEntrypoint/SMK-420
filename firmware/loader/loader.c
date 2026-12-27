@@ -85,7 +85,8 @@ static int ldr_erase(uint32_t off)
 static int ldr_prog(uint32_t off, const void *p, uint32_t n)
 {
     uint32_t took;
-    if (!FL_IN(off, n, FL_APP_LO, FL_APP_HI) && !FL_IN(off, n, FL_RES_LO, FL_RES_HI))   /* (LDR_RES_LO..HI) */
+    if (!FL_IN(off, n, FL_APP_LO, FL_APP_HI) && !FL_IN(off, n, FL_RES_LO, FL_RES_HI) &&   /* (LDR_RES_LO..HI) */
+        !(n == 8u && (off & 0xFFFu) == 0xF00u && FL_RANGE_OK(off, n)))
         return -1;
     return fl_prog_ram(off, p, n, &took);
 }

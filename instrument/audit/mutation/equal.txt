@@ -79,7 +79,7 @@ screen/live.h	longest = 0, longest_at = 0, turns	longest = 1, longest_at = 0, tu
 screen/live.h	longest = 0, longest_at = 0, turns	longest = 0, longest_at = 1, turns	only its quotient by the 256 of a bar is read, and 1 gives the same as 0
 screen/far.h	picked = f->picked < LOOP_COUNT ?	picked = f->picked <= LOOP_COUNT ?	at the loop count both branches give the loop count
 controls/instrument.h	if (i->picked_loop == NOBODY) return (what_t){WHAT_VALUE, (uint8_t)sound, (uint8_t)job_at(PAGE_FIXED, SIDE_SMK, control), 0};	if (i->picked_loop == NOBODY) return (what_t){WHAT_VALUE, (uint8_t)sound, (uint8_t)job_at(PAGE_FIXED, SIDE_SMK, control), 1};	the drum of a plain value is never read
-controls/instrument.h	(uint8_t)job_at(PAGE_FIXED, SIDE_SMK, control), 0}; } uint32_t job = job_at	(uint8_t)job_at(PAGE_FIXED, SIDE_SMK, control), 1}; } uint32_t job = job_at	the drum of a plain value is never read
+controls/instrument.h	(uint8_t)job_at(PAGE_FIXED, SIDE_SMK, control), 0}; } uint32_t job = job_banked	(uint8_t)job_at(PAGE_FIXED, SIDE_SMK, control), 1}; } uint32_t job = job_banked	the drum of a plain value is never read
 controls/instrument.h	i->moment[key].playing = 0; for (uint32_t pad = 0; pad < LOOP_COUNT; pad++)	i->moment[key].playing = 0; for (uint32_t pad = 0; pad <= LOOP_COUNT; pad++)	a seventeenth bit is cut off by the sixteen bits of playing
 controls/instrument.h	(count > 1u ? count - 1u : 1u)	(count > 2u ? count - 1u : 1u)	with two notes both arms give 1
 controls/instrument.h	(count > 1u ? count - 1u : 1u)	(count > 1u ? count - 1u : 2u)	with one note the spacing is never used
@@ -125,9 +125,8 @@ controls/loops.h	slot->chain = chain;	;	done already holds the same chain
 controls/loops.h	l->cursor[pad].ready = 0; loop_by_hand(l, pad, now, now);	; loop_by_hand(l, pad, now, now);	a pad that records was emptied through loop_put or loops_start and no run reads it, so ready is already 0
 controls/loops.h	(note_t){(uint16_t)at, OPEN, 0, (uint8_t)note	(note_t){(uint16_t)at, OPEN, 1, (uint8_t)note	chain_add overwrites next
 controls/loops.h	if ((int32_t)(p->origin - l->top) < 0) ahead	if ((int32_t)(p->origin - l->top) <= 0) ahead	at origin equal to top both ways give 0
-controls/loops.h	l->cursor[i].ready = 0; } l->top = now;	; } l->top = now;	a cursor is reused only when a read starts where the last one ended, and there it is still right
+controls/loops.h	l->cursor[i].ready = 0; } for (uint32_t i = 0; i < l->backs;	; } for (uint32_t i = 0; i < l->backs;	a cursor is reused only when a read starts where the last one ended, and there it is still right
 controls/loops.h	c.note = l->note[c.note].at < loop_lap_length(p, c.lap) ?	c.note = l->note[c.note].at <= loop_lap_length(p, c.lap) ?	a note at the lap length is not played and the ones after it are not either, so the walk reaches the head all the same
-controls/loops.h	? l->note[c->note].at : 0) < begin - LATEST)	? l->note[c->note].at : 1) < begin - LATEST)	a note outside its lap is skipped by the walk after it as well
 controls/loops.h	uint32_t done = 0, step = 0, found = 0;	uint32_t done = 0, step = 1, found = 0;	step is set when something is found and not read otherwise
 controls/loops.h	if ((int32_t)(p->origin - to) >= 0) continue;	if ((int32_t)(p->origin - to) > 0) continue;	at origin equal to the end the read is empty
 sound/drive.h	d->split = clean_below_hertz > 0.0f ?	d->split = clean_below_hertz >= 0.0f ?	at 0 Hz the formula gives 0 too
@@ -140,7 +139,7 @@ controls/lights.h	loud > SCR_STEPS ? SCR_STEPS : loud	loud >= SCR_STEPS ? SCR_ST
 controls/lights.h	if (held > LOOP_WARNS_MS)	if (held >= LOOP_WARNS_MS)	at exactly a second the warning blink is in its lit eighth
 controls/lights.h	tick % BAR_TICKS < TICKS_A_STEP / 2u	tick % BAR_TICKS <= TICKS_A_STEP / 2u	inside the flash the beat is below half a step, so the place in the bar is never exactly half a step
 controls/lights.h	i->loops.backs < BACK_COUNT ?	i->loops.backs <= BACK_COUNT ?	at the count both give the count
-controls/lights.h	job_base(EFFECTS[n])) return 1;	job_base(EFFECTS[n])) return 2;	the answer is only used as yes or no
+controls/lights.h	set_base(&i->now, s, EFFECTS[n])) return 1;	set_base(&i->now, s, EFFECTS[n])) return 2;	the answer is only used as yes or no
 controls/lights.h	drum_base(&i->now, d, c)) return 1;	drum_base(&i->now, d, c)) return 2;	the answer is only used as yes or no
 controls/lights.h	INSIDE[n])) return 1;	INSIDE[n])) return 2;	the answer is only used as yes or no
 controls/lights.h	VALUE_TOP / 64)) return 1;	VALUE_TOP / 64)) return 2;	the answer is only used as yes or no
@@ -157,3 +156,4 @@ controls/play.h	int32_t way = steps < 0 ? -1 : 1;	int32_t way = steps <= 0 ? -1 
 controls/play.h	a->count = 0; a->turn = 0; }	a->count = 0; ; }	with no note left the next added one sets turn to 0 anyway
 controls/play.h	(int32_t)(a->off_at - from) < 0 ? from : a->off_at	(int32_t)(a->off_at - from) <= 0 ? from : a->off_at	when equal both give the same tick
 sound/voice.h	if (extra < 0.0f) t.sub +=	if (extra <= 0.0f) t.sub +=	at 0 the added amount is 0
+sound/kits.h	i < SND_KITS; i++) if (SND_KIT_NUMBER[i] == number)	i <= SND_KITS; i++) if (SND_KIT_NUMBER[i] == number)	the row after the last kit holds number 0, and finding it gives SND_KITS, the same answer as finding nothing

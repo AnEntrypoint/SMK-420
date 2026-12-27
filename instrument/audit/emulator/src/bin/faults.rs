@@ -1348,7 +1348,13 @@ fn long_proof(s: &Stage, r: &mut Report) {
     let lead = Held::Part(quiet.part(1) + quiet.get("level"));
     let drums = Held::Part(quiet.rig + quiet.get("track") + 4 * 4);
     let keys = Held::Whole(quiet.instrument + quiet.get("keys"));
-    let thinned = Held::Part(quiet.rig + quiet.get("filter") + u32::from(DRUM_CHANNEL) * quiet.get("filter_size"));
+    let shut = Held::Part(quiet.rig + quiet.get("filter") + u32::from(DRUM_CHANNEL) * quiet.get("filter_size"));
+    let loud: Vec<u32> = (36..48).map(|note| sounds(&mut k, DRUM_CHANNEL, note)).collect();
+    hand.turns_filter_outside(&mut k, &mut quiet, DRUM_CHANNEL, 0);
+    let left: Vec<u32> = (36..48).map(|note| sounds(&mut k, DRUM_CHANNEL, note)).collect();
+    hand.turns_filter_outside(&mut k, &mut quiet, DRUM_CHANNEL, 64);
+    println!("  the twelve drums open {loud:?}, with control 74 at 0 {left:?}");
+    let high = 36 + (0..12).filter(|&n| loud[n] > 3 * SOUNDS_AT).min_by_key(|&n| left[n]).expect("a drum that sounds") as u8;
     let cases: [(&str, Option<(u8, u16)>, Option<u8>, Vec<(Held, f32)>, (u8, u8), bool); 9] = [
         ("the level of LEAD written to 0, the hand rests", None, None, vec![(lead, 0.0)], (1, 60), false),
         ("the level of LEAD written to 0 just after a move of LOOPS", Some((LOOPS_FADER, 300)), None, vec![(lead, 0.0)], (1, 60), false),
@@ -1356,8 +1362,8 @@ fn long_proof(s: &Stage, r: &mut Report) {
         ("the setting of KEYS and the level of LEAD written to 0 just after a move of LOOPS", Some((LOOPS_FADER, 500)), None, vec![(keys, 0.0), (lead, 0.0)], (1, 60), false),
         ("the level of DRUMS written to 0 just after a move of KEYS", Some((KEYS, 800)), None, vec![(drums, 0.0)], (4, 36), false),
         ("the hand pulls KEYS down", Some((KEYS, 0)), None, vec![], (1, 60), true),
-        ("control 74 over the cable thins the drums to nothing", None, Some(127), vec![], (4, 36), true),
-        ("the filter of DRUMS written shut just after control 74 has left it open", None, Some(64), vec![(thinned, 1.0)], (4, 36), false),
+        ("control 74 over the cable shuts a high drum to nothing", None, Some(0), vec![], (4, high), true),
+        ("the filter of DRUMS written shut just after control 74 has left it open", None, Some(64), vec![(shut, -1.0)], (4, high), false),
         ("the hand pulls DRUMS down", Some((DRUMS, 0)), None, vec![], (4, 36), true),
     ];
     for (what, moved, sent, written, (channel, note), by_hand) in cases {
