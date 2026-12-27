@@ -122,7 +122,7 @@ static void wifi_line(char *to)
     static const char *const WHY[10] = {"", "", "E2 NO SIGNAL", "E3 NO ticker", "E4 NO AUTH", "E5 NO ASSOC", "E6 KICKED", "E7 NO DHCP", "", "E9 AP LOST"};
     static const char *const STAGE[4] = {"WIFI SCAN", "WIFI LEAVES", "WIFI AUTH", "WIFI ASSOC"};
     if (wifi_off) { wifi_word(to, OFF[wifi_off]); return; }
-    if (!wifi_up) { wifi_word(to, fm1_ms >= WIFI_NO_BLE_MS && !mb.started ? "WIFI E1 NO BLE" : "WIFI WAITS"); return; }
+    if (!wifi_up) { wifi_word(to, !fm1_power_ready ? "WIFI E12 NO SUPPLY" : fm1_ms >= WIFI_NO_BLE_MS && !mb.started ? "WIFI E1 NO BLE" : "WIFI WAITS"); return; }
     if (wifi_net.state != LINK_NET_UP) {
         if (wifi_net.code) wifi_word(wifi_word(to, "WIFI "), WHY[wifi_net.code % 10u]);
         else wifi_word(to, STAGE[wifi_net.state % 4u]);

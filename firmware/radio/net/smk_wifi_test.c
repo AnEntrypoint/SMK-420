@@ -167,6 +167,10 @@ int main(void)
     CHECK(!ups && !strcmp(line_shown, "WIFI WAITS"));
     run(9000000);
     CHECK(!ups && !strcmp(line_shown, "WIFI E1 NO BLE"));
+    power_on();
+    fm1_power_ready = 0;
+    stays_off("WIFI E12 NO SUPPLY");
+    fm1_power_ready = 1;
 
     power_on();
     run(4999000);

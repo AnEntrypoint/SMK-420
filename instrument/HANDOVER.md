@@ -90,6 +90,7 @@ It does not switch the 1.3 V regulator. The default package moves it to DC-DC, a
 | Line | What failed |
 | --- | --- |
 | `WIFI E1 NO BLE` | Bluetooth did not start, so Wi-Fi was not tried |
+| `WIFI E12 NO SUPPLY` | the supply voltages did not read back as set; the second core is off too |
 | `WIFI E2 NO SIGNAL` | the radio receives nothing at all |
 | `WIFI E3 NO ticker` | frames arrive, no open `ticker` among them |
 | `WIFI E4 NO AUTH`, `E5 NO ASSOC` | the network did not answer |
