@@ -57,12 +57,9 @@ static int fm1_power_init(void)
 #define FM1_POWER_STEP(op) do { op; if (fm1_p33_timeouts != timeouts) return 0; } while (0)
 #define FM1_POWER_FIELD(reg, start, width, value) \
     do { if (!fm1_power_field(reg, start, width, value)) return 0; } while (0)
+#if !(defined(MELODEE_WIFI) && MELODEE_WIFI)
     FM1_POWER_FIELD(0x00u, 2, 1, 1);             /* LDO13 on during handover */
     fm1_power_settle();
-#if defined(MELODEE_WIFI) && MELODEE_WIFI
-    FM1_POWER_FIELD(0x00u, 3, 1, 0);
-    fm1_power_settle();
-#else
     FM1_POWER_FIELD(0x00u, 3, 1, 1);             /* DCDC13 on */
     fm1_power_settle();
     FM1_POWER_FIELD(0x00u, 2, 1, 0);             /* LDO13 off */
@@ -93,7 +90,8 @@ static int fm1_power_init(void)
     vdc14 = fm1_p33_read(0x06u);
     sysvdd = fm1_p33_read(0x09u);
 #if defined(MELODEE_WIFI) && MELODEE_WIFI
-    return fm1_p33_timeouts == timeouts && (mode & 0x0Cu) == 0x04u &&
+    (void)mode;
+    return fm1_p33_timeouts == timeouts &&
 #else
     return fm1_p33_timeouts == timeouts && (mode & 0x0Cu) == 0x08u &&
 #endif
