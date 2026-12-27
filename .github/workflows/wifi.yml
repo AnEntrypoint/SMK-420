@@ -4,7 +4,6 @@ on:
     branches: [main, claude/compassionate-volta-x4o8d9]
     paths: ['firmware/**', 'tools/**', 'instrument/ci/**', 'instrument/sound/*.h', 'instrument/controls/*.h', 'instrument/screen/*.h', '.github/workflows/wifi.yml']
   workflow_dispatch:
-concurrency: {group: 'wifi-${{ github.ref }}', cancel-in-progress: false}
 permissions: {contents: read}
 jobs:
   host:
@@ -13,18 +12,29 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
       - run: |
-          gcc -std=gnu11 -O2 -g -Wall -Wextra -Wno-unused-function -fsanitize=address,undefined -fno-sanitize-recover=all \
-              -Ifirmware/radio/wifi -Ifirmware/radio/link-c -Ifirmware/radio/net -o "$RUNNER_TEMP/test" firmware/radio/net/link_net_test.c
+          flags="-std=gnu11 -O2 -g -Wall -Wextra -Wno-unused-function -fsanitize=address,undefined -fno-sanitize-recover=all"
+          gcc $flags -Ifirmware/radio/wifi -Ifirmware/radio/link-c -Ifirmware/radio/net -o "$RUNNER_TEMP/test" firmware/radio/net/link_net_test.c
           time timeout 600 "$RUNNER_TEMP/test"
+          gcc $flags -Ifirmware/radio/net/host -Ifirmware/radio/chip -Ifirmware/radio/wifi -Ifirmware/radio/link-c -Ifirmware/radio/net \
+              -Iinstrument/controls -Iinstrument/sound -o "$RUNNER_TEMP/glue" firmware/radio/net/smk_wifi_test.c
+          time timeout 600 "$RUNNER_TEMP/glue"
   package:
+    name: package and block time, Wi-Fi ${{ matrix.wifi }}
+    concurrency: {group: 'wifi-${{ github.ref }}-${{ matrix.wifi }}', cancel-in-progress: false}
+    strategy:
+      fail-fast: false
+      matrix:
+        wifi: ['1', '0']
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
       AC79_SDK: /home/runner/ac79-sdk
-      MELODEE_WIFI: '1'
+      HALF_FRAMES: '32'
+      MELODEE_WIFI: ${{ matrix.wifi }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - uses: AnEntrypoint/smk37-emulator@main
       - id: maker
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
@@ -35,16 +45,30 @@ jobs:
       - if: steps.maker.outputs.cache-hit != 'true'
         run: bash instrument/ci/maker.sh
       - run: sudo apt-get install -y -q libraqm0 libfribidi0 && pip3 install --break-system-packages -q -r tools/requirements-build.txt numpy
-      - run: bash instrument/ci/build.sh "$RUNNER_TEMP/out" && mv "$RUNNER_TEMP/out/package.fwsc" "$RUNNER_TEMP/out/package-wifi.fwsc" && grep -a -E 'Wi-Fi|fast memory|wifi_' "$RUNNER_TEMP/out/build.log"
+      - run: |
+          bash instrument/ci/build.sh "$RUNNER_TEMP/out"
+          grep -a -E 'Wi-Fi|fast memory|RAM .data|wifi_' "$RUNNER_TEMP/out/build.log" | tee -a "$GITHUB_STEP_SUMMARY"
+          sha256sum "$RUNNER_TEMP/out/package.fwsc" | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
         with:
-          name: firmware-wifi
+          name: firmware-wifi-${{ matrix.wifi }}
           retention-days: 14
           path: |
-            ${{ runner.temp }}/out/package-wifi.fwsc
+            ${{ runner.temp }}/out/package.fwsc
             ${{ runner.temp }}/out/melodee.elf
             ${{ runner.temp }}/out/melodee.bin
             ${{ runner.temp }}/out/melodee.map
             ${{ runner.temp }}/out/symbols.txt
             ${{ runner.temp }}/out/build.log
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            ~/.cargo/git
+            ~/.cargo/registry
+            instrument/emu/target
+          key: emu-${{ hashFiles('instrument/emu/Cargo.toml') }}
+      - run: |
+          cargo build --release -q --manifest-path instrument/emu/Cargo.toml
+          mkdir -p "$RUNNER_TEMP/out/pictures"
+          set -o pipefail
+          timeout 2700 instrument/emu/target/release/fit "$RUNNER_TEMP/out/package.fwsc" "$RUNNER_TEMP/out/pictures" "$RUNNER_TEMP/out" | tee -a "$GITHUB_STEP_SUMMARY"
