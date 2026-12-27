@@ -116,14 +116,19 @@ static void far_beat(far_t *f, uint32_t bpm, uint32_t beat_1024, uint32_t now_ms
     f->ahead = (uint16_t)least;
 }
 
-static int far_message(far_t *f, const uint8_t *bytes, uint32_t length, uint32_t now_ms)
+static int far_ours(const uint8_t *bytes, uint32_t length)
 {
     static const uint8_t HEAD[5] = {0xF0, 0x7D, 0x4D, 0x34, 0x01};
+    return length >= FAR_HEAD + 1u && bytes[length - 1u] == 0xF7 && !memcmp(bytes, HEAD, sizeof HEAD);
+}
+
+static int far_message(far_t *f, const uint8_t *bytes, uint32_t length, uint32_t now_ms)
+{
     static const uint8_t LEAST[FAR_TYPES] = {
         [FAR_ANNOUNCE] = 5, [FAR_TIME] = 7, [FAR_LOOP] = 7, [FAR_NAME] = 1, [FAR_VALUES] = 2, [FAR_HOLD] = 6, [FAR_UNDO] = 2, [FAR_LIMITING] = 1, [FAR_PLACES] = 2,
         [FAR_SYNTH] = 2, [FAR_SYNTH_TEXT] = 1, [FAR_NOT_THERE] = 5, [FAR_STATES] = 10, [FAR_OUTLINE] = 18, [FAR_HOLDS] = 10, [FAR_PENDING] = 4, [FAR_MODES] = 2, [FAR_MOVES] = 7, [FAR_CHOICE] = 2,
     };
-    if (length < FAR_HEAD + 1u || bytes[length - 1u] != 0xF7 || memcmp(bytes, HEAD, sizeof HEAD)) return 0;
+    if (!far_ours(bytes, length)) return 0;
     uint32_t type = bytes[5], count = length - FAR_HEAD - 1u;
     const uint8_t *b = bytes + FAR_HEAD;
     if (count > 32u) return 0;

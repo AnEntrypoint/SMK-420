@@ -231,8 +231,90 @@ static void a_clock_for_months(void)
     EXPECT("the clock runs over evenly", uneven == 0);
 }
 
+static void a_top_a_moment_ahead(void)
+{
+    static const uint32_t AHEAD[4] = {1, 2, 500, 3840};
+    for (uint32_t n = 0; n < 4; n++) for (uint32_t rate = 1; rate < ARP_RATES; rate++) {
+        uint32_t top = 1u << 20, every = ARP_TICKS[rate];
+        arp_t a;
+        arp_start(&a, 0);
+        a.on = 1; a.rate = (uint8_t)rate;
+        arp_press(&a, 60, 100);
+        hits = sounding = 0;
+        for (uint32_t t = top - AHEAD[n]; t < top + 4u * 3840u; t += 3) arp_run(&a, top, t, t + 3, strike, 0);
+        int on_top = 0, off_grid = 0;
+        for (uint32_t h = 0; h < hits; h++) { on_top |= at_tick[h] == top; off_grid |= (int32_t)(at_tick[h] - top) % (int32_t)every != 0; }
+        EXPECT("ARP strikes a top that lies just ahead", on_top);
+        EXPECT("and keeps its grid on the way there", !off_grid);
+    }
+    for (uint32_t n = 0; n < 4; n++) for (uint32_t rate = 1; rate < REPEAT_RATES; rate++) {
+        uint32_t top = 1u << 20, every = REPEAT_TICKS[rate];
+        repeat_t r = {.on = 1, .rate = (uint8_t)rate};
+        repeat_press(&r, 0, 100);
+        hits = sounding = 0;
+        for (uint32_t t = top - AHEAD[n]; t < top + 4u * 3840u; t += 3) repeat_run(&r, top, t, t + 3, strike, 0);
+        int on_top = 0, off_grid = 0;
+        for (uint32_t h = 0; h < hits; h++) { on_top |= at_tick[h] == top; off_grid |= (int32_t)(at_tick[h] - top) % (int32_t)every != 0; }
+        EXPECT("REPEAT strikes a top that lies just ahead", on_top);
+        EXPECT("and keeps its grid on the way there", !off_grid);
+    }
+}
+
+typedef struct { beat_t b; double far; uint32_t frames, next; } rests_t;
+
+static double rests_away(const rests_t *r)
+{
+    double away = (double)(r->b.at % ((uint64_t)BAR_TICKS << 32)) / 4294967296.0 / BEAT_TICKS - (r->far - 4 * (uint64_t)(r->far / 4));
+    while (away > 2) away -= 4;
+    while (away < -2) away += 4;
+    return away < 0 ? -away : away;
+}
+
+static void rests_heard(rests_t *r, double late_seconds, int may_jump) { beat_heard(&r->b, 120000, (uint32_t)((r->far - late_seconds * 2) * 1024) & 131071, may_jump); }
+
+static double rests_run(rests_t *r, double seconds, int may_jump)
+{
+    double worst = 0;
+    for (uint32_t until = r->frames + (uint32_t)(seconds * 750000 / 17); r->frames < until;) {
+        r->frames += 32;
+        r->far += 32.0 * 17 / 750000 * 2;
+        beat_run(&r->b, 32);
+        if (r->frames >= r->next) { r->next += 22182; rests_heard(r, 0, may_jump); }
+        if (rests_away(r) > worst) worst = rests_away(r);
+    }
+    return worst;
+}
+
+static void a_resting_keyboard_goes_where_the_beat_went(void)
+{
+    rests_t r = {.far = 8};
+    beat_start(&r.b);
+    rests_run(&r, 10, 1);
+    EXPECT("with the far beat", rests_away(&r) < 0.02);
+    r.far += 1.7;
+    rests_run(&r, 0.52, 1);
+    EXPECT("a far beat that jumped ahead is taken with its first message", rests_away(&r) < 0.02);
+    rests_run(&r, 10, 1);
+    r.far -= 1.7;
+    rests_run(&r, 1.2, 1);
+    EXPECT("one that fell back is taken when a second message says so", rests_away(&r) < 0.02);
+    rests_run(&r, 10, 1);
+    rests_heard(&r, 0.6, 1);
+    EXPECT("one late message moves nothing", rests_run(&r, 3, 1) < 0.05);
+    rests_heard(&r, 0.9, 1);
+    rests_heard(&r, 0.4, 1);
+    EXPECT("nor does a radio that held two back", rests_run(&r, 3, 1) < 0.05);
+    r.far += 1.7;
+    rests_run(&r, 3, 0);
+    EXPECT("while it plays the beat is only steered", rests_away(&r) > 1.5);
+    rests_run(&r, 0.6, 1);
+    EXPECT("and jumps as soon as it rests", rests_away(&r) < 0.02);
+}
+
 int main(void)
 {
+    a_top_a_moment_ahead();
+    a_resting_keyboard_goes_where_the_beat_went();
     divides();
     a_day_without_drift();
     follows_a_radio();

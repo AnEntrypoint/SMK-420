@@ -112,9 +112,18 @@ The emulator has no Wi-Fi radio: the block time it measures with Wi-Fi on has no
 
 ## 2026-12-27: follows a Link session and a MIDI clock (not flashed)
 - The platform calls `link_in_view(&instrument.follow, &view, now_us)` at least every 2 s and reads `link_in_tempo_request(&instrument.follow)`: microseconds a beat after a tempo set by hand (knob, TAP, BACK with GLOBE, the first loop while alone), else 0. `view.beat_ubeats` is the session's beat at `view.at_us`, `now_us` is on the same clock.
-- With peers, tempo and the place in 16 beats are the session's. Nothing starts or stops by itself. The first loop does not set the tempo. PLAY joins the running phrase of 16 beats and the KO starts with the next one.
+- With peers, tempo and the place in 16 beats are the session's. Nothing starts or stops by itself. The first loop does not set the tempo. PLAY joins the running phrase of 16 beats. The Start to gear on our clock waits no longer than without a session: the next turn of the first loop, or after PLAY the next bar. It carries no song position, so that gear can sit a bar or more away from the phrase of 16.
 - The clock jumps only while nothing plays. Otherwise it goes at most 2 in 100 faster or slower until it is there, so a shift of 2 beats takes about 100 beats; whole bars are taken at once, without moving a playing loop.
 - A session tempo outside 40 to 240 is not followed. Without peers, or 2 s without a view, the last tempo stays.
 - New for every build: MIDI clock in by USB or Bluetooth (F8, FA, FB, F2) is followed; before, it was ignored. FC changes nothing. No clock goes back to the port it came from.
 - Priority: MC-420, then a session, then a MIDI clock. With none of them the behaviour is as before.
 - Seen, not changed: `clock_sends` in `firmware/src/instrument.c` sends F8 by USB also when the ports leave USB out (an MC-420 linked by USB gets the clock).
+
+## 2026-12-27: five faults of the controls, found by host tests (not flashed)
+None of these is in the package of f2c7d90 or on the keyboard. All have their check in the `*test.c` files; nothing was heard or tried on the unit.
+- GLOBE with low C (loops from the top on the next beat) lost the first note of ARP and NOTE REPEAT when the new top lay within the block being played (`play.h`, `step_from`).
+- A first take that began before the loops' top played its volume effects 4.27 beats away from where they were heard (`moves.h`, `take_shapes`).
+- A bend held in steps walked the learned middle of the wheel with it: let go, it stayed bent until the next start, and near an end it could divide by zero. The middle now stays within a sixth of where it began, so a bend held further than that stays a bend (`reading.h`).
+- A keyboard that rests now jumps to the MC-420's beat: with the first BEAT that says the beat is ahead, and, since a BEAT that says it is behind may only be late, with the second one that says so (about 1 s). Before it jumped only on the first BEAT or a new tempo and was otherwise steered, up to 42 s for 1.7 beats. One late BEAT, or two that a radio held back, move nothing below 1 s of delay (`beat.h`). Nothing waits longer than before.
+- With USB and Bluetooth both there, HELLO on the way that waited always carried session 0, so the MC-420 began a new session and told everything again each second. Each way now keeps the session named to it (`linked.h`); a way that takes over is told everything afresh.
+Left as it is: BEAT tempos outside 40 to 240 bpm (a Link peer can set them) are not followed, the keyboard keeps its last tempo and drifts from the MC-420 until the tempo is back. Following at half or double would need every place that counts the MC-420's beats as ours to change.

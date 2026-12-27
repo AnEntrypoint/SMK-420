@@ -51,8 +51,10 @@ static void the_first_word_jumps_only_when_it_may(void)
     EXPECT(phase(&b) == 960);
     EXPECT(b.steer == 0 && b.step == b.plain);
     uint64_t at = b.at;
-    beat_heard(&b, 120000, 2048, 1);
+    beat_heard(&b, 120000, 1024, 1);
     EXPECT(b.at == at);
+    beat_heard(&b, 120000, 2048, 1);
+    EXPECT(b.at == at + ((uint64_t)960 << 32));
     beat_start(&b);
     at = b.at;
     beat_heard(&b, 120000, 1024, 0);

@@ -16,7 +16,7 @@ static int mc_side(const instrument_t *i) { return i->controls.side == SIDE_MC42
 static void mc_tells(instrument_t *i, uint32_t port, uint32_t type)
 {
     link_t *l = &i->link;
-    uint32_t state = (uint32_t)mc_side(i) | MC_WANTS_BEAT, session = i->far.there && port == l->port ? i->far.session : 0u;
+    uint32_t state = (uint32_t)mc_side(i) | MC_WANTS_BEAT, session = !i->far.there ? 0u : port == l->port ? i->far.session : l->session[port];
     uint32_t bpm = (i->beat.bpm + 50u) / 100u;
     uint8_t p[4] = {0, 0, 0, 0};
     if (type == LINK_REFRESH) far_moves_end(&i->far);
@@ -174,11 +174,13 @@ static void mc_first_loop(instrument_t *i)
 static void mc_hears(instrument_t *i, uint32_t port, const uint8_t *frame, uint32_t count)
 {
     far_t *f = &i->far;
-    uint32_t type = frame[5], there = mc_there(i);
+    uint32_t type = frame[5], there = mc_there(i), named = 0, kept = 0;
+    if (type == FAR_ANNOUNCE && far_ours(frame, count) && count >= FAR_HEAD + 6u) named = far_two(frame + FAR_HEAD + 1);
+    if (named) { kept = i->link.session[port] == named; i->link.session[port] = (uint16_t)named; }
     if (there && port != i->link.port) return;
     if (!there && type != FAR_ANNOUNCE) return;
     if (!far_message(f, frame, count, i->ms)) return;
-    if (!there) { if (f->there) mc_begins(i, port); return; }
+    if (!there) { if (f->there) { mc_begins(i, port); if (kept) mc_tells(i, port, LINK_REFRESH); } return; }
     if (!f->there) { mc_ends(i); return; }
     if (f->lost) { f->lost = 0; mc_tells(i, port, LINK_REFRESH); }
     if (type == FROM_FAR && count >= FAR_HEAD + 7u) mc_beat(i, frame + FAR_HEAD);
@@ -195,6 +197,7 @@ static void mc_run(instrument_t *i)
         uint32_t up = l->up >> port & 1u, was = l->was_up >> port & 1u, count;
         if (!up) {
             link_in_forget(&i->link_in[port]);
+            l->session[port] = 0;
             if (port == l->port) mc_ends(i);
             continue;
         }

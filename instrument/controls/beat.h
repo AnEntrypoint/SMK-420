@@ -11,7 +11,7 @@ typedef struct {
     uint32_t bpm, far_bpm, bar;
     int64_t slewed;
     int32_t late[LATE_COUNT], steer;
-    uint8_t lates, late_at, follows;
+    uint8_t lates, late_at, follows, moved;
 } beat_t;
 
 static uint64_t beat_step(uint32_t bpm) { return long_divided(((uint64_t)bpm * 34u << 32) + 46875000u, 93750000u); }
@@ -53,13 +53,15 @@ static void beat_heard(beat_t *b, uint32_t bpm, uint32_t beat_1024, int may_jump
     b->follows = 1;
     b->far_bpm = b->bpm = bpm;
     int32_t late = beat_apart((int32_t)(beat_now(b) - b->bar) % BAR_TICKS - (int32_t)(beat_1024 % 4096u * 15u / 16u));
+    int steps = 0;
     if (may_jump && !b->lates) {
         b->at -= (uint64_t)(int64_t)late << 32;
         late = 0;
+        b->moved = 0;
     }
     if (b->lates) {
         int32_t moved = beat_apart(late - (int32_t)(b->slewed >> 32) - b->late[(b->late_at + LATE_COUNT - 1u) % LATE_COUNT]);
-        if ((uint32_t)(moved < 0 ? -moved : moved) > bpm * 21u / 4000u) b->lates = b->late_at = 0;
+        if ((uint32_t)(moved < 0 ? -moved : moved) > bpm * 21u / 4000u) { b->lates = b->late_at = 0; b->moved = 1; steps = 1; }
     }
     b->late[b->late_at] = late - (int32_t)(b->slewed >> 32);
     b->late_at = (uint8_t)((b->late_at + 1u) % LATE_COUNT);
@@ -67,6 +69,12 @@ static void beat_heard(beat_t *b, uint32_t bpm, uint32_t beat_1024, int may_jump
     int32_t least = b->late[0];
     for (uint32_t i = 1; i < b->lates; i++) if (beat_apart(b->late[i] - least) < 0) least = b->late[i];
     int32_t away = beat_apart(least + (int32_t)(b->slewed >> 32));
+    if (may_jump && b->moved && (!steps || late < -(int32_t)(bpm * 21u / 4000u))) {
+        b->at -= (uint64_t)(int64_t)away << 32;
+        for (uint32_t i = 0; i < b->lates; i++) b->late[i] -= away;
+        away = 0;
+        b->moved = 0;
+    }
     int64_t steer = (int64_t)long_divided((uint64_t)(away < 0 ? -away : away) * 60000000000u, bpm * BEAT_TICKS * STEER_SECONDS);
     if (away > 0) steer = -steer;
     b->steer = steer > STEER_MOST ? STEER_MOST : steer < -STEER_MOST ? -STEER_MOST : (int32_t)steer;
@@ -78,7 +86,7 @@ static void beat_top_at(beat_t *b, uint32_t tick)
     uint32_t now = beat_now(b);
     while ((int32_t)(tick - now) > 0) tick -= BAR_TICKS;
     b->bar = tick;
-    b->lates = b->late_at = 0;
+    b->lates = b->late_at = b->moved = 0;
     b->slewed = 0;
 }
 
