@@ -34,6 +34,7 @@ struct mb_link { volatile uint8_t ready; volatile uint32_t tw, tr; };
 static struct { volatile uint8_t on; struct mb_link ln[BLE_LINKS]; } mb;
 static int mel_ble_emit_to(uint32_t packet, uint32_t links) { (void)packet; (void)links; return 1; }
 static int usb_midi_out_ready(void) { return 0; }
+static volatile uint8_t midi_usb_deaf;
 static void mel_ble_sync(uint32_t packet, uint32_t pulse) { (void)packet; (void)pulse; }
 static int uart_free = 1, uart_sent;
 static uint8_t uart_last;

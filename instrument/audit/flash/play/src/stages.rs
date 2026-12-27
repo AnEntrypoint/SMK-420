@@ -72,14 +72,15 @@ pub fn stages(f: &Files, r: &mut Report) {
         r.expect(&format!("K17 nothing stuck, both buttons held from power-on: {}", told(&free)), free.download.is_some_and(|ms| AFTER_POWER.contains(&ms)));
     }
     println!("  the door is {} this build", if has_door { "in" } else { "not in" });
+    let usb_name = if symbol(&f.symbols, "usb_start").is_some() { "usb_start" } else { "usb_prepare" };
     for (stage, name, patch) in [
         ("before memory is cleared, in the door itself", "door_held", &FOR_EVER[..]),
         ("in unpacking", "boot_lzma", &FOR_EVER[..]),
         ("at the entry of the main program", "fm1_main", &FOR_EVER[..]),
         ("in the screen", "lcd_fill", &FOR_EVER[..]),
         ("in the flash check", "ota_boot_cleanup", &FOR_EVER[..]),
-        ("in USB", "usb_start", &FOR_EVER[..]),
-        ("in USB with interrupts closed", "usb_start", &DEAF_FOR_EVER[..]),
+        ("in USB", usb_name, &FOR_EVER[..]),
+        ("in USB with interrupts closed", usb_name, &DEAF_FOR_EVER[..]),
         ("in the second core", "fm1_core1_start", &FOR_EVER[..]),
     ] {
         let Some(at) = symbol(&f.symbols, name) else { println!("  {stage}: {name} is not a function of its own in this build, not tried"); continue };
@@ -95,11 +96,12 @@ pub fn stages(f: &Files, r: &mut Report) {
     }
     let first = symbol(&f.symbols, "fm1_cstart").expect("fm1_cstart");
     println!("  stuck in the first instruction, before the watchdog is armed: {}", told(&starts(f, &[(first, &FOR_EVER)], Press::FromPowerOn, 60_000)));
-    let Some(usb) = symbol(&f.symbols, "usb_start") else { println!("  usb_start is not a function of its own in this build: USB dead not tried"); return };
-    println!("  USB dead, all else works, nobody presses: {}", told(&starts(f, &[(usb, &RETURN)], Press::Never, 40_000)));
+    let Some(usb) = symbol(&f.symbols, usb_name) else { println!("  {usb_name} is not a function of its own in this build: USB dead not tried"); return };
+    let gives_up: &[u8] = if usb_name == "usb_start" { &RETURN } else { &ANSWER_NO };
+    println!("  USB dead, all else works, nobody presses: {}", told(&starts(f, &[(usb, gives_up)], Press::Never, 40_000)));
     if has_door {
         let door = symbol(&f.symbols, "door_held").unwrap();
-        let dead = starts(f, &[(usb, &RETURN)], Press::FromPowerOn, 6_000);
+        let dead = starts(f, &[(usb, gives_up)], Press::FromPowerOn, 6_000);
         r.expect(&format!("K18 USB dead, all else works, both held from power-on: {}", told(&dead)), dead.download.is_some_and(|ms| AFTER_POWER.contains(&ms)));
         let shut = starts(f, &[(door, &ANSWER_NO)], Press::FromPowerOn, 6_000);
         r.expect(&format!("K19 a door that always answers no is seen: {}", told(&shut)), shut.download.is_none() && shut.halted.is_none());
