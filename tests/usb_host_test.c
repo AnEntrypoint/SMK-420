@@ -446,18 +446,18 @@ static void test_keyboard(int via_hub)
     push_packet(0x7F409119u);                           /* cable 1 note on ch1 */
     poll_n(8);
     assert(mi_w - mi_r == 3);
-    assert(midi_in_q[mi_r % MQ] == 0x643C9009u && midi_in_source[mi_r % MQ] == 1);
-    assert(midi_in_q[(mi_r + 1) % MQ] == 0x0000F80Fu);
-    assert(midi_in_q[(mi_r + 2) % MQ] == 0x7F409109u);  /* the cable bits are gone */
+    assert(midi_in_q[mi_r % MIQ] == 0x643C9009u && midi_in_source[mi_r % MIQ] == 1);
+    assert(midi_in_q[(mi_r + 1) % MIQ] == 0x0000F80Fu);
+    assert(midi_in_q[(mi_r + 2) % MIQ] == 0x7F409109u);  /* the cable bits are gone */
     assert(uh.pkts == 4 && uh.events == 3);
 
     /* a full ring holds the packet back instead of overflowing */
     mi_r = mi_w = 0;
-    mi_w = MQ - 10u;                                    /* fewer than EP1_ROOM free */
+    mi_w = MIQ - 10u;                                    /* fewer than EP1_ROOM free */
     mi_r = 0;
     push_packet(0x643C9009u);
     poll_n(4);
-    assert(mi_w == MQ - 10u && !midi_in_overflow);
+    assert(mi_w == MIQ - 10u && !midi_in_overflow);
     mi_r = mi_w;                                        /* the main loop drained it */
     poll_n(2);
     assert(mi_w == mi_r + 1u);
@@ -876,7 +876,7 @@ static void test_audio_midi_device(void)
             assert(dev[KBD].cfg == 1 && dev[KBD].addr == uh.dev && uh.in_ep == 1 && uh.out_mps == 64);
             push_packet(0x643C9009u);
             poll_n(4);
-            assert(mi_w - mi_r == 1 && midi_in_q[mi_r % MQ] == 0x643C9009u);
+            assert(mi_w - mi_r == 1 && midi_in_q[mi_r % MIQ] == 0x643C9009u);
             mi_r = mi_w;
             uh.want = 0; uh_task(fm1_ms); uh.msg = 0;
         }
@@ -903,7 +903,7 @@ static void test_cascaded_hub(void)
     assert(uh.hub[0].addr == 1 && uh.hub[1].addr == 5 && uh.hub[1].port == 4 && uh.hub[1].ports == 4);
     push_packet(0x643C9009u);
     poll_n(4);
-    assert(mi_w - mi_r == 1 && midi_in_q[mi_r % MQ] == 0x643C9009u);
+    assert(mi_w - mi_r == 1 && midi_in_q[mi_r % MIQ] == 0x643C9009u);
     mi_r = mi_w;
 
     /* The keyboard goes from the second hub: lost, the tree is walked again, then the idle poll of the second

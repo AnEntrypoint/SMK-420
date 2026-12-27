@@ -44,7 +44,7 @@ int main(void)
         ended = 0;
         uint8_t strike[4] = {9, 0x93, 60, 100};
         (void)ep1_take(strike, sizeof strike);
-        uint32_t from = midi_in_source[(mi_w - 1u) % MQ];
+        uint32_t from = midi_in_source[(mi_w - 1u) % MIQ];
         heard_note(&heard, from, 3, 60, 100);
         polls(1);
         links_lost();

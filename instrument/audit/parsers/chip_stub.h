@@ -11,11 +11,12 @@
 #define CTL 32u
 #define FS 44100u
 #define MQ 64u
+#define MIQ 256u
 #define RING_PUBLISH() __asm__ volatile("" ::: "memory")
-static uint32_t stub_ticks, midi_in_q[MQ];
+static uint32_t stub_ticks, midi_in_q[MIQ];
 static volatile uint32_t mi_w, mi_r;
 static volatile uint8_t midi_in_overflow, midi_usb_lost, midi_ble_lost;
-static volatile uint8_t midi_in_source[MQ];
+static volatile uint8_t midi_in_source[MIQ];
 static struct { volatile uint64_t keys; volatile uint32_t buttons; uint8_t key_vel[37]; uint32_t adc_ok; uint16_t fad_raw[8], wheel[2]; uint8_t fader[8]; uint16_t pedal; } fm1_in;
 static volatile uint32_t fm1_ms;
 static int32_t smk_turned[8];
@@ -70,8 +71,8 @@ static void stub_two_cores(void)
 static void stub_send(uint32_t status, uint32_t a, uint32_t b)
 {
     stub_cable = 1;
-    midi_in_source[mi_w % MQ] = 1;
-    midi_in_q[mi_w % MQ] = status >> 4 | status << 8 | a << 16 | b << 24;
+    midi_in_source[mi_w % MIQ] = 1;
+    midi_in_q[mi_w % MIQ] = status >> 4 | status << 8 | a << 16 | b << 24;
     mi_w++;
 }
 static float stub_play(uint32_t blocks)

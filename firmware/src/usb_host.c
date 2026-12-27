@@ -749,7 +749,7 @@ static void uh_poll(void)
             n = 64u;
         fm1_usb_rx_sync();
 #ifndef MELODEE_LOADER
-        if (MQ - (mi_w - mi_r) < EP1_ROOM)
+        if (MIQ - (mi_w - mi_r) < EP1_ROOM)
             return;                                     /* ring too full: the packet stays, retried next poll */
 #endif
         for (i = 0; i + 3u < n; i += 4u) {

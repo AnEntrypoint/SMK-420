@@ -135,6 +135,9 @@ None of these is in the package of f2c7d90 or on the keyboard. All have their ch
 - A loop with a SPEED move that was muted and unmuted came back at the place where it had been muted and stayed there until its next lap. It is now read from where the loop is when it sounds again, as after PLAY (`loops.h`).
 Left as it is: BEAT tempos outside 40 to 240 bpm (a Link peer can set them) are not followed, the keyboard keeps its last tempo and drifts from the MC-420 until the tempo is back. Following at half or double would need every place that counts the MC-420's beats as ours to change.
 
+## 2026-12-27: no input message waits for a block (not flashed)
+- The input ring holds 256 messages (was 64; 2.9 KB more RAM) and one block takes all of them. A burst from both Bluetooth links and the cable is played in the block it came in, nothing is left on the links and no note is cut (`instrument/audit/parsers/ble_burst.c`). Before, a full ring held radio messages back for the next block, and the computer was told to wait when more than 40 were queued.
+
 ## 2026-12-27: red audit items repaired, checks only (no firmware change)
 - `cases`: five checks were wrong, none the firmware. Low D# (L4) is an empty drum on the six start kits and most passed kits since the claps left (only ONE DROP, STEPPERS and WORN TAPE sound there), so cases that wanted a hit from it use L3; whether the key gets a sound is the owner's to decide.
   SEQ K7 shows PITCH (the arpeggio's shows TRANSPOSE) and is judged with LEAD, a stab chord two octaves down has no pitch to read; LIGHT stops at 50; `dimmer` in the emulator asks 9 and not 19; a pad struck in the same instant a button is let go counts as under it, so one case waits 40 ms.

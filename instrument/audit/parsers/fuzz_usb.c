@@ -52,9 +52,9 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
         i += n;
         (void)ep1_take(packet, n);
         free(packet);
-        MUST("ring holds what it can", mi_w - mi_r <= MQ);
+        MUST("ring holds what it can", mi_w - mi_r <= MIQ);
         MUST("frame fits", sx_pos <= sizeof sx_frame && sx_frame_len <= sizeof sx_frame);
-        if (kind & 128u) while (mi_r != mi_w) { MUST("only whole messages pass", may_pass(midi_in_q[mi_r % MQ])); mi_r++; }
+        if (kind & 128u) while (mi_r != mi_w) { MUST("only whole messages pass", may_pass(midi_in_q[mi_r % MIQ])); mi_r++; }
         const uint8_t *frame;
         uint32_t length;
         if (kind & 1u && ota_frame_get(&frame, &length)) {

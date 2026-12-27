@@ -14,13 +14,13 @@ static uint32_t radio_starts;
 static uint32_t fm1_icfg(void) { return 0; }
 static void fm1_irq_off(void) {}
 static void fm1_icfg_set(uint32_t was) { (void)was; }
-#define MQ 64u
-static uint32_t midi_in_time[MQ], midi_in_q[MQ], mi_w, mi_r, overflows;
+#define MIQ 256u
+static uint32_t midi_in_time[MIQ], midi_in_q[MIQ], mi_w, mi_r, overflows;
 static int midi_enqueue(uint32_t packet, uint32_t source)
 {
     (void)source;
-    if (mi_w - mi_r >= MQ) { overflows++; return 0; }
-    midi_in_q[mi_w++ % MQ] = packet;
+    if (mi_w - mi_r >= MIQ) { overflows++; return 0; }
+    midi_in_q[mi_w++ % MIQ] = packet;
     return 1;
 }
 static int mel_ble_flash_read(void *context, uint32_t from, uint8_t *to, uint32_t n) { (void)context; (void)from; memset(to, 0xFF, n); return 1; }
@@ -95,20 +95,17 @@ static void no_calibration_no_radio(void)
     puts("no calibration, no radio");
 }
 
-static void a_full_ring_keeps_the_radio_waiting(void)
+static void a_drain_takes_every_radio_message_at_once(void)
 {
     fresh();
     mi_w = mi_r = overflows = 0;
     midi_ble_lost = 0;
-    for (uint32_t n = 0; n < 40u; n++) assert(midi_enqueue(note(n), 1u));
-    for (uint32_t n = 0; n < 30u; n++) ble_app_midi_in(note(64u + n), 0, 0);
+    for (uint32_t n = 0; n < 80u; n++) assert(midi_enqueue(note(n), 1u));
+    for (uint32_t n = 0; n < MBQ; n++) ble_app_midi_in(note(n), 0, 0);
     mel_ble_drain();
-    assert(!overflows && !midi_ble_lost && mi_w - mi_r == MQ);
-    mi_r = mi_w;
-    mel_ble_drain();
-    assert(!overflows && mi_w - mi_r == 6u);
-    for (uint32_t n = 0; n < 6u; n++) assert(midi_in_q[mi_r++ % MQ] == note(64u + 24u + n));
-    puts("a full input ring keeps radio messages waiting: none lost, no note cut");
+    assert(!overflows && !midi_ble_lost && mi_w == 80u + MBQ && mb.ln[0].rr == mb.ln[0].rw);
+    for (uint32_t n = 0; n < MBQ; n++) assert(midi_in_q[(80u + n) % MIQ] == note(n));
+    puts("a drain takes every radio message at once: none waits, none lost");
 }
 
 int main(void)
@@ -116,6 +113,6 @@ int main(void)
     once_and_in_order();
     clock_first();
     no_calibration_no_radio();
-    a_full_ring_keeps_the_radio_waiting();
+    a_drain_takes_every_radio_message_at_once();
     return 0;
 }

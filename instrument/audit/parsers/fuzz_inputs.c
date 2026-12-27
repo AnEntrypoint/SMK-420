@@ -88,7 +88,7 @@ static void timer_turn(void)
     usb_serving(1);
     usb_poll();
     usb_serving(0);
-    MUST("ring holds what it can", mi_w - mi_r <= MQ);
+    MUST("ring holds what it can", mi_w - mi_r <= MIQ);
     MUST("out ring holds what it can", mo_w - mo_r <= MQ && rt_w - rt_r <= RTQ);
     for (uint32_t i = 0; i < BLE_LINKS; i++) MUST("link rings hold what they can", mb.ln[i].rw - mb.ln[i].rr <= MBQ && mb.ln[i].tw - mb.ln[i].tr <= MBQ && mb.ln[i].rt_w - mb.ln[i].rt_r <= MBRT);
 }

@@ -17,13 +17,14 @@
 #define CTL 32u
 #define FS 44100u
 #define MQ 64u
+#define MIQ 256u
 #define RTQ 16u
 #define VALUE_ALL 16383
 #define RING_PUBLISH() ((void)0)
 enum { SMK_PK_NONE_COUNT = 16 };
 static const int8_t SMK_PK_NONE[SMK_PK_NONE_COUNT];
 static const int8_t *smk_pad_key;
-static uint32_t midi_in_q[MQ], mi_r, mi_w, midi_in_overflow, midi_rt_q[RTQ], rt_r, rt_w, fm1_ms;
+static uint32_t midi_in_q[MIQ], mi_r, mi_w, midi_in_overflow, midi_rt_q[RTQ], rt_r, rt_w, fm1_ms;
 static int32_t smk_turned[8];
 static struct { uint8_t asks; } question;
 #define BLE_LINKS 1
@@ -32,7 +33,7 @@ static struct { uint8_t asks; } question;
 struct mb_link { volatile uint32_t tw, tr; volatile uint8_t ready; };
 static struct { struct mb_link ln[BLE_LINKS]; uint8_t on; } mb;
 static struct { uint32_t w, r; uint8_t dead; } smo;
-static uint8_t trs_out, midi_usb_lost, midi_ble_lost, midi_in_source[MQ];
+static uint8_t trs_out, midi_usb_lost, midi_ble_lost, midi_in_source[MIQ];
 static uint32_t midi_out_q[MQ], mo_w, mo_r;
 static int mel_ble_emit_to(uint32_t packet, uint32_t links) { (void)packet; (void)links; return 1; }
 static struct { uint64_t keys; uint32_t buttons, adc_ok; uint8_t key_vel[37]; uint16_t fad_raw[4], wheel[2], pedal; uint8_t fader[4]; } fm1_in;
@@ -406,8 +407,8 @@ static void whole(void)
     uint32_t seed = 3;
     for (uint32_t block = 0; block < 40000; block++) {
         if (!(block % 40)) {
-            for (uint32_t c = 0; c < 5; c++) { uint32_t note = c == 4 ? 36 + dice(&seed) % 12u : 36 + dice(&seed) % 48u; midi_in_q[mi_w++ % MQ] = 9u | (0x90u | c) << 8 | note << 16 | 127u << 24; }
-            midi_in_q[mi_w++ % MQ] = 0xBu | (0xB0u | dice(&seed) % 5u) << 8 | (dice(&seed) & 1u ? 71u : 75u) << 16 | 127u << 24;
+            for (uint32_t c = 0; c < 5; c++) { uint32_t note = c == 4 ? 36 + dice(&seed) % 12u : 36 + dice(&seed) % 48u; midi_in_q[mi_w++ % MIQ] = 9u | (0x90u | c) << 8 | note << 16 | 127u << 24; }
+            midi_in_q[mi_w++ % MIQ] = 0xBu | (0xB0u | dice(&seed) % 5u) << 8 | (dice(&seed) & 1u ? 71u : 75u) << 16 | 127u << 24;
         }
         instrument_block(out, SND_BLOCK);
         for (uint32_t i = 0; i < 2 * SND_BLOCK; i++) most = most > llabs(out[i]) ? most : llabs(out[i]);

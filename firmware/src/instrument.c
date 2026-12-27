@@ -222,12 +222,12 @@ static void instrument_events(void)
     link_looks();
     HANDS_TOOK(HANDS_LINKS);
     uint32_t published = mi_r, lag = 0;
-    for (uint32_t left = 64; left; left--) {
+    for (uint32_t left = MIQ; left; left--) {
         uint32_t read = published + lag;
         if (read == mi_w) break;
-        uint32_t at = read % MQ, packet = midi_in_q[at], status = packet >> 8 & 255u, note = packet >> 16 & 127u, value = packet >> 24 & 127u, from = midi_in_source[at];
+        uint32_t at = read % MIQ, packet = midi_in_q[at], status = packet >> 8 & 255u, note = packet >> 16 & 127u, value = packet >> 24 & 127u, from = midi_in_source[at];
         uint32_t occupancy = mi_w - read;
-        if (++lag >= 8u || occupancy + lag >= MQ - 16u) { published = read + 1u; mi_r = published; RING_PUBLISH(); lag = 0; }
+        if (++lag >= 8u || occupancy + lag >= MIQ - 16u) { published = read + 1u; mi_r = published; RING_PUBLISH(); lag = 0; }
         if (heard_stale(&heard, from, read)) continue;
         if ((status & 0xE0u) == 0x80u && (status & 15u) < HEARD_PARTS) heard_note(&heard, from, status & 15u, note, (status & 0x10u) ? value : 0u);
         if ((status & 0xF0u) == 0x90u && value && (status & 15u) == SND_TRACK_DRUMS) instrument.drum_ms = fm1_ms ? fm1_ms : 1u;

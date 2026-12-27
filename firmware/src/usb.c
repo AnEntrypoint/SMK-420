@@ -97,20 +97,21 @@ static volatile uint32_t so_w, so_r;
 
 /* MIDI rings: 4-byte USB-MIDI event packets */
 #define MQ 64u
-static uint32_t midi_in_q[MQ], midi_out_q[MQ];
+#define MIQ 256u
+static uint32_t midi_in_q[MIQ], midi_out_q[MQ];
 /* Clock, transport and Song Position out: their own ring, sent ahead of notes, so neither ever waits for or crowds out
  * the other. Four slots are kept from pulses for transport, on a port nobody reads. */
 #define RTQ 16u
 static uint32_t midi_rt_q[RTQ];
 static volatile uint32_t rt_w, rt_r;
-static uint32_t midi_in_ms[MQ];
-static uint32_t midi_in_time[MQ];
-static uint8_t midi_in_source[MQ];                    /* 1 USB, 2 TRS */
+static uint32_t midi_in_ms[MIQ];
+static uint32_t midi_in_time[MIQ];
+static uint8_t midi_in_source[MIQ];                    /* 1 USB, 2 TRS */
 /* Count clocks before queue admission. A note-queue overflow must not erase
  * musical time. Each packet retains its source's count at reception, so a
  * later pulse can recover clocks discarded with an overflowing note burst.
  * uint16 differences wrap safely: the running-clock timeout is only 500 ms. */
-static uint16_t midi_in_pulse[MQ], midi_rx_pulses[3];
+static uint16_t midi_in_pulse[MIQ], midi_rx_pulses[3];
 static volatile uint32_t fm1_ms;                    /* also declared by core.h; parser-only host tests */
 static volatile uint32_t mi_w, mi_r, mo_w, mo_r;
 static volatile uint8_t midi_in_overflow;               /* audio ISR discards a broken stream and releases notes */
@@ -134,14 +135,14 @@ static uint8_t midi_render_timed;                  /* audio ISR supplies the blo
 #endif
 static int midi_enqueue(uint32_t pkt, uint32_t source)
 {
-    uint32_t at = mi_w % MQ;
+    uint32_t at = mi_w % MIQ;
     uint32_t clock_source = source >= 1u && source <= 3u ? source - 1u : 0u;
     MIDI_THRU(pkt, source);
     if (((pkt >> 8) & 0xFFu) == 0xF8u)
         midi_rx_pulses[clock_source]++;
     if (midi_in_overflow)
         return 0;
-    if (mi_w - mi_r >= MQ) {
+    if (mi_w - mi_r >= MIQ) {
         midi_in_overflow = 1;
         return 0;
     }
@@ -772,7 +773,7 @@ static int ep1_take(const uint8_t *b, uint32_t n)
 {
     uint32_t i;
 #ifndef MELODEE_LOADER
-    if (MQ - (mi_w - mi_r) < EP1_ROOM)
+    if (MIQ - (mi_w - mi_r) < EP1_ROOM)
         return 0;
 #endif
     for (i = 0; i + 3u < n; i += 4u)

@@ -18,8 +18,8 @@ int main(void)
         sends(0x90, 60, 100);
         sends(0x90, 64, 100);
         sends(0x91, 62, 100);
-        midi_in_source[mi_w % MQ] = FROM_RADIO;
-        midi_in_q[mi_w % MQ] = 9u | 0x90u << 8 | 67u << 16 | 100u << 24;
+        midi_in_source[mi_w % MIQ] = FROM_RADIO;
+        midi_in_q[mi_w % MIQ] = 9u | 0x90u << 8 | 67u << 16 | 100u << 24;
         mi_w++;
         (void)stub_play(8);
         uint32_t before = rig.part[0].held;
@@ -28,8 +28,8 @@ int main(void)
         printf("%s CC %u lets go what this host holds on this part, and nothing else\n", good ? "closed" : "OPEN  ", OFFS[n]);
         open += !good;
         sends(0x81, 62, 0);
-        midi_in_source[mi_w % MQ] = FROM_RADIO;
-        midi_in_q[mi_w % MQ] = 8u | 0x80u << 8 | 67u << 16;
+        midi_in_source[mi_w % MIQ] = FROM_RADIO;
+        midi_in_q[mi_w % MIQ] = 8u | 0x80u << 8 | 67u << 16;
         mi_w++;
         (void)stub_play(8);
         if (rig.part[0].held || rig.part[1].held || heard_any(&heard)) { printf("OPEN   the notes ends do not end them\n"); return 2; }

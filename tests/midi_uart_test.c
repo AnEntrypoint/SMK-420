@@ -98,7 +98,7 @@ static int test_usb_sysex(void)
         bad += check("usb: SysEx bytes sent as CIN 0xF join the frame",
                      sx_ready && sx_frame_len == 6u && !memcmp(sx_frame, "\x01\x02\x03\x04\x05\x06", 6));
         bad += check("usb: a CIN 0xF clock inside SysEx still reaches MIDI in",
-                     mi_w == w0 + 1u && midi_in_q[w0 % MQ] == 0x0000F80Fu);
+                     mi_w == w0 + 1u && midi_in_q[w0 % MIQ] == 0x0000F80Fu);
         ota_frame_done();
         mi_r = mi_w;
         w0 = usb.sx_len;
@@ -154,7 +154,7 @@ static int test_uart_ring(void)
     dma_put(pad, sizeof pad);
     uart_midi_take(0);
     bad += check("uart ring: a burst's last message (note-off) is read at once",
-                 mi_w - mi_r == 5u && midi_in_q[(mi_w - 1u) % MQ] == 0x003A8008u && ring_clean());
+                 mi_w - mi_r == 5u && midi_in_q[(mi_w - 1u) % MIQ] == 0x003A8008u && ring_clean());
     mi_r = mi_w;
 
     ok = 1;                                           /* byte by byte, many times round the ring */
@@ -166,7 +166,7 @@ static int test_uart_ring(void)
             if (i == 2u)
                 ok &= mi_w == w0 + 1u;                /* the note-on with its third byte */
         }
-        ok &= mi_w == w0 + 5u && midi_in_q[(mi_w - 1u) % MQ] == 0x003A8008u && um.rd == dma_w;
+        ok &= mi_w == w0 + 5u && midi_in_q[(mi_w - 1u) % MIQ] == 0x003A8008u && um.rd == dma_w;
         mi_r = mi_w;
     }
     bad += check("uart ring: byte-by-byte arrival across the wrap", ok && ring_clean());
@@ -176,7 +176,7 @@ static int test_uart_ring(void)
     ok = mi_w - mi_r == 1u && um.rd != dma_w;        /* the stray byte waits for its successor */
     dma_put((const uint8_t[]){0x80, 0x3C, 0x00}, 3);
     uart_midi_take(0);
-    ok &= mi_w - mi_r == 2u && midi_in_q[(mi_w - 1u) % MQ] == 0x003C8008u && um.rd == dma_w;
+    ok &= mi_w - mi_r == 2u && midi_in_q[(mi_w - 1u) % MIQ] == 0x003C8008u && um.rd == dma_w;
     bad += check("uart ring: a received FD is skipped, not taken for empty", ok && ring_clean());
     mi_r = mi_w;
     return bad;
@@ -216,8 +216,8 @@ int main(void)
         midi_in_event(0x0000FB0Fu);
         midi_in_event(0x0000FE0Fu);                  /* active sensing ignored */
         bad += (uint32_t)check("clock: timestamps and USB/TRS source, no active sensing",
-            mi_w == w0 + 2u && midi_in_ms[w0 % MQ] == 1234u && midi_in_source[w0 % MQ] == 2u &&
-            midi_in_source[(w0 + 1u) % MQ] == 1u);
+            mi_w == w0 + 2u && midi_in_ms[w0 % MIQ] == 1234u && midi_in_source[w0 % MIQ] == 2u &&
+            midi_in_source[(w0 + 1u) % MIQ] == 1u);
     }
     {   /* 4-track routing reads the channel from the packet as for USB-MIDI: cable 0, CIN = status >> 4 */
         static const uint8_t chs[] = {0x90, 60, 1, 0x91, 61, 2, 0x92, 62, 3, 0x99, 36, 4, 0x9F, 63, 5, 0x89, 36, 0};
@@ -225,7 +225,7 @@ int main(void)
         for (i = 0; i < sizeof chs; i++)
             um_byte(chs[i]);
         for (i = 0; i < 6u; i++) {
-            uint32_t pkt = midi_in_q[(w0 + i) % MQ], st = chs[3u * i];
+            uint32_t pkt = midi_in_q[(w0 + i) % MIQ], st = chs[3u * i];
             ok &= mi_w == w0 + 6u && (pkt & 0xFFu) == (st >> 4) && ((pkt >> 8) & 0xFFu) == st &&
                   ((pkt >> 16) & 0x7Fu) == chs[3u * i + 1u] && (pkt >> 24) == chs[3u * i + 2u];
         }
