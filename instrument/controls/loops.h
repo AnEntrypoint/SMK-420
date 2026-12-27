@@ -731,5 +731,6 @@ static void loops_run(loops_t *l, uint32_t from, uint32_t to)
         }
         if ((int32_t)(p->origin - from) > 0) { if ((int32_t)(p->origin - to) >= 0) continue; }
         if (loop_sounds(p)) loop_reads(l, pad, (int32_t)(p->origin - from) > 0 ? p->origin : from, to);
+        else l->headed &= (uint16_t)~(1u << pad);
     }
 }
