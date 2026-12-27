@@ -25,6 +25,10 @@ The package of 69b0144 (run 51843145302) runs on the owner's keyboard since 26 D
 - `sound`, job random-0: made-up extreme scenes take up to 903 us of 725. A set that dense loses notes by the rule for crowded blocks.
 - `audit-static`, chip part: the owner's aim of 362 us (half of a block) is missed, 414.8 on the first core and 378.0 on the second;
   and hands with moves take 196 us in one block when the cache is emptied all the time.
+  Looked at on 27 December (`try` with `load`, run 52090600518 on e20fe4f): 13 notes and 12 drums 417.6 us on the first core and 376.2 on the second; with 96 moves 443.2 and 346.8, 1.8 us under the 445 that `fit` allows.
+  The cores are nearly even: jobs about 595 us on average (drums 156, pad 148, stab 121, effects 81, bass 32, lead 31), hands 33, mix 26, waiting 3. The longest block is the one that strikes all notes and drums (drums 60 us over the average, stab 50, hands 46 for the incoming notes).
+  On the chip model (run 51946203924, moves) the ladder filter with its voice is 28 % of the four parts and drums, the drum block 28 %, the oscillators 14 %, joining and closing the drums 15 %; these loops have no waste that pays without changing the sound.
+  The whole firmware at -O3 (run 52092490633) links with 224 B of audio arena to spare, but `fit` stops in the play with moves and runs out of its time: not taken. 362 us needs about 9 % less work in the longest block even with even cores.
 - `smk37-emulator`, `random`: a key is sometimes called late, 6.0 to 9.2 ms where 6 are allowed. Looked at closely in seven plays: five had CRUSH at full or were almost silent, one sound rises slowly,
   so the start cannot be seen in what is heard; one stays open (seed 11653800007, setup A, 6.9 ms, CRUSH at full behind a filter). One pad's light answered after 67 ms where 60 are allowed, as its take ended.
   UNDO after CLEAR ALL brings a new length back at once that was still waiting for the seam (seed 72625560008): meant so, the player calls it a difference.
