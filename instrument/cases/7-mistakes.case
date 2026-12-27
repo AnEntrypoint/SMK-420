@@ -359,7 +359,7 @@ end
 wait 300
 down GLOBE
 given hold
-knob K3 is 150
+knob K3 is 150 within 0.2
 up GLOBE
 
 case a-quick-pad-under-seq-is-the-own-loop
