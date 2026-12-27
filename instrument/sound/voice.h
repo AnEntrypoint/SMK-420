@@ -63,7 +63,7 @@ typedef struct snd_part {
     const snd_dials_t *own;
     uint8_t count, old, held, live, keys[SND_KEYS], holds[SND_KEYS];
     struct snd_part *past;
-    float soiled, band, dirt, dirt_was;
+    float soiled, band, band_was, dirt, dirt_was;
 } snd_part_t;
 
 static const snd_tone_t SND_SHAPE_ENDS[SND_KINDS][2] = {
@@ -602,7 +602,7 @@ static void snd_voice_block(const snd_part_t *p, snd_voice_t *v, snd_desk_t *k, 
     int panned = pan != 0.0f || pan_goal != 0.0f;
     float own[SND_BLOCK], *to = panned ? own : mid;
     if (panned) SND_EACH(i, n, SND_FOUR) own[i] = 0.0f;
-    float last = p->band > 0.0f ? snd_ladder_band(&v->ladder, mix, to, n, goal, amp, (loud * trim - amp) * over, p->band) : snd_ladder(&v->ladder, mix, to, n, goal, amp, (loud * trim - amp) * over), last_side = 0.0f;
+    float last = p->band > 0.0f || p->band_was > 0.0f ? snd_ladder_band(&v->ladder, mix, to, n, goal, amp, (loud * trim - amp) * over, p->band_was, p->band) : snd_ladder(&v->ladder, mix, to, n, goal, amp, (loud * trim - amp) * over), last_side = 0.0f;
     v->trim = trim;
     v->pan = pan_goal;
     v->wide = wide_goal;
@@ -772,6 +772,7 @@ static __attribute__((noinline)) snd_part_t *snd_part_past(snd_part_t *p, uint32
     for (uint32_t c = 0; c < sizeof moves_on; c++) q->heard[moves_on[c]] = p->heard[moves_on[c]];
     for (uint32_t s = 0; s < SND_SOURCES; s++) q->level_heard[s] = p->level_heard[s];
     q->fall = p->fall;
+    q->band_was = q->band;
     q->dirt_was = q->dirt;
     q->halved = p->halved;
     snd_part_rates(q, n);
@@ -819,9 +820,9 @@ static uint32_t snd_part_young(const snd_part_t *p)
 SND_RARE static void snd_part_glides(snd_part_t *p, float share)
 {
     int young = snd_part_young(p) != 0;
-    p->band = young ? snd_near(p->band, p->patch.band, 0.125f * share) : p->patch.band;
-    p->dirt = young ? snd_near(p->dirt, p->patch.dirt, share) : p->patch.dirt;
-    if (!young) p->dirt_was = p->dirt;
+    p->band = young ? snd_near(p->band, p->patch.band, 4.0f * share) : p->patch.band;
+    p->dirt = young ? snd_near(p->dirt, p->patch.dirt, 4.0f * share) : p->patch.dirt;
+    if (!young) { p->band_was = p->band; p->dirt_was = p->dirt; }
 }
 
 static __attribute__((noinline)) void snd_part_begins_anew(snd_part_t *p)
@@ -841,6 +842,7 @@ static uint32_t snd_part_open(snd_part_t *p, uint32_t n)
     if (p->slim && width > SND_SLIM) p->target[SND_WIDTH] = SND_SLIM;
     for (uint32_t c = 0; c < SND_CONTROLS; c++) if (p->heard[c] != p->target[c]) p->heard[c] = snd_near(p->heard[c], p->target[c], share);
     p->target[SND_WIDTH] = width;
+    p->band_was = p->band;
     p->dirt_was = p->dirt;
     if (p->band != p->patch.band || p->dirt != p->patch.dirt) snd_part_glides(p, share);
     for (uint32_t s = 0; s < SND_SOURCES; s++) p->level_heard[s] = snd_near(p->level_heard[s], p->level[s], share);

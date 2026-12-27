@@ -31,7 +31,7 @@ static inline float snd_sat_in(float x)
     return x - x * z * (1.0653350f - z * 0.5107221f);
 }
 
-static inline __attribute__((always_inline)) float snd_ladder_steps(snd_ladder_t *v, const float *in, float *to, uint32_t n, const float *goal, float amp, float amp_up, float band, int banded)
+static inline __attribute__((always_inline)) float snd_ladder_steps(snd_ladder_t *v, const float *in, float *to, uint32_t n, const float *goal, float amp, float amp_up, float band, float band_up, int banded)
 {
     enum { POLE, LAG, INPUT, LOOP, SPAN = 8 };
     const float bias = 0.0457764f * SND_LADDER_UNIT, bias_out = 0.0457582f * SND_LADDER_UNIT;
@@ -72,6 +72,7 @@ static inline __attribute__((always_inline)) float snd_ladder_steps(snd_ladder_t
             v5 = twice * (y4 - lag);
             lag += v5;
             amp += amp_up;
+            if (banded) band += band_up;
             if (banded) y4 = (y4 - bias_out + band * (3.0f * (y2 - y3 - y3 + y4) - y4 + bias_out)) * amp;
             else y4 = (y4 - bias_out) * amp;
             to[i] += y4;
@@ -99,8 +100,12 @@ static inline __attribute__((always_inline)) float snd_ladder_steps(snd_ladder_t
     return y4;
 }
 
-static float snd_ladder_band(snd_ladder_t *v, const float *in, float *to, uint32_t n, const float *goal, float amp, float amp_up, float band) { return snd_ladder_steps(v, in, to, n, goal, amp, amp_up, band, 1); }
-static float snd_ladder(snd_ladder_t *v, const float *in, float *to, uint32_t n, const float *goal, float amp, float amp_up) { return snd_ladder_steps(v, in, to, n, goal, amp, amp_up, 0.0f, 0); }
+static float snd_ladder_band(snd_ladder_t *v, const float *in, float *to, uint32_t n, const float *goal, float amp, float amp_up, float from, float band)
+{
+    float up = (band - from) / (float)n;
+    return snd_ladder_steps(v, in, to, n, goal, amp, amp_up, from, up, 1);
+}
+static float snd_ladder(snd_ladder_t *v, const float *in, float *to, uint32_t n, const float *goal, float amp, float amp_up) { return snd_ladder_steps(v, in, to, n, goal, amp, amp_up, 0.0f, 0.0f, 0); }
 
 static void snd_resonant(float pushed, float r, float *loop, float *push, float *trim)
 {
