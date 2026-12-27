@@ -240,6 +240,11 @@ fn hands_over(mut from: Keyboard, at: usize) -> Handed {
     Handed { flash, loader }
 }
 
+fn record_at(flash: &[u8], at: usize) -> bool {
+    let kept = u16::from_le_bytes([flash[at], flash[at + 1]]);
+    flash[at + 6..at + 8] == [0x41, 0x54] && kept != 0 && kept == crc(&flash[at + 2..at + 80])
+}
+
 fn watched(k: &mut Keyboard) { for (_, span) in KEPT { k.guard(span.start, span.end); } }
 
 pub fn installs(f: &Files, name: &str, from: &[u8], flash: &[u8], package: &[u8], confirms: bool, r: &mut Report) -> Option<Vec<u8>> {
@@ -264,6 +269,9 @@ pub fn installs(f: &Files, name: &str, from: &[u8], flash: &[u8], package: &[u8]
     let done = k.flash();
     let wanted = Keyboard::on(package, "fresh", ".", false, None).flash();
     r.expect(&format!("K9 {name}: the application is the package's"), same(&done, &wanted, 0x4000..0x91000));
+    let records: Vec<String> = (STORE.start + 0xF00..STORE.end).step_by(4096).filter(|&at| record_at(&flash, at)).map(|at| format!("{at:05x}")).collect();
+    let lost: Vec<usize> = STORE.filter(|&at| done[at] != flash[at] && !((0xF00..0xF08).contains(&(at % 4096)) && done[at] == 0)).collect();
+    r.expect(&format!("K29 {name}: the loader leaves the maker's settings as staging left them but for 8 bytes of a record, records there {records:?}, {} bytes changed from {:05x?}", lost.len(), lost.first()), lost.is_empty());
     whole.then_some(done)
 }
 
