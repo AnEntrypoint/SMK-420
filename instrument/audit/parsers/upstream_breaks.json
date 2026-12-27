@@ -8,6 +8,8 @@
 {"test":"power","what":"the core voltage is one step lower","must":true,"edits":[["firmware/hal/fm1_power.h","FM1_POWER_FIELD(0x09u, 0, 4, 15);","FM1_POWER_FIELD(0x09u, 0, 4, 14);"]]},
 {"test":"boot_stub","what":"a loader that does not add up is accepted","must":true,"edits":[["firmware/stub/stub_core.h","return p == end && total == isize ? STUB_LD_OK : STUB_LD_BLOCKS;","return STUB_LD_OK;"]]},
 {"test":"usb_audio","what":"a bad packet is not counted","must":true,"edits":[["firmware/src/usb_audio_stream.c","ua.bad_packets++;",";"]]},
+{"test":"usb_midi","what":"a setup behind a stall waits for the host to give up","must":true,"edits":[["firmware/src/usb.c","        csr = sie_rd(S_CSR0);\n    }\n    if (csr & 0x10u) {","        return;\n    }\n    if (csr & 0x10u) {"]]},
+{"test":"usb_midi","what":"notes nobody reads are kept for later","must":true,"edits":[["firmware/src/usb.c","            midi_usb_deaf = 1;","            midi_usb_deaf = 0;"]]},
 {"test":"usb_driver","what":"the volume is rounded the wrong way","must":true,"edits":[["firmware/src/usb_audio_stream.c","(-(int32_t)volume + 128) / 256","(-(int32_t)volume) / 256"]]},
 {"test":"update","what":"a package for another flash layout is taken","must":true,"edits":[["firmware/src/ota.c","if (fl_len != OTA_SMK_FL_LEN)","if (fl_len == 1u)"]]},
 {"test":"loader","what":"the app is written before its mark is gone","must":true,"edits":[["firmware/loader/ldr_core.c","if (mark && s != LDR_MARK_SEC && (rc = ldr_uncommit(cur, open)) != 0)","if (0 && (rc = ldr_uncommit(cur, open)) != 0)"]]},

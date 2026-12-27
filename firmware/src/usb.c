@@ -115,6 +115,9 @@ static volatile uint32_t fm1_ms;                    /* also declared by core.h; 
 static volatile uint32_t mi_w, mi_r, mo_w, mo_r;
 static volatile uint8_t midi_in_overflow;               /* audio ISR discards a broken stream and releases notes */
 static volatile uint8_t midi_usb_lost;                  /* host session ended: audio ISR releases USB owners */
+static volatile uint8_t midi_usb_deaf;
+#define TX_STALL_POLLS 100u
+static uint32_t tx_wait;
 static int usb_midi_out_ready(void);
 
 /* Firmware: raw TIMER4 ticks (wrap-safe differences). Parser-only host tests
@@ -493,7 +496,7 @@ static void ep0_service(void)
         ua_rate_pending = 0;
         ua_feature_pending = 0;
 #endif
-        return;
+        csr = sie_rd(S_CSR0);
     }
     if (csr & 0x10u) {                                  /* SetupEnd: the host abandoned the transfer */
         sie_wr(S_CSR0, 0x80);
@@ -849,16 +852,27 @@ static void ep1_tx(void)
 {
     uint32_t csr, n = 0;
 #if MELODEE_OTA
-    if (mo_w == mo_r && rt_w == rt_r && so_w == so_r)
+    if (!midi_usb_deaf && mo_w == mo_r && rt_w == rt_r && so_w == so_r)
         return;
 #else
-    if (mo_w == mo_r && rt_w == rt_r)
+    if (!midi_usb_deaf && mo_w == mo_r && rt_w == rt_r)
         return;
 #endif
     sie_wr(S_INDEX, 1);
     csr = sie_rd(S_TXCSR1);
-    if (csr & 0x01u)
-        return;                                         /* previous packet still pending */
+    if (csr & 0x01u) {                                  /* previous packet still pending */
+        if (tx_wait < TX_STALL_POLLS)
+            tx_wait++;
+        else
+            midi_usb_deaf = 1;
+        if (midi_usb_deaf) {
+            mo_r = mo_w;
+            rt_r = rt_w;
+        }
+        return;
+    }
+    midi_usb_deaf = 0;
+    tx_wait = 0;
     if (csr & 0x80u)
         sie_wr(S_TXCSR1, csr & ~0x80u);
 #if MELODEE_OTA
@@ -1027,6 +1041,8 @@ static void usb_poll(void)                              /* TIMER5 ISR, 2 kHz */
         usb.suspended = 0;
         mo_r = mo_w;                                    /* nothing stale for the next host */
         rt_r = rt_w;
+        midi_usb_deaf = 0;
+        tx_wait = 0;
         usb.sx_on = 0;
 #ifdef MSX_ROUTES
         msx_link_gone(MSX_USB);

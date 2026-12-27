@@ -14,6 +14,8 @@ Nothing is published or opened upstream.
 - Flash: one function writes, one caller (STORE), besides pairing and a deliberate update. The driver refuses 0x0-0x3FFF, 0xC0000-0xC1FFF (pairing data
   only for a new pairing) and 0xFF000 up. No autosave, no counters, no last values. Every power-on is the same base state.
 - The SMK records no sound; it sequences.
+- USB MIDI IN that nobody reads (macOS asks only while a program has the port open) is dropped after 50 ms, SysEx kept, and the cable's note book
+  counts it as gone, so All Notes Off follows when it is read again. Listening is not affected: a computer that only sends keeps playing the instrument.
 - The control map is `/data/workspace/hyperagent/specs/smk37-quality-of-life.md`; nothing of upstream's layout is kept for its own sake.
 
 ## Layout
