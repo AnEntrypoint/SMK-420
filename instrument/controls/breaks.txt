@@ -313,3 +313,4 @@ instrument.h|link_in_test.c|loops_resume(&i->loops, link_in_resumes(i));|loops_r
 instrument.h|link_in_test.c|link_in_starts(i, i->loops.top + BAR_TICKS)|i->loops.top + BAR_TICKS
 instrument.h|link_in_test.c|if (w.kind == WHAT_VALUE && w.job == J_TEMPO) link_in_hand_tempo(i);\n}|}
 heard.h|heard_test.c|heard_part_off(heard_t *h, uint32_t from, uint32_t part, heard_off_t off, void *self)\n{\n    from %= HEARD_FROM;|heard_part_off(heard_t *h, uint32_t from, uint32_t part, heard_off_t off, void *self)\n{\n    from %= HEARD_FROM; part = 0;
+instrument.h|link_in_test.c|(i->loops.top - now) % BAR_TICKS + BAR_TICKS) % BAR_TICKS|(i->loops.top - now) % LINK_IN_PHRASE + LINK_IN_PHRASE) % LINK_IN_PHRASE
