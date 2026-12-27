@@ -22,7 +22,7 @@ if sys.argv[2:] == ["feeds"]:
     print("planted: the timer feeds the watchdog")
     sys.exit()
 
-into("instrument.c", "static void rig_job(uint32_t t)\n{\n", """
+into("instrument.c", "static void job_timed(snd_rig_t *r, uint32_t job, uint32_t core)\n{\n", """
 volatile uint32_t planted_shared;
 volatile uint8_t planted_small[5];
 volatile uint8_t planted_next[8];
@@ -36,7 +36,7 @@ into("smk.c", "void fm1_timer5_irq(void)\n{\n", """
 static __attribute__((noinline)) void planted_interrupts(void) { planted_both++; }
 static __attribute__((noinline)) void planted_loses(void) { for (uint32_t i = 0; i < 2000u; i++) planted_both++; }
 """, "    planted_interrupts();\n")
-into("smk.c", "static void screen_turn(void)\n{\n", "", "    planted_beyond(9);\n    planted_unset();\n    planted_loses();\n")
+into("smk.c", "static void screen_turn(int seen)\n{\n", "", "    planted_beyond(9);\n    planted_unset();\n    planted_loses();\n")
 into("smk.c", "static void audio_block(int32_t *out, uint32_t n)\n{\n    instrument_block(out, n);\n", """
 uint32_t planted_leftover __attribute__((section(".noinit")));
 """, "    out[0] ^= (int32_t)(planted_leftover & 0xFFFFu) << 7;\n")

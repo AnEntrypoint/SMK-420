@@ -8,9 +8,13 @@ GROUPS = {
     'sound': (ROOT / 'sound', ['*_test.c', 'audit_*.c'], SAN + ['-lm'], 70),
     'screen': (ROOT / 'screen', ['*_test.c', 'audit_*.c'], SAN, 60),
 }
+RUSTC = ['rustc', '--edition', '2021', '-O', '-A', 'warnings', '--test', '-o']
 JUDGES = {
-    str(EMULATOR / 'crates/smk37-live/src/hear.rs'): (['rustc', '--edition', '2021', '-O', '-A', 'warnings', '--test', '-o', '{place}/hear', '{place}/tests/hear_limits.rs'], ['prlimit', '--as=4000000000', '{place}/hear', '--test-threads=1']),
-    'listen/check.py': (None, ['python3', '{folder}/check_test.py']),
+    str(EMULATOR / 'crates/smk37-live/src/hear.rs'): [
+        ([*RUSTC, '{place}/hear', '{place}/tests/hear_limits.rs'], ['prlimit', '--as=4000000000', '{place}/hear', '--test-threads=1']),
+        ([*RUSTC, '{place}/own', '{file}'], ['prlimit', '--as=4000000000', '{place}/own', '--test-threads=2']),
+    ],
+    'listen/check.py': [(None, ['python3', '{folder}/check_test.py'])],
 }
 GIVEN = {'far_test.c': [str(ROOT / 'screen/messages.txt')], 'walk_test.c': [str(ROOT / 'cases/map.tsv')]}
 LEFT_OUT = {'check.h', 'faces.h', 'test_homes.h'}
@@ -184,13 +188,13 @@ def equals(group, name, text):
 def judges(blind, out, most):
     results = []
     todo = []
-    for name, (build_it, run_it) in JUDGES.items():
+    for name, checks in JUDGES.items():
         text = (ROOT / name).read_text().split('#[cfg(test)]')[0]
         found = mutants(text, name.endswith('.py'), name.endswith('.rs'))
-        todo += [(name, m, build_it, run_it) for m in random.Random(pathlib.Path(name).name).sample(found, min(len(found), most))]
+        todo += [(name, m, checks) for m in random.Random(pathlib.Path(name).name).sample(found, min(len(found), most))]
 
     def one(job):
-        name, (at, old, new, kind), build_it, run_it = job
+        name, (at, old, new, kind), checks = job
         with tempfile.TemporaryDirectory() as place:
             folder = pathlib.Path(place) / (ROOT / name).parent.name
             if (ROOT / name).parent.with_name('tests').exists():
@@ -201,14 +205,17 @@ def judges(blind, out, most):
             file.write_text(text[:at] + new + text[at + len(old):])
             fill = lambda args: [a.format(place=place, folder=folder, file=file) for a in args]
             verdict = 'SURVIVED'
-            if build_it and run(fill(build_it), 300)[0] != 0:
-                verdict = 'does not compile'
-            elif not blind and run(fill(run_it), 120)[0] != 0:
-                verdict = 'caught'
+            for build_it, run_it in checks:
+                if build_it and run(fill(build_it), 300)[0] != 0:
+                    verdict = 'does not compile'
+                elif not blind and run(fill(run_it), 600)[0] != 0:
+                    verdict = 'caught'
+                if verdict != 'SURVIVED':
+                    break
             line = text.count('\n', 0, at) + 1
             return dict(group='judges-all' if most > 160 else 'judges', file=pathlib.Path(name).name, line=line, kind=kind, old=old, new=new, verdict=verdict, text=text.splitlines()[line - 1].strip()[:200])
-    for name, (build_it, run_it) in JUDGES.items():
-        assert one((name, (0, '', '', 'none'), build_it, run_it))['verdict'] == ('SURVIVED'), name
+    for name, checks in JUDGES.items():
+        assert one((name, (0, '', '', 'none'), checks))['verdict'] == ('SURVIVED'), name
     with concurrent.futures.ThreadPoolExecutor(int(os.environ.get('JOBS', os.cpu_count()))) as pool:
         results = list(pool.map(one, todo))
     out.mkdir(parents=True, exist_ok=True)

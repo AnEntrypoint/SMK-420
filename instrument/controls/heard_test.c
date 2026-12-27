@@ -33,6 +33,14 @@ int main(void)
     EXPECT("a note two of them hold stays with the other", sounding() == 2);
     heard_lost(&h, 1, 8, off, 0);
     EXPECT("and ends with it", sounding() == 0 && !heard_any(&h));
+    plays(1, 9, 2, 60, 100);
+    plays(1, 10, 1, 62, 100);
+    plays(3, 11, 2, 61, 100);
+    heard_part_off(&h, 1, 2, off, 0);
+    EXPECT("all notes off ends what that link holds on that part, nothing else", sounding() == 2 && heard_from(&h, 1) && heard_from(&h, 3));
+    heard_part_off(&h, 3, 2, off, 0);
+    heard_part_off(&h, 1, 1, off, 0);
+    EXPECT("and all of it once each part has said so", sounding() == 0 && !heard_any(&h));
     printf("heard: %u checks, %u wrong\n", checks, bad);
     return bad != 0;
 }
