@@ -112,7 +112,7 @@ The emulator has no Wi-Fi radio: the block time it measures with Wi-Fi on has no
 
 ## 2026-12-27: follows a Link session and a MIDI clock (not flashed)
 - The platform calls `link_in_view(&instrument.follow, &view, now_us)` at least every 2 s and reads `link_in_tempo_request(&instrument.follow)`: microseconds a beat after a tempo set by hand (knob, TAP, BACK with GLOBE, the first loop while alone), else 0. `view.beat_ubeats` is the session's beat at `view.at_us`, `now_us` is on the same clock.
-- With peers, tempo and the place in 16 beats are the session's. Nothing starts or stops by itself. The first loop does not set the tempo. PLAY joins the running phrase of 16 beats and the KO starts with the next one.
+- With peers, tempo and the place in 16 beats are the session's. Nothing starts or stops by itself. The first loop does not set the tempo. PLAY joins the running phrase of 16 beats. The Start to gear on our clock waits no longer than without a session: the next turn of the first loop, or after PLAY the next bar. It carries no song position, so that gear can sit a bar or more away from the phrase of 16.
 - The clock jumps only while nothing plays. Otherwise it goes at most 2 in 100 faster or slower until it is there, so a shift of 2 beats takes about 100 beats; whole bars are taken at once, without moving a playing loop.
 - A session tempo outside 40 to 240 is not followed. Without peers, or 2 s without a view, the last tempo stays.
 - New for every build: MIDI clock in by USB or Bluetooth (F8, FA, FB, F2) is followed; before, it was ignored. FC changes nothing. No clock goes back to the port it came from.
