@@ -187,6 +187,8 @@ static volatile uint8_t smk_extq_w, smk_extq_r;
 
 static uint8_t fm1_led[SMK_NLED];     /* 1 = lit (button LED i = button i) */
 static volatile uint32_t smk_faint[2] = {0xFFFFFFFFu, 0xFFFFFFFFu};
+static volatile uint32_t smk_full[2];
+static volatile uint8_t smk_share = 16;   /* of the 16 column slots a fully lit button LED is on */
 static volatile uint32_t smk_ledw[2]; /* per LED group: 0xFFFF0000 | low half (LED lines active low) */
 static volatile uint32_t smk_muxw = 0xFFFFFFC7u;  /* AND masks over the whole 32-bit word: only the low half */
 static uint8_t smk_col, smk_grp, smk_slot, smk_adc_slot = 0xFF;
@@ -237,11 +239,18 @@ FM1_INLINE uint32_t smk__rows(void)             /* 1 = closed */
     return ~r & 0xFFu;
 }
 
+FM1_INLINE uint32_t smk__word(uint32_t col)     /* column col's word: the column, the LEDs of its group, the mux */
+{
+    uint32_t w = SMK_COLW(col) & smk_ledw[smk_grp] & smk_muxw;
+    if (col % 5u == 0u && col < smk_share) w &= smk_faint[smk_grp];
+    if (col >= smk_share) w |= smk_full[smk_grp];
+    return w;
+}
+
 FM1_INLINE void smk__shift(uint32_t col)        /* start the DMA of column col's word (needs a static buffer) */
 {
     static uint32_t w;
-    w = SMK_COLW(col) & smk_ledw[smk_grp] & smk_muxw;
-    if (col % 5u == 0u) w &= smk_faint[smk_grp];
+    w = smk__word(col);
     SMK_SPI2_CON |= 0x4000u;
     SMK_SPI2_ADR = (uint32_t)(uintptr_t)&w;
     SMK_SPI2_CNT = 4u;
@@ -512,15 +521,19 @@ static void smk__encoders(void)                    /* stock decoder: 3-state win
 
 static void smk__leds(void)                        /* the next frame shows the other group */
 {
-    uint32_t g, i, w[2] = {0xFFFFu, 0xFFFFu}, faint[2] = {0xFFFFFFFFu, 0xFFFFFFFFu};
+    uint32_t g, i, w[2] = {0xFFFFu, 0xFFFFu}, faint[2] = {0xFFFFFFFFu, 0xFFFFFFFFu}, full[2] = {0, 0};
     for (i = 0; i < SMK_NLED; i++) {
-        if (fm1_led[i] == 1u)
+        if (fm1_led[i] == 1u) {
             w[SMK_LEDC[i] >> 4] &= ~(1u << (SMK_LEDC[i] & 15u));
+            full[SMK_LEDC[i] >> 4] |= 1u << (SMK_LEDC[i] & 15u);
+        }
         else if (fm1_led[i])
             faint[SMK_LEDC[i] >> 4] &= ~(1u << (SMK_LEDC[i] & 15u));
     }
     smk_faint[0] = faint[0];
     smk_faint[1] = faint[1];
+    smk_full[0] = full[0];
+    smk_full[1] = full[1];
     smk_ledw[0] = 0xFFFF0000u | w[0] | 0x38u;       /* (bits 3..5: the mux address, ANDed in) */
     smk_ledw[1] = 0xFFFF0000u | w[1] | 0x38u;
     g = smk_grp ^ 1u;
@@ -797,6 +810,8 @@ static int32_t smk_extkey_take(void)
 }
 
 /* LED of button id (0..17); note keys have no LED on the SMK (the pads show the step grid) */
+static void fm1_led_share(uint32_t of256) { smk_share = (uint8_t)((of256 * 16u + 128u) / 256u); }
+
 static void fm1_led_key(uint32_t id, int on)
 {
     if (id < SMK_NLED)

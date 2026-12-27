@@ -104,3 +104,6 @@ Left as it is: BEAT tempos outside 40 to 240 bpm (a Link peer can set them) are 
 - `audit-emulator`, `long`: both quiet minutes were faults of the check. Control 74 over the cable sets a part's filter and leaves the knob's setting, which the check called wrong; and a value written back unchanged counted as raising the sound.
   The whole hour has a reason for every quiet minute (run 52090888494, f2c7d90), and `long_proof` holds all nine cases (run 52117614077); it can be started alone (`plays` = `long_proof`).
 
+## 2026-12-27: LIGHT (GLOBE, K4) dims the button lamps too (not flashed)
+- The control table says pads and buttons; only the pads followed. The lamps are now lit 16 of 16 column slots at full and 8 of 16 at half, faint ones by the same share. At 100 % nothing differs.
+- Host checks: `controls/audit_lights.c`, `tests/smk_keys_test.c`. Not looked at on the unit.

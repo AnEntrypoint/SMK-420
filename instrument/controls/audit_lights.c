@@ -297,11 +297,12 @@ static void brightness(void)
     loop_shows(0, SCR_RECORDS, 0);
     loop_shows(15, SCR_RECORDS, 0);
     in.loops.loop[0].state = in.loops.loop[15].state = LOOP_WAITING;
-    static const struct { int32_t value; uint32_t red; } LIGHT[] = {{0, 24}, {32 << 6, 24}, {VALUE_TOP, 48}};
+    static const struct { int32_t value; uint32_t red, share; } LIGHT[] = {{0, 24, 128}, {32 << 6, 24, 130}, {VALUE_TOP, 48, 255}};
     for (uint32_t n = 0; n < 3; n++) {
         in.now.value[0][J_LIGHT] = (int16_t)LIGHT[n].value;
         lights_pads(&in, &view, pad);
         EXPECT("from full down to half", is(pad[0], LIGHT[n].red, 0, 0) && is(pad[15], LIGHT[n].red, 0, 0) && is(pad[1], 0, 0, 0));
+        EXPECT("the button lamps are told the same share", lights_share(&in) == LIGHT[n].share);
     }
 }
 
