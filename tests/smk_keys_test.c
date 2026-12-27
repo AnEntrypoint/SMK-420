@@ -433,6 +433,28 @@ int main(void)
               smk_hit[n0 % SMK_HITS].src == 9u && smk_hit[n0 % SMK_HITS].a >= 80u && smk_hit[n0 % SMK_HITS].a <= 110u);
     }
 #endif
+    {
+        static const struct { uint32_t of256, bright, faint; } LAMPS[] = {{256, 16, 4}, {192, 12, 3}, {128, 8, 2}};
+        uint32_t n, c, right = 1, others = 1;
+        for (i = 0; i < SMK_NLED; i++)
+            fm1_led[i] = (uint8_t)(i & 1u ? 1u : 2u);
+        smk__leds();
+        for (n = 0; n < 3u; n++) {
+            for (i = 0; i < SMK_NLED; i++) {
+                uint32_t bit = 1u << (SMK_LEDC[i] & 15u), lit = 0;
+                fm1_led_share(LAMPS[n].of256);
+                smk_grp = (uint8_t)(SMK_LEDC[i] >> 4);
+                for (c = 0; c < 16u; c++)
+                    lit += !(smk__word(c) & bit);
+                right &= lit == (i & 1u ? LAMPS[n].bright : LAMPS[n].faint);
+            }
+            for (c = 0; c < 16u; c++)
+                others &= (smk__word(c) & 0xFFFF0038u) == (SMK_COLW(c) & smk_muxw & 0xFFFF0038u);
+        }
+        fm1_led_share(256);
+        check("button lamps follow the panel's brightness: bright and faint by the same share", right);
+        check("the column and the multiplexer's address do not move with the brightness", others);
+    }
     printf("smk keys: %s\n", fails ? "FAILED" : "all ok");
     return fails != 0;
 }

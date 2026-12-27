@@ -103,10 +103,16 @@ static colour_t light_pad(const instrument_t *i, const screen_view_t *v, uint32_
     return c;
 }
 
-static void lights_pads(const instrument_t *i, const screen_view_t *v, colour_t pad[PAD_COUNT])
+static uint32_t lights_share(const instrument_t *i)
 {
     uint32_t part = (uint32_t)i->now.value[0][J_LIGHT] >> 6, whole = 128u + part * part / 512u;
-    for (uint32_t p = 0; p < PAD_COUNT; p++) pad[p] = colour_at(light_pad(i, v, p), whole > 256u ? 256u : whole);
+    return whole > 256u ? 256u : whole;
+}
+
+static void lights_pads(const instrument_t *i, const screen_view_t *v, colour_t pad[PAD_COUNT])
+{
+    uint32_t whole = lights_share(i);
+    for (uint32_t p = 0; p < PAD_COUNT; p++) pad[p] = colour_at(light_pad(i, v, p), whole);
 }
 
 static int effects_open(const instrument_t *i)

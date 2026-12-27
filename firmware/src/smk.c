@@ -409,6 +409,7 @@ static void lights_turn(void)
     int touched = pads != pads_seen;
     pads_seen = pads;
     lights_buttons(&instrument, &view, lit);
+    fm1_led_share(lights_share(&instrument));
     for (uint32_t b = 0; b < BUTTON_COUNT; b++) fm1_led[b] = lit[b] == BRIGHT ? 1u : lit[b] == FAINT ? 2u : 0u;
     lights_pads(&instrument, &view, pad);
     for (uint32_t p = 0; p < PAD_COUNT; p++) padled_set(p, pad[p].red, pad[p].green, pad[p].blue);
