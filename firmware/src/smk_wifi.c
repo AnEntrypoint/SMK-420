@@ -5,13 +5,13 @@
 #include "link_net.h"
 
 enum { WIFI_RX_MOST = 1024, WIFI_RX_PASS = 6, WIFI_WAIT_MS = 5000, WIFI_NO_BLE_MS = 8000, WIFI_STATUS_MS = 500,
-       WIFI_PEERLESS_US = 10000000, WIFI_TX_MOST_BAD = 16, WIFI_RX_MOST_SLOW = 4, WIFI_RX_SLOW_US = 5000 };
+       WIFI_PEERLESS_US = 10000000, WIFI_TX_MOST_BAD = 16, WIFI_RX_MOST_SLOW = 4, WIFI_RX_SLOW_US = 5000, WIFI_VIEW_MS = 20 };
 enum { WIFI_ON, WIFI_OFF_HELD, WIFI_OFF_CRASHED, WIFI_OFF_TX, WIFI_OFF_RX };
 
 static uint32_t wifi_txb[(FM1_WIFI_TX_HDR + LINK_NET_TX_ROOM + 3u) / 4u];
 static uint32_t wifi_rxb[(WIFI_RX_MOST + 8u) / 4u + 1u];
 static link_net_t wifi_net __attribute__((section(ZEROED_AT_START)));
-static uint32_t wifi_ticks, wifi_rest, wifi_tx_bad, wifi_rx_slow;
+static uint32_t wifi_ticks, wifi_rest, wifi_tx_bad, wifi_rx_slow, wifi_polled_ms, wifi_viewed_ms;
 static int64_t wifi_us;
 static uint8_t wifi_up, wifi_off;
 
@@ -86,6 +86,8 @@ static void wifi_service(void)
         uint32_t len = fm1_wifi_rx_mpdu_len(frame);
         if (len + FM1_WIFI_RXWI <= (uint32_t)n) link_net_frame(&wifi_net, wifi_now(), frame + FM1_WIFI_RXWI, len);
     }
+    if (fm1_ms == wifi_polled_ms) return;
+    wifi_polled_ms = fm1_ms;
     link_net_poll(&wifi_net, wifi_now());
 }
 
@@ -93,13 +95,15 @@ static void wifi_session(void)
 {
     wifi_service();
     if (!wifi_up || wifi_off) return;
+    uint32_t wanted = link_in_tempo_request(&instrument.follow);
+    if (wanted) link_net_tempo(&wifi_net, wifi_now(), wanted);
+    if (fm1_ms - wifi_viewed_ms < WIFI_VIEW_MS) return;
+    wifi_viewed_ms = fm1_ms;
     struct link_view view;
     int64_t now = wifi_now();
     view.valid = (uint8_t)link_net_view(&wifi_net, now, &view.peers, &view.micros_per_beat, &view.beat_ubeats);
     view.at_us = (uint64_t)now;
     link_in_view(&instrument.follow, &view, (uint64_t)now);
-    uint32_t wanted = link_in_tempo_request(&instrument.follow);
-    if (wanted) link_net_tempo(&wifi_net, wifi_now(), wanted);
 }
 
 static char *wifi_word(char *to, const char *text)

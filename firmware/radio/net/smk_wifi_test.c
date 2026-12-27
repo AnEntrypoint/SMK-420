@@ -114,7 +114,7 @@ static void run(int64_t until)
 static void power_on(void)
 {
     wifi_up = wifi_off = 0;
-    wifi_ticks = wifi_rest = wifi_tx_bad = wifi_rx_slow = 0;
+    wifi_ticks = wifi_rest = wifi_tx_bad = wifi_rx_slow = wifi_polled_ms = wifi_viewed_ms = 0;
     wifi_us = 0;
     memset(&wifi_net, 0, sizeof wifi_net);
     memset(queue, 0, sizeof queue);
