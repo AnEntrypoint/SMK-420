@@ -33,7 +33,8 @@ static volatile uint32_t mo_w, mo_r;
 struct mb_link { volatile uint8_t ready; volatile uint32_t tw, tr; };
 static struct { volatile uint8_t on; struct mb_link ln[BLE_LINKS]; } mb;
 static int mel_ble_emit_to(uint32_t packet, uint32_t links) { (void)packet; (void)links; return 1; }
-static int usb_midi_out_ready(void) { return 0; }
+static uint8_t stub_cable;
+static int usb_midi_out_ready(void) { return stub_cable; }
 static volatile uint8_t midi_usb_deaf;
 static void mel_ble_sync(uint32_t packet, uint32_t pulse) { (void)packet; (void)pulse; }
 static int uart_free = 1, uart_sent;
@@ -68,6 +69,7 @@ static void stub_two_cores(void)
 }
 static void stub_send(uint32_t status, uint32_t a, uint32_t b)
 {
+    stub_cable = 1;
     midi_in_source[mi_w % MQ] = 1;
     midi_in_q[mi_w % MQ] = status >> 4 | status << 8 | a << 16 | b << 24;
     mi_w++;
@@ -81,6 +83,8 @@ static float stub_play(uint32_t blocks)
         fm1_ms += (frames += CTL * 1000u) / FS;
         frames %= FS;
         instrument_block(out, CTL);
+        mo_r = mo_w;
+        rt_r = rt_w;
         for (uint32_t k = 0; k < 2 * CTL; k++) { float a = fabsf((float)out[k] / 8388608.0f); if (a > most) most = a; }
     }
     return most;

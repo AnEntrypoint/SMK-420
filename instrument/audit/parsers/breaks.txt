@@ -115,3 +115,4 @@ sleeping_past|instrument/controls/moves.h|    uint32_t blocks = ticks_at(speed, 
 sleeping_past|instrument/controls/moves.h|line_sleeps_on(i, e, e->slide ? 0u : line_runs(e)|line_sleeps_on(i, e, line_runs(e)
 fuzz_inputs|firmware/src/instrument.c|(cable_was || heard_from(&heard, FROM_USB))|cable_was
 usb_lost|instrument/controls/heard.h|any |= h->held[from % HEARD_FROM][p][n];|any |= 0u;
+all_off|firmware/src/instrument.c|(note == 120u || note >= 123u)|0
