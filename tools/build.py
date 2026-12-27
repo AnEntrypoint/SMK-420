@@ -381,7 +381,7 @@ def build_app(stub):
     radio = []
     for source in WIFI_SOURCES if wifi_wanted() else ():
         radio.append(OUT / (Path(source).stem + ".o"))
-        tc("cc", *flags, "-c", FW / "radio" / source, "-o", radio[-1])
+        tc("cc", *flags, "-include", "string.h", "-c", FW / "radio" / source, "-o", radio[-1])
     elf = OUT / "melodee.elf"
     extra_ld = ["--defsym=AUDIO_RESIDENT=1"] if os.environ.get("MELODEE_RAM_AUDIO") == "1" else []
     # The SRAM sections' load addresses after .text are their raw sizes; the packager stores them compressed from

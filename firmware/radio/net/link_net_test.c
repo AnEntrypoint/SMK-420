@@ -23,7 +23,7 @@ static int64_t now;
 static link_net_t net;
 static struct lc_node peer;
 static uint8_t txb[LINK_NET_TX_ROOM];
-static int on_air = 1, everything = -1, asked_sta, sta_answered, igmp_seen, auth_bad, assoc_bad, to_wrong_mac, associations;
+static int on_air = 1, hidden, deaf_auth, deaf_assoc, deaf_dhcp, everything = -1, asked_sta, sta_answered, igmp_seen, auth_bad, assoc_bad, to_wrong_mac, associations;
 static uint8_t tuned[6];
 static uint32_t tuned_channel;
 
@@ -158,10 +158,12 @@ static void radio_send(uint32_t len)
     CHECK(!(f[1] & 0x40));
     if (!on_air) return;
     if (f[0] == 0xB0) {
+        if (deaf_auth) return;
         static const uint8_t ok[6] = {0, 0, 2, 0, 0, 0};
         if (get16(f + 24) != 0) auth_bad++;
         management(0xB0, ok, 6);
     } else if (f[0] == 0x00) {
+        if (deaf_assoc) return;
         int ssid = 0, rsn = 0;
         for (uint32_t at = 28; at + 2 <= len; at += 2u + f[at + 1]) {
             if (f[at] == 0) ssid = f[at + 1] == 6 && !memcmp(f + at + 2, "ticker", 6);
@@ -186,6 +188,7 @@ static void radio_send(uint32_t len)
             const uint8_t *udp = p + 4u * (p[0] & 15u);
             uint32_t dst = get32(p + 16), sport = get16(udp), dport = get16(udp + 2), n = get16(udp + 4) - 8u;
             if (dport == 67) {
+                if (deaf_dhcp) return;
                 const uint8_t *m = udp + 8;
                 uint32_t kind = 0;
                 for (const uint8_t *o = m + 240; o < m + n && *o != 255; o += o[1] + 2u) if (*o == 53) kind = o[2];
@@ -242,8 +245,10 @@ static void run(int64_t until)
     while (now < until) {
         now += 1000;
         if (on_air && now % 102000 == 0) {
-            beacon(HIGHER_AP, "ticker", 0, 6);
-            beacon(AP, "ticker", 0, 6);
+            if (!hidden) {
+                beacon(HIGHER_AP, "ticker", 0, 6);
+                beacon(AP, "ticker", 0, 6);
+            }
             beacon(LOCKED_AP, "ticker", 1, 6);
             beacon(OTHER_AP, "tickex", 0, 6);
         }
@@ -273,18 +278,44 @@ static void together(uint32_t mpb)
     CHECK(apart > -6000 && apart < 6000);
 }
 
+static void stage(int *flag, uint32_t code, int64_t for_us)
+{
+    *flag = 1;
+    link_net_init(&net, &RADIO, txb, STA, 12345, 500000, now);
+    run(now + for_us);
+    CHECK(net.code == code && !(net.state == LINK_NET_UP && net.ip.ip));
+    *flag = 0;
+}
+
 int main(void)
 {
     lc_init(&peer, PEER_IP, 30000, peer_send, 0, 99, 468750);
-    lc_enable(&peer, 1, 0);
+    link_net_init(&net, &RADIO, txb, STA, 12345, 500000, now);
+    run(3000000);
+    CHECK(net.code == LINK_NET_FINE && net.state == LINK_NET_UP);
+    on_air = 0;
+    link_net_init(&net, &RADIO, txb, STA, 12345, 500000, now);
+    run(now + 3000000);
+    CHECK(net.code == LINK_NET_DEAF);
+    on_air = 1;
+    stage(&hidden, LINK_NET_NO_AP, 3000000);
+    stage(&deaf_auth, LINK_NET_NO_AUTH, 6000000);
+    stage(&deaf_assoc, LINK_NET_NO_ASSOC, 6000000);
+    stage(&deaf_dhcp, LINK_NET_NO_DHCP, 32000000);
+    associations = 0;
+    igmp_seen = 0;
+    sta_answered = asked_sta = 0;
+    memset(queue, 0, sizeof queue);
+    lc_enable(&peer, 1, now);
     link_net_init(&net, &RADIO, txb, STA, 12345, 500000, now);
     CHECK(everything == 1 && tuned_channel == 6);
-    run(3000000);
+    run(now + 3000000);
     CHECK(net.state == LINK_NET_UP);
     CHECK(!memcmp(tuned, AP, 6) && everything == 0);
     CHECK(net.ip.ip == STA_IP && net.ip.gw == AP_IP);
     CHECK(associations == 1 && !auth_bad && !assoc_bad && igmp_seen);
-    run(12000000);
+    CHECK(net.code == LINK_NET_FINE);
+    run(now + 9000000);
     together(468750);
     CHECK(sta_answered && !to_wrong_mac);
 
@@ -297,6 +328,7 @@ int main(void)
     uint16_t peers;
     uint32_t mpb;
     int64_t beat;
+    CHECK(net.code == LINK_NET_LOST);
     CHECK(net.state != LINK_NET_UP && !link_net_view(&net, now, &peers, &mpb, &beat) && !peers);
 
     on_air = 1;
@@ -311,7 +343,7 @@ int main(void)
     memcpy(gone + 10, AP, 6);
     gone[24] = 3;
     link_net_frame(&net, now, gone, sizeof gone);
-    CHECK(net.state == LINK_NET_SCAN);
+    CHECK(net.state == LINK_NET_SCAN && net.code == LINK_NET_KICKED);
     run(now + 10000000);
     together(500000);
 

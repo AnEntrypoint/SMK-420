@@ -81,6 +81,7 @@ static void link_net_datagram(void *ctx, int64_t now, uint32_t src, uint16_t src
 static void link_net_addressed(void *ctx, uint32_t ip)
 {
     link_net_t *n = ctx;
+    n->code = LINK_NET_FINE;
     lc_set_address(&n->node, ip, LINK_NET_PORT);
     lc_enable(&n->node, 1, n->now);
 }
@@ -101,8 +102,10 @@ static void link_net_scan(link_net_t *n, int resting)
     n->radio->tune(n->mac, n->found, LINK_NET_CHANNEL);
 }
 
-static void link_net_drop(link_net_t *n)
+static void link_net_drop(link_net_t *n, uint32_t code)
 {
+    n->code = (uint8_t)code;
+    n->heard = 0;
     n->state = LINK_NET_SCAN;
     lc_set_address(&n->node, 0, LINK_NET_PORT);
     lc_enable(&n->node, 0, n->now);
@@ -137,7 +140,7 @@ static void link_net_associate(link_net_t *n)
 static void link_net_joined(link_net_t *n)
 {
     link_net_to(n, LINK_NET_UP);
-    n->heard = n->now;
+    n->heard_at = n->now;
     n->radio->listen(0);
     wifi_ip_init(&n->ip, n->mac, n->found, link_net_rand);
     n->ip.ctx = n;
@@ -166,14 +169,15 @@ void link_net_frame(link_net_t *n, int64_t now, const uint8_t *f, uint32_t len)
 {
     n->now = now;
     if (len < 24u || len > LINK_NET_FRAME_MOST) return;
+    if (n->heard < 0xFFFFFFFFu) n->heard++;
     if (n->state == LINK_NET_SCAN) {
         if (!n->resting && (f[0] == 0x80u || f[0] == 0x50u)) link_net_beacon(n, f, len);
         return;
     }
     if (memcmp(f + 10, n->found, 6)) return;
-    n->heard = now;
+    n->heard_at = now;
     if ((f[0] == 0xC0u || f[0] == 0xA0u) && !memcmp(f + 4, n->mac, 6)) {
-        if (n->state > LINK_NET_LEAVE) link_net_drop(n);
+        if (n->state > LINK_NET_LEAVE) link_net_drop(n, LINK_NET_KICKED);
         return;
     }
     if (n->state == LINK_NET_AUTH && !wifi_sta_rx_frame(&n->sta, f, len)) {
@@ -200,9 +204,14 @@ void link_net_poll(link_net_t *n, int64_t now)
         if (n->resting) {
             if (since >= LINK_NET_REST_US) link_net_scan(n, 0);
         } else if (since >= LINK_NET_SCAN_US) {
-            if (!n->has_found) { n->resting = 1; n->since = now; break; }
+            if (!n->has_found) {
+                if (n->code <= LINK_NET_NO_AP) n->code = n->heard ? LINK_NET_NO_AP : LINK_NET_DEAF;
+                n->resting = 1;
+                n->since = now;
+                break;
+            }
             link_net_to(n, LINK_NET_LEAVE);
-            n->heard = now;
+            n->heard_at = now;
             n->radio->tune(n->mac, n->found, LINK_NET_CHANNEL);
             wifi_sta_set_ap(&n->sta, n->found, (const uint8_t *)LINK_NET_SSID, sizeof LINK_NET_SSID - 1u);
             link_net_send(n, wifi_sta_build_deauth(&n->sta, n->tx));
@@ -214,13 +223,18 @@ void link_net_poll(link_net_t *n, int64_t now)
     case LINK_NET_AUTH:
     case LINK_NET_ASSOC:
         if (since < LINK_NET_STEP_US) break;
-        if (++n->tries >= LINK_NET_TRIES) { link_net_scan(n, 1); break; }
+        if (++n->tries >= LINK_NET_TRIES) {
+            n->code = n->state == LINK_NET_AUTH ? LINK_NET_NO_AUTH : LINK_NET_NO_ASSOC;
+            link_net_scan(n, 1);
+            break;
+        }
         n->since = now;
         if (n->state == LINK_NET_AUTH) link_net_auth(n);
         else link_net_associate(n);
         break;
     default:
-        if (now - n->heard >= LINK_NET_LOST_US || (!n->ip.ip && since >= LINK_NET_ADDRESS_US)) { link_net_drop(n); break; }
+        if (now - n->heard_at >= LINK_NET_LOST_US) { link_net_drop(n, LINK_NET_LOST); break; }
+        if (!n->ip.ip && since >= LINK_NET_ADDRESS_US) { link_net_drop(n, LINK_NET_NO_DHCP); break; }
         link_net_send(n, wifi_ip_poll(&n->ip, now, n->tx));
         lc_poll(&n->node, now);
         break;

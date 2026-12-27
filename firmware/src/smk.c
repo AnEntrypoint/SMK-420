@@ -74,7 +74,13 @@ static volatile uint32_t fm1_ms;
 static uint8_t fm1_power_ready;
 #define BOOTGUARD_MAGIC 0x42475244u
 struct { uint32_t magic, failed, pending, plain; } bootguard __attribute__((section(".noinit")));
+#if MELODEE_WIFI
+enum { WIFI_ARMED = 0x57494649u, WIFI_STATUS_ROW = 216 };
+static uint32_t wifi_armed __attribute__((section(".noinit")));
+static inline void reset_intended(void) { bootguard.pending = 0; wifi_armed = 0; }
+#else
 static inline void reset_intended(void) { bootguard.pending = 0; }
+#endif
 
 static void sysex_heard(uint32_t port, uint8_t byte);
 #define SYSEX_HEARD(port, byte) sysex_heard((port), (byte))
@@ -454,6 +460,9 @@ static void screen_turn(int seen)
     view.now_ms = fm1_ms;
     drawing = (uint8_t)(screen_next(&screen, &view, &at, piece) != 0);
     if (!drawing) return;
+#if MELODEE_WIFI
+    if (at.y >= WIFI_STATUS_ROW) return;
+#endif
     lcd_blit(at.x, at.y, at.w, at.h, piece);
     half ^= 1u;
 }
@@ -576,9 +585,6 @@ static void fm1_main(void)
     fm1_irq_enable_all();
     view_start();
     uint32_t muted = fm1_ms;
-#if MELODEE_WIFI
-    wifi_supply();
-#endif
     (void)mel_ble_set(1);
     while (fm1_ms - muted < 400u) fm1_wdt_feed();
     fm1_audio_unmute();
@@ -604,6 +610,9 @@ static void fm1_main(void)
         wifi_service();
 #endif
         if (!question_stands()) screen_turn(seen);
+#if MELODEE_WIFI
+        wifi_status();
+#endif
     }
 }
 
@@ -666,6 +675,9 @@ void fm1_cstart(void)
         fm1_enter_uboot();
     }
     bootguard.plain = (uint32_t)door_button(SMK_BTNC[SMK_BTN_LEFT]);
+#if MELODEE_WIFI
+    if (power_was_away(p3, src)) wifi_armed = 0;
+#endif
     fm1_irq_init();
     {
         uint32_t here;
