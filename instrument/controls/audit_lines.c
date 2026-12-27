@@ -232,6 +232,7 @@ static void a_place_that_jumps(void)
         EXPECT("goes on", put(e, LEAP[n].written + LEAP[n].on, 12000) && whole());
         EXPECT("a place moved by hand is written over, a place that leapt keeps what was there", abs(played(e, LEAP[n].at) - LEAP[n].want) <= 2);
         EXPECT("the hand's value at its place", played(e, LEAP[n].written + LEAP[n].on) == 12000);
+        if (n == 1) EXPECT("a leap is not a turn of the loop", !e->full);
     }
 }
 
@@ -317,6 +318,7 @@ static void one_step_back(void)
     woken->woke = 9; woken->slept = 4;
     again->woke = 9; again->slept = 9;
     line_sleeps(gone, 9);
+    gone->kept = KEPT_ASIDE | 1u;
     line_sleeps(apart, 9);
     line_sleeps(high, 9);
     line_sleeps(born, 9);
@@ -333,11 +335,81 @@ static void one_step_back(void)
     EXPECT("one woken by this step sleeps as before", woken->state == LINE_ASLEEP && woken->gone == 4 && woken->woke == 4);
     EXPECT("one not woken by it stays", again->state == LINE_ON);
     EXPECT("what the step put to sleep wakes", gone->state == LINE_ON && high->state == LINE_ON);
+    EXPECT("and is no longer set aside", !gone->kept);
     EXPECT("not on a pad left alone", apart->state == LINE_ASLEEP);
     EXPECT("not what was born in it", born->state == LINE_ASLEEP);
     EXPECT("not what another step put to sleep", early->state == LINE_ASLEEP);
     EXPECT("not under a running move of the same knob", under->state == LINE_FREE);
     EXPECT("one move a knob", first->state == LINE_ON && second->state == LINE_FREE);
+}
+
+static line_t *bent(uint32_t span, uint32_t from, const uint16_t *since, const int16_t *value, uint32_t count)
+{
+    line_t *e = start(span, from, value[0]);
+    for (uint32_t i = 1; i < count; i++) if (!line_adds(&l, e, (from + since[i]) % span, value[i])) exit(1);
+    return e;
+}
+
+static void a_leap_cuts_the_move_open(void)
+{
+    static const uint16_t SINCE[4][4] = {{0, 100, 200, 300}, {0, 100, 200, 300}, {0, 100, 200, 598}, {0, 100, 200, 599}};
+    static const int16_t VALUE[4] = {100, 1100, 600, 2100};
+    static const struct { uint32_t shape, from, rel; } LEAP[] = {
+        {0, 500, 100}, {0, 500, 150}, {0, 500, 199}, {0, 500, 200}, {0, 500, 201}, {0, 0, 150}, {2, 500, 150}, {3, 500, 150}, {2, 0, 250},
+    };
+    static int32_t before[600];
+    for (uint32_t n = 0; n < sizeof LEAP / sizeof LEAP[0]; n++) {
+        uint32_t from = LEAP[n].from, now = (from + LEAP[n].rel) % 600u;
+        line_t *e = bent(600, from, SINCE[LEAP[n].shape], VALUE, 4);
+        for (uint32_t p = 0; p < 600; p++) before[p] = played(e, p);
+        e->base = e->head;
+        e->leaps = 1;
+        int ok = line_leaps(&l, e, now);
+        EXPECT("a leap keeps a whole list", ok && whole() && !e->leaps && e->base == NO_NODE && e->at == now);
+        EXPECT("it opens just past the place", e->from == (now + 1u) % 600u && l.node[e->head].at == e->from);
+        uint32_t changed = 0;
+        for (uint32_t p = 0; ok && whole() && p < 600; p++) if (p != now && abs(played(e, p) - before[p]) > 1) changed++;
+        EXPECT("and plays everywhere else what it played", !changed);
+        uint32_t past = 0;
+        for (uint32_t i = 0, k = e->head; ok && whole() && i < e->nodes; i++, k = l.node[k].next) past += l.node[k].at >= e->span;
+        EXPECT("every bend stays inside the loop", !past);
+    }
+    line_t *e = bent(600, 500, SINCE[0], VALUE, 4);
+    line_t *o = lines_begin(&l, 8, 0, 0, 0, 1);
+    while (line_adds(&l, o, 0, 0)) {}
+    EXPECT("no room to cut: refused, nothing taken", !line_leaps(&l, e, (500 + 150) % 600) && whole() && e->nodes == 4);
+}
+
+static void the_parts_of_a_move(void)
+{
+    line_t *e = ramp(960, 0, 100);
+    e->taking = 1;
+    line_flat(&l, e);
+    EXPECT("flat: no take goes on", !e->taking && !e->nodes && whole());
+    static const uint16_t SINCE[3] = {0, 100, 200};
+    static const int16_t VALUE[3] = {100, 1100, 600};
+    e = bent(960, 0, SINCE, VALUE, 3);
+    uint32_t second = l.node[e->head].next;
+    EXPECT("between two bends, never past the far one", line_between(&l, e, e->head, second, 50) == 600 && line_between(&l, e, e->head, second, 150) == 1100);
+    e->from = 40;
+    e->base = e->head;
+    line_starts(&l, e);
+    EXPECT("the first bend moves to where the move begins", l.node[e->head].at == 40 && l.node[e->head].value == 500 && e->base == NO_NODE);
+    e = start(960, 15, 100);
+    line_t *o = lines_begin(&l, 8, 0, 0, 0, 1);
+    while (line_adds(&l, o, 0, 0)) {}
+    e->at = 10;
+    e->from = 20;
+    EXPECT("overtaking its only bend with no room is refused", !line_overtakes(&l, e, 60, 50) && e->nodes == 1 && whole());
+
+    static const uint16_t NEAR[3] = {0, 3838, 4000};
+    static const int16_t HIGH[3] = {100, 200, 1000};
+    e = bent(7680, 0, NEAR, HIGH, 3);
+    int32_t last = played(e, 3839);
+    e->base = e->reads = e->head;
+    line_fits(&l, e, 3840, 0, 0);
+    EXPECT("a bend two ticks before the end still ramps to it", last > 200 && played(e, 3839) == last && whole());
+    EXPECT("cutting forgets the old hints", e->base == NO_NODE && e->reads == NO_NODE);
 }
 
 int main(void)
@@ -352,6 +424,8 @@ int main(void)
     cut_and_stretched();
     the_span();
     one_step_back();
+    a_leap_cuts_the_move_open();
+    the_parts_of_a_move();
     printf("audit lines: %u of %u checks failed\n", bad, checks);
     return bad != 0;
 }
