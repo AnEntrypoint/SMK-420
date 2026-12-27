@@ -231,8 +231,38 @@ static void a_clock_for_months(void)
     EXPECT("the clock runs over evenly", uneven == 0);
 }
 
+static void a_top_a_moment_ahead(void)
+{
+    static const uint32_t AHEAD[4] = {1, 2, 500, 3840};
+    for (uint32_t n = 0; n < 4; n++) for (uint32_t rate = 1; rate < ARP_RATES; rate++) {
+        uint32_t top = 1u << 20, every = ARP_TICKS[rate];
+        arp_t a;
+        arp_start(&a, 0);
+        a.on = 1; a.rate = (uint8_t)rate;
+        arp_press(&a, 60, 100);
+        hits = sounding = 0;
+        for (uint32_t t = top - AHEAD[n]; t < top + 4u * 3840u; t += 3) arp_run(&a, top, t, t + 3, strike, 0);
+        int on_top = 0, off_grid = 0;
+        for (uint32_t h = 0; h < hits; h++) { on_top |= at_tick[h] == top; off_grid |= (int32_t)(at_tick[h] - top) % (int32_t)every != 0; }
+        EXPECT("ARP strikes a top that lies just ahead", on_top);
+        EXPECT("and keeps its grid on the way there", !off_grid);
+    }
+    for (uint32_t n = 0; n < 4; n++) for (uint32_t rate = 1; rate < REPEAT_RATES; rate++) {
+        uint32_t top = 1u << 20, every = REPEAT_TICKS[rate];
+        repeat_t r = {.on = 1, .rate = (uint8_t)rate};
+        repeat_press(&r, 0, 100);
+        hits = sounding = 0;
+        for (uint32_t t = top - AHEAD[n]; t < top + 4u * 3840u; t += 3) repeat_run(&r, top, t, t + 3, strike, 0);
+        int on_top = 0, off_grid = 0;
+        for (uint32_t h = 0; h < hits; h++) { on_top |= at_tick[h] == top; off_grid |= (int32_t)(at_tick[h] - top) % (int32_t)every != 0; }
+        EXPECT("REPEAT strikes a top that lies just ahead", on_top);
+        EXPECT("and keeps its grid on the way there", !off_grid);
+    }
+}
+
 int main(void)
 {
+    a_top_a_moment_ahead();
     divides();
     a_day_without_drift();
     follows_a_radio();
