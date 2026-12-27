@@ -169,10 +169,12 @@ pub fn what_store_leaves(f: &Files, r: &mut Report) {
     r.expect(&format!("K23 a STORE that begins one sector too low is seen: {}", apart(&own, &first)), first[RECORD] != own[RECORD]);
 }
 
-fn filled(old: &[u8]) -> Vec<u8> {
+fn filled(old: &[u8]) -> Vec<u8> { filled_but(old, None) }
+
+fn filled_but(old: &[u8], free: Option<usize>) -> Vec<u8> {
     let mine: Vec<Vec<u8>> = old[PLACES_AT].chunks(SECTOR).filter(|s| word(s, 0) == MAGIC && s[14] == 1).map(|s| s.to_vec()).collect();
     let layout = mine[0][18];
-    let others = 9 - 2 * mine.len() - 1;
+    let others = 9 - mine.len() - free.unwrap_or(mine.len()) - 1;
     let mut sectors = mine.clone();
     for n in 0..others {
         let (at, part, parts) = (n.min(4), n.saturating_sub(4), if n < 4 || others < 5 { 1 } else { others - 4 });
@@ -195,7 +197,7 @@ pub fn store_cut_full(f: &Files, base: &[u8], r: &mut Report) {
 }
 
 pub fn refused(f: &Files, base: &[u8], r: &mut Report) {
-    let full = &filled(&stored_by_ours(f, base));
+    let full = &filled_but(&stored_by_ours(f, base), Some(1));
     let mut k = Keyboard::on(&f.ours, "refused", &f.out, false, Some(full));
     k.wait(5000);
     let before = k.m.soc.flash.ops;
@@ -211,7 +213,7 @@ pub fn refused(f: &Files, base: &[u8], r: &mut Report) {
     k.picture("a set too large, 4 s later");
     let gone = k.screen() != told;
     let acts = k.m.soc.flash.ops - before;
-    r.expect(&format!("S18 a set that needs more room than is free is refused: {acts} acts, the nine sectors as before"), acts == 0 && k.flash()[PLACES_AT] == full[PLACES_AT]);
+    r.expect(&format!("S18 a set that needs more room than the one free sector is refused: {acts} acts, the nine sectors as before"), acts == 0 && k.flash()[PLACES_AT] == full[PLACES_AT]);
     r.expect("S18 the screen tells something and goes back by itself (read its picture)", gone);
     k.forget();
     k.key(20, true);
