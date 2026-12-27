@@ -34,7 +34,7 @@ static __attribute__((noinline)) void planted_unset(void) { volatile uint32_t ro
 """, "    planted_race();\n")
 into("smk.c", "void fm1_timer5_irq(void)\n{\n", """
 static __attribute__((noinline)) void planted_interrupts(void) { planted_both++; }
-static __attribute__((noinline)) void planted_loses(void) { for (uint32_t i = 0; i < 2000u; i++) planted_both++; }
+static __attribute__((noinline)) void planted_loses(void) { for (uint32_t i = 0; i < 2000u; i++) { uint32_t was = planted_both; __asm__ volatile("" ::: "memory"); planted_both = was + 1u; } }
 """, "    planted_interrupts();\n")
 into("smk.c", "static void screen_turn(int seen)\n{\n", "", "    planted_beyond(9);\n    planted_unset();\n    planted_loses();\n")
 into("smk.c", "static void audio_block(int32_t *out, uint32_t n)\n{\n    instrument_block(out, n);\n", """
