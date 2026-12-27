@@ -40,6 +40,13 @@ static void heard_lost(heard_t *h, uint32_t from, uint32_t queued_to, heard_off_
     for (uint32_t part = 0; part < HEARD_PARTS; part++) heard_part_off(h, from, part, off, self);
 }
 
+static int heard_from(const heard_t *h, uint32_t from)
+{
+    uint32_t any = 0;
+    for (uint32_t p = 0; p < HEARD_PARTS; p++) for (uint32_t n = 0; n < HEARD_WORDS; n++) any |= h->held[from % HEARD_FROM][p][n];
+    return any != 0;
+}
+
 static int heard_stale(heard_t *h, uint32_t from, uint32_t queued_at)
 {
     from %= HEARD_FROM;

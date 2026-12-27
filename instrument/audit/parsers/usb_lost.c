@@ -64,10 +64,13 @@ int main(void)
     links_lost();
     cable_out();
     links_lost();
-    uint32_t queued = mi_w;
+    memset(&heard, 0, sizeof heard);
+    ended = 0;
     uint8_t late[4] = {9, 0x93, 60, 100};
     (void)ep1_take(late, sizeof late);
-    printf("%s A23: a note taken after the frames stood still is not played, as nothing would end it\n", mi_w == queued ? "closed" : "OPEN  ");
-    open += mi_w != queued;
+    heard_note(&heard, FROM_USB, 3, 60, 100);
+    links_lost();
+    printf("%s A23: a note taken after the frames stood still is let go too\n", ended ? "closed" : "OPEN  ");
+    open += !ended;
     return open != 0;
 }

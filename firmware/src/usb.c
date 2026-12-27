@@ -757,8 +757,6 @@ static void midi_in_event(uint32_t pkt)
         midi_enqueue(pkt, 1u);
         return;
     }
-    if (cin == 9u && (pkt >> 24) && !usb_midi_out_ready())
-        return;                                        /* a note taken after the host left would never end */
     if (cin >= 8u && cin <= 0xEu && (st >> 4) == cin && !((pkt >> 16) & 0x80u) &&
         ((cin == 0xCu || cin == 0xDu) || !(pkt & 0x80000000u))) {
         midi_enqueue(pkt, 1u);
