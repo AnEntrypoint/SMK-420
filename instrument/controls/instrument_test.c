@@ -1186,12 +1186,12 @@ static uint32_t takes_of(uint32_t pad, uint32_t part, uint32_t note)
     return found;
 }
 
-static uint32_t worst_resample_gap(uint32_t from, uint32_t to)
+static uint32_t worst_resample_gap(uint32_t from, uint32_t to, uint32_t part)
 {
     const loop_t *a = &in.loops.loop[from], *b = &in.loops.loop[to];
     uint32_t worst = 0;
     for (uint32_t n = in.loops.chain[b->chain].head; n != NO_NOTE; n = in.loops.note[n].next) {
-        if (in.loops.note[n].part != DRUM_PART) continue;
+        if (in.loops.note[n].part != part) continue;
         uint32_t place = (uint32_t)(b->origin - a->origin + in.loops.note[n].at + loop_shift(&in.loops, b, &in.loops.note[n])) % a->content, near = a->content;
         for (uint32_t m = in.loops.chain[a->chain].head; m != NO_NOTE; m = in.loops.note[m].next) {
             uint32_t away = (place + 2u * a->content - (uint32_t)(in.loops.note[m].at + loop_shift(&in.loops, a, &in.loops.note[m]))) % a->content;
@@ -1221,7 +1221,7 @@ static void resample_takes_the_loops_together(void)
     EXPECT("armed and said", in.resample && in.notice == SAYS_RESAMPLE);
     bass_loop(1);
     EXPECT("the take has the loop's drum and the hand's key", takes_of(1, DRUM_PART, drum) >= 3u && notes_in(1) > takes_of(1, DRUM_PART, drum));
-    EXPECT("where the loop plays them", worst_resample_gap(0, 1) <= 2u);
+    EXPECT("where the loop plays them", worst_resample_gap(0, 1, DRUM_PART) <= 2u);
     EXPECT("one take only", !in.resample);
     bass_loop(2);
     EXPECT("the next take is the hand's own", notes_in(2) && !takes_of(2, DRUM_PART, drum));
@@ -1263,18 +1263,40 @@ static void resample_takes_the_loops_together(void)
     wait(700);
     tap_pad(1);
     uint32_t start = 0;
-    if (loop_full(&in.loops.loop[1])) for (uint32_t n = in.loops.chain[in.loops.loop[1].chain].head; n != NO_NOTE; n = in.loops.note[n].next) start += in.loops.note[n].part == DRUM_PART && in.loops.note[n].at < TICKS_A_STEP;
+    if (loop_full(&in.loops.loop[1])) for (uint32_t n = in.loops.chain[in.loops.loop[1].chain].head; n != NO_NOTE; n = in.loops.note[n].next) start += in.loops.note[n].part == DRUM_PART && in.loops.note[n].at < TICKS_A_STEP && in.loops.note[n].length < TICKS_A_STEP;
     EXPECT("a hit heard just before the pad opens the take", start == 1u);
     fresh();
     bass_loop(0);
     uint32_t part = in.loops.note[in.loops.chain[in.loops.loop[0].chain].head].part, low = in.loops.note[in.loops.chain[in.loops.loop[0].chain].head].note;
+    for (uint32_t n = in.loops.chain[in.loops.loop[0].chain].head; n != NO_NOTE; n = in.loops.note[n].next) in.loops.note[n].at = (uint16_t)(in.loops.note[n].at + 40u);
+    loop_shifts(&in.loops, 0, instrument_tick(&in));
     in.loops.loop[0].transpose = 3;
     in.loops.loop[0].own[OWN_LEVEL] = OWN_NO_GAIN / 2;
     press_resample();
+    for (uint32_t n = 0; n < 4000u && !sounding_of(0); n++) turn();
+    for (uint32_t n = 0; n < 4000u && sounding_of(0); n++) turn();
+    wait(100);
     tap_pad(1); wait(2000); tap_pad(1);
     uint32_t soft = 0, timed = 0;
     if (loop_full(&in.loops.loop[1])) for (uint32_t n = in.loops.chain[in.loops.loop[1].chain].head; n != NO_NOTE; n = in.loops.note[n].next) { soft += in.loops.note[n].velocity < 60u; timed += in.loops.note[n].length > 4u && in.loops.note[n].length < 400u; }
     EXPECT("a sound's loop comes as it is heard: moved, softer, as long", takes_of(1, part, low + 3u) >= 3u && !takes_of(1, part, low) && soft == notes_in(1) && timed == notes_in(1));
+    EXPECT("and off the grid as it was, not pulled twice", worst_resample_gap(0, 1, part) <= 2u);
+    fresh();
+    beat_loop(0);
+    bass_loop(1);
+    uint32_t own = in.loops.note[in.loops.chain[in.loops.loop[1].chain].head].note, owned = notes_in(1), struck = in.loops.note[in.loops.chain[in.loops.loop[0].chain].head].note;
+    EXPECT("an overdub", loops_overdub(&in.loops, 1));
+    press_resample();
+    wait(2500);
+    EXPECT("an overdub takes the other loops and not itself", takes_of(1, DRUM_PART, struck) >= 4u && takes_of(1, part, own) == owned);
+    fresh();
+    press_resample();
+    tap_pad(6);
+    key(20, 60);
+    wait(400);
+    instrument_pad(&in, 6, 100);
+    EXPECT("over as soon as its take is", !in.resample);
+    instrument_pad(&in, 6, 0);
 }
 
 static void second_press_latches_held_or_not(void)
