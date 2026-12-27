@@ -445,7 +445,7 @@ static void dirt_takes_a_level_of_its_own(void)
     begin(SND_PAD, 0);
     static const float level[3] = {0.005f, 0.01f, 0.012f};
     static float x[3][32];
-    part.patch.dirt = 1.0f;
+    part.patch.dirt = part.dirt = part.dirt_was = 1.0f;
     for (uint32_t n = 0; n < 3; n++) {
         part.patch.level = level[n];
         part.soiled = 0.0f;
