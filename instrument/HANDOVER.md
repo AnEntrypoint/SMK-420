@@ -81,3 +81,8 @@ The package of 69b0144 (run 51843145302) runs on the owner's keyboard since 26 D
 - New for every build: MIDI clock in by USB or Bluetooth (F8, FA, FB, F2) is followed; before, it was ignored. FC changes nothing. No clock goes back to the port it came from.
 - Priority: MC-420, then a session, then a MIDI clock. With none of them the behaviour is as before.
 - Seen, not changed: `clock_sends` in `firmware/src/instrument.c` sends F8 by USB also when the ports leave USB out (an MC-420 linked by USB gets the clock).
+
+## 2026-12-27: RESAMPLE on the SMK's own loops (GLOBE, low F#; not flashed)
+- Without an MC-420, F# arms the next take and says RESAMPLE; the take gets what the other loops play (notes as heard, at the loop's level) beside what the hand plays. F# again before or during the take says PLAIN TAKE.
+- One take only: it ends with that take, and CLEAR ALL ends it. A muted loop, or one turned to nothing, is not taken. The sources keep playing.
+- With an MC-420 linked, F# still sends the MC-420's resample as before.

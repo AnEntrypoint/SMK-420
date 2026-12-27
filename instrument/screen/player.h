@@ -230,7 +230,7 @@ static void scr_player_notice(screen_live_t *s, const instrument_t *i, screen_vi
     static const struct { char text[12]; uint8_t with; } SAID[] = {
         [SAYS_NOTHING] = {"", 0}, [SAYS_FULL] = {"FULL", 0}, [SAYS_ALONE] = {"ALONE", 0}, [SAYS_CLEAN] = {"", 0}, [SAYS_DROP] = {"", 0}, [SAYS_STOP] = {"", 0},
         [SAYS_PLAY] = {"", 0}, [SAYS_BACK] = {"BACK", 1}, [SAYS_THROWN] = {"THROWN", 1}, [SAYS_STORED] = {"KEPT", 2}, [SAYS_CALLED] = {"CALLED", 2},
-        [SAYS_EMPTIED] = {"EMPTIED", 2}, [SAYS_KEPT] = {"KEPT", 1}, [SAYS_NOT_THERE] = {"NOTHING", 0}, [SAYS_CLEARED] = {"ALL CLEAR", 0}, [SAYS_DROPPED] = {"DROPPED", 0}, [SAYS_LOADED] = {"LOADED", 3}, [SAYS_ARP_LATCHED] = {"LATCHED", 0}, [SAYS_REPEAT_LATCHED] = {"LATCHED", 0}, [SAYS_SCALE] = {" ", 5}, [SAYS_PADS] = {"PADS", 6}, [SAYS_DRUM] = {"DRUM <", 7}, [SAYS_PHRASE] = {"PHRASE", 7}, [SAYS_PHRASE_OFF] = {"NO PHRASE", 0}, [SAYS_FLAT] = {"STAYS FLAT", 1}, [SAYS_AUTOMATION] = {"", 0}, [SAYS_SOUND_GONE] = {"SOUND GONE", 3},
+        [SAYS_EMPTIED] = {"EMPTIED", 2}, [SAYS_KEPT] = {"KEPT", 1}, [SAYS_NOT_THERE] = {"NOTHING", 0}, [SAYS_CLEARED] = {"ALL CLEAR", 0}, [SAYS_DROPPED] = {"DROPPED", 0}, [SAYS_LOADED] = {"LOADED", 3}, [SAYS_ARP_LATCHED] = {"LATCHED", 0}, [SAYS_REPEAT_LATCHED] = {"LATCHED", 0}, [SAYS_SCALE] = {" ", 5}, [SAYS_PADS] = {"PADS", 6}, [SAYS_DRUM] = {"DRUM <", 7}, [SAYS_PHRASE] = {"PHRASE", 7}, [SAYS_PHRASE_OFF] = {"NO PHRASE", 0}, [SAYS_FLAT] = {"STAYS FLAT", 1}, [SAYS_AUTOMATION] = {"", 0}, [SAYS_SOUND_GONE] = {"SOUND GONE", 3}, [SAYS_RESAMPLE] = {"RESAMPLE", 0}, [SAYS_PLAIN_TAKE] = {"PLAIN TAKE", 0},
     };
     uint32_t says = i->notice, with = i->notice_with;
     v->notice = v->notice_small = v->notice_value = 0;

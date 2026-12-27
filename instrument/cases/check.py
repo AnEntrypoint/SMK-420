@@ -32,7 +32,7 @@ LINES = [
     rf'{W} (has|lacks) (key|drum) {KEY}( at( \d+)+| until \d+)?', rf'{W} rises over \d+', rf'{W} repeats every {N}( after \d+)?',
     rf'{W} onsets \d+ every {N}( of (key|drum) {KEY})?', rf'{W} onsets at( \d+)+', rf'{W} onsets \d+ in 16 places without( \d+)+ of key {KEY}',
     r'audio never late', r'light ' + rf'({PAD}|EACH|{BUTTON}) (dark|on|off|faint|blinking|(red|green|yellow|white|blue|magenta|cyan|violet)(-faint|-blink)?|(red-green|green-yellow|yellow-green)-blink)', r'screen (has|lacks) "[^"]+"', r'screen noted( over \d+ ms)?', r'screen changes( within \d+ ms)?', r'screen as noted', r'knobs noted', r'knobs [KF]\d-[KF]\d as noted',
-    rf'knob {KNOB} (is (still|moving|{VALUE})|named ("[^"]+"|[A-Z]+)|shows "[^"]+"|steps through( {VALUE})+)',
+    rf'knob {KNOB} (is (still|moving|{VALUE}( within \d+(\.\d+)?)?)|named ("[^"]+"|[A-Z]+)|shows "[^"]+"|steps through( {VALUE})+)',
     r'watch PAD\d+ \d+ (lit|steady|dimmer|peaks \d+ every \d+)',
     r'writes (none|at most \d+ sectors)', r'usb silent', r'usb gets (clock \d+ for \d+|program \d+|controls all)',
     r'jack (silent|starts( \d+| at the top| with [a-z][a-z0-9]*)?|stops|notes none|clocks \d+|(plays|ends) \d+( \d+)+|counts \d+ \d+ \d+)',

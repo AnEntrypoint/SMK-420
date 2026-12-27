@@ -313,3 +313,7 @@ instrument.h|link_in_test.c|loops_resume(&i->loops, link_in_resumes(i));|loops_r
 instrument.h|link_in_test.c|link_in_starts(i, i->loops.top + BAR_TICKS)|i->loops.top + BAR_TICKS
 instrument.h|link_in_test.c|if (w.kind == WHAT_VALUE && w.job == J_TEMPO) link_in_hand_tempo(i);\n}|}
 heard.h|heard_test.c|heard_part_off(heard_t *h, uint32_t from, uint32_t part, heard_off_t off, void *self)\n{\n    from %= HEARD_FROM;|heard_part_off(heard_t *h, uint32_t from, uint32_t part, heard_off_t off, void *self)\n{\n    from %= HEARD_FROM; part = 0;
+instrument.h|instrument_test.c|if (!velocity \p\p pad == take) return;|if (!velocity) return;
+instrument.h|instrument_test.c|if (i->resample_take == pad + 1u) i->resample = i->resample_take = 0;\n    i->taken_until = now;|i->taken_until = now;
+instrument.h|instrument_test.c|r->length = i->loops.heard_held;|r->length = 0;
+loops.h|instrument_test.c|l->heard_raw = heard >= at ? tick - ticks_at(speed, (uint32_t)(heard - at)) : tick + ticks_at(speed, (uint32_t)(at - heard));|l->heard_raw = tick;

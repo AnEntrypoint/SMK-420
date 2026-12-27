@@ -23,7 +23,7 @@ enum {
     HANDS_ROOM = 230, HIT_COSTS = 12, MOVE_COSTS = 13, SHAPE_COSTS = 5, CURVE_COSTS = 2, ACT_HITS = 25, SOUND_HITS = 3, REFRESH_COSTS = 68, REST_COSTS = 5, WALK_COSTS = 28, ROOM_TO_SPARE = 130, MOVES_REST = 64, KNOB_SLIPS_MS = 150, TAP_SLIPS_MS = 60, RELEASE_SEEN_MS = 20, SHAPES_AT_ONCE = 6
 };
 enum { LOW_C, LOW_CS, LOW_D, LOW_DS, LOW_E, LOW_F, LOW_FS, LOW_G, LOW_GS, LOW_A, LOW_AS, LOW_B, RESET, CHOICES, FIRST_RATE_KEY = 24, RESET_KEY = 36 };
-enum { SAYS_NOTHING, SAYS_FULL, SAYS_ALONE, SAYS_CLEAN, SAYS_DROP, SAYS_STOP, SAYS_PLAY, SAYS_BACK, SAYS_THROWN, SAYS_STORED, SAYS_CALLED, SAYS_EMPTIED, SAYS_KEPT, SAYS_NOT_THERE, SAYS_CLEARED, SAYS_DROPPED, SAYS_LOADED, SAYS_ARP_LATCHED, SAYS_REPEAT_LATCHED, SAYS_SCALE, SAYS_PADS, SAYS_DRUM, SAYS_PHRASE, SAYS_PHRASE_OFF, SAYS_FLAT, SAYS_AUTOMATION, SAYS_SOUND_GONE };
+enum { SAYS_NOTHING, SAYS_FULL, SAYS_ALONE, SAYS_CLEAN, SAYS_DROP, SAYS_STOP, SAYS_PLAY, SAYS_BACK, SAYS_THROWN, SAYS_STORED, SAYS_CALLED, SAYS_EMPTIED, SAYS_KEPT, SAYS_NOT_THERE, SAYS_CLEARED, SAYS_DROPPED, SAYS_LOADED, SAYS_ARP_LATCHED, SAYS_REPEAT_LATCHED, SAYS_SCALE, SAYS_PADS, SAYS_DRUM, SAYS_PHRASE, SAYS_PHRASE_OFF, SAYS_FLAT, SAYS_AUTOMATION, SAYS_SOUND_GONE, SAYS_RESAMPLE, SAYS_PLAIN_TAKE };
 enum { SWAPPED_NOTHING, SWAPPED_SET, SWAPPED_ALL, SWAPPED_LOOPS, SWAPPED_MOMENT, SWAPPED_PHRASE, SWAPPED_CHOICE };
 enum { STORE_CLOSED, STORE_OPEN, STORE_WRITES, STORE_DONE, STORE_FAILED };
 enum { BRING_NONE, BRING_ASKED, BRING_READY, BRING_LOOPS, BRING_LINES, BRING_PLACES };
@@ -89,7 +89,7 @@ typedef struct {
     uint8_t tries, hand_was;
     uint32_t touched_ms, drum_ms, dead_ms, far_open_ms, sustained[SOUND_DRUMS][4];
     uint16_t far_pads, far_means, far_touch, far_open, repeats_far;
-    uint8_t slips, acting, act_waits, act_place, drum_by[DRUM_KEYS], families, moves_at, anew, struck_key, struck_hard, live, takes_note, next_sung, next_note, takes_phrase, outside, arps_far, dead, mc_seen, mc_played, picked_far, mc_choice[CHOICES];
+    uint8_t slips, acting, act_waits, act_place, drum_by[DRUM_KEYS], families, moves_at, anew, struck_key, struck_hard, live, takes_note, next_sung, next_note, takes_phrase, outside, arps_far, dead, mc_seen, mc_played, picked_far, mc_choice[CHOICES], resample, resample_take;
 } instrument_t;
 
 enum { FEEDBACK_RUNS_AWAY = VALUE_TOP * 100 / 110, FEEDBACK_FALLS_TO = (VALUE_TOP * 95 + 55) / 110 };
@@ -175,6 +175,23 @@ SND_RARE static void drum_gated(instrument_t *i, uint32_t drum)
 
 static int again_holds(const instrument_t *i, uint32_t tick) { return i->again_on && (int32_t)(tick - i->again_at) >= (int32_t)i->again_length; }
 
+static void recent_keep(instrument_t *i, uint32_t tick, uint32_t part, uint32_t note, uint32_t velocity);
+static void resample_hears(instrument_t *i, uint32_t tick, uint32_t part, uint32_t note, uint32_t velocity, uint32_t pad)
+{
+    uint32_t take = i->loops.take;
+    if (!i->resample || pad >= LOOP_COUNT || part >= FAR_KEYS_PART) return;
+    if (i->resample_take && (take == NO_PAD || take + 1u != i->resample_take)) { i->resample = i->resample_take = 0; return; }
+    if (!velocity || pad == take) return;
+    if (part < KO_PART) velocity = (velocity * (uint32_t)i->loops.loop[pad].own[OWN_LEVEL] + OWN_NO_GAIN / 2u) / OWN_NO_GAIN;
+    if (!velocity) return;
+    if (velocity > 127u) velocity = 127u;
+    if (i->resample_take) { loops_gather(&i->loops, part, note, velocity); return; }
+    recent_keep(i, tick, part, note, velocity);
+    recent_t *r = &i->recent[(i->recents - 1u) % RECENT_COUNT];
+    r->length = i->loops.heard_held;
+    if (i->loops.heard_gate) r->source = RECENT_GATED;
+}
+
 static void loop_plays(void *self, uint32_t tick, uint32_t part, uint32_t note, uint32_t velocity, uint32_t pad)
 {
     instrument_t *i = self;
@@ -183,6 +200,7 @@ static void loop_plays(void *self, uint32_t tick, uint32_t part, uint32_t note, 
     if (velocity > 127u) velocity = 127u;
     if (velocity && (i->cut_since || again_holds(i, tick))) return;
     if (velocity) again_keep(i, tick, part, note, velocity, SND_LOOPS + pad);
+    resample_hears(i, tick, part, note, velocity, pad);
     strike(i, tick, part, note, velocity, SND_LOOPS + pad);
 }
 
@@ -658,6 +676,7 @@ static uint32_t take_ends(instrument_t *i)
     loops_t *l = &i->loops;
     uint32_t pad = l->take, now = instrument_tick(i);
     if (pad == NO_PAD) return NO_PAD;
+    if (i->resample_take == pad + 1u) i->resample = i->resample_take = 0;
     i->taken_until = now;
     int fresh = !loop_full(&l->loop[pad]), first = first_take(i);
     uint32_t since = now - l->loop[pad].origin;
@@ -694,6 +713,8 @@ static void take_opens(instrument_t *i, uint32_t pad)
         loops_resume(l, link_in_resumes(i));
     }
     if (!loops_record(l, pad, instrument_tick(i), first_take(i))) return;
+    if (i->resample_take) i->resample = i->resample_take = 0;
+    if (i->resample) i->resample_take = (uint8_t)(pad + 1u);
     i->picked = (uint8_t)pad;
     take_begins_before(i, instrument_tick(i));
 }
@@ -888,6 +909,7 @@ SND_RARE static void clear_all(instrument_t *i)
     loops_t *l = &i->loops;
     uint32_t now = instrument_tick(i), take = l->take;
     int any = anything_to_clear(i);
+    i->resample = i->resample_take = 0;
     if (take != NO_PAD && l->loop[take].state == LOOP_RECORDING && l->chain[l->loop[take].chain].count) { uint32_t since = now - l->loop[take].origin; if (loops_finish(l, now, 0)) loops_settle(i, l->step, since, 0); }
     if (l->take != NO_PAD && !loop_full(&l->loop[l->take])) { loops_throw(l, now); loops_settle(i, l->step, 0, 0); }
     if (i->echo_thrown) { i->echo_thrown = 0; snd_rig_throw(i->rig, SND_THROW_DELAY, i->now.sound, 0); feedback_held(i, FEEDBACK_FALLS_TO); }
@@ -1100,6 +1122,13 @@ static void globe_choice(instrument_t *i, uint32_t key, int on)
     case LOW_D: if (on) { i->cut_since = i->ms | 1u; loop_quiet(&i->loops, NO_PAD, instrument_tick(i)); for (uint32_t s = 0; s < SND_KINDS; s++) snd_part_all_off(&i->rig->part[s]); } else i->cut_since = 0; return;
     case LOW_DS: if (on) i->route.drums_low ^= 1u; return;
     case LOW_E: case LOW_F: if (on && !i->half_double) speed_all(i, key == LOW_E ? -1 : 1); else if (!on && i->half_double == (key == LOW_E ? 1u : 3u)) speed_all(i, 0); return;
+    case LOW_FS:
+        if (!on) return;
+        if (i->resample_take && i->loops.take + 1u != i->resample_take) i->resample = i->resample_take = 0;
+        i->resample ^= 1u;
+        i->resample_take = i->resample && i->loops.take != NO_PAD ? (uint8_t)(i->loops.take + 1u) : 0u;
+        says(i, i->resample ? SAYS_RESAMPLE : SAYS_PLAIN_TAKE, NOBODY);
+        return;
     case LOW_G: i->live = on != 0; i->loops.moved = 0; return;
     case LOW_A: if (on) bring_asks(i, 1u + job_place(J_SET, i->now.value[0][J_SET])); return;
     case LOW_B: return;
