@@ -162,6 +162,7 @@ A sound that lies more than `SND_BRIGHTEST` (9 semitones) above what half the ra
 So the rule helps only chords struck under load; the last three rows need work that is saved always. A filter moved across the limit under a held chord still changes the rate, once each way: up to 1.6 dB below 6 kHz, up to 7.4 dB at 6 to 9 kHz where the sound has -20 to -41 dB of the whole, and up to 24 dB above 9 kHz, at -38 dB or less.
 
 A sound chosen begins with its own values instead of gliding there from those of the last one (`anew`), since what still sounds keeps the old ones; the glide had cost up to 100 us in the first blocks.
+`band` and `dirt` turned under a held note go 58 % of what is left each block, ramped inside the block: 95 % after 3 ms. A jump clicks, and nothing a hand turns is made to lag (owner: no latency, ever).
 
 ## A block that would not fit
 
