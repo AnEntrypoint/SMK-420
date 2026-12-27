@@ -11,7 +11,7 @@
 #define CTL 32u
 #define FS 44100u
 #define MQ 64u
-#define MIQ 256u
+#define MIQ 128u
 #define RING_PUBLISH() __asm__ volatile("" ::: "memory")
 static uint32_t stub_ticks, midi_in_q[MIQ];
 static volatile uint32_t mi_w, mi_r;

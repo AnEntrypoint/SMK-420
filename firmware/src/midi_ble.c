@@ -283,7 +283,7 @@ static void mel_ble_drain(void) /* TIMER5, the shared input queue's sole produce
 #endif
         for (uint32_t n = 0; l->rr != l->rw && n < MBQ; n++) {
             RING_PUBLISH(); uint32_t at = l->rr % MBQ;
-            if (!midi_enqueue(l->rx[at], 3u)) { l->rr = l->rw; midi_ble_lost = 1; break; }
+            if (mi_w - mi_r >= MIQ || !midi_enqueue(l->rx[at], 3u)) { l->rr = l->rw; midi_ble_lost = 1; break; }
             midi_in_time[(mi_w - 1u) % MIQ] = l->time[at];
             l->rr++;
         }

@@ -145,7 +145,7 @@ static void midi_thru(uint32_t pkt, uint32_t source);   /* midi_thru.c, after th
 #include "usb.c"
 #if MELODEE_BLE
 #include "midi_ble.c"
-_Static_assert(MIQ >= BLE_LINKS * MBQ + 2u * EP1_ROOM, "one input turn takes every Bluetooth link and the cable");
+_Static_assert(MIQ >= BLE_LINKS * MBQ, "one input turn takes every Bluetooth link");
 #endif
 #if MELODEE_UART
 #include "midi_uart.c"

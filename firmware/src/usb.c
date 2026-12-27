@@ -97,7 +97,7 @@ static volatile uint32_t so_w, so_r;
 
 /* MIDI rings: 4-byte USB-MIDI event packets */
 #define MQ 64u
-#define MIQ 256u
+#define MIQ 128u
 static uint32_t midi_in_q[MIQ], midi_out_q[MQ];
 /* Clock, transport and Song Position out: their own ring, sent ahead of notes, so neither ever waits for or crowds out
  * the other. Four slots are kept from pulses for transport, on a port nobody reads. */

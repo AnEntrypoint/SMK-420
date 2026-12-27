@@ -17,7 +17,7 @@
 #define CTL 32u
 #define FS 44100u
 #define MQ 64u
-#define MIQ 256u
+#define MIQ 128u
 #define RTQ 16u
 #define VALUE_ALL 16383
 #define RING_PUBLISH() ((void)0)

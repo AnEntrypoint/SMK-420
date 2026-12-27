@@ -14,7 +14,7 @@ static uint32_t radio_starts;
 static uint32_t fm1_icfg(void) { return 0; }
 static void fm1_irq_off(void) {}
 static void fm1_icfg_set(uint32_t was) { (void)was; }
-#define MIQ 256u
+#define MIQ 128u
 static uint32_t midi_in_time[MIQ], midi_in_q[MIQ], mi_w, mi_r, overflows;
 static int midi_enqueue(uint32_t packet, uint32_t source)
 {
@@ -100,12 +100,15 @@ static void a_drain_takes_every_radio_message_at_once(void)
     fresh();
     mi_w = mi_r = overflows = 0;
     midi_ble_lost = 0;
-    for (uint32_t n = 0; n < 80u; n++) assert(midi_enqueue(note(n), 1u));
+    for (uint32_t n = 0; n < MIQ - MBQ; n++) assert(midi_enqueue(note(n), 1u));
     for (uint32_t n = 0; n < MBQ; n++) ble_app_midi_in(note(n), 0, 0);
     mel_ble_drain();
-    assert(!overflows && !midi_ble_lost && mi_w == 80u + MBQ && mb.ln[0].rr == mb.ln[0].rw);
-    for (uint32_t n = 0; n < MBQ; n++) assert(midi_in_q[(80u + n) % MIQ] == note(n));
-    puts("a drain takes every radio message at once: none waits, none lost");
+    assert(!overflows && !midi_ble_lost && mi_w == MIQ && mb.ln[0].rr == mb.ln[0].rw);
+    for (uint32_t n = 0; n < MBQ; n++) assert(midi_in_q[(MIQ - MBQ + n) % MIQ] == note(n));
+    ble_app_midi_in(note(1), 0, 0);
+    mel_ble_drain();
+    assert(!overflows && midi_ble_lost && mi_w == MIQ && mb.ln[0].rr == mb.ln[0].rw);
+    puts("a drain takes every radio message at once: none waits, and past the ring only the radio is let go");
 }
 
 int main(void)

@@ -118,4 +118,5 @@ usb_lost|instrument/controls/heard.h|any |= h->held[from % HEARD_FROM][p][n];|an
 all_off|firmware/src/instrument.c|(note == 120u || note >= 123u)|0
 ble_burst|firmware/src/midi_ble.c|n < MBQ; n++) {\n            RING_PUBLISH()|n < 8u; n++) {\n            RING_PUBLISH()
 ble_burst|firmware/src/instrument.c|for (uint32_t left = MIQ; left; left--) {|for (uint32_t left = 64; left; left--) {
-ble_burst|firmware/src/usb.c|#define MIQ 256u|#define MIQ 64u
+ble_burst|firmware/src/usb.c|#define MIQ 128u|#define MIQ 64u
+ble_burst|firmware/src/midi_ble.c|if (mi_w - mi_r >= MIQ |if (0 
