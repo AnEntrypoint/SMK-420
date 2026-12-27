@@ -6,6 +6,10 @@ Private firmware for the M-VAVE SMK-37 Elite: 16 loops, bass, lead, stab, pad an
 
 Not finished, and not to be flashed yet. Rules and layout: [instrument/AGENTS.md](instrument/AGENTS.md). State: [instrument/HANDOVER.md](instrument/HANDOVER.md).
 
+**Do not let another installer update it.** The keyboard answers the update handshake as `SMK-37 Elite_92000`. Melodee's web installer reads that as Melodee 2.0.0 and offers
+an update, which replaces SMK-420 with Melodee and clears its stored sets; the page's backup cannot read them. Refuse it, and give `tools/fm1_install.py` only packages
+built here or the maker's own. The name stays because it carries the keyboard's model, which the maker's updater (the way back to V016) and `tools/fm1_install.py` go by.
+
 The platform is [Melodee](https://github.com/keremimo/melodee) nightly `de21c59`, Copyright (C) 2026 Kerem Kilic (Ellic Studio), with portions
 Copyright (C) 2026 Leo Kuroshita (Hügelton Instruments), GPL-3.0-only, changed here from 2026-12-23 on by lanmower. Its licences and notices:
 [LICENSING.md](LICENSING.md). The documents in `docs`, `BUILDING.md` and `SMK37.md` are Melodee's and describe the platform, not this instrument.

@@ -26,19 +26,21 @@
 #define T_OTA 0xBB000u                   /* the staging area (ota.c OTA_AREA) */
 #define T_RES_LO 0x9F000u                /* the resource region (LDR_RES_LO .. HI) */
 #define T_RES_HI 0xAF000u
+#define T_MAKER 0x9D000u                 /* a sector of the maker's settings with an update record at its end - 256 */
 #else
 #define T_APP_HI 0x93000u
 #define T_REC_HI 0xFC000u
 #define T_OTA 0xE0000u
 #define T_RES_LO 0xCB000u
 #define T_RES_HI 0xE0000u
+#define T_MAKER 0xE8000u
 #endif
 
 static uint8_t nor[0x100000], *logical;
 static size_t logical_len;
 static uint8_t rx[1024];
 static uint32_t rx_len, rx_full, now_ms, requests, erases, bad_range, record_cleared, f0_asked;
-static int marker_erase_stuck;
+static int marker_erase_stuck, record_prog_fail;
 
 static uint32_t pack7(const uint8_t *in, uint32_t n, uint8_t *out)
 {
@@ -119,6 +121,11 @@ static int ldr_prog(uint32_t off, const void *p, uint32_t n)
     const uint8_t *s = p;
     uint32_t i;
     if (prog_fail_after && !--prog_fail_after) return -1;
+    if (n == 8u && (off & 0xFFFu) == 0xF00u && off >= T_APP_HI && off < T_REC_HI && !ota_rd32(s) && !ota_rd32(s + 4)) {
+        if (record_prog_fail) return -1;
+        memset(nor + off, 0, n);
+        return 0;
+    }
     if (res_prog_fail && off >= T_RES_LO + 0x1000u && off < T_RES_HI) return -1;
     prog_seq++;
     if (off >= 0x93000u && off < T_APP_HI) {
@@ -193,6 +200,19 @@ static void res_head(uint32_t window)               /* an installed region's com
 
 static int check(const char *what, int ok) { printf("%-56s %s\n", what, ok ? "ok" : "FAIL"); return ok ? 0 : 1; }
 
+static void put_record(uint32_t at)                 /* a valid update record, ota.c ota_session's layout */
+{
+    uint8_t r[112] = {0};
+    r[2] = 0x0D; r[3] = 0x5A; r[4] = 0x01; r[5] = 0x5A; r[6] = 0x41; r[7] = 0x54;
+    ota_wr16(r, ota_crc16(r + 2, 78, 0));
+    memcpy(nor + at, r, sizeof r);
+}
+static int record_valid(uint32_t at)
+{
+    const uint8_t *r = nor + at;
+    return ota_rd16(r + 6) == 0x5441u && ota_rd16(r) && ota_rd16(r) == ota_crc16(r + 2, 78, 0);
+}
+
 #if BOARD_SMK37
 /* the SMK's protected ranges and Melodee's store (store A 0x9D000..0xBAFFF, B 0xC2000..0xE9FFF, the stock marker's
  * sector, C 0xEB000..0xF3FFF), each sector a pattern with an erased tail (as storage.c writes them); none of it may
@@ -207,12 +227,17 @@ static void protect_fill(void)
                 nor[s + i] = i >= 0xF00u ? 0xFFu : (uint8_t)(s >> 12 ^ i * 7u);
     memcpy(keep, nor, sizeof keep);
 }
-static int protect_ok(void)
+static int protect_ok(void)                  /* but the 8 bytes the loader clears of the maker's record */
 {
+    static uint8_t now[0x1000];
     uint32_t s;
-    for (s = T_APP_HI; s < 0x100000u; s += 0x1000u)
-        if ((s < T_OTA || s >= T_OTA + 0x5000u) && (s < T_RES_LO || s >= T_RES_HI) && memcmp(nor + s, keep + s, 0x1000u))
+    for (s = T_APP_HI; s < 0x100000u; s += 0x1000u) {
+        memcpy(now, nor + s, 0x1000u);
+        if (s == T_MAKER && !ota_rd32(now + 0xF00u) && !ota_rd32(now + 0xF04u))
+            memcpy(now + 0xF00u, keep + s + 0xF00u, 8);
+        if ((s < T_OTA || s >= T_OTA + 0x5000u) && (s < T_RES_LO || s >= T_RES_HI) && memcmp(now, keep + s, 0x1000u))
             return 0;
+    }
     return 1;
 }
 #endif
@@ -243,13 +268,13 @@ int main(int argc, char **argv)
         ldr_sfc(first, sizeof first, 0, key);
         target_stub = ota_memeq(first + 0x128, (const uint8_t *)"CRSTUB", 6);
     }
-    {
-        uint8_t r[112] = {0};
-        r[2] = 0x0D; r[3] = 0x5A; r[4] = 0x01; r[5] = 0x5A; r[6] = 0x41; r[7] = 0x54;
-        ota_wr16(r, ota_crc16(r + 2, 78, 0));
-        memcpy(nor + T_OTA + 0x4F00u, r, sizeof r);
-    }
+    put_record(T_OTA + 0x4F00u);
+    static uint8_t maker[0x1000];
+    for (uint32_t i = 0; i < 0x1000u; i++) nor[T_MAKER + i] = (uint8_t)(i * 13u + 1u);
+    put_record(T_MAKER + 0xF00u);
+    memcpy(maker, nor + T_MAKER, sizeof maker);
 #if BOARD_SMK37
+    memcpy(keep + T_MAKER, maker, sizeof maker);
     prog_fail_after = 2u * 16u + 5u;                   /* power gone while programming the application */
     rc = ldr_session();
     bad += check("interrupted app write leaves the head and the store intact", rc == -10 &&
@@ -311,6 +336,9 @@ int main(int argc, char **argv)
     bad += check("finish asked (0xF0000000)", f0_asked >= 1);
     bad += check("update record cleared (RAM + flash)", record_cleared && nor[T_OTA + 0x4F06u] == 0xFF);
     bad += check("no write outside the allowed windows", bad_range == 0);
+    bad += check("a record outside the staging is made invalid", !record_valid(T_MAKER + 0xF00u));
+    bad += check(".. in place: the rest of its sector is kept",
+                 !memcmp(nor + T_MAKER, maker, 0xF00u) && !memcmp(nor + T_MAKER + 0xF08u, maker + 0xF08u, 0xF8u));
     res_off = entry_off(logical, LDR_RES_TYPE, &res_size);
     bad += check("the package carries res.bin, whole sectors", res_off && res_size && !(res_size & 0xFFFu));
     bad += check("resource region == res.bin, the rest of it blank", res_off && res_installed());
@@ -437,6 +465,12 @@ int main(int argc, char **argv)
 #if BOARD_SMK37
     bad += check("protected ranges and the store untouched (BTIF, USRTRIM, USR, key_mac)", protect_ok());
 #endif
+    memcpy(nor, old + ofo, LDR_APP_HI);
+    put_record(T_MAKER + 0xF00u);
+    record_prog_fail = 1;
+    rc = ldr_session();
+    record_prog_fail = 0;
+    bad += check("a record that cannot be written over is erased", rc == 0 && !record_valid(T_MAKER + 0xF00u));
     printf("%s\n", bad ? "LOADER TEST FAILED" : "loader test passed");
     return bad != 0;
 }
