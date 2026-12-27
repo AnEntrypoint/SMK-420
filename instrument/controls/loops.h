@@ -54,6 +54,8 @@ typedef struct {
     uint16_t paced, headed, shifted, fresh, undone;
     uint16_t free, notes_used, step, waits, changes, by_hand, last, open[OPENS];
     int8_t moved;
+    uint32_t heard_raw, heard_held;
+    uint8_t heard_gate;
     uint8_t backs, soundings, take, stopped, any_beat, closed, last_in, opens, opens_lost;
     play_t play;
     void *self;
@@ -403,6 +405,20 @@ static int loops_note(loops_t *l, uint32_t part, uint32_t note, uint32_t velocit
     return 1;
 }
 
+static void loops_gather(loops_t *l, uint32_t part, uint32_t note, uint32_t velocity)
+{
+    loop_t *p = &l->loop[l->take];
+    if (p->state == LOOP_WAITING) return;
+    uint32_t raw = (int32_t)(l->heard_raw - p->origin) < 0 ? p->origin : l->heard_raw, at = raw - p->origin;
+    if (loop_full(p)) at = loop_read_at(p, raw) % p->content;
+    else if (at >= LONGEST) return;
+    uint32_t i = chain_add(l, p->chain, (note_t){(uint16_t)at, (uint16_t)(l->heard_held > LONGEST ? LONGEST : l->heard_held), 0, (uint8_t)note, (uint8_t)velocity, (uint8_t)part, l->heard_gate});
+    if (i == NO_NOTE || !loop_full(p)) return;
+    l->by_hand_to[l->take] = raw + 1u;
+    l->by_hand |= (uint16_t)(1u << l->take);
+    cursor_sees(l, l->take, i, loop_read_at(p, raw) / p->content);
+}
+
 static void note_gated(note_t *n, uint32_t drum) { if (n->length == OPEN && n->part == DRUM_PART && n->note == drum) n->by_hand |= BY_GATE; }
 
 SND_RARE static void loops_gated(loops_t *l, uint32_t drum)
@@ -574,6 +590,8 @@ static void loop_sound(loops_t *l, uint32_t pad, const note_t *n, uint32_t tick,
     if (at < l->soundings) l->play(l->self, tick, l->sounding[at].part, l->sounding[at].note, 0, l->sounding[at].pad);
     else l->soundings++;
     l->sounding[at] = (sounding_t){tick + (held ? held : 1u), (uint8_t)(n->part | (n->by_hand & BY_GATE ? GATED : 0)), (uint8_t)note, (uint8_t)pad};
+    l->heard_held = held ? held : 1u;
+    l->heard_gate = (uint8_t)(n->by_hand & BY_GATE);
     l->play(l->self, tick, n->part, (uint32_t)note, n->velocity, pad);
 }
 
@@ -655,6 +673,7 @@ static void loop_run(loops_t *l, uint32_t pad, uint32_t from, uint32_t read_from
             int again = !(l->take == pad && n->length == OPEN) && !played_by_hand(l, pad, n, from, at - begin);
             l->note[w.note].by_hand &= BY_GATE;
             uint32_t tick = from + ticks_at(speed, (uint32_t)(heard - begin));
+            l->heard_raw = heard >= at ? tick - ticks_at(speed, (uint32_t)(heard - at)) : tick + ticks_at(speed, (uint32_t)(at - heard));
             if (again && !loop_just_sounded(l, pad, w.note, tick)) loop_sound(l, pad, n, tick, speed);
         }
         w = cursor_next(l, p, w);
