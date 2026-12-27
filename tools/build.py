@@ -412,11 +412,11 @@ def build_app(stub):
     resources(img, symv)
     if BOARD == "smk37":
         app_tail(img, symv)
+        unchecked_data(img, symv, syms)
     if wifi_wanted():
         ram_end, pool_end = symv("_bss_end"), symv("_late_end")
         print(f"Wi-Fi headroom: .data+.bss ends {ram_end:#x} ({WIFI_DMA_TOP - ram_end} B free), "
               f".late ends {pool_end:#x}, .text {len((OUT / 'text.bin').read_bytes())} B")
-        unchecked_data(img, symv, syms)
     loads = (("ramtext.bin", "_rt_load"), ("dsptext.bin", "_dsp_load"), ("dsptables.bin", "_dt_load"),
              ("data.bin", "_data_load"), ("audiotext.bin", "_audio_load"))
     assert tuple(sect for sect, _ in loads) == boot_audio.SECTIONS
