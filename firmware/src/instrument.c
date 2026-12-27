@@ -208,7 +208,7 @@ static void links_lost(void)
 {
     static uint8_t cable_was;
     uint8_t cable = (uint8_t)(usb_midi_out_ready() != 0);
-    if (cable_was && !cable) midi_usb_lost = 1;
+    if (!cable && (cable_was || heard_from(&heard, FROM_USB))) midi_usb_lost = 1;
     cable_was = cable;
     if (midi_usb_lost) { midi_usb_lost = 0; heard_lost(&heard, FROM_USB, mi_w, heard_ends, 0); }
     if (midi_ble_lost) { midi_ble_lost = 0; heard_lost(&heard, FROM_RADIO, mi_w, heard_ends, 0); }
