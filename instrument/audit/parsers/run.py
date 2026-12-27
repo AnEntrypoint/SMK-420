@@ -152,7 +152,7 @@ def broken(line):
 
 def split_change(line):
     rest = line.split("|", 2)[2]
-    middle = [m.start() for m in re.finditer(r"(?<!\|)\|(?!\|)", rest)]
+    middle = [m.start() for m in re.finditer(r"(?<!\|)\|(?![|=])", rest)]
     if len(middle) != 1:
         raise SystemExit("cannot split " + line)
     return [rest[:middle[0]], rest[middle[0] + 1:]]
