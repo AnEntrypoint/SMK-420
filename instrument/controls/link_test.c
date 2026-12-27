@@ -18,6 +18,8 @@ enum { HEARD_MOST = 4096 };
 static struct { uint8_t type, channel, one, two; uint32_t ms; } heard[HEARD_MOST];
 static uint32_t heards, hellos, last_session, last_state, refreshes, places, tempos, modes;
 static uint8_t held_notes[17][128];
+enum { MET = 90 };
+static uint32_t other, other_session, other_news, other_refreshes, gone;
 #define EXPECT(what, that) do { checks++; if (!(that)) { bad++; printf("FAIL line %d: %s\n", __LINE__, what); } } while (0)
 
 static void sent(void *self, uint32_t ports, uint32_t tick, uint8_t byte)
@@ -27,6 +29,8 @@ static void sent(void *self, uint32_t ports, uint32_t tick, uint8_t byte)
     if (ports & PORT_JACK && byte == 0xF8) jack_pulses++;
     if (ports & PORT_JACK && byte == 0xFA) { jack_starts++; jack_start_tick = tick; }
 }
+
+static void meets(uint32_t port, uint32_t session, uint32_t type, const uint8_t *body, uint32_t count);
 
 static void tells(uint32_t type, const uint8_t *body, uint32_t count)
 {
@@ -44,6 +48,17 @@ static void told(uint32_t type, const char *hex)
     for (char *end; *hex && count < 32u; hex = end) { body[count] = (uint8_t)strtoul(hex, &end, 16); if (end == hex) break; count++; }
     tells(type, body, count);
 }
+static void meets(uint32_t port, uint32_t session, uint32_t type, const uint8_t *body, uint32_t count)
+{
+    static const uint8_t HEAD[5] = {0xF0, 0x7D, 0x4D, 0x34, 0x01};
+    uint8_t named[5] = {0, (uint8_t)(session & 127u), (uint8_t)(session >> 7), 0, 0};
+    if (type == FAR_ANNOUNCE) { body = named; count = 5; }
+    for (uint32_t n = 0; n < 5; n++) link_in_byte(&in.link_in[port], HEAD[n]);
+    link_in_byte(&in.link_in[port], type);
+    for (uint32_t n = 0; n < count; n++) link_in_byte(&in.link_in[port], body[n]);
+    link_in_byte(&in.link_in[port], 0xF7);
+}
+
 static void announces(void) { tells(FAR_ANNOUNCE, (const uint8_t[]){0, 21, 1, (uint8_t)frames_told, 0}, 5); }
 static uint8_t states[FAR_LOOPS];
 static void state(uint32_t loop, uint32_t is)
@@ -59,11 +74,24 @@ static void takes(void)
     static uint8_t frame[16];
     static uint32_t count;
     link_t *l = &in.link;
-    l->up = (uint8_t)(talks & 2u ? 1u << port_now : 0u);
+    l->up = (uint8_t)((talks & 2u && !gone ? 1u << port_now : 0u) | (other ? 1u << other : 0u));
     for (uint32_t p = 0; p < LINK_PORTS; p++) l->room[p] = holds_back ? 0u : 64u;
     if (holds_back) return;
     for (; l->r != l->w; l->r++) {
         uint32_t packet = l->packet[l->r % LINK_QUEUE], kind = packet & 15u, port = l->to[l->r % LINK_QUEUE], status = packet >> 8 & 255u;
+        if (other && port == other) {
+            static uint8_t its[16];
+            static uint32_t long_of;
+            if (kind < 4u || kind > 7u) continue;
+            for (uint32_t n = 0; n < (kind == 6u ? 2u : 3u); n++) { if (long_of < 16u) its[long_of] = (uint8_t)(packet >> (8u + 8u * n)); long_of++; }
+            if (kind == 4u) continue;
+            long_of = 0;
+            if (its[5] == LINK_REFRESH) other_refreshes++;
+            if (its[5] != LINK_HELLO) continue;
+            if ((its[7] | (uint32_t)its[8] << 7) != other_session || !other_session) { other_session = MET + ++other_news; }
+            meets(other, other_session, FAR_ANNOUNCE, 0, 0);
+            continue;
+        }
         EXPECT("only to the port that is there", port == port_now);
         if (kind >= 4u && kind <= 7u) {
             for (uint32_t n = 0; n < (kind == 6u ? 2u : 3u); n++) { if (count < 16u) frame[count] = (uint8_t)(packet >> (8u + 8u * n)); count++; }
@@ -121,6 +149,7 @@ static void fresh(int there)
     instrument_begin(&in, &rig, sent, 0);
     memset(states, 0, sizeof states);
     memset(held_notes, 0, sizeof held_notes);
+    other = other_session = other_news = other_refreshes = gone = 0;
     ms_whole = frames = heards = hellos = frames_told = refreshes = places = tempos = modes = jack_pulses = jack_starts = side_bytes = holds_back = 0;
     talks = there ? 3 : 0;
     wait(50);
@@ -192,6 +221,25 @@ static void session(void)
     fresh(1);
     EXPECT("by radio too", mc_there(&in) && in.out.far_port == PORT_RADIO);
     port_now = 0;
+}
+
+static void two_ways_at_once(void)
+{
+    fresh(1);
+    other = 2;
+    wait(5000);
+    EXPECT("the way that waits is met once and then named", mc_there(&in) && other_news == 1u && in.out.far_port == PORT_USB);
+    gone = 1;
+    wait(2100);
+    EXPECT("the other way takes over and is told everything", mc_there(&in) && in.out.far_port == PORT_RADIO && other_news == 2u && !other_refreshes);
+    fresh(1);
+    other = 2;
+    wait(2100);
+    gone = 1;
+    wait(12);
+    meets(2, other_session, FAR_ANNOUNCE, 0, 0);
+    wait(40);
+    EXPECT("an answer on its way still begins it, and everything is asked for", mc_there(&in) && other_refreshes == 1u);
 }
 
 static void whose_side(void)
@@ -1033,6 +1081,7 @@ int main(void)
     ends_are_paid_after_the_link();
     automation_over_there();
     session();
+    two_ways_at_once();
     whose_side();
     low_keys();
     one_click();
