@@ -209,6 +209,273 @@ static void the_motion_has_its_shapes(void)
     CHECK(v.chance != first && fabsf(x - v.chance) < 1e-4f, "no new step after a turn: %g %g", (double)x, (double)v.chance);
 }
 
+static void sounding(uint32_t note)
+{
+    static float left[32], right[32];
+    begin(SND_PAD, 0);
+    snd_part_on(&part, note, 127);
+    snd_part_block(&part, left, right, 32);
+    part.halved = part.turned = 0;
+    part.patch.motion_shape = part.patch.motion_bite = part.patch.puff = part.patch.vowel = 0.0f;
+}
+
+static float mid_of[32], side_of[32];
+
+static void voice_once(const snd_tone_t *tone)
+{
+    memset(mid_of, 0, sizeof mid_of);
+    memset(side_of, 0, sizeof side_of);
+    desk.sided = 0;
+    snd_voice_block(&part, &voices[0], &desk, tone, mid_of, side_of, 32, 32);
+}
+
+static void the_places_of_beats_and_the_mouth(void)
+{
+    for (uint32_t place = 0; place < SND_BEAT_PLACES; place++) CHECK(snd_beat_place((int32_t)(place * SND_TOP / (SND_BEAT_PLACES - 1u))) == place, "place %u", place);
+    begin(SND_PAD, 0);
+    uint32_t lips = part.lips;
+    snd_part_set(&part, SND_MOUTH_TO_HIGH, SND_TOP);
+    CHECK(part.lips == lips + 1u && part.patch.mouth_to[1] == 132.0f, "the mouth is not told %u %g", part.lips - lips, (double)part.patch.mouth_to[1]);
+    part.patch.motion_mouth = 1.0f;
+    part.patch.vowel = 0.5f;
+    part.rate[SND_RATE_MOUTH] = 1.0f;
+    part.stacked = 2;
+    static float mid[32], side[32];
+    for (uint32_t i = 0; i < 32; i++) side[i] = 1.0f;
+    voices[0].said = 0.5f;
+    snd_voice_speaks(&part, &voices[0], mid, side, 0.2f, 1, 32);
+    CHECK(fabsf(voices[0].turned - 0.7f) < 1e-5f && side[0] == 0.5f && side[31] == 0.5f, "the mouth turns to %g, the side %g", (double)voices[0].turned, (double)side[0]);
+    voices[0].said = 1.0f;
+    snd_voice_speaks(&part, &voices[0], mid, side, 0.05f, 1, 32);
+    CHECK(fabsf(voices[0].turned - 0.05f) < 1e-6f, "a small turn %g", (double)voices[0].turned);
+}
+
+static void a_new_strike_forgets_the_last(void)
+{
+    begin(SND_PAD, 0);
+    part.patch.vary = 0.0f;
+    part.patch.wander = 1.0f;
+    voices[0].own_open = voices[0].own_bite = 5.0f;
+    voices[0].roam_was = voices[0].roam_goal = 9.0f;
+    snd_voice_on(&part, &voices[0], 60, 100);
+    CHECK(voices[0].own_open == 0.0f && voices[0].own_bite == 0.0f, "its own open and bite stay %g %g", (double)voices[0].own_open, (double)voices[0].own_bite);
+    CHECK(voices[0].roam_was == 0.0f && voices[0].roam_goal == 0.0f, "it roams on from %g %g", (double)voices[0].roam_was, (double)voices[0].roam_goal);
+}
+
+static void a_moved_shape_is_the_shape(void)
+{
+    begin(SND_PAD, 0);
+    float heard[SND_CONTROLS] = {0.0f};
+    part.patch.motion_bite = 0.0f;
+    part.patch.motion_shape = 1.0f;
+    snd_tone_t moved = snd_tone_now(&part.patch, heard, 0.5f);
+    heard[SND_SHAPE] = 0.5f;
+    part.patch.motion_shape = 0.0f;
+    snd_tone_t turned = snd_tone_now(&part.patch, heard, 0.5f);
+    CHECK(!memcmp(&moved, &turned, sizeof moved), "a moved shape %g is not the turned shape %g", (double)moved.saw, (double)turned.saw);
+}
+
+static void the_voice_keeps_its_bounds(void)
+{
+    sounding(36);
+    snd_voice_t *v = &voices[0];
+    snd_tone_t tone = v->tone;
+    part.patch.motion_duty = 1.0f;
+    part.patch.wave = SND_WAVE_SQUARE;
+    part.patch.speed = 0.005f;
+    part.heard[SND_MOTION] = 1.0f;
+    part.patch.grow = 0.0f;
+    v->wobble = 0;
+    v->moved = 1.0f;
+    tone.duty = 0.5f;
+    v->tone = tone;
+    v->tone.duty = 0.8f;
+    voice_once(&tone);
+    CHECK(fabsf(v->tone.duty - 0.8f) < 1e-3f, "the motion moves the pulse to %g", (double)v->tone.duty);
+    part.patch.motion_duty = 0.0f;
+    tone.duty = 0.96f;
+    v->tone = tone;
+    v->tone.duty = 0.04f;
+    voice_once(&tone);
+    CHECK(v->tone.duty < 0.2f, "a pulse that jumps %g", (double)v->tone.duty);
+    part.patch.sync = 0;
+    part.patch.strike = 0.5f;
+    tone.sine = 0.0f;
+    tone.bite = 1.0f;
+    v->fresh = 1;
+    voice_once(&tone);
+    CHECK(fabsf(v->mixed[2] - 0.3f) < 1e-5f, "the bite brings %g of the sine", (double)v->mixed[2]);
+}
+
+static void noise_runs_and_fades(void)
+{
+    sounding(60);
+    snd_voice_t *v = &voices[0];
+    snd_tone_t tone = v->tone;
+    tone.sine = tone.saw = tone.pulse = tone.sub = tone.bite = tone.noise = 0.0f;
+    part.patch.cutoff = 134.0f;
+    part.patch.track = 0.0f;
+    part.patch.sustain = 1.0f;
+    part.patch.band = 0.0f;
+    part.patch.squelch = 0.0f;
+    part.patch.spread = part.patch.motion_pan = 0.0f;
+    part.heard[SND_RESONANCE] = part.heard[SND_ENVELOPE] = 0.0f;
+    part.stacked = 1;
+    v->tone = tone;
+    v->mixed[0] = v->mixed[1] = v->mixed[2] = 0.0f;
+    tone.noise = 0.5f;
+    uint32_t seed = v->seed;
+    voice_once(&tone);
+    CHECK(v->seed != seed, "noise that begins draws nothing");
+    for (uint32_t block = 0; block < 4; block++) voice_once(&tone);
+    tone.noise = 0.0f;
+    voice_once(&tone);
+    float first = 0.0f, last = 0.0f;
+    for (uint32_t i = 0; i < 8; i++) { first += mid_of[i] * mid_of[i]; last += mid_of[24 + i] * mid_of[24 + i]; }
+    CHECK(last < first * 0.25f, "noise taken away does not fade: %g then %g", (double)first, (double)last);
+}
+
+static void a_width_opens_the_sides(void)
+{
+    sounding(60);
+    snd_voice_t *v = &voices[0];
+    snd_tone_t tone = v->tone;
+    tone.saw = 1.0f;
+    part.stacked = 3;
+    part.patch.motion_width = 0.0f;
+    part.patch.motion_pan = 0.0f;
+    for (uint32_t block = 0; block < 4; block++) voice_once(&tone);
+    float loud = v->loud_heard;
+    part.patch.spread = 0.05f / 0.7f;
+    v->wide = 0.05f / (loud > 0.0f ? loud : 1.0f);
+    v->side[0] = v->side[1] = 0.0f;
+    voice_once(&tone);
+    CHECK(desk.sided && side_of[31] != 0.0f, "a narrow width has no sides");
+    part.patch.spread = 0.1f;
+    v->wide = 0.0f;
+    v->side[0] = v->side[1] = 0.0f;
+    voice_once(&tone);
+    CHECK(desk.sided && side_of[31] != 0.0f, "a width that opens has no sides");
+    part.patch.spread = 0.5f;
+    part.patch.motion_width = 1.0f;
+    part.patch.wave = SND_WAVE_SQUARE;
+    part.patch.speed = 0.005f;
+    part.patch.grow = 0.0f;
+    part.heard[SND_MOTION] = 1.0f;
+    v->wobble = 0;
+    v->moved = 1.0f;
+    voice_once(&tone);
+    CHECK(fabsf(v->wide - 0.7f) < 1e-3f, "the motion widens to %g", (double)v->wide);
+}
+
+static void the_quickest_attack_has_a_floor(void)
+{
+    begin(SND_PAD, 0);
+    static const float ask[2] = {0.0001f, 0.00055f};
+    for (uint32_t n = 0; n < 2; n++) {
+        part.patch.attack = ask[n];
+        part.paced = 0;
+        snd_part_rates(&part, 32);
+        float want = 1.0f - snd_pow2(-2.321928f / SND_RATE * 32.0f / (ask[n] < 0.0005f ? 0.0005f : ask[n]));
+        CHECK(fabsf(part.rate[SND_RATE_ATTACK] - want) < 1e-6f, "attack %g is taken as %g", (double)ask[n], (double)part.rate[SND_RATE_ATTACK]);
+    }
+}
+
+static void brightness_is_told(void)
+{
+    begin(SND_PAD, 0);
+    memset(voices, 0, 4 * sizeof voices[0]);
+    memset(part.heard, 0, sizeof part.heard);
+    part.halved = part.anew = 0;
+    part.patch.cutoff = part.patch.contour = part.patch.bend = part.patch.track = part.patch.press = part.patch.full = 0.0f;
+    part.patch.motion_open = part.patch.motion_shape = part.patch.motion_bite = part.patch.motion_pitch = part.patch.squelch = 0.0f;
+    part.patch.sync = 0;
+    part.patch.ratio = 4.0f;
+    snd_tone_t tone = {0};
+    voices[0].part_of_loud = 1;
+    voices[0].note = voices[0].target = 130.0f;
+    float excess = snd_part_excess(&part, &tone);
+    CHECK(fabsf(excess - 40.0f) < 1e-3f, "a high note alone is %g over", (double)excess);
+    part.patch.cutoff = 100.0f;
+    part.patch.track = 1.0f;
+    part.patch.ratio = 0.0f;
+    part.heard[SND_PITCH] = 10.0f;
+    voices[0].note = voices[0].target = 60.0f;
+    excess = snd_part_excess(&part, &tone);
+    CHECK(fabsf(excess - 11.0f) < 1e-3f, "a bent filter is %g over", (double)excess);
+    voices[0].loud = 0.02f;
+    CHECK(!snd_part_holds(&part), "a voice almost gone holds the rate");
+    voices[0].loud = 0.03f;
+    CHECK(snd_part_holds(&part), "a voice still heard does not hold the rate");
+}
+
+static void the_shares_follow_the_width(void)
+{
+    begin(SND_PAD, 0);
+    part.share[0] = 0.0f;
+    part.heard[SND_WIDTH] = 3.0f;
+    snd_part_shares(&part);
+    CHECK(part.stack == 3.0f, "shares for three %g", (double)part.stack);
+    part.heard[SND_WIDTH] = 5.0f;
+    snd_part_shares(&part);
+    CHECK(part.stack == 5.0f, "shares for five %g", (double)part.stack);
+}
+
+static void the_old_sound_rings_with_the_hands(void)
+{
+    static float left[32], right[32];
+    sounding(60);
+    for (uint32_t block = 0; block < 8; block++) snd_part_block(&part, left, right, 32);
+    snd_part_keep(&part);
+    part.heard[SND_PITCH] = 5.0f;
+    for (uint32_t s = 0; s < SND_SOURCES; s++) part.level_heard[s] = 0.5f;
+    part.fall = 3.0f;
+    part.halved = 1;
+    snd_part_t *old = snd_part_past(&part, 32);
+    CHECK(old == &past, "the old sound is not kept ringing");
+    CHECK(past.heard[SND_PITCH] == 5.0f && past.level_heard[0] == 0.5f && past.level_heard[1] == 0.5f && past.fall == 3.0f && past.halved == 1, "the old sound misses the hands: %g %g %g %u", (double)past.heard[SND_PITCH], (double)past.level_heard[0], (double)past.fall, past.halved);
+    part.halved = 0;
+    past.turned = 7;
+    snd_part_open(&part, 32);
+    CHECK(past.turned == part.turned && past.round == part.round && past.stacked == part.stacked, "the old sound runs apart: %u %u, %u %u", past.turned, part.turned, past.round, part.round);
+}
+
+static void dirt_takes_a_level_of_its_own(void)
+{
+    begin(SND_PAD, 0);
+    static const float level[3] = {0.005f, 0.01f, 0.012f};
+    static float x[3][32];
+    part.patch.dirt = 1.0f;
+    for (uint32_t n = 0; n < 3; n++) {
+        part.patch.level = level[n];
+        part.soiled = 0.0f;
+        for (uint32_t i = 0; i < 32; i++) x[n][i] = 0.003f;
+        snd_part_soils(&part, x[n], 32);
+    }
+    CHECK(!memcmp(x[0], x[1], sizeof x[0]) && memcmp(x[1], x[2], sizeof x[1]), "the quietest level is not one hundredth: %g %g %g", (double)x[0][0], (double)x[1][0], (double)x[2][0]);
+    float still[32] = {0.0f};
+    part.patch.level = 0.5f;
+    part.soiled = 0.0f;
+    for (uint32_t block = 0; block < 200; block++) {
+        for (uint32_t i = 0; i < 32; i++) still[i] = 0.3f;
+        snd_part_soils(&part, still, 32);
+    }
+    CHECK(fabsf(still[31]) < 0.001f, "a still level is not taken out: %g", (double)still[31]);
+}
+
+static void four_voices_and_no_more(void)
+{
+    static snd_voice_t four[4];
+    static snd_part_t small;
+    static float left[32], right[32];
+    snd_patch_t patch = snd_sound(SND_PAD, SND_TECHNO)->patch;
+    patch.strum = 0.0f;
+    snd_part_start(&small, four, 4, &patch, 7);
+    for (uint32_t i = 0; i < 4; i++) snd_part_on(&small, 60 + i * 4, 100);
+    for (uint32_t block = 0; block < 4; block++) snd_part_block(&small, left, right, 32);
+    CHECK(four[3].last[0] != 0.0f, "the fourth voice is silent");
+}
+
 int main(void)
 {
     a_new_note_takes_the_voice_missed_least();
@@ -219,5 +486,17 @@ int main(void)
     knobs_have_their_ranges();
     envelopes();
     the_motion_has_its_shapes();
+    the_places_of_beats_and_the_mouth();
+    a_new_strike_forgets_the_last();
+    a_moved_shape_is_the_shape();
+    the_voice_keeps_its_bounds();
+    noise_runs_and_fades();
+    a_width_opens_the_sides();
+    the_quickest_attack_has_a_floor();
+    brightness_is_told();
+    the_shares_follow_the_width();
+    the_old_sound_rings_with_the_hands();
+    dirt_takes_a_level_of_its_own();
+    four_voices_and_no_more();
     return failed != 0;
 }
