@@ -36,6 +36,8 @@ The package of 69b0144 (run 51843145302) runs on the owner's keyboard since 26 D
   because the start code only takes an update loader that our own firmware has put at 0xBB000, and V016 puts it at 0xBC000. Taking both would change the start code, which is the owner's to decide.
 - `audit-parsers`, `sleeping` and `sleeping_past`: one scene of nine, loops that begin two bars later with 96 moves, reads a move 15 blocks late where 14 are allowed (0.7 ms more). It depends on the block the scene begins in:
   before A89 the same showed in 4 of 12 begins (run 51850229317, lab branch), and since A89 the check begins in such a block. The limit is not loosened.
+  All 96 moves slide there from the value they held before the loops began: a slide takes 7 blocks (`SLIDE_BLOCKS`) and ends at the first read after that, and a round of reads of 96 moves is 8 blocks, so up to 15.
+  The check allows 14 (a round, 4 strikes, 2) and counts no slide. Counting it in the check or sliding shorter (heard: a ramp of 5 ms) is the owner's to decide. The three planted faults of `sleeping_past` cannot be judged while it is red.
 - `random`, sixth round (run 51842356608): 130 of 134 right. Three keys have their start hidden by CRUSH or by a sound that runs already, and one pad's light answers after 62 ms where 60 are allowed.
 - `random`, eighth round (run 51952790871, the package of f2c7d90): 103 of 108 right... 
 - `random`, eighth round (run 51952790871, the package of f2c7d90): 115 of 121 right, no block late. Three keys have their start hidden by what sounds already. Two clears bring a change back at once that was still waiting for the seam,
@@ -70,8 +72,8 @@ The package of 69b0144 (run 51843145302) runs on the owner's keyboard since 26 D
 - `loops_model` now knows exactly which strikes the hand played, and `loops_model_past` is gone. It found three small faults of recording over a loop (A91), all repaired with tests.
 - Checked on the package of f2c7d90: firmware 51949897988, controls 51949897969, screen 51949897916, `audit-flash` 51952788742 (all but D8 and a scene of S18 that no longer filled the flash, since sets are shorter; the scene is repaired), and `audit-emulator` 51950594449 with the repairs of
   its own checks in 51952862726 (`worn`) and 51953575906 (`pieces`). `audit-emulator` had not been built since fe33414: two functions had one name.
-- Still red in `audit-emulator`: `unplugged`, one tick of the 0.1 ms timer is lost as the cable is pulled, no sound block is late; `load`, the aim of 363 us (463 us at most, 725 is the limit); `long`, minutes 18 and 34 of one hour are quiet and the check knows no reason for them;
-  `watched` lists what it finds and has no list of what is known; `planted` looks for a line that `instrument.c` no longer has.
+- Still red in `audit-emulator`: `unplugged`, one tick of the 0.1 ms timer is lost as the cable is pulled, no sound block is late: the wait for an unanswered read, accepted by the owner (ANALYSIS A20), firmware and check unchanged.
+  `load`, the aim of 363 us (463 us at most, 725 is the limit). `watched` lists what it finds and has no list of what is known; each finding (run 51950594449) wants a look at the code before it may be listed as known. `planted` had its anchors renewed in bd490ee.
 
 ## 2026-12-27: follows a Link session and a MIDI clock (not flashed)
 - The platform calls `link_in_view(&instrument.follow, &view, now_us)` at least every 2 s and reads `link_in_tempo_request(&instrument.follow)`: microseconds a beat after a tempo set by hand (knob, TAP, BACK with GLOBE, the first loop while alone), else 0. `view.beat_ubeats` is the session's beat at `view.at_us`, `now_us` is on the same clock.
@@ -95,3 +97,10 @@ None of these is in the package of f2c7d90 or on the keyboard. All have their ch
 - A keyboard that rests now jumps to the MC-420's beat: with the first BEAT that says the beat is ahead, and, since a BEAT that says it is behind may only be late, with the second one that says so (about 1 s). Before it jumped only on the first BEAT or a new tempo and was otherwise steered, up to 42 s for 1.7 beats. One late BEAT, or two that a radio held back, move nothing below 1 s of delay (`beat.h`). Nothing waits longer than before.
 - With USB and Bluetooth both there, HELLO on the way that waited always carried session 0, so the MC-420 began a new session and told everything again each second. Each way now keeps the session named to it (`linked.h`); a way that takes over is told everything afresh.
 Left as it is: BEAT tempos outside 40 to 240 bpm (a Link peer can set them) are not followed, the keyboard keeps its last tempo and drifts from the MC-420 until the tempo is back. Following at half or double would need every place that counts the MC-420's beats as ours to change.
+
+## 2026-12-27: red audit items repaired, checks only (no firmware change)
+- `audit-parsers`, `breaks`: a line of `breaks.txt` with `|=` stopped the whole job, so no later planted fault had been tried; `fuzz_store_field` had none. Behind that, four faults went unseen, each with its check now:
+  a loop's read head after PLAY while it is muted (`repaired`), a move with no points for a control that is not there (`bad_key`), UNDO of the MC-420 pressed by the next BACK (`undo_held`), notes left by a load that failed (`fuzz_store.c`).
+- `audit-emulator`, `long`: both quiet minutes were faults of the check. Control 74 over the cable sets a part's filter and leaves the knob's setting, which the check called wrong; and a value written back unchanged counted as raising the sound.
+  The whole hour has a reason for every quiet minute (run 52090888494, f2c7d90), and `long_proof` holds all nine cases (run 52117614077); it can be started alone (`plays` = `long_proof`).
+
