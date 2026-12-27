@@ -334,7 +334,7 @@ def build_app(stub):
     if size:
         subprocess.run([sys.executable, SRC / "tools" / "size_fns.py", OUT / "melodee.ll", OUT / "melodee_size.ll"],
                        check=True)
-        irflags = [("-O2" if f == "-Os" else f) for f in flags if not f.startswith(("-I", "-D", "-W"))]
+        irflags = [("-O3" if f == "-Os" else f) for f in flags if not f.startswith(("-I", "-D", "-W"))]
         if os.environ.get("MELODEE_RAM_AUDIO") == "1":
             tc("cc", *irflags, "-S", "-emit-llvm", OUT / "melodee_size.ll", "-o", OUT / "melodee_audio_opt.ll")
             subprocess.run([sys.executable, SRC / "tools/audio_ram.py", OUT / "melodee_audio_opt.ll", OUT / "melodee_audio.ll"], check=True)
