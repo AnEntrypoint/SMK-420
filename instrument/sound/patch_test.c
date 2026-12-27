@@ -195,7 +195,10 @@ static void band_and_dirt_glide(void)
         snd_part_on(&part, 48, 100);
         run(0, 22048);
         if (which < 2) part.patch.band = to; else part.patch.dirt = to;
-        run(22048, 22048);
+        run(22048, 5 * SND_BLOCK);
+        float reached = which < 2 ? part.band : part.dirt;
+        CHECK(fabsf(reached - to) <= 0.05f, "%s from %.0f to %.0f under a held note: only %.2f after 3.6 ms", which < 2 ? "band" : "dirt", (double)from, (double)to, (double)reached);
+        run(22048 + 5 * SND_BLOCK, 22048 - 5 * SND_BLOCK);
         double before = jolt_of(heard_left + 12000, 10000), after = jolt_of(heard_left + 34000, 10000), most = jolt_of(heard_left + 22044, 1024);
         CHECK(most < 1.6 * fmax(before, after), "%s from %.0f to %.0f under a held note: jolt %.4f, %.4f before and %.4f after", which < 2 ? "band" : "dirt", (double)from, (double)to, most, before, after);
     }
