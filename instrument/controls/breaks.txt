@@ -317,3 +317,4 @@ instrument.h|instrument_test.c|if (!velocity \p\p pad == take) return;|if (!velo
 instrument.h|instrument_test.c|if (i->resample_take == pad + 1u) i->resample = i->resample_take = 0;\n    i->taken_until = now;|i->taken_until = now;
 instrument.h|instrument_test.c|r->length = i->loops.heard_held;|r->length = 0;
 loops.h|instrument_test.c|l->heard_raw = heard >= at ? tick - ticks_at(speed, (uint32_t)(heard - at)) : tick + ticks_at(speed, (uint32_t)(at - heard));|l->heard_raw = tick;
+instrument.h|link_in_test.c|(i->loops.top - now) % BAR_TICKS + BAR_TICKS) % BAR_TICKS|(i->loops.top - now) % LINK_IN_PHRASE + LINK_IN_PHRASE) % LINK_IN_PHRASE

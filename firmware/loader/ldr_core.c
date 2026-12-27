@@ -18,7 +18,9 @@
  *   4. writes the resource region from the package's res.bin (ldr_res), the
  *      app being committed: nothing there decides whether the unit boots;
  *   5. asks 0xF0000000 ("success"), then invalidates the update record (RAM
- *      and flash) so the SPL boots the new app, and resets.
+ *      and flash) so the SPL boots the new app, and resets. Only the staging's
+ *      own sector is erased; a record found elsewhere (another firmware's, in
+ *      its settings) has its first 8 bytes programmed to 0 where it is.
  *
  * The order of 3 for a package with ChoralRoot's boot stub and commit marker
  * (firmware/stub/stub_core.h, docs/BOOT-SAFETY.md), so that a write
@@ -289,6 +291,15 @@ static void ldr_res(uint32_t off, uint32_t size, uint8_t *sec, uint8_t *cur)
     (void)ldr_prog(LDR_RES_LO, sec, 256);                /* the commit record */
 }
 
+static int ldr_record_kill(uint32_t at)
+{
+    static uint8_t zero[8];
+    uint8_t back[8];
+    if (ldr_prog(at, zero, 8) || ldr_fread(at, back, 8))
+        return -1;
+    return ota_rd32(back) | ota_rd32(back + 4) ? -1 : 0;
+}
+
 static int ldr_session(void)
 {
     static uint8_t hdr[0x400], sec[0x1000], cur[0x1000];
@@ -339,7 +350,8 @@ static int ldr_session(void)
         uint8_t r[80];
         if (ldr_fread(s - 0x100u, r, 80))
             break;
-        if (ota_rd16(r + 6) == 0x5441u && ota_rd16(r) && ota_rd16(r) == ota_crc16(r + 2, 78, 0))
+        if (ota_rd16(r + 6) == 0x5441u && ota_rd16(r) && ota_rd16(r) == ota_crc16(r + 2, 78, 0) &&
+            (s - 0x100u == OTA_RES || ldr_record_kill(s - 0x100u)))
             ldr_erase(s - 0x1000u);
     }
     return 0;

@@ -72,6 +72,13 @@ static int frames_run = 1;
 static uint32_t notes_heard, radio_heard;
 static int32_t sound_block[2 * CTL];
 
+static int held_from(uint32_t from)
+{
+    uint32_t any = 0;
+    for (uint32_t p = 0; p < HEARD_PARTS; p++) for (uint32_t n = 0; n < HEARD_WORDS; n++) any |= heard.held[from][p][n];
+    return any != 0;
+}
+
 static void timer_turn(void)
 {
     usb_serving(1);
@@ -92,8 +99,8 @@ static void audio_turn(void)
     fm1_ms += (frames += CTL * 1000u) / FS;
     frames %= FS;
     instrument_events();
-    notes_heard += heard_from(&heard, FROM_USB);
-    radio_heard += heard_from(&heard, FROM_RADIO);
+    notes_heard += held_from(FROM_USB);
+    radio_heard += held_from(FROM_RADIO);
     instrument_run(&instrument, fm1_ms, CTL);
     ways_pay();
     link_pays();

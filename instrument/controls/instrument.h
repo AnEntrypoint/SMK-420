@@ -271,7 +271,11 @@ static uint32_t link_in_resumes(const instrument_t *i)
     if (!i->follow.on) return now;
     return (int32_t)since < 0 ? i->loops.top - LINK_IN_PHRASE : i->loops.top + since / LINK_IN_PHRASE * LINK_IN_PHRASE;
 }
-static uint32_t link_in_starts(const instrument_t *i, uint32_t otherwise) { return i->follow.on ? next_grid(i, LINK_IN_PHRASE) : otherwise; }
+static uint32_t link_in_starts(const instrument_t *i, uint32_t otherwise)
+{
+    uint32_t now = instrument_tick(i);
+    return i->follow.on ? now + (uint32_t)(((int32_t)(i->loops.top - now) % BAR_TICKS + BAR_TICKS) % BAR_TICKS) : otherwise;
+}
 
 static int inside_untouched(const instrument_t *i, uint32_t sound, uint32_t job);
 SND_RARE static void patch_goes_back(instrument_t *i, uint32_t sound, uint32_t job)
@@ -668,7 +672,7 @@ static void loop_starts_ko(instrument_t *i, uint32_t pad)
 {
     const loop_t *p = &i->loops.loop[pad];
     uint32_t now = instrument_tick(i), period = loop_ticks(p, loop_period(p)), since = now - p->origin;
-    if (!i->out.runs && !i->loops.stopped) out_first_loop(&i->out, link_in_starts(i, (int32_t)since <= 0 ? p->origin : p->origin + (since + period - 1u) / period * period));
+    if (!i->out.runs && !i->loops.stopped) out_first_loop(&i->out, (int32_t)since <= 0 ? p->origin : p->origin + (since + period - 1u) / period * period);
 }
 
 static uint32_t take_ends(instrument_t *i)
