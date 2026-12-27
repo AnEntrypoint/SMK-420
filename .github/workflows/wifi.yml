@@ -1,0 +1,50 @@
+name: wifi
+on:
+  push:
+    branches: [main, claude/compassionate-volta-x4o8d9]
+    paths: ['firmware/**', 'tools/**', 'instrument/ci/**', 'instrument/sound/*.h', 'instrument/controls/*.h', 'instrument/screen/*.h', '.github/workflows/wifi.yml']
+  workflow_dispatch:
+concurrency: {group: 'wifi-${{ github.ref }}', cancel-in-progress: false}
+permissions: {contents: read}
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - run: |
+          gcc -std=gnu11 -O2 -g -Wall -Wextra -Wno-unused-function -fsanitize=address,undefined -fno-sanitize-recover=all \
+              -Ifirmware/radio/wifi -Ifirmware/radio/link-c -Ifirmware/radio/net -o "$RUNNER_TEMP/test" firmware/radio/net/link_net_test.c
+          time timeout 600 "$RUNNER_TEMP/test"
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
+      AC79_SDK: /home/runner/ac79-sdk
+      MELODEE_WIFI: '1'
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - id: maker
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            ~/.jieli
+            ~/ac79-sdk
+          key: jieli-${{ hashFiles('instrument/ci/maker.sh') }}
+      - if: steps.maker.outputs.cache-hit != 'true'
+        run: bash instrument/ci/maker.sh
+      - run: sudo apt-get install -y -q libraqm0 libfribidi0 && pip3 install --break-system-packages -q -r tools/requirements-build.txt numpy
+      - run: bash instrument/ci/build.sh "$RUNNER_TEMP/out" && mv "$RUNNER_TEMP/out/package.fwsc" "$RUNNER_TEMP/out/package-wifi.fwsc" && grep -a -E 'Wi-Fi|fast memory|wifi_' "$RUNNER_TEMP/out/build.log"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: firmware-wifi
+          retention-days: 14
+          path: |
+            ${{ runner.temp }}/out/package-wifi.fwsc
+            ${{ runner.temp }}/out/melodee.elf
+            ${{ runner.temp }}/out/melodee.bin
+            ${{ runner.temp }}/out/melodee.map
+            ${{ runner.temp }}/out/symbols.txt
+            ${{ runner.temp }}/out/build.log
