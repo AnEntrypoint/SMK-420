@@ -52,10 +52,11 @@ if (!start || stateOf(start[1]) !== 'closed') for (const f of html) if (f !== 's
 for (const m of audit.split('## Ways to fail')[0].matchAll(/^\| (A\d+) \|/gm)) if (!PLAIN[m[1]]) console.log('WANTED a plain sentence in faults.mjs for', m[1]);
 
 const { judge, SIZE, RECORD, MARK } = await import('./look/backup.mjs');
-const made = (record, mark, { size = SIZE, zero = 0, differs = 0 } = {}) => { const b = new Uint8Array(size).fill(255), put = (at, t) => { for (let i = 0; i < 7; i++) b[at + i] = t.charCodeAt(i); b[at + 7] = zero; }; if (record) put(RECORD, 'trimdat'); if (mark) put(MARK, 'usrdata'); if (differs) b[0xC1100] = differs; return { name: 'made', size, bytes: async () => b }; };
-const SAME = 'Both files hold the same calibration.', STOP = 'Do not start V016 on this keyboard.', NONE = 'no calibration. Do not throw away';
+const made = (record, mark, { size = SIZE, zero = 0, differs = 0, elsewhere = 0 } = {}) => { const b = new Uint8Array(size).fill(255), put = (at, t) => { for (let i = 0; i < 7; i++) b[at + i] = t.charCodeAt(i); b[at + 7] = zero; }; if (record) put(RECORD, 'trimdat'); if (mark) put(MARK, 'usrdata'); if (differs) b[0xC1100] = differs; if (elsewhere) b[0xC2060] = elsewhere; return { name: 'made', size, bytes: async () => b }; };
+const SAME = 'Both files hold the same calibration.', ELSE = 'differ outside the calibration, first at 0xC2060', STOP = 'Do not start V016 on this keyboard.', NONE = 'no calibration. Do not throw away';
 for (const [name, given, has, hasNot] of [
   ['whole', [made(1, 1), made(1, 1)], [SAME], ['Wrong', STOP, NONE]],
+  ['two that differ outside the calibration', [made(1, 1, { elsewhere: 7 }), made(1, 1)], [SAME, ELSE], [STOP, NONE]],
   ['mark missing', [made(1, 0), made(1, 0)], [STOP, SAME], [NONE]],
   ['record missing', [made(0, 1), made(0, 1)], [NONE], [SAME, STOP]],
   ['both blank', [made(0, 0), made(0, 0)], [NONE], [SAME, STOP]],
