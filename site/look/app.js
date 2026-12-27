@@ -35,6 +35,7 @@ const LOOP = ['', 'opens', 'records', 'plays', 'muted'], KEY = $$('.panel [data-
 function paint({ dots, lights, dials, keys, lines, values, loops, did, ended }) {
   if (did) { mark(did[0], did[1], did[2]); return; }
   if (ended) { document.dispatchEvent(new CustomEvent('script-ended')); return; }
+  if (!stage) return;
   if (dots && glass) {
     const from = new Uint16Array(dots), image = glass.image, to = image.data;
     for (let i = 0; i < from.length; i++) { const c = from[i]; to[4 * i] = (c >> 11) * 255 / 31; to[4 * i + 1] = (c >> 5 & 63) * 255 / 63; to[4 * i + 2] = (c & 31) * 255 / 31; to[4 * i + 3] = 255; }

@@ -25,4 +25,17 @@ assert stops(4, 0, "")
 assert stops(0, 4, "")
 assert stops(4, 4, "01 l O .bss 00000001 smkx_ok\n")
 assert not stops(4, 4, "01 l O .bss 00000001 smkx_ok\n02 l O .bss 00000001 res_open.12\n")
+
+
+def guards(nodes, held):
+    for node in nodes:
+        if isinstance(node, ast.If):
+            yield from guards(node.body, held + [ast.unparse(node.test)])
+            yield from guards(node.orelse, held + ["not " + ast.unparse(node.test)])
+        elif any(isinstance(n, ast.Call) and getattr(n.func, "id", None) == "unchecked_data" for n in ast.walk(node)):
+            yield held
+
+
+build = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "build_app")
+assert list(guards(build.body, [])) == [["BOARD == 'smk37'"]], "every SMK-37 build is held to it"
 print("data nobody checks stops the build")
