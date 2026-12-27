@@ -194,7 +194,7 @@ static void in_range(void)
         KNOWN('l', "note length", p->note_length >= SHORTEST_SHARE && p->note_length <= LONGEST_SHARE);
     }
     for (uint32_t b = 0; b < l->backs; b++) if (l->back[b].loop.chain != NO_CHAIN) owners[l->back[b].loop.chain]++;
-    for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) if (in.bring.pads >> pad & 1u) owners[in.bring.loop[pad].chain]++;
+    for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) if (in.bring.state != BRING_NONE && in.bring.pads >> pad & 1u) owners[in.bring.loop[pad].chain]++;
     for (uint32_t c = 0; c < CHAIN_COUNT; c++) {
         MUST("no chain is lost", l->chain[c].owners == owners[c]);
         if (!owners[c]) continue;

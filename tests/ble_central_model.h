@@ -130,6 +130,7 @@ enum { PH_GAP = 1, PH_NAME_D, PH_NAME, PH_BAT, PH_BAT_D, PH_BAT_V, PH_MIDI, PH_M
        PH_DIS, PH_DIS_D, PH_DIS_V, PH_LAST = PH_DIS_V };
 static struct {
     int alive, need_auth, no_fbtv, no_midi, sec_req, wrong_conf, fail_pair, lost_bond;
+    int grp_el0, stray_rsp, mtu, frag;
     uint8_t q[96][2 + 255];
     int qn;
     uint8_t l2[700];
@@ -209,7 +210,7 @@ static void p_l2(uint16_t cid, const uint8_t *d, int n)
     f[0] = (uint8_t)n, f[1] = (uint8_t)(n >> 8), f[2] = (uint8_t)cid, f[3] = (uint8_t)(cid >> 8);
     memcpy(f + 4, d, n);
     while (off < n + 4) {
-        int k = n + 4 - off < 27 ? n + 4 - off : 27;
+        int room = P.frag ? P.frag : 27, k = n + 4 - off < room ? n + 4 - off : room;
         p_pdu(off ? 1 : 2, f + off, k);
         off += k;
     }
@@ -463,7 +464,12 @@ static void p_att_rx(const uint8_t *p, int n)
         p_att_err(0x0A, (uint16_t)(p[1] | p[2] << 8), 0x02);
         return;
     case 0x02:
-        r[0] = 0x03, r[1] = 185, r[2] = 0;
+        if (P.stray_rsp) {
+            r[0] = 0x09;
+            p_att(r, 1);
+            return;
+        }
+        r[0] = 0x03, r[1] = (uint8_t)(P.mtu ? P.mtu : 185), r[2] = 0;
         p_att(r, 3);
         return;
     case 0x06:                                 /* Find By Type Value: primary service, the MIDI UUID */
@@ -480,7 +486,10 @@ static void p_att_rx(const uint8_t *p, int n)
         return;
     case 0x10:                                 /* Read By Group Type (primary services) */
         s = (uint16_t)(p[1] | p[2] << 8);
-        if (s <= PH_GAP) {
+        if (P.grp_el0) {
+            r[0] = 0x11, r[1] = 0, r[2] = PH_GAP, r[3] = 0, r[4] = PH_NAME, r[5] = 0;
+            p_att(r, 6);
+        } else if (s <= PH_GAP) {
             r[0] = 0x11, r[1] = 6, r[2] = PH_GAP, r[3] = 0, r[4] = PH_NAME, r[5] = 0, r[6] = 0x00, r[7] = 0x18;
             r[8] = PH_BAT, r[9] = 0, r[10] = PH_BAT_V, r[11] = 0, r[12] = 0x0F, r[13] = 0x18;
             p_att(r, 14);
@@ -587,7 +596,7 @@ static void p_event(void)
     if (!hw.conn_on)
         return;
     for (k = 0; k < 32 && hw.conn_on; k++) {
-        uint8_t n = ble_ll_hw_tx(CL, pdu);
+        uint16_t n = ble_ll_hw_tx(CL, pdu);
         if (!n)
             break;
         if (P.alive) {
@@ -603,7 +612,7 @@ static void p_event(void)
         p_keys();                              /* (phase 3: once encrypted with the STK, not an older key) */
     if (P.alive)
         for (i = 0; i < P.qn && hw.conn_on; i++)
-            ble_ll_hw_rx(CL, P.q[i], (uint8_t)(2 + P.q[i][1]));
+            ble_ll_hw_rx(CL, P.q[i], (uint16_t)(2 + P.q[i][1]));
     P.qn = 0;
     if (!hw.conn_on)
         return;

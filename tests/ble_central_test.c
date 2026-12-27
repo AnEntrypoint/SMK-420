@@ -27,6 +27,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 #include "ble_central_model.h"
 
 /* ---------------------------------------------------------------------------------------------- the scenarios */
@@ -485,6 +486,61 @@ static void test_gatt_variants(void)
           ble_central_fail() == BLE_CF_NO_MIDI && ble_dgc.gc_no_midi >= 1 && hw.adv_on);
 }
 
+static void test_gatt_malformed(void)
+{
+    connect(0);
+    P.no_fbtv = 1;
+    P.grp_el0 = 1;
+    alarm(5);
+    p_events(20);
+    alarm(0);
+    check("a Read By Group Type Response with element length 0: discovery failed (GATT), the link left",
+          !(LL_BANK(CL).state == LL_CONN) && ble_central_fail() == BLE_CF_GATT);
+    connect(0);
+    P.stray_rsp = 1;
+    p_events((int)(BLE_GATTC_TIMEOUT_US / (9u * 1250u)) + 20);
+    check("a response to nothing of ours during the MTU exchange, the answer never coming: the 30 s timeout still fires",
+          !(LL_BANK(CL).state == LL_CONN) && ble_central_fail() == BLE_CF_GATT && ble_dgc.gc_timeouts >= 1);
+    leave();
+}
+
+#if BLE_CEN_PAIR
+static void test_enc_long(void)
+{
+    static const uint8_t ping = LL_PING_REQ;
+    uint8_t w[3 + 243], ntf[3 + 244];
+    int writes;
+    connect(0);
+    P.need_auth = 1;
+    P.mtu = 247;
+    P.frag = 251;
+    p_events(80);
+    check("long encrypted PDUs: paired, encrypted, the data length 251, MTU 247, ready",
+          ble_central_state() == BLE_CS_READY && LL_BANK(CL).enc_tx && LL_BANK(CL).max_tx == 251 &&
+              ble_dgc.gc_mtu == 247);
+    memset(w, 0, sizeof w);
+    w[0] = 0x52, w[1] = PH_MIDI_V;
+    writes = P.writes;
+    {
+        uint8_t was = ll_enter(CL);
+        ble_ll_send(L2CAP_CID_ATT, w, sizeof w);
+        ll_leave(was);
+    }
+    p_events(3);
+    check("our encrypted 250-octet PDU: sent (not dropped with the counter stepped on), the link kept",
+          P.writes == writes + 1 && (LL_BANK(CL).state == LL_CONN) && LL_BANK(CL).enc_tx);
+    memset(ntf, 0, sizeof ntf);
+    ntf[0] = 0x1B, ntf[1] = PH_BAT_V;
+    p_att(ntf, sizeof ntf);
+    p_ctrl(&ping, 1);
+    p_events(3);
+    check("its encrypted 251-octet PDU: taken, its next PDU's MIC right, the link kept",
+          (LL_BANK(CL).state == LL_CONN) && LL_BANK(CL).enc_rx);
+    leave();
+}
+
+#endif
+
 static void test_endings(void)
 {
     connect(0);
@@ -555,6 +611,10 @@ int main(void)
 #endif
     test_gatt_variants();
     test_endings();
+    test_gatt_malformed();
+#if BLE_CEN_PAIR
+    test_enc_long();
+#endif
 #if BLE_CEN_PAIR
     test_rpa();
 #endif

@@ -86,7 +86,7 @@ static way_t way[WAYS] __attribute__((aligned(4)));
 static int jack_ready(void *self) { (void)self; return trs_out && !smo.dead; }
 static uint32_t jack_room(void *self) { (void)self; return (SMO_RING - (smo.w - smo.r)) / 3u; }
 static int jack_put(void *self, uint32_t packet) { (void)self; smo_put(packet); return 1; }
-static int cable_ready(void *self) { (void)self; return usb_midi_out_ready(); }
+static int cable_ready(void *self) { (void)self; return usb_midi_out_ready() && !midi_usb_deaf; }
 static uint32_t cable_room(void *self) { (void)self; return MQ - (mo_w - mo_r); }
 static int cable_put(void *self, uint32_t packet) { (void)self; midi_out_q[mo_w % MQ] = packet; RING_PUBLISH(); mo_w++; return 1; }
 static uint32_t radio_link(void *self) { return (uint32_t)(uintptr_t)self; }
