@@ -68,3 +68,12 @@ The package of 69b0144 (run 51843145302) runs on the owner's keyboard since 26 D
   its own checks in 51952862726 (`worn`) and 51953575906 (`pieces`). `audit-emulator` had not been built since fe33414: two functions had one name.
 - Still red in `audit-emulator`: `unplugged`, one tick of the 0.1 ms timer is lost as the cable is pulled, no sound block is late; `load`, the aim of 363 us (463 us at most, 725 is the limit); `long`, minutes 18 and 34 of one hour are quiet and the check knows no reason for them;
   `watched` lists what it finds and has no list of what is known; `planted` looks for a line that `instrument.c` no longer has.
+
+## 2026-12-27: five faults of the controls, found by host tests (not flashed)
+None of these is in the package of f2c7d90 or on the keyboard. All have their check in the `*test.c` files; nothing was heard or tried on the unit.
+- GLOBE with low C (loops from the top on the next beat) lost the first note of ARP and NOTE REPEAT when the new top lay within the block being played (`play.h`, `step_from`).
+- A first take that began before the loops' top played its volume effects 4.27 beats away from where they were heard (`moves.h`, `take_shapes`).
+- A bend held in steps walked the learned middle of the wheel with it: let go, it stayed bent until the next start, and near an end it could divide by zero. The middle now stays within a sixth of where it began, so a bend held further than that stays a bend (`reading.h`).
+- A keyboard that rests now jumps to the MC-420's beat: with the first BEAT that says the beat is ahead, and, since a BEAT that says it is behind may only be late, with the second one that says so (about 1 s). Before it jumped only on the first BEAT or a new tempo and was otherwise steered, up to 42 s for 1.7 beats. One late BEAT, or two that a radio held back, move nothing below 1 s of delay (`beat.h`). Nothing waits longer than before.
+- With USB and Bluetooth both there, HELLO on the way that waited always carried session 0, so the MC-420 began a new session and told everything again each second. Each way now keeps the session named to it (`linked.h`); a way that takes over is told everything afresh.
+Left as it is: BEAT tempos outside 40 to 240 bpm (a Link peer can set them) are not followed, the keyboard keeps its last tempo and drifts from the MC-420 until the tempo is back. Following at half or double would need every place that counts the MC-420's beats as ours to change.
