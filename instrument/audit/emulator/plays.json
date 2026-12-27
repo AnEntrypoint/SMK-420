@@ -60,6 +60,9 @@
   "long": [
     {"firmware":"ours","faults":"long long_proof"}
   ],
+  "long_proof": [
+    {"firmware":"ours","faults":"long_proof"}
+  ],
   "quiet": [
     {"firmware":"newest","faults":"long long_proof"}
   ],

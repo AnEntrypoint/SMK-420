@@ -647,12 +647,23 @@ static __attribute__((noinline)) void boot_images(void)
 enum { RESET_POWER = 0x03, RESET_WATCHDOG_OR_SOFT = 0x44, RESET_SOFT = 0x20 };
 static int power_was_away(uint32_t p3, uint32_t src) { return (p3 & RESET_POWER) && !(p3 & RESET_WATCHDOG_OR_SOFT) && !(src & RESET_SOFT); }
 
+enum { WDT_CARRY = 0x57445452, RESET_WATCHDOG = 0x04 };
+static uint32_t wdt_carry __attribute__((section(".noinit")));
+
 void fm1_cstart(void)
 {
     uint32_t *s, *d, p3, src, wdt;
     fm1_time_init();
     fm1_reset_reason();
     p3 = fm1_boot.p3_rst;
+    if ((p3 & RESET_WATCHDOG) && wdt_carry != WDT_CARRY) {
+        wdt_carry = WDT_CARRY;
+        fm1_reboot();
+    }
+    if (wdt_carry == WDT_CARRY) {
+        wdt_carry = 0;
+        p3 |= RESET_WATCHDOG;
+    }
     src = fm1_boot.rst_src;
     wdt = fm1_boot.wdt_con;
     fm1_wdt_arm(0x0D);
