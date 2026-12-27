@@ -4,7 +4,6 @@ on:
     branches: [main, claude/compassionate-volta-x4o8d9]
     paths: ['firmware/**', 'tools/**', 'instrument/ci/**', 'instrument/sound/*.h', 'instrument/controls/*.h', 'instrument/screen/*.h', '.github/workflows/wifi.yml']
   workflow_dispatch:
-concurrency: {group: 'wifi-${{ github.ref }}', cancel-in-progress: false}
 permissions: {contents: read}
 jobs:
   host:
@@ -13,11 +12,15 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
       - run: |
-          gcc -std=gnu11 -O2 -g -Wall -Wextra -Wno-unused-function -fsanitize=address,undefined -fno-sanitize-recover=all \
-              -Ifirmware/radio/wifi -Ifirmware/radio/link-c -Ifirmware/radio/net -o "$RUNNER_TEMP/test" firmware/radio/net/link_net_test.c
+          flags="-std=gnu11 -O2 -g -Wall -Wextra -Wno-unused-function -fsanitize=address,undefined -fno-sanitize-recover=all"
+          gcc $flags -Ifirmware/radio/wifi -Ifirmware/radio/link-c -Ifirmware/radio/net -o "$RUNNER_TEMP/test" firmware/radio/net/link_net_test.c
           time timeout 600 "$RUNNER_TEMP/test"
+          gcc $flags -Ifirmware/radio/net/host -Ifirmware/radio/chip -Ifirmware/radio/wifi -Ifirmware/radio/link-c -Ifirmware/radio/net \
+              -Iinstrument/controls -Iinstrument/sound -o "$RUNNER_TEMP/glue" firmware/radio/net/smk_wifi_test.c
+          time timeout 600 "$RUNNER_TEMP/glue"
   package:
     name: package and block time, Wi-Fi ${{ matrix.wifi }}
+    concurrency: {group: 'wifi-${{ github.ref }}-${{ matrix.wifi }}', cancel-in-progress: false}
     strategy:
       fail-fast: false
       matrix:
