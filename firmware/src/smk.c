@@ -14,6 +14,12 @@
 #ifndef MELODEE_BLE
 #define MELODEE_BLE 1
 #endif
+#ifndef MELODEE_WIFI
+#define MELODEE_WIFI 0
+#endif
+#if MELODEE_WIFI && !MELODEE_BLE
+#error "MELODEE_WIFI needs MELODEE_BLE: the radio starts with Bluetooth"
+#endif
 #ifndef MELODEE_ID
 #define MELODEE_ID SMK_MODEL "_900"
 #endif
@@ -212,6 +218,10 @@ static void say(const char *text, uint32_t row)
     lcd_sync();
 }
 
+#if MELODEE_WIFI
+static uint8_t wifi_ota_scratch[0x800] __attribute__((section(ZEROED_AT_START), aligned(4)));
+#define OTA_SCRATCH wifi_ota_scratch
+#endif
 #include "ota.c"
 
 _Static_assert(PLACES_FROM == FL_GAP_LO && PLACES_FROM + PLACE_SECTORS * SECTOR_BYTES == FL_GAP_HI, "STORE keeps to its own sectors");
@@ -528,6 +538,10 @@ static void instrument_wakes(void)
     if (!bootguard.failed && !bootguard.plain) start_brings(&instrument, &STORE_FLASH);
 }
 
+#if MELODEE_WIFI
+#include "smk_wifi.c"
+#endif
+
 static void fm1_main(void)
 {
     fm1__pc_out(6, 0);
@@ -562,6 +576,9 @@ static void fm1_main(void)
     fm1_irq_enable_all();
     view_start();
     uint32_t muted = fm1_ms;
+#if MELODEE_WIFI
+    wifi_supply();
+#endif
     (void)mel_ble_set(1);
     while (fm1_ms - muted < 400u) fm1_wdt_feed();
     fm1_audio_unmute();
@@ -572,11 +589,20 @@ static void fm1_main(void)
         (void)ua_off_apply(fm1_ms);
         if (fm1_ms > 30000u && bootguard.pending) bootguard.pending = bootguard.failed = 0;
         mel_ble_poll();
+#if MELODEE_WIFI
+        wifi_session();
+#endif
         ota_service();
         int seen = view_turn();
         shown_turn();
+#if MELODEE_WIFI
+        wifi_service();
+#endif
         store_turn();
         if (seen) lights_turn();
+#if MELODEE_WIFI
+        wifi_service();
+#endif
         if (!question_stands()) screen_turn(seen);
     }
 }
