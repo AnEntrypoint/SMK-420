@@ -294,6 +294,26 @@ static void a_paced_loop_begins_at_play(void)
     EXPECT("each lap of a slowed loop begins at its beginning", laps >= 6u);
 }
 
+static void a_paced_loop_unmuted_is_read_where_it_is(void)
+{
+    for (int pace = -1; pace <= 1; pace += 2)
+        for (uint32_t at = 100; at < 3800; at += 370) {
+            fresh();
+            take(0, 3840, 8);
+            loops_finish(&l, now, 0);
+            l.paced = 1;
+            l.pace[0] = (int8_t)pace;
+            l.top = l.loop[0].origin;
+            run(3840 + at);
+            loop_mute(&l, 0, now);
+            run(1234);
+            loop_mute(&l, 0, now);
+            run(8);
+            uint32_t here = loop_position(&l.loop[0], now) % loop_period(&l.loop[0]), read = l.head[0] / 4u;
+            if (here >= 32u) EXPECT("an unmuted loop whose speed moves is read where the loop is", read + 16u >= here && read <= here + 16u);
+        }
+}
+
 static void months(void)
 {
     static const int8_t SPEEDS[] = {0, 2, -2};
@@ -597,6 +617,7 @@ int main(void)
     the_last_hit_is_heard_once();
     months();
     a_paced_loop_begins_at_play();
+    a_paced_loop_unmuted_is_read_where_it_is();
     clear_while_overdubbing();
     the_first_take_makes_the_tempo();
     later_takes_take_the_nearest_length();

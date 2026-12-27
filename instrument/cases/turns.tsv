@@ -222,11 +222,11 @@ k2@seq	K2	S K M A	-	-	-	-	-	by hand	longer-with-room-and-back	-	-
 k3@seq	K3	S K	SPEED	"x1/4"	"x4"	"x1"	-	beat long	low time over rest by 1480 to 1520; high time under rest by 370 to 380	-	repeats
 k4@seq	K4	S K	NOTE LENGTH	-	-	"x1.0"	-	bass loop	high movement under low by 3	-	repeats
 k6@seq	K6	S K	SWING	50	75	50	-	sixteenths	high onsets at 0 188 250 438 500 688 750 938 1000 1188 1250 1438 1500 1688 1750 1938	-	repeats
-k7@seq	K7	S K	TRANSPOSE	-24	24	0	-	stab loop	low pitch under rest by 23.7 to 24.3; high pitch over rest by 23.7 to 24.3	-	repeats
+k7@seq	K7	S K	PITCH	-24	24	0	-	lead loop	low pitch under rest by 23.7 to 24.3; high pitch over rest by 23.7 to 24.3	-	repeats
 k3@seq	K3	M A	SPEED	"x1/4"	"x4"	"x1"	-	own beat long	low time over rest by 1480 to 1520; high time under rest by 370 to 380	-	repeats
 k4@seq	K4	M A	NOTE LENGTH	-	-	"x1.0"	-	own bass loop	high movement under low by 3	-	repeats
 k6@seq	K6	M A	SWING	50	75	50	-	own sixteenths	high onsets at 0 188 250 438 500 688 750 938 1000 1188 1250 1438 1500 1688 1750 1938	-	repeats
-k7@seq	K7	M A	TRANSPOSE	-24	24	0	-	own stab loop	low pitch under rest by 23.7 to 24.3; high pitch over rest by 23.7 to 24.3	-	repeats
+k7@seq	K7	M A	PITCH	-24	24	0	-	own stab loop	low pitch under rest by 23.7 to 24.3; high pitch over rest by 23.7 to 24.3	-	repeats
 k5@seq	K5	S K M A	-	-	-	-	-	by hand	quantise-and-swing-afterwards	-	-
 k8@seq	K8	S K M A	-	-	-	-	-	by hand	start-of-the-loop	-	-
 k1-k8@arp	K1	S K M A	LATCH	"OFF"	"ON"	"OFF"	tap PATCH; wait 100; tap ARP; wait 600	chord let go	high level over rest by 10 or silent	ARP on	stays

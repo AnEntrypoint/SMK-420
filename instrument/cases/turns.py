@@ -21,7 +21,7 @@ PLAY = {
     'drum': ([], 1000, TAP('L3', 60), []), 'kick': ([], 1000, TAP('L1', 60), []), 'after a click': ([], 1500, [], []),
     'chord held': ([], 2000, [], []), 'key held': ([], 2000, [], []), 'drum held': ([], 2000, [], []), 'open drum held': ([], 2000, [], []), 'chord let go': ([], 1000, [], []), 'drum let go': ([], 1000, [], []),
     'beat': (['given dry', 'given beat'], 2000, [], []), 'beat long': (['given dry', 'given beat'], 4400, [], []), 'bass loop': (['given bass-alone'], 2000, [], []),
-    'stab loop': (to('stab') + take('PAD1', HITS('U13')), 2000, [], []), 'pad loop': (['given pad-loop'], 2000, [], []), 'sixteenths': (take('PAD1', FAST), 2000, [], []),
+    'stab loop': (to('stab') + take('PAD1', HITS('U13')), 2000, [], []), 'lead loop': (to('lead') + take('PAD1', HITS('U13')), 2000, [], []), 'pad loop': (['given pad-loop'], 2000, [], []), 'sixteenths': (take('PAD1', FAST), 2000, [], []),
     'own beat long': (OWN + ['given dry', 'given beat'] + BACK, 4400, [], []), 'own bass loop': (OWN + ['given bass-alone'] + BACK, 2000, [], []),
     'own stab loop': (OWN + to('stab') + take('PAD1', HITS('U13')) + BACK, 2000, [], []), 'own sixteenths': (OWN + take('PAD1', FAST) + BACK, 2000, [], []),
     **{f'loop {n}': (take(f'PAD{n}', HITS('U1')), 2000, [], []) for n in range(1, 5)}, 'message': ([], 0, [], []),

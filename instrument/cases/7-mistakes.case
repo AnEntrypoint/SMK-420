@@ -339,9 +339,9 @@ light PAD1 green
 listen loop 2000
 loop has drum L1
 listen drum 400
-during drum tap L4
+during drum tap L3
 drum sound
-drum has drum L4
+drum has drum L3
 
 case tapping-the-tempo-along-with-the-kick
 covers globe@tap

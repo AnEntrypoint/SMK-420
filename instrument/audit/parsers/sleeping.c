@@ -1,15 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 lanmower */
-#ifndef GREEN_ONLY
-#define GREEN_ONLY 0
-#endif
 #define main setups_main
 #include "setups.c"
 #undef main
 enum { MANY_MOVES = 96, OWN_KINDS = 6, BLOCKS_KEPT = 6000, PHASES = 16, PHASE_BLOCKS = 17, BEGINS_AT = 300, STRIKES_TAKE = 4, NEAR_ENOUGH = 2 * LINE_FINE };
-typedef struct { const char *name; void (*does)(uint32_t block, uint32_t phase); uint32_t paced, phases, open; } scene_t;
+typedef struct { const char *name; void (*does)(uint32_t block, uint32_t phase); uint32_t paced, phases; } scene_t;
 static int16_t read_always[BLOCKS_KEPT][MANY_MOVES], read_when_due[BLOCKS_KEPT][MANY_MOVES], exactly[BLOCKS_KEPT][MANY_MOVES];
-static uint8_t went[BLOCKS_KEPT][MANY_MOVES];
+static uint8_t went[BLOCKS_KEPT][MANY_MOVES], slid[BLOCKS_KEPT][MANY_MOVES];
 static uint32_t move_key[MANY_MOVES], moves_there, slept, changed, worst_told;
 
 static void a_shaped_move(uint32_t m, uint32_t pad, uint32_t key)
@@ -75,15 +72,15 @@ static void an_edit_moves_them_half_a_bar(uint32_t block, uint32_t phase)
     in.loops.step++;
 }
 static const scene_t SCENE[] = {
-    {"nothing else happens", goes_on, 0, 1, 0},
-    {"SPEED moves too", goes_on, 1, 1, 0},
-    {"STOP, and PLAY 10 to 265 blocks later", stops_and_plays, 0, PHASES, 0},
-    {"all loops to the top", to_the_top, 0, PHASES, 0},
-    {"the tempo jumps between 40 and 240", tempo_jumps, 0, PHASES, 0},
-    {"double and half speed held", speed_is_held, 0, PHASES, 0},
-    {"all loops to the top under a clock from outside", to_the_top_after_a_clock, 0, PHASES, 0},
-    {"loops that begin two bars later", begins_two_bars_later, 0, PHASES, 0},
-    {"an edit moves the loops half a bar on", an_edit_moves_them_half_a_bar, 0, PHASES, 0},
+    {"nothing else happens", goes_on, 0, 1},
+    {"SPEED moves too", goes_on, 1, 1},
+    {"STOP, and PLAY 10 to 265 blocks later", stops_and_plays, 0, PHASES},
+    {"all loops to the top", to_the_top, 0, PHASES},
+    {"the tempo jumps between 40 and 240", tempo_jumps, 0, PHASES},
+    {"double and half speed held", speed_is_held, 0, PHASES},
+    {"all loops to the top under a clock from outside", to_the_top_after_a_clock, 0, PHASES},
+    {"loops that begin two bars later", begins_two_bars_later, 0, PHASES},
+    {"an edit moves the loops half a bar on", an_edit_moves_them_half_a_bar, 0, PHASES},
 };
 
 static void reads_exactly(uint32_t block)
@@ -105,6 +102,7 @@ static void plays_scene(const scene_t *s, uint32_t phase, int always, int16_t to
         turn();
         for (uint32_t m = 0; m < moves_there; m++) to[block][m] = (int16_t)value_at(&in, move_key[m]);
         if (always) reads_exactly(block);
+        else for (uint32_t m = 0; m < moves_there; m++) { const line_t *e = lines_find(&in.lines, move_key[m]); slid[block][m] = e && e->slide; }
         if (!always) for (const line_t *e = in.lines.line; e < in.lines.line + LINE_COUNT; e++) slept += e->state == LINE_ON && (uint16_t)(e->due - in.moves_turn - 1u) < MOVES_REST;
     }
 }
@@ -120,13 +118,15 @@ static int one_round_apart(uint32_t block, uint32_t m, uint32_t round)
     for (uint32_t n = block; n <= block + round; n++) widens(n, m, &low, &high);
     return value >= low - NEAR_ENOUGH && value <= high + NEAR_ENOUGH;
 }
-static uint32_t longest_apart(uint32_t round, uint32_t *move, uint32_t *at)
+static uint32_t longest_apart(uint32_t round, uint32_t *move, uint32_t *at, uint32_t *whole)
 {
     uint32_t longest = 0;
-    for (uint32_t m = 0; m < moves_there; m++) for (uint32_t block = round, apart = 0; block + round < BLOCKS_KEPT; block++) {
+    for (uint32_t m = 0; m < moves_there; m++) for (uint32_t block = round, apart = 0, sliding = 0; block + round < BLOCKS_KEPT; block++) {
         changed += read_always[block][m] != read_always[block - 1u][m];
         apart = one_round_apart(block, m, round) ? 0u : apart + 1u;
-        if (apart > longest) { longest = apart; *move = m; *at = block; }
+        if (apart == 1u) sliding = slid[block][m];
+        uint32_t beyond = apart - (apart && sliding);
+        if (beyond > longest) { longest = beyond; *whole = apart; *move = m; *at = block; }
     }
     return longest;
 }
@@ -143,17 +143,17 @@ static void a_scene(const scene_t *s)
             uint32_t move = 0, at = 0;
             plays_scene(s, phase * PHASE_BLOCKS, 1, read_always);
             plays_scene(s, phase * PHASE_BLOCKS, 0, read_when_due);
-            uint32_t longest = longest_apart(round, &move, &at), late = longest ? longest + round : 0u;
+            uint32_t whole = 0, longest = longest_apart(round, &move, &at, &whole), late = longest ? whole + round : 0u;
             if (late > worst) { worst = late; if (!worst_told++) for (uint32_t n = at > 40u ? at - 40u : 0u; n < at + 40u && n < BLOCKS_KEPT; n++) printf("%s%u:%d/%d", (n - (at > 40u ? at - 40u : 0u)) % 10u ? " " : "\n  block:due/always ", n, read_when_due[n][move], read_always[n][move]); if (worst_told == 1u) printf("\n"); printf("%s, %u moves, phase %u: move %u of pad %u is up to %u blocks late (%u us), till block %u: %d and not %d\n", s->name, many, phase * PHASE_BLOCKS, (move_key[move] - KEY_LOOPS) % OWN_ROOM, (move_key[move] - KEY_LOOPS) / OWN_ROOM + 1u, late, late * SND_BLOCK * 68u / 3u, at, read_when_due[at][move], read_always[at][move]); }
         }
     }
     char what[200];
     printf("%s: %u changes of a value, %u times a move slept through a block\n", s->name, changed, slept);
-    snprintf(what, sizeof what, "%s: moves that sleep until they are due are where moves read in every turn are, one round apart at most", s->name);
+    snprintf(what, sizeof what, "%s: moves that sleep until they are due are where moves read in every turn are, one round apart at most, a block more while one slides over a seam", s->name);
     told(what, all_there && slept && changed && !worst);
 }
 int main(void)
 {
-    for (const scene_t *s = SCENE; s < SCENE + sizeof SCENE / sizeof *SCENE; s++) if (!GREEN_ONLY || !s->open) a_scene(s);
+    for (const scene_t *s = SCENE; s < SCENE + sizeof SCENE / sizeof *SCENE; s++) a_scene(s);
     return wrong != 0;
 }

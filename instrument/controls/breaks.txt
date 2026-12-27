@@ -326,3 +326,4 @@ play.h|beat_test.c|return since < 0 ? 0u - ((uint32_t)-since + every - 1u) / eve
 moves.h|instrument_test.c|(uint32_t)(((int32_t)(i->loops.loop[pad].origin - i->loops.top) % (int32_t)SND_SHAPE_ROUND + (int32_t)SND_SHAPE_ROUND) % (int32_t)SND_SHAPE_ROUND)|(i->loops.loop[pad].origin - i->loops.top) % SND_SHAPE_ROUND
 linked.h|link_test.c|port == l->port ? i->far.session : l->session[port];|port == l->port ? i->far.session : 0u;
 linked.h|link_test.c|mc_begins(i, port); if (kept) mc_tells(i, port, LINK_REFRESH); }|mc_begins(i, port); }
+loops.h|loops_test.c|        else l->headed &= (uint16_t)~(1u << pad);|        

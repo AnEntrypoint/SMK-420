@@ -156,17 +156,17 @@ down SEQ
 wait 400
 tap PAD1
 wait 330
-tap L4
+tap L3
 wait 100
 up SEQ
 wait 4000
 listen both 2000
-both has drum L4
+both has drum L3
 both has drum L1
 tap UNDO
 wait 2000
 listen one 2000
-one lacks drum L4
+one lacks drum L3
 
 case arp-rolls-the-bass
 covers arp@tap
@@ -224,16 +224,16 @@ given dry
 tap REP
 light REP on
 down L1
-down L4
+down L3
 down L7
 down L11
 wait 4000
 listen beat 4000
 beat onsets 8 every 500 of drum L1
-beat has drum L4
+beat has drum L3
 beat repeats every 2000
 up L1
-up L4
+up L3
 up L7
 wait 100
 listen open 2000
@@ -364,7 +364,7 @@ given hold
 knob K6 named GROOVE
 knob K4 named LIGHT
 dial K6 66
-dial K4 40
+dial K4 50
 listen loud 400
 during loud tap U1
 fader F4 600

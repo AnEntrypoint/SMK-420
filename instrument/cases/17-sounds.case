@@ -338,7 +338,7 @@ tap EACH
 up PATCH
 wait 400
 listen accent 500
-during accent tap L4
+during accent tap L3
 accent sound
 down FB
 given hold

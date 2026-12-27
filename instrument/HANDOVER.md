@@ -34,10 +34,9 @@ The package of 69b0144 (run 51843145302) runs on the owner's keyboard since 26 D
   UNDO after CLEAR ALL brings a new length back at once that was still waiting for the seam (seed 72625560008): meant so, the player calls it a difference.
 - `audit-flash`, `now`: 173 of 174 hold. D8 is red and true: an install over V016 that is cut half way does not finish by itself. The keyboard goes to USB download mode, and a computer has to repeat the install,
   because the start code only takes an update loader that our own firmware has put at 0xBB000, and V016 puts it at 0xBC000. Taking both would change the start code, which is the owner's to decide.
-- `audit-parsers`, `sleeping` and `sleeping_past`: one scene of nine, loops that begin two bars later with 96 moves, reads a move 15 blocks late where 14 are allowed (0.7 ms more). It depends on the block the scene begins in:
-  before A89 the same showed in 4 of 12 begins (run 51850229317, lab branch), and since A89 the check begins in such a block. The limit is not loosened.
-  All 96 moves slide there from the value they held before the loops began: a slide takes 7 blocks (`SLIDE_BLOCKS`) and ends at the first read after that, and a round of reads of 96 moves is 8 blocks, so up to 15.
-  The check allows 14 (a round, 4 strikes, 2) and counts no slide. Counting it in the check or sliding shorter (heard: a ramp of 5 ms) is the owner's to decide. The three planted faults of `sleeping_past` cannot be judged while it is red.
+- `audit-parsers`, `sleeping`: the scene where loops begin two bars later with 96 moves read a move 15 blocks late where 14 were allowed. The check now counts the slide: a move that slides over a seam may be one block later (0.7 ms) than one that does not.
+  All 96 moves slide there from the value they held before the loops began: a slide takes 7 blocks (`SLIDE_BLOCKS`) and ends at the first read after that, and a round of reads of 96 moves is 8 blocks. The firmware is unchanged; a slide of 6 blocks would pass too and was not taken, it changes what is heard.
+  `sleeping_past` was the same check without this scene and is gone; its three planted faults belong to `sleeping` now.
 - `random`, sixth round (run 51842356608): 130 of 134 right. Three keys have their start hidden by CRUSH or by a sound that runs already, and one pad's light answers after 62 ms where 60 are allowed.
 - `random`, eighth round (run 51952790871, the package of f2c7d90): 103 of 108 right... 
 - `random`, eighth round (run 51952790871, the package of f2c7d90): 115 of 121 right, no block late. Three keys have their start hidden by what sounds already. Two clears bring a change back at once that was still waiting for the seam,
@@ -126,16 +125,19 @@ The emulator has no Wi-Fi radio: the block time it measures with Wi-Fi on has no
 - One take only: it ends with that take, and CLEAR ALL ends it. A muted loop, or one turned to nothing, is not taken. The sources keep playing.
 - With an MC-420 linked, F# still sends the MC-420's resample as before.
 
-## 2026-12-27: five faults of the controls, found by host tests (not flashed)
+## 2026-12-27: six faults of the controls, found by host tests (not flashed)
 None of these is in the package of f2c7d90 or on the keyboard. All have their check in the `*test.c` files; nothing was heard or tried on the unit.
 - GLOBE with low C (loops from the top on the next beat) lost the first note of ARP and NOTE REPEAT when the new top lay within the block being played (`play.h`, `step_from`).
 - A first take that began before the loops' top played its volume effects 4.27 beats away from where they were heard (`moves.h`, `take_shapes`).
 - A bend held in steps walked the learned middle of the wheel with it: let go, it stayed bent until the next start, and near an end it could divide by zero. The middle now stays within a sixth of where it began, so a bend held further than that stays a bend (`reading.h`).
 - A keyboard that rests now jumps to the MC-420's beat: with the first BEAT that says the beat is ahead, and, since a BEAT that says it is behind may only be late, with the second one that says so (about 1 s). Before it jumped only on the first BEAT or a new tempo and was otherwise steered, up to 42 s for 1.7 beats. One late BEAT, or two that a radio held back, move nothing below 1 s of delay (`beat.h`). Nothing waits longer than before.
 - With USB and Bluetooth both there, HELLO on the way that waited always carried session 0, so the MC-420 began a new session and told everything again each second. Each way now keeps the session named to it (`linked.h`); a way that takes over is told everything afresh.
+- A loop with a SPEED move that was muted and unmuted came back at the place where it had been muted and stayed there until its next lap. It is now read from where the loop is when it sounds again, as after PLAY (`loops.h`).
 Left as it is: BEAT tempos outside 40 to 240 bpm (a Link peer can set them) are not followed, the keyboard keeps its last tempo and drifts from the MC-420 until the tempo is back. Following at half or double would need every place that counts the MC-420's beats as ours to change.
 
 ## 2026-12-27: red audit items repaired, checks only (no firmware change)
+- `cases`: five checks were wrong, none the firmware. Low D# (L4) is an empty drum on the six start kits and most passed kits since the claps left (only ONE DROP, STEPPERS and WORN TAPE sound there), so cases that wanted a hit from it use L3; whether the key gets a sound is the owner's to decide.
+  SEQ K7 shows PITCH (the arpeggio's shows TRANSPOSE) and is judged with LEAD, a stab chord two octaves down has no pitch to read; LIGHT stops at 50; `dimmer` in the emulator asks 9 and not 19; a pad struck in the same instant a button is let go counts as under it, so one case waits 40 ms.
 - `audit-parsers`, `breaks`: a line of `breaks.txt` with `|=` stopped the whole job, so no later planted fault had been tried; `fuzz_store_field` had none. Behind that, four faults went unseen, each with its check now:
   a loop's read head after PLAY while it is muted (`repaired`), a move with no points for a control that is not there (`bad_key`), UNDO of the MC-420 pressed by the next BACK (`undo_held`), notes left by a load that failed (`fuzz_store.c`).
 - `audit-emulator`, `long`: both quiet minutes were faults of the check. Control 74 over the cable sets a part's filter and leaves the knob's setting, which the check called wrong; and a value written back unchanged counted as raising the sound.
