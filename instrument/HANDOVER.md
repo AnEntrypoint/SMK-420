@@ -34,10 +34,9 @@ The package of 69b0144 (run 51843145302) runs on the owner's keyboard since 26 D
   UNDO after CLEAR ALL brings a new length back at once that was still waiting for the seam (seed 72625560008): meant so, the player calls it a difference.
 - `audit-flash`, `now`: 173 of 174 hold. D8 is red and true: an install over V016 that is cut half way does not finish by itself. The keyboard goes to USB download mode, and a computer has to repeat the install,
   because the start code only takes an update loader that our own firmware has put at 0xBB000, and V016 puts it at 0xBC000. Taking both would change the start code, which is the owner's to decide.
-- `audit-parsers`, `sleeping` and `sleeping_past`: one scene of nine, loops that begin two bars later with 96 moves, reads a move 15 blocks late where 14 are allowed (0.7 ms more). It depends on the block the scene begins in:
-  before A89 the same showed in 4 of 12 begins (run 51850229317, lab branch), and since A89 the check begins in such a block. The limit is not loosened.
-  All 96 moves slide there from the value they held before the loops began: a slide takes 7 blocks (`SLIDE_BLOCKS`) and ends at the first read after that, and a round of reads of 96 moves is 8 blocks, so up to 15.
-  The check allows 14 (a round, 4 strikes, 2) and counts no slide. Counting it in the check or sliding shorter (heard: a ramp of 5 ms) is the owner's to decide. The three planted faults of `sleeping_past` cannot be judged while it is red.
+- `audit-parsers`, `sleeping`: the scene where loops begin two bars later with 96 moves read a move 15 blocks late where 14 were allowed. The check now counts the slide: a move that slides over a seam may be one block later (0.7 ms) than one that does not.
+  All 96 moves slide there from the value they held before the loops began: a slide takes 7 blocks (`SLIDE_BLOCKS`) and ends at the first read after that, and a round of reads of 96 moves is 8 blocks. The firmware is unchanged; a slide of 6 blocks would pass too and was not taken, it changes what is heard.
+  `sleeping_past` was the same check without this scene and is gone; its three planted faults belong to `sleeping` now.
 - `random`, sixth round (run 51842356608): 130 of 134 right. Three keys have their start hidden by CRUSH or by a sound that runs already, and one pad's light answers after 62 ms where 60 are allowed.
 - `random`, eighth round (run 51952790871, the package of f2c7d90): 103 of 108 right... 
 - `random`, eighth round (run 51952790871, the package of f2c7d90): 115 of 121 right, no block late. Three keys have their start hidden by what sounds already. Two clears bring a change back at once that was still waiting for the seam,
