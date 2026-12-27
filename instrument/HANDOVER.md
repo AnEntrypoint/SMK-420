@@ -1,7 +1,7 @@
 # Hand-over, 2026-12-25
 
 What the instrument must be: `AGENTS.md` beside this file. What was tried against it and what is still open in detail: [ANALYSIS.md](../ANALYSIS.md).
-The package of 69b0144 (run 51843145302) runs on the owner's keyboard since 26 December, see the end. Nobody flashes another one before the owner says so.
+The package of 69b0144 (run 51843145302) runs on the owner's keyboard since 26 December, see the end. The next candidate is f2c7d90 (run 51949897988, SHA-256 a6f0332810bf7d139ebc0c3ea1a2652a4c346e88154e1c7fe26c4d3001eff402). Nobody flashes another one before the owner says so.
 
 **Shown on GitHub Actions**
 - Controls, screen, link, bounds and the emulated rig: green; each check has planted faults that it catches.
@@ -33,6 +33,9 @@ The package of 69b0144 (run 51843145302) runs on the owner's keyboard since 26 D
 - `audit-parsers`, `sleeping` and `sleeping_past`: one scene of nine, loops that begin two bars later with 96 moves, reads a move 15 blocks late where 14 are allowed (0.7 ms more). It depends on the block the scene begins in:
   before A89 the same showed in 4 of 12 begins (run 51850229317, lab branch), and since A89 the check begins in such a block. The limit is not loosened.
 - `random`, sixth round (run 51842356608): 130 of 134 right. Three keys have their start hidden by CRUSH or by a sound that runs already, and one pad's light answers after 62 ms where 60 are allowed.
+- `random`, eighth round (run 51952790871, the package of f2c7d90): 103 of 108 right... 
+- `random`, eighth round (run 51952790871, the package of f2c7d90): 115 of 121 right, no block late. Three keys have their start hidden by what sounds already. Two clears bring a change back at once that was still waiting for the seam,
+  meant so (seeds 79087100013 and 79087100017, the first a length, the second two mutes). One play did not end in silence because the player left a latched arpeggio of BASS running while it stood on the MC-420's side; it ends it there now. 69b0144 does the same.
 - `random`, seventh round (run 51851095920, the package of 69b0144): 122 of 124 right. One key only joins at the next step of what runs; the other find was the reader's own: a button let go 8 ms after the last click of a knob,
   seen in one look. It takes them in the right order now.
 
@@ -61,3 +64,7 @@ The package of 69b0144 (run 51843145302) runs on the owner's keyboard since 26 D
 - What is stored keeps its numbers: a job is written under its place in `JOBS` (`KEPT_OF_JOB`, `JOB_OF_KEPT`), so sets stored with 69b0144 load as before. New jobs still go to the end of `JOBS`; there is room for two more (`JOB_ROOM` 128).
 - `instrument_test.c` turns all twelve controls of all 64 banks from end to end: each turns something, and `<` with PARA gives the sound back. It found that WIDTH took another spread at its first click and kept it after `<` (17 sounds, in 69b0144 too). It now starts at the spread of the sound.
 - `loops_model` now knows exactly which strikes the hand played, and `loops_model_past` is gone. It found three small faults of recording over a loop (A91), all repaired with tests.
+- Checked on the package of f2c7d90: firmware 51949897988, controls 51949897969, screen 51949897916, `audit-flash` 51952788742 (all but D8 and a scene of S18 that no longer filled the flash, since sets are shorter; the scene is repaired), and `audit-emulator` 51950594449 with the repairs of
+  its own checks in 51952862726 (`worn`) and 51953575906 (`pieces`). `audit-emulator` had not been built since fe33414: two functions had one name.
+- Still red in `audit-emulator`: `unplugged`, one tick of the 0.1 ms timer is lost as the cable is pulled, no sound block is late; `load`, the aim of 363 us (463 us at most, 725 is the limit); `long`, minutes 18 and 34 of one hour are quiet and the check knows no reason for them;
+  `watched` lists what it finds and has no list of what is known; `planted` looks for a line that `instrument.c` no longer has.
