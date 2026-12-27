@@ -72,7 +72,7 @@ static inline __attribute__((always_inline)) float snd_ladder_steps(snd_ladder_t
             v5 = twice * (y4 - lag);
             lag += v5;
             amp += amp_up;
-            if (banded) band += band_up;
+            if (banded == 2) band += band_up;
             if (banded) y4 = (y4 - bias_out + band * (3.0f * (y2 - y3 - y3 + y4) - y4 + bias_out)) * amp;
             else y4 = (y4 - bias_out) * amp;
             to[i] += y4;
@@ -100,10 +100,11 @@ static inline __attribute__((always_inline)) float snd_ladder_steps(snd_ladder_t
     return y4;
 }
 
-static float snd_ladder_band(snd_ladder_t *v, const float *in, float *to, uint32_t n, const float *goal, float amp, float amp_up, float from, float band)
+static float snd_ladder_band(snd_ladder_t *v, const float *in, float *to, uint32_t n, const float *goal, float amp, float amp_up, float band) { return snd_ladder_steps(v, in, to, n, goal, amp, amp_up, band, 0.0f, 1); }
+static __attribute__((noinline)) float snd_ladder_glide(snd_ladder_t *v, const float *in, float *to, uint32_t n, const float *goal, float amp, float amp_up, float from, float band)
 {
     float up = (band - from) / (float)n;
-    return snd_ladder_steps(v, in, to, n, goal, amp, amp_up, from, up, 1);
+    return snd_ladder_steps(v, in, to, n, goal, amp, amp_up, from, up, 2);
 }
 static float snd_ladder(snd_ladder_t *v, const float *in, float *to, uint32_t n, const float *goal, float amp, float amp_up) { return snd_ladder_steps(v, in, to, n, goal, amp, amp_up, 0.0f, 0.0f, 0); }
 
