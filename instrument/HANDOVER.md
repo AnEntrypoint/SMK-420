@@ -107,3 +107,12 @@ It does not switch the 1.3 V regulator. The default package moves it to DC-DC, a
 
 **Only the keyboard can show:** that the radio receives and sends at all, the join, DHCP, how tight the beat stays, Bluetooth MIDI beside Wi-Fi, the current drawn on the linear regulator, clean flash reads as the radio starts, whether a half second of mute is enough.
 The emulator has no Wi-Fi radio: the block time it measures with Wi-Fi on has no frame in it.
+
+## 2026-12-27: follows a Link session and a MIDI clock (not flashed)
+- The platform calls `link_in_view(&instrument.follow, &view, now_us)` at least every 2 s and reads `link_in_tempo_request(&instrument.follow)`: microseconds a beat after a tempo set by hand (knob, TAP, BACK with GLOBE, the first loop while alone), else 0. `view.beat_ubeats` is the session's beat at `view.at_us`, `now_us` is on the same clock.
+- With peers, tempo and the place in 16 beats are the session's. Nothing starts or stops by itself. The first loop does not set the tempo. PLAY joins the running phrase of 16 beats and the KO starts with the next one.
+- The clock jumps only while nothing plays. Otherwise it goes at most 2 in 100 faster or slower until it is there, so a shift of 2 beats takes about 100 beats; whole bars are taken at once, without moving a playing loop.
+- A session tempo outside 40 to 240 is not followed. Without peers, or 2 s without a view, the last tempo stays.
+- New for every build: MIDI clock in by USB or Bluetooth (F8, FA, FB, F2) is followed; before, it was ignored. FC changes nothing. No clock goes back to the port it came from.
+- Priority: MC-420, then a session, then a MIDI clock. With none of them the behaviour is as before.
+- Seen, not changed: `clock_sends` in `firmware/src/instrument.c` sends F8 by USB also when the ports leave USB out (an MC-420 linked by USB gets the clock).
