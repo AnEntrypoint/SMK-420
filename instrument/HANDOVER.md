@@ -72,3 +72,38 @@ The package of 69b0144 (run 51843145302) runs on the owner's keyboard since 26 D
   its own checks in 51952862726 (`worn`) and 51953575906 (`pieces`). `audit-emulator` had not been built since fe33414: two functions had one name.
 - Still red in `audit-emulator`: `unplugged`, one tick of the 0.1 ms timer is lost as the cable is pulled, no sound block is late; `load`, the aim of 363 us (463 us at most, 725 is the limit); `long`, minutes 18 and 34 of one hour are quiet and the check knows no reason for them;
   `watched` lists what it finds and has no list of what is known; `planted` looks for a line that `instrument.c` no longer has.
+
+## 2026-12-27: Ableton Link over Wi-Fi, a first bring-up build (never on a keyboard)
+A second package, built with `MELODEE_WIFI=1` by the `wifi` workflow (artifact `firmware-wifi-1`, its SHA-256 in the run's summary). The default package holds none of it. Nobody flashes it before the owner says so. Wi-Fi on an Elite is untried by anyone.
+
+**What it does.** Five seconds after power-on it joins the open network `ticker` (channel 6, the lowest BSSID), takes an address by DHCP and joins the Link session (start and stop are not shared). The bottom line of the screen says where it is.
+The sound is muted for half a second as the radio starts. It hosts no network itself and carries no notes over Wi-Fi.
+It does not switch the 1.3 V regulator. The default package moves it to DC-DC, and that setting may survive a restart: switch the keyboard fully off and on once after installing.
+
+**First trial**
+1. Keep your own backup of the flash, and the package that runs now (69b0144 or f2c7d90).
+2. Start a `ticker` network (an esp-idf-link unit) and one other Link app on it.
+3. Install the Wi-Fi package as any other (the computer asks, the keyboard shows UPDATE?, hold KNOB BANK and REC). Switch off and on.
+4. Watch the bottom line: `WIFI WAITS`, `WIFI SCAN`, `WIFI AUTH`, `WIFI ASSOC`, `WIFI DHCP`, `IP .7` (the address 192.168.4.7, no peer yet), then `LINK 1  120.0` (peers, tempo).
+5. Check: play while Bluetooth MIDI is connected, change the tempo on each side, leave it ten minutes, switch the network off and on.
+
+| Line | What failed |
+| --- | --- |
+| `WIFI E1 NO BLE` | Bluetooth did not start, so Wi-Fi was not tried |
+| `WIFI E2 NO SIGNAL` | the radio receives nothing at all |
+| `WIFI E3 NO ticker` | frames arrive, no open `ticker` among them |
+| `WIFI E4 NO AUTH`, `E5 NO ASSOC` | the network did not answer |
+| `WIFI E6 KICKED` | it sent us away |
+| `WIFI E7 NO DHCP` | joined, no address |
+| `E8 NO PEER .7` | address 7, no Link peer heard for ten seconds |
+| `WIFI E9 AP LOST` | nothing heard for eight seconds; it looks again |
+| `WIFI E10 NO SEND` | sending fails; Wi-Fi is off until the next power-on |
+| `WIFI OFF: < HELD`, `WIFI OFF: CRASHED` | off, see below |
+
+**Getting back**
+- Hold `<` while switching on: Wi-Fi stays off (and the stored set is not loaded, as always with `<`).
+- A crash or a watchdog reset while the radio ran leaves Wi-Fi off (`WIFI OFF: CRASHED`) until the keyboard is fully switched off and on. Two failed starts go to USB download mode by themselves.
+- Hold KNOB BANK and REC while switching on: USB download mode, before anything of Wi-Fi runs. Install the earlier package from the computer.
+
+**Only the keyboard can show:** that the radio receives and sends at all, the join, DHCP, how tight the beat stays, Bluetooth MIDI beside Wi-Fi, the current drawn on the linear regulator, clean flash reads as the radio starts, whether a half second of mute is enough.
+The emulator has no Wi-Fi radio: the block time it measures with Wi-Fi on has no frame in it.
