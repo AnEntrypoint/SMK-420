@@ -113,5 +113,6 @@ no_room|instrument/screen/player.h|if (p->state == STORE_OPEN && p->full && v->s
 sleeping_past|instrument/controls/moves.h|    uint32_t scene = l->top ^ (uint32_t)l->step << 1 ^ l->stopped;|    uint32_t scene = 0;
 sleeping_past|instrument/controls/moves.h|    uint32_t blocks = ticks_at(speed, inside) / (ticks + 1u);|    uint32_t blocks = ticks_at(speed, inside);
 sleeping_past|instrument/controls/moves.h|line_sleeps_on(i, e, e->slide ? 0u : line_runs(e)|line_sleeps_on(i, e, line_runs(e)
-fuzz_inputs|firmware/src/instrument.c|(cable_was || heard_from(&heard, FROM_USB))|cable_was
-usb_lost|instrument/controls/heard.h|any |= h->held[from % HEARD_FROM][p][n];|any |= 0u;
+fuzz_inputs|firmware/src/usb.c|(pkt >> 24) && !usb_midi_out_ready()|0
+usb_lost|firmware/src/usb.c|(pkt >> 24) && !usb_midi_out_ready()|0
+all_off|firmware/src/instrument.c|(note == 120u || note >= 123u)|0

@@ -208,7 +208,7 @@ static void links_lost(void)
 {
     static uint8_t cable_was;
     uint8_t cable = (uint8_t)(usb_midi_out_ready() != 0);
-    if (!cable && (cable_was || heard_from(&heard, FROM_USB))) midi_usb_lost = 1;
+    if (cable_was && !cable) midi_usb_lost = 1;
     cable_was = cable;
     if (midi_usb_lost) { midi_usb_lost = 0; heard_lost(&heard, FROM_USB, mi_w, heard_ends, 0); }
     if (midi_ble_lost) { midi_ble_lost = 0; heard_lost(&heard, FROM_RADIO, mi_w, heard_ends, 0); }
@@ -232,6 +232,7 @@ static void instrument_events(void)
         if ((status & 0xE0u) == 0x80u && (status & 15u) < HEARD_PARTS) heard_note(&heard, from, status & 15u, note, (status & 0x10u) ? value : 0u);
         if ((status & 0xF0u) == 0x90u && value && (status & 15u) == SND_TRACK_DRUMS) instrument.drum_ms = fm1_ms ? fm1_ms : 1u;
         if ((status & 0xE0u) == 0x80u) instrument_note(status & 15u, note, (status & 0x10u) ? value : 0u);
+        else if ((status & 0xF0u) == 0xB0u && (status & 15u) < HEARD_PARTS && (note == 120u || note >= 123u)) heard_part_off(&heard, from, status & 15u, heard_ends, 0);
         else if ((status & 0xF0u) == 0xB0u && (status & 15u) < SND_TRACKS) {
             if (note == 91u) snd_rig_set(&rig, status & 15u, SND_TRACK_REVERB, (int32_t)value << 7);
             if (note == 93u) snd_rig_set(&rig, status & 15u, SND_TRACK_DELAY, (int32_t)value << 7);
