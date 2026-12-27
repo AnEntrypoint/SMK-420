@@ -52,3 +52,5 @@ rig	rig.h	stays = SND_CROWD_STAYS;
 rig	rig.h	uint32_t more = whole[k] - half[k];	uint32_t more = p->halved || p->crowded ? 0u : whole[k] - half[k];
 voice	voice.h	1.0f + 1.0f / (1.0f + (float)(p->clock - v->age) * 0.001f)	2.0f - (float)(p->clock - v->age) * 0.001f
 drums	drums.h	 && !snd_drum_above(p), steps	, steps
+patch	ladder.h	amp, amp_up, from, up, 1);	amp, amp_up, band, 0.0f, 1);
+patch	voice.h	if (p->dirt_was != p->dirt) snd_part_soils_more(p, left, steps);	if (0) snd_part_soils_more(p, left, steps);
