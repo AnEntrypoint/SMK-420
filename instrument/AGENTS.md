@@ -14,6 +14,8 @@ Nothing is published or opened upstream.
 - Flash: one function writes, one caller (STORE), besides pairing and a deliberate update. The driver refuses 0x0-0x3FFF, 0xC0000-0xC1FFF (pairing data
   only for a new pairing) and 0xFF000 up. No autosave, no counters, no last values. Every power-on is the same base state.
 - The SMK records no sound; it sequences.
+- USB MIDI IN that nobody reads (macOS asks only while a program has the port open) is dropped after 50 ms, SysEx kept, and the cable's note book
+  counts it as gone, so All Notes Off follows when it is read again. Listening is not affected: a computer that only sends keeps playing the instrument.
 - The control map is `/data/workspace/hyperagent/specs/smk37-quality-of-life.md`; nothing of upstream's layout is kept for its own sake.
 
 ## Layout
@@ -24,3 +26,4 @@ Nothing is published or opened upstream.
 - `_resource_minimum` in `firmware/app.ld` is 29K because the boot decoder unpacks its tables (just under 28K) at `_resource_start`; lower it and a
   package can link and overwrite memory while it starts. `main.c` asserts the same number. Our sound takes nothing from that arena.
 - `instrument/controls`: the portable control layer, headers only, no dependency on the base; `*test.c` run in `controls.yml`.
+  `link_in.h` is what a platform calls (a Link session, MIDI clock in), `followed.h` applies it; MC-420 first, then a session, then a clock.

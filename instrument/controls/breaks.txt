@@ -67,7 +67,7 @@ instrument.h|instrument_test.c|if (r.part != DRUM_PART && q == LATER_COUNT) cont
 instrument.h|instrument_test.c|    i->agains = 0;\n|
 store.h|store_test.c|return i->outside|return 0
 store.h|store_test.c| && !i->pads && !i->choices && !i->controls.held|
-heard.h|heard_test.c|return any != 0;|return 0;
+heard.h|heard_test.c|return any != 0;\n}\n\nstatic void heard_part_off|return 0;\n}\n\nstatic void heard_part_off
 instrument.h|instrument_test.c|    if (!away) return;\n    swap_keep(i);|    swap_keep(i);
 instrument.h|instrument_test.c|if (big_away(i)) swap_keep(i);|swap_keep(i);
 instrument.h|instrument_test.c|if (what == SWAPPED_MOMENT) { loops_become(i, i->now.playing);|if (what == SWAPPED_MOMENT) {
@@ -299,3 +299,17 @@ store.h|store_test.c|if (n < MOMENTS && b->holds == HOLDS_SET)|if (n > 2u && n <
 store.h|store_test.c|put_two(w, kept_of_key(e->key));|put_two(w, e->key);
 store.h|store_test.c|        uint32_t key = key_of_kept(kept);|        uint32_t key = kept;
 values.h|instrument_test.c| snd_part_spread(&r->part[sound], spread_of(&set_sound(s, sound)->patch, value));|
+followed.h|link_in_test.c|if (rests && (late > LINK_IN_JUMPS|if (0 && (late > LINK_IN_JUMPS
+followed.h|link_in_test.c|link_in_top(i, beat);\n|;\n
+followed.h|link_in_test.c|if (f->asked) { link_in_shows(i, f->asked); return; }|if (0) return;
+followed.h|link_in_test.c|if (mc_there(i)) { link_in_yields(i); return; }|;
+followed.h|link_in_test.c|link_in_asks(f, i->beat.bpm);|;
+link_in.h|link_in_test.c|if (alive && port != c->port) return;|;
+link_in.h|link_in_test.c|if (c->set) { c->position = c->next; c->set = 0; c->anchored = 1; }\n    else c->position++;|c->position++;
+link_in.h|link_in_test.c|f->view.valid && f->view.peers && |f->view.valid && 
+link_in.h|link_in_test.c|age < LINK_IN_STALE && |
+out.h|link_in_test.c|(out_aside(o) & ~(uint32_t)o->hears)|out_aside(o)
+instrument.h|link_in_test.c|loops_resume(&i->loops, link_in_resumes(i));|loops_resume(&i->loops, now);
+instrument.h|link_in_test.c|link_in_starts(i, i->loops.top + BAR_TICKS)|i->loops.top + BAR_TICKS
+instrument.h|link_in_test.c|if (w.kind == WHAT_VALUE && w.job == J_TEMPO) link_in_hand_tempo(i);\n}|}
+heard.h|heard_test.c|heard_part_off(heard_t *h, uint32_t from, uint32_t part, heard_off_t off, void *self)\n{\n    from %= HEARD_FROM;|heard_part_off(heard_t *h, uint32_t from, uint32_t part, heard_off_t off, void *self)\n{\n    from %= HEARD_FROM; part = 0;

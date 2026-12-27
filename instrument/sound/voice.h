@@ -63,7 +63,7 @@ typedef struct snd_part {
     const snd_dials_t *own;
     uint8_t count, old, held, live, keys[SND_KEYS], holds[SND_KEYS];
     struct snd_part *past;
-    float soiled;
+    float soiled, band, band_was, dirt, dirt_was;
 } snd_part_t;
 
 static const snd_tone_t SND_SHAPE_ENDS[SND_KINDS][2] = {
@@ -602,7 +602,7 @@ static void snd_voice_block(const snd_part_t *p, snd_voice_t *v, snd_desk_t *k, 
     int panned = pan != 0.0f || pan_goal != 0.0f;
     float own[SND_BLOCK], *to = panned ? own : mid;
     if (panned) SND_EACH(i, n, SND_FOUR) own[i] = 0.0f;
-    float last = patch->band > 0.0f ? snd_ladder_band(&v->ladder, mix, to, n, goal, amp, (loud * trim - amp) * over, patch->band) : snd_ladder(&v->ladder, mix, to, n, goal, amp, (loud * trim - amp) * over), last_side = 0.0f;
+    float last = p->band > 0.0f || p->band_was > 0.0f ? snd_ladder_band(&v->ladder, mix, to, n, goal, amp, (loud * trim - amp) * over, p->band_was, p->band) : snd_ladder(&v->ladder, mix, to, n, goal, amp, (loud * trim - amp) * over), last_side = 0.0f;
     v->trim = trim;
     v->pan = pan_goal;
     v->wide = wide_goal;
@@ -772,6 +772,8 @@ static __attribute__((noinline)) snd_part_t *snd_part_past(snd_part_t *p, uint32
     for (uint32_t c = 0; c < sizeof moves_on; c++) q->heard[moves_on[c]] = p->heard[moves_on[c]];
     for (uint32_t s = 0; s < SND_SOURCES; s++) q->level_heard[s] = p->level_heard[s];
     q->fall = p->fall;
+    q->band_was = q->band;
+    q->dirt_was = q->dirt;
     q->halved = p->halved;
     snd_part_rates(q, n);
     snd_part_shares(q);
@@ -808,11 +810,24 @@ static void snd_part_sends(snd_part_t *p)
     if (all > 0.0f) { float over = 1.0f / all; p->sent[0] = sent[0] * over; p->sent[1] = sent[1] * over; }
 }
 
-static __attribute__((noinline)) void snd_part_begins_anew(snd_part_t *p)
+static uint32_t snd_part_young(const snd_part_t *p)
 {
     uint32_t young = 0;
     for (uint32_t i = 0; i < p->count && i < SND_VOICES; i++) young |= p->voices[i].part_of_loud && !p->voices[i].old && !p->voices[i].fresh;
-    if (young) return;
+    return young;
+}
+
+SND_RARE static void snd_part_glides(snd_part_t *p, float share)
+{
+    int young = snd_part_young(p) != 0;
+    p->band = young ? snd_near(p->band, p->patch.band, share) : p->patch.band;
+    p->dirt = young ? snd_near(p->dirt, p->patch.dirt, share) : p->patch.dirt;
+    if (!young) { p->band_was = p->band; p->dirt_was = p->dirt; }
+}
+
+static __attribute__((noinline)) void snd_part_begins_anew(snd_part_t *p)
+{
+    if (snd_part_young(p)) return;
     static const uint8_t OF_THE_SOUND[] = {SND_RESONANCE, SND_WIDTH, SND_MOTION, SND_ENVELOPE, SND_BITE, SND_SUB_NOISE, SND_INTERVAL};
     for (uint32_t c = 0; c < sizeof OF_THE_SOUND; c++) p->heard[OF_THE_SOUND[c]] = p->target[OF_THE_SOUND[c]];
 }
@@ -827,6 +842,9 @@ static uint32_t snd_part_open(snd_part_t *p, uint32_t n)
     if (p->slim && width > SND_SLIM) p->target[SND_WIDTH] = SND_SLIM;
     for (uint32_t c = 0; c < SND_CONTROLS; c++) if (p->heard[c] != p->target[c]) p->heard[c] = snd_near(p->heard[c], p->target[c], share);
     p->target[SND_WIDTH] = width;
+    p->band_was = p->band;
+    p->dirt_was = p->dirt;
+    if (p->band != p->patch.band || p->dirt != p->patch.dirt) snd_part_glides(p, share);
     for (uint32_t s = 0; s < SND_SOURCES; s++) p->level_heard[s] = snd_near(p->level_heard[s], p->level[s], share);
     uint32_t sounding = 0;
     for (uint32_t i = 0; i < p->count && i < SND_VOICES; i++) if (snd_voice_sounds(&p->voices[i])) sounding++;
@@ -914,14 +932,35 @@ static void snd_part_voice(snd_part_t *p, uint32_t i, snd_desk_t *k, float *mid,
     else snd_part_plays(p, i, k, mid, side, n, steps);
 }
 
+typedef struct { float into, lean, still, out, wet; } snd_soil_t;
+
+static inline snd_soil_t snd_soil_of(float dirt, float level)
+{
+    float hot = 1.0f + 7.0f * dirt * dirt, lean = 0.4f * dirt, size = level > 0.01f ? level : 0.01f, still = snd_sat(lean);
+    return (snd_soil_t){hot / size, lean, still, size / (snd_sat(hot + lean) - still), snd_clamp(6.0f * dirt, 0.0f, 1.0f)};
+}
+
 static void snd_part_soils(snd_part_t *p, float *x, uint32_t steps)
 {
-    float dirt = p->patch.dirt, hot = 1.0f + 7.0f * dirt * dirt, lean = 0.4f * dirt, size = p->patch.level > 0.01f ? p->patch.level : 0.01f, into = hot / size, wet = snd_clamp(6.0f * dirt, 0.0f, 1.0f);
-    float still = snd_sat(lean), out = size / (snd_sat(hot + lean) - still), centre = p->soiled, slow = 0.004f * (float)(SND_BLOCK / steps);
+    snd_soil_t s = snd_soil_of(p->dirt, p->patch.level);
+    float centre = p->soiled, slow = 0.004f * (float)(SND_BLOCK / steps);
     SND_EACH(i, steps, ) {
-        float y = (snd_sat(x[i] * into + lean) - still) * out;
+        float y = (snd_sat(x[i] * s.into + s.lean) - s.still) * s.out;
         centre += slow * (y - centre);
-        x[i] += (y - centre - x[i]) * wet;
+        x[i] += (y - centre - x[i]) * s.wet;
+    }
+    p->soiled = snd_quiet(centre);
+}
+
+SND_RARE static void snd_part_soils_more(snd_part_t *p, float *x, uint32_t steps)
+{
+    snd_soil_t a = snd_soil_of(p->dirt_was, p->patch.level), b = snd_soil_of(p->dirt, p->patch.level);
+    float centre = p->soiled, slow = 0.004f * (float)(SND_BLOCK / steps), share = 0.0f, up = 1.0f / (float)steps;
+    SND_EACH(i, steps, ) {
+        float y = (snd_sat(x[i] * a.into + a.lean) - a.still) * a.out, z = (snd_sat(x[i] * b.into + b.lean) - b.still) * b.out;
+        share += up;
+        centre += slow * (snd_mix(y, z, share) - centre);
+        x[i] += snd_mix((y - centre - x[i]) * a.wet, (z - centre - x[i]) * b.wet, share);
     }
     p->soiled = snd_quiet(centre);
 }
@@ -929,7 +968,8 @@ static void snd_part_soils(snd_part_t *p, float *x, uint32_t steps)
 static int snd_part_close(snd_part_t *p, float *left, float *right, float *side, uint32_t sided, uint32_t steps)
 {
     snd_part_level_out(p, 0, left, steps);
-    if (p->patch.dirt > 0.0f) snd_part_soils(p, left, steps);
+    if (p->dirt_was != p->dirt) snd_part_soils_more(p, left, steps);
+    else if (p->dirt > 0.0f) snd_part_soils(p, left, steps);
     else p->soiled = 0.0f;
     if (!sided && p->before[1] == 0.0f && p->block_dc[1] == 0.0f) return 0;
     snd_part_level_out(p, 1, side, steps);
