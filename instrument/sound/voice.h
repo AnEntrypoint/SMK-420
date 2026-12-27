@@ -602,7 +602,7 @@ static void snd_voice_block(const snd_part_t *p, snd_voice_t *v, snd_desk_t *k, 
     int panned = pan != 0.0f || pan_goal != 0.0f;
     float own[SND_BLOCK], *to = panned ? own : mid;
     if (panned) SND_EACH(i, n, SND_FOUR) own[i] = 0.0f;
-    float last = p->band_was != p->band ? snd_ladder_glide(&v->ladder, mix, to, n, goal, amp, (loud * trim - amp) * over, p->band_was, p->band) : p->band > 0.0f ? snd_ladder_band(&v->ladder, mix, to, n, goal, amp, (loud * trim - amp) * over, p->band) : snd_ladder(&v->ladder, mix, to, n, goal, amp, (loud * trim - amp) * over), last_side = 0.0f;
+    float last = p->band > 0.0f || p->band_was > 0.0f ? snd_ladder_band(&v->ladder, mix, to, n, goal, amp, (loud * trim - amp) * over, p->band_was, p->band) : snd_ladder(&v->ladder, mix, to, n, goal, amp, (loud * trim - amp) * over), last_side = 0.0f;
     v->trim = trim;
     v->pan = pan_goal;
     v->wide = wide_goal;
