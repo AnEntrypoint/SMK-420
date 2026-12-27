@@ -183,6 +183,24 @@ static void motion_grows(void)
     CHECK(late > 8.0 && early < 0.5 * late, "grow: the vibrato is %.2f Hz early, %.2f late", early, late);
 }
 
+static void band_and_dirt_glide(void)
+{
+    for (uint32_t which = 0; which < 4; which++) {
+        snd_patch_t p = PLAIN;
+        p.tone = (snd_tone_t){.saw = 1.0f};
+        float *const field = which < 2 ? &p.band : &p.dirt;
+        float from = which & 1u ? 1.0f : 0.0f, to = 1.0f - from;
+        *field = from;
+        start(&p);
+        snd_part_on(&part, 48, 100);
+        run(0, 22048);
+        if (which < 2) part.patch.band = to; else part.patch.dirt = to;
+        run(22048, 22048);
+        double before = jolt_of(heard_left + 12000, 10000), after = jolt_of(heard_left + 34000, 10000), most = jolt_of(heard_left + 22044, 1024);
+        CHECK(most < 1.6 * fmax(before, after), "%s from %.0f to %.0f under a held note: jolt %.4f, %.4f before and %.4f after", which < 2 ? "band" : "dirt", (double)from, (double)to, most, before, after);
+    }
+}
+
 static void chord_is_played(void)
 {
     snd_patch_t p = PLAIN;
@@ -326,6 +344,7 @@ int main(void)
     pitch_bends();
     resonance_moves();
     band_thins();
+    band_and_dirt_glide();
     notes_differ();
     wanders_without_a_loop();
     motion_grows();
