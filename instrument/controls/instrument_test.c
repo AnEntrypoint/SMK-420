@@ -257,6 +257,25 @@ static void to_the_top(void)
     }
 }
 
+static void a_take_across_a_move_to_the_top(void)
+{
+    fresh();
+    tempo_set(&in, 120000);
+    wait(2700);
+    tap(FADER_BANK);
+    turn_knob(0, 4000, 200);
+    tap_pad(1);
+    key(20, 300);
+    press(GLOBE); wait(400); key(LOW_C, 40); let(GLOBE); wait(900);
+    key(22, 300);
+    int32_t after = (int32_t)(in.loops.loop[1].origin - in.loops.top);
+    tap_pad(1);
+    wait(100);
+    uint32_t live_began = rig.shapes.began[SND_SHAPED_LOOPS + in.now.sound];
+    EXPECT("the bar moved past the take's start", after < 0 && state(1) == LOOP_PLAYING);
+    EXPECT("its volume effects stand where the hand heard them", rig.shapes.began[1] == (live_began + (uint32_t)(after + SND_SHAPE_ROUND)) % SND_SHAPE_ROUND);
+}
+
 static void keys_and_holds_end(void)
 {
     fresh();
@@ -1607,6 +1626,7 @@ int main(int count, char **words)
     long_evenings();
     holds();
     to_the_top();
+    a_take_across_a_move_to_the_top();
     keys_and_holds_end();
     styles_pump();
     sounds_by_pads();

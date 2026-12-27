@@ -62,12 +62,12 @@ static int32_t fader_glide(int32_t value, int32_t from, int32_t to)
     return value;
 }
 
-typedef struct { int32_t centre, low, high, still_at; uint32_t still_since; uint8_t seen; } wheel_t;
+typedef struct { int32_t centre, origin, low, high, still_at; uint32_t still_since; uint8_t seen; } wheel_t;
 
 enum { BEND_MIDDLE = 540, BEND_LOW = 460, BEND_HIGH = 620, UP_REST = 615, UP_TOP = 485 };
 static void wheel_start(wheel_t *w, int32_t centre, int32_t low, int32_t high)
 {
-    *w = (wheel_t){centre << PLACE_BITS, low << PLACE_BITS, high << PLACE_BITS, 0, 0, 0};
+    *w = (wheel_t){centre << PLACE_BITS, centre << PLACE_BITS, low << PLACE_BITS, high << PLACE_BITS, 0, 0, 0};
 }
 
 enum { WHEEL_STRAYS = 40, WHEEL_RESTS = 12 };
@@ -75,19 +75,19 @@ enum { WHEEL_STRAYS = 40, WHEEL_RESTS = 12 };
 static int32_t wheel_bend(wheel_t *w, uint32_t raw, uint32_t now_ms)
 {
     int32_t fine = (int32_t)raw << PLACE_BITS, near = (w->high - w->low) / 6, rest = (w->high - w->low) / 24;
-    if (!w->seen && fine - w->centre < (WHEEL_STRAYS << PLACE_BITS) && w->centre - fine < (WHEEL_STRAYS << PLACE_BITS)) { w->low += fine - w->centre; w->high += fine - w->centre; w->centre = fine; }
+    if (!w->seen && fine - w->centre < (WHEEL_STRAYS << PLACE_BITS) && w->centre - fine < (WHEEL_STRAYS << PLACE_BITS)) { w->low += fine - w->centre; w->high += fine - w->centre; w->centre = w->origin = fine; }
     int32_t moved = fine - w->still_at, away = fine - w->centre;
     if (!w->seen || moved > (3 << PLACE_BITS) || moved < -(3 << PLACE_BITS)) { w->seen = 1; w->still_at = fine; w->still_since = now_ms; }
-    if (away < near && away > -near && now_ms - w->still_since > 300u) w->centre += away / 32;
+    if (fine - w->origin < near && w->origin - fine < near && now_ms - w->still_since > 300u) w->centre += away / 32;
     if (fine < w->low) w->low = fine;
     if (fine > w->high) w->high = fine;
     away = fine - w->centre;
     if (away > rest) {
-        int32_t span = w->high - w->centre - 2 * rest, bend = VALUE_MIDDLE + (int32_t)((away - rest) * (VALUE_TOP - VALUE_MIDDLE) / span);
+        int32_t span = w->high - w->centre - 2 * rest, bend = VALUE_MIDDLE + (int32_t)((away - rest) * (VALUE_TOP - VALUE_MIDDLE) / (span > 0 ? span : 1));
         return bend > VALUE_TOP ? VALUE_TOP : bend;
     }
     if (away < -rest) {
-        int32_t span = w->centre - w->low - 2 * rest, bend = VALUE_MIDDLE - (int32_t)((-away - rest) * VALUE_MIDDLE / span);
+        int32_t span = w->centre - w->low - 2 * rest, bend = VALUE_MIDDLE - (int32_t)((-away - rest) * VALUE_MIDDLE / (span > 0 ? span : 1));
         return bend < 0 ? 0 : bend;
     }
     return VALUE_MIDDLE;

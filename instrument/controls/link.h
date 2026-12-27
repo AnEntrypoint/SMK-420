@@ -42,7 +42,7 @@ typedef struct {
     uint32_t packet[LINK_QUEUE], w, r, room[LINK_PORTS], hello_ms, tempo_ms, flushed_ms, lost;
     link_turn_t turn[LINK_TURNS];
     uint32_t down[LINK_CHANNELS][4], owed[LINK_CHANNELS][4];
-    uint16_t tempo, fader[4];
+    uint16_t tempo, fader[4], session[LINK_PORTS];
     uint8_t owes, owes_to, to[LINK_QUEUE], up, was_up, port, turns_at, plays, faders, undo_down, bends, bend_low, bend_high, wheel, wheels, pedal;
 } link_t;
 

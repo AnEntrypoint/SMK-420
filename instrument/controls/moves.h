@@ -197,7 +197,7 @@ static void take_shapes(instrument_t *i, uint32_t pad)
 {
     if (!i->automation) return;
     for (uint32_t k = 0; k < SND_SHAPES; k++) if (!lines_find(&i->lines, own_key(pad, OWN_SHAPES + k))) i->loops.loop[pad].own[OWN_SHAPES + k] = i->shape[k];
-    snd_rig_shape_hand(i->rig, SND_SHAPED_LOOPS + i->now.sound, pad, (uint32_t)(i->loops.loop[pad].origin - i->loops.top) % SND_SHAPE_ROUND);
+    snd_rig_shape_hand(i->rig, SND_SHAPED_LOOPS + i->now.sound, pad, (uint32_t)(((int32_t)(i->loops.loop[pad].origin - i->loops.top) % (int32_t)SND_SHAPE_ROUND + (int32_t)SND_SHAPE_ROUND) % (int32_t)SND_SHAPE_ROUND));
 }
 
 SND_RARE static void loops_settle(instrument_t *i, uint32_t step, uint32_t since, int stretches)
