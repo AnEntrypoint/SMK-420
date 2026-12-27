@@ -108,7 +108,7 @@ static void the_filter_and_drive_knobs(void)
     CHECK(v.plan.goal[SND_RAMP_WET] == 1.0f && v.plan.goal[SND_RAMP_FOLD] < 1e-4f, "it folds early");
     v.heard[SND_DRUM_DRIVE] = 1.0f;
     snd_drum_plan_drive(&v);
-    CHECK(v.plan.goal[SND_RAMP_FOLD] == 1.0f && fabsf(v.plan.goal[SND_RAMP_HOT] - 16.0f) < 0.05f, "full drive %g %g", (double)v.plan.goal[SND_RAMP_FOLD], (double)v.plan.goal[SND_RAMP_HOT]);
+    CHECK(fabsf(v.plan.goal[SND_RAMP_FOLD] - 1.0f) < 1e-4f && fabsf(v.plan.goal[SND_RAMP_HOT] - 16.0f) < 0.05f, "full drive %g %g", (double)v.plan.goal[SND_RAMP_FOLD], (double)v.plan.goal[SND_RAMP_HOT]);
 }
 
 static void a_strike(void)

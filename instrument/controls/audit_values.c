@@ -121,7 +121,7 @@ static void firsts(void)
     faked = 1;
     memset(there, 0, sizeof there);
     EXPECT("with no place filled the style's sound", sound_first(SND_LEAD, 2) == snd_sound(SND_LEAD, 2)->number);
-    EXPECT("with no place filled a kit by the family", kit_first(2) == SND_KIT_NUMBER[2] && kit_first(17) == SND_KIT_NUMBER[2]);
+    EXPECT("with no place filled a kit by the family", kit_first(2) == SND_KIT_NUMBER[2] && kit_first(2 + SND_KITS) == SND_KIT_NUMBER[2]);
     there[1][2] = there[2][0] = 1;
     EXPECT("the family's own first", sound_first(SND_LEAD, 1) == snd_sound(SND_LEAD, 6)->number && sound_first(SND_LEAD, 2) == snd_sound(SND_LEAD, 8)->number);
     EXPECT("then the next families, round", sound_first(SND_LEAD, 3) == snd_sound(SND_LEAD, 6)->number);
