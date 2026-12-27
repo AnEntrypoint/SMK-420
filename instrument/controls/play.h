@@ -110,12 +110,18 @@ static void arp_strike(arp_t *a, uint32_t tick, uint32_t step, strike_t strike, 
     a->off_at = tick + (length ? length : 1u);
 }
 
+static uint32_t step_from(uint32_t top, uint32_t from, uint32_t every)
+{
+    int32_t since = (int32_t)(from - top);
+    return since < 0 ? 0u - ((uint32_t)-since + every - 1u) / every : (uint32_t)since / every;
+}
+
 static void arp_run(arp_t *a, uint32_t top, uint32_t from, uint32_t to, strike_t strike, void *self)
 {
     if (a->sounding && (int32_t)(a->off_at - to) < 0) arp_quiet(a, (int32_t)(a->off_at - from) < 0 ? from : a->off_at, strike, self);
     if (!a->on || !a->count) return;
     uint32_t every = ARP_TICKS[a->rate], swing = every <= PLAY_STEP ? a->swing * every / PLAY_STEP : 0;
-    for (uint32_t step = (from - top) / every; ; step++) {
+    for (uint32_t step = step_from(top, from, every); ; step++) {
         uint32_t tick = top + step * every + (step & 1u ? swing : 0u);
         if ((int32_t)(tick - to) >= 0) break;
         if ((int32_t)(tick - from) < 0 || (!a->rate && !(step & 3u))) continue;
@@ -140,7 +146,7 @@ static void repeat_run(repeat_t *r, uint32_t top, uint32_t from, uint32_t to, st
 {
     uint32_t playing = repeat_playing(r), every = REPEAT_TICKS[r->rate], swing = every <= PLAY_STEP ? r->swing * every / PLAY_STEP : 0;
     if (!playing) return;
-    for (uint32_t step = (from - top) / every; ; step++) {
+    for (uint32_t step = step_from(top, from, every); ; step++) {
         uint32_t tick = top + step * every + (step & 1u ? swing : 0u);
         if ((int32_t)(tick - to) >= 0) break;
         if ((int32_t)(tick - from) < 0) continue;

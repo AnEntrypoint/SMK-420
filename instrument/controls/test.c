@@ -127,6 +127,40 @@ static void a_wheel_has_a_true_centre(void)
     EXPECT("back in the middle at once", last == VALUE_MIDDLE);
 }
 
+static void a_bend_held_in_steps_lets_go(void)
+{
+    static const int32_t WAY[2][4] = {{560, 580, 600, 615}, {520, 500, 480, 466}};
+    for (uint32_t way = 0; way < 2; way++) {
+        wheel_t w;
+        uint32_t now = 0;
+        int32_t bend = 0;
+        wheel_start(&w, BEND_MIDDLE, BEND_LOW, BEND_HIGH);
+        for (; now < 1000; now++) wheel_bend(&w, BEND_MIDDLE, now);
+        for (uint32_t step = 0; step < 4; step++) for (uint32_t i = 0; i < 1500; i++, now++) {
+            bend = wheel_bend(&w, (uint32_t)WAY[way][step], now);
+            EXPECT("a held bend stays in range", bend >= 0 && bend <= VALUE_TOP);
+        }
+        for (uint32_t i = 0; i < 3000; i++, now++) bend = wheel_bend(&w, BEND_MIDDLE, now);
+        EXPECT("let go, the wheel rests in the middle", bend == VALUE_MIDDLE);
+    }
+    for (uint32_t trial = 0; trial < 2000; trial++) {
+        wheel_t w;
+        uint32_t now = 0;
+        int32_t raw = BEND_MIDDLE, bend = VALUE_MIDDLE, out = 0;
+        wheel_start(&w, BEND_MIDDLE, BEND_LOW, BEND_HIGH);
+        for (; now < 1000; now++) wheel_bend(&w, BEND_MIDDLE, now);
+        for (uint32_t turn = 0; turn < 30; turn++) {
+            raw += noise(20);
+            raw = raw < BEND_LOW ? BEND_LOW : raw > BEND_HIGH ? BEND_HIGH : raw;
+            if (!(rand() % 3)) raw = BEND_MIDDLE + noise(2);
+            for (uint32_t i = 0, n = (uint32_t)rand() % 800u; i < n; i++, now++) { bend = wheel_bend(&w, (uint32_t)raw, now); out |= bend < 0 || bend > VALUE_TOP; }
+        }
+        for (uint32_t i = 0; i < 3000; i++, now++) bend = wheel_bend(&w, BEND_MIDDLE, now);
+        EXPECT("any hand leaves the bend in range", !out);
+        EXPECT("and the wheel rests in the middle after it", bend == VALUE_MIDDLE);
+    }
+}
+
 static void the_wheels_reach_their_ends_on_any_unit(void)
 {
     static const struct { int32_t low, middle, high, rest, top; } UNIT[] = {{445, 535, 640, 629, 474}, {455, 545, 625, 600, 480}, {430, 515, 610, 640, 460}};
@@ -292,6 +326,7 @@ int main(void)
     a_fader_glides_into_line();
     a_wheel_has_a_true_centre();
     the_wheels_reach_their_ends_on_any_unit();
+    a_bend_held_in_steps_lets_go();
     smoothing_has_no_steps();
     a_held_button_owns_the_knobs_until_release();
     faders_come_back_without_a_jump();
