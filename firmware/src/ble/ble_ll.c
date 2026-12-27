@@ -536,7 +536,7 @@ static int ll_data_ready(void)
     return bll.rd != bll.wr;
 }
 
-static uint8_t ll_hw_tx(uint8_t *pdu)
+static uint16_t ll_hw_tx(uint8_t *pdu)
 {
     uint32_t n, i, room = bll.max_tx;               /* (the data length counts the payload without the MIC) */
     if (bll.state != LL_CONN)
@@ -577,7 +577,7 @@ static uint8_t ll_hw_tx(uint8_t *pdu)
     }
 #endif
     bll.handed++;
-    return (uint8_t)(2u + pdu[1]);
+    return (uint16_t)(2u + pdu[1]);
 }
 
 static int ll_hw_tx_pending(void)
@@ -842,7 +842,7 @@ static void ll_rx_ctrl(const uint8_t *p, uint8_t n)
     }
 }
 
-static void ll_hw_rx(const uint8_t *pdu, uint8_t len)
+static void ll_hw_rx(const uint8_t *pdu, uint16_t len)
 {
     uint8_t n, llid;
     const uint8_t *p = pdu + 2;
@@ -973,16 +973,17 @@ BLE_API int ble_ll_hw_connect_ind(const uint8_t *pdu, uint8_t len)
     return r;
 }
 
-BLE_API void ble_ll_hw_rx(uint8_t link, const uint8_t *pdu, uint8_t len)
+BLE_API void ble_ll_hw_rx(uint8_t link, const uint8_t *pdu, uint16_t len)
 {
     uint8_t was = ll_enter(link);
     ll_hw_rx(pdu, len);
     ll_leave(was);
 }
 
-BLE_API uint8_t ble_ll_hw_tx(uint8_t link, uint8_t *pdu)
+BLE_API uint16_t ble_ll_hw_tx(uint8_t link, uint8_t *pdu)
 {
-    uint8_t was = ll_enter(link), r = ll_hw_tx(pdu);
+    uint8_t was = ll_enter(link);
+    uint16_t r = ll_hw_tx(pdu);
     ll_leave(was);
     return r;
 }

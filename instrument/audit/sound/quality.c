@@ -43,6 +43,7 @@ static void fm1_icfg_set(uint32_t was) { (void)was; }
 static void smo_put(uint32_t packet) { (void)packet; }
 static void mel_ble_sync(uint32_t packet, uint32_t pulse) { (void)packet; (void)pulse; }
 static int usb_midi_out_ready(void) { return 0; }
+static volatile uint8_t midi_usb_deaf;
 static int midi_track_emit(uint32_t packet) { (void)packet; return 1; }
 static int32_t smk_pad_take(void) { return -1; }
 static int audio_worker_submit(void (*run)(void *), void *with) { run(with); return 1; }

@@ -108,6 +108,30 @@ static void a_speed_after_play(void)
     told("A61: a loop whose speed moves begins at its beginning after PLAY", !odd);
 }
 
+static void a_muted_speed_after_play(void)
+{
+    begins(0);
+    loop_ahead(1, 0);
+    for (uint32_t ms = 0; ms < 9000u; ms += STEP_MS) { hand_turns(&in, own_key(0, OWN_SPEED), value_for(OWN_SPEED, place_now() >= LAP / 2u)); wait(STEP_MS); }
+    wait(900);
+    goes_until(LAP * 7u / 10u, LAP * 19u / 20u);
+    uint32_t headed = in.loops.headed & 1u;
+    loop_mute(&in.loops, 0, instrument_tick(&in));
+    turn();
+    taps_play(); wait(333);
+    press(PLAY); wait(STEP_MS); let(PLAY);
+    wait(400);
+    loop_mute(&in.loops, 0, instrument_tick(&in));
+    turn(); turn();
+    const loop_t *p = &in.loops.loop[0];
+    int32_t here = (int32_t)(loop_position(p, instrument_tick(&in)) % loop_period(p)), read = (int32_t)(in.loops.head[0] / 4u);
+    uint32_t paced = in.loops.paced & 1u;
+    if (read - here > 200 || here - read > 200) printf("  read at %d, the loop is at %d of %u\n", read, here, (uint32_t)LAP);
+    char what[160];
+    snprintf(what, sizeof what, "A61: a muted loop whose speed moves is read where it is when it sounds again after PLAY, %u %u %u", headed, paced, loop_sounds(p));
+    told(what, headed && paced && loop_sounds(p) && read - here <= 200 && here - read <= 200);
+}
+
 enum { WAIT_SPEED, WAIT_LONGER, WAIT_SHORTER, WAIT_ROOM, WAIT_EMPTY, WAIT_ERASED, WAITS };
 static void a_change_that_waits(uint32_t kind, int stopped)
 {
@@ -203,6 +227,7 @@ int main(void)
     a_take_under_the_hand(0);
     a_take_under_the_hand(1);
     a_speed_after_play();
+    a_muted_speed_after_play();
     for (uint32_t kind = 0; kind < WAITS; kind++) for (int stopped = 0; stopped < 2; stopped++) a_change_that_waits(kind, stopped);
     for (uint32_t ahead = 0; ahead <= 1920u; ahead += 1920u) { after_play(OWN_PITCH, "pitch", ahead); after_play(OWN_START, "start", ahead); if (!ahead) after_play(OWN_SPEED, "speed", ahead); }
     for (uint32_t kind = SOUND_BASS; kind < SOUND_DRUMS; kind++) { a_sound_of_its_kind(kind, 0); a_sound_of_its_kind(kind, 1); }
