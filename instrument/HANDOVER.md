@@ -136,6 +136,8 @@ None of these is in the package of f2c7d90 or on the keyboard. All have their ch
 Left as it is: BEAT tempos outside 40 to 240 bpm (a Link peer can set them) are not followed, the keyboard keeps its last tempo and drifts from the MC-420 until the tempo is back. Following at half or double would need every place that counts the MC-420's beats as ours to change.
 
 ## 2026-12-27: red audit items repaired, checks only (no firmware change)
+- `cases`: five checks were wrong, none the firmware. Low D# (L4) is an empty drum on the six start kits and most passed kits since the claps left (only ONE DROP, STEPPERS and WORN TAPE sound there), so cases that wanted a hit from it use L3; whether the key gets a sound is the owner's to decide.
+  SEQ K7 shows PITCH (the arpeggio's shows TRANSPOSE) and is judged with LEAD, a stab chord two octaves down has no pitch to read; LIGHT stops at 50; `dimmer` in the emulator asks 9 and not 19; a pad struck in the same instant a button is let go counts as under it, so one case waits 40 ms.
 - `audit-parsers`, `breaks`: a line of `breaks.txt` with `|=` stopped the whole job, so no later planted fault had been tried; `fuzz_store_field` had none. Behind that, four faults went unseen, each with its check now:
   a loop's read head after PLAY while it is muted (`repaired`), a move with no points for a control that is not there (`bad_key`), UNDO of the MC-420 pressed by the next BACK (`undo_held`), notes left by a load that failed (`fuzz_store.c`).
 - `audit-emulator`, `long`: both quiet minutes were faults of the check. Control 74 over the cable sets a part's filter and leaves the knob's setting, which the check called wrong; and a value written back unchanged counted as raising the sound.

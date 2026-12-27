@@ -319,14 +319,14 @@ wait 60
 up L1
 up PAD1
 wait 430
-tap L4
+tap L3
 wait 1430
 tap PAD1
 wait 1000
 light PAD1 green
 listen loop 2000
 loop has drum L1
-loop has drum L4
+loop has drum L3
 
 case a-kick-a-little-before-the-pad-is-in-the-take
 covers pad,-empty
@@ -339,14 +339,14 @@ wait 60
 up L1
 up PAD1
 wait 430
-tap L4
+tap L3
 wait 1430
 tap PAD1
 wait 1000
 light PAD1 green
 listen loop 2000
 loop has drum L1
-loop has drum L4
+loop has drum L3
 
 case a-kick-well-before-the-pad-is-not-in-the-take
 covers pad,-empty
@@ -359,14 +359,14 @@ wait 60
 up L1
 up PAD1
 wait 430
-tap L4
+tap L3
 wait 1430
 tap PAD1
 wait 1000
 light PAD1 green
 listen loop 2000
 loop lacks drum L1
-loop has drum L4
+loop has drum L3
 
 case a-hold-and-its-key-in-one-press
 covers low-octave,-k7@scale scale@tap
@@ -469,13 +469,13 @@ tap U13 200
 wait 800
 tap L1
 wait 895
-tap L4 40
+tap L3 40
 wait 5
 tap PAD1
 wait 2000
 light PAD1 green
 listen loop 4000
-loop has drum L4
+loop has drum L3
 loop onsets 4 every 1000
 
 case a-hit-before-the-pad-that-ends-and-begins
@@ -488,7 +488,7 @@ tap U13 200
 wait 800
 tap L1
 wait 895
-tap L4 40
+tap L3 40
 wait 5
 tap PAD2
 wait 440
@@ -501,12 +501,12 @@ light PAD2 green
 tap PAD2
 wait 500
 listen old 2000
-old has drum L4
+old has drum L3
 old has key U13
 tap PAD2
 wait 200
 tap PAD1
 wait 1000
 listen new 4000
-new lacks drum L4
+new lacks drum L3
 new onsets 2 every 2000

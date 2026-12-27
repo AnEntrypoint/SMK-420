@@ -172,15 +172,16 @@ covers pad,-empty note-repeat@tap
 in S
 given dry
 tap REP
+wait 40
 tap PAD1
 wait 500
-down L4
+down L3
 wait 1960
 tap PAD1
-up L4
+up L3
 wait 2000
 listen loop 4000
-loop has drum L4
+loop has drum L3
 loop repeats every 2000
 
 case nothing-picked-until-touched
