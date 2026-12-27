@@ -114,10 +114,26 @@ loaded under LGPL-2.1-or-later; its corresponding source archive is included,
 and `--libusb PATH` allows using a replacement library. PyInstaller's bootloader
 exception permits distributing the generated executable under Melodee's licence.
 
+## Wi-Fi and Ableton Link (only in the package built with `MELODEE_WIFI=1`)
+
+The default package holds none of this. The Wi-Fi package is distributed under GPL-3.0-only as a whole.
+
+| What | Licence | Where |
+| --- | --- | --- |
+| Wi-Fi MAC driver by Henri David: `chip/fm1_wifi.h` of felucca-bsp at `5e54988edf17cb2c189de1c1abbfcbbc92541824`, unchanged | GPL-3.0-only OR MPL-2.0 | `firmware/radio/chip/fm1_wifi.h` |
+| JieLi's coexistence set-up words, recorded as data by Optimist: `device/fm1_wifi_wlc.h` of charlesvestal/fm1-base at `a40f9e8d9f907b8fb741e09f60bc1379c7a21ae1`, unchanged | Apache-2.0 | `firmware/radio/chip/fm1_wifi_wlc.h`, `LICENSES/Apache-2.0.txt` |
+| The small IP layer of fm1-base (`wifi/wifi_ip.[ch]` at `a40f9e8`, from Optimist). Changed here: a DHCP answer whose UDP length does not fit its packet is dropped (the check Arctic-Scream-SMK-37 makes), and the ARP table holds 8 | GPL-3.0-only OR MPL-2.0 | `firmware/radio/wifi/wifi_ip.c`, `wifi_ip.h` |
+| Station for open networks, cut down from fm1-base `wifi/wifi_sta.c` at `a40f9e8`: the association asks without the RSN element and the privacy bit, and nothing of WPA2 is left | GPL-3.0-only OR MPL-2.0 | `firmware/radio/wifi/wifi_sta_open.c`, `wifi_sta_open.h` |
+| link-c, Ableton Link in C: `components/link-c` of lanmower/esp-idf-link at `aebbb89`, unchanged; written from Ableton's Link 5.0b4 (Copyright 2016 Ableton AG) | GPL-2.0-or-later | `firmware/radio/link-c/`, `LICENSE` (used under version 3) |
+| The join, address and session glue, `string.h` and their test | GPL-3.0-only | `firmware/radio/net/`, `firmware/radio/include/`, `firmware/src/smk_wifi.c` |
+
+Read for reference, no code taken: `apps/wifi` of jvitkauskas/m-apps at `748bf00` (MPL-2.0), for joining an open
+network on this chip and for writing `0xC0` to the radio's own regulator register (P33 `0x74`) before the radio starts.
+
 ## No vendor firmware material
 
 No M-VAVE material is part of Melodee. The firmware links no vendor code and contains no vendor
-data, and the packages hold only Melodee and the three SDK files above. The installer's
+data (the Wi-Fi package holds the JieLi words named above, from JieLi's published SDK), and the packages hold only Melodee and the three SDK files above. The installer's
 "Return to official V15" holds only the official file's size and SHA-256: you select the
 official firmware file you downloaded yourself, and it is checked and installed in your browser,
 never uploaded or redistributed.
@@ -139,5 +155,5 @@ by those owners, nor by Hügelton Instruments.
 Bluetooth MIDI uses the pinned Optimist sources and retained notices described
 in `docs/BLE_MIDI.md`. When no stored radio calibration exists, the firmware runs
 JieLi's AC79 SDK calibration rewritten in C (`firmware/hal/fm1_rf_cal.h`,
-Apache-2.0, credited above). The application does not link the SDK RF library.
+Apache-2.0, credited above). The Wi-Fi package adds the files named under "Wi-Fi and Ableton Link". The application does not link the SDK RF library.
 The SDK-specific proprietary binary from FM1 Open is not included.
