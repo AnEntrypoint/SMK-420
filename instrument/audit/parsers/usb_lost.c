@@ -54,5 +54,23 @@ int main(void)
         printf("%s A23: a note held over USB is let go when %s\n", ended ? "closed" : "OPEN  ", WAYS[w].what);
         open += !ended;
     }
+    memset(&usb, 0, sizeof usb);
+    memset(common, 0, sizeof common);
+    usb.up = 1;
+    setup(0, 9, 1, 0, 0);
+    midi_in_overflow = 0;
+    mi_r = mi_w;
+    polls(1);
+    links_lost();
+    cable_out();
+    links_lost();
+    memset(&heard, 0, sizeof heard);
+    ended = 0;
+    uint8_t late[4] = {9, 0x93, 60, 100};
+    (void)ep1_take(late, sizeof late);
+    heard_note(&heard, FROM_USB, 3, 60, 100);
+    links_lost();
+    printf("%s A23: a note taken after the frames stood still is let go too\n", ended ? "closed" : "OPEN  ");
+    open += !ended;
     return open != 0;
 }

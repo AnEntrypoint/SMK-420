@@ -25,6 +25,10 @@ The package of 69b0144 (run 51843145302) runs on the owner's keyboard since 26 D
 - `sound`, job random-0: made-up extreme scenes take up to 903 us of 725. A set that dense loses notes by the rule for crowded blocks.
 - `audit-static`, chip part: the owner's aim of 362 us (half of a block) is missed, 414.8 on the first core and 378.0 on the second;
   and hands with moves take 196 us in one block when the cache is emptied all the time.
+  Looked at on 27 December (`try` with `load`, run 52090600518 on e20fe4f): 13 notes and 12 drums 417.6 us on the first core and 376.2 on the second; with 96 moves 443.2 and 346.8, 1.8 us under the 445 that `fit` allows.
+  The cores are nearly even: jobs about 595 us on average (drums 156, pad 148, stab 121, effects 81, bass 32, lead 31), hands 33, mix 26, waiting 3. The longest block is the one that strikes all notes and drums (drums 60 us over the average, stab 50, hands 46 for the incoming notes).
+  On the chip model (run 51946203924, moves) the ladder filter with its voice is 28 % of the four parts and drums, the drum block 28 %, the oscillators 14 %, joining and closing the drums 15 %; these loops have no waste that pays without changing the sound.
+  The whole firmware at -O3 (run 52092490633) links with 224 B of audio arena to spare, but `fit` stops in the play with moves and runs out of its time: not taken. 362 us needs about 9 % less work in the longest block even with even cores.
 - `smk37-emulator`, `random`: a key is sometimes called late, 6.0 to 9.2 ms where 6 are allowed. Looked at closely in seven plays: five had CRUSH at full or were almost silent, one sound rises slowly,
   so the start cannot be seen in what is heard; one stays open (seed 11653800007, setup A, 6.9 ms, CRUSH at full behind a filter). One pad's light answered after 67 ms where 60 are allowed, as its take ended.
   UNDO after CLEAR ALL brings a new length back at once that was still waiting for the seam (seed 72625560008): meant so, the player calls it a difference.
@@ -68,6 +72,15 @@ The package of 69b0144 (run 51843145302) runs on the owner's keyboard since 26 D
   its own checks in 51952862726 (`worn`) and 51953575906 (`pieces`). `audit-emulator` had not been built since fe33414: two functions had one name.
 - Still red in `audit-emulator`: `unplugged`, one tick of the 0.1 ms timer is lost as the cable is pulled, no sound block is late; `load`, the aim of 363 us (463 us at most, 725 is the limit); `long`, minutes 18 and 34 of one hour are quiet and the check knows no reason for them;
   `watched` lists what it finds and has no list of what is known; `planted` looks for a line that `instrument.c` no longer has.
+
+## 2026-12-27: follows a Link session and a MIDI clock (not flashed)
+- The platform calls `link_in_view(&instrument.follow, &view, now_us)` at least every 2 s and reads `link_in_tempo_request(&instrument.follow)`: microseconds a beat after a tempo set by hand (knob, TAP, BACK with GLOBE, the first loop while alone), else 0. `view.beat_ubeats` is the session's beat at `view.at_us`, `now_us` is on the same clock.
+- With peers, tempo and the place in 16 beats are the session's. Nothing starts or stops by itself. The first loop does not set the tempo. PLAY joins the running phrase of 16 beats and the KO starts with the next one.
+- The clock jumps only while nothing plays. Otherwise it goes at most 2 in 100 faster or slower until it is there, so a shift of 2 beats takes about 100 beats; whole bars are taken at once, without moving a playing loop.
+- A session tempo outside 40 to 240 is not followed. Without peers, or 2 s without a view, the last tempo stays.
+- New for every build: MIDI clock in by USB or Bluetooth (F8, FA, FB, F2) is followed; before, it was ignored. FC changes nothing. No clock goes back to the port it came from.
+- Priority: MC-420, then a session, then a MIDI clock. With none of them the behaviour is as before.
+- Seen, not changed: `clock_sends` in `firmware/src/instrument.c` sends F8 by USB also when the ports leave USB out (an MC-420 linked by USB gets the clock).
 
 ## 2026-12-27: five faults of the controls, found by host tests (not flashed)
 None of these is in the package of f2c7d90 or on the keyboard. All have their check in the `*test.c` files; nothing was heard or tried on the unit.

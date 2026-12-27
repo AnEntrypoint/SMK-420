@@ -15,7 +15,7 @@ FUZZERS = {
     "loops_model": "", "loops_shift": "", "loops_once": "", "loops_once_over": "",
     "fuzz_ways": "", "fuzz_store": "", "fuzz_store_legal": "", "fuzz_store_past": "", "fuzz_store_legal_past": "", "fuzz_store_hands": "", "fuzz_store_hands_past": "", "fuzz_store_whole": "", "fuzz_store_field": "", "fuzz_store_field_hands": "", "fuzz_moves": "", "fuzz_moves_past": "", "fuzz_held": "", "fuzz_held_past": "", "fuzz_link": "", "fuzz_link_past": "", "fuzz_link_voice": "",
     "fuzz_usb": "-Itests -DBOARD_SMK37=1 " + INCLUDE,
-    "fuzz_ota": INCLUDE, "fuzz_ble": BLE,
+    "fuzz_ota": INCLUDE, "fuzz_ble": BLE, "fuzz_inputs": "-DBLE_LINKS=2 -Itests -Itests/ble_fake " + INCLUDE,
 }
 PLAIN = {"usb_lost": ASAN + "-Itests -DBOARD_SMK37=1 " + INCLUDE, "two_cores": CC + " -std=gnu11 -g -O1 -w -fsanitize=thread " + INCLUDE, "ring_overflow": ASAN + INCLUDE, "pulse_range": ASAN, "again_full": ASAN, "phrase_model": ASAN, "load_hands": ASAN, "load_moves": ASAN, "load_moves_32": "gcc -m32 -std=gnu11 -g -O1 -w -fsanitize=address,undefined -fno-sanitize-recover=all ", "counts": ASAN, "held_flat": ASAN, "round_stored": ASAN, "setups": ASAN, "setups_open": ASAN, "thrown": ASAN, "together": ASAN, "repaired": ASAN, "by_hand": ASAN, "let_go": ASAN, "no_room": ASAN, "coming": ASAN, "sleeping": ASAN, "sleeping_past": ASAN, "undo_held": ASAN, "bad_key": ASAN, "flat_stored": ASAN, "early": ASAN, "stop_undo": ASAN, "held_speed": ASAN, "held_stop": ASAN, "voice_orders": ASAN, "flood": CC + " -std=gnu11 -O2 -w "}
 PROOFS = {"proof_shift": 4, "proof_length": 12, "proof_ring": 5, "proof_pulse": 4, "proof_apart": 3, "proof_scale": 14, "proof_chord": 8}
@@ -36,6 +36,14 @@ def prepare(tree):
     assert len(found) == 1
     (tree / "tests/gen_links.h").write_text(found[0])
     (tree / "tests/gen_usb.c").write_text(text.replace("#define MELODEE_OTA 0", "#define MELODEE_OTA 1"))
+    peer = (tree / "tests/ble_stack_test.c").read_text()
+    def part(begin, end):
+        assert peer.count(begin) == 1 and peer.count(end) == 1
+        return peer[peer.index(begin):peer.index(end)]
+    fake = part("/* ------------------------------------------------------------------------------------- the fake driver */", "/* ------------------------------------------------------------------------------------------ the firmware */")
+    central = part("/* ------------------------------------------------------------------------------------- the central */", "/* a control PDU op among")
+    meet = part("static const uint8_t ADDR[6]", "static void test_advertising(void)")
+    (tree / "tests/gen_ble_peer.h").write_text(fake.replace("void ble_app_central_keys(const struct ble_keys *k) { (void)k; }\n", "") + central + meet)
 
 
 def as_one_core_sees_the_other(tree):
@@ -152,7 +160,7 @@ def broken(line):
 
 def split_change(line):
     rest = line.split("|", 2)[2]
-    middle = [m.start() for m in re.finditer(r"(?<!\|)\|(?!\|)", rest)]
+    middle = [m.start() for m in re.finditer(r"(?<!\|)\|(?![|=])", rest)]
     if len(middle) != 1:
         raise SystemExit("cannot split " + line)
     return [rest[:middle[0]], rest[middle[0] + 1:]]

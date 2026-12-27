@@ -83,6 +83,7 @@ SND_RARE static void mc_goes_to(instrument_t *i, uint32_t side)
 
 SND_RARE static void mc_begins(instrument_t *i, uint32_t port)
 {
+    link_in_yields(i);
     i->link.port = (uint8_t)port;
     i->out.far_port = port ? PORT_RADIO : PORT_USB;
     i->mc_seen = i->mc_played = 0;

@@ -14,6 +14,12 @@
 #ifndef MELODEE_BLE
 #define MELODEE_BLE 1
 #endif
+#ifndef MELODEE_WIFI
+#define MELODEE_WIFI 0
+#endif
+#if MELODEE_WIFI && !MELODEE_BLE
+#error "MELODEE_WIFI needs MELODEE_BLE: the radio starts with Bluetooth"
+#endif
 #ifndef MELODEE_ID
 #define MELODEE_ID SMK_MODEL "_900"
 #endif
@@ -68,7 +74,13 @@ static volatile uint32_t fm1_ms;
 static uint8_t fm1_power_ready;
 #define BOOTGUARD_MAGIC 0x42475244u
 struct { uint32_t magic, failed, pending, plain; } bootguard __attribute__((section(".noinit")));
+#if MELODEE_WIFI
+enum { WIFI_ARMED = 0x57494649u, WIFI_STATUS_ROW = 216 };
+static uint32_t wifi_armed __attribute__((section(".noinit")));
+static inline void reset_intended(void) { bootguard.pending = 0; wifi_armed = 0; }
+#else
 static inline void reset_intended(void) { bootguard.pending = 0; }
+#endif
 
 static void sysex_heard(uint32_t port, uint8_t byte);
 #define SYSEX_HEARD(port, byte) sysex_heard((port), (byte))
@@ -212,6 +224,10 @@ static void say(const char *text, uint32_t row)
     lcd_sync();
 }
 
+#if MELODEE_WIFI
+static uint8_t wifi_ota_scratch[0x800] __attribute__((section(ZEROED_AT_START), aligned(4)));
+#define OTA_SCRATCH wifi_ota_scratch
+#endif
 #include "ota.c"
 
 _Static_assert(PLACES_FROM == FL_GAP_LO && PLACES_FROM + PLACE_SECTORS * SECTOR_BYTES == FL_GAP_HI, "STORE keeps to its own sectors");
@@ -444,6 +460,9 @@ static void screen_turn(int seen)
     view.now_ms = fm1_ms;
     drawing = (uint8_t)(screen_next(&screen, &view, &at, piece) != 0);
     if (!drawing) return;
+#if MELODEE_WIFI
+    if (at.y >= WIFI_STATUS_ROW) return;
+#endif
     lcd_blit(at.x, at.y, at.w, at.h, piece);
     half ^= 1u;
 }
@@ -528,6 +547,10 @@ static void instrument_wakes(void)
     if (!bootguard.failed && !bootguard.plain) start_brings(&instrument, &STORE_FLASH);
 }
 
+#if MELODEE_WIFI
+#include "smk_wifi.c"
+#endif
+
 static void fm1_main(void)
 {
     fm1__pc_out(6, 0);
@@ -572,12 +595,24 @@ static void fm1_main(void)
         (void)ua_off_apply(fm1_ms);
         if (fm1_ms > 30000u && bootguard.pending) bootguard.pending = bootguard.failed = 0;
         mel_ble_poll();
+#if MELODEE_WIFI
+        wifi_session();
+#endif
         ota_service();
         int seen = view_turn();
         shown_turn();
+#if MELODEE_WIFI
+        wifi_service();
+#endif
         store_turn();
         if (seen) lights_turn();
+#if MELODEE_WIFI
+        wifi_service();
+#endif
         if (!question_stands()) screen_turn(seen);
+#if MELODEE_WIFI
+        wifi_status();
+#endif
     }
 }
 
@@ -640,6 +675,9 @@ void fm1_cstart(void)
         fm1_enter_uboot();
     }
     bootguard.plain = (uint32_t)door_button(SMK_BTNC[SMK_BTN_LEFT]);
+#if MELODEE_WIFI
+    if (power_was_away(p3, src)) wifi_armed = 0;
+#endif
     fm1_irq_init();
     {
         uint32_t here;

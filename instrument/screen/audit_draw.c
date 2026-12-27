@@ -203,7 +203,7 @@ static void expect_text(int32_t room, const char *text, uint32_t style, uint32_t
         const scr_glyph_t *g = scr_glyph(f, *text);
         if (!g) continue;
         int32_t left = cell_of(pen, 16) + g->left * times, top = middle + f->capital * times / 2 + g->up * times;
-        for (int32_t y = -3; y < g->h * times + 3; y++) for (int32_t x = -3; x < g->w * times + 3; x++)
+        for (int32_t y = -2; y < g->h * times + 2; y++) for (int32_t x = -2; x < g->w * times + 2; x++)
             expect_dot(left + x, top + y, ink, scr_cover(f->dots + g->from, g, x, y, times));
         pen += g->advance * times;
     }

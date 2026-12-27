@@ -1,4 +1,6 @@
 import pathlib
+import subprocess
+import sys
 import tempfile
 
 import numpy as np
@@ -134,4 +136,21 @@ assert abs(found['cents'][45] - 3) < 0.7 and abs(found['cents'][52] + 3) < 0.7, 
 for loudest, expected in ((0.0018, ['note 52 silent']), (0.0022, [])):
     sound, how = two_notes(0, 0, (1, loudest / np.abs(saw(440 * 2 ** (-17 / 12))).max()))
     judged(sound, expected, **how)
+assert check.db(0) == -180.0 and check.db(1) == 0.0 and check.db(0.5) == -6.0
+
+base = {'peak_dbfs': -6.0, 'rms_dbfs': -20.0, 'flat_runs': 0, 'offset': 0.0, 'clicks': [], 'tail_dbfs': -90.0}
+for more, faulty in (
+        ({'rms_dbfs': -70.0}, False), ({'rms_dbfs': -70.5}, True), ({'cents': {45: 6.0}}, False), ({'cents': {45: -6.1}}, True),
+        ({'cents': {45: 4.0}, 'wide': True}, False), ({'cents': {45: 4.1}, 'wide': True}, True), ({'cents': {45: 15.0, 52: -15.0}, 'wide': True}, False)):
+    assert bool(check.faults({**base, **more})) == faulty, (more, check.faults({**base, **more}))
+
+assert check.compare({'peak_dbfs': -1.0, 'rms_dbfs': -12.34}, {'peak_dbfs': -3.0, 'rms_dbfs': -10.0}) == {'peak_dbfs': 2.0, 'rms_dbfs': -2.3}
+
+leaning = np.stack([clean * 0, np.full(len(time), 100 / 32768)], 1)
+assert check.examine(written(leaning))['offset'] == 0.00305
+
+assert abs(check.tuning(np.stack([clean, clean], 1), notes, 120)[45]) < 1
+
+said = subprocess.run([sys.executable, check.__file__, str(written(clean))], capture_output=True, text=True, check=True).stdout
+assert said.startswith('x.wav ') and said.rstrip().endswith('ok []'), said
 print('check: all passed')

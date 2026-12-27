@@ -39,6 +39,7 @@ sed "s/CHECK(STUB_VERSION == [0-9]*, \"/CHECK(STUB_VERSION == $elite, \"the Elit
 one boot_stub gen_boot_stub_test -O2 -DBOARD_SMK37=1 '-DSMK_MODEL="SMK-37 Elite"'
 one usb_audio usb_audio_test
 one usb_driver usb_audio_driver_test
+one usb_midi usb_midi_in_test
 if [ "$package" = - ]; then echo "NOT RUN  update, loader: no package here"; else
 one update ota_test -DBOARD_SMK37=1 -DT_MODEL=1 -- "$package"
 { cat "$other"; head -c 1048576 /dev/zero | tr '\0' '\377'; } > "$out/other.fwsc"

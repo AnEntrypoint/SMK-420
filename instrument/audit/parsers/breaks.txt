@@ -67,6 +67,7 @@ held_speed|instrument/controls/moves.h|    to.held = 0;\n|
 held_stop|instrument/controls/loops.h|if (p->held) { uint32_t own = |if (0) { uint32_t own = 
 fuzz_held_past|instrument/controls/loops.h|if (p->held) { uint32_t own = |if (0) { uint32_t own = 
 fuzz_store_legal_past|instrument/controls/store.h|if (own <= OWN_COUNT) p->own[own - 1u] = (int16_t)value;|if (own < OWN_COUNT) p->own[own - 1u] = (int16_t)value;
+fuzz_store_field|instrument/controls/store.h| || part > KO_PART) continue;|) continue;
 fuzz_store_field_hands|instrument/controls/store.h|if ((!asleep && lines_find(l, e->key)) || !loop_full(|if (!loop_full(
 setups|instrument/controls/store.h|if (--pad >= LOOP_COUNT || |if (--pad > LOOP_COUNT || 
 load_moves|instrument/controls/instrument.h|if (i->lines.line[n].state == LINE_COMING) line_drop(&i->lines, &i->lines.line[n]);|if (i->lines.line[n].state == LINE_COMING) i->lines.line[n].state = LINE_FREE;
@@ -112,3 +113,5 @@ no_room|instrument/screen/player.h|if (p->state == STORE_OPEN && p->full && v->s
 sleeping_past|instrument/controls/moves.h|    uint32_t scene = l->top ^ (uint32_t)l->step << 1 ^ l->stopped;|    uint32_t scene = 0;
 sleeping_past|instrument/controls/moves.h|    uint32_t blocks = ticks_at(speed, inside) / (ticks + 1u);|    uint32_t blocks = ticks_at(speed, inside);
 sleeping_past|instrument/controls/moves.h|line_sleeps_on(i, e, e->slide ? 0u : line_runs(e)|line_sleeps_on(i, e, line_runs(e)
+fuzz_inputs|firmware/src/instrument.c|(cable_was || heard_from(&heard, FROM_USB))|cable_was
+usb_lost|instrument/controls/heard.h|any |= h->held[from % HEARD_FROM][p][n];|any |= 0u;

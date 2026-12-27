@@ -108,10 +108,10 @@ static void m_event(void)
         return;
     if (M.alive)
         for (i = 0; i < M.qn && hw.pconn_on; i++)
-            ble_ll_hw_rx(MLK, M.q[i], (uint8_t)(2 + M.q[i][1]));
+            ble_ll_hw_rx(MLK, M.q[i], (uint16_t)(2 + M.q[i][1]));
     M.qn = 0;
     while (M.alive && hw.pconn_on && sent < 32) {
-        uint8_t n = ble_ll_hw_tx(MLK, pdu);
+        uint16_t n = ble_ll_hw_tx(MLK, pdu);
         if (!n)
             break;
         m_take(pdu);

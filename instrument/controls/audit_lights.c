@@ -353,9 +353,9 @@ static void the_transport(void)
     EXPECT("something to undo", button_is(BACK, FAINT));
     in.loops.backs = 0; in.swapped = 1;
     EXPECT("a swap to undo", button_is(BACK, FAINT));
-    in.swapped = 0; in.loops.changes = 1;
+    in.swapped = 0; in.changes = 1;
     EXPECT("a move to undo", button_is(BACK, FAINT));
-    in.loops.changes = 0; in.loops.take = 3;
+    in.changes = 0; in.loops.take = 3;
     EXPECT("a take runs", button_is(BACK, BRIGHT) && button_is(REC, BRIGHT));
     in.loops.take = NO_PAD;
     for (uint32_t p = 0; p < LOOP_COUNT; p++) in.loops.loop[p].state = LOOP_MUTED;

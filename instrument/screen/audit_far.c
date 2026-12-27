@@ -309,7 +309,7 @@ static void automation(void)
     view.held = 1;
     view.page = PAGE_BIG;
     farther(KNOB_BANK, 5000);
-    CHECK(shown.extra.volumes[16][0] == 0 && view.base[K1] != 0);
+    CHECK(shown.extra.volumes[16][0] == 0 && view.base[K4] == VALUE_MIDDLE && view.base[K8] == VALUE_MIDDLE);
     view.held = 0;
     view.page = PAGE_FIXED;
     far.station = 1;
