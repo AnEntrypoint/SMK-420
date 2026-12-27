@@ -72,7 +72,7 @@ static void clock_sends(uint32_t ports, uint32_t packet)
     uint32_t ie = fm1_icfg();
     fm1_irq_off();
     if (ports & PORT_RADIO) mel_ble_sync(packet, pulse);
-    if (usb_midi_out_ready() && rt_w - rt_r < (pulse ? RTQ - 4u : RTQ)) {
+    if (!(instrument.out.hears & PORT_USB) && usb_midi_out_ready() && rt_w - rt_r < (pulse ? RTQ - 4u : RTQ)) {
         midi_rt_q[rt_w % RTQ] = packet;
         RING_PUBLISH();
         rt_w++;
@@ -232,6 +232,7 @@ static void instrument_events(void)
         if ((status & 0xE0u) == 0x80u && (status & 15u) < HEARD_PARTS) heard_note(&heard, from, status & 15u, note, (status & 0x10u) ? value : 0u);
         if ((status & 0xF0u) == 0x90u && value && (status & 15u) == SND_TRACK_DRUMS) instrument.drum_ms = fm1_ms ? fm1_ms : 1u;
         if ((status & 0xE0u) == 0x80u) instrument_note(status & 15u, note, (status & 0x10u) ? value : 0u);
+        else if (status >= 0xF2u) link_in_midi(&instrument.follow, from == FROM_RADIO ? PORT_RADIO : PORT_USB, status, note, value);
         else if ((status & 0xF0u) == 0xB0u && (status & 15u) < SND_TRACKS) {
             if ((note == 120u || note == 123u) && (status & 15u) < HEARD_PARTS) heard_part_off(&heard, from, status & 15u, heard_ends, 0);
             if (note == 91u) snd_rig_set(&rig, status & 15u, SND_TRACK_REVERB, (int32_t)value << 7);

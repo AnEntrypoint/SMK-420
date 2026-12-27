@@ -26,3 +26,4 @@ Nothing is published or opened upstream.
 - `_resource_minimum` in `firmware/app.ld` is 29K because the boot decoder unpacks its tables (just under 28K) at `_resource_start`; lower it and a
   package can link and overwrite memory while it starts. `main.c` asserts the same number. Our sound takes nothing from that arena.
 - `instrument/controls`: the portable control layer, headers only, no dependency on the base; `*test.c` run in `controls.yml`.
+  `link_in.h` is what a platform calls (a Link session, MIDI clock in), `followed.h` applies it; MC-420 first, then a session, then a clock.

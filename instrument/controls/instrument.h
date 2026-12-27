@@ -5,6 +5,7 @@
 #include "far.h"
 #include "lines.h"
 #include "link.h"
+#include "link_in.h"
 #include "loops.h"
 #include "out.h"
 #include "phrase.h"
@@ -53,6 +54,7 @@ typedef struct {
     far_t far;
     link_t link;
     link_in_t link_in[LINK_PORTS];
+    follow_t follow;
     route_t route;
     out_t out;
     arp_t arp[SOUND_DRUMS];
@@ -108,6 +110,9 @@ static int mc_side(const instrument_t *i);
 static void mc_chooses(instrument_t *i, int kit, uint32_t number);
 static int mc_undo(instrument_t *i);
 static void mc_back_released(instrument_t *i);
+static void link_in_hand_tempo(instrument_t *i);
+static void link_in_yields(instrument_t *i);
+enum { LINK_IN_PHRASE = 16 * BEAT_TICKS };
 
 static void ko_byte(instrument_t *i, uint32_t tick, uint8_t byte) { i->out.send(i->out.self, PORT_JACK | out_aside(&i->out), tick, byte); }
 static void ko_note(instrument_t *i, uint32_t tick, uint32_t note, uint32_t velocity)
@@ -242,6 +247,13 @@ static uint32_t next_grid(const instrument_t *i, uint32_t every)
     uint32_t now = instrument_tick(i), since = now - i->loops.top;
     return (int32_t)since < 0 ? i->loops.top : i->loops.top + (since + every - 1u) / every * every;
 }
+static uint32_t link_in_resumes(const instrument_t *i)
+{
+    uint32_t now = instrument_tick(i), since = now - i->loops.top;
+    if (!i->follow.on) return now;
+    return (int32_t)since < 0 ? i->loops.top - LINK_IN_PHRASE : i->loops.top + since / LINK_IN_PHRASE * LINK_IN_PHRASE;
+}
+static uint32_t link_in_starts(const instrument_t *i, uint32_t otherwise) { return i->follow.on ? next_grid(i, LINK_IN_PHRASE) : otherwise; }
 
 static int inside_untouched(const instrument_t *i, uint32_t sound, uint32_t job);
 SND_RARE static void patch_goes_back(instrument_t *i, uint32_t sound, uint32_t job)
@@ -582,7 +594,7 @@ static void own_set(void *self, uint32_t hold, uint32_t control, int32_t value)
     what_t w = what_at(i, hold == BACK ? NO_HOLD : hold, control);
     uint32_t key = key_of(i, &w, control);
     i->chosen = NOBODY;
-    if (hold == BACK) { own_back(i, &w, control); return; }
+    if (hold == BACK) { own_back(i, &w, control); if (w.kind == WHAT_VALUE && w.job == J_TEMPO) link_in_hand_tempo(i); return; }
     if (w.kind == WHAT_VALUE && brief_at(i, hold, control)) { brief_sets(i, hold, control, &w, value); return; }
     brief_settles(i, brief_of(i, key));
     if (w.kind == WHAT_LOOP && key == NO_KEY) { loop_set(i, control, w.job, value); return; }
@@ -604,6 +616,7 @@ static void own_set(void *self, uint32_t hold, uint32_t control, int32_t value)
     if (of_loop(key) && !loop_full(&i->loops.loop[(key - KEY_LOOPS) / OWN_ROOM])) return;
     if ((w.job == J_SCATTER || w.job == J_SHIMMER) && w.kind == WHAT_VALUE && value && !i->now.value[0][J_CLOUD]) value_put(i, 0, J_CLOUD, VALUE_TOP / 3);
     if (key_repeats(key)) hand_turns(i, key, value); else value_to(i, key, value);
+    if (w.kind == WHAT_VALUE && w.job == J_TEMPO) link_in_hand_tempo(i);
 }
 
 static int jobs_away(instrument_t *i, const uint8_t *jobs, uint32_t count, int all_sounds)
@@ -637,7 +650,7 @@ static void loop_starts_ko(instrument_t *i, uint32_t pad)
 {
     const loop_t *p = &i->loops.loop[pad];
     uint32_t now = instrument_tick(i), period = loop_ticks(p, loop_period(p)), since = now - p->origin;
-    if (!i->out.runs && !i->loops.stopped) out_first_loop(&i->out, (int32_t)since <= 0 ? p->origin : p->origin + (since + period - 1u) / period * period);
+    if (!i->out.runs && !i->loops.stopped) out_first_loop(&i->out, link_in_starts(i, (int32_t)since <= 0 ? p->origin : p->origin + (since + period - 1u) / period * period));
 }
 
 static uint32_t take_ends(instrument_t *i)
@@ -652,7 +665,7 @@ static uint32_t take_ends(instrument_t *i)
     uint32_t length = loops_finish(l, now, (uint32_t)sets);
     if (length && fresh) loops_settle(i, l->step, since, sets);
     if (!length || !fresh) return pad;
-    if (sets) tempo_set(i, (uint32_t)long_divided((uint64_t)i->beat.bpm * length, since));
+    if (sets) { tempo_set(i, (uint32_t)long_divided((uint64_t)i->beat.bpm * length, since)); link_in_hand_tempo(i); }
     else if (first && !i->out.runs && !i->beat.follows) loops_top_moves(l, l->loop[pad].origin);
     loop_starts_ko(i, pad);
     return pad;
@@ -678,7 +691,7 @@ static void take_opens(instrument_t *i, uint32_t pad)
     if (l->stopped && l->loop[pad].state == LOOP_EMPTY) {
         for (uint32_t p = 0; p < LOOP_COUNT; p++) if (loop_sounds(&l->loop[p])) l->loop[p].state = LOOP_MUTED;
         l->waits = 0;
-        loops_resume(l, instrument_tick(i));
+        loops_resume(l, link_in_resumes(i));
     }
     if (!loops_record(l, pad, instrument_tick(i), first_take(i))) return;
     i->picked = (uint8_t)pad;
@@ -714,8 +727,8 @@ SND_RARE static void play_pressed(instrument_t *i)
     if (i->loops.stopped) {
         if (first_take(i)) return;
         moves_resume(i);
-        loops_resume(&i->loops, now);
-        out_first_loop(&i->out, i->loops.top + BAR_TICKS);
+        loops_resume(&i->loops, link_in_resumes(i));
+        out_first_loop(&i->out, link_in_starts(i, i->loops.top + BAR_TICKS));
         says(i, SAYS_PLAY, 0);
         return;
     }
@@ -894,7 +907,7 @@ static void tap_tempo(instrument_t *i, uint32_t at_ms)
     if (i->tapped < 4u) return;
     uint32_t span = at_ms - i->taps_ms[i->tapped & 3u];
     if (i->tapped >= 252u) i->tapped = 4u + (i->tapped & 3u);
-    if (span) tempo_set(i, 3u * 60000u * 1000u / span);
+    if (span) { tempo_set(i, 3u * 60000u * 1000u / span); link_in_hand_tempo(i); }
 }
 
 SND_RARE static void speed_all(instrument_t *i, int32_t by)
@@ -1479,7 +1492,7 @@ SND_RARE static void own_hold(void *self, uint32_t button, int on)
         case KNOB_BANK: drop(i); break;
         case SEQ: lines_stop_coming(i); swap_keep(i); lines_leave(i, i->swapped_step, KEY_LIVE); break;
         case OCTAVE_DOWN: case OCTAVE_UP: i->route.octave = 0; break;
-        case GLOBE: if (i->beat.bpm != 120000) swap_keep(i); tempo_set(i, 120000); break;
+        case GLOBE: if (i->beat.bpm != 120000) swap_keep(i); tempo_set(i, 120000); link_in_hand_tempo(i); break;
         default: break;
         }
         return;
@@ -1536,6 +1549,7 @@ static void own_tap(void *self, uint32_t button)
 
 #include "seen.h"
 #include "linked.h"
+#include "followed.h"
 #include "store.h"
 
 SND_RARE static void key_with_button(instrument_t *i, uint32_t button)
@@ -1755,6 +1769,7 @@ static void instrument_run(instrument_t *i, uint32_t now_ms, uint32_t frames)
     store_run(i);
     if (i->store.state == STORE_WRITES) return;
     mc_run(i);
+    link_in_run(i, frames);
     uint32_t from = instrument_tick(i), to = beat_run(&i->beat, frames);
     if (i->pads || i->choices) pads_held(i);
     if (i->bring.state != BRING_NONE) bring_run(i);

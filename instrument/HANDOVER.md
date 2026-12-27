@@ -72,3 +72,12 @@ The package of 69b0144 (run 51843145302) runs on the owner's keyboard since 26 D
   its own checks in 51952862726 (`worn`) and 51953575906 (`pieces`). `audit-emulator` had not been built since fe33414: two functions had one name.
 - Still red in `audit-emulator`: `unplugged`, one tick of the 0.1 ms timer is lost as the cable is pulled, no sound block is late; `load`, the aim of 363 us (463 us at most, 725 is the limit); `long`, minutes 18 and 34 of one hour are quiet and the check knows no reason for them;
   `watched` lists what it finds and has no list of what is known; `planted` looks for a line that `instrument.c` no longer has.
+
+## 2026-12-27: follows a Link session and a MIDI clock (not flashed)
+- The platform calls `link_in_view(&instrument.follow, &view, now_us)` at least every 2 s and reads `link_in_tempo_request(&instrument.follow)`: microseconds a beat after a tempo set by hand (knob, TAP, BACK with GLOBE, the first loop while alone), else 0. `view.beat_ubeats` is the session's beat at `view.at_us`, `now_us` is on the same clock.
+- With peers, tempo and the place in 16 beats are the session's. Nothing starts or stops by itself. The first loop does not set the tempo. PLAY joins the running phrase of 16 beats and the KO starts with the next one.
+- The clock jumps only while nothing plays. Otherwise it goes at most 2 in 100 faster or slower until it is there, so a shift of 2 beats takes about 100 beats; whole bars are taken at once, without moving a playing loop.
+- A session tempo outside 40 to 240 is not followed. Without peers, or 2 s without a view, the last tempo stays.
+- New for every build: MIDI clock in by USB or Bluetooth (F8, FA, FB, F2) is followed; before, it was ignored. FC changes nothing. No clock goes back to the port it came from.
+- Priority: MC-420, then a session, then a MIDI clock. With none of them the behaviour is as before.
+- Seen, not changed: `clock_sends` in `firmware/src/instrument.c` sends F8 by USB also when the ports leave USB out (an MC-420 linked by USB gets the clock).
