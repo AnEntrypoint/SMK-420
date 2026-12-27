@@ -67,7 +67,7 @@ instrument.h|instrument_test.c|if (r.part != DRUM_PART && q == LATER_COUNT) cont
 instrument.h|instrument_test.c|    i->agains = 0;\n|
 store.h|store_test.c|return i->outside|return 0
 store.h|store_test.c| && !i->pads && !i->choices && !i->controls.held|
-heard.h|heard_test.c|return any != 0;|return 0;
+heard.h|heard_test.c|return any != 0;\n}\n\nstatic void heard_part_off|return 0;\n}\n\nstatic void heard_part_off
 instrument.h|instrument_test.c|    if (!away) return;\n    swap_keep(i);|    swap_keep(i);
 instrument.h|instrument_test.c|if (big_away(i)) swap_keep(i);|swap_keep(i);
 instrument.h|instrument_test.c|if (what == SWAPPED_MOMENT) { loops_become(i, i->now.playing);|if (what == SWAPPED_MOMENT) {
@@ -312,3 +312,4 @@ out.h|link_in_test.c|(out_aside(o) & ~(uint32_t)o->hears)|out_aside(o)
 instrument.h|link_in_test.c|loops_resume(&i->loops, link_in_resumes(i));|loops_resume(&i->loops, now);
 instrument.h|link_in_test.c|link_in_starts(i, i->loops.top + BAR_TICKS)|i->loops.top + BAR_TICKS
 instrument.h|link_in_test.c|if (w.kind == WHAT_VALUE && w.job == J_TEMPO) link_in_hand_tempo(i);\n}|}
+heard.h|heard_test.c|heard_part_off(heard_t *h, uint32_t from, uint32_t part, heard_off_t off, void *self)\n{\n    from %= HEARD_FROM;|heard_part_off(heard_t *h, uint32_t from, uint32_t part, heard_off_t off, void *self)\n{\n    from %= HEARD_FROM; part = 0;
