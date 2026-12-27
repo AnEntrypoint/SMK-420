@@ -290,6 +290,37 @@ def build_stub():
 
 # ---- app
 
+WIFI_INCLUDES = tuple(f"-Ifirmware/radio/{d}" for d in ("chip", "wifi", "link-c", "net", "include"))
+WIFI_SOURCES = ("wifi/wifi_ip.c", "wifi/wifi_sta_open.c", "link-c/link_c.c", "net/link_net.c")
+WIFI_DMA_BUFFERS = ("wifi_txb", "wifi_rxb")
+WIFI_DMA_TOP = 0x01C20000
+
+
+def wifi_wanted():
+    return os.environ.get("MELODEE_WIFI") == "1"
+
+
+def wifi_multiplies(dis):
+    found, name, lines = [], "", []
+
+    def beside_a_load():
+        for i, line in enumerate(lines):
+            if re.search(r"r\d+_r\d+ [+-]?= r\d+ \* r\d+", line):
+                if any(re.search(r"= [hbd]?\[", near) for near in lines[max(0, i - 2):i] + lines[i + 1:i + 5]):
+                    return True
+        return False
+
+    for ln in dis.splitlines() + ["end:"]:
+        label = re.match(r"^([A-Za-z_][\w$]*)(?:\.[\w.$]*)?:$", ln.strip())
+        if label:
+            if name.startswith(("lc_", "link_net_", "wifi_", "udiv64")) and beside_a_load() and name not in found:
+                found.append(name)
+            name, lines = label.group(1), []
+        elif LINE.match(ln):
+            lines.append(LINE.match(ln).group(3))
+    return found
+
+
 def build_app(stub):
     subprocess.run([sys.executable, SRC / "tools/gen_909_tables.py", GEN / "x0x_drum_tables.h"], check=True)
     flags = [*CFLAGS, *BOARD_DEFS[BOARD], "-Ifirmware/hal", "-Ifirmware/src", "-Ibuild/gen"]
@@ -300,6 +331,8 @@ def build_app(stub):
         v = os.environ.get(flag)    # unset: the default in firmware/src/melodee.c
         if v in ("0", "1"):
             flags.append(f"-D{flag}={v}")
+    if wifi_wanted():
+        flags += ["-DMELODEE_WIFI=1", *WIFI_INCLUDES]
     if os.environ.get("HALF_FRAMES") in ("32", "64", "128"):
         flags.append("-DHALF_FRAMES=" + os.environ["HALF_FRAMES"] + "u")
     fam = os.environ.get("FELUCCA_DATA_FAMILY")   # SMK store owner (storage.c; default MELODEE)
@@ -324,6 +357,8 @@ def build_app(stub):
     # marked minsize (tools/size_fns.py), then the IR is compiled at -Os. MELODEE_SIZE=0: -Os everywhere
     size = os.environ.get("MELODEE_SIZE") != "0"
     unit = os.environ.get("MELODEE_UNIT", "melodee.c")
+    if wifi_wanted() and (unit != "smk.c" or BOARD != "smk37"):
+        raise SystemExit("MELODEE_WIFI=1 is for BOARD=smk37 MELODEE_UNIT=smk.c")
     cmain = (("cc", *flags, "-S", "-emit-llvm", "-Xclang", "-disable-llvm-optzns", "-c",
               FW / "src" / unit, "-o", OUT / "melodee.ll") if size else
              ("cc", *flags, "-c", FW / "src" / unit, "-o", OUT / "melodee.o"))
@@ -343,6 +378,10 @@ def build_app(stub):
             tc("cc", *irflags, "-c", OUT / "melodee_size.ll", "-o", OUT / "melodee.o")
     elif os.environ.get("MELODEE_RAM_AUDIO") == "1":
         raise SystemExit("resident audio requires MELODEE_SIZE=1 for the verified IR placement pass")
+    radio = []
+    for source in WIFI_SOURCES if wifi_wanted() else ():
+        radio.append(OUT / (Path(source).stem + ".o"))
+        tc("cc", *flags, "-include", "string.h", "-c", FW / "radio" / source, "-o", radio[-1])
     elf = OUT / "melodee.elf"
     extra_ld = ["--defsym=AUDIO_RESIDENT=1"] if os.environ.get("MELODEE_RAM_AUDIO") == "1" else []
     # The SRAM sections' load addresses after .text are their raw sizes; the packager stores them compressed from
@@ -351,7 +390,7 @@ def build_app(stub):
     extra_ld += ["--no-check-sections", f"-Map={OUT / 'melodee.map'}"]
     fast_memory_fits(OUT / "melodee.o")
     tc("pi32v2/bin/ld", "--gc-sections", *extra_ld, "-T", linker_script(), OUT / "crt0.o", OUT / "fm1_vec.o", OUT / "fm1_isr.o",
-       OUT / "melodee.o", "-o", elf)
+       OUT / "melodee.o", *radio, "-o", elf)
     for sect in ("text.bin", "data.bin", "ramtext.bin", "dsptext.bin", "dsptables.bin", "audiotext.bin", "smkx.bin"):
         (OUT / sect).unlink(missing_ok=True)
     tail = [("common/bin/objcopy", "-O", "binary", "-j", ".smkx", elf, OUT / "smkx.bin")] if BOARD == "smk37" else []
@@ -373,6 +412,10 @@ def build_app(stub):
     resources(img, symv)
     if BOARD == "smk37":
         app_tail(img, symv)
+    if wifi_wanted():
+        ram_end, pool_end = symv("_bss_end"), symv("_late_end")
+        print(f"Wi-Fi headroom: .data+.bss ends {ram_end:#x} ({WIFI_DMA_TOP - ram_end} B free), "
+              f".late ends {pool_end:#x}, .text {len((OUT / 'text.bin').read_bytes())} B")
         unchecked_data(img, symv, syms)
     loads = (("ramtext.bin", "_rt_load"), ("dsptext.bin", "_dsp_load"), ("dsptables.bin", "_dt_load"),
              ("data.bin", "_data_load"), ("audiotext.bin", "_audio_load"))
@@ -516,6 +559,15 @@ def check(img, syms, dis, rt):
             errors.append("both BLE interrupt wrappers must be linked")
         if not sym("_rt_start") <= sym("fm1_rf_burst_run") < sym("_rt_end"):
             errors.append("BLE crystal ramp must execute from initialized low SRAM")
+    if wifi_wanted():
+        for name in WIFI_DMA_BUFFERS:
+            mm = re.search(r"^([0-9a-f]+) .*\s([0-9a-f]+)\s+" + name + r"$", syms, re.M)
+            at, size = (int(mm.group(1), 16), int(mm.group(2), 16)) if mm else (0, 0)
+            if not (size and 0x01C00000 <= at and at + size <= WIFI_DMA_TOP):
+                errors.append(f"{name} at {at:#x} (+{size}): the frame DMA reads main RAM below {WIFI_DMA_TOP:#x} only")
+            else:
+                notes.append(f"{name}: {size} B at {at:#x}, below {WIFI_DMA_TOP:#x}")
+        notes.append(f"Wi-Fi: 64-bit multiplies beside loads in: {', '.join(wifi_multiplies(dis)) or 'none'}")
     code_end = sym("_audio_end") if sym("_audio_end") > sym("_audio_start") else sym("_dsp_end")
     if sym("_guard_ram_end") != code_end:
         errors.append("hardware PC guard does not cover all executable SRAM sections")
