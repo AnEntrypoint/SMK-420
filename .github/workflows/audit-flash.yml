@@ -6,6 +6,7 @@ on:
       sum: {required: true, description: 'SHA-256 of its package.fwsc'}
       kinds: {required: false, default: '["torn","now","times","before","broken","edges","chips","tool"]', description: 'the play jobs to run, as a list'}
       model: {required: false, type: boolean, default: true, description: 'run the store model and the proofs too'}
+      wifi: {required: false, type: boolean, default: false, description: 'build and play the package with MELODEE_WIFI=1; the sum is that package'}
 permissions: {contents: read}
 concurrency: {group: 'audit-flash-${{ github.ref }}', cancel-in-progress: false}
 env:
@@ -49,6 +50,7 @@ jobs:
       JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
       AC79_SDK: /home/runner/ac79-sdk
       HALF_FRAMES: '32'
+      MELODEE_WIFI: ${{ inputs.wifi && '1' || '0' }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with: {fetch-depth: 0}
