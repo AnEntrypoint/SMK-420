@@ -63,7 +63,7 @@ typedef struct snd_part {
     const snd_dials_t *own;
     uint8_t count, old, held, live, keys[SND_KEYS], holds[SND_KEYS];
     struct snd_part *past;
-    float soiled, band, band_was, dirt, dirt_was;
+    float soiled, band, dirt, dirt_was, band_was;
 } snd_part_t;
 
 static const snd_tone_t SND_SHAPE_ENDS[SND_KINDS][2] = {
