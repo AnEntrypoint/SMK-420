@@ -31,7 +31,7 @@ Nothing is published or opened upstream.
 ## The screen's words
 
 - At every moment the screen says in plain words what pressing or turning each control does now; no pictures that need decoding, no cut words, no codes.
-  Layout: a 30 px head (coloured while something is held), then 12 rows of 17 px. Knobs in two columns (1-4 left, 5-8 right), then faders, then keys and taps.
+  Layout: a 30 px head (coloured while something is held), then rows of 17 px on held pages and of 13 px in the small face at rest. Knobs in two columns (1-4 left, 5-8 right), then faders, then keys and buttons.
   A control that springs back when the button is let go is grey. `-` means the control does nothing now.
 - The words are in `screen/words.h`, the layout in `screen/stage.h`. The shapes of the faces have no `! " $ ' ( ) * , ; ? @`.
 - `screen/words_test.c` drives the instrument into every state, reads the words back, turns what they name and draws each picture.
@@ -45,7 +45,7 @@ Nothing is published or opened upstream.
   the `PRINT` table in `screen/words_test.c`, where `buttons_are_clear` and `every_tap_is_named` hold the rule.
 - Held pages name a tap only where the print does not: ARP, NOTE REPEAT and SCALE name their double tap, CHORD none. The
   keys screen after `>` says that a tap stays and a hold visits.
-- The `glass` artifact carries `captions.txt` (one line per picture, from `screen/shots/captions.txt`); add a caption with
+- The `glass` artifact is the whole set: emulator pictures (captions in `screen/shots/captions.txt`) and `screen-build-*` pictures of the states the host tests draw (captions in `screen/shots/built.txt`), all listed in its `captions.txt`; add a caption with
   each new case.
 - Screens that do not list the other buttons, because they are the answer to one press and leave by themselves: the value
   of a turned knob or fader, the notes after a tap on FX, KNOB BANK or GLOBE, FLAT, erasing, the store opening.

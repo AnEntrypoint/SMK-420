@@ -63,7 +63,15 @@ jobs:
           pip3 install --break-system-packages -q pillow
           python3 instrument/screen/shots/sheets.py "$RUNNER_TEMP/seen" "$RUNNER_TEMP/glass/sheets"
           cp "$RUNNER_TEMP"/seen/*.png "$RUNNER_TEMP/played.txt" "$RUNNER_TEMP/glass/"
-          python3 instrument/screen/shots/captions.py "$RUNNER_TEMP/glass" instrument/screen/shots/captions.txt
+          flags=(-std=gnu11 -O2 -Wall -Wextra -Werror -Wno-unused-function -Wno-sign-compare)
+          for test in words far stage; do
+              gcc "${flags[@]}" -o "$RUNNER_TEMP/${test}_test" "instrument/screen/${test}_test.c" -lm
+              mkdir -p "$RUNNER_TEMP/built-$test"
+          done
+          "$RUNNER_TEMP/words_test" instrument/cases/map.tsv "$RUNNER_TEMP/built-words" > /dev/null
+          "$RUNNER_TEMP/far_test" instrument/screen/messages.txt "$RUNNER_TEMP/built-far" > /dev/null
+          "$RUNNER_TEMP/stage_test" "$RUNNER_TEMP/built-stage" > /dev/null
+          python3 instrument/screen/shots/captions.py "$RUNNER_TEMP/glass" instrument/screen/shots "$RUNNER_TEMP"/built-{words,far,stage}
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with: {name: glass, path: '${{ runner.temp }}/glass', retention-days: 30}

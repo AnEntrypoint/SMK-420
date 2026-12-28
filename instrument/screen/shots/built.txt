@@ -1,0 +1,74 @@
+rest-empty	At rest, nothing recorded
+rest-loops	At rest with loops
+rest-ten-loops	At rest with ten loops
+rest-scale	At rest with a scale on
+rest-all-modes	At rest with arpeggio, chord and scale on
+rest-station	At rest with the knobs kept inside the sound by PARA
+rest-volume-fx	At rest with the volume effects on the knobs
+rest-ko	At rest with the keys on the KO
+rest-linked	At rest with an MC-420 within reach
+rest-mc420	At rest driving an MC-420
+mc420-patch	PATCH held while driving an MC-420
+knob-bank	KNOB BANK held
+fader-bank	FADER BANK held
+fader-bank-pad	FADER BANK held, a pad picked
+fader-bank-drum	FADER BANK held, a drum picked
+fx	FX held
+seq	SEQ held
+arp	ARP held
+note-repeat	NOTE REPEAT held
+scale	SCALE held
+chord	CHORD held
+chord-chosen	CHORD held, a chord picked
+globe	GLOBE held
+globe-drums-off	GLOBE held, drums taken out
+fx-freeze	After the FREEZE key under FX
+para	PARA held
+volume-fx-tapped	After a tap on FADER BANK
+tap-fx	After a tap on FX
+tap-knob-bank	After a tap on KNOB BANK
+tap-tempo	Four taps on GLOBE
+keys-to-ko	After a tap on >
+take	A take being recorded
+pad-held	A pad held
+erasing	A held pad erasing its loop
+pad-knob	A knob turned under a held pad
+drum-held	A drum key held
+undo-held	< held
+moved-filter	A turned knob
+moved-filter-loop	A turned knob a loop replays
+moment-returns	A saved moment coming back
+patch-0	PATCH held, first family
+patch-1	PATCH held, after a turn of knob 1
+patch-2	PATCH held, third family
+patch-3	PATCH held, fourth family
+patch-4	PATCH held, fifth family
+store-opening	Both OCTAVE buttons held, the store opening
+store	The store open
+store-empty	The store with another thing picked
+flat	KNOB BANK and FADER BANK held
+moves-run-there	MC-420: moves running
+moves-inside-the-synth	MC-420: moves inside the synth
+its-loop-and-volume-effects	MC-420: its loop and volume effects
+the-MC-420's-loops	MC-420: its loops
+LOWPASS-turned	MC-420: a turned knob
+FX-held-there	MC-420: FX held
+MOTION-turned-there	MC-420: MOTION turned
+GLOBE-held-there	MC-420: GLOBE held
+erasing-there	MC-420: a pad erasing
+a-take-runs-there	MC-420: a take running
+the-link-is-lost	The link to the MC-420 is lost
+store-STORE	The store open on a set
+store-STOP FIRST	The store asking to stop first
+store-WRITING	The store writing
+store-STORED	Stored
+store-NOT STORED	Not stored
+store-FULL	The store is full
+store-TOO BIG	Too big to store
+store-EMPTY	Emptying a place
+store-KEEP HOLDING	Keep holding to empty a place
+store-EMPTYING	Emptying
+store-EMPTIED	Emptied
+store-NOT EMPTIED	Not emptied
+store-NOTHING	Nothing to store
+store-WRITE FAILED	The write failed
