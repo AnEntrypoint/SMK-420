@@ -1,0 +1,28 @@
+{
+ "product": "SMK-37 Elite_92000",
+ "stock": "SMK-37 Elite_016",
+ "packages": [
+  {
+   "id": "f4b1fa3",
+   "title": "Newest checked build",
+   "file": "smk420-f4b1fa3.fwsc",
+   "sha256": "c9d177a9cb53cdb094c5e9f6e55bda0c3e75ababa57e38eaf5f219945644f21b",
+   "size": 654613,
+   "commit": "f4b1fa333443c0acbf8ee2eb961759bbe8da4f47",
+   "run": 52162928109,
+   "built": "27 December 2026",
+   "says": "Holds the newest finished work. It has never been on a keyboard."
+  },
+  {
+   "id": "69b0144",
+   "title": "The build that runs on a keyboard",
+   "file": "smk420-69b0144.fwsc",
+   "sha256": "5070b26224c892290e79343153bc8c143d998d871b434f7deb6f200f270b67c2",
+   "size": 654443,
+   "commit": "69b01448755e99d75c7608f39b1a8a1da66f2d91",
+   "run": 51843145302,
+   "built": "26 December 2026",
+   "says": "On one keyboard since 26 December, put there with M-Flasher, not with this page. It lacks the repairs listed below."
+  }
+ ]
+}

@@ -1,5 +1,6 @@
 import { panel, drawing } from '../panel.mjs';
 import { rescue } from './rescue.mjs';
+import { installPage } from './install.mjs';
 import { PLAIN, stateOf } from './faults.mjs';
 import { DEMOS } from './demos.mjs';
 import { FAMILIES } from './controls.mjs';
@@ -12,28 +13,29 @@ const HOLD = `To hold a button with a mouse, press it longer than SECONDS second
 const intro = 'The panel runs the firmware\'s own code for controls, screen, lights and sound. It does not run the chip: load, Bluetooth and flash memory behave differently on a keyboard.';
 
 export const pages = c => {
-  const { facts, demos, esc, repo, commit, date, analysis, changes, partsHtml, rescueApproved, kb } = c;
+  const { facts, demos, esc, repo, commit, date, analysis, changes, partsHtml, install, kb } = c;
   const demo = id => demos.find(d => d.id === id);
   const live = text => `<div class="live"><div class="bar">${power}<p id="caption" role="status">${text}</p></div><a class="skip here" href="#after">Skip the panel</a>${panel('ready.png', c.brief, c.start)}</div><p class="text soft" id="after" tabindex="-1">${intro} It is not finished.</p>`;
   const dock = text => `<div id="dock"><button type="button" id="dock-name" aria-expanded="false" aria-controls="says"></button><div id="says" class="part" aria-live="polite"><p class="soft">${text}</p></div><div id="large" aria-hidden="true"><canvas width="240" height="240"></canvas><img src="ready.png" width="240" height="240" alt=""></div></div>`;
   const hold = HOLD.replace('SECONDS', facts.tapMs / 1000);
-  const signed = analysis.signed;
-  const nothing = `<strong>There is nothing to install yet.</strong> The firmware runs on one keyboard since 26 December, where little has been tried yet, and our audit has not signed it. <a href="install.html">What is missing</a>`;
+  if (analysis.signed) throw new Error('The analysis is signed: rewrite what the site says about proof before publishing it.');
 
   return [
-{ path: 'index.html', nav: '', title: 'SMK-420, firmware for the M-VAVE SMK-37 Elite', description: 'Sixteen loops, four sounds, drums and dub effects on the SMK-37 Elite. Try the panel in the browser. Not ready to install.',
+{ path: 'index.html', nav: '', title: 'SMK-420, firmware for the M-VAVE SMK-37 Elite', description: 'Sixteen loops, four sounds, drums and dub effects on the SMK-37 Elite. Try the panel in the browser. An unproven build can be installed.',
 body: `<h1>SMK-420, firmware for the M-VAVE SMK-37 Elite</h1>
-<p class="text lead">Drums on the lowest keys, four sounds on the others, sixteen loops on the pads. Hold a button and the knobs and low keys change their work: with FX held, low E freezes the reverb. ${signed ? '' : '<strong>There is nothing to install yet.</strong> <a href="install.html">Why</a>'}</p>
+<p class="text lead">Drums on the lowest keys, four sounds on the others, sixteen loops on the pads. Hold a button and the knobs and low keys change their work: with FX held, low E freezes the reverb. </p>
+<div class="state"><p><strong>You can install it, but it is not proven. No independent auditor has signed it, and the way back to V016 is not proven.</strong> <a href="install.html">Read this, then install</a></p></div>
 <ul class="tasks first">
 <li><button type="button" class="go quiet show" data-show="loop">Record a loop</button></li>
 <li><button type="button" class="go quiet show" data-show="echo">Throw an echo</button></li>
 <li><button type="button" class="go quiet show" data-show="dub">Hear a dub loop</button></li>
+<li><a href="install.html">Install</a></li>
 <li><a href="rescue.html">Backup, maker's V016</a></li>
 </ul>
 ${live('A button with ▶ shows it here, with sound. Or touch a control to read what it does.')}
 <div class="bar">${setups}<p class="soft">KO: a KO II or EP-40 on the MIDI jack. MC-420: our other instrument, not shown working together yet.</p></div>
 ${dock(`Touch a control on the panel. Its taps, holds and turns appear here. ${hold}`)}
-<div class="state"><p>The firmware runs on one keyboard since 26 December, where little has been tried yet, and our audit has not signed it. V016 is the maker's firmware; keep it for now. The page keeps its sound (${kb('live.wasm')} KB) for use without a connection.</p></div>` },
+<div class="state"><p>The firmware runs on one keyboard since 26 December, where little has been tried yet, and our audit has not signed it. V016 is the maker's firmware; the way back to it is not proven. The page keeps its sound (${kb('live.wasm')} KB) for use without a connection.</p></div>` },
 
 { path: 'play.html', nav: 'Play', title: 'Ways to play', description: 'A first loop, a dub set, a drop, playing with a KO.',
 body: `<h1>Ways to play</h1>
@@ -110,23 +112,10 @@ ${facts.kits.map((k, p) => k.name ? `<h3>${esc(k.name)}, pad ${p + 1}</h3><p cla
 <ul class="tasks"><li><a href="play.html#dub"><b>A dub loop, built step by step</b></a></li><li><a href="play.html#first"><b>A first loop</b></a></li><li><a href="play.html#drop"><b>A drop</b></a></li></ul>` },
 
 { path: 'rescue.html', nav: 'Backup, V016', title: 'Backup and V016', description: 'Backup, V016 and what not to do, for the SMK-37 Elite.',
-body: rescueApproved ? `<div class="text">${rescue({ repo: c.rescueRepo })}</div>` : `<div class="text"><h1>Back up and go back to V016</h1>
-<p>This page is being checked by the person who audits the firmware. A wrong word here could cost a keyboard its factory calibration, so it appears when the check is done.</p>
-<p>There is nothing of ours to install yet, so there is nothing of ours to go back from.</p>
-<p>Until then, the conditions the audit has written down are in <a href="${repo}/blob/main/ANALYSIS.md#conditions-for-every-install">ANALYSIS.md</a>.</p></div>` },
+body: `<div class="text">${rescue({ repo })}</div>` },
 
-{ path: 'install.html', nav: 'Install', title: 'Install', description: 'Why there is nothing to install yet, and on which keyboards it will run.',
-body: signed ? (() => { throw new Error('The analysis is signed: write the install page with the auditor before publishing it.'); })() : `<div class="text"><h1>There is nothing to install yet</h1>
-<p>The firmware is built and tested in an emulator. It runs on one keyboard since 26 December, where little has been tried yet. Our own audit, made apart from those who write the firmware, must sign one exact build first, by its SHA-256. No download is offered before that.</p>
-<h2 id="missing">What is missing</h2>
-<ul><li>The way there and the way back, shown with a power cut at any moment, with the calibration unchanged.</li>
-<li>Every fault that was found, closed or shown to do no harm. Now: ${analysis.closed} of ${analysis.count} are closed, ${analysis.changed} changed but not yet shown to work, ${analysis.open} open. <a href="state.html#faults">The list</a></li>
-${analysis.load ? `<li>Time to spare in the heaviest set: its longest block took ${analysis.heavy} % of its time in the emulator, in version ${analysis.at}. The aim is 30 to 50 %, on each of the two processors.</li>` : ''}</ul>
-<h2 id="mine">Will it run on mine?</h2>
-<table><thead><tr><th>Keyboard</th><th>Answer</th></tr></thead><tbody>
-<tr><th scope="row">SMK-37 Elite</th><td>Yes, this is the one it is made for. V016 must be on it, not V013 or V015.</td></tr>
-<tr><th scope="row">SMK-37 Pro</th><td>Not built or checked for it.</td></tr>
-<tr><th scope="row">MKE-P37</th><td>Not built or checked for it.</td></tr></tbody></table></div>` },
+{ path: 'install.html', nav: 'Install', title: 'Install', description: 'Install SMK-420 on an SMK-37 Elite: unproven, what is shown and what is not, and the way back.', installer: true,
+body: installPage({ repo, ...install }) },
 
 { path: 'connect.html', nav: 'Connect', title: 'Connections: MIDI, clock, USB, Bluetooth', description: 'What goes in and out of the SMK-37 Elite with this firmware.',
 body: `<h1>Connections</h1>
@@ -134,12 +123,12 @@ body: `<h1>Connections</h1>
 <table class="stack"><thead><tr><th>Socket</th><th>Does</th><th>Does not</th></tr></thead><tbody>
 <tr id="jack"><th scope="row">MIDI OUT, 3.5 mm</th><td>Clock from switch-on. Start with the first loop, stop with SEQ PLAY. Notes for a KO on channel 1 while &gt; is lit.</td><td>Notes of the inner sounds are not sent.</td></tr>
 <tr id="usb-audio"><th scope="row">USB-C, audio</th><td>Stereo to and from the computer, 44,100 Hz, 16 or 24 bit, without a driver.</td><td>The sound from the computer cannot be recorded into a loop.</td></tr>
-<tr id="usb-midi"><th scope="row">USB-C, MIDI</th><td>The same clock, start, stop and KO notes as the jack.</td><td>It takes no notes from the computer to play.</td></tr>
+<tr id="usb-midi"><th scope="row">USB-C, MIDI</th><td>The same clock, start, stop and KO notes as the jack. In the build f4b1fa3 an incoming MIDI clock is followed, by USB or Bluetooth.</td><td>Not tried with a real computer on a keyboard.</td></tr>
 <tr id="bluetooth"><th scope="row">Bluetooth</th><td>The same MIDI, as a Bluetooth MIDI device named SMK-420.</td><td>Never tried with a real keyboard. No sound over Bluetooth.</td></tr>
 <tr id="audio"><th scope="row">AUDIO, 3.5 mm</th><td>The whole sound in stereo. Level: hold GLOBE and move FADER4.</td><td></td></tr>
 <tr id="pedal"><th scope="row">SUSTAIN</th><td>Holds the notes of the sound in hand, not the drums.</td><td>Never tried with a real pedal. See fault <a href="state.html#faults">A32</a>.</td></tr></tbody></table>
 <div class="text"><h2 id="name">The name on your computer</h2><p>The keyboard still shows up as "Melodee", the firmware its platform comes from. Bluetooth adds four characters. This will change.</p>
-<h2 id="clock">Clock</h2><p>Tempo ${facts.bpmLowest} to ${facts.bpmHighest} BPM. Tap GLOBE four times, or hold GLOBE and turn K3 in steps of 0.1. If no tempo was set, the first loop sets it.</p>
+<h2 id="clock">Clock</h2><p>Tempo ${facts.bpmLowest} to ${facts.bpmHighest} BPM. Tap GLOBE four times, or hold GLOBE and turn K3 in steps of 0.1. If no tempo was set, the first loop sets it. With a MIDI clock coming in, the keyboard takes its tempo (build f4b1fa3; the MC-420 goes first). Following an Ableton Link session needs the Wi-Fi build, which nobody has tried and which is not offered here.</p>
 <h2 id="ko-notes">Notes to a KO</h2><p>The 12 lowest keys send notes 36 to 47 on channel 1. With the drums off (GLOBE and low D#), all 37 keys send notes 36 to 72, and the pitch wheel is sent too. Hold &lt; and press SEQ PLAY for all notes off.</p></div>` },
 
 { path: 'state.html', nav: 'What works', title: 'What works and what does not', description: 'Checks that ran on this build, load, faults found, what is missing, what is new.',
@@ -161,7 +150,8 @@ ${analysis.load ? `<h2 id="load">Time to compute the sound</h2>
 ${analysis.load.sets.map(([n, a]) => `<tr><th scope="row">${n}</th><td>${a} µs</td><td>${Math.round(a / 7.25)} %</td></tr>`).join('')}</tbody></table>
 <p class="text">In these sets no block was late. That is not enough: with more at once, for example every filter open under held chords, a block can take longer than its time. We are working on it. The aim: 30 to 50 % for the heaviest set. ${analysis.heavy > 50 ? 'This aim is not met yet.' : ''} Time from key to sound: not measured yet.</p>` : ''}
 <h2 id="not-yet">Not there yet</h2>
-<ul class="text"><li>GLOBE with the low keys F#, G# and A#: resample, input 1, input 2. While G# or A# is held, K1 will set the level of that input.</li><li>SCATTER: the grains of CLOUD moved apart. Its knob is off the panel until it works.</li><li>What is marked "Coming" on the <a href="controls.html">controls page</a>. The panel here has it, but it was not yet played right with the whole firmware.</li><li>Playing together with a real MC-420. In the emulator, only a stand-in has answered for it so far. What was right with it is in the table above.</li><li>Storing is new. Many of the faults below are about it.</li><li>A keyboard that runs it.</li></ul>
+<ul class="text"><li>GLOBE with the low keys G# and A#: input 1, input 2. While G# or A# is held, K1 will set the level of that input.</li><li>SCATTER: the grains of CLOUD moved apart. Its knob is off the panel until it works.</li><li>What is marked "Coming" on the <a href="controls.html">controls page</a>. The panel here has it, but it was not yet played right with the whole firmware.</li><li>Playing together with a real MC-420. In the emulator, only a stand-in has answered for it so far. What was right with it is in the table above.</li><li>Storing is new. Many of the faults below are about it.</li><li>A clearer screen that says in words what each control will do. It is being worked on and is in no package.</li></ul>
+<p class="text">Which finished work is in which package, and what of it has run on a keyboard: <a href="install.html#contents">the install page</a>.</p>
 <h2 id="faults">Faults our audit found</h2>
 <p class="text">In plain words. The exact text is in <a href="${repo}/blob/${commit}/ANALYSIS.md">ANALYSIS.md</a>. "Changed, not yet shown to work" means: the source was corrected, but no test has proved it.</p>
 <table class="stack"><thead><tr><th>No.</th><th>Fault</th><th>State</th></tr></thead><tbody>
@@ -203,5 +193,5 @@ ${[['nothing', facts.drums.map(d => d.toLowerCase())], ...[3, 4, 5, 9, 10, 11].m
 <div><h2>Faders</h2><p><b>1</b> keys · <b>2</b> loops · <b>3</b> drums · <b>4</b> length. With <b>PARA</b>: four of the sound's own, most often attack, decay, sustain, release. With <b>FADER BANK</b>: levels of four loops. With <b>GLOBE</b>: 4 is the output.</p>
 <h2>Store</h2><p>Stop the loops. Hold both <b>OCTAVE</b> 1 s: K1 what, K8 place, <b>OCTAVE +</b> stores, <b>OCTAVE −</b> leaves. Load: hold <b>GLOBE</b>, K8 place, low A.</p>
 <h2>When it hangs</h2><p>Hold <b>&lt;</b>, press <b>SEQ PLAY</b>: all notes off.</p></div></div>
-<p class="foot">In grey: not there yet. ${late ? `${late} ${late === 1 ? 'sentence' : 'sentences'} of the controls page still ${late === 1 ? 'has' : 'have'} the mark "Coming". ` : ''}Not ready to install. Source ${commit.slice(0, 7)}, ${date}. anentrypoint.github.io/SMK-420</p>`;
+<p class="foot">In grey: not there yet. ${late ? `${late} ${late === 1 ? 'sentence' : 'sentences'} of the controls page still ${late === 1 ? 'has' : 'have'} the mark "Coming". ` : ''}Unproven: read the install page first. Source ${commit.slice(0, 7)}, ${date}. anentrypoint.github.io/SMK-420</p>`;
 };

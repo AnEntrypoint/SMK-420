@@ -1,7 +1,10 @@
+import { wayBack } from './restore.mjs';
+
 export const rescue = ({ repo }) => `
 <h1>Back up, go back, and what to do when it goes wrong</h1>
 <p>This page is for the SMK-37 Elite with the maker's firmware V016. Nothing here was checked for the SMK-37 Pro, the MKE-P37 or older versions such as V013 and V015.</p>
-<div class="state"><p><strong>Going back from our firmware to V016 has not been shown to work yet.</strong> That is one reason why there is nothing to install. The steps come here when they have been tried and checked.</p></div>
+<div class="state"><p><strong>Going back from our firmware to V016 has not been shown to work yet.</strong> Make the backup below before you install anything, and read <a href="#way-back">the way back</a>. No auditor has signed off this page.</p></div>
+${wayBack()}
 
 <h2 id="never">Three things not to do</h2>
 <ul>

@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { CONTROLS, FAMILIES, JOB_SAYS, JOB_LATER, LOW_SAYS, LOW_PLAIN } from './content/controls.mjs';
 import { DEMOS } from './content/demos.mjs';
 import { rescue } from './content/rescue.mjs';
+import { productOf, Package } from '../web/fm1pkg.js';
 import { pages, sheet } from './content/pages.mjs';
 import { stateOf } from './content/faults.mjs';
 import { changedRows, proofOf, rowsOfKnob, rowsOfLowKeys } from './marks.mjs';
@@ -99,30 +100,40 @@ const id = build.digest('hex').slice(0, 12);
 const font = process.env.FONT;
 if (font) await cp(font, out + '/inter-tight.woff2');
 await cp(root + 'assets/fonts/OFL.txt', out + '/inter-tight-license.txt').catch(() => {});
-for (const f of ['style.css', 'app.js', 'worklet.js', 'backup.mjs']) await cp(here + 'look/' + f, out + '/' + f);
+for (const f of ['style.css', 'app.js', 'worklet.js', 'backup.mjs', 'install.js']) await cp(here + 'look/' + f, out + '/' + f);
 for (const f of ['live.wasm', 'ready.png']) await cp(live + '/' + f, out + '/' + f);
 const kb = async f => Math.round((await stat(out + '/' + f)).size / 1024);
 const sizes = { 'live.wasm': await kb('live.wasm') };
 
-const approved = JSON.parse(await read(here + 'content/approved.json')), rescueText = rescue({ repo: approved.repo });
-const rescueSum = createHash('sha256').update(rescueText).digest('hex');
-console.log('rescue page', rescueSum, approved.rescue === rescueSum ? 'approved' : 'NOT approved, held back');
+const offer = JSON.parse(await read(here + 'packages/packages.json'));
+await mkdir(out + '/firmware/LICENSES', { recursive: true });
+for (const p of offer.packages) {
+  const bytes = await readFile(here + 'packages/' + p.file), sum = createHash('sha256').update(bytes).digest('hex');
+  if (sum !== p.sha256 || bytes.length !== p.size || productOf(bytes) !== offer.product) throw new Error('site/packages/' + p.file + ' is not the package packages.json names: ' + bytes.length + ' bytes, ' + sum);
+  new Package(bytes);
+  await writeFile(out + '/firmware/' + p.file, bytes);
+}
+await writeFile(out + '/firmware/SHA256SUMS', offer.packages.map(p => p.sha256 + '  ' + p.file + '\n').join(''));
+for (const f of ['LICENSE', 'LICENSING.md']) await cp(root + f, out + '/firmware/' + f);
+await cp(root + 'LICENSES', out + '/firmware/LICENSES', { recursive: true });
+await mkdir(out + '/lib/install', { recursive: true });
+for (const f of ['fm1pkg.js', 'fm1ota.js', 'install/transfer.js', 'install/keepalive.js', 'install/progress.js']) await cp(root + 'web/' + f, out + '/lib/' + f);
 const changes = git('log', '-12', '--format=%h%x09%cs%x09%s', '--', 'instrument/controls', 'instrument/sound', 'instrument/screen', 'firmware').split('\n').map(l => { const [h, d, text] = l.split('\t'); return { id: h, date: d, text: text.replace(/ ?\[skip ci\]/, '') }; });
 
 const brief = Object.fromEntries(facts.jobs.filter(j => j.brief && j.name.length > 6 && j.brief !== j.name).map(j => [j.name, j.brief]));
 const start = holds[''], tapes = JSON.parse(await read(here + 'recordings/list.json'));
 for (const p of tapes.pieces) await cp(here + 'recordings/' + p.file + '.mp3', out + '/' + p.file + '.mp3');
 for (const f of (await readdir(live)).filter(f => /^hold(s\.json|-\d+\.png)$/.test(f))) await cp(live + '/' + f, out + '/' + f);
-const context = { bankTables, bankMark, proof, played, tally, brief, start, tapes, facts, demos: DEMOS, esc, repo, commit, date, analysis, changes, partsHtml, rescueApproved: approved.rescue === rescueSum, rescueRepo: approved.repo, kb: f => sizes[f] };
+const context = { bankTables, bankMark, proof, played, tally, brief, start, tapes, facts, demos: DEMOS, esc, repo, commit, date, analysis, changes, partsHtml, install: offer, kb: f => sizes[f] };
 const all = pages(context), nav = all.filter(p => p.nav);
 const shell = (p, body, print = false) => `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(p.title)}</title><meta name="description" content="${esc(p.description)}"><meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff"><meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d0e11"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">${print ? '<link rel="stylesheet" href="sheet.css">' : `<link rel="stylesheet" href="style.css"><link rel="preload" href="inter-tight.woff2" as="font" type="font/woff2" crossorigin>`}<link rel="icon" href="icon.svg" type="image/svg+xml"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(p.title)}</title><meta name="description" content="${esc(p.description)}"><meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff"><meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d0e11"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; ${p.installer ? 'worker-src blob:; ' : ''}style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">${print ? '<link rel="stylesheet" href="sheet.css">' : `<link rel="stylesheet" href="style.css"><link rel="preload" href="inter-tight.woff2" as="font" type="font/woff2" crossorigin>`}<link rel="icon" href="icon.svg" type="image/svg+xml"></head>
 <body>${body}</body></html>
 `;
 const frame = p => shell(p, `<a class="skip" href="#main">To the text</a>
-<header class="top"><div class="wide"><a class="name" href="./"${p.path === 'index.html' ? ' aria-current="page"' : ''}>SMK-420</a><nav aria-label="Pages"><ul>${nav.map(n => `<li><a href="${n.path}"${n.path === p.path ? ' aria-current="page"' : ''}>${n.nav}</a></li>`).join('')}</ul></nav><form class="find" role="search" action="controls.html"><label for="find" hidden>Search</label><input id="find" type="search" placeholder="Search" autocomplete="off" aria-label="Search the manual"><ol id="found" hidden></ol></form></div></header>
+<header class="top"><div class="wide"><a class="name" href="./"${p.path === 'index.html' ? ' aria-current="page"' : ''}>SMK-420</a><nav aria-label="Pages"><ul>${nav.map(n => `<li><a href="${n.path}"${n.path === p.path ? ' aria-current="page"' : ''}>${n.nav}</a></li>`).join('')}</ul></nav>${p.installer ? '' : '<form class="find" role="search" action="controls.html"><label for="find" hidden>Search</label><input id="find" type="search" placeholder="Search" autocomplete="off" aria-label="Search the manual"><ol id="found" hidden></ol></form>'}</div></header>
 <main id="main" class="wide">${p.body}</main>
-<footer><div class="wide"><a href="source.html">Source and credits</a><a href="sheet.html">One printed page</a><a href="${repo}">GitHub</a><span>Not connected with M-VAVE.</span></div></footer><script src="app.js" defer></script>`);
+<footer><div class="wide"><a href="source.html">Source and credits</a><a href="sheet.html">One printed page</a><a href="${repo}">GitHub</a><span>Not connected with M-VAVE.</span></div></footer>${p.installer ? '<script type="module" src="install.js"></script>' : '<script src="app.js" defer></script>'}`);
 for (const p of all) await writeFile(out + '/' + p.path, frame(p));
 await mkdir(out + '/proofs', { recursive: true });
 const proofPage = await read(here + 'proofs/index.html');
@@ -139,8 +150,8 @@ const strip = h => h.replace(/<[^>]*>/g, ' ').replace(/&lt;/g, '<').replace(/&gt
 const index = [];
 const ALSO = { loop: 'record first start', echo: 'delay throw dub', dub: 'dub loop hear listen', undo: 'back mistake delete', mute: 'stop silence', drop: 'filter build', store: 'save keep load memory preset', keep: 'forgot capture last', ko: 'ep-133 ep-40 midi' };
 for (const d of DEMOS) index.push([d.title, d.short, 'play.html#' + ({ store: 'store', dub: 'dub', echo: 'dub', drop: 'drop', ko: 'ko' }[d.id] || 'first'), ALSO[d.id]]);
-index.push(['Go back to V016', 'Back up, what not to do, what you see.', 'rescue.html', 'restore return factory original stock flash backup calibration reset brick dead']);
-index.push(['Install', 'There is nothing to install yet, and why.', 'install.html', 'download flash firmware update pro elite mke']);
+index.push(['Go back to V016', 'Back up, the way back, what not to do, what you see.', 'rescue.html', 'restore return factory original stock flash backup calibration reset brick dead']);
+index.push(['Install', 'Install an unproven build, and what is not proven.', 'install.html', 'download flash firmware update pro elite mke package sha']);
 index.push(['Stuck note: all notes off', 'Hold < and press SEQ PLAY.', 'controls.html#back', 'hangs panic hanging']);
 index.push(['Every function and its proof', 'What was played, right, wrong or not known.', 'proofs/', 'test coverage status']);
 index.push(['Tempo', 'Tap GLOBE four times, or hold GLOBE and turn K3.', 'controls.html#globe', 'bpm speed tap']);
@@ -156,6 +167,6 @@ facts.kits.forEach((k, p) => { if (k.name) index.push([k.name, 'Drum kit, pad ' 
 await writeFile(out + '/search.json', JSON.stringify(index));
 await writeFile(out + '/parts.json', JSON.stringify(Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, v.replace(/ id="[^"]*"|<img class="glass"[^>]*>/g, '')]))));
 await writeFile(out + '/demos.json', JSON.stringify(DEMOS.map(({ id, short, says, events, before }) => ({ id, short, says, events, before }))));
-const kept = (await readdir(out)).filter(f => f !== 'sw.js' && f !== 'proofs' && !f.endsWith('.mp3') && f !== '404.html' && f !== 'index.html');
+const kept = (await readdir(out)).filter(f => f !== 'sw.js' && f !== 'proofs' && !['firmware', 'lib', 'install.html', 'install.js'].includes(f) && !f.endsWith('.mp3') && f !== '404.html' && f !== 'index.html');
 await writeFile(out + '/sw.js', (await read(here + 'look/sw.js')).replace('%BUILD%', id + '-' + commit.slice(0, 7)).replace('%FILES%', JSON.stringify(['./', 'proofs/', 'proofs/sheet.mjs', 'proofs/proofs.json', 'proofs/history.json', ...kept])));
 console.log(all.length + 2, 'pages,', kept.length + 1, 'files for offline');

@@ -6,9 +6,11 @@ import { SIZE, RECORD, MARK } from './look/backup.mjs';
 
 const [out, shots] = process.argv.slice(2), wrong = [], KIND = { html: 'text/html', css: 'text/css', js: 'text/javascript', mjs: 'text/javascript', json: 'application/json', svg: 'image/svg+xml', png: 'image/png', woff2: 'font/woff2', wasm: 'application/wasm' };
 const must = (name, right, got) => { console.log(right ? 'ok  ' : 'FAIL', name, right ? '' : JSON.stringify(got)); if (!right) wrong.push(name); };
-const server = createServer(async (q, r) => { const path = q.url.split(/[?#]/)[0].replace(/\/$/, '/index.html'); try { const body = await readFile(out + path); r.writeHead(200, { 'content-type': KIND[path.split('.').pop()] ?? 'text/plain' }); r.end(body); } catch { r.writeHead(404); r.end(); } }).listen(0, '127.0.0.1');
+const live = /^https?:/.test(out), web = new URL('../web/', import.meta.url).pathname;
+let spoil = false;
+const server = createServer(async (q, r) => { const path = q.url.split(/[?#]/)[0].replace(/\/$/, '/index.html'); try { const body = await readFile(path.startsWith('/__sim/') ? web + path.slice(7) : out + path); if (spoil && path.endsWith('.fwsc')) body[body.length >> 1] ^= 1; r.writeHead(200, { 'content-type': KIND[path.split('.').pop()] ?? 'text/plain' }); r.end(body); } catch { r.writeHead(404); r.end(); } }).listen(0, '127.0.0.1');
 await new Promise(go => server.once('listening', go));
-const home = 'http://127.0.0.1:' + server.address().port + '/', dir = await mkdtemp(tmpdir() + '/visit-');
+const home = live ? out.replace(/\/?$/, '/') : 'http://127.0.0.1:' + server.address().port + '/', dir = await mkdtemp(tmpdir() + '/visit-');
 const chrome = spawn(process.env.CHROME || 'google-chrome', ['--headless=new', '--no-sandbox', '--remote-debugging-port=0', '--autoplay-policy=no-user-gesture-required', '--user-data-dir=' + dir + '/profile', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
 const port = await new Promise((go, no) => { let said = ''; chrome.stderr.on('data', d => { said += d; const m = said.match(/ws:\/\/127\.0\.0\.1:(\d+)\//); if (m) go(m[1]); }); chrome.once('exit', () => no(new Error('no browser: ' + said))); });
 const target = (await (await fetch('http://127.0.0.1:' + port + '/json')).json()).find(t => t.type === 'page');
@@ -30,6 +32,66 @@ const picture = async name => writeFile(shots + '/' + name + '.png', Buffer.from
 const until = async (expression, ms) => { for (const end = Date.now() + ms; Date.now() < end;) { if (await run(expression)) return true; await new Promise(go => setTimeout(go, 100)); } return false; };
 for (const d of ['Page', 'Runtime', 'Log', 'DOM']) await send(d + '.enable');
 
+const PRODUCT = 'SMK-37 Elite_92000', offer = JSON.parse(await readFile(new URL('packages/packages.json', import.meta.url), 'utf8'));
+const data = name => run("document.querySelector('#install-app').dataset." + name);
+const settled = () => until("document.querySelector('#install-app').dataset.pkg !== ''", 30000);
+const pick = async id => { await run("document.querySelector('input[name=pkg][value=\"" + id + "\"]').click()"); await settled(); };
+const checkPackages = async () => {
+  await size(1280, 800);
+  await open('install.html');
+  await settled();
+  for (const p of offer.packages) {
+    await pick(p.id);
+    must('the install page fetches ' + p.file + ' and finds it right', await data('pkg') === 'ok', await run("document.querySelector('#pkg-state').textContent"));
+    const sum = await run("(async () => [...new Uint8Array(await crypto.subtle.digest('SHA-256', await (await fetch('firmware/" + p.file + "', { cache: 'no-store' })).arrayBuffer()))].map(b => b.toString(16).padStart(2, '0')).join(''))()");
+    must('the served ' + p.file + ' has the SHA-256 ' + p.sha256.slice(0, 8), sum === p.sha256, sum);
+  }
+};
+if (live) {
+  await checkPackages();
+  await picture('live-install');
+  must('no error on the live install page', !errors.length, errors);
+  chrome.kill();
+  server.close();
+  process.exit(wrong.length ? 1 : 0);
+}
+const keyboard = identity => run("(async () => { const { fakeAccess } = await import('/__sim/install/fakefm1.js'), { logicalImage } = await import('./lib/fm1pkg.js'); const p = " + JSON.stringify(offer.packages[0].file) + "; const raw = new Uint8Array(await (await fetch('firmware/' + p, { cache: 'no-store' })).arrayBuffer()); const sim = fakeAccess({ images: { firmware: logicalImage(raw) }, identity: " + JSON.stringify(identity) + ", after: '" + PRODUCT + "', loader: 'ota-SMK-37 Elite_900', stride: 16 }); window.sim = sim.device; Object.defineProperty(navigator, 'requestMIDIAccess', { configurable: true, value: async () => sim.access }); })()");
+const agree = () => run("document.querySelectorAll('.need').forEach(n => n.checked || n.click())");
+const findIt = async () => { await run("document.querySelector('#find').click()"); await until("document.querySelector('#install-app').dataset.device !== '' && !document.querySelector('#install-app').dataset.running", 30000); };
+const upgrades = "window.sim.sends.filter(s => s.bytes.length === 6 && s.bytes[1] === 0x22).length";
+
+await checkPackages();
+must('nothing can be installed before a keyboard is found', await run("document.querySelector('#install').disabled"));
+for (const wrongOne of ['SMK-37 Pro_016', 'SMK-37 Elite_015', 'SMK-37 Elite_013', 'FM-1_016', 'SMK-37 Elite_91000']) {
+  await keyboard(wrongOne);
+  await findIt();
+  await agree();
+  must('a device that answers ' + wrongOne + ' is refused and sent nothing', await data('device') !== 'stock' && await run("document.querySelector('#install').disabled") && await run(upgrades) === 0, await run("document.querySelector('#device').textContent"));
+}
+await open('install.html');
+await settled();
+await keyboard('SMK-37 Elite_016');
+await findIt();
+must('a V016 keyboard is found', await data('device') === 'stock', await run("document.querySelector('#device').textContent"));
+must('Install waits for all three answers', await run("document.querySelector('#install').disabled"));
+await agree();
+await picture('install-ready');
+await run("document.querySelector('#install').click()");
+must('the install of the simulated keyboard ends well', await until("document.querySelector('#install-app').dataset.end !== ''", 180000) && await data('end') === 'done', await run("document.querySelector('#status').textContent + ' | ' + window.sim.log.join(', ')"));
+must('the simulated keyboard was written with the package', await run("window.sim.log.includes('written: " + PRODUCT + "')"), await run("window.sim.log.join(', ')"));
+await picture('install-done');
+await size(375, 740);
+must('the install page does not scroll sideways on a phone', await run('document.documentElement.scrollWidth <= innerWidth'));
+await picture('install-phone');
+spoil = true;
+await open('install.html');
+await settled();
+await keyboard('SMK-37 Elite_016').catch(() => {});
+await agree();
+must('a changed package is refused and nothing can be installed', await data('pkg') === 'bad' && await run("document.querySelector('#install').disabled && document.querySelector('#find').disabled") && await run("document.querySelector('#pkg-state').textContent.includes('SHA-256')"), await run("document.querySelector('#pkg-state').textContent"));
+spoil = false;
+errors.length = 0;
+
 const made = async (name, record, mark) => { const b = Buffer.alloc(SIZE, 255); if (record) b.write('trimdat\0', RECORD); if (mark) b.write('usrdata\0', MARK); await writeFile(dir + '/' + name, b); return dir + '/' + name; };
 await size(1280, 800);
 await open('rescue.html');
@@ -44,7 +106,7 @@ if (await run("!!document.querySelector('input[type=file]')")) {
   must('the page says that two files differ outside the calibration', differ.some(t => t.startsWith('Wrong: The two files differ outside the calibration, first at 0xC2060.')), differ);
   const bad = await choose([await made('three.bin', 1, 0), await made('four.bin', 1, 0)]);
   must('the page begins with the warning when the end mark is missing', bad[0]?.startsWith('Do not start V016 on this keyboard.'), bad);
-} else must('the backup page is held back', await run("document.body.innerText.includes('This page is being checked')"));
+} else must('the backup page has its check', false);
 
 const files = ['index.html', 'play.html', 'controls.html', 'sound.html', 'rescue.html', 'install.html', 'connect.html', 'state.html', 'source.html'];
 for (const width of [360, 375, 768, 900, 1060, 1280]) { await size(width, 800); for (const f of files) { await open(f); const got = await run('[document.documentElement.scrollWidth, document.documentElement.clientWidth]'); if (got[0] > got[1]) must(f + ' at ' + width + ' does not scroll sideways', false, got); } }

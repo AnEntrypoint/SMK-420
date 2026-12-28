@@ -1,4 +1,5 @@
 import { readFile, readdir, stat } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { CONTROLS, MC_ROWS, DECIDED_NOT_BUILT, PLANNED, LEAVING, LOW_SAYS } from './content/controls.mjs';
 import { DEMOS } from './content/demos.mjs';
 import { PLAIN, stateOf } from './content/faults.mjs';
@@ -31,6 +32,7 @@ for (const f of html) {
     if (/^[a-z]+:/.test(to)) { no(f, 'link to an unlisted place: ' + to); continue; }
     const [path, hash] = to.split('#'), name = path === './' ? 'index.html' : path || f;
     if (path === 'proofs/') continue;
+    if (path.startsWith('firmware/')) { if (!await stat(out + '/' + path).catch(() => null)) no(f, 'broken link ' + to); continue; }
     if (!files.includes(name)) no(f, 'broken link ' + to);
     else if (hash && !ids[name]?.includes(hash)) no(f, 'no such place ' + to);
   }
@@ -42,13 +44,20 @@ const audit = await readFile(here + '../ANALYSIS.md', 'utf8'), signed = /^Signed
 for (const k of facts.kits) for (const d of k.drums) if (/clap|snap/i.test(d)) no('sound.html', k.name + ' has a clap: ' + d);
 const clap = facts.drums.findIndex(d => /clap|snap/i.test(d));
 for (const d of DEMOS) if (clap >= 0 && [...d.events, ...(d.before ?? [])].some(([, what, key, v]) => what === 2 && key === clap && v)) no('demos', d.id + ' strikes a clap');
-if (!signed) for (const f of files) {
-  if (/\.(fwsc|fwpk|ufw|bin)$/.test(f)) no(f, 'a package on the site before the analysis is signed');
-  if (text[f] && /download=|\.fwsc|requestMIDIAccess/.test(text[f])) no(f, 'an install or download before the analysis is signed');
+const offer = JSON.parse(await readFile(here + 'packages/packages.json', 'utf8'));
+for (const f of files) if (/\.(fwsc|fwpk|ufw|bin)$/.test(f)) no(f, 'a package outside firmware/');
+const served = (await readdir(out + '/firmware')).filter(f => /\.(fwsc|fwpk|ufw|bin)$/.test(f)).sort();
+if (served.join() !== offer.packages.map(p => p.file).sort().join()) no('firmware', 'holds ' + served.join() + ', not exactly the named packages');
+for (const p of offer.packages) {
+  const sum = createHash('sha256').update(await readFile(out + '/firmware/' + p.file)).digest('hex');
+  if (sum !== p.sha256) no(p.file, 'its SHA-256 is ' + sum);
+  if (!text['install.html'].includes(p.sha256)) no('install.html', 'does not show the SHA-256 of ' + p.file);
 }
-if (!signed && !/nothing to install yet/i.test(text['index.html'])) no('index.html', 'must say that there is nothing to install yet');
+if (!signed) for (const f of ['index.html', 'install.html']) if (!/No independent auditor has signed/.test(text[f])) no(f, 'must say that no independent auditor has signed');
+for (const f of ['index.html', 'install.html']) if (!/not proven/i.test(text[f])) no(f, 'must say what is not proven');
+if (!/Going back from our firmware to V016 has not been shown to work yet/.test(text['rescue.html'])) no('rescue.html', 'must say that the way back is not proven');
 const start = audit.match(/^\| A38 \|.*\|\s*([^|]*?)\s*\|$/m);
-if (!start || stateOf(start[1]) !== 'closed') for (const f of html) if (f !== 'state.html' && /download mode|(while|when) switching on|KNOB BANK (and|\+|with) (SEQ )?REC/i.test(text[f].replace(/<[^>]*>/g, ' '))) no(f, 'names a button at switch-on before A38 is closed');
+if (!start || stateOf(start[1]) !== 'closed') for (const f of html) if (f !== 'state.html' && /(while|when) switching on|KNOB BANK (and|\+|with) (SEQ )?REC/i.test(text[f].replace(/<[^>]*>/g, ' ')) && !/(never been|none has been) tried on a keyboard/.test(text[f])) no(f, 'names a button at switch-on without saying that it was not tried on a keyboard');
 for (const m of audit.split('## Ways to fail')[0].matchAll(/^\| (A\d+) \|/gm)) if (!PLAIN[m[1]]) console.log('WANTED a plain sentence in faults.mjs for', m[1]);
 
 const { judge, SIZE, RECORD, MARK } = await import('./look/backup.mjs');

@@ -25,3 +25,10 @@
 - A push starts what takes a few minutes. What takes longer runs at night by its timetable or is started by hand: whole audits, planted faults with `--plant all`, long random play.
 - The account is shared by every agent and GitHub limits its calls: at most one watcher for a run, checking every ten minutes or slower (longer while it is queued), no `gh run watch` at its 3 s default, no log fetching in loops.
 - Before starting a run by hand: `gh run list --status queued`. One run for one question; all parts of a workflow in one start instead of one start for each part.
+
+# Website installer
+
+- The owner asked for the installer on the public site although no auditor has signed a build. `site/content/install.mjs`, `restore.mjs` and `rescue.mjs` must keep saying what is and is not proven; change a claim only with its evidence.
+- `site/packages/` keeps the only lasting copy of the offered CI packages (Actions artifacts expire). Add a package only as the unchanged file of a named run, with its SHA-256 in `packages.json`; the site build and check refuse any other bytes. They are not releases and carry no attestation.
+- `site/look/install.js` waits 25 s for the first request of an install, not the library's 8 s: SMK-420 asks UPDATE? and takes the yes for up to 15 s.
+- A rehearsal result of the stock restore goes into `site/content/restore.mjs`.
