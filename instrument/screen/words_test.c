@@ -304,7 +304,7 @@ static void key_states(void)
     int any_beat = in.loops.any_beat;
     picks_key(1, "C# ANY BARS");
     right(in.loops.any_beat != any_beat, "C# does not change the lengths", "");
-    is_said("C# EVEN BARS");
+    is_said("C# EVEN BAR");
     key(1, 0);
     pass(100);
     back();

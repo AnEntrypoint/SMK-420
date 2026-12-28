@@ -173,7 +173,7 @@ static void stage_keys(screen_t *s, const screen_view_t *v, uint32_t page, uint3
         const char *word = STAGE_KEY_WORD[page][k];
         int lit = v->choices >> k & 1u;
         for (uint32_t mode = 0; mode < SCR_MODES && page == PAGE_GLOBE; mode++) if (SCR_MODE_KEY[mode] == k && scr_mode_on(v, mode)) lit = 1;
-        if (page == PAGE_GLOBE && k == 1u && scr_mode_on(v, SCR_MODE_LENGTHS)) word = "C# EVEN BARS";
+        if (page == PAGE_GLOBE && k == 1u && scr_mode_on(v, SCR_MODE_LENGTHS)) word = "C# EVEN BAR";
         if (page == PAGE_GLOBE && k == 3u) lit = 0;
         if (page == PAGE_GLOBE && k == 3u && !scr_mode_on(v, SCR_MODE_LOW_KEYS)) word = "D# DRUMS";
         stage_choice(s, row + k % 6u, k / 6u, word, lit, ink);
@@ -290,7 +290,7 @@ static void stage_rest(screen_t *s, const screen_view_t *v, uint32_t scene)
         stage_said_t whole;
         stage_head(s, stage_join(&whole, stage_notice(v), v->notice_value ? " " : "", v->notice_value ? v->notice_value : ""), v->alarm ? SCR_RED : SCR_INK, 0, 0);
     } else {
-        const char *name = v->limits ? "TOO LOUD" : v->sound ? v->sound : "";
+        const char *name = v->limits ? "TOO LOUD" : v->sound && *v->sound ? v->sound : v->side ? "MC-420" : "";
         tempo.text[0] = 0;
         if (v->link == SCR_LINK_LOST) scr_say(tempo.text, sizeof tempo.text, "NO LINK"); else scr_say_tenths(tempo.text, sizeof tempo.text, v->tempo);
         stage_word(s, 2, 0, 166, STAGE_HEAD, name, SCR_FACE_VALUE, 0, v->limits ? SCR_RED : side);
