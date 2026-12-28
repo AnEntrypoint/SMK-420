@@ -353,6 +353,33 @@ static void every_combination_is_named(const char *from)
     back();
 }
 
+static void links_an_mc420(void)
+{
+    uint8_t frame[12] = {0xF0, 0x7D, 0x4D, 0x34, 0x01, FAR_ANNOUNCE, 0, 12, 1, 0, 0, 0xF7};
+    in.link.port = 0;
+    in.link.up |= 1u;
+    frame[9] = (uint8_t)in.far.frames;
+    right(far_message(&in.far, frame, sizeof frame, in.ms), "the MC-420 is understood", "");
+}
+
+static void linked_states(void)
+{
+    starts();
+    links_an_mc420();
+    pass(400);
+    in_state("rest-linked");
+    is_said("BT: MC-420");
+    buttons_are_clear();
+    picture(where);
+    links_an_mc420();
+    tap(BT);
+    pass(400);
+    in_state("rest-mc420");
+    is_said("BT: TO SMK");
+    buttons_are_clear();
+    picture(where);
+}
+
 static void rest_states(void)
 {
     static const char *const REST[CONTROL_COUNT] = {"REVERB", "DELAY", "TIME", "FILTER", "RESONANCE", "DRIVE", "PITCH", "SHAPE", "KEYS", "LOOPS", "DRUMS", "LENGTH"};
@@ -499,6 +526,10 @@ static void key_states(void)
     right(in.choices >> 4 & 1u, "E does not freeze", "");
     right(find("E FREEZE") && find("E FREEZE")->ink == SCR_GROUND, "the freeze is not lit", "");
     right(find("F LOW CUT") && find("F LOW CUT")->ink != SCR_GROUND, "a key beside the freeze is lit with it", "");
+    starts(); button(FX, 1); pass(400); key(5, 90); pass(250);
+    right(find("F LOW CUT") && find("F LOW CUT")->ink == SCR_GROUND, "the low cut is not lit", "");
+    right(find("E FREEZE") && find("E FREEZE")->ink != SCR_GROUND, "a key beside the low cut is lit with it", "");
+    key(5, 0); button(FX, 0); pass(200);
     picture("fx-freeze");
     key(4, 0);
     pass(100);
@@ -773,6 +804,7 @@ int main(int count, char **words)
     key_states();
     tap_claims();
     other_states();
+    linked_states();
     musician(3000);
     right(!cuts, "a text was cut", "");
     printf("the words against what the controls do: %u checks, %u wrong, %u pictures, the screen keeps %u bytes\n", checks, wrong, pictures, (uint32_t)sizeof(screen_t));
