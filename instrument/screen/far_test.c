@@ -354,6 +354,8 @@ static void scenes(void)
     arrives(FAR_OUTLINE, bass, sizeof bass);
     greets = 1;
     far.picked = 1;
+    draws();
+    same(0, "keys alone give their sign", view.loop[4].sign, 'K');
     waits(1200);
     draws();
     picture("the-MC-420's-loops");
