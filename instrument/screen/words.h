@@ -70,5 +70,9 @@ static const char STAGE_KEY_WORD[PAGE_COUNT][12][13] = {
     [PAGE_CHORD] = {"C MINOR", "C# MAJOR", "D MINOR 7", "D# MAJOR 7", "E MINOR 9", "F SUS 2", "F# SUS 4", "G DIMINISH", "G# FIFTH", "A OCTAVES", "A# FOURTHS", "B DUB MINOR"},
     [PAGE_GLOBE] = {"C RESTART", "C# ANY BARS", "D CUT", "D# NO DRUM", "E HALF", "F DOUBLE", "F# RESAMPLE", "G LIVE", "G# INPUT 1", "A LOAD SET", "A# INPUT 2", ""},
 };
-static const char STAGE_FX_LINE[6][21] = {"C THROWS REVERB", "D THROWS DELAY", "E FREEZE  F LOW CUT", "G SWEEP UP  A CHOP", "B TAPE STOP", "BLACK KEYS: REPEAT"};
-static const uint8_t STAGE_FX_KEYS[6][2] = {{0, 0}, {2, 2}, {4, 5}, {7, 9}, {11, 11}, {1, 10}};
+typedef struct { char text[19]; uint8_t row, side; uint16_t keys; } stage_fx_t;
+enum { STAGE_FX_WORDS = 8, STAGE_ACROSS = 2 };
+static const stage_fx_t STAGE_FX[STAGE_FX_WORDS] = {
+    {"C THROWS REVERB", 0, STAGE_ACROSS, 0x001}, {"D THROWS DELAY", 1, STAGE_ACROSS, 0x004}, {"E FREEZE", 2, 0, 0x010}, {"F LOW CUT", 2, 1, 0x020},
+    {"G SWEEP UP", 3, 0, 0x080}, {"A CHOP", 3, 1, 0x200}, {"B TAPE STOP", 4, STAGE_ACROSS, 0x800}, {"BLACK KEYS: REPEAT", 5, STAGE_ACROSS, 0x54A},
+};

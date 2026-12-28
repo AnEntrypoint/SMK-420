@@ -335,12 +335,13 @@ static void key_states(void)
     button(FX, 1);
     pass(900);
     in_state("fx-keys");
-    for (uint32_t n = 0; n < 6u; n++) is_said(STAGE_FX_LINE[n]);
+    for (uint32_t n = 0; n < STAGE_FX_WORDS; n++) is_said(STAGE_FX[n].text);
     keep();
     key(4, 90);
     pass(250);
     right(in.choices >> 4 & 1u, "E does not freeze", "");
-    right(find(STAGE_FX_LINE[2]) && find(STAGE_FX_LINE[2])->ink == SCR_GROUND, "the freeze is not lit", "");
+    right(find("E FREEZE") && find("E FREEZE")->ink == SCR_GROUND, "the freeze is not lit", "");
+    right(find("F LOW CUT") && find("F LOW CUT")->ink != SCR_GROUND, "a key beside the freeze is lit with it", "");
     picture("fx-freeze");
     key(4, 0);
     pass(100);

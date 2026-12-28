@@ -182,11 +182,12 @@ static void stage_keys(screen_t *s, const screen_view_t *v, uint32_t page, uint3
 
 static void stage_fx_keys(screen_t *s, const screen_view_t *v, uint32_t row, uint16_t ink)
 {
-    for (uint32_t n = 0; n < 6u; n++) {
-        uint32_t of = n == 5u ? 0x54Au : 1u << STAGE_FX_KEYS[n][0] | 1u << STAGE_FX_KEYS[n][1];
-        int lit = (v->choices & of) != 0u;
-        if (lit) stage_put(s, ITEM_BOX, 0, stage_top(row + n), 240, STAGE_ROW, ink)->lit = 1;
-        stage_row(s, row + n, STAGE_FX_LINE[n], lit ? SCR_GROUND : ink);
+    for (uint32_t n = 0; n < STAGE_FX_WORDS; n++) {
+        const stage_fx_t *fx = &STAGE_FX[n];
+        int lit = (v->choices & fx->keys) != 0u;
+        if (fx->side != STAGE_ACROSS) { stage_choice(s, row + fx->row, fx->side, fx->text, lit, ink); continue; }
+        if (lit) stage_put(s, ITEM_BOX, 0, stage_top(row + fx->row), 240, STAGE_ROW, ink)->lit = 1;
+        stage_row(s, row + fx->row, fx->text, lit ? SCR_GROUND : ink);
     }
 }
 
@@ -285,7 +286,7 @@ static const char *stage_notice(const screen_view_t *v)
 static void stage_taps(screen_t *s)
 {
     static const char TAP[3][STAGE_SAID] = {"TAP PATCH: NEXT SOUND", "TAP FX: EFFECTS OFF", "TAP <: UNDO"};
-    for (uint32_t n = 0; n < 3u; n++) stage_word(s, 0, 202 + (int32_t)n * 12, 240, 12, TAP[n], SCR_FACE_LABEL, 1, SCR_INK);
+    for (uint32_t n = 0; n < 3u; n++) stage_word(s, 0, 202 + (int32_t)n * 13, 240, 12, TAP[n], SCR_FACE_LABEL, 1, SCR_INK);
 }
 
 static void stage_rest(screen_t *s, const screen_view_t *v, uint32_t scene)
