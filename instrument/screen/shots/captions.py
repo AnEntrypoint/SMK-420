@@ -6,8 +6,9 @@ def table(path):
 
 
 def png(source, target):
-    magic, size, deepest, dots = source.read_bytes().split(b"\n", 3)
-    wide, high = map(int, size.split())
+    held = source.read_bytes()
+    head = re.match(rb"P6\s+(\d+)\s+(\d+)\s+255\s", held)
+    wide, high, dots = int(head[1]), int(head[2]), held[head.end():]
     rows = b"".join(b"\0" + dots[y * wide * 3:(y + 1) * wide * 3] for y in range(high))
 
     def chunk(kind, body):
@@ -34,7 +35,8 @@ for folder in folders:
         name = re.sub(r"^\d+-", "", picture.stem)
         if name not in built:
             continue
-        target = seen / f"screen-build-{name.replace(' ', '-').replace("'", "")}.png"
+        plain = name.replace(" ", "-").replace("'", "")
+        target = seen / f"screen-build-{plain}.png"
         png(picture, target)
         if name not in drawn:
             rows.append(f"{target.name}\t{built[name]} (screen build, drawn by the screen's own code on a host)")
