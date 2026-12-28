@@ -1,7 +1,7 @@
 import { panel, drawing } from '../panel.mjs';
 import { rescue } from './rescue.mjs';
 import { installPage } from './install.mjs';
-import { PROMINENT, gallery, newScreen, screensPage } from './screens.mjs';
+import { prominent, gallery, newScreen, screensPage } from './screens.mjs';
 import { PLAIN, stateOf } from './faults.mjs';
 import { DEMOS } from './demos.mjs';
 import { FAMILIES } from './controls.mjs';
@@ -29,7 +29,7 @@ body: `<h1>SMK-420, firmware for the M-VAVE SMK-37 Elite</h1>
 <div class="state"><p><strong>You can install it, but it is not proven. No independent auditor has signed it, and the way back to V016 is not proven.</strong> <a href="install.html">Read this, then install</a></p></div>
 <h2 id="screen">The screen at switch-on and at rest</h2>
 <div class="text">${newScreen(tested)}</div>
-${gallery(screens.filter(s => PROMINENT.test(s.file)))}
+${gallery(prominent(screens))}
 <p><a href="screens.html">All ${screens.length} screen pictures</a></p>
 <ul class="tasks first">
 <li><button type="button" class="go quiet show" data-show="loop">Record a loop</button></li>
