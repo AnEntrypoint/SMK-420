@@ -679,7 +679,7 @@ static void smk__analog(uint32_t slot, uint32_t raw)
         if (v > fm1_in.fader[f] + 1u || v + 1u < fm1_in.fader[f] || (v != fm1_in.fader[f] && (v == 0u || v == 127u)))
             fm1_in.fader[f] = (uint8_t)v;                    /* +-1 dead band, the ends reachable */
     } else if (a < 6u) {
-        fm1_in.wheel[a - 4u] = (uint16_t)(fm1_in.wheel[a - 4u] + ((int32_t)raw - fm1_in.wheel[a - 4u]) / 4);
+        fm1_in.wheel[a - 4u] = (uint16_t)(fm1_in.wheel[a - 4u] ? fm1_in.wheel[a - 4u] + ((int32_t)raw - fm1_in.wheel[a - 4u]) / 4 : (int32_t)raw);
     } else if (a == 6u) {
         fm1_in.pedal = (uint16_t)raw;
     } else {
