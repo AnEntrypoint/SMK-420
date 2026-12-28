@@ -3,7 +3,7 @@
 @media (prefers-color-scheme: dark) { :root { --paper: #0d0e11; --ink: #eceef2; --soft: #a3a9b5; --line: #30343c; --press: #1d2026; --amber: #ffaa33; --green: #4fd684; --body: #1f2228; } }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; scroll-padding-top: 1rem; }
-body { margin: 0; background: var(--paper); color: var(--ink); font: 400 1.0625rem/1.5 "Inter Tight", system-ui, sans-serif; font-variant-numeric: tabular-nums; overflow-wrap: break-word; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 1.0625rem/1.5 "Inter Tight", system-ui, sans-serif; font-variant-numeric: tabular-nums; font-variant-ligatures: no-contextual; overflow-wrap: break-word; }
 a { color: inherit; text-underline-offset: .18em; text-decoration-thickness: 1px; }
 a:hover { text-decoration-thickness: 2px; }
 :focus-visible { outline: 3px solid #2f7dff; outline-offset: 2px; }
