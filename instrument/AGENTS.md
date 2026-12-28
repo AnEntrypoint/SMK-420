@@ -31,8 +31,9 @@ Nothing is published or opened upstream.
 ## The screen's words
 
 - At every moment the screen says in plain words what pressing or turning each control does now; no pictures that need decoding, no cut words, no codes.
-  Layout: a 30 px head (coloured while something is held), then rows of 17 px on held pages and of 13 px in the small face at rest. Knobs in two columns (1-4 left, 5-8 right), then faders, then keys and buttons.
-  A control that springs back when the button is let go is grey. `-` means the control does nothing now.
+  Layout: a 30 px head (coloured while something is held), then rows of 17 px. Knobs in two columns (1-4 left, 5-8 right), then faders in their own colour, then keys and buttons.
+  A control that springs back when the button is let go is grey. `NOTHING` means the control does nothing now.
+- The reader is someone who has never used the keyboard: full words that say what happens, bottom line first. No small face (only a sound name too wide for its column), no counting codes such as 2X or 4X, no seconds as `2S`, no `K1`, no dash for a name. `reads_plainly` in `screen/words_test.c` holds these; add a new terse form there when one is found.
 - The words are in `screen/words.h`, the layout in `screen/stage.h`. The shapes of the faces have no `! " $ ' ( ) * , ; ? @`.
 - `screen/words_test.c` drives the instrument into every state, reads the words back, turns what they name and draws each picture.
   A new state, hold or mode gets a case there. `STAGE_CUT` is its hook for a text that does not fit.
@@ -49,7 +50,7 @@ Nothing is published or opened upstream.
   each new case.
 - Screens that do not list the other buttons, because they are the answer to one press and leave by themselves: the value
   of a turned knob or fader, the notes after a tap on FX, KNOB BANK or GLOBE, FLAT, erasing, the store opening.
-- Why the rest screen is laid out this way: the player could not tell at power-on what any button does. The taps that stood
-  alone at the bottom and the loop blocks made way for one line per control; the knob jobs went to the small face to make room.
-- The rest screen is rows of 13 px in the small face: knobs, faders, what the keys play where that is not the print, then
-  what the other buttons do. It shows no loop blocks; the pad lights show the loops.
+- The rest screen is three pages that turn every 6 s, each named on the bottom line: knobs and faders, taps, then holds and
+  double taps. Any press, turn or held button starts again at the first page (`leaf` in `screen/player.h`). One page could not
+  hold every control at a readable size: in the small face the player could not read it at the true size of the display.
+  No page shows loop blocks; the pad lights show the loops.

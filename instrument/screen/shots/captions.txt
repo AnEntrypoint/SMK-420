@@ -59,3 +59,7 @@ after-keys-to-ko	At rest with the keys on the KO.
 mc-hold-note-repeat	NOTE REPEAT held with the MC-420.
 mc-hold-scale	SCALE held with the MC-420.
 keys-visit-ko	The > button held: the keys visit the KO.
+rest-page-2	At rest, page 2: what a tap on each button does.
+rest-page-3	At rest, page 3: holds and double taps.
+mc-rest-page-2	Driving the MC-420, page 2: the buttons.
+mc-rest-page-3	Driving the MC-420, page 3: the holds.

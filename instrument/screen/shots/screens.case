@@ -562,3 +562,33 @@ in S K
 down OUT
 wait 600
 screen has "@@"
+
+case rest-page-2
+covers upper-25-keys
+in S K M
+given loops
+wait 7000
+screen has "@@"
+
+case rest-page-3
+covers upper-25-keys
+in S K M
+given loops
+wait 13000
+screen has "@@"
+
+case mc-rest-page-2
+covers upper-25-keys
+in M
+given loops
+tap BT
+wait 7000
+screen has "@@"
+
+case mc-rest-page-3
+covers upper-25-keys
+in M
+given loops
+tap BT
+wait 13000
+screen has "@@"

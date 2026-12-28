@@ -50,17 +50,17 @@ static uint32_t stage_way(uint32_t job)
     }
 }
 
-typedef struct { char title[12], tap[21]; } stage_door_t;
+typedef struct { char title[12], tap[23]; } stage_door_t;
 static const stage_door_t STAGE_DOOR[PAGE_COUNT] = {
-    [PAGE_BIG] = {"KNOB BANK", "TAP: DROP ALL CLEAN"},
+    [PAGE_BIG] = {"KNOB BANK", "TAP: KNOB BANK FX OFF"},
     [PAGE_LOOPS] = {"FADER BANK", "TAP: VOLUME FX"},
     [PAGE_PATCH] = {"PATCH", "TAP: NEXT SOUND"},
     [PAGE_PARA] = {"PARA", ""},
-    [PAGE_FX] = {"FX", "TAP: ALL FX CLEAN"},
-    [PAGE_SEQ] = {"SEQ", "TAP: LOOPS OUT/IN"},
-    [PAGE_ARP] = {"ARP", "2X: LOCK"},
-    [PAGE_REPEAT] = {"NOTE REPEAT", "2X: LOCK"},
-    [PAGE_SCALE] = {"SCALE", "2X: NEXT"},
+    [PAGE_FX] = {"FX", "TAP: ALL EFFECTS OFF"},
+    [PAGE_SEQ] = {"SEQ", "TAP: STOP/PLAY LOOPS"},
+    [PAGE_ARP] = {"ARP", "DOUBLE TAP: STAYS ON"},
+    [PAGE_REPEAT] = {"NOTE REPEAT", "DOUBLE TAP: STAYS ON"},
+    [PAGE_SCALE] = {"SCALE", "DOUBLE TAP: NEXT ONE"},
     [PAGE_CHORD] = {"CHORD", ""},
     [PAGE_GLOBE] = {"GLOBE", ""},
 };
@@ -68,7 +68,7 @@ static const stage_door_t STAGE_DOOR[PAGE_COUNT] = {
 static const char STAGE_KEY_WORD[PAGE_COUNT][12][13] = {
     [PAGE_PARA] = {"C FILTER", "C# SINE", "D SHAPE", "D# REV SAW", "E PITCH", "F LEVEL", "F# SAW UP", "G PAN", "G# SQUARE", "A BITE", "A# RANDOM", "B WIDTH"},
     [PAGE_CHORD] = {"C MINOR", "C# MAJOR", "D MINOR 7", "D# MAJOR 7", "E MINOR 9", "F SUS 2", "F# SUS 4", "G DIMINISH", "G# FIFTH", "A OCTAVES", "A# FOURTHS", "B DUB MINOR"},
-    [PAGE_GLOBE] = {"C RESTART", "C# ANY BARS", "D CUT", "D# NO DRUM", "E HALF", "F DOUBLE", "F# RESAMPLE", "G LIVE", "G# INPUT 1", "A LOAD SET", "A# INPUT 2", ""},
+    [PAGE_GLOBE] = {"C FROM TOP", "C# ANY BARS", "D SILENCE", "D# NO DRUM", "E HALF SPEED", "F DOUBLED", "F# RESAMPLE", "G LIVE", "G# INPUT 1", "A LOAD SET", "A# INPUT 2", ""},
 };
 typedef struct { char text[19]; uint8_t row, side; uint16_t keys; } stage_fx_t;
 enum { STAGE_FX_WORDS = 8, STAGE_ACROSS = 2 };

@@ -4,7 +4,7 @@
 #include "level.h"
 #include "../controls/route.h"
 
-enum { SCR_FINE = TICKS_A_BEAT / SCR_BEAT, SCR_TOUCH_MS = 1500, SCR_START_MS = 1500, SCR_HOLD_MS = 200, SCR_LOW_MS = 1500, SCR_WARN_MS = 5000 };
+enum { SCR_FINE = TICKS_A_BEAT / SCR_BEAT, SCR_TOUCH_MS = 1500, SCR_START_MS = 1500, SCR_HOLD_MS = 200, SCR_LOW_MS = 1500, SCR_WARN_MS = 5000, SCR_LEAF_MS = 6000 };
 typedef struct {
     uint8_t outline[LOOP_COUNT][SCR_PARTS_MOST];
     uint32_t shape[LOOP_COUNT], turned_ms, turned_at;

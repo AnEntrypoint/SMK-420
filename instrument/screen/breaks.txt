@@ -40,7 +40,10 @@ words.h|words_test.c|{"E FREEZE", 2, 0, 0x010}|{"E FREEZE", 2, 0, 0x030}
 stage.h|words_test.c|"<: THROW IT AWAY"|"<: KEEP IT"
 stage.h|words_test.c|return stage_word(s, 2, stage_top(row), 236, STAGE_ROW,|return stage_word(s, 2, stage_top(row), 250, STAGE_ROW,
 stage.h|words_test.c|stage_counted(&number, c < CONTROL_KNOBS ? "" : "F", (int32_t)(c < CONTROL_KNOBS ? c : c - F1) + 1, " ");|stage_counted(&number, c < CONTROL_KNOBS ? "" : "F", (int32_t)(c < CONTROL_KNOBS ? c : c - F1) + 2, " ");
-stage.h|words_test.c|"FX: CLEAN"|"EFFECTS CLEAN"
-stage.h|words_test.c|"2X REPEAT: LOCK"|"REPEAT LOCKS"
-stage.h|words_test.c|"BT: MC-420"|"MC-420"
-stage.h|words_test.c|"PAD 2S: ERASE"|"PAD: ERASE"
+stage.h|words_test.c|"FX: ALL EFFECTS OFF"|"EFFECTS OFF"
+stage.h|words_test.c|"REPEAT TWICE: STAYS ON"|"REPEAT STAYS ON"
+stage.h|words_test.c|"BT: PLAY THE MC-420"|"MC-420"
+stage.h|words_test.c|"HOLD PAD 2 SEC: ERASE"|"ERASE"
+player.h|words_test.c|    v->leaf = (uint8_t)(idle / SCR_LEAF_MS % 3u);|    v->leaf = 0;
+stage.h|words_test.c|stage_row(s, row++, "PATCH: NEXT SOUND", STAGE_CREAM);|stage_row(s, row++, "PATCH: 2X SOUND", STAGE_CREAM);
+stage.h|words_test.c|stage_word(s, 238 - side, STAGE_HEAD / 2, side + 2, STAGE_HEAD / 2, now.text, SCR_FACE_TEXT, 2, STAGE_CREAM);|stage_word(s, 238 - side, STAGE_HEAD / 2, side + 2, STAGE_HEAD / 2, now.text, SCR_FACE_LABEL, 2, STAGE_CREAM);
