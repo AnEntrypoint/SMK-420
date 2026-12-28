@@ -7,7 +7,8 @@ on:
     inputs:
       run: {description: 'number of a firmware run whose package is played'}
       cases: {description: 'all, or parts of names with commas', default: all}
-concurrency: {group: "cases-${{ github.ref }}-${{ inputs.run }}-${{ (inputs.cases == 'all' || !inputs.run) && 'all' || github.run_id }}", cancel-in-progress: false}
+      probe: {description: 'case text played in place of the cases, to ask a package a question', default: ''}
+concurrency: {group: "cases-${{ github.ref }}-${{ inputs.run }}-${{ !inputs.probe && (inputs.cases == 'all' || !inputs.run) && 'all' || github.run_id }}", cancel-in-progress: false}
 permissions: {contents: read, actions: read}
 jobs:
   read:
@@ -23,8 +24,8 @@ jobs:
     strategy:
       fail-fast: false
       max-parallel: 4
-      matrix: {share: "${{ fromJSON(inputs.cases == 'all' && '[0, 1, 2, 3, 4, 5, 6, 7]' || '[0, 1]') }}"}
-    env: {GH_TOKEN: '${{ github.token }}', CASES: '${{ inputs.cases }}', SHARE: "${{ matrix.share }}/${{ inputs.cases == 'all' && 8 || 2 }}", RUN: '${{ inputs.run }}'}
+      matrix: {share: "${{ fromJSON(inputs.probe && '[0]' || inputs.cases == 'all' && '[0, 1, 2, 3, 4, 5, 6, 7]' || '[0, 1]') }}"}
+    env: {GH_TOKEN: '${{ github.token }}', CASES: '${{ !inputs.probe && inputs.cases || 'all' }}', SHARE: "${{ matrix.share }}/${{ inputs.probe && 1 || inputs.cases == 'all' && 8 || 2 }}", RUN: '${{ inputs.run }}', PROBE: '${{ inputs.probe }}'}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
       - uses: AnEntrypoint/smk37-emulator/tool@main
@@ -35,6 +36,13 @@ jobs:
           package=$(find "$RUNNER_TEMP/firmware" -name package.fwsc)
           sha256sum "$package" | cut -d' ' -f1 > "$RUNNER_TEMP/seen/package.sum"
           set -o pipefail
+          if [ -n "$PROBE" ]; then
+              mkdir "$RUNNER_TEMP/probe"
+              cp instrument/cases/given.case "$RUNNER_TEMP/probe/"
+              printf '%s\n' "$PROBE" > "$RUNNER_TEMP/probe/probe.case"
+              smk37 "$package" run all --cases "$RUNNER_TEMP/probe" --out "$RUNNER_TEMP/seen" | tee "$RUNNER_TEMP/seen/played.txt"
+              exit
+          fi
           planted=()
           if smk37 --help 2>&1 | grep -c -e '--plant' > /dev/null; then python3 -I instrument/cases/check.py instrument/cases --write; planted=(--plant still --keep-prints "$RUNNER_TEMP/seen/prints"); fi
           if [ -f instrument/cases/times.tsv ]; then planted+=(--by-times instrument/cases/times.tsv); fi
@@ -47,7 +55,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with: {name: 'seen-${{ matrix.share }}', path: '${{ runner.temp }}/seen', retention-days: 7}
   sheet:
-    if: ${{ !cancelled() && inputs.run && inputs.cases == 'all' }}
+    if: ${{ !cancelled() && inputs.run && !inputs.probe && inputs.cases == 'all' }}
     needs: play
     runs-on: ubuntu-24.04
     timeout-minutes: 10
