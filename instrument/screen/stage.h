@@ -560,7 +560,7 @@ static void stage_tells(screen_t *s, const screen_view_t *v)
         char tempo[12] = "";
         scr_say_tenths(tempo, sizeof tempo, v->tempo);
         stage_head(s, "TAP TEMPO", STAGE_CREAM, 0, 0);
-        stage_word(s, 0, 40, 240, 100, tempo, SCR_FACE_GIANT, 1, SCR_INK);
+        stage_word(s, 0, 34, 240, 96, tempo, SCR_FACE_GIANT, 1, SCR_INK);
         stage_row(s, 6, "TAP GLOBE TO THE BEAT", SCR_INK);
         stage_beats(s, v, 160, 60);
         return;
