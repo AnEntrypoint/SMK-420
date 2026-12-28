@@ -853,6 +853,17 @@ static void every_page_of_the_table(const char *path)
     right(!(seen & ~walked), "the table holds a button no state walks", "");
 }
 
+static void every_bank_word_fits(void)
+{
+    in_state("banks");
+    for (uint32_t row = SND_BANK_FIRST; row <= SND_BANK_LAST; row++) for (uint32_t c = 0; c < CONTROL_COUNT; c++) {
+        char line[40];
+        uint32_t side = c < CONTROL_KNOBS ? c / 4u : (c - F1) % 2u;
+        snprintf(line, sizeof line, c < CONTROL_KNOBS ? "%u %s" : "F%u %s", c < CONTROL_KNOBS ? c + 1u : c - F1 + 1u, stage_job_word(SND_BANK[row][c]));
+        right(scr_wide_of(SCR_FACE_TEXT, line) <= (side ? 122 : 117), "a bank word does not fit its column:", line);
+    }
+}
+
 static void musician(uint32_t steps)
 {
     uint32_t held = 0, downs = 0, pads = 0;
@@ -883,6 +894,7 @@ int main(int count, char **words)
     tap_claims();
     other_states();
     linked_states();
+    every_bank_word_fits();
     musician(3000);
     right(!cuts, "a text was cut", "");
     printf("the words against what the controls do: %u checks, %u wrong, %u pictures, the screen keeps %u bytes\n", checks, wrong, pictures, (uint32_t)sizeof(screen_t));
