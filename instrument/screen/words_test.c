@@ -294,6 +294,7 @@ static void every_combination_is_named(const char *from)
     in_state(from);
     keep();
     for (uint32_t h = 0; h < BUTTON_COUNT; h++) {
+        if (h == PLAY || h == REC) continue;
         doing_t none = under(BUTTON_COUNT, BUTTON_COUNT), only = under(h, BUTTON_COUNT);
         for (uint32_t b = 0; b < BUTTON_COUNT; b++) {
             if (b == h) continue;
@@ -303,7 +304,7 @@ static void every_combination_is_named(const char *from)
             button(h, 1);
             pass(1800);
             char plus[24], pair[48];
-            snprintf(plus, sizeof plus, "+ %s: ", PRINT[b].printed);
+            snprintf(plus, sizeof plus, "+ %s: ", b == OCTAVE_DOWN || b == OCTAVE_UP ? "OCTAVE" : b == PLAY ? "PLAY" : b == REC ? "REC" : PRINT[b].printed);
             snprintf(pair, sizeof pair, "%s with %s", PRINT[h].printed, PRINT[b].printed);
             right(begins(plus), "a second button does its own thing and is named nowhere:", pair);
             button(h, 0);

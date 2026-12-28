@@ -58,10 +58,10 @@ static const stage_door_t STAGE_DOOR[PAGE_COUNT] = {
     [PAGE_PARA] = {"PARA", ""},
     [PAGE_FX] = {"FX", "TAP: ALL FX CLEAN"},
     [PAGE_SEQ] = {"SEQ", "TAP: LOOPS OUT/IN"},
-    [PAGE_ARP] = {"ARP", "TAP: ON/OFF 2X: LOCK"},
-    [PAGE_REPEAT] = {"NOTE REPEAT", "TAP: ON/OFF 2X: LOCK"},
-    [PAGE_SCALE] = {"SCALE", "TAP: ON/OFF 2X: NEXT"},
-    [PAGE_CHORD] = {"CHORD", "TAP: CHORDS ON/OFF"},
+    [PAGE_ARP] = {"ARP", "2X: LOCK"},
+    [PAGE_REPEAT] = {"NOTE REPEAT", "2X: LOCK"},
+    [PAGE_SCALE] = {"SCALE", "2X: NEXT"},
+    [PAGE_CHORD] = {"CHORD", ""},
     [PAGE_GLOBE] = {"GLOBE", ""},
 };
 

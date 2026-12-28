@@ -454,9 +454,9 @@ static void stage_hold(screen_t *s, const screen_view_t *v)
     const char *title = door->title, *tap = door->tap, *first = 0, *second = 0;
     stage_said_t said;
     if (page == PAGE_LOOPS && v->picks && v->state && *v->state) title = v->state;
-    if (page == PAGE_CHORD) { first = "TAP: ON/OFF"; second = "KEYS: CHORD"; tap = ""; }
+    if (page == PAGE_CHORD) { first = "KEYS: CHORD"; tap = ""; }
     if (page == PAGE_FX) { first = "TAP: CLEAN FX"; tap = ""; }
-    if (page == PAGE_PARA) { first = v->side ? "TAP: MC KNOBS" : "TAP: STAY"; second = v->side ? 0 : "KEYS: WOBBLE"; }
+    if (page == PAGE_PARA) { first = v->side ? "TAP: SYNTH KNOBS" : "TAP: KEEP KNOBS"; second = v->side ? 0 : "KEYS: WOBBLE"; }
     if (page == PAGE_GLOBE) { first = stage_join(&said, "BPM ", v->state ? v->state : "", ""); second = "TAP 4X: SET"; }
     if (page == PAGE_GLOBE && v->warns) stage_warned(s, v);
     else stage_head(s, title, ink, first, second);

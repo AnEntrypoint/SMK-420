@@ -135,7 +135,7 @@ static void agree_loops(agree_t *a, const screen_t *s, const uint16_t *glass, co
             int right = r.state == READ_NO_LOOP ? !c.green && !c.blue : r.state == READ_RUNS ? c.green > c.red && c.green > c.blue : r.state == READ_STILL ? c.red >= c.green && c.green > c.blue : 1;
             agree_on(a, AGREE_LIGHTS, right, ms, "pad %u is shown as %s and lit %u %u %u", pad + 1u, READ_STATE[r.state], c.red, c.green, c.blue);
         }
-        int still = r.state == READ_STILL && !waits, runs = r.state == READ_RUNS && !waits && !l->stopped && p->chain < CHAIN_COUNT && l->chain[p->chain].count && a->period[pad] == ticks;
+        int still = r.state == READ_STILL && !waits, runs = r.state == READ_RUNS && !waits && !l->stopped && l->take >= LOOP_COUNT && p->chain < CHAIN_COUNT && l->chain[p->chain].count && a->period[pad] == ticks;
         a->period[pad] = ticks;
         if (!still) a->still_ms[pad] = ms;
         if (!runs) a->runs_ms[pad] = ms;
