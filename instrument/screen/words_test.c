@@ -362,6 +362,11 @@ static void links_an_mc420(void)
     right(far_message(&in.far, frame, sizeof frame, in.ms), "the MC-420 is understood", "");
 }
 
+static void stays_linked(uint32_t for_ms)
+{
+    for (uint32_t done = 0; done < for_ms; done += 400u) { links_an_mc420(); pass(400); }
+}
+
 static void linked_states(void)
 {
     starts();
@@ -373,14 +378,13 @@ static void linked_states(void)
     picture(where);
     links_an_mc420();
     tap(BT);
-    pass(400);
+    stays_linked(3200);
     in_state("rest-mc420");
     is_said("BT: TO SMK");
     buttons_are_clear();
     picture(where);
-    links_an_mc420();
     button(PATCH, 1);
-    pass(600);
+    stays_linked(1200);
     in_state("mc420-patch");
     is_said("PAD: SOUND");
     is_said("LOW C-A: SAVE/PLAY");
