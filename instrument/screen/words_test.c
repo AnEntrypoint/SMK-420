@@ -276,6 +276,43 @@ static void every_tap_is_named(const char *from)
     back();
 }
 
+static doing_t under(uint32_t held_button, uint32_t tapped_button)
+{
+    back();
+    if (held_button < BUTTON_COUNT) button(held_button, 1);
+    pass(500);
+    if (tapped_button < BUTTON_COUNT) tap(tapped_button);
+    pass(500);
+    if (held_button < BUTTON_COUNT) button(held_button, 0);
+    pass(2500);
+    return doing();
+}
+
+static void every_combination_is_named(const char *from)
+{
+    pass(1800);
+    in_state(from);
+    keep();
+    for (uint32_t h = 0; h < BUTTON_COUNT; h++) {
+        doing_t none = under(BUTTON_COUNT, BUTTON_COUNT), only = under(h, BUTTON_COUNT);
+        for (uint32_t b = 0; b < BUTTON_COUNT; b++) {
+            if (b == h) continue;
+            doing_t alone = under(BUTTON_COUNT, b), both = under(h, b);
+            if (!memcmp(&both, &alone, sizeof both) || !memcmp(&both, &only, sizeof both) || !memcmp(&both, &none, sizeof both)) continue;
+            back();
+            button(h, 1);
+            pass(1800);
+            char plus[24], pair[48];
+            snprintf(plus, sizeof plus, "+ %s: ", PRINT[b].printed);
+            snprintf(pair, sizeof pair, "%s with %s", PRINT[h].printed, PRINT[b].printed);
+            right(begins(plus), "a second button does its own thing and is named nowhere:", pair);
+            button(h, 0);
+            pass(1800);
+        }
+    }
+    back();
+}
+
 static void rest_states(void)
 {
     static const char *const REST[CONTROL_COUNT] = {"REVERB", "DELAY", "TIME", "FILTER", "RESONANCE", "DRIVE", "PITCH", "SHAPE", "KEYS", "LOOPS", "DRUMS", "LENGTH"};
@@ -293,6 +330,7 @@ static void rest_states(void)
     is_said("PAD: REC/MUTE");
     is_said("PAD 2S: ERASE");
     every_tap_is_named("rest-loops");
+    every_combination_is_named("rest-loops");
     picture(where);
     keep();
     strikes(0);
