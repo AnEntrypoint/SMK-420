@@ -378,6 +378,14 @@ static void linked_states(void)
     is_said("BT: TO SMK");
     buttons_are_clear();
     picture(where);
+    links_an_mc420();
+    button(PATCH, 1);
+    pass(600);
+    in_state("mc420-patch");
+    is_said("PAD: SOUND");
+    is_said("LOW C-A: SAVE/PLAY");
+    picture(where);
+    button(PATCH, 0);
 }
 
 static void rest_states(void)
