@@ -31,4 +31,5 @@
 - The owner asked for the installer on the public site although no auditor has signed a build. `site/content/install.mjs`, `restore.mjs` and `rescue.mjs` must keep saying what is and is not proven; change a claim only with its evidence.
 - `site/packages/` keeps the only lasting copy of the offered CI packages (Actions artifacts expire). Add a package only as the unchanged file of a named run, with its SHA-256 in `packages.json`; the site build and check refuse any other bytes. They are not releases and carry no attestation.
 - `site/look/install.js` waits 25 s for the first request of an install, not the library's 8 s: SMK-420 asks UPDATE? and takes the yes for up to 15 s.
-- A rehearsal result of the stock restore goes into `site/content/restore.mjs`.
+- A rehearsal result of the stock restore goes into `site/content/restore.mjs`. The first package in `packages.json` is the one the step-by-step instructions name, so it must be one that has run on a keyboard.
+- M-VAVE's V016 file is linked from the maker's own server and checked by SHA-256 in the browser; it is never copied into the repository, the site or a release. Their server sends no CORS header, so the page cannot fetch it itself.

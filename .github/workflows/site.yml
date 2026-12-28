@@ -2,7 +2,7 @@ name: site
 on:
   push:
     branches: [main]
-    paths: ['site/**', '.github/workflows/site.yml', 'instrument/screen/*.h', 'instrument/controls/*.h', 'instrument/sound/kits.h', 'instrument/sound/sounds.h', 'instrument/sound/passed.h', 'instrument/cases/rows.txt', 'web/fm1pkg.js', 'web/fm1ota.js', 'web/install/**', 'web/test_*.mjs', 'ANALYSIS.md']
+    paths: ['site/**', '.github/workflows/site.yml', 'instrument/screen/*.h', 'instrument/controls/*.h', 'instrument/sound/kits.h', 'instrument/sound/sounds.h', 'instrument/sound/passed.h', 'instrument/cases/rows.txt', 'web/fm1pkg.js', 'web/fm1ota.js', 'web/install/**', 'web/test_*.mjs', 'ANALYSIS.md', 'LICENSING.md']
   schedule:
     - cron: '17 * * * *'
   workflow_dispatch:
@@ -32,7 +32,9 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with: {fetch-depth: 300, filter: 'blob:none'}
       - name: the installer's own tests refuse wrong files and wrong devices
-        run: cd web && npm install --no-audit --no-fund && node test_installer.mjs && node test_install_safety.mjs && node test_stock_restore.mjs && node test_transit.mjs
+        run: |
+          mkdir -p build && node -e "const fs=require('fs');import('./web/fm1pkg.js').then(m=>{const p=new m.Package(fs.readFileSync('site/packages/smk420-f4b1fa3.fwsc'));p.setProduct('FM-1_91045');fs.writeFileSync('build/melodee.fwsc',p.raw)})"
+          cd web && npm install --no-audit --no-fund && node test_installer.mjs && node test_install_safety.mjs && node test_stock_restore.mjs && node test_transit.mjs
       - id: live
         run: CLANG=clang-18 sh site/live/build.sh "$RUNNER_TEMP/live"
       - run: node site/live/check.mjs "$RUNNER_TEMP/live/live.wasm" "$RUNNER_TEMP/live"

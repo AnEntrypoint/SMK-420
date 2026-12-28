@@ -55,7 +55,7 @@ if (live) {
   server.close();
   process.exit(wrong.length ? 1 : 0);
 }
-const keyboard = identity => run("(async () => { const { fakeAccess } = await import('/__sim/install/fakefm1.js'), { logicalImage } = await import('./lib/fm1pkg.js'); const p = " + JSON.stringify(offer.packages[0].file) + "; const raw = new Uint8Array(await (await fetch('firmware/' + p, { cache: 'no-store' })).arrayBuffer()); const sim = fakeAccess({ images: { firmware: logicalImage(raw) }, identity: " + JSON.stringify(identity) + ", after: '" + PRODUCT + "', loader: 'ota-SMK-37 Elite_900', stride: 16 }); window.sim = sim.device; Object.defineProperty(navigator, 'requestMIDIAccess', { configurable: true, value: async () => sim.access }); })()");
+const keyboard = identity => run("(async () => { const { fakeAccess } = await import('/__sim/install/fakefm1.js'), { logicalImage } = await import('./lib/fm1pkg.js'); const p = document.querySelector('input[name=pkg]:checked').value; const file = JSON.parse(document.querySelector('#packages').textContent).packages.find(x => x.id === p).file; const raw = new Uint8Array(await (await fetch('firmware/' + file, { cache: 'no-store' })).arrayBuffer()); const sim = fakeAccess({ images: { firmware: logicalImage(raw) }, identity: " + JSON.stringify(identity) + ", after: '" + PRODUCT + "', loader: 'ota-SMK-37 Elite_900', stride: 16 }); window.sim = sim.device; Object.defineProperty(navigator, 'requestMIDIAccess', { configurable: true, value: async () => sim.access }); })()");
 const agree = () => run("document.querySelectorAll('.need').forEach(n => n.checked || n.click())");
 const findIt = async () => { await run("document.querySelector('#find').click()"); await until("document.querySelector('#install-app').dataset.device !== '' && !document.querySelector('#install-app').dataset.running", 30000); };
 const upgrades = "window.sim.sends.filter(s => s.bytes.length === 6 && s.bytes[1] === 0x22).length";
@@ -70,6 +70,9 @@ for (const wrongOne of ['SMK-37 Pro_016', 'SMK-37 Elite_015', 'SMK-37 Elite_013'
 }
 await open('install.html');
 await settled();
+await run("document.querySelector('#vendor').value = ''");
+{ const { root } = await send('DOM.getDocument'), { nodeId } = await send('DOM.querySelector', { nodeId: root.nodeId, selector: '#vendor' }); await send('DOM.setFileInputFiles', { nodeId, files: [new URL('packages/' + offer.packages[0].file, import.meta.url).pathname] }); }
+must('a file that is not the V016 named is refused', await until("document.querySelector('#install-app').dataset.vendor === 'bad'", 8000));
 await keyboard('SMK-37 Elite_016');
 await findIt();
 must('a V016 keyboard is found', await data('device') === 'stock', await run("document.querySelector('#device').textContent"));

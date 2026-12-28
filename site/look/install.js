@@ -5,7 +5,7 @@ import { hold } from './lib/install/keepalive.js';
 import { describeDevice, progressModel, afterFailure } from './lib/install/progress.js';
 
 const $ = id => document.getElementById(id);
-const app = $('install-app'), { product, stock, packages } = JSON.parse($('packages').textContent);
+const app = $('install-app'), { product, stock, packages, v016 } = JSON.parse($('packages').textContent);
 const loader = melodeeLoader(product), PENDING = 'smk420-install-pending', CONFIRM_MS = 25000, FIRST_STEP = 0xE0000000;
 const needs = [...document.querySelectorAll('.need')];
 let chosen = null, image = null, access = null, device = null, running = false, epoch = 0;
@@ -141,4 +141,12 @@ for (const input of document.querySelectorAll('input[name=pkg]')) input.addEvent
 for (const need of needs) need.addEventListener('change', render);
 $('find').addEventListener('click', find);
 $('install').addEventListener('click', install);
+$('vendor').addEventListener('change', async () => {
+  const file = $('vendor').files[0], out = $('vendor-result');
+  app.dataset.vendor = '';
+  if (!file) { out.textContent = ''; return; }
+  const right = file.size === v016.size && await hex(await file.arrayBuffer()) === v016.sha256;
+  app.dataset.vendor = right ? 'ok' : 'bad';
+  out.textContent = right ? 'This is the V016 file named above.' : 'Wrong: this is not the V016 file named above. Do not use it.';
+});
 load();

@@ -28,7 +28,7 @@ for (const f of html) {
   for (const m of page.matchAll(/<img [^>]*>/g)) if (!/ alt="/.test(m[0])) no(f, 'picture without alt');
   for (const m of page.matchAll(/(?:src|href)="([^"]+)"/g)) {
     const to = m[1];
-    if (/^https:\/\/github\.com\/AnEntrypoint\/SMK-420|^https:\/\/jvitkauskas\.github\.io\/m-apps\//.test(to)) { if (/ src="/.test(m[0])) no(f, 'loads from elsewhere: ' + to); continue; }
+    if (/^https:\/\/github\.com\/AnEntrypoint\/SMK-420|^https:\/\/jvitkauskas\.github\.io\/m-apps\/|^https:\/\/(www\.m-vave\.com\/download$|yms-file-store\.oss-cn-hongkong\.aliyuncs\.com\/software\/firmware\/SMK-37Elite\/)/.test(to)) { if (/ src="/.test(m[0])) no(f, 'loads from elsewhere: ' + to); continue; }
     if (/^[a-z]+:/.test(to)) { no(f, 'link to an unlisted place: ' + to); continue; }
     const [path, hash] = to.split('#'), name = path === './' ? 'index.html' : path || f;
     if (path === 'proofs/') continue;
@@ -57,7 +57,7 @@ if (!signed) for (const f of ['index.html', 'install.html']) if (!/No independen
 for (const f of ['index.html', 'install.html']) if (!/not proven/i.test(text[f])) no(f, 'must say what is not proven');
 if (!/Going back from our firmware to V016 has not been shown to work yet/.test(text['rescue.html'])) no('rescue.html', 'must say that the way back is not proven');
 const start = audit.match(/^\| A38 \|.*\|\s*([^|]*?)\s*\|$/m);
-if (!start || stateOf(start[1]) !== 'closed') for (const f of html) if (f !== 'state.html' && /(while|when) switching on|KNOB BANK (and|\+|with) (SEQ )?REC/i.test(text[f].replace(/<[^>]*>/g, ' ')) && !/(never been|none has been) tried on a keyboard/.test(text[f])) no(f, 'names a button at switch-on without saying that it was not tried on a keyboard');
+if (!start || stateOf(start[1]) !== 'closed') for (const f of html) if (f !== 'state.html' && /(while|when) switching on|KNOB BANK (and|\+|with) (SEQ )?REC/i.test(text[f].replace(/<[^>]*>/g, ' ')) && !/(never been|none of these has been recorded as) tried on a keyboard/i.test(text[f])) no(f, 'names a button at switch-on without saying that it was not tried on a keyboard');
 for (const m of audit.split('## Ways to fail')[0].matchAll(/^\| (A\d+) \|/gm)) if (!PLAIN[m[1]]) console.log('WANTED a plain sentence in faults.mjs for', m[1]);
 
 const { judge, SIZE, RECORD, MARK } = await import('./look/backup.mjs');
