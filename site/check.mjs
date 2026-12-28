@@ -46,8 +46,8 @@ const clap = facts.drums.findIndex(d => /clap|snap/i.test(d));
 for (const d of DEMOS) if (clap >= 0 && [...d.events, ...(d.before ?? [])].some(([, what, key, v]) => what === 2 && key === clap && v)) no('demos', d.id + ' strikes a clap');
 const offer = JSON.parse(await readFile(here + 'packages/packages.json', 'utf8'));
 for (const f of files) if (/\.(fwsc|fwpk|ufw|bin)$/.test(f)) no(f, 'a package outside firmware/');
-const served = (await readdir(out + '/firmware')).filter(f => /\.(fwsc|fwpk|ufw|bin)$/.test(f)).sort();
-if (served.join() !== offer.packages.map(p => p.file).sort().join()) no('firmware', 'holds ' + served.join() + ', not exactly the named packages');
+const offered = (await readdir(out + '/firmware')).filter(f => /\.(fwsc|fwpk|ufw|bin)$/.test(f)).sort();
+if (offered.join() !== offer.packages.map(p => p.file).sort().join()) no('firmware', 'holds ' + offered.join() + ', not exactly the named packages');
 for (const p of offer.packages) {
   const sum = createHash('sha256').update(await readFile(out + '/firmware/' + p.file)).digest('hex');
   if (sum !== p.sha256) no(p.file, 'its SHA-256 is ' + sum);
