@@ -1,0 +1,537 @@
+given loops
+tap PAD1
+wait 30
+repeat 4
+tap U4 90
+wait 410
+end
+tap PAD1
+wait 300
+tap PAD2
+wait 30
+repeat 4
+tap U8 90
+wait 410
+end
+tap PAD2
+wait 300
+wait 1500
+
+case rest-empty
+covers upper-25-keys
+in S K M
+wait 100
+screen has "@@"
+
+case rest-loops
+covers upper-25-keys
+in S M
+given loops
+wait 100
+screen has "@@"
+
+case rest-sixteen-loops
+covers upper-25-keys
+in S
+fill
+wait 1500
+screen has "@@"
+
+case hold-knob-bank
+covers upper-25-keys
+in S
+given loops
+down KB
+wait 900
+screen has "@@"
+
+case hold-fader-bank
+covers upper-25-keys
+in S
+given loops
+down FB
+wait 900
+screen has "@@"
+
+case hold-arp
+covers upper-25-keys
+in S
+given loops
+down ARP
+wait 900
+screen has "@@"
+
+case hold-note-repeat
+covers upper-25-keys
+in S
+given loops
+down REP
+wait 900
+screen has "@@"
+
+case hold-scale
+covers upper-25-keys
+in S
+given loops
+down SCALE
+wait 900
+screen has "@@"
+
+case hold-chord
+covers upper-25-keys
+in S
+given loops
+down CHORD
+wait 900
+screen has "@@"
+
+case hold-globe
+covers upper-25-keys
+in S
+given loops
+down GLOBE
+wait 900
+screen has "@@"
+
+case hold-patch
+covers upper-25-keys
+in S
+given loops
+down PATCH
+wait 900
+screen has "@@"
+
+case hold-para
+covers upper-25-keys
+in S
+given loops
+down PARA
+wait 900
+screen has "@@"
+
+case hold-fx
+covers upper-25-keys
+in S
+given loops
+down FX
+wait 900
+screen has "@@"
+
+case hold-seq
+covers upper-25-keys
+in S
+given loops
+down SEQ
+wait 900
+screen has "@@"
+
+case mc-hold-knob-bank
+covers upper-25-keys
+in M
+given loops
+tap BT
+wait 1500
+down KB
+wait 900
+screen has "@@"
+
+case mc-hold-fader-bank
+covers upper-25-keys
+in M
+given loops
+tap BT
+wait 1500
+down FB
+wait 900
+screen has "@@"
+
+case mc-hold-arp
+covers upper-25-keys
+in M
+given loops
+tap BT
+wait 1500
+down ARP
+wait 900
+screen has "@@"
+
+case mc-hold-chord
+covers upper-25-keys
+in M
+given loops
+tap BT
+wait 1500
+down CHORD
+wait 900
+screen has "@@"
+
+case mc-hold-globe
+covers upper-25-keys
+in M
+given loops
+tap BT
+wait 1500
+down GLOBE
+wait 900
+screen has "@@"
+
+case mc-hold-patch
+covers upper-25-keys
+in M
+given loops
+tap BT
+wait 1500
+down PATCH
+wait 900
+screen has "@@"
+
+case mc-hold-para
+covers upper-25-keys
+in M
+given loops
+tap BT
+wait 1500
+down PARA
+wait 900
+screen has "@@"
+
+case mc-hold-fx
+covers upper-25-keys
+in M
+given loops
+tap BT
+wait 1500
+down FX
+wait 900
+screen has "@@"
+
+case mc-hold-seq
+covers upper-25-keys
+in M
+given loops
+tap BT
+wait 1500
+down SEQ
+wait 900
+screen has "@@"
+
+case mc-rest
+covers upper-25-keys
+in M
+given loops
+tap BT
+wait 2500
+screen has "@@"
+
+case mc-turned-knob
+covers upper-25-keys
+in M
+given loops
+tap BT
+wait 1500
+turn K4 -20 over 300
+wait 100
+screen has "@@"
+
+case patch-second-family
+covers upper-25-keys
+in S
+given loops
+down PATCH
+wait 900
+turn K1 12 over 300
+wait 1800
+screen has "@@"
+
+case patch-third-family
+covers upper-25-keys
+in S
+given loops
+down PATCH
+wait 900
+turn K1 24 over 600
+wait 1800
+screen has "@@"
+
+case chord-chosen
+covers upper-25-keys
+in S
+given loops
+down CHORD
+wait 900
+down L4
+wait 250
+screen has "@@"
+
+case globe-d-sharp
+covers upper-25-keys
+in S
+given loops
+down GLOBE
+wait 900
+down L4
+wait 250
+up L4
+wait 100
+screen has "@@"
+
+case fx-freeze
+covers upper-25-keys
+in S
+given loops
+down FX
+wait 900
+down L5
+wait 250
+screen has "@@"
+
+case fx-fader-moved
+covers upper-25-keys
+in S
+given loops
+down FX
+wait 900
+fader F1 100
+fader F1 700
+wait 100
+screen has "@@"
+
+case pad-held
+covers upper-25-keys
+in S
+given loops
+down PAD1
+wait 500
+screen has "@@"
+
+case pad-erasing
+covers upper-25-keys
+in S
+given loops
+down PAD1
+wait 1300
+screen has "@@"
+
+case pad-knob
+covers upper-25-keys
+in S
+given loops
+down PAD1
+wait 500
+turn K1 -15 over 200
+wait 100
+screen has "@@"
+
+case fader-bank-pad
+covers upper-25-keys
+in S
+given loops
+down FB
+wait 900
+down PAD1
+wait 500
+screen has "@@"
+
+case fader-bank-drum
+covers upper-25-keys
+in S
+given loops
+down FB
+wait 900
+tap L1
+wait 500
+screen has "@@"
+
+case drum-held
+covers upper-25-keys
+in S
+down L1
+wait 900
+screen has "@@"
+
+case undo-held
+covers upper-25-keys
+in S
+given loops
+down UNDO
+wait 600
+screen has "@@"
+
+case turned-knob
+covers upper-25-keys
+in S
+turn K4 -20 over 300
+wait 100
+screen has "@@"
+
+case turned-knob-loop
+covers upper-25-keys
+in S
+given loops
+turn K4 -20 over 300
+wait 300
+turn K4 10 over 200
+wait 100
+screen has "@@"
+
+case turned-fader
+covers upper-25-keys
+in S
+fader F1 300
+wait 100
+screen has "@@"
+
+case recording
+covers upper-25-keys
+in S
+given loops
+tap PAD3
+wait 30
+tap U9 90
+wait 500
+screen has "@@"
+
+case clear-all
+covers upper-25-keys
+in S
+given loops
+down UNDO
+wait 10
+down GLOBE
+wait 100
+screen has "@@"
+
+case store-opening
+covers upper-25-keys
+in S
+down OCT-
+wait 10
+down OCT+
+wait 500
+screen has "@@"
+
+case store
+covers upper-25-keys
+in S
+given loops
+down OCT-
+wait 10
+down OCT+
+wait 1400
+up OCT-
+up OCT+
+wait 400
+screen has "@@"
+
+case flat
+covers upper-25-keys
+in S
+given loops
+down KB
+wait 400
+down FB
+wait 400
+screen has "@@"
+
+case tap-patch
+covers upper-25-keys
+in S
+given loops
+tap PATCH
+wait 200
+screen has "@@"
+
+case after-scale-tap
+covers upper-25-keys
+in S
+given loops
+tap SCALE
+wait 2000
+screen has "@@"
+
+case after-all-modes
+covers upper-25-keys
+in S
+given loops
+tap CHORD
+wait 200
+tap ARP
+wait 200
+tap SCALE
+wait 2000
+screen has "@@"
+
+case after-repeat-tap
+covers upper-25-keys
+in S
+given loops
+tap REP
+wait 2000
+screen has "@@"
+
+case station
+covers upper-25-keys
+in S
+given loops
+tap PARA
+wait 2000
+screen has "@@"
+
+case volume-fx-tapped
+covers upper-25-keys
+in S
+given loops
+tap FB
+wait 200
+screen has "@@"
+
+case after-volume-fx
+covers upper-25-keys
+in S
+given loops
+tap FB
+wait 2500
+screen has "@@"
+
+case tap-fx
+covers upper-25-keys
+in S
+given loops
+tap FX
+wait 200
+screen has "@@"
+
+case tap-knob-bank
+covers upper-25-keys
+in S
+given loops
+tap KB
+wait 250
+screen has "@@"
+
+case tap-tempo
+covers upper-25-keys
+in S
+tap GLOBE
+wait 420
+tap GLOBE
+wait 420
+tap GLOBE
+wait 420
+tap GLOBE
+wait 200
+screen has "@@"
+
+case keys-to-ko
+covers upper-25-keys
+in S K
+tap OUT
+wait 250
+screen has "@@"
+
+case after-keys-to-ko
+covers upper-25-keys
+in S K
+tap OUT
+wait 2500
+screen has "@@"

@@ -1,11 +1,12 @@
 name: try
-run-name: "try ${{ inputs.tests }} ${{ inputs.proofs }} ${{ inputs.load && 'load' || '' }}"
+run-name: "try ${{ inputs.tests }} ${{ inputs.proofs }} ${{ inputs.load && 'load' || '' }} ${{ inputs.glass }}"
 on:
   workflow_dispatch:
     inputs:
       tests: {description: test programs of instrument/controls or instrument/sound without _test.c, type: string, default: ''}
       proofs: {description: the last so many lines of breaks.txt or the file names they begin with, type: string, default: ''}
       screen: {description: the screen's player and far tests, type: boolean, default: false}
+      glass: {description: number of a firmware run whose emulated screen is pictured state by state, type: string, default: ''}
       load: {description: build the package and measure the block, type: boolean, default: false}
 concurrency: {group: "try-${{ (endsWith(github.run_number, '0') || endsWith(github.run_number, '2') || endsWith(github.run_number, '4') || endsWith(github.run_number, '6') || endsWith(github.run_number, '8')) && 'even' || 'odd' }}", queue: max}
 permissions: {contents: read}
@@ -44,6 +45,27 @@ jobs:
           exit ${failed:-0}
       - if: always() && inputs.proofs != ''
         run: python3 instrument/controls/breaks.py instrument/controls "$PROOFS"
+  glass:
+    if: inputs.glass != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions: {contents: read, actions: read}
+    env: {GH_TOKEN: '${{ github.token }}', RUN: '${{ inputs.glass }}'}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - uses: AnEntrypoint/smk37-emulator/tool@main
+      - run: gh run download "$RUN" -n firmware -D "$RUNNER_TEMP/firmware"
+      - run: |
+          package=$(find "$RUNNER_TEMP/firmware" -name package.fwsc)
+          sha256sum "$package"
+          smk37 "$package" run all --cases instrument/screen/shots --out "$RUNNER_TEMP/seen" > "$RUNNER_TEMP/played.txt" || true
+          tail -n 5 "$RUNNER_TEMP/played.txt"
+          pip3 install --break-system-packages -q pillow
+          python3 instrument/screen/shots/sheets.py "$RUNNER_TEMP/seen" "$RUNNER_TEMP/glass/sheets"
+          cp "$RUNNER_TEMP"/seen/*.png "$RUNNER_TEMP/played.txt" "$RUNNER_TEMP/glass/"
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: {name: glass, path: '${{ runner.temp }}/glass', retention-days: 30}
   package:
     if: inputs.load
     uses: ./.github/workflows/links.yml

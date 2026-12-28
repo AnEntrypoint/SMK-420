@@ -205,6 +205,9 @@ static void rest_states(void)
     is_said("LOW 12 KEYS: DRUMS");
     is_said("TAP PAD: RECORD");
     is_said("HOLD A BUTTON: HELP");
+    is_said("TAP PATCH: NEXT SOUND");
+    is_said("TAP FX: EFFECTS OFF");
+    is_said("TAP <: UNDO");
     picture(where);
     takes(0);
     takes(1);

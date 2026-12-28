@@ -282,6 +282,12 @@ static const char *stage_notice(const screen_view_t *v)
     return v->notice;
 }
 
+static void stage_taps(screen_t *s)
+{
+    static const char TAP[3][STAGE_SAID] = {"TAP PATCH: NEXT SOUND", "TAP FX: EFFECTS OFF", "TAP <: UNDO"};
+    for (uint32_t n = 0; n < 3u; n++) stage_word(s, 0, 202 + (int32_t)n * 12, 240, 12, TAP[n], SCR_FACE_LABEL, 1, SCR_INK);
+}
+
 static void stage_rest(screen_t *s, const screen_view_t *v, uint32_t scene)
 {
     uint16_t side = scr_side_ink(v);
@@ -313,7 +319,8 @@ static void stage_rest(screen_t *s, const screen_view_t *v, uint32_t scene)
     const char *modes = stage_extra_modes(v, &said);
     if (*modes) stage_row(s, row, modes, STAGE_CREAM);
     else stage_row(s, row, stage_no_loops(v) ? "HOLD A BUTTON: HELP" : "HOLD PAD 2S: ERASE", SCR_FAINT);
-    stage_strip(s, v);
+    if (stage_no_loops(v) && !v->side && !v->station && !(v->extra && v->extra->automation == AUTOMATION_LIVE)) stage_taps(s);
+    else stage_strip(s, v);
 }
 
 static void stage_take(screen_t *s, const screen_view_t *v)
