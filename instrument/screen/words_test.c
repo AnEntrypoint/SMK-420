@@ -111,7 +111,7 @@ static const stage_item_t *find(const char *text)
     return 0;
 }
 
-static void says(const char *text)
+static void is_said(const char *text)
 {
     right(find(text) != 0, "is not said:", text);
 }
@@ -201,16 +201,16 @@ static void rest_states(void)
     starts();
     in_state("rest-empty");
     for (uint32_t c = 0; c < CONTROL_COUNT; c++) { right(row_of(c) && !strcmp(row_of(c), REST[c]), "at rest a control is not named", REST[c]); does_what_it_says(c); }
-    says("LOW 12 KEYS: DRUMS");
-    says("TAP PAD: RECORD");
-    says("HOLD A BUTTON: HELP");
+    is_said("LOW 12 KEYS: DRUMS");
+    is_said("TAP PAD: RECORD");
+    is_said("HOLD A BUTTON: HELP");
     picture(where);
     takes(0);
     takes(1);
     pass(1800);
     in_state("rest-loops");
-    says("TAP PAD: REC/MUTE");
-    says("HOLD PAD 2S: ERASE");
+    is_said("TAP PAD: REC/MUTE");
+    is_said("HOLD PAD 2S: ERASE");
     picture(where);
     keep();
     strikes(0);
@@ -233,7 +233,7 @@ static void held_states(void)
         button(held->button, 1);
         pass(900);
         in_state(held->name);
-        says(held->title);
+        is_said(held->title);
         for (uint32_t c = 0; c < CONTROL_KNOBS; c++) if (held->knob[c]) right(row_of(c) && !strcmp(row_of(c), held->knob[c]), "a knob is not named", held->knob[c]);
         for (uint32_t c = 0; c < CONTROL_FADERS; c++) if (held->fader[c]) right(row_of(F1 + c) && !strcmp(row_of(F1 + c), held->fader[c]), "a fader is not named", held->fader[c]);
         for (uint32_t c = 0; c < CONTROL_COUNT; c++) does_what_it_says(c);
@@ -243,9 +243,9 @@ static void held_states(void)
     }
 }
 
-static void chooses(uint32_t which, const char *word)
+static void picks_key(uint32_t which, const char *word)
 {
-    says(word);
+    is_said(word);
     keep();
     key(which, 90);
     pass(250);
@@ -259,7 +259,7 @@ static void key_states(void)
     pass(900);
     in_state("chord-keys");
     for (uint32_t k = 0; k < 12u; k++) {
-        chooses(k, STAGE_KEY_WORD[PAGE_CHORD][k]);
+        picks_key(k, STAGE_KEY_WORD[PAGE_CHORD][k]);
         right((in.now.chords >> in.now.sound & 1u) && in.now.chord[in.now.sound] == k, "the key does not choose its chord", STAGE_KEY_WORD[PAGE_CHORD][k]);
         right(find(STAGE_KEY_WORD[PAGE_CHORD][k]) && find(STAGE_KEY_WORD[PAGE_CHORD][k])->ink == SCR_GROUND, "the chosen chord is not lit", STAGE_KEY_WORD[PAGE_CHORD][k]);
         if (k == 3u) picture("chord-chosen");
@@ -277,7 +277,7 @@ static void key_states(void)
     static const uint8_t WAVES[5] = {1, 3, 6, 8, 10};
     for (uint32_t n = 0; n < 5u; n++) {
         uint32_t k = WAVES[n], sound = in.now.sound;
-        chooses(k, STAGE_KEY_WORD[PAGE_PARA][k]);
+        picks_key(k, STAGE_KEY_WORD[PAGE_PARA][k]);
         right(in.now.wave[sound] < SND_WAVES, "a black key chooses no wave", STAGE_KEY_WORD[PAGE_PARA][k]);
         key(k, 0);
         pass(100);
@@ -286,7 +286,7 @@ static void key_states(void)
     static const uint8_t TARGETS[7] = {0, 2, 4, 5, 7, 9, 11};
     for (uint32_t n = 0; n < 7u; n++) {
         uint32_t k = TARGETS[n], sound = in.now.sound;
-        chooses(k, STAGE_KEY_WORD[PAGE_PARA][k]);
+        picks_key(k, STAGE_KEY_WORD[PAGE_PARA][k]);
         right(in.now.moves[sound] == n, "a white key does not aim the wobble", STAGE_KEY_WORD[PAGE_PARA][k]);
         key(k, 0);
         pass(100);
@@ -301,25 +301,25 @@ static void key_states(void)
     in_state("globe-keys");
     int drums = in.route.drums_low;
     int any_beat = in.loops.any_beat;
-    chooses(1, "C# ANY BARS");
+    picks_key(1, "C# ANY BARS");
     right(in.loops.any_beat != any_beat, "C# does not change the lengths", "");
-    says("C# EVEN BARS");
+    is_said("C# EVEN BARS");
     key(1, 0);
     pass(100);
     back();
-    chooses(3, "D# NO DRUMS");
+    picks_key(3, "D# NO DRUMS");
     right(in.route.drums_low != drums, "D# does not move the drums", "");
-    says("D# DRUMS");
+    is_said("D# DRUMS");
     picture("globe-drums-off");
     key(3, 0);
     pass(100);
     back();
-    chooses(7, "G LIVE");
+    picks_key(7, "G LIVE");
     right(in.live != 0, "G does not go live", "");
     key(7, 0);
     pass(100);
     back();
-    says("TOP C: CLEAR");
+    is_said("TOP C: CLEAR");
     key(KEY_COUNT - 1u, 90);
     pass(400);
     right(in.loops.loop[0].state == LOOP_EMPTY, "TOP C does not clear", "");
@@ -331,7 +331,7 @@ static void key_states(void)
     button(FX, 1);
     pass(900);
     in_state("fx-keys");
-    for (uint32_t n = 0; n < 6u; n++) says(STAGE_FX_LINE[n]);
+    for (uint32_t n = 0; n < 6u; n++) is_said(STAGE_FX_LINE[n]);
     keep();
     key(4, 90);
     pass(250);
@@ -359,14 +359,14 @@ static void tap_claims(void)
     starts(); tap(NOTE_REPEAT); in_state("tap-repeat"); right(in.now.repeats, "TAP: ON/OFF", "NOTE REPEAT");
     starts(); tap(NOTE_REPEAT); tap(NOTE_REPEAT); in_state("twice-repeat"); right(in.now.value[0][J_REPEAT_LATCH] == VALUE_TOP, "2X: LOCK", "NOTE REPEAT");
     starts(); tap(SCALE); in_state("tap-scale"); right(in.now.scales, "TAP: ON/OFF", "SCALE"); pass(1800); picture("rest-scale");
-    starts(); tap(CHORD); in_state("tap-chord"); right(in.now.chords >> in.now.sound & 1u, "TAP: CHORDS ON/OFF", ""); pass(1800); tap(ARP); tap(SCALE); pass(1800); says("KEYS: BASS ARP CHORD"); picture("rest-all-modes");
-    starts(); tap(PARA); pass(1800); in_state("station"); right(in.station, "TAP: STAY", ""); says("TAP PARA: LEAVE IT"); for (uint32_t c = 0; c < CONTROL_KNOBS; c++) does_what_it_says(c); picture("rest-station");
-    starts(); tap(FADER_BANK); in_state("volume-fx-tapped"); picture("volume-fx-tapped"); pass(2000); says("TAP FADER BANK: OFF"); for (uint32_t c = 0; c < CONTROL_KNOBS; c++) right(row_of(c) && !strcmp(row_of(c), stage_job_word(J_PUMP + c)), "a volume effect is not named", stage_job_word(J_PUMP + c)); picture("rest-volume-fx");
-    starts(); takes(0); tap(FX); in_state("tap-fx"); says("FX CLEAN"); picture("tap-fx");
-    starts(); takes(0); tap(KNOB_BANK); pass(200); in_state("tap-knob-bank"); says("DROP"); picture("tap-knob-bank");
-    starts(); for (uint32_t n = 0; n < 4u; n++) { tap(GLOBE); pass(320); } in_state("tap-tempo"); says("TAP TEMPO"); right(in.beat.bpm != 120000, "TAP 4X: SET", ""); picture("tap-tempo");
+    starts(); tap(CHORD); in_state("tap-chord"); right(in.now.chords >> in.now.sound & 1u, "TAP: CHORDS ON/OFF", ""); pass(1800); tap(ARP); tap(SCALE); pass(1800); is_said("KEYS: BASS ARP CHORD"); picture("rest-all-modes");
+    starts(); tap(PARA); pass(1800); in_state("station"); right(in.station, "TAP: STAY", ""); is_said("TAP PARA: LEAVE IT"); for (uint32_t c = 0; c < CONTROL_KNOBS; c++) does_what_it_says(c); picture("rest-station");
+    starts(); tap(FADER_BANK); in_state("volume-fx-tapped"); picture("volume-fx-tapped"); pass(2000); is_said("TAP FADER BANK: OFF"); for (uint32_t c = 0; c < CONTROL_KNOBS; c++) right(row_of(c) && !strcmp(row_of(c), stage_job_word(J_PUMP + c)), "a volume effect is not named", stage_job_word(J_PUMP + c)); picture("rest-volume-fx");
+    starts(); takes(0); tap(FX); in_state("tap-fx"); is_said("FX CLEAN"); picture("tap-fx");
+    starts(); takes(0); tap(KNOB_BANK); pass(200); in_state("tap-knob-bank"); is_said("DROP"); picture("tap-knob-bank");
+    starts(); for (uint32_t n = 0; n < 4u; n++) { tap(GLOBE); pass(320); } in_state("tap-tempo"); is_said("TAP TEMPO"); right(in.beat.bpm != 120000, "TAP 4X: SET", ""); picture("tap-tempo");
     starts(); takes(0); tap(SEQ); pass(2500); in_state("tap-seq"); right(in.loops.loop[0].state == LOOP_MUTED, "TAP: LOOPS OUT/IN", "");
-    starts(); tap(OUT); in_state("keys-to-ko"); says("KEYS NOW PLAY"); picture("keys-to-ko"); pass(2000); picture("rest-ko");
+    starts(); tap(OUT); in_state("keys-to-ko"); is_said("KEYS NOW PLAY"); picture("keys-to-ko"); pass(2000); picture("rest-ko");
 }
 
 static void other_states(void)
@@ -378,10 +378,10 @@ static void other_states(void)
     strikes(2);
     pass(700);
     in_state("take");
-    says("REC LOOP 3");
-    says("TAP PAD 3: PLAY IT");
-    says("REC: FINISH IT");
-    says("<: THROW IT AWAY");
+    is_said("REC LOOP 3");
+    is_said("TAP PAD 3: PLAY IT");
+    is_said("REC: FINISH IT");
+    is_said("<: THROW IT AWAY");
     picture(where);
     keep();
     tap(REC);
@@ -398,15 +398,15 @@ static void other_states(void)
     pad(0, 100);
     pass(500);
     in_state("pad-held");
-    says("PAD 1 HELD");
-    says("KEEP HOLDING: ERASE");
+    is_said("PAD 1 HELD");
+    is_said("KEEP HOLDING: ERASE");
     for (uint32_t c = 0; c < CONTROL_KNOBS; c++) right(row_of(c) != 0, "a knob of the held pad has no line", where);
     picture(where);
     keep();
     pass(800);
     in_state("erasing");
-    says("ERASE LOOP 1");
-    says("LET GO NOW: KEPT");
+    is_said("ERASE LOOP 1");
+    is_said("LET GO NOW: KEPT");
     picture(where);
     pass(1200);
     right(in.loops.loop[0].state == LOOP_EMPTY, "holding on does not erase", "");
@@ -414,8 +414,8 @@ static void other_states(void)
     knob(K1, -600);
     pass(200);
     in_state("pad-knob");
-    says("KNOB 1 LEVEL");
-    says("LEFT: QUIETER");
+    is_said("KNOB 1 LEVEL");
+    is_said("LEFT: QUIETER");
     picture(where);
     pass(3000);
     right(in.loops.loop[0].state != LOOP_EMPTY, "TURN A KNOB: KEEPS", "did not");
@@ -428,15 +428,15 @@ static void other_states(void)
     button(FADER_BANK, 1);
     pass(900);
     in_state("fader-bank");
-    says("FADER BANK");
-    says("HOLD PAD + TURN:");
-    says("TAP: VOLUME FX");
+    is_said("FADER BANK");
+    is_said("HOLD PAD + TURN:");
+    is_said("TAP: VOLUME FX");
     for (uint32_t c = 0; c < CONTROL_COUNT; c++) does_what_it_says(c);
     picture(where);
     pad(0, 100);
     pass(500);
     in_state("fader-bank-pad");
-    says("LOOP 1 VOLUME");
+    is_said("LOOP 1 VOLUME");
     for (uint32_t c = 0; c < CONTROL_KNOBS; c++) right(row_of(c) && !strcmp(row_of(c), stage_job_word(J_PUMP + c)), "a volume effect is not named", stage_job_word(J_PUMP + c));
     picture(where);
     pad(0, 0);
@@ -455,7 +455,7 @@ static void other_states(void)
     key(0, 90);
     pass(900);
     in_state("drum-held");
-    says("TURN: THIS DRUM ONLY");
+    is_said("TURN: THIS DRUM ONLY");
     picture(where);
     key(0, 0);
     pass(600);
@@ -466,9 +466,9 @@ static void other_states(void)
     button(BACK, 1);
     pass(500);
     in_state("undo-held");
-    says("< HELD");
-    says("+ TURN: BACK TO BASE");
-    says("+ PLAY: ALL SILENT");
+    is_said("< HELD");
+    is_said("+ TURN: BACK TO BASE");
+    is_said("+ PLAY: ALL SILENT");
     picture(where);
     keep();
     tap(GLOBE);
@@ -487,10 +487,10 @@ static void other_states(void)
     knob(K4, -900);
     pass(150);
     in_state("moved-filter");
-    says("KNOB 4 LOWPASS");
-    says("LEFT: DARKER");
-    says("RIGHT: THINNER");
-    says("IT STAYS THERE");
+    is_said("KNOB 4 LOWPASS");
+    is_said("LEFT: DARKER");
+    is_said("RIGHT: THINNER");
+    is_said("IT STAYS THERE");
     picture(where);
     starts();
     takes(0);
@@ -501,7 +501,7 @@ static void other_states(void)
     button(FX, 1); pass(900);
     fader(0, 100); pass(100); fader(0, 700); pass(150);
     in_state("moment-returns");
-    says("LET GO: SPRINGS BACK");
+    is_said("LET GO: SPRINGS BACK");
     picture(where);
     button(FX, 0); pass(600);
 
@@ -514,7 +514,7 @@ static void other_states(void)
         char name[24];
         snprintf(name, sizeof name, "patch-%u", family);
         in_state(name);
-        says("1: FAMILY");
+        is_said("1: FAMILY");
         picture(where);
         pad(5, 100); pass(200); pad(5, 0); pass(200);
         button(PATCH, 0);
@@ -525,15 +525,15 @@ static void other_states(void)
     button(OCTAVE_DOWN, 1); button(OCTAVE_UP, 1);
     pass(500);
     in_state("store-opening");
-    says("KEEP HOLDING BOTH");
+    is_said("KEEP HOLDING BOTH");
     picture(where);
     pass(900);
     button(OCTAVE_DOWN, 0); button(OCTAVE_UP, 0);
     pass(300);
     in_state("store");
-    says("KNOB 1: WHAT");
-    says("KNOB 8: WHERE");
-    says("OCTAVE -: CANCEL");
+    is_said("KNOB 1: WHAT");
+    is_said("KNOB 8: WHERE");
+    is_said("OCTAVE -: CANCEL");
     picture(where);
     for (uint32_t n = 0; n < 8u; n++) { knob(K1, 600); pass(120); char name[24]; snprintf(name, sizeof name, "store-what-%u", n); in_state(name); }
     picture("store-empty");
@@ -545,7 +545,7 @@ static void other_states(void)
     takes(0);
     button(KNOB_BANK, 1); pass(400); button(FADER_BANK, 1); pass(400);
     in_state("flat");
-    says("FLAT");
+    is_said("FLAT");
     picture(where);
     button(FADER_BANK, 0); button(KNOB_BANK, 0); pass(600);
 }
