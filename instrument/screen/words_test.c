@@ -571,7 +571,7 @@ static void key_states(void)
     in_state("globe-keys");
     int drums = in.route.drums_low;
     int any_beat = in.loops.any_beat;
-    picks_key(1, "C# ANY BARS");
+    picks_key(1, "C# ANY BAR");
     right(in.loops.any_beat != any_beat, "C# does not change the lengths", "");
     is_said("C# EVEN BAR");
     key(1, 0);
