@@ -535,3 +535,27 @@ in S K
 tap OUT
 wait 2500
 screen has "@@"
+case mc-hold-note-repeat
+covers upper-25-keys
+in M
+given loops
+tap BT
+wait 1500
+down REP
+wait 900
+screen has "@@"
+case mc-hold-scale
+covers upper-25-keys
+in M
+given loops
+tap BT
+wait 1500
+down SCALE
+wait 900
+screen has "@@"
+case keys-visit-ko
+covers upper-25-keys
+in S K
+down OUT
+wait 600
+screen has "@@"

@@ -43,5 +43,9 @@ Nothing is published or opened upstream.
   tap, a mode or a job that differs from the print. Nothing on the screen repeats the print or a light.
 - The plain-from-print buttons, as tapped: OCTAVE -, OCTAVE +, ARP, NOTE REPEAT, SCALE, CHORD, SEQ PLAY, SEQ REC. The list is
   the `PRINT` table in `screen/words_test.c`, where `buttons_are_clear` and `every_tap_is_named` hold the rule.
+- Held pages name a tap only where the print does not: ARP, NOTE REPEAT and SCALE name their double tap, CHORD none. The
+  keys screen after `>` says that a tap stays and a hold visits.
+- The `glass` artifact carries `captions.txt` (one line per picture, from `screen/shots/captions.txt`); add a caption with
+  each new case.
 - The rest screen is rows of 13 px in the small face: knobs, faders, what the keys play where that is not the print, then
   what the other buttons do. It shows no loop blocks; the pad lights show the loops.

@@ -1,0 +1,61 @@
+rest-empty	At rest with no loop: every control and button says what it does.
+rest-loops	At rest with two loops: the pads can record, mute or erase.
+rest-sixteen-loops	At rest with all sixteen loops full.
+hold-knob-bank	KNOB BANK held: eight knobs that act on the whole mix.
+hold-fader-bank	FADER BANK held: volume effects and picking a loop or drum.
+hold-arp	ARP held: what the knobs set for the arpeggio.
+hold-note-repeat	NOTE REPEAT held: rate and feel of the drum rolls.
+hold-scale	SCALE held: scale and root.
+hold-chord	CHORD held: which chord the keys play.
+hold-globe	GLOBE held: tempo, groove and whole-set actions on the low keys.
+hold-patch	PATCH held: the sounds to choose from.
+hold-para	PARA held: the inside of the sound.
+hold-fx	FX held: effects and throws.
+hold-seq	SEQ held: length, speed and picking loops.
+mc-hold-knob-bank	KNOB BANK held on the MC-420.
+mc-hold-fader-bank	FADER BANK held on the MC-420.
+mc-hold-arp	ARP held with the MC-420.
+mc-hold-chord	CHORD held with the MC-420.
+mc-hold-globe	GLOBE held on the MC-420.
+mc-hold-patch	PATCH held on the MC-420.
+mc-hold-para	PARA held on the MC-420.
+mc-hold-fx	FX held on the MC-420.
+mc-hold-seq	SEQ held with the MC-420.
+mc-rest	At rest on the MC-420 side.
+mc-turned-knob	A knob being turned on the MC-420 side.
+patch-second-family	PATCH held: the second family of sounds.
+patch-third-family	PATCH held: the drum kits.
+chord-chosen	A chord just chosen under CHORD.
+globe-d-sharp	GLOBE held after the D sharp key.
+fx-freeze	FX held with the freeze key down.
+fx-fader-moved	A fader moved while FX is held.
+pad-held	A pad held: its own knobs, and erase if kept.
+pad-erasing	A pad held long enough to erase its loop.
+pad-knob	A knob turned while a pad is held.
+fader-bank-pad	A loop picked under FADER BANK.
+fader-bank-drum	A drum picked under FADER BANK.
+drum-held	A drum key held: its own knobs.
+undo-held	The < button held: what each second button does.
+turned-knob	A knob being turned.
+turned-knob-loop	A knob turned while a loop records its move.
+turned-fader	A fader being moved.
+recording	A take running: how to finish or drop it.
+clear-all	Just after < and GLOBE.
+store-opening	Both OCTAVE buttons held: the store page opening.
+store	The store page.
+flat	Both BANK buttons: a loop flattened.
+tap-patch	Just after a tap on PATCH: the next sound.
+after-scale-tap	At rest with a scale on.
+after-all-modes	At rest with arpeggio, chord and scale on.
+after-repeat-tap	At rest after a tap on NOTE REPEAT.
+station	At rest with PARA knobs kept.
+volume-fx-tapped	Just after a tap on FADER BANK: volume effects on.
+after-volume-fx	At rest with volume effects running.
+tap-fx	Just after a tap on FX.
+tap-knob-bank	Just after a tap on KNOB BANK.
+tap-tempo	Tapping the tempo on GLOBE.
+keys-to-ko	Just after a tap on >: the keys play the KO.
+after-keys-to-ko	At rest with the keys on the KO.
+mc-hold-note-repeat	NOTE REPEAT held with the MC-420.
+mc-hold-scale	SCALE held with the MC-420.
+keys-visit-ko	The > button held: the keys visit the KO.

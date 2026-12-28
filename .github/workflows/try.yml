@@ -63,6 +63,7 @@ jobs:
           pip3 install --break-system-packages -q pillow
           python3 instrument/screen/shots/sheets.py "$RUNNER_TEMP/seen" "$RUNNER_TEMP/glass/sheets"
           cp "$RUNNER_TEMP"/seen/*.png "$RUNNER_TEMP/played.txt" "$RUNNER_TEMP/glass/"
+          python3 instrument/screen/shots/captions.py "$RUNNER_TEMP/glass" instrument/screen/shots/captions.txt
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with: {name: glass, path: '${{ runner.temp }}/glass', retention-days: 30}
