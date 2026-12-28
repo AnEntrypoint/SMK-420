@@ -464,6 +464,12 @@ static void stage_hold(screen_t *s, const screen_view_t *v)
     uint32_t row = 4u + stage_faders(s, v, 4);
     switch (page) {
     case PAGE_FX: stage_fx_keys(s, v, row, SCR_INK); break;
+    case PAGE_PATCH:
+        stage_row(s, row, "PAD: SOUND", SCR_INK);
+        stage_row(s, row + 1u, "LOW C-A: SAVE/PLAY", STAGE_CREAM);
+        stage_row(s, row + 2u, v->side ? "A#: DRUM REC" : "A#: AS DRUM", SCR_INK);
+        stage_row(s, row + 3u, v->side ? "B: SAMPLE REC" : "B: PHRASE", SCR_INK);
+        break;
     case PAGE_PARA: if (!v->side) stage_keys(s, v, page, row, SCR_INK); break;
     case PAGE_CHORD: stage_keys(s, v, page, row, SCR_INK); break;
     case PAGE_GLOBE:
