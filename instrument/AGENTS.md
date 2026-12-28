@@ -47,5 +47,9 @@ Nothing is published or opened upstream.
   keys screen after `>` says that a tap stays and a hold visits.
 - The `glass` artifact carries `captions.txt` (one line per picture, from `screen/shots/captions.txt`); add a caption with
   each new case.
+- Screens that do not list the other buttons, because they are the answer to one press and leave by themselves: the value
+  of a turned knob or fader, the notes after a tap on FX, KNOB BANK or GLOBE, FLAT, erasing, the store opening.
+- Why the rest screen is laid out this way: the player could not tell at power-on what any button does. The taps that stood
+  alone at the bottom and the loop blocks made way for one line per control; the knob jobs went to the small face to make room.
 - The rest screen is rows of 13 px in the small face: knobs, faders, what the keys play where that is not the print, then
   what the other buttons do. It shows no loop blocks; the pad lights show the loops.
