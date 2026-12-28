@@ -311,13 +311,13 @@ static void stage_rest_buttons(screen_t *s, const screen_view_t *v, uint32_t lin
 {
     int live = v->extra && v->extra->automation == AUTOMATION_LIVE, out = v->keys_to == SCR_TO_KO || v->low_to == SCR_TO_KO;
     const char *bt = v->link != SCR_LINK_THERE ? "" : v->side ? "BT: TO SMK" : "BT: MC-420";
-    stage_pair(s, line, stage_no_loops(v) ? "PAD: RECORD" : "PAD: REC/MUTE", stage_no_loops(v) ? "" : "PAD 2S: ERASE", SCR_INK, SCR_INK);
-    stage_pair(s, line + 1u, live ? "FADER BANK: FX OFF" : "FADER BANK: VOLUME FX", "<: UNDO", live ? STAGE_ORANGE : STAGE_CREAM, STAGE_CREAM);
-    stage_pair(s, line + 2u, "PATCH: NEXT SOUND", "FX: CLEAN", STAGE_CREAM, STAGE_CREAM);
-    stage_pair(s, line + 3u, "KNOB BANK: DROP", stage_seq_tap(v), STAGE_CREAM, STAGE_CREAM);
-    stage_pair(s, line + 4u, "GLOBE 4X: TEMPO", out ? ">: KO OFF" : ">: KO", STAGE_CREAM, STAGE_CREAM);
-    stage_pair(s, line + 5u, v->station ? "PARA: LEAVE KNOBS" : "PARA: KEEP KNOBS", bt, v->station ? STAGE_PINK : STAGE_CREAM, v->side ? scr_side_ink(v) : STAGE_CREAM);
-    stage_pair(s, line + 6u, "2X ARP: LOCK", "2X REPEAT: LOCK", STAGE_CREAM, STAGE_CREAM);
+    stage_pair(s, line, stage_no_loops(v) ? "PAD: RECORD" : "PAD: REC/MUTE", stage_no_loops(v) ? "" : "PAD 2S: ERASE", STAGE_CREAM, SCR_INK);
+    stage_pair(s, line + 1u, live ? "FADER BANK: FX OFF" : "FADER BANK: VOLUME FX", "<: UNDO", live ? STAGE_ORANGE : STAGE_CREAM, SCR_INK);
+    stage_pair(s, line + 2u, "PATCH: NEXT SOUND", "FX: CLEAN", STAGE_CREAM, SCR_INK);
+    stage_pair(s, line + 3u, "KNOB BANK: DROP", stage_seq_tap(v), STAGE_CREAM, SCR_INK);
+    stage_pair(s, line + 4u, "GLOBE 4X: TEMPO", out ? ">: KO OFF" : ">: KO", STAGE_CREAM, SCR_INK);
+    stage_pair(s, line + 5u, v->station ? "PARA: LEAVE KNOBS" : "PARA: KEEP KNOBS", bt, v->station ? STAGE_PINK : STAGE_CREAM, v->side ? scr_side_ink(v) : SCR_INK);
+    stage_pair(s, line + 6u, "2X ARP: LOCK", "2X REPEAT: LOCK", STAGE_CREAM, SCR_INK);
     stage_pair(s, line + 7u, "2X SCALE: NEXT", "HOLD: MORE", STAGE_CREAM, SCR_INK);
     stage_pair(s, line + 8u, "BOTH OCT 1S: STORE", "", STAGE_CREAM, STAGE_CREAM);
 }
