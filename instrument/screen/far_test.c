@@ -49,6 +49,7 @@ static void compare(uint32_t line)
         same(line, "a state", view.loop[i].state, SHOWN[told.state[i]]);
         if (told.state[i]) same(line, "a volume", view.loop[i].level, told.volume[i]);
         if (told.state[i] >= FAR_PLAYS) same(line, "what a loop holds", far.holds[i], told.holds[i]);
+        if (told.state[i] >= FAR_PLAYS) same(line, "the sign of what a loop holds", view.loop[i].sign, told.holds[i] & FAR_HOLDS_DRUMS ? 'D' : told.holds[i] & FAR_HOLDS_KEYS ? 'K' : told.holds[i] & FAR_HOLDS_INPUT ? 'I' : 0);
     }
     same(line, "undo", far.undo, told.undo);
     same(line, "the loop of undo", far.undo_loop, told.undo_loop);

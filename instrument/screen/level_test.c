@@ -145,6 +145,8 @@ static void whole_view(void)
     loops.waits = 0;
     loops.loop[2].state = LOOP_PLAYING;
     uint32_t origin = loops.loop[0].origin;
+    uint16_t room = loops.loop[0].room;
+    loops.loop[0].room = (uint16_t)(room + TICKS_A_BEAT);
     loops.loop[0].origin = now + 200u;
     looks(now, ms + 1010u);
     expect((view.beat - view.loop[0].start) % view.loop[0].length < view.loop[0].length && view.beat - view.loop[0].start < 1u << 20, "a loop that begins later has a place now", (int32_t)(view.beat - view.loop[0].start), 0);
@@ -153,6 +155,7 @@ static void whole_view(void)
     looks(now, ms + 1010u);
     expect((view.beat - view.loop[0].start) % view.loop[0].length == early, "the same place when it begins rounds later", (int32_t)((view.beat - view.loop[0].start) % view.loop[0].length), (int32_t)early);
     loops.loop[0].origin = origin;
+    loops.loop[0].room = room;
     loops_record(&loops, 10, now, 0);
     loops_note(&loops, 1, 60, 90, now);
     looks(now + 10u, ms + 1020u);

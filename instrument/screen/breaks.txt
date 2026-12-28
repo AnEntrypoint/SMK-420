@@ -10,13 +10,13 @@ player.h|read_test.c|v->tempo = (uint16_t)((i->beat.follows ? i->beat.far_bpm : 
 player.h|read_test.c|v->sound = set_sound(&i->now, sound)->name;|v->sound = set_sound(&i->now, (sound + 1u) % 4u)->name;
 screen.h|read_test.c|(int32_t)(taken / SCR_BAR) + 1);|(int32_t)(taken / SCR_BAR));
 screen.h|values_test.c|    if (length) taken %= length;\n|
-player.h|read_test.c|1u << i->now.root % 12u : 0u;|1u << (i->now.root + 1u) % 12u : 0u;
+player.h|view_test.c|1u << i->now.root % 12u : 0u;|1u << (i->now.root + 1u) % 12u : 0u;
 ../controls/loops.h|read_test.c|if (loop_sounds(p)) loop_reads(|if (loop_full(p)) loop_reads(
 ../controls/loops.h|read_test.c|if (loop_sounds(p)) loop_reads(|if (0) loop_reads(
 stage_draw.h|read_test.c|done = i->at - left;|done = i->at / 2 - left;
 stage.h|read_test.c|    i->paper = v->runs ? STAGE_CREAM : SCR_FAINT;|    i->paper = STAGE_CREAM;
 far.h|read_test.c|SCR_RECORDS, SCR_RECORDS, SCR_PLAYS, SCR_MUTED};|SCR_RECORDS, SCR_RECORDS, SCR_PLAYS, SCR_PLAYS};
-far.h|read_test.c|holds & FAR_HOLDS_KEYS ? 'K'|holds & FAR_HOLDS_KEYS ? 'D'
+far.h|far_test.c|holds & FAR_HOLDS_KEYS ? 'K'|holds & FAR_HOLDS_KEYS ? 'D'
 far.h|read_test.c|        to->start = start - f->origin;|        to->start = start;
 far.h|view_test.c|        if (!own_take) {|        if (!own_take \p\p v->side == SIDE_MC420) {
 screen.h|values_test.c|84914u|89914u
