@@ -11,7 +11,7 @@ export const installPage = ({ repo, packages, product, stock }) => {
   const tested = packages[0];
   const choice = (p, i) => `<p><label><input type="radio" name="pkg" value="${p.id}"${i ? '' : ' checked'}> <b>${p.title}</b>, version <a href="${repo}/commit/${p.commit}">${p.id}</a>, built ${p.built} by <a href="${repo}/actions/runs/${p.run}">run ${p.run}</a>. ${p.says}</label><br><span class="soft sum">SHA-256 ${p.sha256}</span><br><a href="firmware/${p.file}">Download ${p.file}</a></p>`;
   return `<div class="text"><h1>Install SMK-420</h1>
-<div class="state"><p><strong>Version ${tested.id} was installed on one SMK-37 Elite on 26 December came up as the SMK-420 USB audio and MIDI device, sounded a note, and its owner has used it to make a few casual tracks. No single feature was separately verified on it.</strong> No independent auditor has signed it. Going back to V016 is <a href="#way-back">not proven</a>. A mistake can cost the factory calibration, which cannot be made again.</p></div>
+<div class="state"><p><strong>Version ${tested.id} was installed on one SMK-37 Elite on 26 December. It came up as the SMK-420 USB audio and MIDI device, sounded a note, and its owner has used it to make a few casual tracks. No single feature was separately verified on it.</strong> No independent auditor has signed it. Going back to V016 is <a href="#way-back">not proven</a>. A mistake can cost the factory calibration, which cannot be made again.</p></div>
 <h2 id="need">What you need</h2>
 <ul>
 <li>An <strong>SMK-37 Elite</strong> with the maker's <strong>V016</strong> on it. Not V013 or V015, not the SMK-37 Pro, not the MKE-P37.</li>
@@ -61,17 +61,19 @@ ${NEEDS.map(n => `<p><label><input type="checkbox" class="need"> ${n}</label></p
 <table class="stack"><thead><tr><th>Thing</th><th>State</th></tr></thead><tbody>
 <tr><th scope="row">${tested.id} on a keyboard</th><td>One keyboard, since 26 December, installed from V016 with M-Flasher. It came up as the SMK-420 USB audio and MIDI device, a note sounded, and its owner used it to make a few casual tracks. No individual feature was separately verified: sounds, timing, loops, pads, screen, storing and Bluetooth are all <b>not separately tested</b>.</td></tr>
 <tr><th scope="row">f4b1fa3 on a keyboard</th><td>Never.</td></tr>
+<tr><th scope="row">9e14f09 on a keyboard</th><td>Never. Its screen has never been seen on a keyboard.</td></tr>
 <tr><th scope="row">The installer in this page on a keyboard</th><td>Never.</td></tr>
 <tr><th scope="row">Way back to V016</th><td>Not proven on a keyboard.</td></tr>
 <tr><th scope="row">Download mode from SMK-420</th><td>In the emulator only.</td></tr>
-<tr><th scope="row">Built and checked by the project's own machines</th><td>f4b1fa3 in an emulator: firmware, controls, screen, link and bounds checks were right. The sound check of made-up extreme sets fails: such a set takes longer than its time and loses notes.</td></tr>
+<tr><th scope="row">Built and checked by the project's own machines</th><td>f4b1fa3 and 9e14f09 were built and played in an emulator, and <b>not all their checks pass</b>: see the next row. The sound check of made-up extreme sets failed on f4b1fa3: such a set takes longer than its time and loses notes. 69b0144 has not been compared.</td></tr>
+<tr><th scope="row">The full set of playing checks</th><td><b>Not passed.</b> Ten required checks fail on 9e14f09 (<a href="${repo}/actions/runs/52362665950">run 52362665950</a>), and the same ten on f4b1fa3 (<a href="${repo}/actions/runs/52383399075">run 52383399075</a>). The cause has not been found: it can be in the firmware or in the check. These did not come out as expected:<ul><li>the pitch and mod wheels, alone and with a KO;</li><li>ending one recording by pressing the next empty pad, alone and with a KO;</li><li>setting the level of a loop with the faders under FADER BANK;</li><li>changing speed, note length and pitch of the loops under SEQ;</li><li>choosing what a movement changes under PARA;</li><li>the arpeggio staying with its sound;</li><li>holding PARA, coming from a dub sound and back, with an MC-420;</li><li>the controls inside a sound under PARA.</li></ul>Other checks that are not required failed too. They have not been compared.</td></tr>
 <tr><th scope="row">Independent auditor</th><td>Has signed no build.</td></tr>
-<tr><th scope="row">Release and attestation</th><td>Neither package is a release, and neither has a build attestation. They are the files of the builds named here, copied unchanged.</td></tr>
+<tr><th scope="row">Release and attestation</th><td>No package here is a release, and none has a build attestation. They are the files of the builds named here, copied unchanged.</td></tr>
 <tr><th scope="row">Calibration</th><td>SMK-420 does not write it. V016 itself erases it when the mark of its data area is missing.</td></tr>
 <tr><th scope="row">A KO, an MC-420, a pedal</th><td>Not shown with the real things.</td></tr>
-<tr><th scope="row">Wi-Fi and Ableton Link</th><td>A separate build that nobody has tried. It is not offered here, and these two packages hold no Wi-Fi.</td></tr></tbody></table>
+<tr><th scope="row">Wi-Fi and Ableton Link</th><td>A separate build that nobody has tried. It is not offered here, and the packages here hold no Wi-Fi.</td></tr></tbody></table>
 <h2 id="contents">What is in which package</h2>
-<p><strong>In f4b1fa3 and not on any keyboard yet</strong> (beyond ${tested.id}):</p>
+<p><strong>In f4b1fa3 and 9e14f09, and not on any keyboard yet</strong> (beyond ${tested.id}):</p>
 <ul>
 <li>Six faults of the controls repaired: the first note of ARP and NOTE REPEAT after a restart of the loops, volume effects of a first take, a bend held in steps, following the MC-420's beat, the greeting with USB and Bluetooth at once, a muted loop with a speed move.</li>
 <li>RESAMPLE on its own loops: GLOBE and low F#.</li>
@@ -81,7 +83,8 @@ ${NEEDS.map(n => `<p><label><input type="checkbox" class="need"> ${n}</label></p
 <li>Twelve controls of its own under PARA for each sound; BAND and DIRT follow the knob under a held note.</li>
 <li>Smaller repairs of Bluetooth, USB, restarting after a crash and the update loader.</li>
 </ul>
-<p><strong>In neither package:</strong> the new screen that says in plain words what each control does. It is what the <a href="index.html">Play</a> and <a href="controls.html#screen">Controls</a> pages show, and it has never been on a keyboard: both packages draw the older picture screen; the inputs on GLOBE with low G# and A#; SCATTER; the further synth engines.</p>
+<p><strong>Only in 9e14f09:</strong> the <a href="screens.html">new screen</a> that says in plain words what the controls and buttons do. It has never been on a keyboard; ${tested.id} and f4b1fa3 draw the older picture screen. Apart from the screen, 9e14f09 is built from the same firmware source as f4b1fa3.</p>
+<p><strong>In no package here:</strong> the inputs on GLOBE with low G# and A#; SCATTER; the further synth engines.</p>
 <h2 id="other">Other installers</h2>
 <p><strong>Do not let another firmware's installer update SMK-420.</strong> It answers like Melodee, so Melodee's installer offers an update that replaces it and clears its stored sets.</p></div>`;
 };

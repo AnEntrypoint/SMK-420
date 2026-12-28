@@ -158,28 +158,32 @@ for (const button of ['', 0, 1, 6, 7, 8, 9, 10, 12, 13, 14, 15]) {
 }
 e.start();
 live.run(3000);
-const words = () => { live.settle(); return live.words().join('\n'); }, still = words(), keys = still.split('\n').find(w => w.startsWith('KEYS: '));
+const words = () => { live.settle(); return live.words().join('\n'); }, still = words(), low = 'LOW 12: DRUMS';
 live.tap(6);
 live.run(3000);
 live.tap(9);
 live.run(3000);
 const on = words();
-must('buttons that are on show in their own lights and are named on the keys line, and no other word changes', live.lights()[48 + 6] === 2 && live.lights()[48 + 9] === 2 && keys !== undefined && on === still.replace(keys, keys + ' ARP CHORD'), [live.lights()[48 + 6], live.lights()[48 + 9], still, on]);
+must('buttons that are on show in their own lights and are named on the keys line, and no other word changes', live.lights()[48 + 6] === 2 && live.lights()[48 + 9] === 2 && still.split('\n').includes(low) && on === still.replace(low, low + '\nARP CHORD'), [live.lights()[48 + 6], live.lights()[48 + 9], still, on]);
 live.tap(6);
 live.run(500);
 live.tap(9);
 live.run(3000);
 must('switched off again, the screen says what it said before', words() === still, words());
-const block = () => { live.settle(); const c = new Uint16Array(e.memory.buffer, e.at_dots(), 240 * 240); let sum = 0; for (let y = 202; y < 232; y++) for (let x = 2; x < 26; x++) { const d = c[y * 240 + x]; sum += (d >> 11) + (d >> 6 & 31) + (d & 31); } return sum; }, bare = block();
+const block = () => { live.settle(); const c = new Uint16Array(e.memory.buffer, e.at_dots(), 240 * 240); let sum = 0; for (let y = 202; y < 232; y++) for (let x = 2; x < 26; x++) { const d = c[y * 240 + x]; sum += (d >> 11) + (d >> 6 & 31) + (d & 31); } return sum; };
+const pad = () => live.lights().slice(0, 3), says = (...wanted) => wanted.every(w => words().split('\n').includes(w));
+must('with no loop the screen offers to record', says('PAD: RECORD', 'SEQ: LOOPS OFF') && !says('PAD 2S: ERASE'), words());
 live.pad(0);
 for (let i = 0; i < 4; i++) { live.key(14 + i, 100, 200); live.run(280); }
+must('a running take is drawn as a block at the bottom of the screen', block() > 0, block());
 live.pad(0);
 live.run(3000);
-const bright = block();
+const plays = pad();
+must('a playing loop lights its pad green, and the screen offers to mute or erase it', plays[1] > plays[0] && says('PAD: REC/MUTE', 'PAD 2S: ERASE', 'SEQ: LOOPS OFF'), [plays, words()]);
 live.pad(0);
 live.run(1500);
-const dim = block();
-must('a loop has a block at the bottom of the screen, dim when it is muted', bright > dim && dim > bare, [bare, dim, bright]);
+const muted = pad();
+must('a muted loop lights its pad yellow, and the screen offers the loops back', muted[0] > 0 && muted[1] > 0 && muted.join() !== plays.join() && says('SEQ: LOOPS ON'), [muted, words()]);
 must('FX held renames the knobs', holds[14].dials[0][0] === 'TAIL' && holds[''].dials[0][0] === 'REVERB', [holds[14].dials[0], holds[''].dials[0]]);
 await writeFile(to + '/holds.json', JSON.stringify(holds));
 e.start();

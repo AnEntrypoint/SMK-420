@@ -54,6 +54,10 @@ thead th { border-top: 0; color: var(--soft); font-weight: 500; }
 .text li:has(.show) { position: relative; padding-right: 9rem; min-height: 3rem; }
 .text li .show { position: absolute; right: 0; top: -.4rem; }
 .tasks span { display: block; color: var(--soft); }
+.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 240px)); gap: 1.25rem 1rem; align-items: start; margin: 1rem 0; }
+.shots figure { margin: 0; }
+.shots img { display: block; width: 100%; height: auto; border-radius: 6px; }
+.shots figcaption { font-size: .9rem; line-height: 1.35; margin-top: .35rem; }
 .first { grid-template-columns: repeat(4, auto); justify-content: start; gap: .5rem 1rem; margin: .5rem 0; }
 .first li { border: 0; }
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin: .75rem 0; }

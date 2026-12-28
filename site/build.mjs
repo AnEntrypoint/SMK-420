@@ -6,6 +6,7 @@ import { DEMOS } from './content/demos.mjs';
 import { rescue } from './content/rescue.mjs';
 import { productOf, Package } from '../web/fm1pkg.js';
 import { pages, sheet } from './content/pages.mjs';
+import { shots } from './content/screens.mjs';
 import { stateOf } from './content/faults.mjs';
 import { changedRows, proofOf, rowsOfKnob, rowsOfLowKeys } from './marks.mjs';
 import { faultsOf, judge } from './proofs/sheet.mjs';
@@ -118,13 +119,21 @@ for (const f of ['LICENSE', 'LICENSING.md']) await cp(root + f, out + '/firmware
 await cp(root + 'LICENSES', out + '/firmware/LICENSES', { recursive: true });
 await mkdir(out + '/lib/install', { recursive: true });
 for (const f of ['fm1pkg.js', 'fm1ota.js', 'install/transfer.js', 'install/keepalive.js', 'install/progress.js']) await cp(root + 'web/' + f, out + '/lib/' + f);
+const screens = shots(await read(here + 'screens/captions.txt')), pictures = (await readdir(here + 'screens')).filter(f => f.endsWith('.png'));
+if (screens.map(s => s.file).sort().join() !== pictures.sort().join()) throw new Error('site/screens: the pictures and captions.txt do not name the same files');
+await mkdir(out + '/screens', { recursive: true });
+for (const s of screens) {
+  const bytes = await readFile(here + 'screens/' + s.file);
+  if (bytes.readUInt32BE(16) !== 240 || bytes.readUInt32BE(20) !== (s.played ? 340 : 240)) throw new Error('site/screens/' + s.file + ' is not the size its source draws');
+  await writeFile(out + '/screens/' + s.file, bytes);
+}
 const changes = git('log', '-12', '--format=%h%x09%cs%x09%s', '--', 'instrument/controls', 'instrument/sound', 'instrument/screen', 'firmware').split('\n').map(l => { const [h, d, text] = l.split('\t'); return { id: h, date: d, text: text.replace(/ ?\[skip ci\]/, '') }; });
 
 const brief = Object.fromEntries(facts.jobs.filter(j => j.brief && j.name.length > 6 && j.brief !== j.name).map(j => [j.name, j.brief]));
 const start = holds[''], tapes = JSON.parse(await read(here + 'recordings/list.json'));
 for (const p of tapes.pieces) await cp(here + 'recordings/' + p.file + '.mp3', out + '/' + p.file + '.mp3');
 for (const f of (await readdir(live)).filter(f => /^hold(s\.json|-\d+\.png)$/.test(f))) await cp(live + '/' + f, out + '/' + f);
-const context = { bankTables, bankMark, proof, played, tally, brief, start, tapes, facts, demos: DEMOS, esc, repo, commit, date, analysis, changes, partsHtml, install: offer, kb: f => sizes[f] };
+const context = { bankTables, bankMark, proof, played, tally, brief, start, tapes, facts, demos: DEMOS, esc, repo, commit, date, analysis, changes, partsHtml, install: offer, screens, kb: f => sizes[f] };
 const all = pages(context), nav = all.filter(p => p.nav);
 const shell = (p, body, print = false) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(p.title)}</title><meta name="description" content="${esc(p.description)}"><meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff"><meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d0e11"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; ${p.installer ? 'worker-src blob:; ' : ''}style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">${print ? '<link rel="stylesheet" href="sheet.css">' : `<link rel="stylesheet" href="style.css"><link rel="preload" href="inter-tight.woff2" as="font" type="font/woff2" crossorigin>`}<link rel="icon" href="icon.svg" type="image/svg+xml"></head>
@@ -151,6 +160,7 @@ const index = [];
 const ALSO = { loop: 'record first start', echo: 'delay throw dub', dub: 'dub loop hear listen', undo: 'back mistake delete', mute: 'stop silence', drop: 'filter build', store: 'save keep load memory preset', keep: 'forgot capture last', ko: 'ep-133 ep-40 midi' };
 for (const d of DEMOS) index.push([d.title, d.short, 'play.html#' + ({ store: 'store', dub: 'dub', echo: 'dub', drop: 'drop', ko: 'ko' }[d.id] || 'first'), ALSO[d.id]]);
 index.push(['Go back to V016', 'Back up, the way back, what not to do, what you see.', 'rescue.html', 'restore return factory original stock flash backup calibration reset brick dead']);
+index.push(['Screens', 'Every screen of the newest build as a picture.', 'screens.html', 'display picture words rest power on']);
 index.push(['Install', 'Install an unproven build, and what is not proven.', 'install.html', 'download flash firmware update pro elite mke package sha']);
 index.push(['Stuck note: all notes off', 'Hold < and press SEQ PLAY.', 'controls.html#back', 'hangs panic hanging']);
 index.push(['Every function and its proof', 'What was played, right, wrong or not known.', 'proofs/', 'test coverage status']);
@@ -167,6 +177,6 @@ facts.kits.forEach((k, p) => { if (k.name) index.push([k.name, 'Drum kit, pad ' 
 await writeFile(out + '/search.json', JSON.stringify(index));
 await writeFile(out + '/parts.json', JSON.stringify(Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, v.replace(/ id="[^"]*"|<img class="glass"[^>]*>/g, '')]))));
 await writeFile(out + '/demos.json', JSON.stringify(DEMOS.map(({ id, short, says, events, before }) => ({ id, short, says, events, before }))));
-const kept = (await readdir(out)).filter(f => f !== 'sw.js' && f !== 'proofs' && !['firmware', 'lib', 'install.html', 'install.js'].includes(f) && !f.endsWith('.mp3') && f !== '404.html' && f !== 'index.html');
+const kept = (await readdir(out)).filter(f => f !== 'sw.js' && f !== 'proofs' && !['firmware', 'lib', 'screens', 'install.html', 'install.js'].includes(f) && !f.endsWith('.mp3') && f !== '404.html' && f !== 'index.html');
 await writeFile(out + '/sw.js', (await read(here + 'look/sw.js')).replace('%BUILD%', id + '-' + commit.slice(0, 7)).replace('%FILES%', JSON.stringify(['./', 'proofs/', 'proofs/sheet.mjs', 'proofs/proofs.json', 'proofs/history.json', ...kept])));
 console.log(all.length + 2, 'pages,', kept.length + 1, 'files for offline');

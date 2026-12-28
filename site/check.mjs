@@ -32,7 +32,7 @@ for (const f of html) {
     if (/^[a-z]+:/.test(to)) { no(f, 'link to an unlisted place: ' + to); continue; }
     const [path, hash] = to.split('#'), name = path === './' ? 'index.html' : path || f;
     if (path === 'proofs/') continue;
-    if (path.startsWith('firmware/')) { if (!await stat(out + '/' + path).catch(() => null)) no(f, 'broken link ' + to); continue; }
+    if (path.startsWith('firmware/') || path.startsWith('screens/')) { if (!await stat(out + '/' + path).catch(() => null)) no(f, 'broken link ' + to); continue; }
     if (!files.includes(name)) no(f, 'broken link ' + to);
     else if (hash && !ids[name]?.includes(hash)) no(f, 'no such place ' + to);
   }
