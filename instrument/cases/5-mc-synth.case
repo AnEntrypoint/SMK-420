@@ -159,6 +159,7 @@ down PARA
 given hold
 turn K4 3 over 450
 up PARA
+wait 200
 clear
 turn K4 3 over 450
 radio turns 16 23

@@ -111,7 +111,7 @@ covers arp@tap chord@tap patch@tap
 in S
 tap ARP
 light ARP on
-wait 100
+wait 400
 down ARP
 given hold
 knob K3 shows "ROLL"

@@ -56,8 +56,6 @@ light PARA faint
 case low-octave-under-para-in-s-and-ko
 covers low-octave@para:s
 in S K
-tap PATCH
-wait 40
 down PARA
 wait 400
 tap L1

@@ -209,9 +209,11 @@ tap PAD1
 fader F2 900
 fader F2 0
 up FB
-listen drums 2000
-drums lacks key U1
-drums onsets 4 every 500
+listen held 1400
+held lacks key U1
+held onsets 3 every 500
+listen round 2000
+round has key U1
 light PAD2 green
 
 case drums-leave-the-low-keys
@@ -383,11 +385,9 @@ phrase onsets 3 every 200
 case para-inside-the-sound
 covers para@tap:s k1@para:s k2@para:s k3@para:s k4@para:s k5@para:s k6@para:s k7@para:s k8@para:s f1-f4@para low-octave@para:s
 in S
-tap PATCH
-wait 40
 down PARA
 given hold
-knob K1 named MONO
+knob K1 named POLY
 knob K2 named "BEND TIME"
 knob K3 named PRESS
 knob K4 named STRIKE
@@ -413,8 +413,6 @@ knob K4 named FILTER
 case motion-target
 covers low-octave@para:s k2@para:s
 in S
-tap PATCH
-wait 40
 down PARA
 wait 400
 tap L6

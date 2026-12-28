@@ -48,6 +48,8 @@ end
 tap PAD2
 wait 100
 light PAD1 green
+light PAD2 red
+wait 1000
 light PAD2 red-blink
 listen beat 2000
 beat onsets 4 every 500
