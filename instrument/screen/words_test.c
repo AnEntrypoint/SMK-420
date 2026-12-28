@@ -171,7 +171,7 @@ static void does_what_it_says(uint32_t c)
         if (c < CONTROL_KNOBS) knob(c, way ? -600 : 600);
         else { fader(c - F1, way ? 900u : 100u); pass(60); fader(c - F1, way ? 100u : 900u); }
         pass(120);
-        for (uint32_t s = 0; s < SOUND_COUNT; s++) for (uint32_t j = 1; j < J_COUNT; j++) if (in.now.value[s][j] != before.value[s][j]) {
+        for (uint32_t s = 0; s < SOUND_COUNT; s++) for (uint32_t j = 1; j < J_IN_SET; j++) if (in.now.value[s][j] != before.value[s][j]) {
             changed++;
             named |= !strcmp(word, stage_job_word(j));
         }

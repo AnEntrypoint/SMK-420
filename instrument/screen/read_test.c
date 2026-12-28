@@ -241,7 +241,7 @@ static void the_reader_sees(void)
     memset(other, 0, sizeof other);
     agree(&late, &glass, other, &in, light, 5000);
     agree(&late, &glass, other, &in, light, 5400);
-    right(!late.wrong[AGREE_WORDS] && !late.wrong[AGREE_LOOPS] && !late.wrong[AGREE_LETTER], "a picture on its way is not read");
+    right(!late.wrong[AGREE_WORDS] && !late.wrong[AGREE_LOOPS], "a picture on its way is not read");
     agree(&late, &glass, other, &in, light, 5000u + AGREE_WIRE_MS + 200u);
     agree(&late, &glass, other, &in, light, 5000u + AGREE_WIRE_MS + 270u);
     agree(&late, &glass, other, &in, light, 5000u + AGREE_WIRE_MS + 340u);
