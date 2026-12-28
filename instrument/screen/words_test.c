@@ -48,7 +48,7 @@ static void fits(void)
         const stage_item_t *i = &glass.item[n];
         right(i->x + i->w <= 243 && i->y + i->h <= 240, "an item is off the glass", i->text);
         if (i->kind != ITEM_TEXT) continue;
-        right(scr_wide_of(i->style, i->text) <= i->w, "a text is wider than its room", i->text);
+        right(scr_wide_of(i->style, i->text) + (i->align == 2u ? 2 : 0) <= i->w, "a text is wider than its room", i->text);
         for (const char *c = i->text; *c; c++) right(*c == ' ' || scr_glyph(&SCR_FACES[SCR_STYLE[i->style].face], *c) != 0, "a letter has no shape", i->text);
         for (uint32_t m = 0; m < n; m++) {
             const stage_item_t *o = &glass.item[m];
@@ -269,8 +269,7 @@ static void every_tap_is_named(const char *from)
             doing_t quick = tapped(p->button, times, 0), slow = tapped(p->button, times, 2000);
             back();
             if (!memcmp(&quick, &slow, sizeof quick)) continue;
-            const char *named = times == 2u ? p->twice : p->often;
-            if (times == 3u && p->twice) named = p->twice;
+            const char *named = p->often ? p->often : p->twice;
             right(named && begins(named), times == 2u ? "a double tap does its own thing and is named nowhere:" : "taps in a row do their own thing and are named nowhere:", p->printed);
         }
     }

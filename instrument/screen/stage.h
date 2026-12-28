@@ -268,7 +268,7 @@ static void stage_pair(screen_t *s, uint32_t line, const char *left, const char 
 {
     int32_t y = STAGE_HEAD + (int32_t)line * STAGE_LINE, taken = *right ? scr_wide_of(SCR_FACE_LABEL, right) : 0;
     if (*left) stage_word(s, 2, y, 236 - (taken ? taken + 4 : 0), STAGE_LINE, left, SCR_FACE_LABEL, 0, ink);
-    if (*right) stage_word(s, 238 - taken, y, taken, STAGE_LINE, right, SCR_FACE_LABEL, 2, other);
+    if (*right) stage_word(s, 238 - taken, y, taken + 2, STAGE_LINE, right, SCR_FACE_LABEL, 2, other);
 }
 
 static uint32_t stage_rest_controls(screen_t *s, const screen_view_t *v)
@@ -340,8 +340,8 @@ static void stage_rest(screen_t *s, const screen_view_t *v, uint32_t scene)
         stage_join(&now, live ? "LIVE " : "", flags, "");
         int32_t a = scr_wide_of(SCR_FACE_TEXT, tempo.text), b = *now.text ? scr_wide_of(SCR_FACE_LABEL, now.text) : 0, side = a > b ? a : b;
         stage_word(s, 2, 0, 230 - side, STAGE_HEAD, name, SCR_FACE_VALUE, 0, v->limits ? SCR_RED : scr_side_ink(v));
-        stage_word(s, 238 - side, 0, side, *now.text ? STAGE_HEAD / 2 : STAGE_HEAD, tempo.text, SCR_FACE_TEXT, 2, v->link == SCR_LINK_LOST ? SCR_RED : SCR_INK);
-        if (*now.text) stage_word(s, 238 - side, STAGE_HEAD / 2, side, STAGE_HEAD / 2, now.text, SCR_FACE_LABEL, 2, STAGE_CREAM);
+        stage_word(s, 238 - side, 0, side + 2, *now.text ? STAGE_HEAD / 2 : STAGE_HEAD, tempo.text, SCR_FACE_TEXT, 2, v->link == SCR_LINK_LOST ? SCR_RED : SCR_INK);
+        if (*now.text) stage_word(s, 238 - side, STAGE_HEAD / 2, side + 2, STAGE_HEAD / 2, now.text, SCR_FACE_LABEL, 2, STAGE_CREAM);
     }
     uint32_t line = stage_rest_controls(s, v);
     stage_rest_keys(s, v, line);

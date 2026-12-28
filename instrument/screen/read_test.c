@@ -202,7 +202,7 @@ static void the_reader_sees(void)
         right(read_pad(other, i).state != READ_RUNS, "a column without its line does not run");
         columns++;
     }
-    right(words >= 2u && columns >= 1u, "words and columns stand on the resting picture");
+    right(words >= 12u && !columns, "the resting picture is words and no loop columns");
     char plain[READ_ROOM];
     read_plain(plain, "Wood, high");
     right(!strcmp(plain, "WOOD HIGH"), "a comma in a name is not read as a letter");
