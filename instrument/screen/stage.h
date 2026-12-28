@@ -482,7 +482,7 @@ static void stage_hold(screen_t *s, const screen_view_t *v)
     if (page == PAGE_CHORD) { first = "KEYS PICK CHORD"; tap = ""; }
     if (page == PAGE_FX) { first = "TAP: FX OFF"; tap = ""; }
     if (page == PAGE_PARA) { first = v->side ? "TAP: SYNTH KNOBS" : "TAP: KNOBS STAY"; second = v->side ? 0 : "KEYS SHAPE IT"; }
-    if (page == PAGE_GLOBE) { first = stage_join(&said, "BPM ", v->state ? v->state : "", ""); second = "4 TAPS: TEMPO"; }
+    if (page == PAGE_GLOBE) { first = stage_join(&said, "BPM ", v->state ? v->state : "", ""); second = "TAP 4 TIMES"; }
     if (page == PAGE_GLOBE && v->warns) stage_warned(s, v);
     else stage_head(s, title, ink, first, second);
     stage_knobs(s, v, 0);
