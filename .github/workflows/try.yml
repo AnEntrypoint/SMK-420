@@ -6,7 +6,7 @@ on:
       tests: {description: test programs of instrument/controls or instrument/sound without _test.c, type: string, default: ''}
       proofs: {description: the last so many lines of breaks.txt or the file names they begin with, type: string, default: ''}
       screen: {description: the screen's player and far tests, type: boolean, default: false}
-      glass: {description: number of a firmware run whose emulated screen is pictured state by state, type: string, default: ''}
+      glass: {description: number of a firmware or links run whose emulated screen is pictured state by state, type: string, default: ''}
       load: {description: build the package and measure the block, type: boolean, default: false}
 concurrency: {group: "try-${{ (endsWith(github.run_number, '0') || endsWith(github.run_number, '2') || endsWith(github.run_number, '4') || endsWith(github.run_number, '6') || endsWith(github.run_number, '8')) && 'even' || 'odd' }}", queue: max}
 permissions: {contents: read}
@@ -54,7 +54,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
       - uses: AnEntrypoint/smk37-emulator/tool@main
-      - run: gh run download "$RUN" -n firmware -D "$RUNNER_TEMP/firmware"
+      - run: gh run download "$RUN" -n firmware -D "$RUNNER_TEMP/firmware" || gh run download "$RUN" -n package -D "$RUNNER_TEMP/firmware"
       - run: |
           package=$(find "$RUNNER_TEMP/firmware" -name package.fwsc)
           sha256sum "$package"

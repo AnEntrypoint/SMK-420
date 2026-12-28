@@ -36,6 +36,6 @@ Nothing is published or opened upstream.
 - The words are in `screen/words.h`, the layout in `screen/stage.h`. The shapes of the faces have no `! " $ ' ( ) * , ; ? @`.
 - `screen/words_test.c` drives the instrument into every state, reads the words back, turns what they name and draws each picture.
   A new state, hold or mode gets a case there. `STAGE_CUT` is its hook for a text that does not fit.
-- The `try` workflow with `glass` set to the number of a firmware run plays `screen/shots/screens.case` on that package and keeps what the emulated LCD shows (artifact `glass`).
+- The `try` workflow with `glass` set to the number of a firmware or links run plays `screen/shots/screens.case` on that package and keeps what the emulated LCD shows (artifact `glass`).
   Every case there ends with a check that cannot hold, so the tool keeps the picture of the state.
 - With no loop yet the bottom of the rest screen names taps the print does not; once a loop exists the loop blocks stand there, and each button names its tap while it is held.
