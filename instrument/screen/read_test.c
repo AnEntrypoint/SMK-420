@@ -190,7 +190,7 @@ static void the_reader_sees(void)
             read_wanted(i->text, want);
             right(read_word(dots, i, has) && !strcmp(has, want), "a word is read");
             memcpy(other, dots, sizeof other);
-            for (int32_t row = i->y; row < i->y + i->h; row++) for (int32_t at = i->x + i->w / 2; at < i->x + i->w; at++) other[row * 240 + at] = 0;
+            for (int32_t row = i->y; row < i->y + i->h; row++) for (int32_t at = i->x + (i->align == 0 ? 0 : i->align == 1 ? (i->w - scr_wide_of(i->style, i->text)) / 2 : i->w - scr_wide_of(i->style, i->text)) + scr_wide_of(i->style, i->text) / 2; at < i->x + i->w; at++) other[row * 240 + at] = 0;
             right(!read_word(other, i, has) || strcmp(has, want), "half a word is not the word");
             words++;
         }

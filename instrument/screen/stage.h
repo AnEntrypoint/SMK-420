@@ -384,7 +384,7 @@ static void stage_patches(screen_t *s, const screen_view_t *v)
         const char *name = p < v->patches && v->patch[p].name[0] ? v->patch[p].name : "-";
         int lit = p == v->patch_now;
         if (lit) stage_put(s, ITEM_BOX, right ? 129 : 0, stage_top(row), 111, STAGE_ROW, SCR_INK);
-        stage_word(s, right ? 129 : 0, stage_top(row), 111, STAGE_ROW, name, SCR_FACE_TEXT, right ? 0 : 2, lit ? SCR_GROUND : p < v->patches ? stage_loop_ink((char)v->patch[p].sign) : SCR_FAINT);
+        stage_word(s, right ? 131 : 0, stage_top(row), 106, STAGE_ROW, name, SCR_FACE_TEXT, right ? 0 : 2, lit ? SCR_GROUND : p < v->patches ? stage_loop_ink((char)v->patch[p].sign) : SCR_FAINT);
         if (!right) stage_word(s, 112, stage_top(row), 16, STAGE_ROW, stage_counted(&said, "", (int32_t)row, ""), SCR_FACE_TEXT, 1, SCR_FAINT);
     }
     uint32_t many = 0, filled = v->filled & 0x3FFu;
@@ -475,7 +475,7 @@ static void stage_hold(screen_t *s, const screen_view_t *v)
 
 static void stage_undo(screen_t *s)
 {
-    static const char LINE[12][21] = {"+ PAD: UNDO ITS TAKE", "+ TURN: BACK TO BASE", "+ DRUM KEY: RESET IT", "+ PATCH: SOUND BASE", "+ PARA: INSIDE BASE", "+ FX: EFFECTS CLEAN", "+ KNOB BANK: DROP", "+ SEQ: LOOPS AWAY", "+ OCTAVE: MIDDLE", "+ GLOBE: TEMPO 120", "+ PLAY: ALL NOTES OFF", "JUST LET GO: UNDO"};
+    static const char LINE[12][STAGE_SAID] = {"+ PAD: UNDO ITS TAKE", "+ TURN: BACK TO BASE", "+ DRUM KEY: RESET IT", "+ PATCH: SOUND BASE", "+ PARA: INSIDE BASE", "+ FX: EFFECTS CLEAN", "+ KNOB BANK: DROP", "+ SEQ: LOOPS AWAY", "+ OCTAVE: MIDDLE", "+ GLOBE: TEMPO 120", "+ PLAY: ALL NOTES OFF", "JUST LET GO: UNDO"};
     stage_head(s, "< HELD", SCR_INK, 0, 0);
     for (uint32_t n = 0; n < 12u; n++) stage_row(s, n, LINE[n], n == 11u ? SCR_FAINT : SCR_INK);
 }
