@@ -192,7 +192,7 @@ static int read_word_new(const uint16_t *glass, const stage_item_t *i, char said
     for (uint32_t style = 0; style < 6u; style++) {
         int32_t times = SCR_STYLE[style].times, high = SCR_FACES[SCR_STYLE[style].face].capital * times, tall = foot - top - high;
         if (style != i->style || tall > 4 * times) continue;
-        for (int32_t at = i->h / 2 + high / 2, next = foot - 3 * times; best && (at <= foot + times || at <= top + high + times || next <= foot); at = next++) {
+        for (int32_t at = i->h / 2 + high / 2, next = foot - 3 * times; best && (at <= foot + times || at <= top + high + times); at = next++) {
             char line[READ_ROOM];
             int32_t unlike = read_line(&a, style, at, best, line);
             if (unlike < best) { best = unlike; memcpy(said, line, sizeof line); }
