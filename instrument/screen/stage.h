@@ -120,11 +120,13 @@ static void stage_head(screen_t *s, const char *title, uint16_t paper, const cha
 static int stage_pad_held(const screen_t *s) { return s->extra && s->extra->pad_held && s->extra->loop < 16u && s->extra->automation != AUTOMATION_HELD; }
 static int stage_returns(const screen_t *s, const screen_view_t *v, uint32_t c) { return s->extra && s->extra->returns >> c & 1u && !(v->missing >> c & 1u); }
 
+static const char STAGE_IDLE[] = "NOTHING";
+
 static const char *stage_control_word(const screen_t *s, const screen_view_t *v, uint32_t c)
 {
-    if (stage_pad_held(s) && c < CONTROL_KNOBS) return s->extra->own_works >> c & 1u ? stage_job_word(MAP[PAGE_STRIP][0][c]) : "NOTHING";
+    if (stage_pad_held(s) && c < CONTROL_KNOBS) return s->extra->own_works >> c & 1u ? stage_job_word(MAP[PAGE_STRIP][0][c]) : STAGE_IDLE;
     uint32_t job = scr_job(v, c);
-    if (v->missing >> c & 1u || !job) return "NOTHING";
+    if (v->missing >> c & 1u || !job) return STAGE_IDLE;
     return job >= J_LEVEL_1 && job <= J_LEVEL_4 ? scr_name_at(v, c, VALUE_MIDDLE) : stage_job_word(job);
 }
 
@@ -137,7 +139,7 @@ static const char *stage_control(const screen_t *s, const screen_view_t *v, uint
 
 static uint16_t stage_control_ink(const screen_t *s, const screen_view_t *v, uint32_t c)
 {
-    if (stage_returns(s, v, c) || !strcmp(stage_control_word(s, v, c), "NOTHING")) return SCR_FAINT;
+    if (stage_returns(s, v, c) || stage_control_word(s, v, c) == STAGE_IDLE) return SCR_FAINT;
     return c < CONTROL_KNOBS ? SCR_INK : STAGE_SKY;
 }
 
@@ -565,10 +567,10 @@ static void stage_tells(screen_t *s, const screen_view_t *v)
     }
     if (tells == TELLS_KEYS) {
         stage_head(s, "KEYS NOW PLAY", SCR_SIDE_INK[v->keys_to % 3u], 0, 0);
-        stage_row(s, 2, "LOW 12 KEYS:", SCR_FAINT);
-        stage_word(s, 0, stage_top(3), 240, 44, stage_to(v, v->low_to % 3u), SCR_FACE_HERO, 1, SCR_SIDE_INK[v->low_to % 3u]);
-        stage_row(s, 7, "KEYS ABOVE:", SCR_FAINT);
-        stage_word(s, 0, stage_top(8), 240, 44, stage_to(v, v->keys_to % 3u), SCR_FACE_HERO, 1, SCR_SIDE_INK[v->keys_to % 3u]);
+        stage_row(s, 1, "LOW 12 KEYS:", SCR_FAINT);
+        stage_word(s, 0, stage_top(2), 240, 44, stage_to(v, v->low_to % 3u), SCR_FACE_HERO, 1, SCR_SIDE_INK[v->low_to % 3u]);
+        stage_row(s, 5, "KEYS ABOVE:", SCR_FAINT);
+        stage_word(s, 0, stage_top(6), 240, 44, stage_to(v, v->keys_to % 3u), SCR_FACE_HERO, 1, SCR_SIDE_INK[v->keys_to % 3u]);
         stage_row(s, 10, "TAP: IT STAYS", SCR_INK);
         stage_row(s, 11, "HOLD: ONLY WHILE HELD", SCR_INK);
         return;
