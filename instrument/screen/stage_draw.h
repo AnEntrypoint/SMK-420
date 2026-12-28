@@ -5,7 +5,7 @@
 static void stage_text(const scr_canvas_t *to, const stage_item_t *i)
 {
     const scr_canvas_t moved = {to->pixels, (int16_t)(to->left - i->x), (int16_t)(to->top - i->y), to->w, to->h};
-    scr_write_text(&moved, i->w, i->text, i->style, i->align, i->h / 2, i->ink);
+    scr_write_text(&moved, i->w - (i->align == 2 ? 2 : 0), i->text, i->style, i->align, i->h / 2, i->ink);
 }
 
 static __attribute__((noinline)) void stage_draw_pad(const scr_canvas_t *to, const stage_item_t *i, const uint8_t (*notes)[SCREEN_PARTS])

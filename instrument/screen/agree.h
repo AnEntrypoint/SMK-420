@@ -211,7 +211,7 @@ static const char *agree_name(const what_t *w, int32_t value)
     if (w->job == J_SUB_NOISE) return away < -400 ? "SUB" : away > 400 ? "NOISE" : 0;
     if (w->job == J_PHASER) return away < -400 ? "PHASER" : away > 400 ? "FLANGER" : 0;
     if (w->job == J_GLIDE || !w->job || (w->job >= J_LEVEL_1 && w->job <= J_LEVEL_4)) return 0;
-    return JOB[w->job].name;
+    return stage_job_word(w->job);
 }
 
 static void agree_moved(agree_t *a, const screen_t *s, const instrument_t *i, uint32_t hold, uint32_t ms)

@@ -67,7 +67,7 @@ static stage_item_t *stage_put(screen_t *s, uint32_t kind, int32_t x, int32_t y,
 static stage_item_t *stage_word(screen_t *s, int32_t x, int32_t y, int32_t w, int32_t h, const char *text, uint32_t style, uint32_t align, uint16_t ink)
 {
     stage_item_t *i = stage_put(s, ITEM_TEXT, x, y, w, h, ink);
-    while (style && scr_wide_of(style, text) > w) style--;
+    while (style && scr_wide_of(style, text) > w - (align == 2 ? 2 : 0)) style--;
     i->style = (uint8_t)style;
     i->align = (uint8_t)align;
     scr_say(i->text, sizeof i->text, text);
@@ -174,7 +174,8 @@ static void stage_keys(screen_t *s, const screen_view_t *v, uint32_t page, uint3
         int lit = v->choices >> k & 1u;
         for (uint32_t mode = 0; mode < SCR_MODES && page == PAGE_GLOBE; mode++) if (SCR_MODE_KEY[mode] == k && scr_mode_on(v, mode)) lit = 1;
         if (page == PAGE_GLOBE && k == 1u && scr_mode_on(v, SCR_MODE_LENGTHS)) word = "C# EVEN BARS";
-        if (page == PAGE_GLOBE && k == 3u && scr_mode_on(v, SCR_MODE_LOW_KEYS)) word = "D# DRUMS";
+        if (page == PAGE_GLOBE && k == 3u) lit = 0;
+        if (page == PAGE_GLOBE && k == 3u && !scr_mode_on(v, SCR_MODE_LOW_KEYS)) word = "D# DRUMS";
         stage_choice(s, row + k % 6u, k / 6u, word, lit, ink);
     }
 }
@@ -376,7 +377,7 @@ static void stage_patches(screen_t *s, const screen_view_t *v)
 {
     stage_said_t said;
     stage_head(s, stage_join(&said, "SOUNDS ", v->family_name ? v->family_name : "", ""), STAGE_ORANGE, 0, 0);
-    stage_half(s, 0, 0, "1: FAMILY", SCR_INK);
+    stage_word(s, 1, stage_top(0), 108, STAGE_ROW, "1: FAMILY", SCR_FACE_TEXT, 0, SCR_INK);
     stage_word(s, 110, stage_top(0), 130, STAGE_ROW, v->side ? "4: FILTER TYPE" : "2-8: USUAL", SCR_FACE_TEXT, 0, v->side ? SCR_INK : SCR_FAINT);
     for (uint32_t p = 0; p < SCREEN_PATCHES; p++) {
         uint32_t row = 1u + p % 8u, right = p / 8u;
@@ -474,7 +475,7 @@ static void stage_hold(screen_t *s, const screen_view_t *v)
 
 static void stage_undo(screen_t *s)
 {
-    static const char LINE[12][21] = {"+ PAD: UNDO ITS TAKE", "+ TURN: BACK TO BASE", "+ DRUM KEY: RESET IT", "+ PATCH: SOUND BASE", "+ PARA: INSIDE BASE", "+ FX: EFFECTS CLEAN", "+ KNOB BANK: DROP", "+ SEQ: LOOPS AWAY", "+ OCTAVE: MIDDLE", "+ GLOBE: TEMPO 120", "+ PLAY: ALL SILENT", "JUST LET GO: UNDO"};
+    static const char LINE[12][21] = {"+ PAD: UNDO ITS TAKE", "+ TURN: BACK TO BASE", "+ DRUM KEY: RESET IT", "+ PATCH: SOUND BASE", "+ PARA: INSIDE BASE", "+ FX: EFFECTS CLEAN", "+ KNOB BANK: DROP", "+ SEQ: LOOPS AWAY", "+ OCTAVE: MIDDLE", "+ GLOBE: TEMPO 120", "+ PLAY: ALL NOTES OFF", "JUST LET GO: UNDO"};
     stage_head(s, "< HELD", SCR_INK, 0, 0);
     for (uint32_t n = 0; n < 12u; n++) stage_row(s, n, LINE[n], n == 11u ? SCR_FAINT : SCR_INK);
 }

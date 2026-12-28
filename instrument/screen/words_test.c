@@ -166,18 +166,19 @@ static void does_what_it_says(uint32_t c)
     snprintf(word, sizeof word, "%s", found);
     keep();
     set_t before = in.now;
-    uint32_t named = 0, changed = 0;
+    uint32_t named = 0, changed = 0, moved = 0;
     for (uint32_t way = 0; way < 2u && !changed; way++) {
         if (c < CONTROL_KNOBS) knob(c, way ? -600 : 600);
         else { fader(c - F1, way ? 900u : 100u); pass(60); fader(c - F1, way ? 100u : 900u); }
         pass(120);
+        moved |= memcmp(&before, &in.now, sizeof before) != 0;
         for (uint32_t s = 0; s < SOUND_COUNT; s++) for (uint32_t j = 1; j < J_IN_SET; j++) if (in.now.value[s][j] != before.value[s][j]) {
             changed++;
             named |= !strcmp(word, stage_job_word(j));
         }
     }
     if (changed && strcmp(word, "-")) right(named, "turning changes something else than", word);
-    if (!changed && strcmp(word, "-")) right(memcmp(&before, &in.now, sizeof before) != 0 || in.controls.used != kept.in.controls.used, "turning does nothing where a job is named:", word);
+    if (!changed && strcmp(word, "-")) right(moved || in.controls.used != kept.in.controls.used, "turning does nothing where a job is named:", word);
     if (!strcmp(word, "-")) right(!changed, "turning changes a value where nothing is named, control", row_of(c));
     back();
 }
@@ -307,7 +308,7 @@ static void key_states(void)
     key(1, 0);
     pass(100);
     back();
-    picks_key(3, "D# NO DRUMS");
+    picks_key(3, "D# NO DRUM");
     right(in.route.drums_low != drums, "D# does not move the drums", "");
     is_said("D# DRUMS");
     picture("globe-drums-off");
@@ -364,7 +365,7 @@ static void tap_claims(void)
     starts(); tap(FADER_BANK); in_state("volume-fx-tapped"); picture("volume-fx-tapped"); pass(2000); is_said("TAP FADER BANK: OFF"); for (uint32_t c = 0; c < CONTROL_KNOBS; c++) right(row_of(c) && !strcmp(row_of(c), stage_job_word(J_PUMP + c)), "a volume effect is not named", stage_job_word(J_PUMP + c)); picture("rest-volume-fx");
     starts(); takes(0); tap(FX); in_state("tap-fx"); is_said("FX CLEAN"); picture("tap-fx");
     starts(); takes(0); tap(KNOB_BANK); pass(200); in_state("tap-knob-bank"); is_said("DROP"); picture("tap-knob-bank");
-    starts(); for (uint32_t n = 0; n < 4u; n++) { tap(GLOBE); pass(320); } in_state("tap-tempo"); is_said("TAP TEMPO"); right(in.beat.bpm != 120000, "TAP 4X: SET", ""); picture("tap-tempo");
+    starts(); for (uint32_t n = 0; n < 4u; n++) { tap(GLOBE); pass(420); } in_state("tap-tempo"); is_said("TAP TEMPO"); right(in.beat.bpm != 120000, "TAP 4X: SET", ""); picture("tap-tempo");
     starts(); takes(0); tap(SEQ); pass(2500); in_state("tap-seq"); right(in.loops.loop[0].state == LOOP_MUTED, "TAP: LOOPS OUT/IN", "");
     starts(); tap(OUT); in_state("keys-to-ko"); is_said("KEYS NOW PLAY"); picture("keys-to-ko"); pass(2000); picture("rest-ko");
 }
@@ -463,12 +464,19 @@ static void other_states(void)
     starts();
     takes(0);
     pass(1500);
+    tap(ARP);
+    tap(ARP);
+    key(20, 90);
+    pass(200);
+    key(20, 0);
+    pass(200);
+    right(in.arp[in.now.sound].count != 0, "the locked arp does not hold the note", "");
     button(BACK, 1);
     pass(500);
     in_state("undo-held");
     is_said("< HELD");
     is_said("+ TURN: BACK TO BASE");
-    is_said("+ PLAY: ALL SILENT");
+    is_said("+ PLAY: ALL NOTES OFF");
     picture(where);
     keep();
     tap(GLOBE);
@@ -479,7 +487,7 @@ static void other_states(void)
     back();
     tap(PLAY);
     pass(300);
-    right(in.loops.stopped || in.loops.loop[0].state != LOOP_PLAYING, "+ PLAY: ALL SILENT", "did not");
+    right(!in.arp[in.now.sound].count, "+ PLAY: ALL NOTES OFF", "did not");
     button(BACK, 0);
     pass(600);
 
