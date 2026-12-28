@@ -163,7 +163,7 @@ static uint32_t stage_faders(screen_t *s, const screen_view_t *v, uint32_t row)
 
 static void stage_choice(screen_t *s, uint32_t row, uint32_t side, const char *text, int lit, uint16_t ink)
 {
-    if (lit) stage_put(s, ITEM_BOX, side ? 118 : 0, stage_top(row), side ? 122 : 118, STAGE_ROW, ink);
+    if (lit) stage_put(s, ITEM_BOX, side ? 116 : 0, stage_top(row), side ? 124 : 118, STAGE_ROW, ink)->lit = 1;
     stage_half(s, row, side, text, lit ? SCR_GROUND : ink);
 }
 
@@ -185,7 +185,7 @@ static void stage_fx_keys(screen_t *s, const screen_view_t *v, uint32_t row, uin
     for (uint32_t n = 0; n < 6u; n++) {
         uint32_t of = n == 5u ? 0x54Au : 1u << STAGE_FX_KEYS[n][0] | 1u << STAGE_FX_KEYS[n][1];
         int lit = (v->choices & of) != 0u;
-        if (lit) stage_put(s, ITEM_BOX, 0, stage_top(row + n), 240, STAGE_ROW, ink);
+        if (lit) stage_put(s, ITEM_BOX, 0, stage_top(row + n), 240, STAGE_ROW, ink)->lit = 1;
         stage_row(s, row + n, STAGE_FX_LINE[n], lit ? SCR_GROUND : ink);
     }
 }
@@ -383,7 +383,7 @@ static void stage_patches(screen_t *s, const screen_view_t *v)
         uint32_t row = 1u + p % 8u, right = p / 8u;
         const char *name = p < v->patches && v->patch[p].name[0] ? v->patch[p].name : "-";
         int lit = p == v->patch_now;
-        if (lit) stage_put(s, ITEM_BOX, right ? 129 : 0, stage_top(row), 111, STAGE_ROW, SCR_INK);
+        if (lit) stage_put(s, ITEM_BOX, right ? 129 : 0, stage_top(row), 111, STAGE_ROW, SCR_INK)->lit = 1;
         stage_word(s, right ? 131 : 0, stage_top(row), 106, STAGE_ROW, name, SCR_FACE_TEXT, right ? 0 : 2, lit ? SCR_GROUND : p < v->patches ? stage_loop_ink((char)v->patch[p].sign) : SCR_FAINT);
         if (!right) stage_word(s, 112, stage_top(row), 16, STAGE_ROW, stage_counted(&said, "", (int32_t)row, ""), SCR_FACE_TEXT, 1, SCR_FAINT);
     }

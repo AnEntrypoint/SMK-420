@@ -55,7 +55,7 @@ static __attribute__((noinline)) void stage_draw_lane(const scr_canvas_t *to, co
 static __attribute__((noinline)) void stage_draw_item(const scr_canvas_t *to, const stage_item_t *i, const screen_extra_t *e, const uint8_t (*notes)[SCREEN_PARTS])
 {
     switch (i->kind) {
-    case ITEM_BOX: if (i->h > 8 && i->w > 8) scr_rounded(to, i->x, i->y, i->w, i->h, i->ink, SCR_GROUND); else scr_fill(to, i->x, i->y, i->w, i->h, i->ink); break;
+    case ITEM_BOX: if (i->h > 8 && i->w > 8 && !i->lit) scr_rounded(to, i->x, i->y, i->w, i->h, i->ink, SCR_GROUND); else scr_fill(to, i->x, i->y, i->w, i->h, i->ink); break;
     case ITEM_TEXT: stage_text(to, i); break;
     case ITEM_PAD: stage_draw_pad(to, i, notes); break;
     case ITEM_BEATS: stage_draw_beats(to, i); break;
