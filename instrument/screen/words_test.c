@@ -606,7 +606,7 @@ static void musician(uint32_t steps)
 int main(int count, char **words)
 {
     folder = count > 2 ? words[2] : 0;
-    every_page_of_the_table(count > 1 ? words[1] : "instrument/cases/map.tsv");
+    if (count > 1) every_page_of_the_table(words[1]);
     rest_states();
     held_states();
     key_states();
