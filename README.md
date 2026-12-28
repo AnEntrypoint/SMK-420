@@ -4,7 +4,7 @@
 
 Private firmware for the M-VAVE SMK-37 Elite: 16 loops, bass, lead, stab, pad and 12 drums, played alone, with a KO, with the MC-420, or all three.
 
-Not finished, and not to be flashed yet. Rules and layout: [instrument/AGENTS.md](instrument/AGENTS.md). State: [instrument/HANDOVER.md](instrument/HANDOVER.md).
+Not finished, and no independent auditor has signed a build. One build, 69b0144, has been flashed to one keyboard, came up as SMK-420 USB audio and MIDI, sounded a note and was used to make a few casual tracks; no single feature was separately verified there. The way back to V016 is not proven. Read the [install page](https://anentrypoint.github.io/SMK-420/install.html) before you flash. Rules and layout: [instrument/AGENTS.md](instrument/AGENTS.md). State: [instrument/HANDOVER.md](instrument/HANDOVER.md).
 
 **Do not let another installer update it.** The keyboard answers the update handshake as `SMK-37 Elite_92000`. Melodee's web installer reads that as Melodee 2.0.0 and offers
 an update, which replaces SMK-420 with Melodee and clears its stored sets; the page's backup cannot read them. Refuse it, and give `tools/fm1_install.py` only packages

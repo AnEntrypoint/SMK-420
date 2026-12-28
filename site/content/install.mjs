@@ -81,7 +81,7 @@ ${NEEDS.map(n => `<p><label><input type="checkbox" class="need"> ${n}</label></p
 <li>Twelve controls of its own under PARA for each sound; BAND and DIRT follow the knob under a held note.</li>
 <li>Smaller repairs of Bluetooth, USB, restarting after a crash and the update loader.</li>
 </ul>
-<p><strong>In neither package:</strong> the clearer screen that is being worked on now; the inputs on GLOBE with low G# and A#; SCATTER; the further synth engines.</p>
+<p><strong>In neither package:</strong> the new screen that says in plain words what each control does. It is what the <a href="index.html">Play</a> and <a href="controls.html#screen">Controls</a> pages show, and it has never been on a keyboard: both packages draw the older picture screen; the inputs on GLOBE with low G# and A#; SCATTER; the further synth engines.</p>
 <h2 id="other">Other installers</h2>
 <p><strong>Do not let another firmware's installer update SMK-420.</strong> It answers like Melodee, so Melodee's installer offers an update that replaces it and clears its stored sets.</p></div>`;
 };

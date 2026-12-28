@@ -144,12 +144,13 @@ export const LOW_PLAIN = {
 
 export const CONTROLS = [
   { id: 'screen', name: 'Screen', at: 'screen', rows: [
-    { how: 'At rest, above', by: ['the-picture-at-rest-with-loops'], says: 'One column for each loop, its notes drawn from above to below. The green line is where the loop is now. The number below is its length in bars. The letter and the colour tell the sound: D drums, cream. B BASS, blue. L LEAD, pink. S STAB, light blue. P PAD, violet. A dim column is muted. A red one records. The second row of columns comes when it is needed.' },
-    { how: 'At rest, below', by: ['the-picture-at-rest-without-a-loop'], says: 'The sound in hand, the tempo, and the bar with its four beats. While there is no loop, the sound and the tempo are large. Which buttons are on, their own lights tell.' },
-    { how: 'When the keys go somewhere else', by: ['where-the-keys-go-is-shown-for-a-moment'], says: 'Two fields for a moment: where the 12 lowest keys go, and where the upper keys go. SMK-420 is this keyboard.' },
-    { how: 'While you turn or move', by: ['every-turn-is-seen-at-once', 'every-fader-is-seen-at-once'], says: 'One large picture of what changes: the curve of a filter, echoes getting quieter, a level. If a loop holds a movement of it, that movement runs below. The white line is where the loop is now. A small spring means: the value goes back when you let go.' },
-    { how: 'While a button is held', by: ['every-hold-has-its-picture', 'holds-look-different-from-each-other'], says: 'The whole screen is for that button. The eight dots are K1 to K8 from left to right. K1, K3, K5 and K7 have their picture above the dots, K2, K4, K6 and K8 below. Dim pictures: these knobs keep their usual work. With some buttons, the 12 lowest keys come at the bottom after a moment, each with what it does. With PATCH, the 16 pads are drawn, each with its sound.' },
-    { how: 'While a loop records', by: ['the-picture-while-a-loop-records'], says: 'Red, with the length so far in bars and beats.' }] },
+    { how: 'At rest, the top line', by: ['the-picture-at-rest-without-a-loop'], says: 'The sound in hand and the tempo.' },
+    { how: 'At rest, the lines', by: ['the-picture-at-rest-without-a-loop'], says: 'The screen says in words what each control does now. Knobs 1 to 4 on the left, 5 to 8 on the right, then the four faders, then what the keys play and what a tap on a pad does. What is switched on is named, as in KEYS: BASS ARP CHORD or SCALE C MINOR. A grey control springs back when the button is let go. A dash means that the control does nothing now.' },
+    { how: 'At rest, at the bottom', by: ['the-picture-at-rest-with-loops'], says: 'One block for each pad, the notes of its loop drawn from above to below. The green line is where the loop is now. The colour tells the sound: drums cream, BASS blue, LEAD pink, STAB light blue, PAD violet. A dim block is muted, a red one records. A second row comes when it is needed. Under the blocks, the four beats of the bar.' },
+    { how: 'When the keys go somewhere else', by: ['where-the-keys-go-is-shown-for-a-moment'], says: 'KEYS NOW PLAY, for a moment: where the 12 lowest keys go, and where the keys above go.' },
+    { how: 'While you turn or move', by: ['every-turn-is-seen-at-once', 'every-fader-is-seen-at-once'], says: 'The name of what changes, its value in large figures, a slider, and what left and right do. It says whether the value stays or springs back when you let go. If a loop replays a movement of it, the screen says so and draws the movement below.' },
+    { how: 'While a button is held', by: ['every-hold-has-its-picture', 'holds-look-different-from-each-other'], says: 'The name of the button at the top, then what each knob and fader does while it is held, what the low keys do where they do something, and what a tap on the button does. With PATCH, the sounds of the sixteen pads by name and the saved places.' },
+    { how: 'While a loop records', by: ['the-picture-while-a-loop-records'], says: 'Red, with the length so far in large figures, and how to play it, finish it or throw it away.' }] },
   { id: 'pads', name: 'Pads', at: 'pad', rows: [
     { how: 'Press an empty pad', says: 'Records a loop. It begins with your first note. With other loops playing, it begins with the press.', covers: ['pad,-empty'] },
     { how: 'Press it again', says: 'The loop is closed at the nearest 1, 2, 4, 8, 16, 32 or 64 beats and plays. The first loop sets the tempo if none was set.', covers: ['pad,-recording'] },
@@ -238,7 +239,7 @@ export const CONTROLS = [
     { how: 'Hold and press the highest key', says: 'Clears all loops at once. &lt; brings them all back.', covers: ['highest-c@globe'] },
     { ...FREE, how: 'Hold and turn a free knob, or move FADER1 to FADER3', covers: ['k1-k2-k5-k7@globe:s', 'f1-f3@globe:s'] }], holds: 'Tempo, light and output, and moves that change all loops.' },
   { id: 'bt', name: 'BT', at: 'b11', rows: [
-    { how: 'Tap', by: ['bt-alone-does-nothing'], setup: 'alone', says: 'Says ALONE on the screen: no MC-420 is connected.' },
+    { how: 'Tap', by: ['bt-alone-does-nothing'], setup: 'alone', says: 'Says NO MC-420 on the screen: none is connected.' },
     { how: 'Tap', setup: 'mc', says: 'Turns the knobs and keys over to the MC-420. Hold: only while it is held.', covers: ['bt@tap-/-hold'] }] },
 ];
 export const DECIDED_NOT_BUILT = [];

@@ -118,6 +118,18 @@ GIVES(kit_choose) void kit_choose(uint32_t pad)
     if (kit < SND_KITS) { set_kit_to(&in.now, SND_KIT_NUMBER[kit]); kit_is_new(&in); }
 }
 
+GIVES(at_words) const char *at_words(void)
+{
+    static char words[STAGE_ITEMS * (STAGE_SAID + 1) + 1];
+    uint32_t at = 0;
+    for (uint32_t n = 0; n < glass.items; n++) {
+        if (glass.item[n].kind != ITEM_TEXT) continue;
+        for (uint32_t c = 0; c < STAGE_SAID && glass.item[n].text[c]; c++) words[at++] = glass.item[n].text[c];
+        words[at++] = '\n';
+    }
+    words[at] = 0;
+    return words;
+}
 GIVES(at_dots) uint16_t *at_dots(void) { return dots; }
 GIVES(at_sound) float *at_sound(void) { return out[0]; }
 GIVES(sound_stride) uint32_t sound_stride(void) { return MOST_BLOCKS * SND_BLOCK; }

@@ -21,6 +21,7 @@ export async function load(path) {
     },
     sent() { const at = e.at_sent(); return Array.from(bytes().slice(at, at + e.sent_size())); },
     lights() { return Array.from(bytes().slice(e.at_lights(), e.at_lights() + 66)); },
+    words() { return text(e.at_words()).split('\n').filter(Boolean); },
     shown() {
       const at = e.at_shown(), lines = [];
       for (let i = 0; i < 6; i++) lines.push(text(at + 32 * i));

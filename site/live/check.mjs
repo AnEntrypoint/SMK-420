@@ -158,21 +158,28 @@ for (const button of ['', 0, 1, 6, 7, 8, 9, 10, 12, 13, 14, 15]) {
 }
 e.start();
 live.run(3000);
-const upper = () => { live.settle(); return Buffer.from(e.memory.buffer, e.at_dots(), 240 * 210 * 2).toString('base64'); }, still = upper();
+const words = () => { live.settle(); return live.words().join('\n'); }, still = words(), keys = still.split('\n').find(w => w.startsWith('KEYS: '));
+live.tap(6);
+live.run(3000);
 live.tap(9);
 live.run(3000);
-must('a button that is on shows in its own light, not on the screen', live.lights()[48 + 9] === 2 && upper() === still, live.lights()[48 + 9]);
+const on = words();
+must('buttons that are on show in their own lights and are named on the keys line, and no other word changes', live.lights()[48 + 6] === 2 && live.lights()[48 + 9] === 2 && keys !== undefined && on === still.replace(keys, keys + ' ARP CHORD'), [live.lights()[48 + 6], live.lights()[48 + 9], still, on]);
+live.tap(6);
+live.run(500);
 live.tap(9);
-const column = () => { live.settle(); const c = new Uint16Array(e.memory.buffer, e.at_dots(), 240 * 240); let sum = 0; for (let y = 60; y < 180; y++) for (let x = 2; x < 26; x++) { const d = c[y * 240 + x]; sum += (d >> 11) + (d >> 6 & 31) + (d & 31); } return sum; }, bare = column();
+live.run(3000);
+must('switched off again, the screen says what it said before', words() === still, words());
+const block = () => { live.settle(); const c = new Uint16Array(e.memory.buffer, e.at_dots(), 240 * 240); let sum = 0; for (let y = 202; y < 232; y++) for (let x = 2; x < 26; x++) { const d = c[y * 240 + x]; sum += (d >> 11) + (d >> 6 & 31) + (d & 31); } return sum; }, bare = block();
 live.pad(0);
 for (let i = 0; i < 4; i++) { live.key(14 + i, 100, 200); live.run(280); }
 live.pad(0);
 live.run(3000);
-const bright = column();
+const bright = block();
 live.pad(0);
 live.run(1500);
-const dim = column();
-must('a loop has a column on the screen, dim when it is muted', bright > dim && dim > bare, [bare, dim, bright]);
+const dim = block();
+must('a loop has a block at the bottom of the screen, dim when it is muted', bright > dim && dim > bare, [bare, dim, bright]);
 must('FX held renames the knobs', holds[14].dials[0][0] === 'TAIL' && holds[''].dials[0][0] === 'REVERB', [holds[14].dials[0], holds[''].dials[0]]);
 await writeFile(to + '/holds.json', JSON.stringify(holds));
 e.start();

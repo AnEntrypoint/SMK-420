@@ -10,7 +10,7 @@ const power = '<button type="button" class="go" data-power aria-pressed="false">
 const showButton = (id, text = 'Show me') => `<button type="button" class="go quiet show" data-show="${id}" aria-label="${text}: ${NAMES[id]}">${text}</button>`;
 const NAMES = Object.fromEntries(DEMOS.map(d => [d.id, d.title]));
 const HOLD = `To hold a button with a mouse, press it longer than SECONDS seconds: it stays held. Press it again to let go. On a computer keyboard, Shift and Enter hold it and let it go.`;
-const intro = 'The panel runs the firmware\'s own code for controls, screen, lights and sound. It does not run the chip: load, Bluetooth and flash memory behave differently on a keyboard.';
+const intro = 'The panel runs the firmware\'s own code for controls, screen, lights and sound. It does not run the chip: load, Bluetooth and flash memory behave differently on a keyboard. Its screen in words is newer than both packages offered for installing and has never been on a keyboard.';
 
 export const pages = c => {
   const { facts, demos, esc, repo, commit, date, analysis, changes, partsHtml, install, kb } = c;
