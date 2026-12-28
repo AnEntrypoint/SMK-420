@@ -409,8 +409,8 @@ static void stage_patches(screen_t *s, const screen_view_t *v)
 {
     stage_said_t said;
     stage_head(s, stage_join(&said, "SOUNDS ", v->family_name ? v->family_name : "", ""), STAGE_ORANGE, 0, 0);
-    stage_word(s, 1, stage_top(0), 142, STAGE_ROW, "KNOB 1: FAMILY", SCR_FACE_TEXT, 0, SCR_INK);
-    stage_word(s, 144, stage_top(0), 96, STAGE_ROW, v->side ? "4: FILTER" : "2-8: AT REST", SCR_FACE_TEXT, 0, v->side ? SCR_INK : SCR_FAINT);
+    stage_word(s, 1, stage_top(0), 108, STAGE_ROW, "PAD: SOUND", SCR_FACE_TEXT, 0, SCR_INK);
+    stage_word(s, 112, stage_top(0), 128, STAGE_ROW, v->side ? "K1 FAMILY K4 CUT" : "K1: FAMILY", v->side ? SCR_FACE_LABEL : SCR_FACE_TEXT, 2, SCR_INK);
     for (uint32_t p = 0; p < SCREEN_PATCHES; p++) {
         uint32_t row = 1u + p % 8u, right = p / 8u;
         const char *name = p < v->patches && v->patch[p].name[0] ? v->patch[p].name : "-";

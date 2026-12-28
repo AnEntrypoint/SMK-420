@@ -82,7 +82,7 @@ static void pad(uint32_t which, uint32_t hard) { instrument_pad(&in, which, hard
 static void knob(uint32_t which, int32_t by) { instrument_turn(&in, which, by); screen_touch(&live, which, ms()); }
 static void fader(uint32_t which, uint32_t to) { instrument_fader(&in, which, to); }
 static void tap(uint32_t which) { button(which, 1); pass(60); button(which, 0); pass(120); }
-static void strikes(uint32_t which) { pad(which, 100); pass(30); pad(which, 0); pass(30); }
+static void strikes(uint32_t which) { if (which >= PAD_COUNT) { pass(60); return; } pad(which, 100); pass(30); pad(which, 0); pass(30); }
 
 static void starts(void)
 {
@@ -288,6 +288,45 @@ static doing_t under(uint32_t held_button, uint32_t tapped_button)
     return doing();
 }
 
+static int contains(const char *text)
+{
+    for (uint32_t n = 0; n < glass.items; n++) if (glass.item[n].kind == ITEM_TEXT && strstr(glass.item[n].text, text)) return 1;
+    return 0;
+}
+
+static doing_t under_pad(uint32_t held_button, uint32_t which)
+{
+    back();
+    if (held_button < BUTTON_COUNT) button(held_button, 1);
+    pass(500);
+    strikes(which);
+    pass(500);
+    if (held_button < BUTTON_COUNT) button(held_button, 0);
+    pass(2500);
+    return doing();
+}
+
+static void every_pad_under_a_button_is_named(const char *from)
+{
+    pass(1800);
+    in_state(from);
+    keep();
+    for (uint32_t h = 0; h < BUTTON_COUNT; h++) {
+        if (h == PLAY || h == REC) continue;
+        for (uint32_t which = 0; which < 6u; which += 5u) {
+            doing_t none = under_pad(BUTTON_COUNT, PAD_COUNT), only = under_pad(h, PAD_COUNT), alone = under_pad(BUTTON_COUNT, which), both = under_pad(h, which);
+            if (!memcmp(&both, &alone, sizeof both) || !memcmp(&both, &only, sizeof both) || !memcmp(&both, &none, sizeof both)) continue;
+            back();
+            button(h, 1);
+            pass(1800);
+            right(contains("PAD"), "a pad does its own thing under a button and is named nowhere:", PRINT[h].printed);
+            button(h, 0);
+            pass(1800);
+        }
+    }
+    back();
+}
+
 static void every_combination_is_named(const char *from)
 {
     pass(1800);
@@ -332,6 +371,7 @@ static void rest_states(void)
     is_said("PAD 2S: ERASE");
     every_tap_is_named("rest-loops");
     every_combination_is_named("rest-loops");
+    every_pad_under_a_button_is_named("rest-loops");
     picture(where);
     keep();
     strikes(0);
@@ -645,7 +685,7 @@ static void other_states(void)
         char name[24];
         snprintf(name, sizeof name, "patch-%u", family);
         in_state(name);
-        is_said("KNOB 1: FAMILY");
+        is_said("PAD: SOUND");
         picture(where);
         pad(5, 100); pass(200); pad(5, 0); pass(200);
         button(PATCH, 0);
