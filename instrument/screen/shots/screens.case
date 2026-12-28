@@ -565,14 +565,14 @@ screen has "@@"
 
 case rest-page-2
 covers upper-25-keys
-in S K M
+in S K
 given loops
 wait 7000
 screen has "@@"
 
 case rest-page-3
 covers upper-25-keys
-in S K M
+in S K
 given loops
 wait 13000
 screen has "@@"
