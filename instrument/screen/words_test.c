@@ -71,6 +71,8 @@ static void fits(void)
             if (o->kind != ITEM_TEXT || !o->text[0] || !i->text[0]) continue;
             int apart = i->x >= o->x + o->w || o->x >= i->x + i->w || i->y >= o->y + o->h || o->y >= i->y + i->h;
             right(apart, "two texts lie on each other", i->text);
+            const stage_item_t *first = o->x < i->x ? o : i, *second = o->x < i->x ? i : o;
+            right(o->y != i->y || first->align || second->align || first->x + scr_wide_of(first->style, first->text) + 5 <= second->x, "two words on a line run into each other:", first->text);
         }
     }
 }
@@ -476,6 +478,8 @@ static void rest_states(void)
     every_tap_is_named("rest-loops");
     every_combination_is_named("rest-loops");
     every_pad_under_a_button_is_named("rest-loops");
+    view.leaf = 0;
+    draw(dots, &glass);
     picture(where);
     pictures_of_the_pages(where);
     keep();

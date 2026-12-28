@@ -16,7 +16,7 @@ static const char *stage_job_word(uint32_t job)
     for (uint32_t n = 0; n < sizeof RENAMED / sizeof *RENAMED; n++) if (RENAMED[n].job == job) return RENAMED[n].word;
     switch (job) {
     case SCR_CUTOFF: return "CUTOFF";
-    case SCR_FILTER_TYPE: return "FILTER KIND";
+    case SCR_FILTER_TYPE: return "CUT KIND";
     case SCR_RUMBLE: return "RUMBLE";
     case SCR_TUNE: return "PITCH";
     default: return job < J_COUNT ? SCR_JOB[job].brief : "";
