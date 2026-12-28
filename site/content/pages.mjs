@@ -35,7 +35,7 @@ body: `<h1>SMK-420, firmware for the M-VAVE SMK-37 Elite</h1>
 ${live('A button with ▶ shows it here, with sound. Or touch a control to read what it does.')}
 <div class="bar">${setups}<p class="soft">KO: a KO II or EP-40 on the MIDI jack. MC-420: our other instrument, not shown working together yet.</p></div>
 ${dock(`Touch a control on the panel. Its taps, holds and turns appear here. ${hold}`)}
-<div class="state"><p>The firmware runs on one keyboard since 26 December, where little has been tried yet, and our audit has not signed it. V016 is the maker's firmware; the way back to it is not proven. The page keeps its sound (${kb('live.wasm')} KB) for use without a connection.</p></div>` },
+<div class="state"><p>Build 69b0144 was flashed to one keyboard on 26 December, came up as SMK-420 USB audio and MIDI, sounded a note, and was used to make a few casual tracks. No single feature was separately verified there, and our audit has not signed it. V016 is the maker's firmware; the way back to it is not proven. The page keeps its sound (${kb('live.wasm')} KB) for use without a connection.</p></div>` },
 
 { path: 'play.html', nav: 'Play', title: 'Ways to play', description: 'A first loop, a dub set, a drop, playing with a KO.',
 body: `<h1>Ways to play</h1>
@@ -119,7 +119,7 @@ body: installPage({ repo, ...install }) },
 
 { path: 'connect.html', nav: 'Connect', title: 'Connections: MIDI, clock, USB, Bluetooth', description: 'What goes in and out of the SMK-37 Elite with this firmware.',
 body: `<h1>Connections</h1>
-<p class="text">What the present build does. On a real keyboard it has only been started once and played a little.</p>
+<p class="text">What the present build does. No feature below was separately verified on a keyboard. Only the older build 69b0144 has been flashed: it came up as SMK-420 USB audio and MIDI, a note sounded, and it was used to make a few casual tracks.</p>
 <table class="stack"><thead><tr><th>Socket</th><th>Does</th><th>Does not</th></tr></thead><tbody>
 <tr id="jack"><th scope="row">MIDI OUT, 3.5 mm</th><td>Clock from switch-on. Start with the first loop, stop with SEQ PLAY. Notes for a KO on channel 1 while &gt; is lit.</td><td>Notes of the inner sounds are not sent.</td></tr>
 <tr id="usb-audio"><th scope="row">USB-C, audio</th><td>Stereo to and from the computer, 44,100 Hz, 16 or 24 bit, without a driver.</td><td>The sound from the computer cannot be recorded into a loop.</td></tr>

@@ -11,7 +11,7 @@ export const installPage = ({ repo, packages, product, stock }) => {
   const tested = packages[0];
   const choice = (p, i) => `<p><label><input type="radio" name="pkg" value="${p.id}"${i ? '' : ' checked'}> <b>${p.title}</b>, version <a href="${repo}/commit/${p.commit}">${p.id}</a>, built ${p.built} by <a href="${repo}/actions/runs/${p.run}">run ${p.run}</a>. ${p.says}</label><br><span class="soft sum">SHA-256 ${p.sha256}</span><br><a href="firmware/${p.file}">Download ${p.file}</a></p>`;
   return `<div class="text"><h1>Install SMK-420</h1>
-<div class="state"><p><strong>Version ${tested.id} was installed on one SMK-37 Elite on 26 December and works there as far as recorded: it started as the SMK-420 USB audio and MIDI device, and a MIDI note sounded and stopped.</strong> No independent auditor has signed it. Going back to V016 is <a href="#way-back">not proven</a>. A mistake can cost the factory calibration, which cannot be made again.</p></div>
+<div class="state"><p><strong>Version ${tested.id} was installed on one SMK-37 Elite on 26 December came up as the SMK-420 USB audio and MIDI device, sounded a note, and its owner has used it to make a few casual tracks. No single feature was separately verified on it.</strong> No independent auditor has signed it. Going back to V016 is <a href="#way-back">not proven</a>. A mistake can cost the factory calibration, which cannot be made again.</p></div>
 <h2 id="need">What you need</h2>
 <ul>
 <li>An <strong>SMK-37 Elite</strong> with the maker's <strong>V016</strong> on it. Not V013 or V015, not the SMK-37 Pro, not the MKE-P37.</li>
@@ -59,7 +59,7 @@ ${NEEDS.map(n => `<p><label><input type="checkbox" class="need"> ${n}</label></p
 </ul>
 <h2 id="proof">What is proven and what is not</h2>
 <table class="stack"><thead><tr><th>Thing</th><th>State</th></tr></thead><tbody>
-<tr><th scope="row">${tested.id} on a keyboard</th><td>One keyboard, since 26 December, installed from V016 with M-Flasher. Recorded: it started as the SMK-420 USB device and one MIDI note sounded and stopped. Sounds, timing, loops, pads, screen, storing and Bluetooth have no recorded test on it.</td></tr>
+<tr><th scope="row">${tested.id} on a keyboard</th><td>One keyboard, since 26 December, installed from V016 with M-Flasher. It came up as the SMK-420 USB audio and MIDI device, a note sounded, and its owner used it to make a few casual tracks. No individual feature was separately verified: sounds, timing, loops, pads, screen, storing and Bluetooth are all <b>not separately tested</b>.</td></tr>
 <tr><th scope="row">f4b1fa3 on a keyboard</th><td>Never.</td></tr>
 <tr><th scope="row">The installer in this page on a keyboard</th><td>Never.</td></tr>
 <tr><th scope="row">Way back to V016</th><td>Not proven on a keyboard.</td></tr>

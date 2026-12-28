@@ -62,6 +62,7 @@ The package of 69b0144 (run 51843145302) runs on the owner's keyboard since 26 D
 ## 2026-12-26: owner decision and first flash
 - D8 decision: follow Melodee's handling for the SMK-37 Elite. The start code accepts only our staged loader at 0xBB000, not V016's at 0xBC000; an install over V016 cut half way enters USB download mode and the host repeats the install.
 - The owner directed the flash with the keyboard on stock V016. Package SMK-37 Elite_92000 from build run 51843145302 (69b0144, SHA-256 5070b26224c892290e79343153bc8c143d998d871b434f7deb6f200f270b67c2) was written with m-flasher firmware in download mode to 0x04000-0x9CFFF, keeping bootloader and calibration. It restarted into the SMK-420 USB audio/MIDI device; a MIDI note sounded and released.
+- Recorded later from the owner (28 December): 69b0144 was flashed, came up as SMK-420 USB audio/MIDI, a note sounded, and the owner used it to make a few casual tracks. No individual feature was separately verified on the keyboard. f4b1fa3 has never been flashed.
 - Sounds and timings are to be judged on the flashed unit.
 
 ## 2026-12-26: the banks fit
