@@ -187,12 +187,12 @@ typedef struct { const char *name; uint8_t button; const char *title, *knob[8], 
 static const held_t HELD[] = {
     {"knob-bank", KNOB_BANK, "KNOB BANK", {"CLOUD", "ROLL", "RATE", "FILTER", "NOISE", "DRIVE", "SHIMMER", "GATE/PUMP"}, {0}},
     {"fx", FX, "FX", {"TAIL", "FEEDBACK", "RATE", "TONE", "PHASER", "CRUSH", "WARBLE", "SPREAD"}, {0}},
-    {"seq", SEQ, "SEQ", {"BARS", "EMPTY BARS", "SPEED", "NOTE TIME", "SNAP", "SWING", "PITCH", "START"}, {0}},
+    {"seq", SEQ, "SEQ", {"BARS", "REST BARS", "SPEED", "NOTE TIME", "SNAP", "SWING", "PITCH", "START"}, {0}},
     {"arp", ARP, "ARP", {"LATCH", "OCTAVE", "RATE", "GATE", "ACCENT", "SWING", "PITCH", "DIRECTION"}, {0}},
     {"note-repeat", NOTE_REPEAT, "NOTE REPEAT", {"LATCH", "DELAY", "RATE", "GATE", "ACCENT", "SWING", "PITCH", "SHAPE"}, {0}},
     {"scale", SCALE, "SCALE", {"REVERB", "DELAY", "TIME", "FILTER", "RESONANCE", "DRIVE", "SCALE", "SHAPE"}, {0}},
     {"chord", CHORD, "CHORD", {"REVERB", "DELAY", "STRUM", "FILTER", "RESONANCE", "DRIVE", "VOICING", "SPREAD"}, {0}},
-    {"globe", GLOBE, "GLOBE", {"REVERB", "DELAY", "TEMPO", "LIGHT", "RESONANCE", "GROOVE", "PITCH", "SET"}, {0}},
+    {"globe", GLOBE, "GLOBE", {"REVERB", "DELAY", "TEMPO", "LIGHT", "RESONANCE", "GROOVE", "PITCH", "PICK SET"}, {0}},
     {"para", PARA, "PARA", {0}, {"ATTACK", "DECAY", "SUSTAIN", "RELEASE"}},
 };
 
@@ -415,7 +415,8 @@ static void other_states(void)
     knob(K1, -600);
     pass(200);
     in_state("pad-knob");
-    is_said("KNOB 1 LEVEL");
+    is_said("LEVEL");
+    is_said("KNOB 1");
     is_said("LEFT: QUIETER");
     picture(where);
     pass(3000);
@@ -495,7 +496,8 @@ static void other_states(void)
     knob(K4, -900);
     pass(150);
     in_state("moved-filter");
-    is_said("KNOB 4 LOWPASS");
+    is_said("LOWPASS");
+    is_said("KNOB 4");
     is_said("LEFT: DARKER");
     is_said("RIGHT: THINNER");
     is_said("IT STAYS THERE");
@@ -517,12 +519,12 @@ static void other_states(void)
         starts();
         button(PATCH, 1);
         pass(900);
-        for (uint32_t n = 0; n < family; n++) { knob(K1, 3000 / 8); pass(200); }
+        for (uint32_t n = 0; n < family; n++) { knob(K1, 1200); pass(200); }
         pass(1800);
         char name[24];
         snprintf(name, sizeof name, "patch-%u", family);
         in_state(name);
-        is_said("1: FAMILY");
+        is_said("KNOB 1: FAMILY");
         picture(where);
         pad(5, 100); pass(200); pad(5, 0); pass(200);
         button(PATCH, 0);

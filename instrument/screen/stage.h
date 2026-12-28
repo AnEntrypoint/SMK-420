@@ -102,7 +102,7 @@ static stage_item_t *stage_row(screen_t *s, uint32_t row, const char *text, uint
 
 static stage_item_t *stage_half(screen_t *s, uint32_t row, uint32_t side, const char *text, uint16_t ink)
 {
-    return stage_word(s, side ? 119 : 1, stage_top(row), side ? 121 : 117, STAGE_ROW, text, SCR_FACE_TEXT, 0, ink);
+    return stage_word(s, side ? 118 : 1, stage_top(row), side ? 122 : 116, STAGE_ROW, text, SCR_FACE_TEXT, 0, ink);
 }
 
 static void stage_head(screen_t *s, const char *title, uint16_t paper, const char *first, const char *second)
@@ -268,7 +268,7 @@ static const char *stage_extra_modes(const screen_view_t *v, stage_said_t *to)
     (void)stage_takes(&flags, "ARP ");
     (void)stage_takes(&flags, "CHORD ");
     if (v->keys_to == SCR_TO_KO || v->low_to == SCR_TO_KO) flags = "";
-    return stage_join(to, live ? "LIVE " : "", *flags ? "SCALE " : "", flags);
+    return stage_join(to, live ? "LIVE " : "", *flags && !live ? "SCALE " : "", flags);
 }
 
 static const char *stage_notice(const screen_view_t *v)
@@ -377,8 +377,8 @@ static void stage_patches(screen_t *s, const screen_view_t *v)
 {
     stage_said_t said;
     stage_head(s, stage_join(&said, "SOUNDS ", v->family_name ? v->family_name : "", ""), STAGE_ORANGE, 0, 0);
-    stage_word(s, 1, stage_top(0), 108, STAGE_ROW, "1: FAMILY", SCR_FACE_TEXT, 0, SCR_INK);
-    stage_word(s, 110, stage_top(0), 130, STAGE_ROW, v->side ? "4: FILTER TYPE" : "2-8: USUAL", SCR_FACE_TEXT, 0, v->side ? SCR_INK : SCR_FAINT);
+    stage_word(s, 1, stage_top(0), 142, STAGE_ROW, "KNOB 1: FAMILY", SCR_FACE_TEXT, 0, SCR_INK);
+    stage_word(s, 144, stage_top(0), 96, STAGE_ROW, v->side ? "4: FILTER" : "2-8: AT REST", SCR_FACE_TEXT, 0, v->side ? SCR_INK : SCR_FAINT);
     for (uint32_t p = 0; p < SCREEN_PATCHES; p++) {
         uint32_t row = 1u + p % 8u, right = p / 8u;
         const char *name = p < v->patches && v->patch[p].name[0] ? v->patch[p].name : "-";
@@ -439,7 +439,7 @@ static void stage_hold(screen_t *s, const screen_view_t *v)
         stage_half(s, row + 5u, 1, "TOP C: CLEAR", SCR_RED);
         break;
     case PAGE_SEQ:
-        stage_row(s, row, "EMPTY PAD: GRAB PLAY", SCR_INK);
+        stage_row(s, row, "EMPTY PAD: KEEP LAST", SCR_INK);
         stage_row(s, row + 1u, "FULL PAD: PICK/MUTE", SCR_INK);
         stage_row(s, row + 2u, v->state && *v->state ? stage_join(&said, "KEYS: ADD TO LOOP ", v->state, "") : "KEYS: ADD NOTES", SCR_INK);
         stage_pads(s, v, stage_top(row + 3u), 30, 2);
@@ -545,8 +545,8 @@ static void stage_moved(screen_t *s, const screen_view_t *v)
     stage_said_t title, number;
     const char *name = own ? scr_name(job, value) : scr_name_at(v, c, value);
     if (job >= J_REVERB && !(job >= J_LEVEL_1 && job <= J_LEVEL_4) && job != J_GATE_PUMP && job != J_PHASER && job != J_SUB_NOISE && job != J_GLIDE && job != J_FILTER && job != J_ALL_FILTER) name = stage_job_word(job);
-    stage_counted(&number, c < CONTROL_KNOBS ? "KNOB " : "FADER ", (int32_t)(c < CONTROL_KNOBS ? c : c - F1) + 1, " ");
-    stage_head(s, stage_join(&title, number.text, name, ""), ink, 0, 0);
+    stage_counted(&number, c < CONTROL_KNOBS ? "KNOB " : "FADER ", (int32_t)(c < CONTROL_KNOBS ? c : c - F1) + 1, "");
+    stage_head(s, stage_join(&title, name, "", ""), ink, number.text, 0);
     char text[16] = "";
     if (own) scr_say_value(text, sizeof text, SCR_JOB[job].shows, scr_places(job), value, 0);
     else scr_say_value(text, sizeof text, scr_shows(v, job), scr_places(job), value, v->missing >> c & 1u ? "-" : v->given[c]);
