@@ -32,13 +32,6 @@ screen/draw.h	to->left + to->w - left < g->w * times + soft	to->left + to->w - l
 screen/draw.h	to->top + to->h - top < g->h * times + soft	to->top + to->h - top <= g->h * times + soft	the same lesser of two values
 screen/draw.h	y < y_to; y++	y <= y_to; y++	the row added is past the margin or past the canvas and draws nothing
 screen/draw.h	x < x_to; x++	x <= x_to; x++	the column added is past the margin or past the canvas and draws nothing
-screen/sign_draw.h	if (left < first)	if (left <= first)	at the edge the value set is the value held
-screen/sign_draw.h	if (right > last)	if (right >= last)	at the edge the value set is the value held
-screen/sign_draw.h	foot - top < 16)	foot - top <= 16)	a foot already 16 below the top is set to the same
-screen/sign_draw.h	foot - top < 16)	foot - top < 17)	a foot already 16 below the top is set to the same
-screen/sign_draw.h	if (top < above)	if (top <= above)	at the edge the value set is the value held
-screen/sign_draw.h	if (foot > below)	if (foot >= below)	at the edge the value set is the value held
-screen/sign_draw.h	if (foot <= top) continue;	if (foot < top) continue;	a foot at the top gives a dot of no strength, which draws nothing
 controls/beat.h	steer > STEER_MOST ?	steer >= STEER_MOST ?	at equality both arms give STEER_MOST
 controls/controls.h	c->exact_side[f] = 2;	c->exact_side[f] = 3;	any value that is no side forces the first read, 2 and 3 alike
 controls/controls.h	c->exact_side[f] = 2;	;	exact and exact_side start at 0, so a skipped first read only happens for value 0, where the read gives the same 0

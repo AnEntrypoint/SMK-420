@@ -506,7 +506,7 @@ static void seen(void)
     CHANGES(view.warns = 1, view.warns = 0, "the last thing of a view is shown");
     KEEPS(view.now_ms = 256, view.now_ms = 0, "while running the clock alone changes nothing");
     CHANGES(extra.volumes[0][0] = 1, extra.volumes[0][0] = 0, "a volume effect is shown");
-    CHANGES(extra.own_spare = 1, extra.own_spare = 0, "the last of the extra is shown");
+    CHANGES(extra.undoing = 1, extra.undoing = 0, "the last of the extra is shown");
     CHANGES(shapes[15] = 1, shapes[15] = 0, "a loop's shape is shown");
     CHANGES(patch[SCREEN_PATCHES - 1].sign = 1, patch[SCREEN_PATCHES - 1].sign = 0, "the last patch is shown");
     CHANGES(drum[11].lasts = 1, drum[11].lasts = 0, "the last drum is shown");

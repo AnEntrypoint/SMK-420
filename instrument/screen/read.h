@@ -5,18 +5,12 @@
 #include <stdio.h>
 #include <string.h>
 
-enum { READ_SIDE = 240, READ_DOTS = READ_SIDE * READ_SIDE, READ_PADS = 16, READ_ROOM = 20 };
+enum { READ_SIDE = 240, READ_DOTS = READ_SIDE * READ_SIDE, READ_PADS = 16, READ_ROOM = 28 };
 enum { READ_NO_LOOP, READ_TAKES, READ_RUNS, READ_STILL, READ_ERASES, READ_STATES };
 static const char *const READ_STATE[READ_STATES] = {"none", "takes", "runs", "still", "erases"};
-static const char *const READ_SCENE[STAGE_SCENES + 1] = {"rest", "take", "hold", "loop", "moved", "glides", "volumes", "volumes of a loop", "volumes live", "store", "erase", "notice", "drum", "tells", "warns", "nothing"};
-static const char *const READ_SIGN[] = {
-    "dark", "level", "filter", "echo", "reverb", "pitch", "gate", "decay", "width", "drive", "repeats", "start", "length", "speed", "stop", "rate", "tone", "comb", "crush", "wobble",
-    "cloud", "noise", "scatter", "shimmer", "pump", "peak", "time", "pan", "offbeat", "gallop", "tremolo", "shorten", "swell", "drops",
-    "form", "choice", "swing", "accent", "attack", "sustain", "release", "glide", "latch", "tempo", "light", "quantise", "strum", "depth", "sub", "bars", "cross", "fetch", "keys", "family", "kit", "type",
-    "low hit", "skin", "wood", "metal", "noise hit", "psy", "psydub", "roots", "deep", "flat", "struck", "places", "power", "computer"};
-_Static_assert(sizeof READ_SIGN / sizeof *READ_SIGN == SIGN_KINDS, "every picture has a name");
+static const char *const READ_SCENE[STAGE_SCENES + 1] = {"rest", "take", "hold", "loop", "moved", "volumes of a loop", "volumes live", "store", "erase", "notice", "drum", "tells", "warns", "undo", "nothing"};
 
-typedef struct { uint8_t there, state, letter, bars; int16_t line; } read_pad_t;
+typedef struct { uint8_t there, state; int16_t line; } read_pad_t;
 
 static uint16_t read_dot(const uint16_t *glass, int32_t x, int32_t y)
 {
@@ -264,20 +258,8 @@ static read_pad_t read_pad(const uint16_t *glass, const stage_item_t *i)
     }
     p.state = paper == SCR_RED ? READ_TAKES : green ? READ_RUNS : faint ? READ_STILL : inked ? READ_ERASES : READ_NO_LOOP;
     if (p.state == READ_NO_LOOP) return p;
-    char said[READ_ROOM] = "";
-    stage_item_t letter = *i;
-    letter.h = i->align;
-    letter.ink = p.state == READ_STILL ? SCR_FAINT : SCR_INK;
-    if (p.line >= 0 && p.line < letter.h) letter.h = (uint8_t)(p.line - 1);
-    if (read_word(glass, &letter, said)) p.letter = (uint8_t)said[0];
-    if (i->h < 120) return p;
-    letter.h = 22;
-    letter.y = (uint8_t)(i->y + i->h - 22);
-    if (read_word(glass, &letter, said)) for (const char *c = said; *c >= '0' && *c <= '9'; c++) p.bars = (uint8_t)(p.bars * 10 + *c - '0');
     return p;
 }
-
-static int read_lit(const uint16_t *glass, const stage_item_t *i) { return read_dot(glass, i->x + 1, i->y + i->h - 6) == i->ink || read_dot(glass, i->x + i->w - 2, i->y + i->h - 6) == i->ink; }
 
 static void read_tell_text(FILE *to, const char *text)
 {
@@ -313,25 +295,7 @@ static void read_tell_open(FILE *to, uint32_t ms, const screen_t *s, const uint1
         nth++;
         read_pad_t p = read_pad(glass, i);
         if (p.state == READ_NO_LOOP) continue;
-        fprintf(to, "%s{\"pad\":%u,\"is\":\"%s\",\"letter\":\"%c\",\"bars\":%u,\"line\":%d,\"of\":%d}", comma, nth, READ_STATE[p.state], p.letter ? p.letter : ' ', p.bars, p.line < 0 ? -1 : p.line + 1 - i->align, i->h - i->align - (i->h >= 120 && p.bars ? 24 : 2));
-        comma = ",";
-    }
-    fprintf(to, "],\"pictures\":[");
-    comma = "";
-    for (uint32_t n = 0; n < s->items; n++) {
-        const stage_item_t *i = &s->item[n];
-        if (i->kind != ITEM_SIGN) continue;
-        fprintf(to, "%s{\"is\":\"%s\",\"at\":[%u,%u,%u,%u],\"value\":%d,\"rests\":%d}", comma, READ_SIGN[i->sign % SIGN_KINDS], i->x, i->y, i->w, i->h, i->v, i->rest);
-        comma = ",";
-    }
-    fprintf(to, "],\"keys\":[");
-    comma = "";
-    for (uint32_t n = 0; n < s->items; n++) {
-        const stage_item_t *i = &s->item[n];
-        if (i->kind != ITEM_KEYS && i->kind != ITEM_PATCH) continue;
-        fprintf(to, "%s{\"at\":[%u,%u],\"is\":\"%s\",\"says\":", comma, i->x, i->y, i->kind == ITEM_PATCH ? "sound" : READ_SIGN[i->sign % SIGN_KINDS]);
-        read_tell_text(to, i->text);
-        fprintf(to, ",\"lit\":%s}", i->lit ? "true" : "false");
+        fprintf(to, "%s{\"pad\":%u,\"is\":\"%s\",\"line\":%d,\"of\":%d}", comma, nth, READ_STATE[p.state], p.line < 0 ? -1 : p.line - 1, i->h - 5);
         comma = ",";
     }
     fprintf(to, "]");

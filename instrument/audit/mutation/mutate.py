@@ -16,7 +16,7 @@ JUDGES = {
     ],
     'listen/check.py': [(None, ['python3', '{folder}/check_test.py'])],
 }
-GIVEN = {'far_test.c': [str(ROOT / 'screen/messages.txt')], 'walk_test.c': [str(ROOT / 'cases/map.tsv')]}
+GIVEN = {'far_test.c': [str(ROOT / 'screen/messages.txt')], 'words_test.c': [str(ROOT / 'cases/map.tsv')]}
 LEFT_OUT = {'check.h', 'faces.h', 'test_homes.h'}
 ALONE = ['-fkeep-static-functions', '-fkeep-inline-functions', '-fno-inline', '-fno-partial-inlining', '-fno-ipa-cp', '-fno-ipa-bit-cp', '-fno-ipa-vrp', '-fno-ipa-sra', '-fno-ipa-pure-const', '-fno-ipa-reference', '-fno-ipa-modref', '-fno-ipa-icf', '-fno-ipa-ra']
 EQUAL = pathlib.Path(__file__).with_name('equal.txt')

@@ -299,6 +299,7 @@ static void scr_player_volumes(screen_extra_t *to, const instrument_t *i, uint32
     to->drum_held = hold == NO_HOLD && drum_in_hand(i) < LOW_KEYS;
     to->meant = i->far_means;
     to->pad_held = 0;
+    to->undoing = i->controls.held >> BACK & 1u && i->ms - i->controls.since[BACK] >= SCR_HOLD_MS;
 #ifdef SEEN_STRIP
     int tapped = hold == FADER_BANK && !held_pads(i) && i->picked_loop < LOOP_COUNT && loop_full(&i->loops.loop[i->picked_loop]);
     uint32_t strip = tapped ? i->picked_loop : strip_beside(i, touched - 1u);

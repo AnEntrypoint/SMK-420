@@ -24,7 +24,7 @@ static void settles(panel_t *p, const screen_view_t *v)
         for (uint32_t y = 0; y < r.h; y++) memcpy(p->glass + (r.y + y) * 240u + r.x, scratch + y * r.w, r.w * sizeof *scratch);
         p->wire_us += (11 + 2.0 * r.w * r.h) * 8 / 12 + 10;
         p->pieces++;
-    } while (screen_busy(&p->stage) && !p->stage.glides);
+    } while (screen_busy(&p->stage));
 }
 
 static void picture(const panel_t *p, const char *name)
@@ -71,9 +71,9 @@ static void plays_all(void)
 static void rests(void)
 {
     static const struct { uint8_t state, bars; char sign; } LOOPS[16] = {{SCR_PLAYS, 1, 'D'}, {SCR_PLAYS, 2, 'B'}, {SCR_PLAYS, 4, 'S'}, {SCR_MUTED, 4, 'L'}, {SCR_PLAYS, 8, 'P'}};
-    static const int16_t PUMPED[SIGN_VOLUMES] = {620, 0, 0, 0, 0, 330, 0, 240};
+    static const int16_t PUMPED[SCREEN_VOLUMES] = {620, 0, 0, 0, 0, 330, 0, 240};
     memset(&view, 0, sizeof view);
-    static const int16_t OWN[SIGN_VOLUMES] = {800, 330, 0, 420, 724, 700, 512, 0};
+    static const int16_t OWN[SCREEN_VOLUMES] = {800, 330, 0, 420, 724, 700, 512, 0};
     memset(&extra, 0, sizeof extra);
     memcpy(extra.own, OWN, sizeof OWN);
     extra.own_works = 255;
@@ -98,8 +98,8 @@ static void rests(void)
     extra.volumes[2][2] = 1000;
     extra.volumes[4][4] = 500;
     extra.volumes[16][1] = 900;
-    for (uint32_t i = 0; i < SIGN_LANE; i++) extra.lane[i] = (int16_t)(i < 5 ? 620 : i < 14 ? 620 - (int)(i - 5) * 55 : i < 24 ? 130 + (int)(i - 14) * 75 : 880 - (int)(i - 24) * 32);
-    extra.lane_written = SIGN_LANE;
+    for (uint32_t i = 0; i < SCREEN_LANE; i++) extra.lane[i] = (int16_t)(i < 5 ? 620 : i < 14 ? 620 - (int)(i - 5) * 55 : i < 24 ? 130 + (int)(i - 14) * 75 : 880 - (int)(i - 24) * 32);
+    extra.lane_written = SCREEN_LANE;
     extra.lane_at = 164;
     bases();
 }
@@ -137,31 +137,6 @@ static void shows(panel_t *p, const char *name)
     printf("%-26s %2u pieces %5.1f ms on the wire, %2u items\n", name, p->pieces - pieces, (p->wire_us - before) / 1000, p->stage.items);
 }
 
-static void every_control_has_its_own_sign(void)
-{
-    for (view.side = 0; view.side < 2u; view.side++) for (uint32_t page = 0; page < PAGE_COUNT; page++) {
-        uint32_t side = view.side;
-        rests();
-        view.side = (uint8_t)side;
-        view.page = (uint8_t)page;
-        view.held = page != PAGE_FIXED;
-        bases();
-        for (uint32_t a = 0; a < CONTROL_COUNT; a++) {
-            uint32_t job = scr_job(&view, a);
-            char what[96];
-            snprintf(what, sizeof what, "page %u side %u control %u, %s: no picture", page, side, a, scr_name_at(&view, a, 0));
-            check(!job || STAGE_SIGN_OF[job], what);
-            for (uint32_t b = 0; b < a && a < CONTROL_KNOBS; b++) {
-                uint32_t other = scr_job(&view, b);
-                snprintf(what, sizeof what, "page %u side %u: %s and %s have the same picture", page, side, scr_name_at(&view, a, 0), scr_name_at(&view, b, 0));
-                check(!job || STAGE_SIGN_OF[job] != STAGE_SIGN_OF[other] || (job == J_FAR_LOWPASS && other == J_FAR_HIGHPASS), what);
-            }
-        }
-        for (uint32_t k = 0; k < 12u; k++) check(scr_wide_of(SCR_FACE_LABEL, STAGE_KEYS[page][k].word) <= (page == PAGE_CHORD ? 0x54Au >> k & 1u ? 46 : 45 : 0x54Au >> k & 1u ? 27 : 33), STAGE_KEYS[page][k].word);
-    }
-    view.side = 0;
-}
-
 int main(int count, char **words)
 {
     static panel_t p;
@@ -182,20 +157,6 @@ int main(int count, char **words)
         holds(PAGE_PATCH);
         view.patch = SOME[f]; view.patches = SCREEN_PATCHES; view.families = 6; view.family_now = (uint8_t)f; view.family_name = FAMILY[f]; view.patch_now = (uint8_t)(f * 3u + 1u); view.filled = 15;
         shows(&p, name);
-        for (uint32_t n = 0; n < SCREEN_PATCHES; n++) {
-            char word[16] = "";
-            scr_say(word, sizeof word, SOME[f][n].name);
-            char *gap = strchr(word, ' ');
-            if (gap) *gap = 0;
-            check(scr_wide_of(SCR_FACE_TEXT, word) <= 238 && (!gap || scr_wide_of(SCR_FACE_LABEL, gap + 1) <= 238), SOME[f][n].name);
-        }
-    }
-    for (uint32_t kit = 0; kit < 2u; kit++) for (uint32_t k = 0; k < 12u; k++) {
-        char word[16] = "";
-        scr_say(word, sizeof word, BEATEN[kit][k].name);
-        char *gap = strchr(word, ' ');
-        if (gap) *gap = 0;
-        check(scr_wide_of(SCR_FACE_TEXT, word) <= 238 && (!gap || scr_wide_of(SCR_FACE_LABEL, gap + 1) <= 238), BEATEN[kit][k].name);
     }
     static const char *const TOLD[7] = {"", "", "36-FX-tapped", "37-KNOB-BANK-tapped", "38-GLOBE-tapped", "39-keys-go-to-the-KO", "40-both-BANK-buttons"};
     for (uint32_t t = TELLS_CLEAN; t <= TELLS_FLAT; t++) { rests(); extra.tells = (uint8_t)t; if (t == TELLS_KEYS) { view.low_to = SCR_TO_KO; view.keys_to = SCR_TO_SMK; } shows(&p, TOLD[t]); }
@@ -239,7 +200,7 @@ int main(int count, char **words)
     rests(); extra.automation = AUTOMATION_LIVE; extra.tells = 1; for (view.beat = 640; view.beat < 704u; view.beat += 10u) { snprintf(name, sizeof name, "17-automation-live-%u", view.beat); shows(&p, name); }
     rests(); view.touched = K4; view.value[K4] = 5200; extra.lanes = LANE_MOVE; extra.loop = 1; shows(&p, "18-filter-moved");
     holds(PAGE_FX); view.touched = K2; view.value[K2] = 9000; shows(&p, "19-FX-K2-stays");
-    holds(PAGE_FX); view.touched = F2; view.value[F2] = 5000; extra.returns = 1u << F2; shows(&p, "20-moment-returns"); view.touched = SCR_NOBODY; view.now_ms = 1000; settles(&p, &view); view.now_ms = 1090; for (uint32_t n = 0; n < 60u; n++) settles(&p, &view); picture(&p, "20-returns-released");
+    holds(PAGE_FX); view.touched = F2; view.value[F2] = 5000; extra.returns = 1u << F2; shows(&p, "20-moment-returns");
     rests(); view.touched = K7; view.value[K7] = 11000; extra.lanes = LANE_MOVE; extra.loop = 1; shows(&p, "21-pitch-moved");
     rests(); extra.pad_held = 1; extra.loop = 1; extra.lanes = LANE_MOVE; shows(&p, "26-pad-2-held");
     view.touched = K2; shows(&p, "27-pad-2-held-filter");
@@ -248,12 +209,6 @@ int main(int count, char **words)
     rests(); view.notice = "BACK"; view.notice_value = "LOOP 2"; shows(&p, "23-notice");
     rests(); view.store = SCR_STORE_REPLACES; view.store_what = "PATCH A3"; view.store_where = "PLACE 3"; for (uint32_t i = 0; i < 3u; i++) { view.store_now[i] = "ROUND"; view.store_there[i] = "GLASS"; } shows(&p, "24-store");
     rests(); view.link = SCR_LINK_LOST; shows(&p, "25-link-lost");
-    holds(PAGE_FX); view.touched = F2; view.value[F2] = 2000; extra.returns = 1u << F2; settles(&p, &view);
-    rests();
-    uint32_t glided = 0;
-    for (view.now_ms = 0; view.now_ms < 400u; view.now_ms += 8u) { settles(&p, &view); glided += p.stage.glides != 0; }
-    check(glided > 15u && glided < 26u, "a returning control glides back in a sixth of a second");
-    same(&p, "the loops are back after the glide");
     srand(1);
     for (uint32_t n = 0; n < 4000u; n++) {
         if (rand() % 4 == 0) { if (rand() % 2) holds((uint32_t)(1 + rand() % 11)); else rests(); extra.automation = (uint8_t)(rand() % 6 ? 0 : rand() % 3); extra.loop = (uint8_t)(rand() % 2 ? rand() % 16 : SCR_NOBODY); }
@@ -272,7 +227,6 @@ int main(int count, char **words)
         if (wrong > 5u) break;
     }
     check(scratch[SCR_PIXELS] == 0x5AA5, "nothing is written past a piece");
-    every_control_has_its_own_sign();
     printf("%u checks, %u wrong, the screen keeps %u bytes\n", checks, wrong, (uint32_t)sizeof(screen_t));
     return wrong != 0;
 }

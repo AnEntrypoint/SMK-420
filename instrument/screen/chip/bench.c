@@ -96,15 +96,15 @@ void bench_knob(uint32_t knob, uint32_t turn, uint32_t ms) { controls_knob_in(&c
 void bench_lane(uint32_t on)
 {
     live.extra.lanes = on ? LANE_MOVE : LANE_NONE;
-    live.extra.lane_written = SIGN_LANE;
-    for (uint32_t i = 0; i < SIGN_LANE; i++) live.extra.lane[i] = (int16_t)(i * 733u % 1024u);
+    live.extra.lane_written = SCREEN_LANE;
+    for (uint32_t i = 0; i < SCREEN_LANE; i++) live.extra.lane[i] = (int16_t)(i * 733u % 1024u);
 }
 
 void bench_volumes(uint32_t automation, uint32_t loop)
 {
     live.extra.automation = (uint8_t)automation;
     live.extra.loop = (uint8_t)loop;
-    for (uint32_t i = 0; i < 17u; i++) for (uint32_t k = 0; k < SIGN_VOLUMES; k++) live.extra.volumes[i][k] = (int16_t)((i + k) % 3u ? 0u : 300u + i * 41u);
+    for (uint32_t i = 0; i < 17u; i++) for (uint32_t k = 0; k < SCREEN_VOLUMES; k++) live.extra.volumes[i][k] = (int16_t)((i + k) % 3u ? 0u : 300u + i * 41u);
 }
 void bench_take(uint32_t ms) { loops_record(&loops, loops_free_pad(&loops, 0), bench_ticks(ms), 0); loops_note(&loops, 0, 48, 100, bench_ticks(ms)); }
 

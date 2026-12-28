@@ -6,11 +6,11 @@
 #include "../controls/lights.h"
 #include <stdarg.h>
 
-enum { AGREE_GLASS, AGREE_WORDS, AGREE_LOOPS, AGREE_LETTER, AGREE_BARS, AGREE_LINE, AGREE_LIGHTS, AGREE_HOLD, AGREE_FREE, AGREE_VALUE, AGREE_NAME, AGREE_TEMPO, AGREE_SOUND, AGREE_TAKE, AGREE_KEYS, AGREE_MUTED, AGREE_HEARD, AGREE_BEAT, AGREE_RULES };
+enum { AGREE_GLASS, AGREE_WORDS, AGREE_LOOPS, AGREE_LINE, AGREE_LIGHTS, AGREE_HOLD, AGREE_FREE, AGREE_VALUE, AGREE_NAME, AGREE_TEMPO, AGREE_SOUND, AGREE_TAKE, AGREE_KEYS, AGREE_MUTED, AGREE_HEARD, AGREE_BEAT, AGREE_RULES };
 static const char *const AGREE_RULE[AGREE_RULES] = {
-    "the glass is what was drawn", "a word on the glass is the word meant", "a column is the state of its loop", "a column has the letter of what sounds in it", "a column has the bars of its loop", "the line is where the loop is",
+    "the glass is what was drawn", "a word on the glass is the word meant", "a column is the state of its loop", "the line is where the loop is",
     "a pad's light is what its column says", "a held button shows its page", "a button let go is gone from the glass", "a turned control shows its value", "a turned control shows its name", "the tempo", "the sound", "how long the take is",
-    "the lit key is the one chosen", "a loop shown as muted does not sound", "a loop shown as running sounds", "the beat"};
+    "the lit chord is the one chosen", "a loop shown as muted does not sound", "a loop shown as running sounds", "the beat"};
 enum { AGREE_SETTLES_MS = 350, AGREE_TOUCH_MS = 1700, AGREE_WIRE_MS = 2000, AGREE_WIRE_COLUMNS = 2, AGREE_GAP_MS = 90 };
 typedef struct {
     uint32_t looked[AGREE_RULES], wrong[AGREE_RULES], told, hold, hold_ms, knob, knob_ms, touched_ms, still_ms[READ_PADS], runs_ms[READ_PADS], heard_ms[READ_PADS], latest[READ_PADS], period[READ_PADS];
@@ -55,6 +55,12 @@ static int agree_says(const screen_t *s, const char *wanted)
     return 0;
 }
 
+static int agree_has(const screen_t *s, const char *part)
+{
+    for (uint32_t n = 0; n < s->items; n++) if (s->item[n].kind == ITEM_TEXT && strstr(s->item[n].text, part)) return 1;
+    return 0;
+}
+
 static int agree_arrives(const screen_t *s, const uint16_t *glass, const stage_item_t *i)
 {
     for (uint32_t row = i->y / STAGE_BAND; row < STAGE_ROWS && row * STAGE_BAND < (uint32_t)i->y + i->h; row++)
@@ -75,15 +81,6 @@ static void agree_words(agree_t *a, const screen_t *s, const uint16_t *glass, ui
         int right = read_word(glass, i, has) && (read_plain(plain, has), !strcmp(want, plain));
         agree_on(a, AGREE_WORDS, right, ms, "\"%s\" reads \"%s\" at %u, %u, scene %s", want, has, i->x, i->y, READ_SCENE[s->scene]);
     }
-}
-
-static char agree_letter(const loops_t *l, const loop_t *p)
-{
-    uint32_t many[5] = {0}, steps = 0, best = 4;
-    if (p->chain >= CHAIN_COUNT || !l->chain[p->chain].count) return 0;
-    for (uint32_t n = l->chain[p->chain].head; n < NOTE_COUNT && steps < NOTE_COUNT; n = l->note[n].next, steps++) if (l->note[n].part < 5u) many[l->note[n].part]++;
-    for (uint32_t part = 4; part--;) if (many[part] && (best == 4u || many[part] >= many[best])) best = part;
-    return "BLSPD"[best];
 }
 
 static uint32_t agree_ticks(const loop_t *p)
@@ -114,28 +111,23 @@ static void agree_loops(agree_t *a, const screen_t *s, const uint16_t *glass, co
             uint32_t told = i->far.state[pad], want = told == FAR_RECORDS || told == FAR_FINISHING ? READ_TAKES : told == FAR_PLAYS ? READ_RUNS : told == FAR_MUTED ? READ_STILL : READ_NO_LOOP;
             agree_on(a, AGREE_LOOPS, r.state == want || r.state == READ_ERASES || (told == FAR_FINISHING && r.state == READ_RUNS), ms, "loop %u of the MC-420 is %s and shown as %s, scene %s", pad + 1u, READ_STATE[want], READ_STATE[r.state], READ_SCENE[s->scene]);
             if (r.state != want || (want != READ_RUNS && want != READ_STILL)) continue;
-            uint32_t holds = i->far.holds[pad], length = i->far.length[pad], high = at->h;
-            char letter = holds & FAR_HOLDS_DRUMS ? 'D' : holds & FAR_HOLDS_KEYS ? 'K' : holds & FAR_HOLDS_INPUT ? 'I' : 0;
-            if (letter && at->at > at->align + 1) agree_on(a, AGREE_LETTER, r.letter == (uint8_t)letter, ms, "loop %u of the MC-420 holds %c and shows %c", pad + 1u, letter, r.letter ? r.letter : '?');
+            uint32_t length = i->far.length[pad], high = at->h;
             if (!length || r.line < 0) continue;
-            int32_t letters = high < 60u ? 18 : 34, room = (int32_t)high - letters - (high >= 120u && length >= 256u && length % 256u == 0 ? 22 : 0) - 2;
+            int32_t room = (int32_t)high - 5;
             uint32_t place = (far_count(&i->far, i->ms) - i->far.start[pad]) % length;
-            int32_t wanted_row = letters - 1 + (int32_t)(place * (uint32_t)room / length), away = r.line - wanted_row, off = 2 + room * (int32_t)(2u + agree_late(a, i) / 15u) / (int32_t)length;
+            int32_t wanted_row = 1 + (int32_t)(place * (uint32_t)room / length), away = r.line - wanted_row, off = 2 + room * (int32_t)(2u + agree_late(a, i) / 15u) / (int32_t)length;
             agree_on(a, AGREE_LINE, (away >= -off && away <= off) || away >= room - off || away <= off - room, ms, "loop %u of the MC-420 is at %u of %u, the line at row %d instead of %d", pad + 1u, place, length, r.line, wanted_row);
             continue;
         }
         if (s->scene == STAGE_ERASE) { if (!agree_erases(i, pad) && !waits && r.state != READ_ERASES) agree_on(a, AGREE_LOOPS, r.state == wanted, ms, "pad %u is %s and shown as %s while another is erased", pad + 1u, READ_STATE[wanted], READ_STATE[r.state]); continue; }
         agree_on(a, AGREE_LOOPS, r.state == wanted || (waits && full && !takes && (r.state == READ_RUNS || r.state == READ_STILL)), ms, "pad %u is %s and shown as %s, scene %s", pad + 1u, READ_STATE[wanted], READ_STATE[r.state], READ_SCENE[s->scene]);
         if (r.state != wanted) continue;
-        char letter = agree_letter(l, p);
-        if (wanted != READ_NO_LOOP && letter && !takes && at->at > at->align + 1) agree_on(a, AGREE_LETTER, r.letter == (uint8_t)letter, ms, "pad %u holds %c and shows %c", pad + 1u, letter, r.letter ? r.letter : '?');
-        uint32_t ticks = full ? agree_ticks(p) : 0u, whole = ticks >= BAR_TICKS && ticks % BAR_TICKS < TICKS_A_BEAT / 64u, bars = whole ? ticks / BAR_TICKS : 0u, high = at->h;
-        if (full && !takes && high >= 120u && bars < 100u) agree_on(a, AGREE_BARS, r.bars == bars, ms, "pad %u is %u bars and shows %u", pad + 1u, bars, r.bars);
+        uint32_t ticks = full ? agree_ticks(p) : 0u, high = at->h;
         if (full && !takes && ticks && r.line >= 0) {
-            int32_t letters = high < 60u ? 18 : 34, room = (int32_t)high - letters - (high >= 120u && whole && bars < 100u ? 22 : 0) - 2;
+            int32_t room = (int32_t)high - 5;
             int32_t since = (int32_t)(now - p->origin);
             uint32_t place = since < 0 ? ticks - (uint32_t)(-since) % ticks : (uint32_t)since % ticks;
-            int32_t want = letters - 1 + (int32_t)((uint64_t)place * (uint32_t)room / ticks), away = r.line - want, off = 2 + room * (int32_t)(TICKS_A_BEAT / 32u + agree_late(a, i)) / (int32_t)ticks;
+            int32_t want = 1 + (int32_t)((uint64_t)place * (uint32_t)room / ticks), away = r.line - want, off = 2 + room * (int32_t)(TICKS_A_BEAT / 32u + agree_late(a, i)) / (int32_t)ticks;
             agree_on(a, AGREE_LINE, (away >= -off && away <= off) || away >= room - off || away <= off - room, ms, "pad %u is at %u of %u ticks, the line at row %d instead of %d", pad + 1u, place, ticks, r.line, want);
         }
         if (plain && s->scene != STAGE_HOLD) {
@@ -197,12 +189,14 @@ static void agree_beat(agree_t *a, const screen_t *s, const uint16_t *glass, con
     }
 }
 
-static void agree_keys(agree_t *a, const screen_t *s, const uint16_t *glass, const instrument_t *i, uint32_t hold, uint32_t ms)
+static void agree_keys(agree_t *a, const screen_t *s, const instrument_t *i, uint32_t ms)
 {
-    static const uint8_t KEY[12] = {0, 2, 4, 5, 7, 9, 11, 1, 3, 6, 8, 10};
-    uint32_t sound = i->now.sound % SOUND_COUNT, lit = 0, many = 0, want = hold == SCALE ? i->now.scales ? 1u << i->now.root % 12u : 0u : i->now.chords >> sound & 1u ? 1u << i->now.chord[sound] % 12u : 0u;
-    for (uint32_t n = 0; n < s->items; n++) if (s->item[n].kind == ITEM_KEYS && many < 12u) lit |= (uint32_t)read_lit(glass, &s->item[n]) << KEY[many++];
-    if (many == 12u) agree_on(a, AGREE_KEYS, lit == want, ms, "%s shows %03x lit instead of %03x", hold == SCALE ? "SCALE" : "CHORD", lit, want);
+    uint32_t sound = i->now.sound % SOUND_COUNT, lit = 0, on = i->now.chords >> sound & 1u;
+    for (uint32_t n = 0; n < s->items; n++) if (s->item[n].kind == ITEM_TEXT && s->item[n].ink == SCR_GROUND && s->item[n].y >= STAGE_HEAD) {
+        lit++;
+        agree_on(a, AGREE_KEYS, on && !strcmp(s->item[n].text, STAGE_KEY_WORD[PAGE_CHORD][i->now.chord[sound] % 12u]), ms, "CHORD lights %s", s->item[n].text);
+    }
+    agree_on(a, AGREE_KEYS, lit == on, ms, "CHORD lights %u keys, %u chord is on", lit, on);
 }
 
 static void agree_touch(agree_t *a, uint32_t ms) { a->touched_ms = ms; a->knob = SCR_NOBODY; }
@@ -230,9 +224,9 @@ static void agree_moved(agree_t *a, const screen_t *s, const instrument_t *i, ui
     agree_on(a, AGREE_VALUE, s->scene == STAGE_MOVED, ms, "control %u turned under hold %u, the glass shows %s", a->knob, hold, READ_SCENE[s->scene]);
     if (s->scene != STAGE_MOVED) return;
     int32_t want = value * 1024 / VALUE_TOP, away = s->item[0].v - want;
-    if (w.job != J_GATE_PUMP || w.kind != WHAT_VALUE) agree_on(a, AGREE_VALUE, away >= -1 && away <= 1, ms, "control %u, job %s, is %d and drawn as %d", a->knob, JOB[w.kind == WHAT_DRUM ? 0 : w.job].name, want, s->item[0].v);
+    agree_on(a, AGREE_VALUE, away >= -1 && away <= 1, ms, "control %u, job %s, is %d and drawn as %d", a->knob, JOB[w.kind == WHAT_DRUM ? 0 : w.job].name, want, s->item[0].v);
     const char *name = agree_name(&w, value);
-    if (name) agree_on(a, AGREE_NAME, agree_says(s, name), ms, "control %u is %s, the glass says \"%s\"", a->knob, name, s->item[s->items > 2u ? s->items - 2u : 0u].text);
+    if (name) agree_on(a, AGREE_NAME, agree_has(s, name), ms, "control %u is %s, the glass says \"%s\"", a->knob, name, s->item[s->items > 2u ? s->items - 2u : 0u].text);
 }
 
 static uint32_t agree_travels(agree_t *a, const screen_t *s, const uint16_t *glass, uint32_t ms)
@@ -271,7 +265,7 @@ static void agree(agree_t *a, const screen_t *s, const uint16_t *glass, const in
     agree_moved(a, s, i, hold, ms);
     if (ms - a->touched_ms < AGREE_TOUCH_MS) return;
     if (hold == NO_HOLD) {
-        agree_on(a, AGREE_FREE, s->scene != STAGE_HOLD && s->scene != STAGE_SHAPES && s->scene != STAGE_SHAPED && s->scene != STAGE_MOVED && s->scene != STAGE_STORE, ms, "nothing is held or touched, the glass shows %s", READ_SCENE[s->scene]);
+        agree_on(a, AGREE_FREE, s->scene != STAGE_HOLD && s->scene != STAGE_SHAPED && s->scene != STAGE_MOVED && s->scene != STAGE_STORE, ms, "nothing is held or touched, the glass shows %s", READ_SCENE[s->scene]);
         if (s->scene == STAGE_REST) {
             uint32_t tenths = mc_there(i) ? i->far.tempo : (i->beat.follows ? i->beat.far_bpm : i->beat.bpm) / 100u;
             snprintf(word, sizeof word, "%u.%u", tenths / 10u, tenths % 10u);
@@ -289,11 +283,11 @@ static void agree(agree_t *a, const screen_t *s, const uint16_t *glass, const in
         }
         return;
     }
-    int right = hold == FADER_BANK ? s->scene == STAGE_SHAPES || s->scene == STAGE_SHAPED || s->scene == STAGE_HOLD || s->scene == STAGE_LOOP : s->scene == STAGE_HOLD;
+    int right = hold == FADER_BANK ? s->scene == STAGE_SHAPED || s->scene == STAGE_HOLD || s->scene == STAGE_LOOP : s->scene == STAGE_HOLD;
     agree_on(a, AGREE_HOLD, right, ms, "button %u is held, the glass shows %s", hold, READ_SCENE[s->scene]);
     if (s->scene != STAGE_HOLD || hold == FADER_BANK || hold == PATCH) return;
-    for (uint32_t n = 0; n < s->items; n++) if (s->item[n].kind == ITEM_KNOBS) agree_on(a, AGREE_HOLD, s->item[n].ink == STAGE_DOOR_INK[hold], ms, "button %u is held, the page is drawn in the colour of another", hold);
-    if (hold == SCALE || hold == CHORD) agree_keys(a, s, glass, i, hold, ms);
+    agree_on(a, AGREE_HOLD, s->item[0].kind == ITEM_BOX && s->item[0].ink == STAGE_DOOR_INK[hold], ms, "button %u is held, the page is headed in the colour of another", hold);
+    if (hold == CHORD) agree_keys(a, s, i, ms);
 }
 
 static uint32_t agree_tells(const agree_t *a)

@@ -250,72 +250,6 @@ static void words(void)
     }
 }
 
-static void expect_piece(int32_t at_x, int32_t at_y, int32_t w, int32_t h, const sign_piece_t *p, uint16_t ink)
-{
-    int32_t left = (p->left * w + 512) / 1024, right = (p->right * w + 512) / 1024, wide = p->right - p->left;
-    if (right <= left) right = left + 1;
-    for (int32_t x = left; x < right; x++) {
-        int32_t low = p->low_left, high = p->high_left;
-        if (p->low_left != p->low_right || p->high_left != p->high_right) {
-            int32_t along = (2 * x + 1) * 512 / w - p->left;
-            along = along < 0 ? 0 : along > wide ? wide : along;
-            low += (p->low_right - p->low_left) * along / wide;
-            high += (p->high_right - p->high_left) * along / wide;
-        }
-        int32_t top = (1024 - high) * h / 64, foot = (1024 - low) * h / 64;
-        if (foot - top < 16) foot = top + 16;
-        for (int32_t y = -40; y < h + 40; y++) {
-            int32_t from = top > y * 16 ? top : y * 16, until = foot < y * 16 + 16 ? foot : y * 16 + 16;
-            if (until > from) expect_dot(at_x + x, at_y + y, ink, (uint32_t)(until - from) * 2u);
-        }
-    }
-}
-
-static void pieces(void)
-{
-    fresh();
-    for (uint32_t n = 0; n < 6000; n++) {
-        int32_t w = among(1, 48), h = among(1, 48), at_x = among(0, 40), at_y = among(0, 40);
-        sign_piece_t p = {0};
-        int32_t a = among(0, 1024), b = dice(5) ? among(0, 1024) : a + among(0, 8);
-        if (b > 1024) b = 1024;
-        p.left = (int16_t)(a < b ? a : b);
-        p.right = (int16_t)(a < b ? b : a);
-        p.low_left = (int16_t)among(-80, 1100);
-        p.high_left = (int16_t)(dice(3) ? among(-80, 1100) : p.low_left + among(0, 40));
-        p.low_right = p.low_left;
-        p.high_right = p.high_left;
-        if (p.right > p.left && dice(3)) {
-            if (dice(3)) p.low_right = (int16_t)among(-80, 1100);
-            if (dice(3)) p.high_right = (int16_t)among(-80, 1100);
-        }
-        const sign_place_t at = {at_x, at_y, w, h};
-        uint16_t ink = (uint16_t)dice(65536);
-        memcpy(expected, paper, sizeof paper);
-        expect_piece(at_x, at_y, w, h, &p, ink);
-        window_t v = dice(4) ? window(among(at_x - 6, at_x + w), among(at_y - 8, at_y + h), among(1, 50), among(1, 50)) : window(at_x - 8, at_y - 12, w + 16, h + 24);
-        sign_draw_piece(&v.canvas, &at, &p, ink);
-        check(v, "a piece of a picture is its shape, smooth at top and foot", (int32_t)n);
-    }
-}
-
-static void inks(void)
-{
-    const uint16_t held = 0xFFFF, plain = 0xF800, shade = 0x2104;
-    static sign_t s;
-    for (uint32_t i = 0; i < 5; i++) s.piece[i] = (sign_piece_t){(int16_t)(i * 200), (int16_t)(i * 200 + 100), 0, 1024, 0, 1024, (uint8_t)(i < 4 ? i : SIGN_HELD)};
-    s.count = 4;
-    const sign_place_t at = {0, 0, 128, 8};
-    fresh();
-    sign_draw(&WHOLE, &at, &s, held, plain, shade);
-    uint16_t of[5];
-    for (uint32_t i = 0; i < 5; i++) of[i] = turned(drawn[(4 - TOP) * WIDE + (int32_t)(i * 200 + 50) * 128 / 1024 - LEFT]);
-    must(of[SIGN_HELD] == held && of[SIGN_PLAIN] == plain && of[SIGN_SHADE] == shade, "each ink has its colour", of[SIGN_HELD], of[SIGN_SHADE]);
-    uint16_t soon = of[SIGN_SOON];
-    must((soon >> 11) > (shade >> 11) && (soon >> 11) < (held >> 11) && (soon >> 5 & 63) > (shade >> 5 & 63) && (soon >> 5 & 63) < (held >> 5 & 63) && (soon & 31) > (shade & 31) && (soon & 31) < (held & 31), "what comes soon is between shade and held", soon, shade);
-    must(drawn[(4 - TOP) * WIDE + 106 - LEFT] == paper[(4 - TOP) * WIDE + 106 - LEFT], "only the pieces counted are drawn", of[4], 0);
-}
-
 int main(void)
 {
     mixes();
@@ -325,7 +259,5 @@ int main(void)
     glyph_dots();
     covers();
     words();
-    pieces();
-    inks();
     return 0;
 }

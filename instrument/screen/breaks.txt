@@ -1,13 +1,10 @@
-stage_draw.h|read_test.c|            if (n < s->many) stage_marks_item(s, k->x, k->y, k->w, k->h, k->kind);|
 draw.h|read_test.c|        pen += g->advance * times;|        pen += g->advance;
 live.h|read_test.c|p->state == LOOP_MUTED ? SCR_MUTED : SCR_EMPTY;|p->state == LOOP_MUTED ? SCR_PLAYS : SCR_EMPTY;
-live.h|read_test.c|{'B', 'L', 'S', 'P', 'D'}|{'L', 'B', 'S', 'P', 'D'}
-stage.h|read_test.c|else i->text[2] = (char)('0' + bars); }|else i->text[2] = (char)('1' + bars); }
+live.h|level_test.c|{'B', 'L', 'S', 'P', 'D'}|{'L', 'B', 'S', 'P', 'D'}
 stage.h|read_test.c|(v->beat - l->start) % l->length|v->beat % l->length
 ../controls/lights.h|read_test.c|if (state == SCR_PLAYS) return colour_to(GREEN,|if (state == SCR_PLAYS) return colour_to(YELLOW,
 live.h|read_test.c|SCR_HOLD_MS = 200|SCR_HOLD_MS = 2000
 live.h|read_test.c|SCR_TOUCH_MS = 1500|SCR_TOUCH_MS = 4000
-stage.h|read_test.c|i->v = (int16_t)stage_v(value > VALUE_TOP ? VALUE_TOP : value);|i->v = (int16_t)stage_v(value / 2);
 screen.h|read_test.c|case J_ALL_FILTER: return middle < 0|case J_ALL_FILTER: return middle > 0
 player.h|read_test.c|v->tempo = (uint16_t)((i->beat.follows ? i->beat.far_bpm : i->beat.bpm) / 100u);|v->tempo = (uint16_t)((i->beat.follows ? i->beat.far_bpm : i->beat.bpm) / 101u);
 player.h|read_test.c|v->sound = set_sound(&i->now, sound)->name;|v->sound = set_sound(&i->now, (sound + 1u) % 4u)->name;
@@ -37,3 +34,11 @@ live.h|level_test.c|    uint32_t passed = v->beat - s->turned_at;|    uint32_t p
 live.h|level_test.c| + l->closed * 8191u + 1u;| + 1u;
 live.h|level_test.c|((p->origin - now) / SCR_FINE / to->length + 1u) * to->length|to->length
 player.h|read_test.c|: strip_beside(i, touched - 1u);|: strip_now(i);
+stage_draw.h|read_test.c|            if (n < s->many) stage_marks(s, k->x, k->y, k->w, k->h);|
+stage.h|read_test.c|bar->v = (int16_t)stage_v(value > VALUE_TOP ? VALUE_TOP : value);|bar->v = (int16_t)stage_v(value / 2);
+words.h|words_test.c|"SHIMMER"|"SHINE"
+words.h|words_test.c|{4, 5}|{2, 5}
+stage.h|words_test.c|"<: THROW IT AWAY"|"<: KEEP IT"
+stage.h|words_test.c|"HOLD PAD 2S: ERASE"|"HOLD PAD: ERASE"
+stage.h|words_test.c|return stage_word(s, 2, stage_top(row), 236, STAGE_ROW,|return stage_word(s, 2, stage_top(row), 250, STAGE_ROW,
+stage.h|words_test.c|stage_counted(&number, c < CONTROL_KNOBS ? "" : "F", (int32_t)(c < CONTROL_KNOBS ? c : c - F1) + 1, " ");|stage_counted(&number, c < CONTROL_KNOBS ? "" : "F", (int32_t)(c < CONTROL_KNOBS ? c : c - F1) + 2, " ");

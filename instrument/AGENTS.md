@@ -27,3 +27,12 @@ Nothing is published or opened upstream.
   package can link and overwrite memory while it starts. `main.c` asserts the same number. Our sound takes nothing from that arena.
 - `instrument/controls`: the portable control layer, headers only, no dependency on the base; `*test.c` run in `controls.yml`.
   `link_in.h` is what a platform calls (a Link session, MIDI clock in), `followed.h` applies it; MC-420 first, then a session, then a clock.
+
+## The screen's words
+
+- At every moment the screen says in plain words what pressing or turning each control does now; no pictures that need decoding, no cut words, no codes.
+  Layout: a 30 px head (coloured while something is held), then 12 rows of 17 px. Knobs in two columns (1-4 left, 5-8 right), then faders, then keys and taps.
+  A control that springs back when the button is let go is grey. `-` means the control does nothing now.
+- The words are in `screen/words.h`, the layout in `screen/stage.h`. The shapes of the faces have no `! " $ ' ( ) * , ; ? @`.
+- `screen/words_test.c` drives the instrument into every state, reads the words back, turns what they name and draws each picture.
+  A new state, hold or mode gets a case there. `STAGE_CUT` is its hook for a text that does not fit.

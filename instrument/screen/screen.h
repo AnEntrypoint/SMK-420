@@ -25,7 +25,7 @@ static const char *const SCR_TELLS_WORD[TELLS_ALL] = {[TELLS_CLEAN] = "CLEAN", [
 typedef struct {
     int16_t volumes[17][SCREEN_VOLUMES], lane[SCREEN_LANE], own[SCREEN_VOLUMES];
     uint16_t returns, meant;
-    uint8_t automation, loop, lanes, lane_from, lane_written, lane_at, pad_held, drum_held, tells, own_works, own_spare;
+    uint8_t automation, loop, lanes, lane_from, lane_written, lane_at, pad_held, drum_held, tells, own_works, undoing;
 } screen_extra_t;
 _Static_assert(sizeof(screen_extra_t) % 4u == 0, "what is shown is compared by words");
 
