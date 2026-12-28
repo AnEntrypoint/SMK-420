@@ -143,10 +143,9 @@ static void every_rule(void)
     button(FX, 1); pass(400); knob(K3, 3000); pass(150); button(FX, 0); pass(1900);
     for (uint32_t n = 2; n < 9u; n++) { pad(n, 100); pass(30); pad(n, 0); key(16u + n, 90); pass(60); key(16u + n, 0); pass(440); pad(n, 100); pass(30); pad(n, 0); pass(60); }
     pass(3000);
-    pad(9, 100); pass(30); pad(9, 0); key(20, 90); pass(460); key(20, 0); pass(3500); pad(9, 100); pass(30); pad(9, 0); pass(1900);
-    tap(REC); pass(6000); tap(REC); pass(1900);
     button(SEQ, 1); pass(20000); button(SEQ, 0); pass(1900);
-    pad(8, 100); pass(1500); pad(8, 0); pass(1500);
+    pad(9, 100); pass(30); pad(9, 0); key(20, 90); pass(460); key(20, 0); pass(3500); pad(9, 100); pass(30); pad(9, 0); pass(1900);
+    tap(REC); pass(6000); tap(REC); pass(1900);    pad(8, 100); pass(1500); pad(8, 0); pass(1500);
     pad(3, 100); pass(2400); pad(3, 0); pass(1800);
     tap(PLAY); pass(2500); tap(PLAY); pass(1500);
     knob(K7, -3000); pass(60); instrument_pad(&in, 0, 100); pass(250); right(held_pads(&in) && what_at(&in, NO_HOLD, K7).kind == WHAT_VALUE, "a pad pressed while a knob turns leaves the knob its value"); pad(0, 0); pass(1900);
