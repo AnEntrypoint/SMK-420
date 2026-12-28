@@ -1,7 +1,7 @@
 # Hand-over, 2026-12-25
 
 What the instrument must be: `AGENTS.md` beside this file. What was tried against it and what is still open in detail: [ANALYSIS.md](../ANALYSIS.md).
-The package of 69b0144 (run 51843145302) runs on the owner's keyboard since 26 December, see the end. The next candidate is f2c7d90 (run 51949897988, SHA-256 a6f0332810bf7d139ebc0c3ea1a2652a4c346e88154e1c7fe26c4d3001eff402). Nobody flashes another one before the owner says so.
+The package of 69b0144 (run 51843145302) runs on the owner's keyboard since 26 December, see the end. The next candidate is f4b1fa3, see 2026-12-28 at the end. Nobody flashes another one before the owner says so.
 
 **Shown on GitHub Actions**
 - Controls, screen, link, bounds and the emulated rig: green; each check has planted faults that it catches.
@@ -32,7 +32,7 @@ The package of 69b0144 (run 51843145302) runs on the owner's keyboard since 26 D
 - `smk37-emulator`, `random`: a key is sometimes called late, 6.0 to 9.2 ms where 6 are allowed. Looked at closely in seven plays: five had CRUSH at full or were almost silent, one sound rises slowly,
   so the start cannot be seen in what is heard; one stays open (seed 11653800007, setup A, 6.9 ms, CRUSH at full behind a filter). One pad's light answered after 67 ms where 60 are allowed, as its take ended.
   UNDO after CLEAR ALL brings a new length back at once that was still waiting for the seam (seed 72625560008): meant so, the player calls it a difference.
-- `audit-flash`, `now`: 173 of 174 hold. D8 is red and true: an install over V016 that is cut half way does not finish by itself. The keyboard goes to USB download mode, and a computer has to repeat the install,
+- `audit-flash`, `now`: 180 of 181 hold. D8 is red and true: an install over V016 that is cut half way does not finish by itself. The keyboard goes to USB download mode, and a computer has to repeat the install,
   because the start code only takes an update loader that our own firmware has put at 0xBB000, and V016 puts it at 0xBC000. Taking both would change the start code, which is the owner's to decide.
 - `audit-parsers`, `sleeping`: the scene where loops begin two bars later with 96 moves read a move 15 blocks late where 14 were allowed. The check now counts the slide: a move that slides over a seam may be one block later (0.7 ms) than one that does not.
   All 96 moves slide there from the value they held before the loops began: a slide takes 7 blocks (`SLIDE_BLOCKS`) and ends at the first read after that, and a round of reads of 96 moves is 8 blocks. The firmware is unchanged; a slide of 6 blocks would pass too and was not taken, it changes what is heard.
@@ -82,7 +82,7 @@ Nothing is muted or buffered for it: keys, pads, MIDI and sound run in interrupt
 Its supply setup at boot is the default package's: 1.3 V on the DC-DC converter and the same raised voltages, as 69b0144 already runs on this keyboard. On top of that only the radio's own 1.2 V regulator is set, to automatic, as the radio starts.
 
 **First trial**
-1. Keep your own backup of the flash, and the package that runs now (69b0144 or f2c7d90).
+1. Keep your own backup of the flash, and the package that runs now (69b0144).
 2. Start a `ticker` network (an esp-idf-link unit) and one other Link app on it.
 3. Install the Wi-Fi package as any other (the computer asks, the keyboard shows UPDATE?, hold KNOB BANK and REC). Switch off and on.
 4. Watch the bottom line: `WIFI WAITS`, `WIFI SCAN`, `WIFI AUTH`, `WIFI ASSOC`, `WIFI DHCP`, `IP .7` (the address 192.168.4.7, no peer yet), then `LINK 1  120.0` (peers, tempo).
@@ -149,3 +149,37 @@ Left as it is: BEAT tempos outside 40 to 240 bpm (a Link peer can set them) are 
 ## 2026-12-27: LIGHT (GLOBE, K4) dims the button lamps too (not flashed)
 - The control table says pads and buttons; only the pads followed. The lamps are now lit 16 of 16 column slots at full and 8 of 16 at half, faint ones by the same share. At 100 % nothing differs.
 - Host checks: `controls/audit_lights.c`, `tests/smk_keys_test.c`. Not looked at on the unit.
+
+## 2026-12-28: the package to flash, checked (not flashed)
+Firmware of commit f4b1fa3. What is on `main` after it changes audit tools and this note only.
+
+| Package | Run | Artifact | SHA-256 of `package.fwsc` |
+| --- | --- | --- | --- |
+| default | `firmware` 52162928109 | `firmware` | c9d177a9cb53cdb094c5e9f6e55bda0c3e75ababa57e38eaf5f219945644f21b |
+| Wi-Fi | `wifi` 52162928120 | `firmware-wifi-1` | 1f652d3d832942d7770c19645395a32bee60091a030b95d9cf5ab8ed672718e8 |
+
+GitHub drops these artifacts on 2027-01-10, and that of 69b0144 (run 51843145302) on 2027-01-08: keep your own copies.
+
+**Last change that can be heard:** BAND and DIRT turned under a held note arrive in 3 ms (95 %), ramped inside each block. On the computer the click measures about as small as with the slow glide before; nobody has listened.
+
+**Green on f4b1fa3:** `firmware`, `controls`, `links`, `screen`, `bounds`, `rig`, `wifi` (both builds), `site`. `sound` is red in random-0 only, as before.
+
+**Time and room, thin**
+- Longest block on the first core, of 445 allowed: 442.8 us default, 439.9 us Wi-Fi. The number moves by up to 18 us with changes that only shift code and data: the Wi-Fi build of 040b9c9 measured 451.4 and passed again after one field moved.
+- Fast memory: about 1.4 KB free. `.data` and `.bss`: about 800 B free with Wi-Fi.
+
+**Audits**
+- `audit-flash`, default: 52164500707, and 52175972773 for `broken`, the store model and the proofs after two of the audit's own anchors were mended (793a28a). All hold but D8.
+- `audit-flash`, Wi-Fi: 52170374720, all play kinds; all hold but D8. The store model and the proofs were not run for it, they read sources.
+- `audit-emulator`, `planted` only: 52168205008, all four planted faults seen (after b4979e1). The other plays were not run on this commit.
+- `audit-mutation`: 52164542018 is red. `judges/hear.rs` catches 47 % where 65 % are asked, as the two nights before. `sound/sounds.h` caught 2 of only 6 changes drawn (33 % of 46 asked; the night run 52027441622 had 47 % of 150).
+  The four `dead` jobs stopped before playing, `dead.py` no longer fitted the emulator; mended in 0b2ba30 and not run since.
+
+**First Wi-Fi Link trial** (details and the table of error lines: 2026-12-27 above)
+1. Save your flash backup, the 69b0144 package and the Wi-Fi package on the computer. Check the SHA-256.
+2. Start the `ticker` network and one Link app on it.
+3. Install the Wi-Fi package: confirm UPDATE? with KNOB BANK and REC, then switch off and on.
+4. The bottom line should reach `LINK 1` and a tempo. A line with `E` and a number says what failed.
+5. Listen for a click at five seconds, play over Bluetooth MIDI and judge the lag, change the tempo on both sides, leave it ten minutes.
+
+**Getting back:** install 69b0144 over it. To keep Wi-Fi off until then, hold `<` while switching on. If it does not start, hold KNOB BANK and REC while switching on (USB download mode) and install from the computer.
