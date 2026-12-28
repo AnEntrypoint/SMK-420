@@ -539,6 +539,7 @@ static void stage_tells(screen_t *s, const screen_view_t *v)
         stage_word(s, 0, stage_top(3), 240, 44, stage_to(v, v->low_to % 3u), SCR_FACE_HERO, 1, SCR_SIDE_INK[v->low_to % 3u]);
         stage_row(s, 7, "KEYS ABOVE:", SCR_FAINT);
         stage_word(s, 0, stage_top(8), 240, 44, stage_to(v, v->keys_to % 3u), SCR_FACE_HERO, 1, SCR_SIDE_INK[v->keys_to % 3u]);
+        stage_row(s, 11, "TAP: STAYS  HOLD: VISIT", SCR_INK);
         return;
     }
     if (tells == TELLS_FLAT) {
