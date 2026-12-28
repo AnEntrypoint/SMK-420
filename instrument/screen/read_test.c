@@ -144,7 +144,9 @@ static void every_rule(void)
     for (uint32_t n = 2; n < 9u; n++) { pad(n, 100); pass(30); pad(n, 0); key(16u + n, 90); pass(60); key(16u + n, 0); pass(440); pad(n, 100); pass(30); pad(n, 0); pass(60); }
     pass(3000);
     button(SEQ, 1); pass(20000); button(SEQ, 0); pass(1900);
-    tap(PLAY); pad(2, 100); pass(1800); pad(2, 0); pass(400); tap(PLAY); pass(1500);
+    tap(PLAY);
+    for (uint32_t n = 0; n < 6u; n++) { pad(2, 100); pass(1850); pad(2, 0); pass(350); }
+    tap(PLAY); pass(1500);
     pad(9, 100); pass(30); pad(9, 0); key(20, 90); pass(460); key(20, 0); pass(3500); pad(9, 100); pass(30); pad(9, 0); pass(1900);
     tap(REC); pass(6000); tap(REC); pass(1900);    pad(8, 100); pass(1500); pad(8, 0); pass(1500);
     pad(3, 100); pass(2400); pad(3, 0); pass(1800);
