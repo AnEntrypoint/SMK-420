@@ -460,7 +460,7 @@ static void stage_hold(screen_t *s, const screen_view_t *v)
     case PAGE_BIG:
         stage_row(s, row, "LOW KEYS: DRUMS", SCR_INK);
         stage_row(s, row + 1u, "+ FADER BANK: FLAT", SCR_INK);
-        stage_row(s, row + 2u, "GREY: SPRINGS BACK", SCR_FAINT);
+        stage_row(s, row + 2u, v->side ? "" : "FADERS SPRING BACK", SCR_FAINT);
         break;
     case PAGE_LOOPS:
         stage_row(s, row, "HOLD PAD + TURN:", SCR_INK);
@@ -511,9 +511,10 @@ static void stage_tells(screen_t *s, const screen_view_t *v)
     }
     if (tells == TELLS_FLAT) {
         stage_head(s, "FLAT", STAGE_BLUE, 0, 0);
-        stage_row(s, 1, "TURN K4-K8 OR F4:", SCR_INK);
-        stage_row(s, 2, "ONE VALUE FOR THE", SCR_INK);
-        stage_row(s, 3, "LOOP AND NO MOVES", SCR_INK);
+        stage_row(s, 1, "TURN KNOB 4 TO 8", SCR_INK);
+        stage_row(s, 2, "OR FADER 4: ONE", SCR_INK);
+        stage_row(s, 3, "VALUE FOR THE LOOP", SCR_INK);
+        stage_row(s, 4, "AND NO MOVES", SCR_INK);
         return;
     }
     int clean = tells == TELLS_CLEAN;
