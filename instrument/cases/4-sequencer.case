@@ -61,8 +61,13 @@ fast onsets 8 every 250 of drum L1
 down SEQ
 wait 400
 tap PAD2
-dial K7 12
+down KB
+down FB
+dial K7 "+12"
+up FB
+up KB
 up SEQ
+tap PAD1
 wait 2000
 listen upward 2000
 upward has key U13
