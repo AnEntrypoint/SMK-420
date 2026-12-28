@@ -37,8 +37,10 @@ stage_draw.h|read_test.c|            if (n < s->many) stage_marks(s, k->x, k->y,
 stage.h|read_test.c|bar->v = (int16_t)stage_v(value > VALUE_TOP ? VALUE_TOP : value);|bar->v = (int16_t)stage_v(value / 2);
 words.h|words_test.c|"SHIMMER"|"SHINE"
 words.h|words_test.c|{"E FREEZE", 2, 0, 0x010}|{"E FREEZE", 2, 0, 0x030}
-stage.h|words_test.c|"TAP <: UNDO"|"TAP <: REDO"
 stage.h|words_test.c|"<: THROW IT AWAY"|"<: KEEP IT"
-stage.h|words_test.c|"HOLD PAD 2S: ERASE"|"HOLD PAD: ERASE"
 stage.h|words_test.c|return stage_word(s, 2, stage_top(row), 236, STAGE_ROW,|return stage_word(s, 2, stage_top(row), 250, STAGE_ROW,
 stage.h|words_test.c|stage_counted(&number, c < CONTROL_KNOBS ? "" : "F", (int32_t)(c < CONTROL_KNOBS ? c : c - F1) + 1, " ");|stage_counted(&number, c < CONTROL_KNOBS ? "" : "F", (int32_t)(c < CONTROL_KNOBS ? c : c - F1) + 2, " ");
+stage.h|words_test.c|"FX: CLEAN"|"EFFECTS CLEAN"
+stage.h|words_test.c|"2X REPEAT: LOCK"|"REPEAT LOCKS"
+stage.h|words_test.c|"BT: MC-420"|"MC-420"
+stage.h|words_test.c|"PAD 2S: ERASE"|"PAD: ERASE"

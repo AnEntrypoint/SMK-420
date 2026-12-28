@@ -196,25 +196,104 @@ static const held_t HELD[] = {
     {"para", PARA, "PARA", {0}, {"ATTACK", "DECAY", "SUSTAIN", "RELEASE"}},
 };
 
+typedef struct { uint8_t button, plain; const char *printed, *tapped, *twice, *often; } print_t;
+static const print_t PRINT[] = {
+    {KNOB_BANK, 0, "KNOB BANK", "KNOB BANK: ", 0, 0}, {FADER_BANK, 0, "FADER BANK", "FADER BANK: ", 0, 0}, {BACK, 0, "<", "<: ", 0, 0},
+    {OUT, 0, ">", ">: ", 0, 0}, {OCTAVE_DOWN, 1, "OCTAVE -", 0, 0, 0}, {OCTAVE_UP, 1, "OCTAVE +", 0, 0, 0},
+    {ARP, 1, "ARP", 0, "2X ARP: ", 0}, {NOTE_REPEAT, 1, "NOTE REPEAT", 0, "2X REPEAT: ", 0}, {SCALE, 1, "SCALE", 0, "2X SCALE: ", 0},
+    {CHORD, 1, "CHORD", 0, 0, 0}, {GLOBE, 0, "GLOBE", "GLOBE 4X: ", 0, "GLOBE 4X: "}, {BT, 0, "BT", "BT: ", 0, 0},
+    {PATCH, 0, "PATCH", "PATCH: ", 0, 0}, {PARA, 0, "PARA", "PARA: ", 0, 0}, {FX, 0, "FX", "FX: ", 0, 0},
+    {SEQ, 0, "SEQ", "SEQ: ", 0, 0}, {PLAY, 1, "SEQ PLAY", 0, 0, 0}, {REC, 1, "SEQ REC", 0, 0, 0},
+};
+_Static_assert(sizeof PRINT / sizeof *PRINT == BUTTON_COUNT, "every button is listed with its print");
+
+static int begins(const char *text)
+{
+    for (uint32_t n = 0; n < glass.items; n++) if (glass.item[n].kind == ITEM_TEXT && !strncmp(glass.item[n].text, text, strlen(text))) return 1;
+    return 0;
+}
+
+static void buttons_are_clear(void)
+{
+    for (uint32_t n = 0; n < BUTTON_COUNT; n++) {
+        const print_t *p = &PRINT[n];
+        char repeats[24];
+        snprintf(repeats, sizeof repeats, "%s: ", p->printed);
+        right(!find(p->printed), "the print is written again:", p->printed);
+        if (p->plain) right(!begins(repeats), "what the print says is written again:", p->printed);
+        else if (p->button != BT || view.link == SCR_LINK_THERE) right(begins(p->tapped), "a button's tap is not named:", p->printed);
+        if (p->twice) right(begins(p->twice), "a double tap is not named:", p->printed);
+    }
+    right(begins("BOTH OCT 1S: "), "holding both OCTAVE is not named", "");
+    right(begins("HOLD: MORE"), "that holding shows more is not said", "");
+}
+
+typedef struct { uint8_t state[16], stopped, out, side, station, automation; uint32_t bpm, latched; uint8_t now[sizeof ((instrument_t *)0)->now]; } doing_t;
+
+static doing_t doing(void)
+{
+    doing_t d;
+    memset(&d, 0, sizeof d);
+    for (uint32_t n = 0; n < 16u; n++) d.state[n] = in.loops.loop[n].state;
+    d.stopped = in.loops.stopped;
+    d.out = in.route.out;
+    d.side = in.controls.side;
+    d.station = in.station;
+    d.automation = in.automation;
+    d.bpm = in.beat.bpm;
+    d.latched = in.repeat.latched;
+    memcpy(d.now, &in.now, sizeof d.now);
+    return d;
+}
+
+static doing_t tapped(uint32_t which, uint32_t times, uint32_t apart)
+{
+    back();
+    for (uint32_t n = 0; n < times; n++) { tap(which); if (n + 1u < times) pass(apart); }
+    pass(2500);
+    return doing();
+}
+
+static void every_tap_is_named(const char *from)
+{
+    pass(1800);
+    in_state(from);
+    buttons_are_clear();
+    keep();
+    for (uint32_t n = 0; n < BUTTON_COUNT; n++) {
+        const print_t *p = &PRINT[n];
+        doing_t none = tapped(p->button, 0, 0), once = tapped(p->button, 1, 0);
+        back();
+        if (memcmp(&none, &once, sizeof none)) right(p->plain || begins(p->tapped), "a tap changes something and is named nowhere:", p->printed);
+        for (uint32_t times = 2; times <= 4u; times++) {
+            doing_t quick = tapped(p->button, times, 0), slow = tapped(p->button, times, 2000);
+            back();
+            if (!memcmp(&quick, &slow, sizeof quick)) continue;
+            const char *named = times == 2u ? p->twice : p->often;
+            if (times == 3u && p->twice) named = p->twice;
+            right(named && begins(named), times == 2u ? "a double tap does its own thing and is named nowhere:" : "taps in a row do their own thing and are named nowhere:", p->printed);
+        }
+    }
+    back();
+}
+
 static void rest_states(void)
 {
     static const char *const REST[CONTROL_COUNT] = {"REVERB", "DELAY", "TIME", "FILTER", "RESONANCE", "DRIVE", "PITCH", "SHAPE", "KEYS", "LOOPS", "DRUMS", "LENGTH"};
     starts();
     in_state("rest-empty");
     for (uint32_t c = 0; c < CONTROL_COUNT; c++) { right(row_of(c) && !strcmp(row_of(c), REST[c]), "at rest a control is not named", REST[c]); does_what_it_says(c); }
-    is_said("LOW 12 KEYS: DRUMS");
-    is_said("TAP PAD: RECORD");
-    is_said("HOLD A BUTTON: HELP");
-    is_said("TAP PATCH: NEXT SOUND");
-    is_said("TAP FX: EFFECTS OFF");
-    is_said("TAP <: UNDO");
+    is_said("LOW 12: DRUMS");
+    is_said("PAD: RECORD");
+    every_tap_is_named("rest-empty");
     picture(where);
     takes(0);
     takes(1);
     pass(1800);
     in_state("rest-loops");
-    is_said("TAP PAD: REC/MUTE");
-    is_said("HOLD PAD 2S: ERASE");
+    is_said("PAD: REC/MUTE");
+    is_said("PAD 2S: ERASE");
+    every_tap_is_named("rest-loops");
     picture(where);
     keep();
     strikes(0);
@@ -364,9 +443,9 @@ static void tap_claims(void)
     starts(); tap(NOTE_REPEAT); in_state("tap-repeat"); right(in.now.repeats, "TAP: ON/OFF", "NOTE REPEAT");
     starts(); tap(NOTE_REPEAT); tap(NOTE_REPEAT); in_state("twice-repeat"); right(in.now.value[0][J_REPEAT_LATCH] == VALUE_TOP, "2X: LOCK", "NOTE REPEAT");
     starts(); tap(SCALE); in_state("tap-scale"); right(in.now.scales, "TAP: ON/OFF", "SCALE"); pass(1800); picture("rest-scale");
-    starts(); tap(CHORD); in_state("tap-chord"); right(in.now.chords >> in.now.sound & 1u, "TAP: CHORDS ON/OFF", ""); pass(1800); tap(ARP); tap(SCALE); pass(1800); is_said("KEYS: BASS ARP CHORD"); picture("rest-all-modes");
-    starts(); tap(PARA); pass(1800); in_state("station"); right(in.station, "TAP: STAY", ""); is_said("TAP PARA: LEAVE IT"); for (uint32_t c = 0; c < CONTROL_KNOBS; c++) does_what_it_says(c); picture("rest-station");
-    starts(); tap(FADER_BANK); in_state("volume-fx-tapped"); picture("volume-fx-tapped"); pass(2000); is_said("TAP FADER BANK: OFF"); for (uint32_t c = 0; c < CONTROL_KNOBS; c++) right(row_of(c) && !strcmp(row_of(c), stage_job_word(J_PUMP + c)), "a volume effect is not named", stage_job_word(J_PUMP + c)); picture("rest-volume-fx");
+    starts(); tap(CHORD); in_state("tap-chord"); right(in.now.chords >> in.now.sound & 1u, "TAP: CHORDS ON/OFF", ""); pass(1800); tap(ARP); tap(SCALE); pass(1800); is_said("ARP CHORD"); buttons_are_clear(); picture("rest-all-modes");
+    starts(); tap(PARA); pass(1800); in_state("station"); right(in.station, "TAP: STAY", ""); is_said("PARA: LEAVE KNOBS"); buttons_are_clear(); for (uint32_t c = 0; c < CONTROL_KNOBS; c++) does_what_it_says(c); picture("rest-station");
+    starts(); tap(FADER_BANK); in_state("volume-fx-tapped"); picture("volume-fx-tapped"); pass(2000); is_said("FADER BANK: FX OFF"); buttons_are_clear(); for (uint32_t c = 0; c < CONTROL_KNOBS; c++) right(row_of(c) && !strcmp(row_of(c), stage_job_word(J_PUMP + c)), "a volume effect is not named", stage_job_word(J_PUMP + c)); picture("rest-volume-fx");
     starts(); takes(0); tap(FX); in_state("tap-fx"); is_said("FX CLEAN"); picture("tap-fx");
     starts(); takes(0); tap(KNOB_BANK); pass(200); in_state("tap-knob-bank"); is_said("DROP"); picture("tap-knob-bank");
     starts(); for (uint32_t n = 0; n < 4u; n++) { tap(GLOBE); pass(420); } in_state("tap-tempo"); is_said("TAP TEMPO"); right(in.beat.bpm != 120000, "TAP 4X: SET", ""); picture("tap-tempo");

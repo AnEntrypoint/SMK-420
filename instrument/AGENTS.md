@@ -38,4 +38,10 @@ Nothing is published or opened upstream.
   A new state, hold or mode gets a case there. `STAGE_CUT` is its hook for a text that does not fit.
 - The `try` workflow with `glass` set to the number of a firmware or links run plays `screen/shots/screens.case` on that package and keeps what the emulated LCD shows (artifact `glass`).
   Every case there ends with a check that cannot hold, so the tool keeps the picture of the state.
-- With no loop yet the bottom of the rest screen names taps the print does not; once a loop exists the loop blocks stand there, and each button names its tap while it is held.
+- Rule for every screen in every mode: it says what the buttons do there, wherever possible. A button counts as said when
+  its print makes the action plain or the screen says what it does now. Print never covers a hold, a double or repeated
+  tap, a mode or a job that differs from the print. Nothing on the screen repeats the print or a light.
+- The plain-from-print buttons, as tapped: OCTAVE -, OCTAVE +, ARP, NOTE REPEAT, SCALE, CHORD, SEQ PLAY, SEQ REC. The list is
+  the `PRINT` table in `screen/words_test.c`, where `buttons_are_clear` and `every_tap_is_named` hold the rule.
+- The rest screen is rows of 13 px in the small face: knobs, faders, what the keys play where that is not the print, then
+  what the other buttons do. It shows no loop blocks; the pad lights show the loops.
