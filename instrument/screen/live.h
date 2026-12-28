@@ -10,7 +10,7 @@ typedef struct {
     uint32_t shape[LOOP_COUNT], turned_ms, turned_at;
     scr_levels_t levels;
     screen_extra_t extra;
-    uint32_t touched_ms, began_ms, began, hold_ms, keys_ms;
+    uint32_t touched_ms, began_ms, began, hold_ms, keys_ms, pressed_ms;
     uint8_t starts, touched, page, side, drum, loop, hold, shown, acts, keys_to;
     int32_t fader[CONTROL_FADERS];
     char gate[8], set[12], flags[28], what[16], where[16], now[3][12], there[3][12];

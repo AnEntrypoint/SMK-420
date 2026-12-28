@@ -469,6 +469,12 @@ static void rest_states(void)
     tap(PATCH);
     pass(600);
     right(find("PAGE 1 OF 3: KNOBS") != 0, "a press does not bring the first page back", "");
+    pass(6000);
+    tap(OCTAVE_UP);
+    pass(600);
+    right(find("PAGE 1 OF 3: KNOBS") != 0, "a button with no page of its own does not bring the first page back", "");
+    tap(OCTAVE_DOWN);
+    pass(600);
     takes(0);
     takes(1);
     pass(1800);
