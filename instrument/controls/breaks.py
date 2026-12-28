@@ -1,4 +1,4 @@
-import concurrent.futures, pathlib, subprocess, sys, tempfile
+import concurrent.futures, pathlib, subprocess, sys, tempfile, time
 
 here = pathlib.Path(sys.argv[1])
 tree = {(part, f.name): f.read_text() for part in ("controls", "sound", "screen") for f in (here.resolve().parent / part).glob("*.[ch]")}
@@ -28,7 +28,7 @@ def caught(line):
         if built.returncode:
             return "DOES NOT BUILD", source, old
         try:
-            code = subprocess.run([binary], cwd=folder, capture_output=True, timeout=240).returncode
+            code = subprocess.run([binary], cwd=folder, capture_output=True, timeout=max(240, 3 * took[test])).returncode
         except subprocess.TimeoutExpired:
             return "caught, never ended", source, old
     return "caught" if code else "NOT CAUGHT", source, old
@@ -41,12 +41,18 @@ lines = lines[part::parts] if "/" in said else [line for line in lines if any(li
 missed = 0
 
 
+took = {}
+
+
 def sound(test):
     with tempfile.TemporaryDirectory() as folder:
         binary = folder + "/run"
         given(folder)
         built = subprocess.run(["gcc", "-std=gnu11", "-O2", "-w", "-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-o", binary, str(here.resolve() / test), "-lm"])
-        return test, not built.returncode and not subprocess.run([binary], cwd=folder, stdout=subprocess.DEVNULL, timeout=900).returncode
+        began = time.monotonic()
+        good = not built.returncode and not subprocess.run([binary], cwd=folder, stdout=subprocess.DEVNULL, timeout=900).returncode
+        took[test] = time.monotonic() - began
+        return test, good
 
 
 with concurrent.futures.ThreadPoolExecutor(4) as pool:
