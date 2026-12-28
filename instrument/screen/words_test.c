@@ -864,7 +864,7 @@ static void every_bank_word_fits(void)
         char line[40];
         uint32_t side = c < CONTROL_KNOBS ? c / 4u : (c - F1) % 2u;
         snprintf(line, sizeof line, c < CONTROL_KNOBS ? "%u %s" : "F%u %s", c < CONTROL_KNOBS ? c + 1u : c - F1 + 1u, stage_job_word(SND_BANK[row][c]));
-        right(scr_wide_of(SCR_FACE_TEXT, line) <= (side ? 122 : 117), "a bank word does not fit its column:", line);
+        right(scr_wide_of(SCR_FACE_TEXT, line) <= (side ? 122 : 112), "a bank word does not fit its column:", line);
     }
 }
 
