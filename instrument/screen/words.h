@@ -9,14 +9,14 @@ static const char *stage_job_word(uint32_t job)
     static const stage_renamed_t RENAMED[] = {
         {J_REVERB, "REVERB"}, {J_RESONANCE, "RESONANCE"}, {J_FEEDBACK, "FEEDBACK"}, {J_QUANTISE, "SNAP"}, {J_SCATTER, "SCATTER"}, {J_SHIMMER, "SHIMMER"}, {J_ARP_DIRECTION, "DIRECTION"},
         {J_CHORD_SPREAD, "SPREAD"}, {J_INVERSION, "VOICING"}, {J_NOTE_LENGTH, "NOTE TIME"}, {J_GATE_PUMP, "GATE/PUMP"}, {J_PHASER, "PHASER"}, {J_SUB_NOISE, "SUB/NOISE"}, {J_GLIDE, "GLIDE"},
-        {J_INTERVAL, "2ND PITCH"}, {J_COPY, "BARS"}, {J_ROOM, "REST BARS"}, {J_SET, "PICK SET"}, {J_OPEN_ATTACK, "OPENS IN"}, {J_OPEN_DECAY, "CLOSES IN"}, {J_OPEN_SUSTAIN, "STAYS OPEN"}, {J_SQUELCH_TIME, "SQUELCH SEC"},
-        {J_MOUTH_TO_LOW, "END VOWEL 1"}, {J_MOUTH_TO_HIGH, "END VOWEL 2"}, {J_MOUTH_LOW, "VOWEL 1"}, {J_MOUTH_HIGH, "VOWEL 2"}, {J_MOUTH_TIME, "VOWEL TIME"}, {J_MOTION_MOUTH, "VOWEL MOVE"},
+        {J_INTERVAL, "2ND PITCH"}, {J_COPY, "BARS"}, {J_ROOM, "REST BARS"}, {J_SET, "PICK SET"}, {J_OPEN_ATTACK, "OPENS IN"}, {J_OPEN_DECAY, "CLOSES IN"}, {J_OPEN_SUSTAIN, "HOLD OPEN"}, {J_SQUELCH_TIME, "QUACK SEC"},
+        {J_MOUTH_TO_LOW, "TO SOUND 1"}, {J_MOUTH_TO_HIGH, "TO SOUND 2"}, {J_MOUTH_LOW, "VOWEL 1"}, {J_MOUTH_HIGH, "VOWEL 2"}, {J_MOUTH_TIME, "MOVE TIME"}, {J_MOTION_MOUTH, "TALKING"},
         {J_FAR_HIGHPASS, "LOW CUT"}, {J_FAR_LOWPASS, "HIGH CUT"}, {J_FAR_FORMANT, "FORMANT"},
     };
     for (uint32_t n = 0; n < sizeof RENAMED / sizeof *RENAMED; n++) if (RENAMED[n].job == job) return RENAMED[n].word;
     switch (job) {
     case SCR_CUTOFF: return "CUTOFF";
-    case SCR_FILTER_TYPE: return "FILTER TYPE";
+    case SCR_FILTER_TYPE: return "FILTER KIND";
     case SCR_RUMBLE: return "RUMBLE";
     case SCR_TUNE: return "PITCH";
     default: return job < J_COUNT ? SCR_JOB[job].brief : "";

@@ -102,7 +102,7 @@ static stage_item_t *stage_row(screen_t *s, uint32_t row, const char *text, uint
 
 static stage_item_t *stage_half(screen_t *s, uint32_t row, uint32_t side, const char *text, uint16_t ink)
 {
-    return stage_word(s, side ? 118 : 1, stage_top(row), side ? 122 : 116, STAGE_ROW, text, SCR_FACE_TEXT, 0, ink);
+    return stage_word(s, side ? 118 : 1, stage_top(row), side ? 122 : 117, STAGE_ROW, text, SCR_FACE_TEXT, 0, ink);
 }
 
 static void stage_head(screen_t *s, const char *title, uint16_t paper, const char *first, const char *second)
