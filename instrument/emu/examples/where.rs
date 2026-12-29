@@ -31,7 +31,7 @@ mod fit {
         }
     }
 
-    struct Block { took: f64, parts: Vec<f64>, spent: HashMap<String, u64>, missed: Vec<(u64, u64)> }
+    struct Block { took: f64, parts: Vec<f64>, spent: HashMap<String, u64>, missed: Vec<(u64, u64)>, pcs: HashMap<u32, u64> }
 
     pub fn probe() {
         let a: Vec<String> = std::env::args().collect();
@@ -56,6 +56,7 @@ mod fit {
         let mut blocks: Vec<Block> = vec![];
         let mut inside: Option<(u32, HashMap<u64, u64>, HashMap<String, u64>)> = None;
         let (mut began_at, mut seen, mut events) = (0u64, [0u32; 5], String::new());
+        let mut pcs: HashMap<u32, u64> = HashMap::new();
         for beat in 0..16u8 {
             for (part, notes) in CHORDS.iter().enumerate() {
                 for &note in notes.iter() {
@@ -72,11 +73,13 @@ mod fit {
                     began_at = k.m.soc.periph.cycles;
                     seen = [0; 5];
                     events.clear();
+                    pcs.clear();
                 }
                 let was = k.m.soc.periph.cycles;
-                if let Err(why) = k.m.run(if inside.is_some() { 6 } else { 1 }) { panic!("the firmware halted: {why}"); }
+                if let Err(why) = k.m.run(1) { panic!("the firmware halted: {why}"); }
                 if let Some((began, _, spent)) = inside.as_mut() {
                     *spent.entry(names.of(pc)).or_insert(0) += k.m.soc.periph.cycles - was;
+                    *pcs.entry(pc).or_insert(0) += k.m.soc.periph.cycles - was;
                     step += 1;
                     let at = (k.m.soc.periph.cycles - began_at) as f64 * 1e6 / hz;
                     for (slot, (what, core, offset)) in [("take", 0u32, 0u32), ("take", 1, 32), ("done", 0, 16), ("done", 1, 48), ("go", 0, 64)].into_iter().enumerate() {
@@ -98,7 +101,7 @@ mod fit {
                             (more > 0).then_some((at, more))
                         }).collect();
                         timeline.push_str(&format!("{} took:{took:.2} hands:{:.2} mix:{:.2} end:{at:.2}{events}\n", blocks.len(), parts[8], parts[6]));
-                        blocks.push(Block { took, parts, spent, missed });
+                        blocks.push(Block { took, parts, spent, missed, pcs: if took > 415.0 { std::mem::take(&mut pcs) } else { HashMap::new() } });
                     }
                 } else {
                     step += 1;
@@ -109,6 +112,14 @@ mod fit {
         let audio: Vec<u8> = k.m.soc.periph.audio[played_from..].iter().flat_map(|s| s.to_le_bytes()).collect();
         std::fs::write(format!("{out}/audio.raw"), audio).unwrap();
         std::fs::write(format!("{out}/jobs.txt"), &timeline).unwrap();
+        let heavy = blocks.iter().filter(|b| !b.pcs.is_empty()).count().max(1) as f64;
+        let mut at_pc: HashMap<u32, u64> = HashMap::new();
+        for b in &blocks { for (&pc, &t) in &b.pcs { *at_pc.entry(pc).or_insert(0) += t; } }
+        let mut at_pc: Vec<_> = at_pc.into_iter().collect();
+        at_pc.sort();
+        let listed: String = at_pc.iter().map(|&(pc, t)| format!("{pc:x} {:.4} {}\n", t as f64 * 1e6 / hz / heavy, names.of(pc))).collect();
+        std::fs::write(format!("{out}/pcs.txt"), listed).unwrap();
+        println!("{heavy} blocks above 415 us counted by address");
         let mut took: Vec<f64> = blocks.iter().map(|b| b.took).collect();
         took.sort_by(f64::total_cmp);
         println!("{} blocks seen; us per block: median {:.1}, 99% {:.1}, most {:.1}", took.len(), took[took.len() / 2], took[took.len() * 99 / 100], took[took.len() - 1]);

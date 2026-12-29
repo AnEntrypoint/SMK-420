@@ -22,11 +22,18 @@ jobs:
             instrument/emu/target
           key: emu-${{ hashFiles('instrument/emu/Cargo.toml') }}
       - run: gh run download "$RUN" -n firmware -D "$RUNNER_TEMP/firmware"
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            ~/.jieli
+            ~/ac79-sdk
+          key: jieli-${{ hashFiles('instrument/ci/maker.sh') }}
       - run: |
           out=$RUNNER_TEMP/where
           mkdir -p "$out/pictures"
           cargo run --release -q --manifest-path instrument/emu/Cargo.toml --example where -- "$RUNNER_TEMP/firmware/package.fwsc" "$out/pictures" "$RUNNER_TEMP/firmware" "$out" | tee "$out/where.txt"
           sha256sum "$out/audio.raw" | tee -a "$out/where.txt"
+          "$HOME/.jieli/toolchain/common/bin/objdump" -d "$RUNNER_TEMP/firmware/melodee.elf" > "$out/disassembly.txt" || echo "no disassembly: $?"
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with: {name: where, path: '${{ runner.temp }}/where', retention-days: 30}
