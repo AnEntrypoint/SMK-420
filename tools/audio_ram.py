@@ -25,11 +25,12 @@ ROOTS = {'fm1_alnk0_irq', 'audio_block', 'instrument_block', 'instrument_far', '
                          # MOD_HOST3; patch: the part's patch, patch.c; stereo: host 5's, mix.c)
 RARE = '.text.rare'
 BY_POINTER = ('instrument_sends', 'smo_put', 'smo_bytes', 'jack_ready', 'jack_room', 'jack_put', 'cable_ready',
-              'cable_room', 'cable_put', 'radio_ready', 'radio_room', 'radio_put')
+              'cable_room', 'cable_put', 'radio_ready', 'radio_room', 'radio_put', 'loop_plays')
 READ_EACH_BLOCK = ('SND_SHAPE_ENDS', 'SND_KIT_SPRING', 'snd_voice_block.apart', 'snd_voice_waves.SIGN',
                    'SND_SPRING_LENGTH', 'SND_NOTES_OF', 'SND_PULSE_BEATS', 'jobs_paid.COST_OF', 'WAY_OUT',
                    'ARP_TICKS', 'REPEAT_TICKS', 'NATURAL_LOUD', 'NATURAL_STEPS', 'encoder_edges.place',
-                   'SND_LINE', 'SND_DARK_BELOW', 'SND_FILTER_FLOOR', 'SCALE_NOTES')
+                   'SND_LINE', 'SND_DARK_BELOW', 'SND_FILTER_FLOOR', 'SCALE_NOTES', 'SND_MOD_BEATS',
+                   'SND_FALLS_AS', 'SMK_KEYC', 'SMK_LEDC')
 CALLBACKS = {'note_on', 'render', 'amp', 'block', 'done', 'alloc', 'legato',
              'mono_key', 'post', 'units', 'cap', 'keys', 'desc',
              'state', 'env_q15', 'chord', 'reuse', 'batch', 'render_p', 'menv', 'join', 'reserve', 'bend_range',
