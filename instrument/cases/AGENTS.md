@@ -73,3 +73,6 @@ Names are those of `instrument/controls/map.h` and the words of `instrument/scre
 ## State
 
 2026-12-24: every row covered. The package built from d5ba8b6 played all cases of that day; `ready.txt` holds what was right in all setups. It only grows, except where the user changes a rule: then the changed cases leave until a package has the new rule. Cases 11 to 17 (moves repeat over the loop, moments, volume effects, held things, nets, pictures, choosing sounds) wait for the firmware that has them. A case that starts in S and is linked later is played by its name without a setup.
+
+- `wheel-and-mod` hears the mod wheel against the pad's own motion turned down (`differs from calm`, `level under calm by 1`, a second calm take as the control), not by `movement`. With the wheels at full range (d4ad64c) the pads' loudness movement still does not reach the 2 dB margin once asked for: INHALE 2.59 against 3.14 dB, with its MOTION down 2.64 against 3.15, WASH 2.32 against 1.39, SWEEP 0.96 against 0.70, SLOW BLOCK 1.32 against 1.46. INHALE moves 16 times a second, which loudness in 50 ms steps mostly averages away, and its own swell of about 3 dB hides the rest.
+- `dial K n` with a number stops within 1 of it. For a knob with places dial the shown text, such as `dial K7 "+12"`.
