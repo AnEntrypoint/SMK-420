@@ -824,11 +824,11 @@ static void other_states(void)
 typedef struct { uint8_t says, with; const char *shown, *name; } said_t;
 static const said_t SAID_NOTICES[] = {
     {SAYS_FULL, 0, "NO ROOM LEFT", "full"}, {SAYS_ALONE, 0, "NO MC-420", "alone"}, {SAYS_BACK, NOBODY, "RESTORED SOUNDS", "back-sounds"}, {SAYS_BACK, 2, "RESTORED LOOP 3", "back-loop"},
-    {SAYS_THROWN, 15, "THROWN AWAY LOOP 16", "thrown"}, {SAYS_STORED, 0, "SAVED A1", "key-saved"}, {SAYS_CALLED, 3, "RECALLED A4", "key-recalled"}, {SAYS_EMPTIED, 9, "EMPTIED A10", "key-emptied"},
+    {SAYS_THROWN, 15, "THROWN AWAY LOOP 16", "thrown"}, {SAYS_STORED, 0, "SAVED ON KEY C", "key-saved"}, {SAYS_CALLED, 3, "RECALLED KEY D#", "key-recalled"}, {SAYS_EMPTIED, 9, "EMPTIED KEY A", "key-emptied"},
     {SAYS_KEPT, 2, "SAVED LOOP 3", "kept"}, {SAYS_NOT_THERE, NOBODY, "NOTHING THERE", "not-there"}, {SAYS_CLEARED, 0, "ALL CLEAR", "cleared"}, {SAYS_DROPPED, NOBODY, "NOT SAVED", "not-saved"},
-    {SAYS_LOADED, 1, "LOADED 1 WHOLE SET", "loaded"}, {SAYS_ARP_LATCHED, 0, "LATCHED ON", "arp-stays"}, {SAYS_REPEAT_LATCHED, 0, "LATCHED ON", "repeat-stays"}, {SAYS_SCALE, 0, 0, "scale"},
+    {SAYS_LOADED, 1, "LOADED 1 WHOLE SET", "loaded"}, {SAYS_ARP_LATCHED, 0, "STAYS ON", "arp-stays"}, {SAYS_REPEAT_LATCHED, 0, "STAYS ON", "repeat-stays"}, {SAYS_SCALE, 0, 0, "scale"},
     {SAYS_PADS, 1, "PADS PLAY MC-420", "pads-far"}, {SAYS_PADS, 0, "PADS PLAY SMK-420", "pads-own"}, {SAYS_DRUM, 0, "DRUM IS NOW BASS", "drum"}, {SAYS_PHRASE, 0, "TUNE SAVED: BASS", "tune"},
-    {SAYS_PHRASE_OFF, 0, "NO TUNE PLAYED", "no-tune"}, {SAYS_FLAT, 4, "NO KNOB MOVES LOOP 5", "stays"}, {SAYS_RESAMPLE, 0, "RESAMPLE ON", "resample"},
+    {SAYS_PHRASE_OFF, 0, "NO TUNE PLAYED", "no-tune"}, {SAYS_FLAT, 4, "NOTHING MOVES: LOOP 5", "stays"}, {SAYS_SOUND_GONE, 1, "NO SOUND: 1 WHOLE SET", "sound-gone"}, {SAYS_RESAMPLE, 0, "RESAMPLE ON", "resample"},
     {SAYS_PLAIN_TAKE, 0, "PLAIN RECORDING", "plain-take"},
 };
 
@@ -849,10 +849,10 @@ static void every_notice_is_pictured(void)
         says(&in, SAID_NOTICES[n].says, SAID_NOTICES[n].with);
         pass(60);
         char scale[40];
-        snprintf(scale, sizeof scale, "  %s %s", SCR_PAGE[PAGE_SCALE].low[in.now.root % 12u], SCR_SCALE_NAME[job_place(J_SCALE_KIND, in.now.value[0][J_SCALE_KIND])]);
+        snprintf(scale, sizeof scale, "SCALE: %s %s", SCR_PAGE[PAGE_SCALE].low[in.now.root % 12u], SCR_SCALE_NAME[job_place(J_SCALE_KIND, in.now.value[0][J_SCALE_KIND])]);
         notice_picture(SAID_NOTICES[n].shown ? SAID_NOTICES[n].shown : scale, SAID_NOTICES[n].name);
     }
-    static const char *const WARNED[SCR_WARNINGS] = {0, "NO MEMORY", "PADS UNEVEN", "NO WATCHDOG", "SET NOT LOADED"};
+    static const char *const WARNED[SCR_WARNINGS] = {0, "NO MEMORY", "PADS NOT EVEN", "NO SAFETY TIMER", "SET NOT LOADED"};
     for (uint32_t n = 1; n < SCR_WARNINGS; n++) {
         starts();
         view.warns = (uint8_t)n;
