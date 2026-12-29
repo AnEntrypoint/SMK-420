@@ -36,7 +36,7 @@ typedef struct { uint8_t count, sound, goes, note[CHORD_NOTES]; } key_t37;
 typedef struct { uint8_t kind, sound, job, drum; } what_t;
 typedef struct { uint16_t key, left; int16_t was, from; uint8_t hold; } brief_t;
 enum { WHAT_VALUE, WHAT_DRUM, WHAT_LOOP, WHAT_LEVEL, WHAT_PADS, WHAT_LIVE };
-typedef struct { volatile uint8_t state; uint8_t what, place, full, told, wants, frees; uint32_t both_ms, touched_ms, empties_ms, weighed; int32_t turned[2]; } store_t;
+typedef struct { volatile uint8_t state; uint8_t what, place, full, told, wants, frees; uint32_t both_ms, touched_ms, empties_ms, weighed; } store_t;
 typedef struct { volatile uint8_t state; uint8_t place, holds, pad, any_beat, line, lost, kind; uint16_t pads, notes, tail, nodes; int16_t value; uint32_t bpm, at; loop_t loop[LOOP_COUNT]; cursor_t before[LOOP_COUNT]; reader_t reader; } bring_t;
 
 typedef struct {
@@ -825,6 +825,7 @@ static uint32_t loops_heard_next(const instrument_t *i)
     return playing;
 }
 static void bring_asks(instrument_t *i, uint32_t place);
+static int32_t clicks_of(instrument_t *i, uint32_t knob, uint32_t job, int32_t by);
 
 static int nearer(uint32_t a, uint32_t b) { return (int16_t)(uint16_t)(a - b) >= 0; }
 

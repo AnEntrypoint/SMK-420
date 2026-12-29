@@ -184,6 +184,9 @@ static void page(void)
     EXPECT("K8 chooses the place", in.store.place == 3);
     turn_to(K8, 40);
     EXPECT("K8 ends at the last place", in.store.place == PLACE_LAST);
+    for (uint32_t n = 0; n < CLICK_EDGES - 1u; n++) { instrument_turn(&in, K8, -TURN_SLOW); wait(8); }
+    EXPECT("one click of K8 is one place, slow as it is", in.store.place == PLACE_LAST - 1u);
+    turn_to(K8, 40);
     int32_t filter = in.now.value[0][J_REVERB];
     turn_to(K1, 4);
     EXPECT("K1 chooses what", STORES[in.store.what] == HOLDS_START && in.now.value[0][J_REVERB] == filter);

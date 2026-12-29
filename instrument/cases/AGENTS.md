@@ -89,6 +89,4 @@ Names are those of `instrument/controls/map.h` and the words of `instrument/scre
   A recording is weighed with a window that fades both ends, so a short note at its very start is not heard by
   `has`; press the keys a little after `listen` (`arp-goes-the-way-it-is-told`, hold short enough for one note).
 - Calling an empty set place changes nothing and says NOTHING THERE (`bring_asks`), so the loops stay.
-- On the STORE page the first click of K8 after it opens does not move the place in the emulator; two clicks move
-  one (probe 2026-12-29 on firmware 2bce223). The spec says one place a click. Not changed: no time left on the
-  first core.
+- On the STORE page one click of K1 or K8 is one step, counted like every knob with places (`clicks_of`).

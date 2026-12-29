@@ -176,7 +176,7 @@ wait 1200
 up OCT+
 up OCT-
 wait 100
-turn K8 2 over 120
+turn K8 1 over 60
 wait 200
 screen has "2 EMPTY"
 tap OCT+

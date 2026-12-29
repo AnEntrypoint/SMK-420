@@ -3,7 +3,7 @@
 #pragma once
 
 enum { PART_END, PART_NOW, PART_MOMENT, PART_LOOPS, PART_LINES, PART_SOUND, PART_KIT, PART_TEMPO, PART_PHRASE };
-enum { STORE_HOLD_MS = 1000, STORE_LEFT_MS = 10000, STORE_TOLD_MS = 1000, STORE_FAILED_MS = 2500, STORE_KNOB_STEP = 512, NOTES_A_BLOCK = 24, NODES_A_BLOCK = 48, LOOP_OLDEST = 4095 };
+enum { STORE_HOLD_MS = 1000, STORE_LEFT_MS = 10000, STORE_TOLD_MS = 1000, STORE_FAILED_MS = 2500, STORE_KNOB_STEP = CLICK_EDGES * TURN_FAST, NOTES_A_BLOCK = 24, NODES_A_BLOCK = 48, LOOP_OLDEST = 4095 };
 static const uint8_t STORES[] = {HOLDS_SET, HOLDS_LOOPS, HOLDS_SOUND, HOLDS_KIT, HOLDS_START, HOLDS_NOTHING};
 
 static void put_two(writer_t *w, uint32_t v) { writer_byte(w, v & 255u); writer_byte(w, v >> 8 & 255u); }
@@ -307,7 +307,6 @@ SND_RARE static void store_opens(instrument_t *i)
 {
     i->store.state = STORE_OPEN;
     i->store.what = i->store.full = i->store.wants = i->store.frees = 0;
-    i->store.turned[0] = i->store.turned[1] = 0;
     i->store.weighed = i->revision;
     store_looks(i);
     i->store.touched_ms = i->ms;
@@ -332,12 +331,10 @@ SND_RARE static int store_knob(instrument_t *i, uint32_t knob, int32_t by)
 {
     if (i->store.state != STORE_OPEN || (knob != K1 && knob != K8)) return 0;
     i->store.empties_ms = 0;
-    int32_t *turned = &i->store.turned[knob == K8];
-    *turned += by;
     i->store.touched_ms = i->ms;
-    int32_t steps = *turned / STORE_KNOB_STEP;
+    int32_t steps = clicks_of(i, knob, J_COUNT, by);
     if (!steps) return 1;
-    *turned -= steps * STORE_KNOB_STEP;
+    if (by < 0) steps = -steps;
     uint32_t was = STORES[i->store.what];
     int start = was == HOLDS_START;
     uint8_t *there = knob == K1 ? &i->store.what : &i->store.place;
