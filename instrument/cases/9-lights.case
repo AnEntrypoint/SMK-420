@@ -110,6 +110,7 @@ in S
 given beat
 given bass
 tap PATCH
+wait 40
 tap PAD3
 wait 190
 repeat 4
