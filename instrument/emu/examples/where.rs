@@ -40,6 +40,8 @@ mod fit {
         let names = Names::read(folder);
         let cost = symbol(folder, "instrument_cost").expect("instrument_cost");
         let entry = symbol(folder, "instrument_block").expect("instrument_block");
+        let jobs = symbol(folder, "jobs").expect("jobs");
+        let mut timeline = String::new();
         let most_whole = cost + 4 + 4 * NAMES.iter().position(|n| *n == "whole").unwrap() as u32;
         let mut k = Keyboard::on(&package, "where", pictures, true, None);
         k.wait(2500);
@@ -53,6 +55,7 @@ mod fit {
         let hz = k.m.soc.periph.hz as f64;
         let mut blocks: Vec<Block> = vec![];
         let mut inside: Option<(u32, HashMap<u64, u64>, HashMap<String, u64>)> = None;
+        let (mut began_at, mut seen, mut events) = (0u64, [0u32; 5], String::new());
         for beat in 0..16u8 {
             for (part, notes) in CHORDS.iter().enumerate() {
                 for &note in notes.iter() {
@@ -66,12 +69,25 @@ mod fit {
                 let pc = k.m.cpu.pc;
                 if inside.is_none() && pc == entry {
                     inside = Some((k.word(cost), k.m.soc.miss_hist.as_deref().unwrap().clone(), HashMap::new()));
+                    began_at = k.m.soc.periph.cycles;
+                    seen = [0; 5];
+                    events.clear();
                 }
                 let was = k.m.soc.periph.cycles;
                 if let Err(why) = k.m.run(if inside.is_some() { 6 } else { 1 }) { panic!("the firmware halted: {why}"); }
                 if let Some((began, _, spent)) = inside.as_mut() {
                     *spent.entry(names.of(pc)).or_insert(0) += k.m.soc.periph.cycles - was;
                     step += 1;
+                    let at = (k.m.soc.periph.cycles - began_at) as f64 * 1e6 / hz;
+                    for (slot, (what, core, offset)) in [("take", 0u32, 0u32), ("take", 1, 32), ("done", 0, 16), ("done", 1, 48), ("go", 0, 64)].into_iter().enumerate() {
+                        let word = k.word(jobs + offset);
+                        let mut fresh = word & !seen[slot];
+                        if word > 0x3FFFFF { fresh = 0; } else { seen[slot] = word; }
+                        while fresh != 0 {
+                            events.push_str(&format!(" {what}:{core}:{}:{at:.2}", fresh.trailing_zeros()));
+                            fresh &= fresh - 1;
+                        }
+                    }
                     if step % 8 == 0 && k.word(cost) != *began {
                         let (_, before, spent) = inside.take().unwrap();
                         let took = k.word(most_whole) as f64 / 24.0;
@@ -81,6 +97,7 @@ mod fit {
                             let more = n - before.get(&at).copied().unwrap_or(0);
                             (more > 0).then_some((at, more))
                         }).collect();
+                        timeline.push_str(&format!("{} took:{took:.2} hands:{:.2} mix:{:.2} end:{at:.2}{events}\n", blocks.len(), parts[8], parts[6]));
                         blocks.push(Block { took, parts, spent, missed });
                     }
                 } else {
@@ -91,6 +108,7 @@ mod fit {
         }
         let audio: Vec<u8> = k.m.soc.periph.audio[played_from..].iter().flat_map(|s| s.to_le_bytes()).collect();
         std::fs::write(format!("{out}/audio.raw"), audio).unwrap();
+        std::fs::write(format!("{out}/jobs.txt"), &timeline).unwrap();
         let mut took: Vec<f64> = blocks.iter().map(|b| b.took).collect();
         took.sort_by(f64::total_cmp);
         println!("{} blocks seen; us per block: median {:.1}, 99% {:.1}, most {:.1}", took.len(), took[took.len() / 2], took[took.len() * 99 / 100], took[took.len() - 1]);
