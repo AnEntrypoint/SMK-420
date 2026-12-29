@@ -67,7 +67,9 @@ instrument.h|instrument_test.c|if (r.part != DRUM_PART && q == LATER_COUNT) cont
 instrument.h|instrument_test.c|    i->agains = 0;\n|
 store.h|store_test.c|return i->outside|return 0
 store.h|store_test.c| && !i->pads && !i->choices && !i->controls.held|
-heard.h|heard_test.c|return any != 0;\n}\n\nstatic void heard_part_off|return 0;\n}\n\nstatic void heard_part_off
+heard.h|heard_test.c|return h->any = any != 0;|return h->any = 0;
+heard.h|heard_test.c|*word & ~bit;\n    h->changed = 1;|*word & ~bit;
+heard.h|heard_test.c|h->held[from][part][n] = 0;\n        h->changed = 1;|h->held[from][part][n] = 0;
 instrument.h|instrument_test.c|    if (!away) return;\n    swap_keep(i);|    swap_keep(i);
 instrument.h|instrument_test.c|if (big_away(i)) swap_keep(i);|swap_keep(i);
 instrument.h|instrument_test.c|if (what == SWAPPED_MOMENT) { loops_become(i, i->now.playing);|if (what == SWAPPED_MOMENT) {
