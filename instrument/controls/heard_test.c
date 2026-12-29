@@ -18,7 +18,9 @@ static uint32_t sounding(void) { uint32_t n = 0; for (uint32_t p = 0; p < HEARD_
 
 int main(void)
 {
+    EXPECT("nothing is held at first", !heard_any(&h));
     plays(3, 0, 3, 60, 100);
+    EXPECT("a key struck is known at once", heard_any(&h));
     plays(3, 1, 3, 127, 100);
     plays(1, 2, 0, 36, 100);
     heard_lost(&h, 3, 5, off, 0);
@@ -36,6 +38,7 @@ int main(void)
     plays(1, 9, 2, 60, 100);
     plays(1, 10, 1, 62, 100);
     plays(3, 11, 2, 61, 100);
+    EXPECT("three keys are held", heard_any(&h));
     heard_part_off(&h, 1, 2, off, 0);
     EXPECT("all notes off ends what that link holds on that part, nothing else", sounding() == 2 && heard_from(&h, 1) && heard_from(&h, 3));
     heard_part_off(&h, 3, 2, off, 0);
