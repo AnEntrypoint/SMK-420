@@ -576,7 +576,7 @@ static void key_states(void)
     key(7, 0);
     pass(100);
     back();
-    is_said("TOP C: ERASE ALL");
+    is_said("TOP C: ERASE");
     key(KEY_COUNT - 1u, 90);
     pass(400);
     right(in.loops.loop[0].state == LOOP_EMPTY, "TOP C does not clear", "");

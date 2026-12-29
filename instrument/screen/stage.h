@@ -492,7 +492,7 @@ static void stage_hold(screen_t *s, const screen_view_t *v)
     case PAGE_CHORD: stage_keys(s, v, page, row, SCR_INK); break;
     case PAGE_GLOBE:
         stage_keys(s, v, page, row, SCR_INK);
-        stage_half(s, row + 5u, 1, "TOP C: ERASE ALL", SCR_RED);
+        stage_half(s, row + 5u, 1, "TOP C: ERASE", SCR_RED);
         break;
     case PAGE_SEQ:
         stage_row(s, row, "EMPTY PAD: LOOPS WHAT", SCR_INK);

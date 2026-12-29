@@ -71,7 +71,7 @@ static const stage_door_t STAGE_DOOR[PAGE_COUNT] = {
 static const char STAGE_KEY_WORD[PAGE_COUNT][12][13] = {
     [PAGE_PARA] = {"C FILTER", "C# SINE", "D SHAPE", "D# REVERSE", "E PITCH", "F LEVEL", "F# SAW UP", "G LEFT/RIGHT", "G# SQUARE", "A HARSH", "A# RANDOM", "B WIDTH"},
     [PAGE_CHORD] = {"C MINOR", "C# MAJOR", "D MINOR 7", "D# MAJOR 7", "E MINOR 9", "F SUS 2", "F# SUS 4", "G DIMINISH", "G# FIFTH", "A OCTAVES", "A# FOURTHS", "B DUB MINOR"},
-    [PAGE_GLOBE] = {"C FROM START", "C# ANY BAR", "D SILENCE", "D# NO DRUM", "E HALF TIME", "F DOUBLE TIME", "F# RESAMPLE", "G LIVE", "G# INPUT 1", "A LOAD SET", "A# INPUT 2", ""},
+    [PAGE_GLOBE] = {"C RESTART", "C# ANY BAR", "D SILENCE", "D# NO DRUM", "E HALF TIME", "F FAST TIME", "F# RESAMPLE", "G LIVE", "G# INPUT 1", "A LOAD SET", "A# INPUT 2", ""},
 };
 typedef struct { char text[19]; uint8_t row, side; uint16_t keys; } stage_fx_t;
 enum { STAGE_FX_WORDS = 8, STAGE_ACROSS = 2 };
