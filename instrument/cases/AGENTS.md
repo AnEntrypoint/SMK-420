@@ -79,3 +79,5 @@ Names are those of `instrument/controls/map.h` and the words of `instrument/scre
 - A pad tapped with no wait after PATCH can reach the keyboard as PATCH and the pad, which chooses a sound and records
   nothing; put `wait 40` between them. `pads-show-their-sounds-when-asked` passed or failed with the build until then
   (runs 52492515994 and 52493252891 read the screen at each step).
+- SEQ K7 on a held loop is named `PITCH` in `map.tsv` since the screen calls it that (the SEQ page reads `7 PITCH`); the job
+  is the loop's transpose.

@@ -97,7 +97,7 @@ K3	SEQ	both	SPEED	1/4 1/2 1 2 4	step	1		motion	repeats	hold SEQ, then K3
 K4	SEQ	both	NOTE LENGTH	x1/8-x8	exp	x1		shrink	repeats	hold SEQ, then K4
 K5	SEQ	both	QUANTISE to 1/16	0-100 %	lin	drums 100, sounds 50		late bead	repeats	hold SEQ, then K5
 K6	SEQ	both	SWING of the loop	50-75 %	lin	50		late bead	repeats	hold SEQ, then K6
-K7	SEQ	both	TRANSPOSE, not drums	-24..+24, in scale	step	0		step, semitones	repeats	hold SEQ, then K7
+K7	SEQ	both	PITCH, not drums	-24..+24, in scale	step	0		step, semitones	repeats	hold SEQ, then K7
 K8	SEQ	both	START of the loop	0 to its length, in sixteenths	step	0		bars	repeats	hold SEQ, then K8
 ARP	tap	both	on / off for the sound in hand, on the upper keys; BASS starts with ROLL, the rolling three sixteenths, one octave			off	bright: on; faint: on for another sound	keys, beads	at once	tap ARP
 ARP	twice	both	on and latched; one tap ends it	within 0.4 s			blinks without a finger	keys, beads, latch closed	at once	tap ARP, then press it again; shortcut of ARP, K1
