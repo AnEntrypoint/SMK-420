@@ -24,6 +24,12 @@ ROOTS = {'fm1_alnk0_irq', 'audio_block', 'instrument_block', 'instrument_far', '
          'patch_play', 'mix_h_stereo'}   # (the host table's calls a synth module makes from the audio: eng_module.c
                          # MOD_HOST3; patch: the part's patch, patch.c; stereo: host 5's, mix.c)
 RARE = '.text.rare'
+BY_POINTER = ('instrument_sends', 'smo_put', 'smo_bytes', 'jack_ready', 'jack_room', 'jack_put', 'cable_ready',
+              'cable_room', 'cable_put', 'radio_ready', 'radio_room', 'radio_put')
+READ_EACH_BLOCK = ('SND_SHAPE_ENDS', 'SND_KIT_SPRING', 'snd_voice_block.apart', 'snd_voice_waves.SIGN',
+                   'SND_SPRING_LENGTH', 'SND_NOTES_OF', 'SND_PULSE_BEATS', 'jobs_paid.COST_OF', 'WAY_OUT',
+                   'ARP_TICKS', 'REPEAT_TICKS', 'NATURAL_LOUD', 'NATURAL_STEPS', 'encoder_edges.place',
+                   'SND_LINE', 'SND_DARK_BELOW', 'SND_FILTER_FLOOR', 'SCALE_NOTES')
 CALLBACKS = {'note_on', 'render', 'amp', 'block', 'done', 'alloc', 'legato',
              'mono_key', 'post', 'units', 'cap', 'keys', 'desc',
              'state', 'env_q15', 'chord', 'reuse', 'batch', 'render_p', 'menv', 'join', 'reserve', 'bend_range',
@@ -100,7 +106,16 @@ def call_arguments(line, begin):
     raise ValueError('Unterminated LLVM memory intrinsic')
 
 
-def relocate(ir, roots, required_root="fm1_alnk0_irq", low=()):   # fm1-base (platform/tools/ir_pass.py): its render's
+def tables_in_ram(ir, names):
+    for name in names:
+        line = re.compile(rf'^(@{re.escape(name)} = [^\n]*?\bconstant\b[^\n]*?)(, align \d+)?$', re.M)
+        ir, found = line.subn(lambda m: f'{m[1]}, section ".dsp_tables"{m[2] or ""}', ir)
+        if found != 1:
+            raise ValueError(f'A table read each block is not one constant in the module: {name}')
+    return ir
+
+
+def relocate(ir, roots, required_root="fm1_alnk0_irq", low=(), alone=()):   # fm1-base (platform/tools/ir_pass.py): its render's
     # root, and the resident functions it puts in the low SRAM's DSP section rather than the pool's (its arena)
     functions = {m[2]: m for m in FUNCTION.finditer(ir)}
     rare = {name for name, m in functions.items() if f'section "{RARE}"' in m[4]}
@@ -119,6 +134,11 @@ def relocate(ir, roots, required_root="fm1_alnk0_irq", low=()):   # fm1-base (pl
         pending.extend(re.findall(r'@llvm\.(memcpy|memset)\.', functions[name][5]))
     if required_root not in selected:
         raise ValueError('Audio ISR is missing from the optimized module')
+    absent = set(alone) - set(functions)
+    if absent:
+        raise ValueError(f'Functions reached by pointer are not in the module: {", ".join(sorted(absent))}')
+    selected.update(alone)
+    low = set(low) | set(alone)
 
     sections = {name: (re.search(r'\bsection "([^"]+)"', m[4]) or [None, ''])[1]
                 for name, m in functions.items()}
@@ -193,8 +213,8 @@ def relocate(ir, roots, required_root="fm1_alnk0_irq", low=()):   # fm1-base (pl
 def main(source, destination):
     src = Path(__file__).resolve().parents[1] / 'firmware/src'
     roots = engine_roots(src)
-    result, selected, far = relocate(Path(source).read_text(), roots)
-    Path(destination).write_text(result)
+    result, selected, far = relocate(Path(source).read_text(), roots, alone=BY_POINTER)
+    Path(destination).write_text(tables_in_ram(result, READ_EACH_BLOCK))
     Path(destination).with_suffix('.json').write_text(json.dumps({'resident': selected, 'far_calls': far}, indent=2))
     print(f'audio RAM: {len(selected)} reachable functions; {len(far)} flash/RAM call boundaries')
 
