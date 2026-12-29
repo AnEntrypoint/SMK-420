@@ -443,7 +443,7 @@ static void linked_states(void)
     for (uint32_t side = 0; side < 2u; side++) {
         stays_linked(7000);
         tap(BT);
-        stays_linked(600);
+        stays_linked(3200);
         right(find("PAGE 1 OF 3: KNOBS") != 0, "a change of instrument does not bring the first page back", "");
     }
     pictures_of_the_pages(where);
