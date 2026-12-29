@@ -31,7 +31,7 @@ mod fit {
         }
     }
 
-    struct Block { took: f64, parts: Vec<f64>, spent: HashMap<String, u64>, missed: Vec<(u64, u64)>, pcs: HashMap<u32, u64> }
+    struct Block { took: f64, parts: Vec<f64>, spent: HashMap<String, u64>, missed: Vec<(u64, u64)>, pcs: HashMap<u32, u64>, serial: HashMap<String, u64>, serial_pcs: HashMap<u32, u64> }
 
     pub fn probe() {
         let a: Vec<String> = std::env::args().collect();
@@ -57,6 +57,7 @@ mod fit {
         let mut inside: Option<(u32, HashMap<u64, u64>, HashMap<String, u64>)> = None;
         let (mut began_at, mut seen, mut events) = (0u64, [0u32; 5], String::new());
         let mut pcs: HashMap<u32, u64> = HashMap::new();
+        let (mut released, mut serial, mut serial_pcs) = (0u8, HashMap::<String, u64>::new(), HashMap::<u32, u64>::new());
         for beat in 0..16u8 {
             for (part, notes) in CHORDS.iter().enumerate() {
                 for &note in notes.iter() {
@@ -74,6 +75,9 @@ mod fit {
                     seen = [0; 5];
                     events.clear();
                     pcs.clear();
+                    released = 0;
+                    serial.clear();
+                    serial_pcs.clear();
                 }
                 let was = k.m.soc.periph.cycles;
                 if let Err(why) = k.m.run(1) { panic!("the firmware halted: {why}"); }
@@ -81,6 +85,12 @@ mod fit {
                     *spent.entry(names.of(pc)).or_insert(0) += k.m.soc.periph.cycles - was;
                     *pcs.entry(pc).or_insert(0) += k.m.soc.periph.cycles - was;
                     step += 1;
+                    if released < 2 {
+                        *serial.entry(names.of(pc)).or_insert(0) += k.m.soc.periph.cycles - was;
+                        *serial_pcs.entry(pc).or_insert(0) += k.m.soc.periph.cycles - was;
+                        let claimed = k.word(jobs);
+                        if released == 0 && claimed == 0 { released = 1; } else if released == 1 && claimed != 0 { released = 2; }
+                    }
                     let at = (k.m.soc.periph.cycles - began_at) as f64 * 1e6 / hz;
                     for (slot, (what, core, offset)) in [("take", 0u32, 0u32), ("take", 1, 32), ("done", 0, 16), ("done", 1, 48), ("go", 0, 64)].into_iter().enumerate() {
                         let word = k.word(jobs + offset);
@@ -101,7 +111,7 @@ mod fit {
                             (more > 0).then_some((at, more))
                         }).collect();
                         timeline.push_str(&format!("{} took:{took:.2} hands:{:.2} mix:{:.2} end:{at:.2}{events}\n", blocks.len(), parts[8], parts[6]));
-                        blocks.push(Block { took, parts, spent, missed, pcs: if took > 415.0 { std::mem::take(&mut pcs) } else { HashMap::new() } });
+                        blocks.push(Block { took, parts, spent, missed, pcs: if took > 415.0 { std::mem::take(&mut pcs) } else { HashMap::new() }, serial: std::mem::take(&mut serial), serial_pcs: if took > 415.0 { std::mem::take(&mut serial_pcs) } else { HashMap::new() } });
                     }
                 } else {
                     step += 1;
@@ -120,6 +130,19 @@ mod fit {
         let listed: String = at_pc.iter().map(|&(pc, t)| format!("{pc:x} {:.4} {}\n", t as f64 * 1e6 / hz / heavy, names.of(pc))).collect();
         std::fs::write(format!("{out}/pcs.txt"), listed).unwrap();
         println!("{heavy} blocks above 415 us counted by address");
+        let mut serial_at: HashMap<u32, u64> = HashMap::new();
+        let mut serial_by: HashMap<&String, u64> = HashMap::new();
+        for b in blocks.iter().filter(|b| !b.serial_pcs.is_empty()) {
+            for (&pc, &t) in &b.serial_pcs { *serial_at.entry(pc).or_insert(0) += t; }
+            for (name, t) in &b.serial { *serial_by.entry(name).or_insert(0) += t; }
+        }
+        let mut serial_at: Vec<_> = serial_at.into_iter().collect();
+        serial_at.sort();
+        let listed: String = serial_at.iter().map(|&(pc, t)| format!("{pc:x} {:.4} {}\n", t as f64 * 1e6 / hz / heavy, names.of(pc))).collect();
+        std::fs::write(format!("{out}/serial.txt"), listed).unwrap();
+        let mut serial_by: Vec<_> = serial_by.into_iter().collect();
+        serial_by.sort_by(|a, c| c.1.cmp(&a.1));
+        println!("before the jobs are released, mean us of those blocks: {:.1}: {}", serial_by.iter().map(|x| x.1).sum::<u64>() as f64 * 1e6 / hz / heavy, serial_by.iter().take(50).map(|(name, t)| format!("{name} {:.2}", *t as f64 * 1e6 / hz / heavy)).collect::<Vec<_>>().join(", "));
         let mut took: Vec<f64> = blocks.iter().map(|b| b.took).collect();
         took.sort_by(f64::total_cmp);
         println!("{} blocks seen; us per block: median {:.1}, 99% {:.1}, most {:.1}", took.len(), took[took.len() / 2], took[took.len() * 99 / 100], took[took.len() - 1]);
@@ -142,6 +165,9 @@ mod fit {
             spent.sort_by(|a, c| c.1.cmp(a.1));
             println!("block {n}: {:.1} us, misses core0 {} core1 {}", b.took, core_misses(b, 0), core_misses(b, 1));
             println!("  parts: {}", NAMES.iter().zip(&b.parts).map(|(n, v)| format!("{n} {v:.1}")).collect::<Vec<_>>().join(", "));
+            let mut first: Vec<_> = b.serial.iter().collect();
+            first.sort_by(|a, c| c.1.cmp(a.1));
+            println!("  before the release {:.1}: {}", first.iter().map(|x| *x.1).sum::<u64>() as f64 * 1e6 / hz, first.iter().take(30).map(|(name, t)| format!("{name} {:.1}", **t as f64 * 1e6 / hz)).collect::<Vec<_>>().join(", "));
             println!("  time by function: {}", spent.iter().take(40).map(|(name, t)| format!("{name} {:.1}", **t as f64 * 1e6 / hz)).collect::<Vec<_>>().join(", "));
             println!("  core0 lines: {}", b.missed.iter().filter(|m| m.0 >> 32 == 0).map(|m| format!("{:08x} x{} {}", m.0 as u32, m.1, names.line(m.0 as u32))).collect::<Vec<_>>().join(", "));
         }
