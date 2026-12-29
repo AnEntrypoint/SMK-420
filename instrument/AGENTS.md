@@ -63,3 +63,14 @@ Nothing is published or opened upstream.
   then `HOLD A BUTTON: HELP`. What a button does is shown the moment it is held, on its own page, so the rest screen need
   not list every button. In the small face everything would fit, but the player cannot read it at the true size.
   No page shows loop blocks; the pad lights show the loops.
+
+## Time on the first core and the state at power-on
+
+- `instrument_begin` shows the first family's set but the engine is not given it: each sound plays with its patch and no
+  sends until something applies the set, and FX is lit because the zero sends differ from the sounds' own. This is a known
+  fault, kept because the fix does not fit the time. Calling `instrument_everything` at the end of `instrument_begin` and
+  `set_fresh` for each sound in `set_make` cures it (the cases about sounds, moments and stored sets then pass), and the
+  fit check then measures 456 to 542 us against its 445 on the first core, and up to 474 us on the second (run 52434929428).
+  Without the sends it is as high (run 52442303750), without the FILTER high-pass too (run 52442309050).
+- A recalled moment and a stored start set apply everything, so the keyboard reaches that load in use; `emu/src/bin/fit.rs`
+  measures the lighter state of a fresh start. Freeing time, and measuring the applied state, come before the fix.
