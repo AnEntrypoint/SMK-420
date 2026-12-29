@@ -1,0 +1,42 @@
+name: phase
+run-name: "phase ${{ inputs.packages }}"
+on:
+  workflow_dispatch:
+    inputs:
+      packages: {description: 'run:artifact pairs, spaces between', type: string, required: true}
+      starts: {description: how many starting points within one block, type: string, default: '16'}
+concurrency: {group: phase, queue: max}
+permissions: {contents: read, actions: read}
+jobs:
+  phase:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env: {GH_TOKEN: '${{ github.token }}', PACKAGES: '${{ inputs.packages }}', STARTS: '${{ inputs.starts }}'}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - uses: AnEntrypoint/smk37-emulator@main
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            ~/.cargo/git
+            ~/.cargo/registry
+            instrument/emu/target
+          key: emu-${{ hashFiles('instrument/emu/Cargo.toml') }}
+      - run: |
+          [[ "$STARTS" =~ ^[0-9]{1,3}$ ]]
+          cargo build --release -q --manifest-path instrument/emu/Cargo.toml --example phase
+          out=$RUNNER_TEMP/phase
+          mkdir -p "$out"
+          for pair in $PACKAGES; do
+              [[ "$pair" =~ ^([0-9]+):([a-z0-9-]+)$ ]]
+              folder=$RUNNER_TEMP/$pair
+              gh run download "${BASH_REMATCH[1]}" -n "${BASH_REMATCH[2]}" -D "$folder"
+              for cache in cache none; do
+                  mkdir -p "$folder/pictures"
+                  echo "== $pair" | tee -a "$out/phase.txt"
+                  instrument/emu/target/release/examples/phase "$folder/package.fwsc" "$folder" "$folder/pictures" "$STARTS" "$cache" | tee -a "$out/phase.txt"
+              done
+          done
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: {name: phase, path: '${{ runner.temp }}/phase', retention-days: 30}
