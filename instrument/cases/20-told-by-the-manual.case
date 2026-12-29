@@ -64,15 +64,22 @@ wait 1500
 screen changes
 screen noted
 wait 700
-screen changes
+screen as noted
+screen has "120"
+light PAD1 green
 given bass
 wait 2500
 screen noted over 2000 ms
 wait 2000
 screen as noted
+screen has "BASS"
+light PAD1 green
+light PAD2 green
 tap PAD1
 wait 1000
-screen changes
+screen as noted
+light PAD1 yellow
+light PAD2 green
 
 case the-picture-while-a-loop-records
 covers pad,-empty

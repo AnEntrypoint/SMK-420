@@ -81,3 +81,14 @@ Names are those of `instrument/controls/map.h` and the words of `instrument/scre
   (runs 52492515994 and 52493252891 read the screen at each step).
 - SEQ K7 on a held loop is named `PITCH` in `map.tsv` since the screen calls it that (the SEQ page reads `7 PITCH`); the job
   is the loop's transpose.
+- A `light` line followed directly by a press sees that press: give it a `wait` first
+  (`a-quick-hand-gets-the-sound-not-the-loop`).
+- While loops play the rest screen stands still on purpose (the pads show the loops), so
+  `the-picture-at-rest-with-loops` asks for an unchanged screen that still says tempo and sound, and for the pad colours.
+- `key U..` is a pitch counted from BASS. Another sound in hand may lie an octave away: name the heard `note`.
+  A recording is weighed with a window that fades both ends, so a short note at its very start is not heard by
+  `has`; press the keys a little after `listen` (`arp-goes-the-way-it-is-told`, hold short enough for one note).
+- Calling an empty set place changes nothing and says NOTHING THERE (`bring_asks`), so the loops stay.
+- On the STORE page the first click of K8 after it opens does not move the place in the emulator; two clicks move
+  one (probe 2026-12-29 on firmware 2bce223). The spec says one place a click. Not changed: no time left on the
+  first core.

@@ -78,31 +78,32 @@ tap ARP
 wait 100
 down ARP
 given hold
-dial K2 1
+dial K2 0
+knob K2 shows "1"
 dial K3 "1/4"
 knob K8 named DIRECTION
 turn K8 -40 over 800
 knob K8 shows "UP"
 up ARP
 wait 300
-listen upward 300
-during upward at 0 tap U20 1500
-during upward at 0 tap U16 1500
-during upward at 0 tap U13 1500
-upward has key U13
-upward lacks key U20
+listen upward 700
+during upward at 300 tap U20 300
+during upward at 300 tap U16 300
+during upward at 300 tap U13 300
+upward has note C3
+upward lacks note G3
 wait 1500
 down ARP
 given hold
 dial K8 "DOWN"
 up ARP
 wait 300
-listen downward 300
-during downward at 0 tap U13 1500
-during downward at 0 tap U16 1500
-during downward at 0 tap U20 1500
-downward has key U20
-downward lacks key U13
+listen downward 700
+during downward at 300 tap U13 300
+during downward at 300 tap U16 300
+during downward at 300 tap U20 300
+downward has note G3
+downward lacks note C3
 wait 1500
 down ARP
 given hold
@@ -161,7 +162,8 @@ turn K8 40 over 800
 knob K8 shows "6 EMPTY"
 tap L10
 wait 300
-light PAD1 red-faint
+screen has "NOTHING"
+light PAD1 green
 wait 800
 turn K8 -40 over 800
 turn K8 1 over 60
@@ -174,8 +176,9 @@ wait 1200
 up OCT+
 up OCT-
 wait 100
-turn K8 1 over 60
+turn K8 2 over 120
 wait 200
+screen has "2 EMPTY"
 tap OCT+
 wait 3000
 power off-on

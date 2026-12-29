@@ -206,6 +206,7 @@ wait 40
 up PATCH
 wait 300
 light PAD1 green
+wait 40
 down PATCH
 wait 40
 tap PAD6
@@ -214,6 +215,7 @@ up PATCH
 wait 300
 light PAD6 dark
 light PAD1 green
+wait 40
 tap PATCH
 wait 300
 screen has "STAB"
