@@ -67,6 +67,18 @@ Nothing is published or opened upstream.
 
 ## Time on the first core and the state at power-on
 
+- One run of `fit` gives one draw, not the worst case. Which note starts, loop strikes and moves share a block depends on where
+  the blocks fall against the input, and a change of screen wording alone moves that. The same package begun at 16 points of a
+  block read 425.5 to 437.5 us (36e0b23) and 432.2 to 453.6 us (2bce223), so 2bce223 goes past 445 us at some of them (run
+  52524077157, `.github/workflows/phase.yml`).
+- Screen wording changes no fast-memory symbol (same sizes and addresses) and no fast-memory audio instruction, and the mean
+  block costs the same (367.1 and 367.0 us); only flash addresses and which block takes what differ (runs 52541316785,
+  52541325950, 52541335736, 52541345635). Heaviest blocks still miss the flash cache: 5 or 6 times on the main build, 11 to 20
+  on Wi-Fi, where `loop_plays`, `instrument_sends` and the `smo_` calls stay in flash.
+- The emulator has one flash cache of 32 KB, 4-way, 64-byte lines, for code and data. The vendor SDK has separate 32 KB
+  instruction and data caches, 8-way, 32-byte data lines, and `hal/fm1_cache.h` leaves 4 KB of the data cache. Flash costs in
+  the emulator are not those of the chip until a probe on a keyboard says so.
+
 - `instrument_begin` shows the first family's set but the engine is not given it: each sound plays with its patch and no
   sends until something applies the set, and FX is lit because the zero sends differ from the sounds' own. This is a known
   fault, kept because the fix does not fit the time. Calling `instrument_everything` at the end of `instrument_begin` and
