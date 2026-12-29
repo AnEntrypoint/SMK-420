@@ -69,7 +69,7 @@ static const stage_door_t STAGE_DOOR[PAGE_COUNT] = {
 };
 
 static const char STAGE_KEY_WORD[PAGE_COUNT][12][13] = {
-    [PAGE_PARA] = {"C FILTER", "C# SINE", "D SHAPE", "D# REV SAW", "E PITCH", "F LEVEL", "F# SAW UP", "G PAN", "G# SQUARE", "A BITE", "A# RANDOM", "B WIDTH"},
+    [PAGE_PARA] = {"C FILTER", "C# SINE", "D SHAPE", "D# SAW DOWN", "E PITCH", "F LEVEL", "F# SAW UP", "G PAN", "G# SQUARE", "A HARSH", "A# RANDOM", "B WIDTH"},
     [PAGE_CHORD] = {"C MINOR", "C# MAJOR", "D MINOR 7", "D# MAJOR 7", "E MINOR 9", "F SUS 2", "F# SUS 4", "G DIMINISH", "G# FIFTH", "A OCTAVES", "A# FOURTHS", "B DUB MINOR"},
     [PAGE_GLOBE] = {"C FROM TOP", "C# ANY BAR", "D SILENCE", "D# NO DRUM", "E HALF TIME", "F DOUBLED", "F# RESAMPLE", "G LIVE", "G# INPUT 1", "A LOAD SET", "A# INPUT 2", ""},
 };

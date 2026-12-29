@@ -43,7 +43,7 @@ static void draw(uint16_t *to, screen_t *s)
 
 static void reads_plainly(const stage_item_t *i)
 {
-    static const char *const TERSE[] = {"2X", "4X", " 1S", " 2S", "OCT ", "REC/", "HOLD: MORE", "AS USUAL", "OUT/IN", "TAP: ON", "K1:", "K4:", "FX: CLEAN", "SEQ: LOOPS", "PARA: KEEP", "KNOB BANK: DROP", "A#: AS DRUM", "0 LOOPS", "QUACK IN", "PACE SEC", "B: PHRASE", "B: SAMPLE", "LOW C-A", "CUT KIND", "GOES TO", "A CHOP", "NOW: OFF", "BPM "};
+    static const char *const TERSE[] = {"2X", "4X", " 1S", " 2S", "OCT ", "REC/", "HOLD: MORE", "AS USUAL", "OUT/IN", "TAP: ON", "K1:", "K4:", "FX: CLEAN", "SEQ: LOOPS", "PARA: KEEP", "KNOB BANK: DROP", "A#: AS DRUM", "0 LOOPS", "QUACK IN", "PACE SEC", "B: PHRASE", "B: SAMPLE", "LOW C-A", "CUT KIND", "GOES TO", "A CHOP", "A BITE", "REV SAW", "NOW: OFF", "BPM "};
     right(i->style != SCR_FACE_LABEL, "small letters:", i->text);
     for (uint32_t n = 0; n < sizeof TERSE / sizeof *TERSE; n++) right(!strstr(i->text, TERSE[n]), "a terse word:", i->text);
     size_t length = strlen(i->text);
