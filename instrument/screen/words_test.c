@@ -207,9 +207,9 @@ static void does_what_it_says(uint32_t c)
             named |= !strcmp(word, stage_job_word(j));
         }
     }
-    if (changed && strcmp(word, "NOTHING")) right(named, "turning changes something else than", word);
-    if (!changed && strcmp(word, "NOTHING")) right(moved || in.controls.used != kept.in.controls.used, "turning does nothing where a job is named:", word);
-    if (!strcmp(word, "NOTHING")) right(!changed, "turning changes a value where nothing is named, control", row_of(c));
+    if (changed && strcmp(word, "NOT USED")) right(named, "turning changes something else than", word);
+    if (!changed && strcmp(word, "NOT USED")) right(moved || in.controls.used != kept.in.controls.used, "turning does nothing where a job is named:", word);
+    if (!strcmp(word, "NOT USED")) right(!changed, "turning changes a value where nothing is named, control", row_of(c));
     back();
 }
 
@@ -218,8 +218,8 @@ static const held_t HELD[] = {
     {"knob-bank", KNOB_BANK, "KNOB BANK", {"CLOUD", "ROLL", "RATE", "FILTER", "NOISE", "DRIVE", "SHIMMER", "GATE/PUMP"}, {0}},
     {"fx", FX, "FX", {"TAIL", "FEEDBACK", "RATE", "TONE", "PHASER", "CRUSH", "WARBLE", "SPREAD"}, {0}},
     {"seq", SEQ, "SEQ", {"BARS", "REST BARS", "SPEED", "NOTE TIME", "SNAP", "SWING", "PITCH", "START"}, {0}},
-    {"arp", ARP, "ARP", {"LATCH", "OCTAVE", "RATE", "GATE", "ACCENT", "SWING", "PITCH", "DIRECTION"}, {0}},
-    {"note-repeat", NOTE_REPEAT, "NOTE REPEAT", {"LATCH", "DELAY", "RATE", "GATE", "ACCENT", "SWING", "PITCH", "SHAPE"}, {0}},
+    {"arp", ARP, "ARP", {"STAY ON", "OCTAVE", "RATE", "GATE", "ACCENT", "SWING", "PITCH", "DIRECTION"}, {0}},
+    {"note-repeat", NOTE_REPEAT, "NOTE REPEAT", {"STAY ON", "DELAY", "RATE", "GATE", "ACCENT", "SWING", "PITCH", "SHAPE"}, {0}},
     {"scale", SCALE, "SCALE", {"REVERB", "DELAY", "TIME", "FILTER", "RESONANCE", "DRIVE", "SCALE", "SHAPE"}, {0}},
     {"chord", CHORD, "CHORD", {"REVERB", "DELAY", "STRUM", "FILTER", "RESONANCE", "DRIVE", "VOICING", "SPREAD"}, {0}},
     {"globe", GLOBE, "GLOBE", {"REVERB", "DELAY", "TEMPO", "LIGHT", "RESONANCE", "GROOVE", "PITCH", "PICK SET"}, {0}},
@@ -625,7 +625,7 @@ static void tap_claims(void)
     starts(); tap(PARA); pass(1800); in_state("station"); right(in.station, "TAP: STAY", ""); is_said("TAP PARA: NORMAL KNOBS"); buttons_are_clear(); for (uint32_t c = 0; c < CONTROL_KNOBS; c++) does_what_it_says(c); picture("rest-station");
     starts(); tap(FADER_BANK); in_state("volume-fx-tapped"); picture("volume-fx-tapped"); pass(2000); is_said("TAP FADER BANK: FX OFF"); buttons_are_clear(); for (uint32_t c = 0; c < CONTROL_KNOBS; c++) right(row_of(c) && !strcmp(row_of(c), stage_job_word(J_PUMP + c)), "a volume effect is not named", stage_job_word(J_PUMP + c)); picture("rest-volume-fx");
     starts(); takes(0); tap(FX); in_state("tap-fx"); is_said("FX: ALL CLEAN"); picture("tap-fx");
-    starts(); takes(0); tap(KNOB_BANK); pass(200); in_state("tap-knob-bank"); is_said("FX DROPPED"); picture("tap-knob-bank");
+    starts(); takes(0); tap(KNOB_BANK); pass(200); in_state("tap-knob-bank"); is_said("FX REMOVED"); picture("tap-knob-bank");
     starts(); for (uint32_t n = 0; n < 4u; n++) { tap(GLOBE); pass(420); } in_state("tap-tempo"); is_said("TAP TEMPO"); right(in.beat.bpm != 120000, "TAP 4X: SET", ""); picture("tap-tempo");
     starts(); takes(0); tap(SEQ); pass(2500); in_state("tap-seq"); right(in.loops.loop[0].state == LOOP_MUTED, "TAP: LOOPS OUT/IN", "");
     starts(); tap(OUT); in_state("keys-to-ko"); is_said("KEYS NOW PLAY"); picture("keys-to-ko"); pass(2000); picture("rest-ko");

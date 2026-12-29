@@ -38,10 +38,11 @@ Nothing is published or opened upstream.
 
 - At every moment the screen says in plain words what pressing or turning each control does now; no pictures that need decoding, no cut words, no codes.
   Layout: a 30 px head (coloured while something is held), then rows of 17 px. Knobs in two columns (1-4 left, 5-8 right), then faders in their own colour, then keys and buttons.
-  A control that springs back when the button is let go is grey. `NOTHING` means the control does nothing now.
+  A control that springs back when the button is let go is grey. `NOT USED` means the control does nothing now.
   A right column moves right when its left neighbour is long (`stage_pair`), so full words need not be cut.
 - The reader is someone who has never used the keyboard: full words that say what happens, bottom line first. No small face, no counting codes such as 2X or 4X, no seconds as `2S`, no `K1`, no dash for a name. `reads_plainly` in `screen/words_test.c` holds these; add a new terse form there when one is found.
-- The words are in `screen/words.h`, the layout in `screen/stage.h`. The shapes of the faces have no `! " $ ' ( ) * , ; ? @`.
+- The words are in `screen/words.h`, the layout in `screen/stage.h`. The shapes of the faces have no `! " $ ' ( ) * , ; ? @`, and a missing one is left out without a word, so no line leans on a comma.
+- The sound page is the one page with 16 px rows and no names per pad: two columns headed `PADS 1-8` and `PADS 9-16`, since a number before each name does not leave the longest two sound names room on one line. An empty place says `EMPTY`.
 - `screen/words_test.c` drives the instrument into every state, reads the words back, turns what they name and draws each picture.
   A new state, hold or mode gets a case there. `STAGE_CUT` is its hook for a text that does not fit.
 - The `try` workflow with `glass` set to the number of a firmware or links run plays `screen/shots/screens.case` on that package and keeps what the emulated LCD shows (artifact `glass`).

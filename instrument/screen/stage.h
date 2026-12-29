@@ -120,7 +120,7 @@ static void stage_head(screen_t *s, const char *title, uint16_t paper, const cha
 static int stage_pad_held(const screen_t *s) { return s->extra && s->extra->pad_held && s->extra->loop < 16u && s->extra->automation != AUTOMATION_HELD; }
 static int stage_returns(const screen_t *s, const screen_view_t *v, uint32_t c) { return s->extra && s->extra->returns >> c & 1u && !(v->missing >> c & 1u); }
 
-static const char STAGE_IDLE[] = "NOTHING";
+static const char STAGE_IDLE[] = "NOT USED";
 
 static const char *stage_control_word(const screen_t *s, const screen_view_t *v, uint32_t c)
 {
@@ -400,14 +400,14 @@ static void stage_shaped(screen_t *s, const screen_view_t *v, uint32_t scene)
         stage_half(s, c % 4u, c / 4u, stage_join(&said, number.text, stage_job_word(J_PUMP + c), ""), e->volumes[which][c] >= 8 ? ink : SCR_INK);
     }
     if (scene == STAGE_LIVE) {
-        stage_row(s, 5, "KNOBS: WHAT YOU PLAY", SCR_INK);
+        stage_row(s, 5, "KNOBS: ON YOUR PLAYING", SCR_INK);
         stage_row(s, 6, "TAP FADER BANK: OFF", SCR_INK);
         return;
     }
     (void)stage_faders(s, v, 4);
     stage_row(s, 7, "TURN: THIS LOOP ONLY", SCR_INK);
-    stage_row(s, 8, "+ KNOB BANK, TURN:", SCR_INK);
-    stage_row(s, 9, "ONE VALUE, WHOLE LOOP", SCR_INK);
+    stage_row(s, 8, "+ KNOB BANK AND TURN:", SCR_INK);
+    stage_row(s, 9, "ONE VALUE FOR THE LOOP", SCR_INK);
 }
 
 static void stage_patches(screen_t *s, const screen_view_t *v)
@@ -454,7 +454,7 @@ static const char *stage_cure(const screen_view_t *v)
     static const char STEP[SCR_WARNINGS][21] = {[SCR_WARNS_FLASH] = "SWITCH OFF THEN ON", [SCR_WARNS_PADS] = "RESTORE ON A PC", [SCR_WARNS_WATCHDOG] = "SWITCH OFF THEN ON", [SCR_WARNS_START] = "WAIT 30S THEN OFF ON"};
     uint32_t warns = v->warns % SCR_WARNINGS;
     int keeps = SCR_WARNING[warns].cure == SCR_CURE_POWER && warns != SCR_WARNS_FLASH && !stage_no_loops(v);
-    return !keeps ? STEP[warns] : warns == SCR_WARNS_START ? "SAVE, WAIT 30S, OFF" : "SAVE, THEN OFF ON";
+    return !keeps ? STEP[warns] : warns == SCR_WARNS_START ? "SAVE WAIT 30S OFF" : "SAVE THEN OFF ON";
 }
 
 static void stage_warned(screen_t *s, const screen_view_t *v)
@@ -517,16 +517,16 @@ static void stage_hold(screen_t *s, const screen_view_t *v)
         break;
     case PAGE_BIG:
         stage_row(s, row, "LOW KEYS: DRUMS", SCR_INK);
-        stage_row(s, row + 1u, "+ FADER BANK, TURN:", SCR_INK);
-        stage_row(s, row + 2u, "ONE VALUE, WHOLE LOOP", SCR_INK);
+        stage_row(s, row + 1u, "+ FADER BANK AND TURN:", SCR_INK);
+        stage_row(s, row + 2u, "ONE VALUE FOR THE LOOP", SCR_INK);
         stage_row(s, row + 3u, v->side ? "" : "LET GO: FADERS RETURN", SCR_FAINT);
         break;
     case PAGE_LOOPS:
         stage_row(s, row, "HOLD PAD + TURN:", SCR_INK);
         stage_row(s, row + 1u, "ITS VOLUME FX", SCR_INK);
         stage_row(s, row + 2u, "TAP PAD OR DRUM: PICK", SCR_INK);
-        stage_row(s, row + 3u, "+ KNOB BANK, TURN:", SCR_INK);
-        stage_row(s, row + 4u, "ONE VALUE, WHOLE LOOP", SCR_INK);
+        stage_row(s, row + 3u, "+ KNOB BANK AND TURN:", SCR_INK);
+        stage_row(s, row + 4u, "ONE VALUE FOR THE LOOP", SCR_INK);
         break;
     default: break;
     }
@@ -577,11 +577,11 @@ static void stage_tells(screen_t *s, const screen_view_t *v)
         stage_row(s, 1, "TURN KNOB 4 TO 8 OR", SCR_INK);
         stage_row(s, 2, "FADER 4: THE WHOLE", SCR_INK);
         stage_row(s, 3, "LOOP STAYS AT THAT", SCR_INK);
-        stage_row(s, 4, "VALUE, NO CHANGES", SCR_INK);
+        stage_row(s, 4, "SETTING ALL THE TIME", SCR_INK);
         return;
     }
     int clean = tells == TELLS_CLEAN;
-    stage_head(s, clean ? "FX: ALL CLEAN" : "FX DROPPED", clean ? STAGE_VIOLET : STAGE_CREAM, 0, 0);
+    stage_head(s, clean ? "FX: ALL CLEAN" : "FX REMOVED", clean ? STAGE_VIOLET : STAGE_CREAM, 0, 0);
     stage_row(s, 1, stage_join(&said, clean ? "ALL EFFECTS" : "KNOB BANK FX", " OFF", ""), SCR_INK);
     stage_row(s, 3, "TAP <: BRINGS IT BACK", SCR_INK);
 }
