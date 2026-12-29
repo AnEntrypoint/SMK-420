@@ -16,13 +16,15 @@ const figure = s => `<figure><img src="screens/${s.file}" width="240" height="${
 
 export const gallery = list => `<div class="shots">${list.map(figure).join('\n')}</div>`;
 
-export const newScreen = ({ tested, newest }) => `<p>This is the screen of the newest package, ${newest}. <strong>It has never been on a keyboard.</strong> The build that runs on one keyboard, ${tested}, draws an older screen.</p>`;
+const PICTURED = '2bce223';
+
+export const newScreen = ({ tested, newest }) => `<p>This is the screen of the newest package, ${newest}. The pictures were taken from the build just before it, ${PICTURED}: ${newest} words some short notices differently. <strong>It has never been on a keyboard.</strong> The build that runs on one keyboard, ${tested}, draws an older screen.</p>`;
 
 export const screensPage = ({ list, tested, newest, repo }) => {
   const first = prominent(list), rest = list.filter(s => !first.includes(s));
   return `<h1>Screens</h1>
 <div class="text">${newScreen({ tested, newest })}
-<p>Two kinds of picture. <strong>Firmware in the emulator</strong>: the whole firmware of package ${newest} ran in an emulator, and this is what its display showed; the squares under the screen are the pad lights. <strong>Screen code alone</strong>: the program that draws the screen was run by itself on a build computer, with made-up states. Neither is a photograph of a keyboard. The pictures come from <a href="${repo}/actions/runs/52510373908">run 52510373908</a>.</p></div>
+<p>Two kinds of picture. <strong>Firmware in the emulator</strong>: the whole firmware of build ${PICTURED} ran in an emulator, and this is what its display showed; the squares under the screen are the pad lights. <strong>Screen code alone</strong>: the program that draws the screen was run by itself on a build computer, with made-up states. Neither is a photograph of a keyboard. The pictures come from <a href="${repo}/actions/runs/52510373908">run 52510373908</a>.</p></div>
 <h2 id="rest">At switch-on and at rest</h2>
 ${gallery(first)}
 <h2 id="played">From the firmware in the emulator</h2>

@@ -98,7 +98,7 @@ ${dock('Touch a control on the panel, or read on.')}
 <li>Held a pad or a button by mistake? &lt; takes back the last ${facts.undo} changes of the loops.</li></ul>
 ${partsHtml}` },
 
-{ path: 'screens.html', nav: 'Screens', title: 'Screens', description: 'Every screen of the newest build as a picture, with what it shows and where the picture comes from.',
+{ path: 'screens.html', nav: 'Screens', title: 'Screens', description: 'The screens of the newest builds as pictures, with what it shows and where the picture comes from.',
 body: screensPage({ list: screens, tested, newest, repo }) },
 
 { path: 'sound.html', nav: 'Sound', title: 'Sound', description: 'Hear the sounds and drum kits, played by the firmware\'s own sound code in the browser.',
