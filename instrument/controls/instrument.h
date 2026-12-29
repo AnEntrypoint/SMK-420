@@ -1823,7 +1823,7 @@ static void instrument_run(instrument_t *i, uint32_t now_ms, uint32_t frames)
     sung_run(i, to);
     again_run(i, from, to);
     uint32_t roll = job_place(J_ROLL, i->now.value[0][J_ROLL]);
-    if (roll && !i->again_on && i->agains && next_grid(i, TICKS_A_BEAT) - from <= to - from) again_begins(i, TICKS_A_BEAT >> (roll - 1u));
+    if (roll && !i->again_on && i->agains && (int32_t)(from - i->again[(i->agains - 1u) % AGAIN_COUNT].tick) <= (int32_t)BAR_TICKS && next_grid(i, TICKS_A_BEAT) - from <= to - from) again_begins(i, TICKS_A_BEAT >> (roll - 1u));
     if (roll && i->again_on && !(i->choices & 0x54Au)) i->again_length = TICKS_A_BEAT >> (roll - 1u);
     if (!roll && i->again_on && !(i->choices & 0x54Au)) again_ends(i);
     out_run(&i->out, from, to);
@@ -1869,8 +1869,8 @@ static void instrument_begin(instrument_t *i, snd_rig_t *rig, out_byte_t send, v
     i->picked = i->picked_was = LOOP_COUNT;
     i->picked_drum = i->picked_loop = i->chosen = i->loop_seen = NOBODY;
     i->struck_ms = 0u - DRUMMING_MS;
-    for (uint32_t s = 0; s < SOUND_DRUMS; s++) { arp_start(&i->arp[s], s ? 7 : 0); arps_set(i, s); }
-    repeat_set(i);
+    for (uint32_t s = 0; s < SOUND_DRUMS; s++) arp_start(&i->arp[s], s ? 7 : 0);
+    instrument_everything(i);
     tempo_apply(i);
     rig_drum(i->rig, &i->now, SND_KICK, RUMBLE_KNOB);
 }

@@ -269,6 +269,7 @@ static void set_make(set_t *s, uint32_t family)
     choice_t37 c = {.kit = (uint16_t)kit_first(family)};
     for (uint32_t sound = 0; sound < SOUND_DRUMS; sound++) c.sound[sound] = (uint16_t)sound_first(sound, family);
     set_chosen(s, &c);
+    for (uint32_t sound = 0; sound < SOUND_DRUMS; sound++) set_fresh(s, sound);
 }
 
 static int32_t pitch_steps(const set_t *s, uint32_t place)

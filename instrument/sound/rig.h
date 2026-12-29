@@ -392,8 +392,12 @@ static uint32_t snd_rig_part_costs(snd_rig_t *r, uint32_t k, uint32_t *half)
 {
     snd_part_t *p = &r->part[k];
     const snd_tone_t *tone = p->anew || p->blocks <= 1u ? &p->patch.tone : &p->now;
-    uint32_t voices = 0, sources = 5u;
-    for (uint32_t i = 0; i < p->count && i < SND_VOICES; i++) voices += p->voices[i].part_of_loud != 0;
+    uint32_t voices = 0, thinned = 0, sources = 5u;
+    for (uint32_t i = 0; i < p->count && i < SND_VOICES; i++) {
+        const snd_dials_t *own = snd_voice_own(p, &p->voices[i]);
+        voices += p->voices[i].part_of_loud != 0;
+        thinned += p->voices[i].part_of_loud && own && own->of[SND_OWN_FILTER] > 0.0f;
+    }
     float stacks = p->heard[SND_WIDTH] > p->target[SND_WIDTH] ? p->heard[SND_WIDTH] : p->target[SND_WIDTH];
     uint32_t stack = p->slim || p->stacked > (uint32_t)(stacks + 0.999f) ? p->stacked : (uint32_t)(stacks + 0.999f), bent = tone->bite > 0.0f && !p->patch.sync && tone->sine > 0.0f, wide = stack > 1u || snd_rig_front(r)->wide[k];
     if (!voices) { *half = p->halved ? 5u + snd_rig_chain_costs(r, k, (int)wide) / 2u : 5u + snd_rig_chain_costs(r, k, (int)wide); return *half; }
@@ -406,8 +410,8 @@ static uint32_t snd_rig_part_costs(snd_rig_t *r, uint32_t k, uint32_t *half)
     if (p->patch.vowel > 0.0f) sources += 8u;
     if (p->own) sources += 5u;
     uint32_t chain = 16u + snd_rig_chain_costs(r, k, (int)wide), turns = snd_part_turns(p) ? 5u * voices : 0u;
-    *half = chain / 2u + turns + voices * (12u + sources / 2u + (stack * (bent ? 4u : 5u) + 1u) / 2u + (bent ? stack * 3u / 2u : 0u));
-    return chain + turns + turns / 2u + voices * (12u + sources + stack * (bent ? 6u : 3u));
+    *half = chain / 2u + turns + thinned * 3u + voices * (12u + sources / 2u + (stack * (bent ? 4u : 5u) + 1u) / 2u + (bent ? stack * 3u / 2u : 0u));
+    return chain + turns + turns / 2u + thinned * 6u + voices * (12u + sources + stack * (bent ? 6u : 3u));
 }
 
 static uint32_t snd_rig_drums_cost(snd_rig_t *r, uint32_t *dull)
