@@ -46,4 +46,4 @@ stage.h|words_test.c|"TAP OR HOLD BT: MC-420"|"MC-420"
 stage.h|words_test.c|"HOLD A BUTTON: HELP"|"HELP"
 player.h|words_test.c|    v->octave = (i->controls.held & (1u << OCTAVE_DOWN \p 1u << OCTAVE_UP)) != 0u;|    v->octave = 0;
 stage.h|words_test.c|    if (v->station) stage_essential(s, &row, "TAP PARA: NORMAL KNOBS", STAGE_PINK);|
-words.h|words_test.c|{J_SQUELCH_TIME, "QUACK TIME"}|{J_SQUELCH_TIME, "QUACK IN"}
+words.h|words_test.c|{J_SQUELCH_TIME, "QUACK END"}|{J_SQUELCH_TIME, "QUACK IN"}
