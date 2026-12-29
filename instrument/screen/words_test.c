@@ -43,7 +43,7 @@ static void draw(uint16_t *to, screen_t *s)
 
 static void reads_plainly(const stage_item_t *i)
 {
-    static const char *const TERSE[] = {"2X", "4X", " 1S", " 2S", "OCT ", "REC/", "HOLD: MORE", "AS USUAL", "OUT/IN", "TAP: ON", "K1:", "K4:", "FX: CLEAN", "SEQ: LOOPS", "PARA: KEEP", "KNOB BANK: DROP", "A#: AS DRUM", "0 LOOPS", "QUACK IN", "PACE SEC", "B: PHRASE", "B: SAMPLE", "LOW C-A", "CUT KIND", "GOES TO", "A CHOP", "A BITE", "REV SAW", "NOW: OFF", "BPM "};
+    static const char *const TERSE[] = {"2X", "4X", " 1S", " 2S", "OCT ", "REC/", "HOLD: MORE", "AS USUAL", "OUT/IN", "TAP: ON", "K1:", "K4:", "FX: CLEAN", "SEQ: LOOPS", "PARA: KEEP", "KNOB BANK: DROP", "A#: AS DRUM", "0 LOOPS", "QUACK IN", "PACE SEC", "B: PHRASE", "B: SAMPLE", "LOW C-A", "CUT KIND", "GOES TO", "A CHOP", "A BITE", "REV SAW", "NO MOVES", "LAST PLAYED", "PAD PICKS", "IT STAYS THERE", "TAP: IT STAYS", "NOW: OFF", "BPM "};
     right(i->style != SCR_FACE_LABEL, "small letters:", i->text);
     for (uint32_t n = 0; n < sizeof TERSE / sizeof *TERSE; n++) right(!strstr(i->text, TERSE[n]), "a terse word:", i->text);
     size_t length = strlen(i->text);
@@ -228,9 +228,9 @@ static const held_t HELD[] = {
 
 typedef struct { uint8_t button, plain; const char *printed, *tapped, *twice, *often; } print_t;
 static const print_t PRINT[] = {
-    {KNOB_BANK, 0, "KNOB BANK", "TAP: KNOB BANK FX OFF", 0, 0}, {FADER_BANK, 0, "FADER BANK", "TAP: VOLUME FX", 0, 0}, {BACK, 0, "<", "JUST LET GO: UNDO", 0, 0},
-    {OUT, 0, ">", "TAP: IT STAYS", 0, 0}, {OCTAVE_DOWN, 1, "OCTAVE -", 0, 0, 0}, {OCTAVE_UP, 1, "OCTAVE +", 0, 0, 0},
-    {ARP, 1, "ARP", 0, "DOUBLE TAP: STAYS ON", 0}, {NOTE_REPEAT, 1, "NOTE REPEAT", 0, "DOUBLE TAP: STAYS ON", 0}, {SCALE, 1, "SCALE", 0, "DOUBLE TAP: NEXT ONE", 0},
+    {KNOB_BANK, 0, "KNOB BANK", "TAP: KNOB BANK FX OFF", 0, 0}, {FADER_BANK, 0, "FADER BANK", "TAP: VOLUME FX ON/OFF", 0, 0}, {BACK, 0, "<", "JUST LET GO: UNDO", 0, 0},
+    {OUT, 0, ">", "TAP >: KEYS STAY THERE", 0, 0}, {OCTAVE_DOWN, 1, "OCTAVE -", 0, 0, 0}, {OCTAVE_UP, 1, "OCTAVE +", 0, 0, 0},
+    {ARP, 1, "ARP", 0, "DOUBLE TAP: STAYS ON", 0}, {NOTE_REPEAT, 1, "NOTE REPEAT", 0, "DOUBLE TAP: STAYS ON", 0}, {SCALE, 1, "SCALE", 0, "DOUBLE TAP: NEXT SCALE", 0},
     {CHORD, 1, "CHORD", 0, 0, 0}, {GLOBE, 0, "GLOBE", "TAP 4 TIMES", 0, "TAP 4 TIMES"}, {BT, 0, "BT", "TAP OR HOLD BT: ", 0, 0},
     {PATCH, 0, "PATCH", "TAP: NEXT SOUND", 0, 0}, {PARA, 0, "PARA", "TAP: ", 0, 0}, {FX, 0, "FX", "TAP: ", 0, 0},
     {SEQ, 0, "SEQ", "TAP: STOP/PLAY LOOPS", 0, 0}, {PLAY, 1, "SEQ PLAY", 0, 0, 0}, {REC, 1, "SEQ REC", 0, 0, 0},
@@ -576,7 +576,7 @@ static void key_states(void)
     key(7, 0);
     pass(100);
     back();
-    is_said("TOP C: ERASE");
+    is_said("TOP C: ERASE ALL");
     key(KEY_COUNT - 1u, 90);
     pass(400);
     right(in.loops.loop[0].state == LOOP_EMPTY, "TOP C does not clear", "");
@@ -668,7 +668,7 @@ static void other_states(void)
     pass(800);
     in_state("erasing");
     is_said("ERASE LOOP 1");
-    is_said("LET GO NOW: IT STAYS");
+    is_said("LET GO NOW: NOT ERASED");
     picture(where);
     pass(1200);
     right(in.loops.loop[0].state == LOOP_EMPTY, "holding on does not erase", "");
@@ -693,7 +693,7 @@ static void other_states(void)
     in_state("fader-bank");
     is_said("FADER BANK");
     is_said("HOLD PAD + TURN:");
-    is_said("TAP: VOLUME FX");
+    is_said("TAP: VOLUME FX ON/OFF");
     for (uint32_t c = 0; c < CONTROL_COUNT; c++) does_what_it_says(c);
     picture(where);
     pad(0, 100);
@@ -761,7 +761,7 @@ static void other_states(void)
     is_said("KNOB 4");
     is_said("LEFT: DARKER");
     is_said("RIGHT: THINNER");
-    is_said("IT STAYS THERE");
+    is_said("IT KEEPS THIS SETTING");
     picture(where);
     starts();
     takes(0);
@@ -772,7 +772,7 @@ static void other_states(void)
     button(FX, 1); pass(900);
     fader(0, 100); pass(100); fader(0, 700); pass(150);
     in_state("moment-returns");
-    is_said("LET GO: GOES BACK");
+    is_said("LET GO: BACK AS BEFORE");
     picture(where);
     button(FX, 0); pass(600);
 
@@ -785,7 +785,7 @@ static void other_states(void)
         char name[24];
         snprintf(name, sizeof name, "patch-%u", family);
         in_state(name);
-        is_said("PAD PICKS");
+        is_said("PADS 1-8");
         picture(where);
         pad(5, 100); pass(200); pad(5, 0); pass(200);
         button(PATCH, 0);
@@ -816,7 +816,7 @@ static void other_states(void)
     takes(0);
     button(KNOB_BANK, 1); pass(400); button(FADER_BANK, 1); pass(400);
     in_state("flat");
-    is_said("NO MOVES");
+    is_said("SET WHOLE LOOP");
     picture(where);
     button(FADER_BANK, 0); button(KNOB_BANK, 0); pass(600);
 }

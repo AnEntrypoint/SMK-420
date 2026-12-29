@@ -28,7 +28,7 @@ static const char *stage_job_word(uint32_t job)
 
 enum { WAY_AMOUNT, WAY_TONE, WAY_TIME, WAY_PITCH, WAY_LEVEL, WAY_GATE_PUMP, WAY_PHASER, WAY_SUB_NOISE, WAY_GLIDE, WAY_SPEED, WAY_LIST, WAY_SWITCH, WAY_START, WAY_BRIGHT, WAY_THIN, STAGE_WAYS };
 static const char STAGE_WAY[STAGE_WAYS][2][12] = {
-    {"LESS", "MORE"}, {"DARKER", "THINNER"}, {"SHORTER", "LONGER"}, {"LOWER", "HIGHER"}, {"QUIETER", "LOUDER"}, {"GATE", "PUMP"}, {"PHASER", "FLANGER"}, {"SUB BASS", "NOISE"}, {"POLY", "GLIDE"},
+    {"LESS", "MORE"}, {"DARKER", "THINNER"}, {"SHORTER", "LONGER"}, {"LOWER", "HIGHER"}, {"QUIETER", "LOUDER"}, {"GATE", "PUMP"}, {"PHASER", "FLANGER"}, {"SUB BASS", "NOISE"}, {"CHORDS", "SLIDE"},
     {"SLOWER", "FASTER"}, {"PREVIOUS", "NEXT"}, {"OFF", "ON"}, {"EARLIER", "LATER"}, {"DARKER", "BRIGHTER"}, {"FULLER", "THINNER"},
 };
 
@@ -56,26 +56,26 @@ static uint32_t stage_way(uint32_t job)
 typedef struct { char title[12], tap[23]; } stage_door_t;
 static const stage_door_t STAGE_DOOR[PAGE_COUNT] = {
     [PAGE_BIG] = {"KNOB BANK", "TAP: KNOB BANK FX OFF"},
-    [PAGE_LOOPS] = {"FADER BANK", "TAP: VOLUME FX"},
+    [PAGE_LOOPS] = {"FADER BANK", "TAP: VOLUME FX ON/OFF"},
     [PAGE_PATCH] = {"PATCH", "TAP: NEXT SOUND"},
     [PAGE_PARA] = {"PARA", ""},
     [PAGE_FX] = {"FX", "TAP: ALL EFFECTS OFF"},
     [PAGE_SEQ] = {"SEQ", "TAP: STOP/PLAY LOOPS"},
     [PAGE_ARP] = {"ARP", "DOUBLE TAP: STAYS ON"},
     [PAGE_REPEAT] = {"NOTE REPEAT", "DOUBLE TAP: STAYS ON"},
-    [PAGE_SCALE] = {"SCALE", "DOUBLE TAP: NEXT ONE"},
+    [PAGE_SCALE] = {"SCALE", "DOUBLE TAP: NEXT SCALE"},
     [PAGE_CHORD] = {"CHORD", ""},
     [PAGE_GLOBE] = {"GLOBE", ""},
 };
 
 static const char STAGE_KEY_WORD[PAGE_COUNT][12][13] = {
-    [PAGE_PARA] = {"C FILTER", "C# SINE", "D SHAPE", "D# REVERSE", "E PITCH", "F LEVEL", "F# SAW UP", "G PAN", "G# SQUARE", "A HARSH", "A# RANDOM", "B WIDTH"},
+    [PAGE_PARA] = {"C FILTER", "C# SINE", "D SHAPE", "D# REVERSE", "E PITCH", "F LEVEL", "F# SAW UP", "G LEFT/RIGHT", "G# SQUARE", "A HARSH", "A# RANDOM", "B WIDTH"},
     [PAGE_CHORD] = {"C MINOR", "C# MAJOR", "D MINOR 7", "D# MAJOR 7", "E MINOR 9", "F SUS 2", "F# SUS 4", "G DIMINISH", "G# FIFTH", "A OCTAVES", "A# FOURTHS", "B DUB MINOR"},
-    [PAGE_GLOBE] = {"C FROM TOP", "C# ANY BAR", "D SILENCE", "D# NO DRUM", "E HALF TIME", "F DOUBLED", "F# RESAMPLE", "G LIVE", "G# INPUT 1", "A LOAD SET", "A# INPUT 2", ""},
+    [PAGE_GLOBE] = {"C FROM START", "C# ANY BAR", "D SILENCE", "D# NO DRUM", "E HALF TIME", "F DOUBLE TIME", "F# RESAMPLE", "G LIVE", "G# INPUT 1", "A LOAD SET", "A# INPUT 2", ""},
 };
 typedef struct { char text[19]; uint8_t row, side; uint16_t keys; } stage_fx_t;
 enum { STAGE_FX_WORDS = 8, STAGE_ACROSS = 2 };
 static const stage_fx_t STAGE_FX[STAGE_FX_WORDS] = {
-    {"C THROWS REVERB", 0, STAGE_ACROSS, 0x001}, {"D THROWS DELAY", 1, STAGE_ACROSS, 0x004}, {"E FREEZE", 2, 0, 0x010}, {"F LOW CUT", 2, 1, 0x020},
+    {"C ADDS REVERB", 0, STAGE_ACROSS, 0x001}, {"D ADDS DELAY", 1, STAGE_ACROSS, 0x004}, {"E FREEZE", 2, 0, 0x010}, {"F LOW CUT", 2, 1, 0x020},
     {"G SWEEP UP", 3, 0, 0x080}, {"A STUTTER", 3, 1, 0x200}, {"B TAPE STOP", 4, STAGE_ACROSS, 0x800}, {"BLACK KEYS: REPEAT", 5, STAGE_ACROSS, 0x54A},
 };
