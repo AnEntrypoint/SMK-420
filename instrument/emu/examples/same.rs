@@ -1,7 +1,7 @@
 use fm1_core::Bus;
 use smk37::keyboard::*;
 
-const CHORDS: [&[u8]; 5] = [&[36], &[67], &[60, 63], &[48], &[36, 42, 46]];
+const CHORDS: [&[u8]; 5] = [&[36, 43], &[60, 67], &[60, 63, 67, 70], &[48, 55, 60, 63, 67], &[36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47]];
 const FIRST_BLOCK: u32 = 6000;
 const BEAT_BLOCKS: u32 = 248;
 const BEATS: u32 = 16;
@@ -20,7 +20,7 @@ fn main() {
     let package = std::fs::read(&a[1]).expect("package");
     let (pictures, folder, out) = (&a[2], &a[3], &a[4]);
     let counter = symbol(folder, "instrument_cost").expect("instrument_cost");
-    let mut k = Keyboard::on(&package, "same", pictures, true, None);
+    let mut k = Keyboard::on(&package, "same", pictures, false, None);
     until_block(&mut k, counter, FIRST_BLOCK - 400);
     for (n, message) in (0..5u8).flat_map(|channel| [91, 93, 71, 75].map(|control| [0xB0 | channel, control, 90])).enumerate() {
         until_block(&mut k, counter, FIRST_BLOCK - 400 + n as u32 * BLOCKS_A_MESSAGE);
