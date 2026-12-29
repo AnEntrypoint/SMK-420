@@ -27,6 +27,8 @@ instrument.h|instrument_test.c|if (!i->out.runs && !i->out.linked && !i->beat.fo
 values.h|instrument_test.c|pump * 2 > VALUE_TOP ? VALUE_TOP : pump * 2|0
 values.h|instrument_test.c|if (drum == SND_KICK) snd_rig_shared(r, SND_SHARED_RUMBLE|if (0) snd_rig_shared(r, SND_SHARED_RUMBLE
 values.h|instrument_test.c|(control == RUMBLE_KNOB && is_kick(s, drum)); }|control == RUMBLE_KNOB; }
+instrument.h|instrument_test.c|    snd_rig_tempo(i->rig, beat_seconds(i));\n    rig_duck(i->rig, &i->now);|    snd_rig_tempo(i->rig, beat_seconds(i));
+instrument.h|instrument_test.c|    tempo_apply(i);\n    rig_drum(i->rig, &i->now, SND_KICK, RUMBLE_KNOB);|    tempo_apply(i);
 places.h|store_test.c|return check == h->check;|return 1;
 places.h|store_test.c|h.serial < oldest|h.serial > oldest
 places.h|store_test.c|parts == (1u << head[s].parts) - 1u|parts

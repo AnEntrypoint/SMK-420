@@ -342,6 +342,7 @@ static int inside_untouched(const instrument_t *i, uint32_t sound, uint32_t job)
 static void tempo_apply(instrument_t *i)
 {
     snd_rig_tempo(i->rig, beat_seconds(i));
+    rig_duck(i->rig, &i->now);
     for (uint32_t s = 0; s < SOUND_DRUMS; s++) if (!inside_untouched(i, s, J_SPEED)) instrument_apply(i, s, J_SPEED);
 }
 
@@ -1874,7 +1875,8 @@ static void instrument_begin(instrument_t *i, snd_rig_t *rig, out_byte_t send, v
     i->picked = i->picked_was = LOOP_COUNT;
     i->picked_drum = i->picked_loop = i->chosen = i->loop_seen = NOBODY;
     i->struck_ms = 0u - DRUMMING_MS;
-    for (uint32_t s = 0; s < SOUND_DRUMS; s++) arp_start(&i->arp[s], s ? 7 : 0);
-    instrument_everything(i);
+    for (uint32_t s = 0; s < SOUND_DRUMS; s++) { arp_start(&i->arp[s], s ? 7 : 0); arps_set(i, s); }
+    repeat_set(i);
     tempo_apply(i);
+    rig_drum(i->rig, &i->now, SND_KICK, RUMBLE_KNOB);
 }
