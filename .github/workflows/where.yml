@@ -4,7 +4,6 @@ on:
   workflow_dispatch:
     inputs:
       run: {description: number of a firmware run whose package is profiled block by block, type: string, required: true}
-      against: {description: 'number of a second firmware run; the same take is played on both, pinned to the block counter, and compared', type: string, default: ''}
       without: {description: 'commits taken back before the trial build, newest first', type: string, default: ''}
       level: {description: 'a trial build of this checkout with the audio code at this level (-O2 or -O3) instead of the run''s package', type: string, default: ''}
 concurrency: {group: where, queue: max}
@@ -45,20 +44,6 @@ jobs:
           JIELI_TOOLCHAIN=$HOME/.jieli/toolchain AC79_SDK=$HOME/ac79-sdk HALF_FRAMES=32 bash instrument/ci/build.sh "$RUNNER_TEMP/trial"
           grep -E "fast memory|SRAM tail|audio RAM" "$RUNNER_TEMP/trial/build.log"
           cp "$RUNNER_TEMP"/trial/{package.fwsc,melodee.elf,symbols.txt} "$RUNNER_TEMP/firmware/"
-      - if: inputs.against != ''
-        env: {AGAINST: '${{ inputs.against }}'}
-        run: |
-          gh run download "$AGAINST" -n firmware -D "$RUNNER_TEMP/against"
-          out=$RUNNER_TEMP/where
-          mkdir -p "$out/pictures"
-          for name in against firmware firmware-again; do
-              folder=$RUNNER_TEMP/${name%-again}
-              cargo run --release -q --manifest-path instrument/emu/Cargo.toml --example same -- "$folder/package.fwsc" "$out/pictures" "$folder" "$out/same-$name.raw" | tee -a "$out/same.txt"
-          done
-          echo "the run's package twice:" | tee -a "$out/same.txt"
-          python3 instrument/emu/examples/same.py "$out/same-firmware.raw" "$out/same-firmware-again.raw" | tee -a "$out/same.txt"
-          echo "the second run's package and the run's:" | tee -a "$out/same.txt"
-          python3 instrument/emu/examples/same.py "$out/same-against.raw" "$out/same-firmware.raw" | tee -a "$out/same.txt"
       - run: |
           out=$RUNNER_TEMP/where
           mkdir -p "$out/pictures"

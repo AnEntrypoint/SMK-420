@@ -9,6 +9,7 @@ XIP/SRAM uses a volatile function pointer: pi32v2 direct branches cannot span
 that distance. Calling conventions and function signatures stay unchanged.
 """
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -214,8 +215,9 @@ def relocate(ir, roots, required_root="fm1_alnk0_irq", low=(), alone=()):   # fm
 def main(source, destination):
     src = Path(__file__).resolve().parents[1] / 'firmware/src'
     roots = engine_roots(src)
-    result, selected, far = relocate(Path(source).read_text(), roots, alone=BY_POINTER)
-    Path(destination).write_text(tables_in_ram(result, READ_EACH_BLOCK))
+    room = os.environ.get('MELODEE_WIFI') != '1'
+    result, selected, far = relocate(Path(source).read_text(), roots, alone=BY_POINTER if room else ())
+    Path(destination).write_text(tables_in_ram(result, READ_EACH_BLOCK if room else ()))
     Path(destination).with_suffix('.json').write_text(json.dumps({'resident': selected, 'far_calls': far}, indent=2))
     print(f'audio RAM: {len(selected)} reachable functions; {len(far)} flash/RAM call boundaries')
 

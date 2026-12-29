@@ -25,6 +25,12 @@ Nothing is published or opened upstream.
   (`CHIP`), otherwise nothing is saved and no update starts.
 - `_resource_minimum` in `firmware/app.ld` is 29K because the boot decoder unpacks its tables (just under 28K) at `_resource_start`; lower it and a
   package can link and overwrite memory while it starts. `main.c` asserts the same number. Our sound takes nothing from that arena.
+- The first core's time in the heaviest `fit` case is mostly serial: the control pass, then the jobs both cores share, then the mix. A saving in a job
+  lowers the block by about half of it. Flash misses cost 1.25 us each and come and go with what the screen code evicts, so what a block calls through a
+  pointer or reads from a table is named in `BY_POINTER` and `READ_EACH_BLOCK` in `tools/audio_ram.py` (not in the Wi-Fi build, which has no room).
+  `where.yml` shows the worst blocks by function, miss and core, and compares a trial build with named commits taken back.
+- Emulated audio repeats exactly for one package but not across two builds, not even when only screen code differs, so a render cannot show that a change
+  left the sound alone.
 - `instrument/controls`: the portable control layer, headers only, no dependency on the base; `*test.c` run in `controls.yml`.
   `link_in.h` is what a platform calls (a Link session, MIDI clock in), `followed.h` applies it; MC-420 first, then a session, then a clock.
 
