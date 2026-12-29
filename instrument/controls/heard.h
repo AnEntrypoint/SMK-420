@@ -6,19 +6,22 @@
 
 enum { HEARD_FROM = 4, HEARD_PARTS = 4, HEARD_WORDS = 4 };
 typedef void (*heard_off_t)(void *self, uint32_t part, uint32_t note);
-typedef struct { uint32_t held[HEARD_FROM][HEARD_PARTS][HEARD_WORDS], ends[HEARD_FROM]; uint8_t gone[HEARD_FROM]; } heard_t;
+typedef struct { uint32_t held[HEARD_FROM][HEARD_PARTS][HEARD_WORDS], ends[HEARD_FROM]; uint8_t gone[HEARD_FROM], changed, any; } heard_t;
 
 static void heard_note(heard_t *h, uint32_t from, uint32_t part, uint32_t note, uint32_t velocity)
 {
     uint32_t bit = 1u << note % 32u, *word = &h->held[from % HEARD_FROM][part][note / 32u];
     *word = velocity ? *word | bit : *word & ~bit;
+    h->changed = 1;
 }
 
-static uint32_t heard_any(const heard_t *h)
+static uint32_t heard_any(heard_t *h)
 {
+    if (!h->changed) return h->any;
     uint32_t any = 0;
     for (uint32_t f = 0; f < HEARD_FROM; f++) for (uint32_t p = 0; p < HEARD_PARTS; p++) for (uint32_t n = 0; n < HEARD_WORDS; n++) any |= h->held[f][p][n];
-    return any != 0;
+    h->changed = 0;
+    return h->any = any != 0;
 }
 
 static void heard_part_off(heard_t *h, uint32_t from, uint32_t part, heard_off_t off, void *self)
@@ -29,6 +32,7 @@ static void heard_part_off(heard_t *h, uint32_t from, uint32_t part, heard_off_t
         for (uint32_t f = 0; f < HEARD_FROM; f++) if (f != from) others |= h->held[f][part][n];
         for (uint32_t left = h->held[from][part][n] & ~others; left; left &= left - 1u) off(self, part, n * 32u + (uint32_t)__builtin_ctz(left));
         h->held[from][part][n] = 0;
+        h->changed = 1;
     }
 }
 

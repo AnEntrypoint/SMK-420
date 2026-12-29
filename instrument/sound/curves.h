@@ -26,7 +26,7 @@ static inline snd_spot_t snd_spot_of(uint32_t tick, float rest)
     return at;
 }
 
-static __attribute__((noinline)) float snd_curve(uint32_t shape, float x, const snd_spot_t *at, float edge)
+static inline __attribute__((always_inline)) float snd_curve(uint32_t shape, float x, const snd_spot_t *at, float edge)
 {
     float deep = 1.0f, open = 1.0f, fine = edge * 4.0f, step = at->step;
     switch (shape) {
@@ -84,7 +84,7 @@ static __attribute__((noinline)) float snd_curve(uint32_t shape, float x, const 
     return 1.0f - deep * (1.0f - open);
 }
 
-static float snd_curves(const float x[SND_SHAPES], uint32_t open, const snd_spot_t *at, float edge)
+static __attribute__((noinline)) float snd_curves(const float x[SND_SHAPES], uint32_t open, const snd_spot_t *at, float edge)
 {
     float level = 1.0f;
     for (; open && level > 0.0f; open &= open - 1u) { uint32_t shape = (uint32_t)__builtin_ctz(open); level *= snd_curve(shape, x[shape], at, edge); }
