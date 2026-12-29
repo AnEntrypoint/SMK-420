@@ -426,17 +426,17 @@ static void stage_patches(screen_t *s, const screen_view_t *v)
             name[side] = p < v->patches && v->patch[p].name[0] ? v->patch[p].name : "-";
             wide[side] = scr_wide_of(SCR_FACE_TEXT, name[side]);
         }
-        int32_t at = 112;
+        int32_t gap = wide[0] + 2 + 13 + wide[1] <= 240 ? 13 : 2, at = 112;
         at = at < wide[0] + 2 ? wide[0] + 2 : at;
-        at = at > 240 - 17 - wide[1] ? 240 - 17 - wide[1] : at;
+        at = at > 240 - gap - wide[1] ? 240 - gap - wide[1] : at;
         for (uint32_t side = 0; side < 2u; side++) {
             uint32_t p = row + side * 8u;
-            int32_t x = side ? at + 17 : 0, w = side ? 240 - at - 17 : at;
+            int32_t x = side ? at + gap : 0, w = side ? 240 - at - gap : at;
             int lit = p == v->patch_now;
             if (lit) stage_put(s, ITEM_BOX, x, stage_top(row), w, STAGE_ROW, SCR_INK)->lit = 1;
             stage_word(s, x, stage_top(row), w, STAGE_ROW, name[side], SCR_FACE_TEXT, side ? 0 : 2, lit ? SCR_GROUND : p < v->patches ? stage_loop_ink((char)v->patch[p].sign) : SCR_FAINT);
         }
-        stage_word(s, at, stage_top(row), 16, STAGE_ROW, stage_counted(&said, "", (int32_t)row + 1, ""), SCR_FACE_TEXT, 1, SCR_FAINT);
+        if (gap > 2) stage_word(s, at, stage_top(row), 13, STAGE_ROW, stage_counted(&said, "", (int32_t)row + 1, ""), SCR_FACE_TEXT, 1, SCR_FAINT);
     }
     uint32_t many = 0, filled = v->filled & 0x3FFu;
     for (uint32_t k = 0; k < 10u; k++) many += filled >> k & 1u;
