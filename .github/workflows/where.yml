@@ -1,0 +1,32 @@
+name: where
+run-name: "where ${{ inputs.run }}"
+on:
+  workflow_dispatch:
+    inputs:
+      run: {description: number of a firmware run whose package is profiled block by block, type: string, required: true}
+concurrency: {group: where, queue: max}
+permissions: {contents: read, actions: read}
+jobs:
+  where:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env: {GH_TOKEN: '${{ github.token }}', RUN: '${{ inputs.run }}'}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - uses: AnEntrypoint/smk37-emulator@main
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            ~/.cargo/git
+            ~/.cargo/registry
+            instrument/emu/target
+          key: emu-${{ hashFiles('instrument/emu/Cargo.toml') }}
+      - run: gh run download "$RUN" -n firmware -D "$RUNNER_TEMP/firmware"
+      - run: |
+          out=$RUNNER_TEMP/where
+          mkdir -p "$out/pictures"
+          cargo run --release -q --manifest-path instrument/emu/Cargo.toml --example where -- "$RUNNER_TEMP/firmware/package.fwsc" "$out/pictures" "$RUNNER_TEMP/firmware" "$out" | tee "$out/where.txt"
+          sha256sum "$out/audio.raw" | tee -a "$out/where.txt"
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: {name: where, path: '${{ runner.temp }}/where', retention-days: 30}
