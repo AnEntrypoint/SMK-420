@@ -35,10 +35,11 @@ mod fit {
                     }
                     k.wait(180);
                 }
-                let us = |name: &str| k.word(at(name)) as f64 / 24.0;
+                let mut us = |name: &str| k.word(at(name)) as f64 / 24.0;
+                let (whole, hands, mix, effects) = (us("whole"), us("hands"), us("mix"), us("effects"));
                 let blocks = k.word(cost).max(1);
                 let misses: Vec<f64> = (0..2u64).map(|core| k.m.soc.miss_hist.as_deref().unwrap().iter().filter(|m| m.0 >> 32 == core).map(|m| *m.1).sum::<u64>() as f64 / blocks as f64).collect();
-                found.lock().unwrap().push((n, us("whole"), us("hands"), us("mix"), us("effects"), misses[0], misses[1]));
+                found.lock().unwrap().push((n, whole, hands, mix, effects, misses[0], misses[1]));
             });
         });
         let mut found = found.into_inner().unwrap();
