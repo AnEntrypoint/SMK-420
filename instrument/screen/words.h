@@ -14,7 +14,7 @@ static const char *stage_job_word(uint32_t job)
         {J_PRESS, "TOUCH"}, {J_STRIKE, "PUNCH"}, {J_PUFF, "BREATH"}, {J_BAND, "NOSE"}, {J_TRACK, "KEY TONE"}, {J_VARY, "RANDOM"}, {J_WANDER, "DRIFT"}, {J_WANDER_SPEED, "DRIFT RATE"},
         {J_GROW, "FADE IN"}, {J_UNEVEN, "SOFTEN"}, {J_ENVELOPE, "OPEN SIZE"}, {J_BITE, "HARSH"}, {J_BEND_TIME, "BEND TIME"}, {J_MOTION, "WOBBLE"}, {J_SPEED, "SPEED"},
         {J_BEATS, "IN BEATS"}, {J_ARP_LATCH, "STAY ON"}, {J_REPEAT_LATCH, "STAY ON"}, {J_RESTART, "SAME START"}, {J_SUB_DOWN, "DEEP SUB"},
-        {J_FAR_HIGHPASS, "LOW CUT"}, {J_FAR_LOWPASS, "HIGH CUT"}, {J_FAR_FORMANT, "VOWEL TONE"},
+        {J_FAR_HIGHPASS, "LOW CUT"}, {J_FAR_LOWPASS, "HIGH CUT"}, {J_FAR_FORMANT, "VOWEL"},
     };
     for (uint32_t n = 0; n < sizeof RENAMED / sizeof *RENAMED; n++) if (RENAMED[n].job == job) return RENAMED[n].word;
     switch (job) {
