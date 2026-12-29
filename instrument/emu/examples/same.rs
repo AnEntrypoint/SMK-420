@@ -5,6 +5,7 @@ const CHORDS: [&[u8]; 5] = [&[36], &[67], &[60, 63], &[48], &[36, 42, 46]];
 const FIRST_BLOCK: u32 = 6000;
 const BEAT_BLOCKS: u32 = 248;
 const BEATS: u32 = 16;
+const BLOCKS_A_MESSAGE: u32 = 4;
 
 fn until_block(k: &mut Keyboard, counter: u32, block: u32) {
     while k.word(counter) < block {
@@ -21,16 +22,24 @@ fn main() {
     let counter = symbol(folder, "instrument_cost").expect("instrument_cost");
     let mut k = Keyboard::on(&package, "same", pictures, true, None);
     until_block(&mut k, counter, FIRST_BLOCK - 400);
-    for channel in 0..5u8 { for control in [91, 93, 71, 75] { k.send(&[0xB0 | channel, control, 90]); } }
+    for (n, message) in (0..5u8).flat_map(|channel| [91, 93, 71, 75].map(|control| [0xB0 | channel, control, 90])).enumerate() {
+        until_block(&mut k, counter, FIRST_BLOCK - 400 + n as u32 * BLOCKS_A_MESSAGE);
+        k.send(&message);
+    }
     until_block(&mut k, counter, FIRST_BLOCK);
     let from = k.m.soc.periph.audio.len();
     for beat in 0..BEATS {
-        until_block(&mut k, counter, FIRST_BLOCK + beat * BEAT_BLOCKS);
+        let mut messages = vec![];
         for (part, notes) in CHORDS.iter().enumerate() {
             for &note in notes.iter() {
-                if part < 4 { k.send(&[0x80 | part as u8, note, 0]); }
-                k.send(&[0x90 | part as u8, note, 110 - (beat % 4) as u8]);
+                if part < 4 { messages.push([0x80 | part as u8, note, 0]); }
+                messages.push([0x90 | part as u8, note, 110 - (beat % 4) as u8]);
             }
+        }
+        assert!((messages.len() as u32) * BLOCKS_A_MESSAGE < BEAT_BLOCKS);
+        for (n, message) in messages.iter().enumerate() {
+            until_block(&mut k, counter, FIRST_BLOCK + beat * BEAT_BLOCKS + n as u32 * BLOCKS_A_MESSAGE);
+            k.send(message);
         }
     }
     until_block(&mut k, counter, FIRST_BLOCK + BEATS * BEAT_BLOCKS);
