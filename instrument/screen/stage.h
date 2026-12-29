@@ -190,7 +190,7 @@ static void stage_keys(screen_t *s, const screen_view_t *v, uint32_t page, uint3
         const char *word = STAGE_KEY_WORD[page][k];
         int lit = v->choices >> k & 1u;
         for (uint32_t mode = 0; mode < SCR_MODES && page == PAGE_GLOBE; mode++) if (SCR_MODE_KEY[mode] == k && scr_mode_on(v, mode)) lit = 1;
-        if (page == PAGE_GLOBE && k == 1u && scr_mode_on(v, SCR_MODE_LENGTHS)) word = "C# EVEN BARS";
+        if (page == PAGE_GLOBE && k == 1u && scr_mode_on(v, SCR_MODE_LENGTHS)) word = "C# EVEN BAR";
         if (page == PAGE_GLOBE && k == 3u) lit = 0;
         if (page == PAGE_GLOBE && k == 3u && !scr_mode_on(v, SCR_MODE_LOW_KEYS)) word = "D# DRUMS";
         stage_choice(s, row + k % 6u, k / 6u, word, lit, ink);
@@ -428,12 +428,13 @@ static void stage_patches(screen_t *s, const screen_view_t *v)
             name[side] = p < v->patches && v->patch[p].name[0] ? v->patch[p].name : "EMPTY";
             wide[side] = scr_wide_of(SCR_FACE_TEXT, name[side]);
         }
-        int32_t at = 112;
+        int32_t apart = 238 - wide[0] - wide[1], at = 112;
+        apart = apart > STAGE_APART ? STAGE_APART : apart < 2 ? 2 : apart;
         at = at < wide[0] + 2 ? wide[0] + 2 : at;
-        at = at > 240 - STAGE_APART - wide[1] ? 240 - STAGE_APART - wide[1] : at;
+        at = at > 240 - apart - wide[1] ? 240 - apart - wide[1] : at;
         for (uint32_t side = 0; side < 2u; side++) {
             uint32_t p = row + side * 8u;
-            int32_t x = side ? at + STAGE_APART : 0, w = side ? 240 - at - STAGE_APART : at;
+            int32_t x = side ? at + apart : 0, w = side ? 240 - at - apart : at;
             int lit = p == v->patch_now;
             if (lit) stage_put(s, ITEM_BOX, x, y, w, STAGE_LINE, SCR_INK)->lit = 1;
             stage_word(s, x, y, w, STAGE_LINE, name[side], SCR_FACE_TEXT, side ? 0 : 2, lit ? SCR_GROUND : p < v->patches ? stage_loop_ink((char)v->patch[p].sign) : SCR_FAINT);
