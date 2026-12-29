@@ -1,7 +1,7 @@
 use fm1_core::Bus;
 use smk37::keyboard::*;
 
-const CHORDS: [&[u8]; 5] = [&[36, 43], &[60, 67], &[60, 63, 67, 70], &[48, 55, 60, 63, 67], &[36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47]];
+const CHORDS: [&[u8]; 5] = [&[36], &[67], &[60, 63], &[48], &[36, 42, 46]];
 const FIRST_BLOCK: u32 = 6000;
 const BEAT_BLOCKS: u32 = 248;
 const BEATS: u32 = 16;
