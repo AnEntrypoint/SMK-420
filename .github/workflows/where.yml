@@ -1,19 +1,31 @@
 name: where
-run-name: "where ${{ inputs.run }}"
+run-name: "where ${{ inputs.run }} ${{ inputs.level }}"
 on:
   workflow_dispatch:
     inputs:
       run: {description: number of a firmware run whose package is profiled block by block, type: string, required: true}
+      level: {description: 'a trial build of this checkout with the audio code at this level (-O2 or -O3) instead of the run''s package', type: string, default: ''}
 concurrency: {group: where, queue: max}
 permissions: {contents: read, actions: read}
 jobs:
   where:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     env: {GH_TOKEN: '${{ github.token }}', RUN: '${{ inputs.run }}'}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
       - uses: AnEntrypoint/smk37-emulator@main
+      - if: inputs.level != ''
+        env: {LEVEL: '${{ inputs.level }}'}
+        run: |
+          [[ "$LEVEL" =~ ^-O[0-9s]$ ]]
+          sed -i "s/(\"-O2\" if f == \"-Os\" else f)/(\"$LEVEL\" if f == \"-Os\" else f)/" tools/build.py
+          grep -c "(\"$LEVEL\" if f ==" tools/build.py
+          sudo apt-get install -y -q libraqm0 libfribidi0
+          pip3 install --break-system-packages -q -r tools/requirements-build.txt numpy
+          JIELI_TOOLCHAIN=$HOME/.jieli/toolchain AC79_SDK=$HOME/ac79-sdk HALF_FRAMES=32 bash instrument/ci/build.sh "$RUNNER_TEMP/trial"
+          grep -E "fast memory|SRAM tail|audio RAM" "$RUNNER_TEMP/trial/build.log"
+          cp "$RUNNER_TEMP"/trial/{package.fwsc,melodee.elf,symbols.txt} "$RUNNER_TEMP/firmware/"
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
           path: |
