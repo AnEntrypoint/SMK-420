@@ -265,6 +265,12 @@ static uint32_t next_grid(const instrument_t *i, uint32_t every)
     uint32_t now = instrument_tick(i), since = now - i->loops.top;
     return (int32_t)since < 0 ? i->loops.top : i->loops.top + (since + every - 1u) / every * every;
 }
+static int grid_passes(const instrument_t *i, uint32_t from, uint32_t to, uint32_t every)
+{
+    int32_t before = (int32_t)(from - i->loops.top), after = (int32_t)(to - i->loops.top);
+    if (before < 0) return after >= 0;
+    return (before + (int32_t)every - 1) / (int32_t)every * (int32_t)every < after;
+}
 static uint32_t link_in_resumes(const instrument_t *i)
 {
     uint32_t now = instrument_tick(i), since = now - i->loops.top;
@@ -1822,7 +1828,7 @@ static void instrument_run(instrument_t *i, uint32_t now_ms, uint32_t frames)
     sung_run(i, to);
     again_run(i, from, to);
     uint32_t roll = job_place(J_ROLL, i->now.value[0][J_ROLL]);
-    if (roll && !i->again_on && i->agains && (int32_t)(from - i->again[(i->agains - 1u) % AGAIN_COUNT].tick) <= (int32_t)BAR_TICKS && next_grid(i, TICKS_A_BEAT) - from <= to - from) again_begins(i, TICKS_A_BEAT >> (roll - 1u));
+    if (roll && !i->again_on && i->agains && (int32_t)(from - i->again[(i->agains - 1u) % AGAIN_COUNT].tick) <= (int32_t)BAR_TICKS && grid_passes(i, from, to, TICKS_A_BEAT)) again_begins(i, TICKS_A_BEAT >> (roll - 1u));
     if (roll && i->again_on && !(i->choices & 0x54Au)) i->again_length = TICKS_A_BEAT >> (roll - 1u);
     if (!roll && i->again_on && !(i->choices & 0x54Au)) again_ends(i);
     out_run(&i->out, from, to);
