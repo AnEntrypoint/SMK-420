@@ -821,6 +821,55 @@ static void other_states(void)
     button(FADER_BANK, 0); button(KNOB_BANK, 0); pass(600);
 }
 
+typedef struct { uint8_t says, with; const char *shown, *name; } said_t;
+static const said_t SAID_NOTICES[] = {
+    {SAYS_FULL, 0, "NO ROOM LEFT", "full"}, {SAYS_ALONE, 0, "NO MC-420", "alone"}, {SAYS_BACK, NOBODY, "RESTORED SOUNDS", "back-sounds"}, {SAYS_BACK, 2, "RESTORED LOOP 3", "back-loop"},
+    {SAYS_THROWN, 15, "THROWN AWAY LOOP 16", "thrown"}, {SAYS_STORED, 0, "SAVED ON KEY C", "key-saved"}, {SAYS_CALLED, 3, "RECALLED KEY D#", "key-recalled"}, {SAYS_EMPTIED, 9, "EMPTIED KEY A", "key-emptied"},
+    {SAYS_KEPT, 2, "SAVED LOOP 3", "kept"}, {SAYS_NOT_THERE, NOBODY, "NOTHING THERE", "not-there"}, {SAYS_CLEARED, 0, "ALL CLEAR", "cleared"}, {SAYS_DROPPED, NOBODY, "NOT SAVED", "not-saved"},
+    {SAYS_LOADED, 1, "LOADED 1 WHOLE SET", "loaded"}, {SAYS_ARP_LATCHED, 0, "STAYS ON", "arp-stays"}, {SAYS_REPEAT_LATCHED, 0, "STAYS ON", "repeat-stays"}, {SAYS_SCALE, 0, 0, "scale"},
+    {SAYS_PADS, 1, "PADS PLAY MC-420", "pads-far"}, {SAYS_PADS, 0, "PADS PLAY SMK-420", "pads-own"}, {SAYS_DRUM, 0, "DRUM IS NOW BASS", "drum"}, {SAYS_PHRASE, 0, "TUNE SAVED: BASS", "tune"},
+    {SAYS_PHRASE_OFF, 0, "NO TUNE PLAYED", "no-tune"}, {SAYS_FLAT, 4, "NOTHING MOVES: LOOP 5", "stays"}, {SAYS_SOUND_GONE, 1, "NO SOUND: 1 WHOLE SET", "sound-gone"}, {SAYS_RESAMPLE, 0, "RESAMPLE ON", "resample"},
+    {SAYS_PLAIN_TAKE, 0, "PLAIN RECORDING", "plain-take"},
+};
+
+static void notice_picture(const char *shown, const char *name)
+{
+    char path[48];
+    snprintf(path, sizeof path, "notice-%s", name);
+    in_state(path);
+    is_said(shown);
+    picture(path);
+}
+
+static void every_notice_is_pictured(void)
+{
+    for (uint32_t n = 0; n < sizeof SAID_NOTICES / sizeof *SAID_NOTICES; n++) {
+        starts();
+        in.places.place[1].holds = HOLDS_SET;
+        says(&in, SAID_NOTICES[n].says, SAID_NOTICES[n].with);
+        pass(60);
+        char scale[40];
+        snprintf(scale, sizeof scale, "SCALE: %s %s", SCR_PAGE[PAGE_SCALE].low[in.now.root % 12u], SCR_SCALE_NAME[job_place(J_SCALE_KIND, in.now.value[0][J_SCALE_KIND])]);
+        notice_picture(SAID_NOTICES[n].shown ? SAID_NOTICES[n].shown : scale, SAID_NOTICES[n].name);
+    }
+    static const char *const WARNED[SCR_WARNINGS] = {0, "NO MEMORY", "PADS NOT EVEN", "NO SAFETY TIMER", "SET NOT LOADED"};
+    for (uint32_t n = 1; n < SCR_WARNINGS; n++) {
+        starts();
+        view.warns = (uint8_t)n;
+        view.notice = SCR_WARNING[n].what;
+        view.notice_value = SCR_WARNING[n].step;
+        view.alarm = 1;
+        char name[16];
+        snprintf(name, sizeof name, "warning-%u", n);
+        notice_picture(WARNED[n], name);
+    }
+    starts();
+    view.notice = "SMK IN TAKE";
+    view.notice_value = 0;
+    view.alarm = 1;
+    notice_picture("SMK SOUND IN TAKE", "in-take");
+}
+
 static void every_page_of_the_table(const char *path)
 {
     static const char *const BUTTON[BUTTON_COUNT] = {"KNOB BANK", "FADER BANK", "<", ">", "OCTAVE -", "OCTAVE +", "ARP", "NOTE REPEAT", "SCALE", "CHORD", "GLOBE", "BT", "PATCH", "PARA", "FX", "SEQ", "PLAY", "REC"};
@@ -888,6 +937,7 @@ int main(int count, char **words)
     tap_claims();
     other_states();
     linked_states();
+    every_notice_is_pictured();
     every_bank_word_fits();
     musician(3000);
     right(!cuts, "a text was cut", "");

@@ -264,15 +264,27 @@ static int stage_takes(const char **from, const char *word)
     return 1;
 }
 
-static const char *stage_notice(const screen_view_t *v)
+static const char STAGE_KEY_NOTE[10][3] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A"};
+
+static const char *stage_plain(const char *said)
 {
-    static const struct { const char *said, *plain; } PLAIN[] = {{"KEPT", "SAVED"}, {"CALLED", "RECALLED"}, {"BACK", "RESTORED"}, {"PHRASE", "TUNE SAVED:"}, {"NO PHRASE", "NO TUNE PLAYED"}, {"DRUM <", "DRUM IS NOW"}, {"PADS", "PADS PLAY"}, {"FULL", "NO ROOM LEFT"}, {"DROPPED", "NOT SAVED"}, {"SOUND GONE", "SOUND MISSING"}, {"ALONE", "NO MC-420"}, {"SMK IN TAKE", "SMK SOUND IN TAKE"}, {"NOTHING", "NOTHING THERE"}, {"LATCHED", "LATCHED ON"}, {"THROWN", "THROWN AWAY"}, {"PLAIN TAKE", "PLAIN RECORDING"}, {"RESAMPLE", "RESAMPLE ON"}, {"STAYS FLAT", "NO KNOB MOVES"}};
+    static const struct { const char *said, *plain; } PLAIN[] = {{"KEPT", "SAVED"}, {"CALLED", "RECALLED"}, {" ", "SCALE:"}, {"NO WATCHDOG", "NO SAFETY TIMER"}, {"PADS UNEVEN", "PADS NOT EVEN"}, {"BACK", "RESTORED"}, {"PHRASE", "TUNE SAVED:"}, {"NO PHRASE", "NO TUNE PLAYED"}, {"DRUM <", "DRUM IS NOW"}, {"PADS", "PADS PLAY"}, {"FULL", "NO ROOM LEFT"}, {"DROPPED", "NOT SAVED"}, {"SOUND GONE", "NO SOUND:"}, {"ALONE", "NO MC-420"}, {"SMK IN TAKE", "SMK SOUND IN TAKE"}, {"NOTHING", "NOTHING THERE"}, {"LATCHED", "STAYS ON"}, {"THROWN", "THROWN AWAY"}, {"PLAIN TAKE", "PLAIN RECORDING"}, {"RESAMPLE", "RESAMPLE ON"}, {"STAYS FLAT", "NOTHING MOVES:"}};
     for (uint32_t n = 0; n < sizeof PLAIN / sizeof *PLAIN; n++) {
         uint32_t k = 0;
-        while (v->notice[k] && v->notice[k] == PLAIN[n].said[k]) k++;
-        if (v->notice[k] == PLAIN[n].said[k]) return PLAIN[n].plain;
+        while (said[k] && said[k] == PLAIN[n].said[k]) k++;
+        if (said[k] == PLAIN[n].said[k]) return PLAIN[n].plain;
     }
-    return v->notice;
+    return said;
+}
+
+static const char *stage_notice(const screen_view_t *v, stage_said_t *to)
+{
+    const char *said = stage_plain(v->notice), *value = v->notice_value ? v->notice_value : "";
+    uint32_t key = 0;
+    if (value[0] == 'A') for (const char *digit = value + 1; *digit >= '0' && *digit <= '9'; digit++) key = key * 10u + (uint32_t)(*digit - '0');
+    if (!key || key > 10u) return stage_join(to, said, *value ? " " : "", value);
+    said = v->notice[0] == 'K' ? "SAVED ON KEY " : v->notice[0] == 'C' ? "RECALLED KEY " : "EMPTIED KEY ";
+    return stage_join(to, said, STAGE_KEY_NOTE[key - 1u], "");
 }
 
 static void stage_strip(screen_t *s, const screen_view_t *v)
@@ -332,7 +344,7 @@ static void stage_rest(screen_t *s, const screen_view_t *v, uint32_t scene)
     stage_said_t tempo, now = {""};
     if (scene == STAGE_NOTICE) {
         stage_said_t whole;
-        stage_head(s, stage_join(&whole, stage_notice(v), v->notice_value ? " " : "", v->notice_value ? v->notice_value : ""), v->alarm ? SCR_RED : SCR_INK, 0, 0);
+        stage_head(s, stage_notice(v, &whole), v->alarm ? SCR_RED : SCR_INK, 0, 0);
     } else {
         const char *name = v->limits ? "TOO LOUD" : v->sound && *v->sound ? v->sound : v->side ? "MC-420" : "";
         tempo.text[0] = 0;
@@ -412,7 +424,6 @@ static void stage_shaped(screen_t *s, const screen_view_t *v, uint32_t scene)
 
 static void stage_patches(screen_t *s, const screen_view_t *v)
 {
-    static const char NOTE[10][3] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A"};
     stage_put(s, ITEM_BOX, 0, 0, 240, STAGE_HEAD, STAGE_ORANGE);
     stage_word(s, 4, 0, 76, STAGE_HEAD / 2, v->family_name ? v->family_name : "SOUNDS", SCR_FACE_TEXT, 0, SCR_GROUND);
     stage_word(s, 4, STAGE_HEAD / 2, 136, STAGE_HEAD / 2, v->side ? "KNOB 1+4: MORE" : "KNOB 1: MORE", SCR_FACE_TEXT, 0, SCR_GROUND);
@@ -444,7 +455,7 @@ static void stage_patches(screen_t *s, const screen_view_t *v)
     for (uint32_t k = 0; k < 10u; k++) many += filled >> k & 1u;
     stage_said_t slots = {""};
     scr_say(slots.text, sizeof slots.text, !many ? "NOTHING SAVED YET" : many <= 5u ? "SAVED ON:" : many == 10u ? "ALL KEYS C-A ARE SAVED" : "NOT YET SAVED:");
-    for (uint32_t k = 0; k < 10u && many && many < 10u; k++) if ((filled >> k & 1u) == (many <= 5u)) { scr_say(slots.text, sizeof slots.text, " "); scr_say(slots.text, sizeof slots.text, NOTE[k]); }
+    for (uint32_t k = 0; k < 10u && many && many < 10u; k++) if ((filled >> k & 1u) == (many <= 5u)) { scr_say(slots.text, sizeof slots.text, " "); scr_say(slots.text, sizeof slots.text, STAGE_KEY_NOTE[k]); }
     const char *foot[4] = {"KEYS C-A: SAVE/RECALL", slots.text, v->side ? "HOLD A#: RECORD A DRUM" : "HOLD A#: SOUND TO DRUM", v->side ? "HOLD B: RECORD A SOUND" : "HOLD B: RECORD A TUNE"};
     for (uint32_t n = 0; n < 4u; n++) stage_word(s, 2, stage_top(0) + STAGE_LINE * (int32_t)(9u + n), 236, STAGE_LINE, foot[n], SCR_FACE_TEXT, 0, n < 2u ? STAGE_CREAM : SCR_INK);
 }
@@ -460,7 +471,7 @@ static const char *stage_cure(const screen_view_t *v)
 static void stage_warned(screen_t *s, const screen_view_t *v)
 {
     stage_put(s, ITEM_BOX, 0, 0, 240, STAGE_HEAD, SCR_RED);
-    stage_word(s, 4, 0, 232, STAGE_HEAD / 2, SCR_WARNING[v->warns % SCR_WARNINGS].what, SCR_FACE_TEXT, 0, SCR_GROUND);
+    stage_word(s, 4, 0, 232, STAGE_HEAD / 2, stage_plain(SCR_WARNING[v->warns % SCR_WARNINGS].what), SCR_FACE_TEXT, 0, SCR_GROUND);
     stage_word(s, 4, STAGE_HEAD / 2, 232, STAGE_HEAD / 2, stage_cure(v), SCR_FACE_TEXT, 0, SCR_GROUND);
 }
 
@@ -589,7 +600,7 @@ static void stage_tells(screen_t *s, const screen_view_t *v)
 static void stage_warns(screen_t *s, const screen_view_t *v)
 {
     const scr_warning_t *w = &SCR_WARNING[v->warns % SCR_WARNINGS];
-    stage_head(s, w->what, SCR_RED, 0, 0);
+    stage_head(s, stage_plain(w->what), SCR_RED, 0, 0);
     stage_row(s, 1, "DO THIS:", SCR_FAINT);
     stage_word(s, 0, stage_top(2), 240, 44, stage_cure(v), SCR_FACE_VALUE, 1, SCR_INK);
     stage_row(s, 6, w->cure == SCR_CURE_COMPUTER ? "ON A COMPUTER" : "WITH THE SWITCH", SCR_INK);

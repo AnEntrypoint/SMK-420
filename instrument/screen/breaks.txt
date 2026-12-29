@@ -48,3 +48,4 @@ player.h|words_test.c|    v->octave = (i->controls.held & (1u << OCTAVE_DOWN \p 
 stage.h|words_test.c|    if (v->station) stage_essential(s, &row, "TAP PARA: NORMAL KNOBS", STAGE_PINK);|
 words.h|words_test.c|{J_SQUELCH_TIME, "QUACK END"}|{J_SQUELCH_TIME, "QUACK IN"}
 stage.h|words_test.c|"PADS 1-8", SCR_FACE_TEXT|"PAD PICKS", SCR_FACE_TEXT
+stage.h|words_test.c|{"KEPT", "SAVED"}|{"KEPT", "KEPT"}
