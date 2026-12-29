@@ -488,3 +488,39 @@ listen after 500
 frozen sound
 frozen pitch any
 after silent
+
+case a-held-loop-filter-forward-takes-the-lows-away
+covers k1-k8@pad-held,-or-touched-under-fader-bank:s
+in S K
+given bass
+wait 500
+listen before 2000
+down FB
+given hold
+tap PAD2
+wait 100
+down KB
+wait 60
+knob K2 named "FILTER"
+turn K2 130 over 1000
+wait 250
+knob K2 is 100
+up KB
+up FB
+wait 2500
+listen after 2000
+after thinner than before
+
+case roll-turned-up-in-a-break-rolls-what-is-played-after
+covers k2@knob-bank
+in S
+tap U13 200
+wait 3000
+down KB
+given hold
+dial K2 "1/4"
+up KB
+wait 1000
+listen rolled 3000
+during rolled tap U13 200
+rolled onsets 6 every 500

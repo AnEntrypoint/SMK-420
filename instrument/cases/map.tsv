@@ -100,14 +100,14 @@ K6	SEQ	both	SWING of the loop	50-75 %	lin	50		late bead	repeats	hold SEQ, then K
 K7	SEQ	both	TRANSPOSE, not drums	-24..+24, in scale	step	0		step, semitones	repeats	hold SEQ, then K7
 K8	SEQ	both	START of the loop	0 to its length, in sixteenths	step	0		bars	repeats	hold SEQ, then K8
 ARP	tap	both	on / off for the sound in hand, on the upper keys; BASS starts with ROLL, the rolling three sixteenths, one octave			off	bright: on; faint: on for another sound	keys, beads	at once	tap ARP
-ARP	twice	both	on and latched; one tap ends it	within 0.4 s			blinks without a finger	keys, beads, latch closed	at once	tap ARP twice; shortcut of ARP, K1
+ARP	twice	both	on and latched; one tap ends it	within 0.4 s			blinks without a finger	keys, beads, latch closed	at once	tap ARP, then press it again; shortcut of ARP, K1
 K1-K8	ARP	both	LATCH, forward switches ARP on, OCTAVES 1-4, RATE ROLL 1/1-1/32 T, GATE 5-150 %, ACCENT, SWING, TRANSPOSE +-24, DIRECTION up down both random played		step or lin	off 2 1/16 50 % 0 0 0 up		panel, keys, beads, shrink, beads, late bead, step, keys	stays	hold ARP, then K1-K8
 NOTE REPEAT	tap	both	on / off, on the drums (drums off the low keys: on the keys)			off	bright: on	beads	at once	tap NOTE REPEAT
-NOTE REPEAT	twice	both	on and latched; one tap ends it	within 0.4 s			blinks without a finger	beads, latch closed	at once	tap NOTE REPEAT twice; shortcut of NOTE REPEAT, K1
+NOTE REPEAT	twice	both	on and latched; one tap ends it	within 0.4 s			blinks without a finger	beads, latch closed	at once	tap NOTE REPEAT, then press it again; shortcut of NOTE REPEAT, K1
 K1 K3-K6	NOTE REPEAT	both	LATCH, forward switches REPEAT on, RATE NATURAL 1/4 1/4T 1/8 1/8T 1/16 1/16T 1/32 1/32T, GATE, ACCENT, SWING		step or lin	off NATURAL 100 % 30 0		panel, beads, shrink, beads, late bead	stays	hold NOTE REPEAT, then K1 K3-K6
 rate keys	NOTE REPEAT	both	RATE by one press, as printed above keys 25 to 32 of the 37, counted from the left (U13 to U20 in the cases); switches REPEAT on	1/4 1/4T 1/8 1/8T 1/16 1/16T 1/32 1/32T, from the left	at press			beads	stays	hold NOTE REPEAT, then rate keys
 SCALE	tap	both	on / off, upper keys only			off	bright: on	keys, name	at once	tap SCALE
-SCALE	twice	both	on, in the next of its eight scales	within 0.4 s			bright: on	keys, name	at once	tap SCALE twice; shortcut of SCALE, K7
+SCALE	twice	both	on, in the next of its eight scales	within 0.4 s			bright: on	keys, name	at once	tap SCALE, then press it again; shortcut of SCALE, K7
 low octave, K7	SCALE	both	root; SCALE minor, phrygian, dorian, harmonic, pentatonic, major, blues, whole		step	C minor		keys, name	at once	hold SCALE, then low octave, K7
 CHORD	tap	both	on / off for the sound in hand, upper keys only			off	bright: on; faint: on for another sound	keys, name	at once	tap CHORD
 low octave, K3 K7 K8	CHORD	both	chord: C minor; C# major; D minor 7; D# major 7; E minor 9; F sus 2; F# sus 4; G diminished; G# power; A octaves; A# fourths; B dub minor (root, minor third, fifth, ninth, wide); STRUM 0-120 ms, INVERSION 0-3, SPREAD 0-2 octaves		lin, step	minor 0 0 0		keys, name	at once	hold CHORD, then low octave, K3 K7 K8
