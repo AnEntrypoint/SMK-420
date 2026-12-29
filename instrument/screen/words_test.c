@@ -41,16 +41,10 @@ static void draw(uint16_t *to, screen_t *s)
     right(0, "the picture never settles", "");
 }
 
-static int a_sound_name(const char *text)
-{
-    for (uint32_t p = 0; view.patch && p < view.patches && p < SCREEN_PATCHES; p++) if (!strcmp(view.patch[p].name, text)) return 1;
-    return 0;
-}
-
 static void reads_plainly(const stage_item_t *i)
 {
-    static const char *const TERSE[] = {"2X", "4X", " 1S", " 2S", "OCT ", "REC/", "HOLD: MORE", "AS USUAL", "OUT/IN", "TAP: ON", "K1:", "K4:", "FX: CLEAN", "SEQ: LOOPS", "PARA: KEEP", "KNOB BANK: DROP"};
-    right(i->style != SCR_FACE_LABEL || a_sound_name(i->text), "small letters:", i->text);
+    static const char *const TERSE[] = {"2X", "4X", " 1S", " 2S", "OCT ", "REC/", "HOLD: MORE", "AS USUAL", "OUT/IN", "TAP: ON", "K1:", "K4:", "FX: CLEAN", "SEQ: LOOPS", "PARA: KEEP", "KNOB BANK: DROP", "A#: AS DRUM", "0 LOOPS", "QUACK IN", "PACE SEC", "B: PHRASE", "B: SAMPLE", "LOW C-A", "CUT KIND", "GOES TO", "A CHOP", "NOW: OFF", "BPM "};
+    right(i->style != SCR_FACE_LABEL, "small letters:", i->text);
     for (uint32_t n = 0; n < sizeof TERSE / sizeof *TERSE; n++) right(!strstr(i->text, TERSE[n]), "a terse word:", i->text);
     size_t length = strlen(i->text);
     right(length < 2u || strcmp(i->text + length - 2u, " -"), "a control with a dash for a name:", i->text);
@@ -129,21 +123,15 @@ static const stage_item_t *find(const char *text)
     return 0;
 }
 
-static char heard[3 * STAGE_ITEMS][STAGE_SAID];
+static char heard[STAGE_ITEMS][STAGE_SAID];
 static uint32_t heard_many;
 
 static void listens(void)
 {
-    uint8_t shown = view.leaf;
     heard_many = 0;
-    for (uint32_t leaf = 0; leaf < STAGE_PAGES; leaf++) {
-        view.leaf = (uint8_t)leaf;
-        draw(dots, &glass);
-        fits();
-        for (uint32_t n = 0; n < glass.items; n++) if (glass.item[n].kind == ITEM_TEXT) memcpy(heard[heard_many++], glass.item[n].text, STAGE_SAID);
-    }
-    view.leaf = shown;
     draw(dots, &glass);
+    fits();
+    for (uint32_t n = 0; n < glass.items; n++) if (glass.item[n].kind == ITEM_TEXT) memcpy(heard[heard_many++], glass.item[n].text, STAGE_SAID);
 }
 
 static int hears(const char *text)
@@ -180,20 +168,6 @@ static void picture(const char *name)
         fputc((int)((c & 31u) * 255u / 31u), f);
     }
     fclose(f);
-}
-
-static void pictures_of_the_pages(const char *name)
-{
-    uint8_t shown = view.leaf;
-    for (uint32_t leaf = 1; leaf < STAGE_PAGES; leaf++) {
-        char paged[80];
-        snprintf(paged, sizeof paged, "%s-page-%u", name, leaf + 1u);
-        view.leaf = (uint8_t)leaf;
-        draw(dots, &glass);
-        picture(paged);
-    }
-    view.leaf = shown;
-    draw(dots, &glass);
 }
 
 static void in_state(const char *name) { snprintf(where, sizeof where, "%s", name); }
@@ -254,12 +228,12 @@ static const held_t HELD[] = {
 
 typedef struct { uint8_t button, plain; const char *printed, *tapped, *twice, *often; } print_t;
 static const print_t PRINT[] = {
-    {KNOB_BANK, 0, "KNOB BANK", "KNOB BANK: ", 0, 0}, {FADER_BANK, 0, "FADER BANK", "FADER BANK: ", 0, 0}, {BACK, 0, "<", "<: ", 0, 0},
-    {OUT, 0, ">", ">: ", 0, 0}, {OCTAVE_DOWN, 1, "OCTAVE -", 0, 0, 0}, {OCTAVE_UP, 1, "OCTAVE +", 0, 0, 0},
-    {ARP, 1, "ARP", 0, "ARP TWICE: ", 0}, {NOTE_REPEAT, 1, "NOTE REPEAT", 0, "REPEAT TWICE: ", 0}, {SCALE, 1, "SCALE", 0, "SCALE TWICE: ", 0},
-    {CHORD, 1, "CHORD", 0, 0, 0}, {GLOBE, 0, "GLOBE", "GLOBE 4 TIMES: ", 0, "GLOBE 4 TIMES: "}, {BT, 0, "BT", "BT: ", 0, 0},
-    {PATCH, 0, "PATCH", "PATCH: ", 0, 0}, {PARA, 0, "PARA", "PARA: ", 0, 0}, {FX, 0, "FX", "FX: ", 0, 0},
-    {SEQ, 0, "SEQ", "SEQ: ", 0, 0}, {PLAY, 1, "SEQ PLAY", 0, 0, 0}, {REC, 1, "SEQ REC", 0, 0, 0},
+    {KNOB_BANK, 0, "KNOB BANK", "TAP: KNOB BANK FX OFF", 0, 0}, {FADER_BANK, 0, "FADER BANK", "TAP: VOLUME FX", 0, 0}, {BACK, 0, "<", "JUST LET GO: UNDO", 0, 0},
+    {OUT, 0, ">", "TAP: IT STAYS", 0, 0}, {OCTAVE_DOWN, 1, "OCTAVE -", 0, 0, 0}, {OCTAVE_UP, 1, "OCTAVE +", 0, 0, 0},
+    {ARP, 1, "ARP", 0, "DOUBLE TAP: STAYS ON", 0}, {NOTE_REPEAT, 1, "NOTE REPEAT", 0, "DOUBLE TAP: STAYS ON", 0}, {SCALE, 1, "SCALE", 0, "DOUBLE TAP: NEXT ONE", 0},
+    {CHORD, 1, "CHORD", 0, 0, 0}, {GLOBE, 0, "GLOBE", "TAP 4 TIMES", 0, "TAP 4 TIMES"}, {BT, 0, "BT", "TAP OR HOLD BT: ", 0, 0},
+    {PATCH, 0, "PATCH", "TAP: NEXT SOUND", 0, 0}, {PARA, 0, "PARA", "TAP: ", 0, 0}, {FX, 0, "FX", "TAP: ", 0, 0},
+    {SEQ, 0, "SEQ", "TAP: STOP/PLAY LOOPS", 0, 0}, {PLAY, 1, "SEQ PLAY", 0, 0, 0}, {REC, 1, "SEQ REC", 0, 0, 0},
 };
 _Static_assert(sizeof PRINT / sizeof *PRINT == BUTTON_COUNT, "every button is listed with its print");
 
@@ -278,11 +252,20 @@ static void buttons_are_clear(void)
         snprintf(repeats, sizeof repeats, "%s: ", p->printed);
         right(!hears(p->printed), "the print is written again:", p->printed);
         if (p->plain) right(!begins(repeats), "what the print says is written again:", p->printed);
-        else if (p->button != BT || view.link == SCR_LINK_THERE) right(begins(p->tapped), "a button's tap is not named:", p->printed);
-        if (p->twice) right(begins(p->twice), "a double tap is not named:", p->printed);
     }
-    right(begins("HOLD BOTH OCTAVE: "), "holding both OCTAVE is not named", "");
-    right(begins("HOLD ANY BUTTON: "), "that holding shows more is not said", "");
+    right(begins("HOLD A BUTTON: "), "that holding shows more is not said", "");
+}
+
+static int contains(const char *text);
+
+static int shown_at_once(uint32_t which, const char *text)
+{
+    if (begins(text)) return 1;
+    button(which, 1);
+    pass(900);
+    int found = contains(text);
+    back();
+    return found;
 }
 
 typedef struct { uint8_t state[16], stopped, out, side, station, automation; uint32_t bpm, latched; uint8_t now[sizeof ((instrument_t *)0)->now]; } doing_t;
@@ -319,15 +302,16 @@ static void every_tap_is_named(const char *from)
     keep();
     for (uint32_t n = 0; n < BUTTON_COUNT; n++) {
         const print_t *p = &PRINT[n];
-        doing_t none = tapped(p->button, 0, 0), once = tapped(p->button, 1, 0);
         back();
-        if (memcmp(&none, &once, sizeof none)) right(p->plain || begins(p->tapped), "a tap changes something and is named nowhere:", p->printed);
+        if (!p->plain && (p->button != BT || view.link == SCR_LINK_THERE)) right(shown_at_once(p->button, p->tapped), "a button's tap is not named:", p->printed);
+        if (p->twice) right(shown_at_once(p->button, p->twice), "a double tap is not named:", p->printed);
+        if (p->button == OCTAVE_UP) right(shown_at_once(p->button, "HOLD BOTH OCTAVE: SAVE"), "holding both OCTAVE is not named", "");
         for (uint32_t times = 2; times <= 4u; times++) {
             doing_t quick = tapped(p->button, times, 0), slow = tapped(p->button, times, 2000);
             back();
             if (!memcmp(&quick, &slow, sizeof quick)) continue;
             const char *named = p->often ? p->often : p->twice;
-            right(named && begins(named), times == 2u ? "a double tap does its own thing and is named nowhere:" : "taps in a row do their own thing and are named nowhere:", p->printed);
+            right(named && shown_at_once(p->button, named), times == 2u ? "a double tap does its own thing and is named nowhere:" : "taps in a row do their own thing and are named nowhere:", p->printed);
         }
     }
     back();
@@ -430,28 +414,21 @@ static void linked_states(void)
     links_an_mc420();
     pass(400);
     in_state("rest-linked");
-    is_said("BT: PLAY THE MC-420");
+    is_said("TAP OR HOLD BT: MC-420");
     buttons_are_clear();
     picture(where);
     links_an_mc420();
     tap(BT);
     stays_linked(3200);
     in_state("rest-mc420");
-    is_said("BT: BACK TO THIS SYNTH");
+    is_said("TAP OR HOLD BT: SYNTH");
     buttons_are_clear();
     picture(where);
-    for (uint32_t side = 0; side < 2u; side++) {
-        stays_linked(7000);
-        tap(BT);
-        stays_linked(3200);
-        right(find("PAGE 1 OF 3: KNOBS") != 0, "a change of instrument does not bring the first page back", "");
-    }
-    pictures_of_the_pages(where);
     button(PATCH, 1);
     stays_linked(1200);
     in_state("mc420-patch");
     is_said("TAP A PAD: PICK SOUND");
-    is_said("LOW C-A: SAVE OR PLAY");
+    is_said("KEYS C-A: SAVE/RECALL");
     picture(where);
     button(PATCH, 0);
 }
@@ -466,19 +443,19 @@ static void rest_states(void)
     is_said("PAD: RECORD A LOOP");
     every_tap_is_named("rest-empty");
     picture(where);
-    pictures_of_the_pages(where);
-    for (uint32_t leaf = 1; leaf <= STAGE_PAGES; leaf++) {
-        static const char *const SHOWN[STAGE_PAGES] = {"PAGE 2 OF 3: BUTTONS", "PAGE 3 OF 3: HOLDS", "PAGE 1 OF 3: KNOBS"};
-        pass(6000);
-        right(find(SHOWN[leaf - 1u]) != 0, "the pages do not turn:", SHOWN[leaf - 1u]);
-    }
-    tap(PATCH);
+    char before[STAGE_ITEMS * STAGE_SAID] = "", after[STAGE_ITEMS * STAGE_SAID] = "";
+    listens();
+    for (uint32_t n = 0; n < heard_many; n++) strncat(before, heard[n], sizeof before - strlen(before) - 1u);
+    pass(20000);
+    listens();
+    for (uint32_t n = 0; n < heard_many; n++) strncat(after, heard[n], sizeof after - strlen(after) - 1u);
+    right(!strcmp(before, after), "the rest screen changes by itself", "");
+    button(OCTAVE_UP, 1);
+    pass(300);
+    right(find("HOLD BOTH OCTAVE: SAVE") != 0, "a held OCTAVE does not show its line at once", "");
+    picture("rest-octave");
+    button(OCTAVE_UP, 0);
     pass(600);
-    right(find("PAGE 1 OF 3: KNOBS") != 0, "a press does not bring the first page back", "");
-    pass(6000);
-    tap(OCTAVE_UP);
-    pass(600);
-    right(find("PAGE 1 OF 3: KNOBS") != 0, "a button with no page of its own does not bring the first page back", "");
     tap(OCTAVE_DOWN);
     pass(600);
     takes(0);
@@ -486,14 +463,10 @@ static void rest_states(void)
     pass(1800);
     in_state("rest-loops");
     is_said("PAD: RECORD OR MUTE");
-    is_said("HOLD PAD 2 SEC: ERASE");
     every_tap_is_named("rest-loops");
     every_combination_is_named("rest-loops");
     every_pad_under_a_button_is_named("rest-loops");
-    view.leaf = 0;
-    draw(dots, &glass);
     picture(where);
-    pictures_of_the_pages(where);
     keep();
     strikes(0);
     pass(2500);
@@ -647,8 +620,8 @@ static void tap_claims(void)
     starts(); tap(NOTE_REPEAT); tap(NOTE_REPEAT); in_state("twice-repeat"); right(in.now.value[0][J_REPEAT_LATCH] == VALUE_TOP, "2X: LOCK", "NOTE REPEAT");
     starts(); tap(SCALE); in_state("tap-scale"); right(in.now.scales, "TAP: ON/OFF", "SCALE"); pass(1800); picture("rest-scale");
     starts(); tap(CHORD); in_state("tap-chord"); right(in.now.chords >> in.now.sound & 1u, "TAP: CHORDS ON/OFF", ""); pass(1800); tap(ARP); tap(SCALE); pass(1800); is_said("ARPEGGIO AND CHORD ON"); buttons_are_clear(); picture("rest-all-modes");
-    starts(); tap(PARA); pass(1800); in_state("station"); right(in.station, "TAP: STAY", ""); is_said("PARA: NORMAL KNOBS"); buttons_are_clear(); for (uint32_t c = 0; c < CONTROL_KNOBS; c++) does_what_it_says(c); picture("rest-station");
-    starts(); tap(FADER_BANK); in_state("volume-fx-tapped"); picture("volume-fx-tapped"); pass(2000); is_said("FADER BANK: FX OFF"); buttons_are_clear(); for (uint32_t c = 0; c < CONTROL_KNOBS; c++) right(row_of(c) && !strcmp(row_of(c), stage_job_word(J_PUMP + c)), "a volume effect is not named", stage_job_word(J_PUMP + c)); picture("rest-volume-fx");
+    starts(); tap(PARA); pass(1800); in_state("station"); right(in.station, "TAP: STAY", ""); is_said("TAP PARA: NORMAL KNOBS"); buttons_are_clear(); for (uint32_t c = 0; c < CONTROL_KNOBS; c++) does_what_it_says(c); picture("rest-station");
+    starts(); tap(FADER_BANK); in_state("volume-fx-tapped"); picture("volume-fx-tapped"); pass(2000); is_said("TAP FADER BANK: FX OFF"); buttons_are_clear(); for (uint32_t c = 0; c < CONTROL_KNOBS; c++) right(row_of(c) && !strcmp(row_of(c), stage_job_word(J_PUMP + c)), "a volume effect is not named", stage_job_word(J_PUMP + c)); picture("rest-volume-fx");
     starts(); takes(0); tap(FX); in_state("tap-fx"); is_said("FX: ALL CLEAN"); picture("tap-fx");
     starts(); takes(0); tap(KNOB_BANK); pass(200); in_state("tap-knob-bank"); is_said("FX DROPPED"); picture("tap-knob-bank");
     starts(); for (uint32_t n = 0; n < 4u; n++) { tap(GLOBE); pass(420); } in_state("tap-tempo"); is_said("TAP TEMPO"); right(in.beat.bpm != 120000, "TAP 4X: SET", ""); picture("tap-tempo");
@@ -810,7 +783,7 @@ static void other_states(void)
         char name[24];
         snprintf(name, sizeof name, "patch-%u", family);
         in_state(name);
-        is_said("PAD OR KNOB 1: SOUNDS");
+        is_said("PAD PICKS");
         picture(where);
         pad(5, 100); pass(200); pad(5, 0); pass(200);
         button(PATCH, 0);
@@ -871,12 +844,15 @@ static void every_page_of_the_table(const char *path)
 
 static void every_bank_word_fits(void)
 {
+    static const uint8_t PAIRS[6][2] = {{K1, K5}, {K2, K6}, {K3, K7}, {K4, K8}, {F1, F2}, {F3, F4}};
     in_state("banks");
-    for (uint32_t row = SND_BANK_FIRST; row <= SND_BANK_LAST; row++) for (uint32_t c = 0; c < CONTROL_COUNT; c++) {
-        char line[40];
-        uint32_t side = c < CONTROL_KNOBS ? c / 4u : (c - F1) % 2u;
-        snprintf(line, sizeof line, c < CONTROL_KNOBS ? "%u %s" : "F%u %s", c < CONTROL_KNOBS ? c + 1u : c - F1 + 1u, stage_job_word(SND_BANK[row][c]));
-        right(scr_wide_of(SCR_FACE_TEXT, line) <= (side ? 122 : 112), "a bank word does not fit its column:", line);
+    for (uint32_t row = SND_BANK_FIRST; row <= SND_BANK_LAST; row++) for (uint32_t n = 0; n < 6u; n++) {
+        char line[2][40];
+        for (uint32_t side = 0; side < 2u; side++) {
+            uint32_t c = PAIRS[n][side];
+            snprintf(line[side], sizeof line[side], c < CONTROL_KNOBS ? "%u %s" : "F%u %s", c < CONTROL_KNOBS ? c + 1u : c - F1 + 1u, stage_job_word(SND_BANK[row][c]));
+        }
+        right(scr_wide_of(SCR_FACE_TEXT, line[0]) + scr_wide_of(SCR_FACE_TEXT, line[1]) + STAGE_GAP + 1 <= 240, "two bank words do not fit side by side:", line[0]);
     }
 }
 

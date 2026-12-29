@@ -40,12 +40,10 @@ words.h|words_test.c|{"E FREEZE", 2, 0, 0x010}|{"E FREEZE", 2, 0, 0x030}
 stage.h|words_test.c|"<: THROW IT AWAY"|"<: KEEP IT"
 stage.h|words_test.c|return stage_word(s, 2, stage_top(row), 236, STAGE_ROW,|return stage_word(s, 2, stage_top(row), 250, STAGE_ROW,
 stage.h|words_test.c|stage_counted(&number, c < CONTROL_KNOBS ? "" : "F", (int32_t)(c < CONTROL_KNOBS ? c : c - F1) + 1, " ");|stage_counted(&number, c < CONTROL_KNOBS ? "" : "F", (int32_t)(c < CONTROL_KNOBS ? c : c - F1) + 2, " ");
-stage.h|words_test.c|"FX: ALL EFFECTS OFF"|"EFFECTS OFF"
-stage.h|words_test.c|"REPEAT TWICE: STAYS ON"|"REPEAT STAYS ON"
-stage.h|words_test.c|"BT: PLAY THE MC-420"|"MC-420"
-stage.h|words_test.c|"HOLD PAD 2 SEC: ERASE"|"ERASE"
-player.h|words_test.c|    v->leaf = (uint8_t)(idle / SCR_LEAF_MS % 3u);|    v->leaf = 0;
-player.h|words_test.c|    if (i->controls.side != s->side \p\p i->controls.held \p\p i->pads) s->pressed_ms = now_ms;|
-player.h|words_test.c|    if (i->controls.side != s->side \p\p|    if (
-stage.h|words_test.c|stage_row(s, row++, "PATCH: NEXT SOUND", STAGE_CREAM);|stage_row(s, row++, "PATCH: 2X SOUND", STAGE_CREAM);
 stage.h|words_test.c|stage_word(s, 238 - side, STAGE_HEAD / 2, side + 2, STAGE_HEAD / 2, now.text, SCR_FACE_TEXT, 2, STAGE_CREAM);|stage_word(s, 238 - side, STAGE_HEAD / 2, side + 2, STAGE_HEAD / 2, now.text, SCR_FACE_LABEL, 2, STAGE_CREAM);
+stage.h|words_test.c|"HOLD BOTH OCTAVE: SAVE"|"OCTAVE: SAVE"
+stage.h|words_test.c|"TAP OR HOLD BT: MC-420"|"MC-420"
+stage.h|words_test.c|"HOLD A BUTTON: HELP"|"HELP"
+player.h|words_test.c|    v->octave = (i->controls.held & (1u << OCTAVE_DOWN \p 1u << OCTAVE_UP)) != 0u;|    v->octave = 0;
+stage.h|words_test.c|    if (v->station) stage_essential(s, &row, "TAP PARA: NORMAL KNOBS", STAGE_PINK);|
+words.h|words_test.c|{J_SQUELCH_TIME, "QUACK TIME"}|{J_SQUELCH_TIME, "QUACK IN"}

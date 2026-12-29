@@ -1,5 +1,5 @@
-rest-empty	At rest with no loop: every control and button says what it does.
-rest-loops	At rest with two loops: the pads can record, mute or erase.
+rest-empty	At rest with no loop: knobs, faders, the drum keys and the buttons needed first.
+rest-loops	At rest with two loops: the pads can record or mute, SEQ stops them.
 rest-sixteen-loops	At rest with all sixteen loops full.
 hold-knob-bank	KNOB BANK held: eight knobs that act on the whole mix.
 hold-fader-bank	FADER BANK held: volume effects and picking a loop or drum.
@@ -21,7 +21,7 @@ mc-hold-patch	PATCH held on the MC-420.
 mc-hold-para	PARA held on the MC-420.
 mc-hold-fx	FX held on the MC-420.
 mc-hold-seq	SEQ held with the MC-420.
-mc-rest	At rest on the MC-420 side.
+mc-rest	At rest on the MC-420 side: BT goes back to this synth.
 mc-turned-knob	A knob being turned on the MC-420 side.
 patch-second-family	PATCH held: the second family of sounds.
 patch-third-family	PATCH held: the drum kits.
@@ -59,7 +59,3 @@ after-keys-to-ko	At rest with the keys on the KO.
 mc-hold-note-repeat	NOTE REPEAT held with the MC-420.
 mc-hold-scale	SCALE held with the MC-420.
 keys-visit-ko	The > button held: the keys visit the KO.
-rest-page-2	At rest, page 2: what a tap on each button does.
-rest-page-3	At rest, page 3: holds and double taps.
-mc-rest-page-2	Driving the MC-420, page 2: the buttons.
-mc-rest-page-3	Driving the MC-420, page 3: the holds.

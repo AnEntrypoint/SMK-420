@@ -5,7 +5,7 @@
 #include "words.h"
 
 enum { STAGE_ITEMS = 48, STAGE_ROWS = 10, STAGE_COLUMNS = 30, STAGE_BAND = 24, STAGE_COLUMN = 8, STAGE_WIDE = 15, STAGE_FULL = 0x3FFFFFFF };
-enum { STAGE_ONE = 1024, STAGE_HEAD = 30, STAGE_ROW = 17, STAGE_SAID = 24, STAGE_MARK = 2, STAGE_PAGES = 3 };
+enum { STAGE_ONE = 1024, STAGE_HEAD = 30, STAGE_ROW = 17, STAGE_SAID = 24, STAGE_MARK = 2, STAGE_GAP = 6, STAGE_SECOND = 118, STAGE_ESSENTIALS_END = 11 };
 enum { STAGE_REST, STAGE_TAKE, STAGE_HOLD, STAGE_LOOP, STAGE_MOVED, STAGE_SHAPED, STAGE_LIVE, STAGE_STORE, STAGE_ERASE, STAGE_NOTICE, STAGE_DRUM, STAGE_TELLS, STAGE_WARNS, STAGE_UNDO, STAGE_SCENES };
 enum { PAD_RUNS, PAD_STILL, PAD_TAKES };
 enum { ITEM_BOX, ITEM_TEXT, ITEM_PAD, ITEM_BEATS, ITEM_LANE, ITEM_BACK };
@@ -143,10 +143,24 @@ static uint16_t stage_control_ink(const screen_t *s, const screen_view_t *v, uin
     return c < CONTROL_KNOBS ? SCR_INK : STAGE_SKY;
 }
 
+static void stage_pair(screen_t *s, uint32_t row, const char *left, uint16_t left_ink, const char *right, uint16_t right_ink)
+{
+    int32_t a = scr_wide_of(SCR_FACE_TEXT, left), b = scr_wide_of(SCR_FACE_TEXT, right), at = a + 1 + STAGE_GAP;
+    at = at < STAGE_SECOND ? STAGE_SECOND : at;
+    at = at > 240 - b ? 240 - b : at;
+    stage_word(s, 1, stage_top(row), at - 1, STAGE_ROW, left, SCR_FACE_TEXT, 0, left_ink);
+    stage_word(s, at, stage_top(row), 240 - at, STAGE_ROW, right, SCR_FACE_TEXT, 0, right_ink);
+}
+
+static void stage_controls(screen_t *s, const screen_view_t *v, uint32_t row, uint32_t left, uint32_t right)
+{
+    stage_said_t a, b;
+    stage_pair(s, row, stage_control(s, v, left, &a), stage_control_ink(s, v, left), stage_control(s, v, right, &b), stage_control_ink(s, v, right));
+}
+
 static void stage_knobs(screen_t *s, const screen_view_t *v, uint32_t row)
 {
-    stage_said_t said;
-    for (uint32_t c = 0; c < CONTROL_KNOBS; c++) stage_half(s, row + c % 4u, c / 4u, stage_control(s, v, c, &said), stage_control_ink(s, v, c));
+    for (uint32_t n = 0; n < 4u; n++) stage_controls(s, v, row + n, n, n + 4u);
 }
 
 static uint32_t stage_faders(screen_t *s, const screen_view_t *v, uint32_t row)
@@ -160,7 +174,7 @@ static uint32_t stage_faders(screen_t *s, const screen_view_t *v, uint32_t row)
         stage_word(s, 138, stage_top(row), 102, STAGE_ROW, stage_control(s, v, F4, &said), SCR_FACE_TEXT, 0, stage_control_ink(s, v, F4));
         return 1;
     }
-    for (uint32_t f = 0; f < CONTROL_FADERS; f++) stage_half(s, row + f / 2u, f % 2u, stage_control(s, v, F1 + f, &said), stage_control_ink(s, v, F1 + f));
+    for (uint32_t f = 0; f < CONTROL_FADERS; f += 2u) stage_controls(s, v, row + f / 2u, F1 + f, F1 + f + 1u);
     return 2;
 }
 
@@ -252,7 +266,7 @@ static int stage_takes(const char **from, const char *word)
 
 static const char *stage_notice(const screen_view_t *v)
 {
-    static const struct { const char *said, *plain; } PLAIN[] = {{"ALONE", "NO MC-420"}, {"SMK IN TAKE", "SMK SOUND IN TAKE"}, {"NOTHING", "NOTHING THERE"}, {"LATCHED", "LATCHED ON"}, {"THROWN", "THROWN AWAY"}};
+    static const struct { const char *said, *plain; } PLAIN[] = {{"ALONE", "NO MC-420"}, {"SMK IN TAKE", "SMK SOUND IN TAKE"}, {"NOTHING", "NOTHING THERE"}, {"LATCHED", "LATCHED ON"}, {"THROWN", "THROWN AWAY"}, {"PLAIN TAKE", "PLAIN RECORDING"}, {"RESAMPLE", "RESAMPLE ON"}, {"STAYS FLAT", "NO KNOB MOVES"}};
     for (uint32_t n = 0; n < sizeof PLAIN / sizeof *PLAIN; n++) {
         uint32_t k = 0;
         while (v->notice[k] && v->notice[k] == PLAIN[n].said[k]) k++;
@@ -269,36 +283,15 @@ static void stage_strip(screen_t *s, const screen_view_t *v)
 
 static uint32_t stage_rest_controls(screen_t *s, const screen_view_t *v)
 {
-    stage_said_t said, more;
     stage_row(s, 0, "KNOBS 1 TO 8:", SCR_FAINT);
     stage_knobs(s, v, 1);
     stage_row(s, 5, "FADERS F1 TO F4:", STAGE_SKY);
-    uint32_t back = 0;
-    for (uint32_t f = 0; f < CONTROL_FADERS; f++) back |= (uint32_t)stage_returns(s, v, F1 + f) << f;
-    if (back == 15u) { stage_row(s, 6, "F1-F4: AS NORMAL", SCR_FAINT); return 7; }
-    if (back == 7u) {
-        stage_row(s, 6, "F1-3: AS NORMAL", SCR_FAINT);
-        stage_row(s, 7, stage_control(s, v, F4, &more), stage_control_ink(s, v, F4));
-        return 8;
-    }
-    for (uint32_t f = 0; f < CONTROL_FADERS; f++) stage_half(s, 6u + f / 2u, f % 2u, stage_control(s, v, F1 + f, &said), stage_control_ink(s, v, F1 + f));
-    return 8;
+    return 6u + stage_faders(s, v, 6);
 }
 
-static uint32_t stage_rest_keys(screen_t *s, const screen_view_t *v, uint32_t row)
+static void stage_essential(screen_t *s, uint32_t *row, const char *text, uint16_t ink)
 {
-    const char *flags = v->flags ? v->flags : "";
-    (void)stage_takes(&flags, "LIVE ");
-    int arp = stage_takes(&flags, "ARP "), chord = stage_takes(&flags, "CHORD ");
-    if (v->modes[SCR_MODE_LOW_KEYS] && v->modes[SCR_MODE_LOW_KEYS][0] == 'D') {
-        stage_said_t drums;
-        stage_row(s, row++, stage_join(&drums, "LOW 12 KEYS: ", v->low_to == SCR_TO_SMK ? "DRUMS" : v->low_to == SCR_TO_KO ? "KO DRUMS" : "MC DRUMS", ""), SCR_INK);
-    }
-    const char *keys = v->keys_to == SCR_TO_KO ? "KEYS PLAY THE KO" : v->keys_to == SCR_TO_MC420 ? "KEYS PLAY THE MC-420" : "";
-    const char *played = arp && chord ? "ARPEGGIO AND CHORD ON" : arp ? "ARPEGGIO ON" : chord ? "CHORD ON" : "";
-    if (*keys) stage_row(s, row++, keys, scr_side_ink(v));
-    if (*played) stage_row(s, row++, played, STAGE_CREAM);
-    return row;
+    if (*row < STAGE_ESSENTIALS_END) stage_row(s, (*row)++, text, ink);
 }
 
 static const char *stage_seq_tap(const screen_view_t *v)
@@ -311,36 +304,27 @@ static const char *stage_seq_tap(const screen_view_t *v)
     return muted && !sounding ? "SEQ: PLAY THE LOOPS" : "SEQ: STOP THE LOOPS";
 }
 
-static void stage_rest_taps(screen_t *s, const screen_view_t *v)
+static void stage_rest_needs(screen_t *s, const screen_view_t *v, uint32_t row)
 {
-    int live = v->extra && v->extra->automation == AUTOMATION_LIVE, out = v->keys_to == SCR_TO_KO || v->low_to == SCR_TO_KO;
-    const char *bt = v->link != SCR_LINK_THERE ? "" : v->side ? "BT: BACK TO THIS SYNTH" : "BT: PLAY THE MC-420";
-    uint32_t row = 0;
-    stage_row(s, row++, "TAP A BUTTON ONCE:", SCR_FAINT);
-    stage_row(s, row++, stage_no_loops(v) ? "PAD: RECORD A LOOP" : "PAD: RECORD OR MUTE", STAGE_CREAM);
-    stage_row(s, row++, "PATCH: NEXT SOUND", STAGE_CREAM);
-    stage_row(s, row++, "FX: ALL EFFECTS OFF", STAGE_CREAM);
-    stage_row(s, row++, "KNOB BANK: ITS FX OFF", STAGE_CREAM);
-    stage_row(s, row++, live ? "FADER BANK: FX OFF" : "FADER BANK: VOLUME FX", live ? STAGE_ORANGE : STAGE_CREAM);
-    stage_row(s, row++, stage_seq_tap(v), STAGE_CREAM);
-    stage_row(s, row++, "<: UNDO LAST CHANGE", SCR_INK);
-    stage_row(s, row++, out ? ">: KEYS COME BACK" : ">: KEYS PLAY THE KO", SCR_INK);
-    stage_row(s, row++, v->station ? "PARA: NORMAL KNOBS" : "PARA: KNOBS EDIT SOUND", v->station ? STAGE_PINK : STAGE_CREAM);
-    if (*bt) stage_row(s, row, bt, v->side ? scr_side_ink(v) : SCR_INK);
-}
-
-static void stage_rest_holds(screen_t *s, const screen_view_t *v)
-{
-    uint32_t row = 0;
-    stage_row(s, row++, "HOLD ANY BUTTON: HELP", SCR_INK);
-    if (!stage_no_loops(v)) stage_row(s, row++, "HOLD PAD 2 SEC: ERASE", STAGE_CREAM);
-    stage_row(s, row++, "HOLD BOTH OCTAVE: SAVE", STAGE_CREAM);
-    stage_row(s, row++, "HOLD >: KO WHILE HELD", SCR_INK);
-    if (v->link == SCR_LINK_THERE) stage_row(s, row++, "HOLD BT: WHILE HELD", SCR_INK);
-    stage_row(s, ++row, "ARP TWICE: STAYS ON", STAGE_CREAM);
-    stage_row(s, ++row, "REPEAT TWICE: STAYS ON", STAGE_CREAM);
-    stage_row(s, ++row, "SCALE TWICE: NEXT ONE", STAGE_CREAM);
-    stage_row(s, ++row, "GLOBE 4 TIMES: TEMPO", STAGE_CREAM);
+    const char *flags = v->flags ? v->flags : "";
+    (void)stage_takes(&flags, "LIVE ");
+    int arp = stage_takes(&flags, "ARP "), chord = stage_takes(&flags, "CHORD "), out = v->keys_to == SCR_TO_KO || v->low_to == SCR_TO_KO, linked = v->link == SCR_LINK_THERE, loops = !stage_no_loops(v);
+    if (v->octave) stage_essential(s, &row, "HOLD BOTH OCTAVE: SAVE", STAGE_CREAM);
+    if (s->extra && s->extra->automation == AUTOMATION_LIVE) stage_essential(s, &row, "TAP FADER BANK: FX OFF", STAGE_ORANGE);
+    if (v->station) stage_essential(s, &row, "TAP PARA: NORMAL KNOBS", STAGE_PINK);
+    if (out) stage_essential(s, &row, "TAP >: KEYS COME BACK", scr_side_ink(v));
+    if (v->keys_to == SCR_TO_KO || (v->keys_to == SCR_TO_MC420 && !v->side)) stage_essential(s, &row, v->keys_to == SCR_TO_KO ? "KEYS PLAY THE KO" : "KEYS PLAY THE MC-420", scr_side_ink(v));
+    if (v->modes[SCR_MODE_LOW_KEYS] && v->modes[SCR_MODE_LOW_KEYS][0] == 'D') {
+        stage_said_t drums;
+        stage_essential(s, &row, stage_join(&drums, "LOW 12 KEYS: ", v->low_to == SCR_TO_SMK ? "DRUMS" : v->low_to == SCR_TO_KO ? "KO DRUMS" : "MC DRUMS", ""), SCR_INK);
+    }
+    if (arp || chord) stage_essential(s, &row, arp && chord ? "ARPEGGIO AND CHORD ON" : arp ? "ARPEGGIO ON" : "CHORD ON", STAGE_CREAM);
+    if (linked && v->side) stage_essential(s, &row, "TAP OR HOLD BT: SYNTH", scr_side_ink(v));
+    stage_essential(s, &row, loops ? "PAD: RECORD OR MUTE" : "PAD: RECORD A LOOP", STAGE_CREAM);
+    if (linked && !v->side) stage_essential(s, &row, "TAP OR HOLD BT: MC-420", SCR_INK);
+    stage_essential(s, &row, loops ? stage_seq_tap(v) : "PATCH: NEXT SOUND", STAGE_CREAM);
+    stage_essential(s, &row, "<: UNDO LAST CHANGE", SCR_INK);
+    if (loops) stage_essential(s, &row, "PATCH: NEXT SOUND", STAGE_CREAM);
 }
 
 static void stage_rest(screen_t *s, const screen_view_t *v, uint32_t scene)
@@ -364,14 +348,8 @@ static void stage_rest(screen_t *s, const screen_view_t *v, uint32_t scene)
         stage_word(s, 238 - side, 0, side + 2, *now.text ? STAGE_HEAD / 2 : STAGE_HEAD, tempo.text, SCR_FACE_TEXT, 2, v->link == SCR_LINK_LOST ? SCR_RED : SCR_INK);
         if (*now.text) stage_word(s, 238 - side, STAGE_HEAD / 2, side + 2, STAGE_HEAD / 2, now.text, SCR_FACE_TEXT, 2, STAGE_CREAM);
     }
-    static const char PAGE[STAGE_PAGES][STAGE_SAID] = {"PAGE 1 OF 3: KNOBS", "PAGE 2 OF 3: BUTTONS", "PAGE 3 OF 3: HOLDS"};
-    uint32_t leaf = v->leaf % STAGE_PAGES;
-    if (leaf == 1u) stage_rest_taps(s, v);
-    else if (leaf == 2u) stage_rest_holds(s, v);
-    else {
-        if (stage_rest_keys(s, v, stage_rest_controls(s, v)) <= 10u) stage_row(s, 10, "HOLD ANY BUTTON: HELP", SCR_INK);
-    }
-    stage_row(s, 11, PAGE[leaf], STAGE_SKY);
+    stage_rest_needs(s, v, stage_rest_controls(s, v));
+    stage_row(s, 11, "HOLD A BUTTON: HELP", STAGE_SKY);
 }
 
 static void stage_take(screen_t *s, const screen_view_t *v)
@@ -433,26 +411,42 @@ static void stage_shaped(screen_t *s, const screen_view_t *v, uint32_t scene)
 
 static void stage_patches(screen_t *s, const screen_view_t *v)
 {
+    static const char NOTE[10][3] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A"};
     stage_said_t said;
-    stage_head(s, stage_join(&said, "SOUNDS ", v->family_name ? v->family_name : "", ""), STAGE_ORANGE, 0, 0);
-    stage_row(s, 0, v->side ? "KNOBS 1 AND 4: SEARCH" : "PAD OR KNOB 1: SOUNDS", SCR_INK);
-    for (uint32_t p = 0; p < SCREEN_PATCHES; p++) {
-        uint32_t row = 1u + p % 8u, right = p / 8u;
-        const char *name = p < v->patches && v->patch[p].name[0] ? v->patch[p].name : "-";
-        int lit = p == v->patch_now;
-        if (lit) stage_put(s, ITEM_BOX, right ? 129 : 0, stage_top(row), 111, STAGE_ROW, SCR_INK)->lit = 1;
-        stage_word(s, right ? 131 : 0, stage_top(row), 106, STAGE_ROW, name, SCR_FACE_TEXT, right ? 0 : 2, lit ? SCR_GROUND : p < v->patches ? stage_loop_ink((char)v->patch[p].sign) : SCR_FAINT);
-        if (!right) stage_word(s, 112, stage_top(row), 16, STAGE_ROW, stage_counted(&said, "", (int32_t)row, ""), SCR_FACE_TEXT, 1, SCR_FAINT);
+    stage_put(s, ITEM_BOX, 0, 0, 240, STAGE_HEAD, STAGE_ORANGE);
+    stage_word(s, 4, 0, 76, STAGE_HEAD / 2, v->family_name ? v->family_name : "SOUNDS", SCR_FACE_TEXT, 0, SCR_GROUND);
+    stage_word(s, 4, STAGE_HEAD / 2, 136, STAGE_HEAD / 2, v->side ? "KNOB 1+4: MORE" : "KNOB 1: MORE", SCR_FACE_TEXT, 0, SCR_GROUND);
+    stage_word(s, 80, 0, 156, STAGE_HEAD / 2, "TAP: NEXT SOUND", SCR_FACE_TEXT, 2, SCR_GROUND);
+    stage_word(s, 140, STAGE_HEAD / 2, 96, STAGE_HEAD / 2, "PAD PICKS", SCR_FACE_TEXT, 2, SCR_GROUND);
+    for (uint32_t row = 0; row < 8u; row++) {
+        const char *name[2];
+        int32_t wide[2];
+        for (uint32_t side = 0; side < 2u; side++) {
+            uint32_t p = row + side * 8u;
+            name[side] = p < v->patches && v->patch[p].name[0] ? v->patch[p].name : "-";
+            wide[side] = scr_wide_of(SCR_FACE_TEXT, name[side]);
+        }
+        int32_t at = 112;
+        at = at < wide[0] + 1 ? wide[0] + 1 : at;
+        at = at > 240 - 17 - wide[1] ? 240 - 17 - wide[1] : at;
+        for (uint32_t side = 0; side < 2u; side++) {
+            uint32_t p = row + side * 8u;
+            int32_t x = side ? at + 17 : 0, w = side ? 240 - at - 17 : at;
+            int lit = p == v->patch_now;
+            if (lit) stage_put(s, ITEM_BOX, x, stage_top(row), w, STAGE_ROW, SCR_INK)->lit = 1;
+            stage_word(s, x, stage_top(row), w, STAGE_ROW, name[side], SCR_FACE_TEXT, side ? 0 : 2, lit ? SCR_GROUND : p < v->patches ? stage_loop_ink((char)v->patch[p].sign) : SCR_FAINT);
+        }
+        stage_word(s, at, stage_top(row), 16, STAGE_ROW, stage_counted(&said, "", (int32_t)row + 1, ""), SCR_FACE_TEXT, 1, SCR_FAINT);
     }
     uint32_t many = 0, filled = v->filled & 0x3FFu;
     for (uint32_t k = 0; k < 10u; k++) many += filled >> k & 1u;
     stage_said_t slots = {""};
-    scr_say(slots.text, sizeof slots.text, !many ? "NOTHING SAVED YET" : many <= 5u ? "SAVED IN:" : many == 10u ? "ALL PLACES ARE USED" : "STILL EMPTY:");
-    for (uint32_t k = 0; k < 10u && many && many < 10u; k++) if ((filled >> k & 1u) == (many <= 5u)) { scr_say(slots.text, sizeof slots.text, " "); scr_say_number(slots.text, sizeof slots.text, (int32_t)k + 1); }
-    stage_row(s, 9, "LOW C-A: SAVE OR PLAY", STAGE_CREAM);
-    stage_row(s, 10, slots.text, STAGE_CREAM);
-    stage_word(s, 1, stage_top(11), 134, STAGE_ROW, v->side ? "A#: REC DRUM" : "A#: AS DRUM", SCR_FACE_TEXT, 0, SCR_INK);
-    stage_word(s, 138, stage_top(11), 102, STAGE_ROW, v->side ? "B: SAMPLE" : "B: PHRASE", SCR_FACE_TEXT, 0, SCR_INK);
+    scr_say(slots.text, sizeof slots.text, !many ? "NOTHING SAVED YET" : many <= 5u ? "SAVED ON:" : many == 10u ? "ALL KEYS C-A ARE SAVED" : "NOT YET SAVED:");
+    for (uint32_t k = 0; k < 10u && many && many < 10u; k++) if ((filled >> k & 1u) == (many <= 5u)) { scr_say(slots.text, sizeof slots.text, " "); scr_say(slots.text, sizeof slots.text, NOTE[k]); }
+    stage_row(s, 8, "KEYS C-A: SAVE/RECALL", STAGE_CREAM);
+    stage_row(s, 9, slots.text, STAGE_CREAM);
+    stage_row(s, 10, v->side ? "HOLD A#: RECORD A DRUM" : "HOLD A#: SOUND TO DRUM", SCR_INK);
+    stage_row(s, 11, v->side ? "HOLD B: RECORD A SOUND" : "HOLD B: RECORD A TUNE", SCR_INK);
 }
 
 static const char *stage_cure(const screen_view_t *v)
@@ -482,7 +476,7 @@ static void stage_hold(screen_t *s, const screen_view_t *v)
     if (page == PAGE_CHORD) { first = "KEYS PICK CHORD"; tap = ""; }
     if (page == PAGE_FX) { first = "TAP: FX OFF"; tap = ""; }
     if (page == PAGE_PARA) { first = v->side ? "TAP: SYNTH KNOBS" : "TAP: KNOBS STAY"; second = v->side ? 0 : "KEYS SHAPE IT"; }
-    if (page == PAGE_GLOBE) { first = stage_join(&said, "BPM ", v->state ? v->state : "", ""); second = "TAP 4 TIMES"; }
+    if (page == PAGE_GLOBE) { first = stage_join(&said, "TEMPO ", v->state ? v->state : "", ""); second = "TAP 4 TIMES"; }
     if (page == PAGE_GLOBE && v->warns) stage_warned(s, v);
     else stage_head(s, title, ink, first, second);
     stage_knobs(s, v, 0);
@@ -491,9 +485,9 @@ static void stage_hold(screen_t *s, const screen_view_t *v)
     case PAGE_FX: stage_fx_keys(s, v, row, SCR_INK); break;
     case PAGE_PATCH:
         stage_row(s, row, "TAP A PAD: PICK SOUND", SCR_INK);
-        stage_row(s, row + 1u, "LOW C-A: SAVE OR PLAY", STAGE_CREAM);
-        stage_row(s, row + 2u, v->side ? "A#: RECORD A DRUM" : "A#: USE AS A DRUM", SCR_INK);
-        stage_row(s, row + 3u, v->side ? "B: RECORD A SAMPLE" : "B: RECORD A PHRASE", SCR_INK);
+        stage_row(s, row + 1u, "KEYS C-A: SAVE/RECALL", STAGE_CREAM);
+        stage_row(s, row + 2u, v->side ? "HOLD A#: RECORD A DRUM" : "HOLD A#: SOUND TO DRUM", SCR_INK);
+        stage_row(s, row + 3u, v->side ? "HOLD B: RECORD A SOUND" : "HOLD B: RECORD A TUNE", SCR_INK);
         break;
     case PAGE_PARA: if (!v->side) stage_keys(s, v, page, row, SCR_INK); break;
     case PAGE_CHORD: stage_keys(s, v, page, row, SCR_INK); break;
@@ -508,16 +502,16 @@ static void stage_hold(screen_t *s, const screen_view_t *v)
         stage_pads(s, v, stage_top(row + 3u), 30, 2);
         break;
     case PAGE_ARP:
-        stage_row(s, row, stage_join(&said, "NOW: ", v->state ? v->state : "", ""), STAGE_CREAM);
+        stage_row(s, row, stage_join(&said, "ARPEGGIO: ", v->state ? v->state : "", ""), STAGE_CREAM);
         stage_row(s, row + 1u, "KEYS PLAY ARPEGGIOS", SCR_INK);
         break;
     case PAGE_REPEAT:
-        stage_row(s, row, stage_join(&said, "NOW: ", v->state ? v->state : "", ""), STAGE_CREAM);
+        stage_row(s, row, stage_join(&said, "REPEATS: ", v->state ? v->state : "", ""), STAGE_CREAM);
         stage_row(s, row + 1u, "LIT KEYS SET SPEED", SCR_INK);
         stage_row(s, row + 2u, "HOLD A DRUM: REPEATS", SCR_INK);
         break;
     case PAGE_SCALE:
-        stage_row(s, row, stage_join(&said, "NOW: ", v->state ? v->state : "", ""), STAGE_CREAM);
+        stage_row(s, row, stage_join(&said, "SCALE: ", v->state ? v->state : "", ""), STAGE_CREAM);
         stage_row(s, row + 1u, "LOW KEYS: HOME NOTE", SCR_INK);
         break;
     case PAGE_BIG:
@@ -538,7 +532,7 @@ static void stage_hold(screen_t *s, const screen_view_t *v)
 
 static void stage_undo(screen_t *s)
 {
-    static const char LINE[12][STAGE_SAID] = {"+ PAD: UNDO THAT PAD", "+ TURN KNOB: RESET IT", "+ DRUM KEY: RESET IT", "+ PATCH: RESET SOUND", "+ PARA: RESET INSIDE", "+ FX: ALL EFFECTS OFF", "+ KNOB BANK: FX OFF", "+ SEQ: STOP KNOB MOVES", "+ OCTAVE: NORMAL", "+ GLOBE: TEMPO 120", "+ PLAY: ALL NOTES OFF", "JUST LET GO: UNDO"};
+    static const char LINE[12][STAGE_SAID] = {"+ PAD: UNDO THAT PAD", "+ TURN KNOB: RESET IT", "+ DRUM KEY: RESET IT", "+ PATCH: RESET SOUND", "+ PARA: RESET SYNTH", "+ FX: ALL EFFECTS OFF", "+ KNOB BANK: FX OFF", "+ SEQ: STOP KNOB MOVES", "+ OCTAVE: NORMAL", "+ GLOBE: TEMPO 120", "+ PLAY: ALL NOTES OFF", "JUST LET GO: UNDO"};
     stage_head(s, "< IS HELD", SCR_INK, 0, 0);
     for (uint32_t n = 0; n < 12u; n++) stage_row(s, n, LINE[n], n == 11u ? SCR_FAINT : SCR_INK);
 }
@@ -627,13 +621,37 @@ static void stage_moved(screen_t *s, const screen_view_t *v)
     if (lanes) stage_lane(s, 186, 52, ink);
 }
 
+static const char *stage_place(const char *where, stage_said_t *to)
+{
+    const char *rest = where;
+    if (where[0] >= '0' && where[0] <= '9') return stage_join(to, "PLACE ", where, "");
+    if (stage_takes(&rest, "IN ")) return stage_join(to, "SAVED IN ", rest, "");
+    if (stage_takes(&rest, "OURS AGAIN")) return "FACTORY AGAIN";
+    if (stage_takes(&rest, "MINE")) return "MY SETUP";
+    if (stage_takes(&rest, "FULL")) return "ALL PLACES FULL";
+    return where;
+}
+
+static const char *stage_stored(stage_said_t *to, const char *const said[3], uint32_t n)
+{
+    const char *rest = said[0];
+    int loops = stage_takes(&rest, "0 LOOPS") || stage_takes(&rest, "1 LOOPS");
+    if (n == 0u && loops) return said[0][0] == '0' ? "NO LOOPS" : "1 LOOP";
+    rest = said[0];
+    while (*rest && *rest != ' ') rest++;
+    if (n == 1u && *said[1] && stage_takes(&rest, " LOOPS")) return stage_join(to, "DRUMS: ", said[1], "");
+    if (n == 2u && *said[2]) return stage_join(to, "TEMPO ", said[2], "");
+    return said[n];
+}
+
 static void stage_empties(screen_t *s, const screen_view_t *v)
 {
     int done = v->store == SCR_STORE_EMPTIED, nothing = v->store == SCR_STORE_NOTHING || v->store == SCR_STORE_GONE, holds = v->store == SCR_STORE_EMPTYING;
     stage_head(s, SCR_STORE_WORD[v->store % SCR_STORE_STATES], (done || nothing) && v->store != SCR_STORE_GONE ? SCR_INK : SCR_RED, 0, 0);
-    stage_word(s, 0, stage_top(0), 240, 40, v->store_where, SCR_FACE_HERO, 1, SCR_INK);
+    stage_said_t said;
+    stage_word(s, 0, stage_top(0), 240, 40, stage_place(v->store_where, &said), SCR_FACE_HERO, 1, SCR_INK);
     if (done || nothing) return;
-    for (uint32_t n = 0; n < 3u; n++) stage_word(s, 0, stage_top(3u + n), 240, STAGE_ROW, v->store_there[n], SCR_FACE_TEXT, 1, SCR_FAINT);
+    for (uint32_t n = 0; n < 3u; n++) stage_word(s, 0, stage_top(3u + n), 240, STAGE_ROW, stage_stored(&said, v->store_there, n), SCR_FACE_TEXT, 1, SCR_FAINT);
     if (v->store != SCR_STORE_EMPTY_WRITES && v->progress) { stage_put(s, ITEM_BOX, 0, stage_top(7), 240, 12, SCR_SHADE); stage_put(s, ITEM_BOX, 0, stage_top(7), v->progress * 240 / 100, 12, SCR_RED); }
     if (v->store != SCR_STORE_EMPTIES && !holds) return;
     stage_row(s, 9, holds ? "LET GO: KEEPS IT" : "OCTAVE -: CANCEL", SCR_INK);
@@ -662,14 +680,15 @@ static void stage_store(screen_t *s, const screen_view_t *v)
     }
     stage_row(s, 0, "KNOB 1: WHAT TO SAVE", SCR_FAINT);
     stage_word(s, 0, stage_top(1), 240, 26, v->store_what, SCR_FACE_VALUE, 1, STAGE_ORANGE);
+    stage_pair(s, 3, "SAVING:", SCR_FAINT, "IN PLACE:", SCR_FAINT);
     for (uint32_t n = 0; n < 3u; n++) {
-        stage_half(s, 3u + n, 0, v->store_now[n], SCR_INK);
-        stage_half(s, 3u + n, 1, v->store_there[n], SCR_FAINT);
+        stage_said_t now, there;
+        stage_pair(s, 4u + n, stage_stored(&now, v->store_now, n), SCR_INK, stage_stored(&there, v->store_there, n), SCR_FAINT);
     }
-    stage_row(s, 6, "KNOB 8: WHICH PLACE", SCR_FAINT);
-    stage_word(s, 0, stage_top(7), 240, 30, v->store_where, SCR_FACE_VALUE, 1, replaces || v->store == SCR_STORE_FAILED ? SCR_RED : SCR_INK);
-    if (v->store == SCR_STORE_PLAYS) stage_row(s, 9, "SEQ PLAY: STOP ALL", SCR_INK);
+    stage_row(s, 7, "KNOB 8: WHICH PLACE", SCR_FAINT);
+    stage_word(s, 0, stage_top(8), 240, 30, stage_place(v->store_where, &said), SCR_FACE_VALUE, 1, replaces || v->store == SCR_STORE_FAILED ? SCR_RED : SCR_INK);
     if (offers || v->store == SCR_STORE_PLAYS || v->store == SCR_STORE_FULL) stage_row(s, 10, "OCTAVE -: CANCEL", SCR_INK);
+    if (v->store == SCR_STORE_PLAYS) stage_row(s, 11, "SEQ PLAY: STOP ALL", SCR_INK);
     if (offers) stage_row(s, 11, replaces ? "OCTAVE +: REPLACE" : "OCTAVE +: STORE", replaces ? SCR_RED : SCR_GREEN);
 }
 

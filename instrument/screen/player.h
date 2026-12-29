@@ -333,13 +333,8 @@ static void screen_player(screen_live_t *s, const instrument_t *i, uint32_t now_
     scr_player_loops(s, i, now_ms, v);
     s->acts = i->choices || held_pads(i);
     v->bank = sound_bank(set_sound(&i->now, sound)->number);
-    if (i->controls.side != s->side || i->controls.held || i->pads) s->pressed_ms = now_ms;
     screen_controls(s, &i->controls, now_ms, v);
-    uint32_t idle = now_ms - s->hold_ms;
-    if (now_ms - s->pressed_ms < idle) idle = now_ms - s->pressed_ms;
-    if (now_ms - s->touched_ms < idle) idle = now_ms - s->touched_ms;
-    if (now_ms - s->began_ms < idle) idle = now_ms - s->began_ms;
-    v->leaf = (uint8_t)(idle / SCR_LEAF_MS % 3u);
+    v->octave = (i->controls.held & (1u << OCTAVE_DOWN | 1u << OCTAVE_UP)) != 0u;
     screen_route(&i->route, v);
     uint8_t keys_to = (uint8_t)(1u + v->keys_to + 4u * v->low_to);
     if (s->keys_to && s->keys_to != keys_to) s->keys_ms = now_ms;

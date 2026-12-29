@@ -72,9 +72,4 @@ store-EMPTIED	Emptied
 store-NOT EMPTIED	Not emptied
 store-NOTHING	Nothing to store
 store-WRITE FAILED	The write failed
-rest-empty-page-2	At rest, page 2: what a tap on each button does
-rest-empty-page-3	At rest, page 3: holds and double taps
-rest-loops-page-2	At rest with loops, page 2: buttons
-rest-loops-page-3	At rest with loops, page 3: holds
-rest-mc420-page-2	Driving an MC-420, page 2: buttons
-rest-mc420-page-3	Driving an MC-420, page 3: holds
+rest-octave	At rest with one OCTAVE button held: its line shows at once.

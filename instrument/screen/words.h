@@ -3,20 +3,23 @@
 #pragma once
 #include "screen.h"
 
-typedef struct { uint8_t job; char word[12]; } stage_renamed_t;
+typedef struct { uint8_t job; char word[13]; } stage_renamed_t;
 static const char *stage_job_word(uint32_t job)
 {
     static const stage_renamed_t RENAMED[] = {
         {J_REVERB, "REVERB"}, {J_RESONANCE, "RESONANCE"}, {J_FEEDBACK, "FEEDBACK"}, {J_QUANTISE, "SNAP"}, {J_SCATTER, "SCATTER"}, {J_SHIMMER, "SHIMMER"}, {J_ARP_DIRECTION, "DIRECTION"},
         {J_CHORD_SPREAD, "SPREAD"}, {J_INVERSION, "VOICING"}, {J_NOTE_LENGTH, "NOTE TIME"}, {J_GATE_PUMP, "GATE/PUMP"}, {J_PHASER, "PHASER"}, {J_SUB_NOISE, "SUB/NOISE"}, {J_GLIDE, "GLIDE"},
-        {J_INTERVAL, "2ND PITCH"}, {J_COPY, "BARS"}, {J_ROOM, "REST BARS"}, {J_SET, "PICK SET"}, {J_OPEN_ATTACK, "OPENS IN"}, {J_OPEN_DECAY, "CLOSE IN"}, {J_OPEN_SUSTAIN, "HOLDS"}, {J_SQUELCH_TIME, "QUACK IN"},
-        {J_MOUTH_TO_LOW, "GOES TO 1"}, {J_MOUTH_TO_HIGH, "GOES TO 2"}, {J_MOUTH_LOW, "VOWEL 1"}, {J_MOUTH_HIGH, "VOWEL 2"}, {J_MOUTH_TIME, "PACE SEC"}, {J_MOTION_MOUTH, "TALKING"},
+        {J_INTERVAL, "2ND PITCH"}, {J_COPY, "BARS"}, {J_ROOM, "REST BARS"}, {J_SET, "PICK SET"}, {J_OPEN_ATTACK, "OPEN TIME"}, {J_OPEN_DECAY, "CLOSE TIME"}, {J_OPEN_SUSTAIN, "STAYS OPEN"}, {J_SQUELCH_TIME, "QUACK TIME"},
+        {J_MOUTH_TO_LOW, "VOWEL 1 END"}, {J_MOUTH_TO_HIGH, "VOWEL 2 END"}, {J_MOUTH_LOW, "VOWEL 1"}, {J_MOUTH_HIGH, "VOWEL 2"}, {J_MOUTH_TIME, "TALK TIME"}, {J_MOTION_MOUTH, "MOUTH MOVE"},
+        {J_PRESS, "TOUCH"}, {J_STRIKE, "PUNCH"}, {J_PUFF, "BREATH"}, {J_BAND, "NASAL"}, {J_TRACK, "KEY BRIGHT"}, {J_VARY, "RANDOM"}, {J_WANDER, "DRIFT"}, {J_WANDER_SPEED, "DRIFT SPEED"},
+        {J_GROW, "FADE IN"}, {J_UNEVEN, "STAGGER"}, {J_ENVELOPE, "OPEN DEPTH"}, {J_BITE, "HARSH"}, {J_BEND_TIME, "BEND TIME"}, {J_MOTION, "WOBBLE"}, {J_SPEED, "WOBBLE SPEED"},
+        {J_BEATS, "IN BEATS"}, {J_RESTART, "SAME START"}, {J_SUB_DOWN, "DEEP SUB"},
         {J_FAR_HIGHPASS, "LOW CUT"}, {J_FAR_LOWPASS, "HIGH CUT"}, {J_FAR_FORMANT, "FORMANT"},
     };
     for (uint32_t n = 0; n < sizeof RENAMED / sizeof *RENAMED; n++) if (RENAMED[n].job == job) return RENAMED[n].word;
     switch (job) {
     case SCR_CUTOFF: return "CUTOFF";
-    case SCR_FILTER_TYPE: return "CUT KIND";
+    case SCR_FILTER_TYPE: return "FILTER TYPE";
     case SCR_RUMBLE: return "RUMBLE";
     case SCR_TUNE: return "PITCH";
     default: return job < J_COUNT ? SCR_JOB[job].brief : "";
@@ -74,5 +77,5 @@ typedef struct { char text[19]; uint8_t row, side; uint16_t keys; } stage_fx_t;
 enum { STAGE_FX_WORDS = 8, STAGE_ACROSS = 2 };
 static const stage_fx_t STAGE_FX[STAGE_FX_WORDS] = {
     {"C THROWS REVERB", 0, STAGE_ACROSS, 0x001}, {"D THROWS DELAY", 1, STAGE_ACROSS, 0x004}, {"E FREEZE", 2, 0, 0x010}, {"F LOW CUT", 2, 1, 0x020},
-    {"G SWEEP UP", 3, 0, 0x080}, {"A CHOP", 3, 1, 0x200}, {"B TAPE STOP", 4, STAGE_ACROSS, 0x800}, {"BLACK KEYS: REPEAT", 5, STAGE_ACROSS, 0x54A},
+    {"G SWEEP UP", 3, 0, 0x080}, {"A STUTTER", 3, 1, 0x200}, {"B TAPE STOP", 4, STAGE_ACROSS, 0x800}, {"BLACK KEYS: REPEAT", 5, STAGE_ACROSS, 0x54A},
 };
