@@ -43,7 +43,7 @@ static void draw(uint16_t *to, screen_t *s)
 
 static void reads_plainly(const stage_item_t *i)
 {
-    static const char *const TERSE[] = {"2X", "4X", " 1S", " 2S", "OCT ", "REC/", "HOLD: MORE", "AS USUAL", "OUT/IN", "TAP: ON", "K1:", "K4:", "FX: CLEAN", "SEQ: LOOPS", "PARA: KEEP", "KNOB BANK: DROP", "A#: AS DRUM", "0 LOOPS", "QUACK IN", "PACE SEC", "B: PHRASE", "B: SAMPLE", "LOW C-A", "CUT KIND", "GOES TO", "A CHOP", "A BITE", "REV SAW", "NO MOVES", "LAST PLAYED", "PAD PICKS", "IT STAYS THERE", "TAP: IT STAYS", "NOW: OFF", "BPM "};
+    static const char *const TERSE[] = {"2X", "4X", " 1S", " 2S", "OCT ", "REC/", "HOLD: MORE", "AS USUAL", "OUT/IN", "TAP: ON", "K1:", "K4:", "FX: CLEAN", "SEQ: LOOPS", "PARA: KEEP", "KNOB BANK: DROP", "A#: AS DRUM", "0 LOOPS", "QUACK IN", "PACE SEC", "B: PHRASE", "B: SAMPLE", "LOW C-A", "CUT KIND", "GOES TO", "A CHOP", "A BITE", "REV SAW", "NO MOVES", "LAST PLAYED", "PAD PICKS", "IT STAYS THERE", "TAP: IT STAYS", "NOW: OFF", "BPM ", "KEEP KNOBS", "C RESTART", "FAST TIME", "SNAP", "NASAL", "STAGGER"};
     right(i->style != SCR_FACE_LABEL, "small letters:", i->text);
     for (uint32_t n = 0; n < sizeof TERSE / sizeof *TERSE; n++) right(!strstr(i->text, TERSE[n]), "a terse word:", i->text);
     size_t length = strlen(i->text);
@@ -215,13 +215,13 @@ static void does_what_it_says(uint32_t c)
 
 typedef struct { const char *name; uint8_t button; const char *title, *knob[8], *fader[4]; } held_t;
 static const held_t HELD[] = {
-    {"knob-bank", KNOB_BANK, "KNOB BANK", {"CLOUD", "ROLL", "RATE", "FILTER", "NOISE", "DRIVE", "SHIMMER", "GATE/PUMP"}, {0}},
+    {"knob-bank", KNOB_BANK, "KNOB BANK", {"CLOUD", "ROLL", "RATE", "FILTER", "NOISE", "DRIVE", "SHIMMER", "CHOP/PUMP"}, {0}},
     {"fx", FX, "FX", {"TAIL", "FEEDBACK", "RATE", "TONE", "PHASER", "CRUSH", "WARBLE", "SPREAD"}, {0}},
-    {"seq", SEQ, "SEQ", {"BARS", "REST BARS", "SPEED", "NOTE TIME", "SNAP", "SWING", "PITCH", "START"}, {0}},
-    {"arp", ARP, "ARP", {"STAY ON", "OCTAVE", "RATE", "GATE", "ACCENT", "SWING", "PITCH", "DIRECTION"}, {0}},
-    {"note-repeat", NOTE_REPEAT, "NOTE REPEAT", {"STAY ON", "DELAY", "RATE", "GATE", "ACCENT", "SWING", "PITCH", "SHAPE"}, {0}},
+    {"seq", SEQ, "SEQ", {"BARS", "REST BARS", "SPEED", "NOTE TIME", "ON BEAT", "SWING", "PITCH", "START"}, {0}},
+    {"arp", ARP, "ARP", {"STAY ON", "OCTAVE", "RATE", "NOTE TIME", "LOUD BEATS", "SWING", "PITCH", "DIRECTION"}, {0}},
+    {"note-repeat", NOTE_REPEAT, "NOTE REPEAT", {"STAY ON", "DELAY", "RATE", "NOTE TIME", "LOUD BEATS", "SWING", "PITCH", "SHAPE"}, {0}},
     {"scale", SCALE, "SCALE", {"REVERB", "DELAY", "TIME", "FILTER", "RESONANCE", "DRIVE", "SCALE", "SHAPE"}, {0}},
-    {"chord", CHORD, "CHORD", {"REVERB", "DELAY", "STRUM", "FILTER", "RESONANCE", "DRIVE", "VOICING", "SPREAD"}, {0}},
+    {"chord", CHORD, "CHORD", {"REVERB", "DELAY", "STRUM", "FILTER", "RESONANCE", "DRIVE", "CHORD SHAPE", "SPREAD"}, {0}},
     {"globe", GLOBE, "GLOBE", {"REVERB", "DELAY", "TEMPO", "LIGHT", "RESONANCE", "GROOVE", "PITCH", "PICK SET"}, {0}},
     {"para", PARA, "PARA", {0}, {"ATTACK", "DECAY", "SUSTAIN", "RELEASE"}},
 };
@@ -576,7 +576,7 @@ static void key_states(void)
     key(7, 0);
     pass(100);
     back();
-    is_said("TOP C: ERASE");
+    is_said("TOP C: ERASE ALL");
     key(KEY_COUNT - 1u, 90);
     pass(400);
     right(in.loops.loop[0].state == LOOP_EMPTY, "TOP C does not clear", "");

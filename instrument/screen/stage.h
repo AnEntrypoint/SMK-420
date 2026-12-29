@@ -5,7 +5,7 @@
 #include "words.h"
 
 enum { STAGE_ITEMS = 48, STAGE_ROWS = 10, STAGE_COLUMNS = 30, STAGE_BAND = 24, STAGE_COLUMN = 8, STAGE_WIDE = 15, STAGE_FULL = 0x3FFFFFFF };
-enum { STAGE_ONE = 1024, STAGE_HEAD = 30, STAGE_ROW = 17, STAGE_SAID = 24, STAGE_MARK = 2, STAGE_GAP = 6, STAGE_SECOND = 118, STAGE_ESSENTIALS_END = 11, STAGE_LINE = 16, STAGE_APART = 12 };
+enum { STAGE_ONE = 1024, STAGE_HEAD = 30, STAGE_ROW = 17, STAGE_SAID = 24, STAGE_MARK = 2, STAGE_GAP = 6, STAGE_SECOND = 118, STAGE_ESSENTIALS_END = 11, STAGE_LINE = 16, STAGE_APART = 12, STAGE_TOP_C = 88 };
 enum { STAGE_REST, STAGE_TAKE, STAGE_HOLD, STAGE_LOOP, STAGE_MOVED, STAGE_SHAPED, STAGE_LIVE, STAGE_STORE, STAGE_ERASE, STAGE_NOTICE, STAGE_DRUM, STAGE_TELLS, STAGE_WARNS, STAGE_UNDO, STAGE_SCENES };
 enum { PAD_RUNS, PAD_STILL, PAD_TAKES };
 enum { ITEM_BOX, ITEM_TEXT, ITEM_PAD, ITEM_BEATS, ITEM_LANE, ITEM_BACK };
@@ -178,10 +178,10 @@ static uint32_t stage_faders(screen_t *s, const screen_view_t *v, uint32_t row)
     return 2;
 }
 
-static void stage_choice(screen_t *s, uint32_t row, uint32_t side, const char *text, int lit, uint16_t ink)
+static void stage_choice(screen_t *s, uint32_t row, uint32_t side, const char *text, int lit, uint16_t ink, int32_t room)
 {
-    if (lit) stage_put(s, ITEM_BOX, side ? 116 : 0, stage_top(row), side ? 124 : 118, STAGE_ROW, ink)->lit = 1;
-    stage_half(s, row, side, text, lit ? SCR_GROUND : ink);
+    if (lit) stage_put(s, ITEM_BOX, side ? 116 : 0, stage_top(row), side ? 124 : room, STAGE_ROW, ink)->lit = 1;
+    stage_word(s, side ? 118 : 1, stage_top(row), side ? 122 : room - 1, STAGE_ROW, text, SCR_FACE_TEXT, 0, lit ? SCR_GROUND : ink);
 }
 
 static void stage_keys(screen_t *s, const screen_view_t *v, uint32_t page, uint32_t row, uint16_t ink)
@@ -193,7 +193,7 @@ static void stage_keys(screen_t *s, const screen_view_t *v, uint32_t page, uint3
         if (page == PAGE_GLOBE && k == 1u && scr_mode_on(v, SCR_MODE_LENGTHS)) word = "C# EVEN BAR";
         if (page == PAGE_GLOBE && k == 3u) lit = 0;
         if (page == PAGE_GLOBE && k == 3u && !scr_mode_on(v, SCR_MODE_LOW_KEYS)) word = "D# DRUMS";
-        stage_choice(s, row + k % 6u, k / 6u, word, lit, ink);
+        stage_choice(s, row + k % 6u, k / 6u, word, lit, ink, page == PAGE_GLOBE && k == 5u ? STAGE_TOP_C - 2 : 118);
     }
 }
 
@@ -202,7 +202,7 @@ static void stage_fx_keys(screen_t *s, const screen_view_t *v, uint32_t row, uin
     for (uint32_t n = 0; n < STAGE_FX_WORDS; n++) {
         const stage_fx_t *fx = &STAGE_FX[n];
         int lit = (v->choices & fx->keys) != 0u;
-        if (fx->side != STAGE_ACROSS) { stage_choice(s, row + fx->row, fx->side, fx->text, lit, ink); continue; }
+        if (fx->side != STAGE_ACROSS) { stage_choice(s, row + fx->row, fx->side, fx->text, lit, ink, 118); continue; }
         if (lit) stage_put(s, ITEM_BOX, 0, stage_top(row + fx->row), 240, STAGE_ROW, ink)->lit = 1;
         stage_row(s, row + fx->row, fx->text, lit ? SCR_GROUND : ink);
     }
@@ -475,7 +475,7 @@ static void stage_hold(screen_t *s, const screen_view_t *v)
     if (page == PAGE_LOOPS && v->picks && v->state && *v->state) title = v->state;
     if (page == PAGE_CHORD) { first = "KEYS PICK CHORD"; tap = ""; }
     if (page == PAGE_FX) { first = "TAP: FX OFF"; tap = ""; }
-    if (page == PAGE_PARA) { first = v->side ? "TAP: SYNTH KNOBS" : "TAP: KEEP KNOBS"; second = v->side ? 0 : "KEYS EDIT SOUND"; }
+    if (page == PAGE_PARA) { first = v->side ? "TAP: SYNTH KNOBS" : "TAP: STAYS ON"; second = v->side ? 0 : "KEYS EDIT SOUND"; }
     if (page == PAGE_GLOBE) { first = stage_join(&said, "TEMPO ", v->state ? v->state : "", ""); second = "TAP 4 TIMES"; }
     if (page == PAGE_GLOBE && v->warns) stage_warned(s, v);
     else stage_head(s, title, ink, first, second);
@@ -493,7 +493,7 @@ static void stage_hold(screen_t *s, const screen_view_t *v)
     case PAGE_CHORD: stage_keys(s, v, page, row, SCR_INK); break;
     case PAGE_GLOBE:
         stage_keys(s, v, page, row, SCR_INK);
-        stage_half(s, row + 5u, 1, "TOP C: ERASE", SCR_RED);
+        stage_word(s, STAGE_TOP_C, stage_top(row + 5u), 240 - STAGE_TOP_C, STAGE_ROW, "TOP C: ERASE ALL", SCR_FACE_TEXT, 0, SCR_RED);
         break;
     case PAGE_SEQ:
         stage_row(s, row, "EMPTY PAD: LOOPS WHAT", SCR_INK);
