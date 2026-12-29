@@ -416,7 +416,7 @@ static void stage_patches(screen_t *s, const screen_view_t *v)
     stage_put(s, ITEM_BOX, 0, 0, 240, STAGE_HEAD, STAGE_ORANGE);
     stage_word(s, 4, 0, 76, STAGE_HEAD / 2, v->family_name ? v->family_name : "SOUNDS", SCR_FACE_TEXT, 0, SCR_GROUND);
     stage_word(s, 4, STAGE_HEAD / 2, 136, STAGE_HEAD / 2, v->side ? "KNOB 1+4: MORE" : "KNOB 1: MORE", SCR_FACE_TEXT, 0, SCR_GROUND);
-    stage_word(s, 76, 0, 160, STAGE_HEAD / 2, "TAP: NEXT SOUND", SCR_FACE_TEXT, 2, SCR_GROUND);
+    stage_word(s, 80, 0, 158, STAGE_HEAD / 2, "TAP: NEXT SOUND", SCR_FACE_TEXT, 2, SCR_GROUND);
     stage_word(s, 140, STAGE_HEAD / 2, 96, STAGE_HEAD / 2, "PAD PICKS", SCR_FACE_TEXT, 2, SCR_GROUND);
     for (uint32_t row = 0; row < 8u; row++) {
         const char *name[2];
