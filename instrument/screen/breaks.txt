@@ -45,7 +45,7 @@ stage.h|words_test.c|"REPEAT TWICE: STAYS ON"|"REPEAT STAYS ON"
 stage.h|words_test.c|"BT: PLAY THE MC-420"|"MC-420"
 stage.h|words_test.c|"HOLD PAD 2 SEC: ERASE"|"ERASE"
 player.h|words_test.c|    v->leaf = (uint8_t)(idle / SCR_LEAF_MS % 3u);|    v->leaf = 0;
-player.h|words_test.c|    if (i->controls.held \p\p i->pads) s->pressed_ms = now_ms;|
+player.h|words_test.c|    if (i->controls.side != s->side \p\p i->controls.held \p\p i->pads) s->pressed_ms = now_ms;|
+player.h|words_test.c|    if (i->controls.side != s->side \p\p|    if (
 stage.h|words_test.c|stage_row(s, row++, "PATCH: NEXT SOUND", STAGE_CREAM);|stage_row(s, row++, "PATCH: 2X SOUND", STAGE_CREAM);
 stage.h|words_test.c|stage_word(s, 238 - side, STAGE_HEAD / 2, side + 2, STAGE_HEAD / 2, now.text, SCR_FACE_TEXT, 2, STAGE_CREAM);|stage_word(s, 238 - side, STAGE_HEAD / 2, side + 2, STAGE_HEAD / 2, now.text, SCR_FACE_LABEL, 2, STAGE_CREAM);
-live.h|words_test.c|    if (c->side != s->side) s->pressed_ms = now_ms;|

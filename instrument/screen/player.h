@@ -333,8 +333,8 @@ static void screen_player(screen_live_t *s, const instrument_t *i, uint32_t now_
     scr_player_loops(s, i, now_ms, v);
     s->acts = i->choices || held_pads(i);
     v->bank = sound_bank(set_sound(&i->now, sound)->number);
+    if (i->controls.side != s->side || i->controls.held || i->pads) s->pressed_ms = now_ms;
     screen_controls(s, &i->controls, now_ms, v);
-    if (i->controls.held || i->pads) s->pressed_ms = now_ms;
     uint32_t idle = now_ms - s->hold_ms;
     if (now_ms - s->pressed_ms < idle) idle = now_ms - s->pressed_ms;
     if (now_ms - s->touched_ms < idle) idle = now_ms - s->touched_ms;
