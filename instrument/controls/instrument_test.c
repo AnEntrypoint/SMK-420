@@ -992,7 +992,8 @@ static void a_roll_ends(void)
     EXPECT("every note of a roll ends", !in.again_on && !held);
     in.now.value[0][J_ROLL] = VALUE_TOP;
     key(LOW_KEYS, 20);
-    wait(1500);
+    wait(600);
+    EXPECT("a note just played rolls", in.again_on);
     press(BACK); tap(PLAY); let(BACK);
     wait(700);
     held = 0;
