@@ -11,11 +11,11 @@ const power = '<button type="button" class="go" data-power aria-pressed="false">
 const showButton = (id, text = 'Show me') => `<button type="button" class="go quiet show" data-show="${id}" aria-label="${text}: ${NAMES[id]}">${text}</button>`;
 const NAMES = Object.fromEntries(DEMOS.map(d => [d.id, d.title]));
 const HOLD = `To hold a button with a mouse, press it longer than SECONDS seconds: it stays held. Press it again to let go. On a computer keyboard, Shift and Enter hold it and let it go.`;
-const intro = 'The panel runs the firmware\'s own code for controls, screen, lights and sound. It does not run the chip: load, Bluetooth and flash memory behave differently on a keyboard. Its screen in words is in the newest package, 9e14f09, only, and has never been on a keyboard. The build that runs on one keyboard draws an older screen.';
+const introFor = newest => 'The panel runs the firmware\'s own code for controls, screen, lights and sound. It does not run the chip: load, Bluetooth and flash memory behave differently on a keyboard. Its screen in words is in the newest package, ' + newest + ', only, and has never been on a keyboard. The build that runs on one keyboard draws an older screen.';
 
 export const pages = c => {
   const { facts, demos, esc, repo, commit, date, analysis, changes, partsHtml, install, kb, screens } = c;
-  const tested = install.packages[0].id;
+  const tested = install.packages[0].id, newest = install.packages.at(-1).id, intro = introFor(newest);
   const demo = id => demos.find(d => d.id === id);
   const live = text => `<div class="live"><div class="bar">${power}<p id="caption" role="status">${text}</p></div><a class="skip here" href="#after">Skip the panel</a>${panel('ready.png', c.brief, c.start)}</div><p class="text soft" id="after" tabindex="-1">${intro} It is not finished.</p>`;
   const dock = text => `<div id="dock"><button type="button" id="dock-name" aria-expanded="false" aria-controls="says"></button><div id="says" class="part" aria-live="polite"><p class="soft">${text}</p></div><div id="large" aria-hidden="true"><canvas width="240" height="240"></canvas><img src="ready.png" width="240" height="240" alt=""></div></div>`;
@@ -28,7 +28,7 @@ body: `<h1>SMK-420, firmware for the M-VAVE SMK-37 Elite</h1>
 <p class="text lead">Drums on the lowest keys, four sounds on the others, sixteen loops on the pads. Hold a button and the knobs and low keys change their work: with FX held, low E freezes the reverb. </p>
 <div class="state"><p><strong>You can install it, but it is not proven. No independent auditor has signed it, and the way back to V016 is not proven.</strong> <a href="install.html">Read this, then install</a></p></div>
 <h2 id="screen">The screen at switch-on and at rest</h2>
-<div class="text">${newScreen(tested)}</div>
+<div class="text">${newScreen({ tested, newest })}</div>
 ${gallery(prominent(screens))}
 <p><a href="screens.html">All ${screens.length} screen pictures</a></p>
 <ul class="tasks first">
@@ -99,7 +99,7 @@ ${dock('Touch a control on the panel, or read on.')}
 ${partsHtml}` },
 
 { path: 'screens.html', nav: 'Screens', title: 'Screens', description: 'Every screen of the newest build as a picture, with what it shows and where the picture comes from.',
-body: screensPage({ list: screens, tested, repo }) },
+body: screensPage({ list: screens, tested, newest, repo }) },
 
 { path: 'sound.html', nav: 'Sound', title: 'Sound', description: 'Hear the sounds and drum kits, played by the firmware\'s own sound code in the browser.',
 body: `<h1>Sound</h1>

@@ -61,19 +61,23 @@ ${NEEDS.map(n => `<p><label><input type="checkbox" class="need"> ${n}</label></p
 <table class="stack"><thead><tr><th>Thing</th><th>State</th></tr></thead><tbody>
 <tr><th scope="row">${tested.id} on a keyboard</th><td>One keyboard, since 26 December, installed from V016 with M-Flasher. It came up as the SMK-420 USB audio and MIDI device, a note sounded, and its owner used it to make a few casual tracks. No individual feature was separately verified: sounds, timing, loops, pads, screen, storing and Bluetooth are all <b>not separately tested</b>.</td></tr>
 <tr><th scope="row">f4b1fa3 on a keyboard</th><td>Never.</td></tr>
-<tr><th scope="row">9e14f09 on a keyboard</th><td>Never. Its screen has never been seen on a keyboard.</td></tr>
+<tr><th scope="row">2bce223 on a keyboard</th><td>Never. Its screen has never been seen on a keyboard.</td></tr>
 <tr><th scope="row">The installer in this page on a keyboard</th><td>Never.</td></tr>
 <tr><th scope="row">Way back to V016</th><td>Not proven on a keyboard.</td></tr>
 <tr><th scope="row">Download mode from SMK-420</th><td>In the emulator only.</td></tr>
-<tr><th scope="row">Built and checked by the project's own machines</th><td>f4b1fa3 and 9e14f09 were built and played in an emulator, and <b>not all their checks pass</b>: see the next row. The sound check of made-up extreme sets failed on f4b1fa3: such a set takes longer than its time and loses notes. 69b0144 has not been compared.</td></tr>
-<tr><th scope="row">The full set of playing checks</th><td><b>Not passed.</b> Ten required checks fail on 9e14f09 (<a href="${repo}/actions/runs/52362665950">run 52362665950</a>), and the same ten on f4b1fa3 (<a href="${repo}/actions/runs/52383399075">run 52383399075</a>). The cause has not been found: it can be in the firmware or in the check. These did not come out as expected:<ul><li>the pitch and mod wheels, alone and with a KO;</li><li>ending one recording by pressing the next empty pad, alone and with a KO;</li><li>setting the level of a loop with the faders under FADER BANK;</li><li>changing speed, note length and pitch of the loops under SEQ;</li><li>choosing what a movement changes under PARA;</li><li>the arpeggio staying with its sound;</li><li>holding PARA, coming from a dub sound and back, with an MC-420;</li><li>the controls inside a sound under PARA.</li></ul>Other checks that are not required failed too. They have not been compared.</td></tr>
+<tr><th scope="row">Built and checked by the project's own machines</th><td>Both newer packages were built and played in an emulator. Neither passes every check: see the next rows. The sound check of made-up extreme sets failed on f4b1fa3: such a set takes longer than its time and loses notes. 69b0144 has not been compared.</td></tr>
+<tr><th scope="row">The full set of playing checks on 2bce223</th><td>No required check fails (<a href="${repo}/actions/runs/52526830163">run 52526830163</a>). <b>Other checks, not required, do fail:</b> 117 lines read FAIL, under 59 names. They have not been looked into one by one.</td></tr>
+<tr><th scope="row">The full set of playing checks on f4b1fa3</th><td><b>Not passed.</b> Ten required checks fail (<a href="${repo}/actions/runs/52383399075">run 52383399075</a>). The cause of each was not established on that build. These did not come out as expected:<ul><li>the pitch and mod wheels, alone and with a KO;</li><li>ending one recording by pressing the next empty pad, alone and with a KO;</li><li>setting the level of a loop with the faders under FADER BANK;</li><li>changing speed, note length and pitch of the loops under SEQ;</li><li>choosing what a movement changes under PARA;</li><li>the arpeggio staying with its sound;</li><li>holding PARA, coming from a dub sound and back, with an MC-420;</li><li>the controls inside a sound under PARA.</li></ul></td></tr>
+<tr><th scope="row">Time to spare in 2bce223</th><td><b>Very little.</b> In the heaviest set the build's time check plays, the first core took 443.8 of the 445 millionths of a second it may take: 1.2 to spare (<a href="${repo}/actions/runs/52503242450">run 52503242450</a>). That check starts from switch-on, where the shown set is not yet loaded (see below); with it loaded, an earlier source measured 456 to 542, over the limit. A recalled moment or a stored start set does load everything.</td></tr>
+<tr><th scope="row">Known faults of 2bce223</th><td>Seen in the emulator or the code, not fixed:<ul><li>The saved set that is shown is not loaded at switch-on. Each sound plays without the sends the set holds, FX is lit, a stab's echo is missing, and a moment recalled later sounds different from the start.</li><li>On the STORE page the first click of knob 8 does not move the place.</li><li>Some short notices are unclear: SAVED A1 means that a key now holds a saved state; LATCHED ON, NO WATCHDOG and PADS UNEVEN are not explained on the screen.</li><li>SOUND MISSING followed by a long name is cut off.</li></ul></td></tr>
+<tr><th scope="row">Faults to expect in ${tested.id}</th><td><b>Inferred from the code and the emulator, not tried on a keyboard:</b><ul><li>The pitch wheel pushed down bends only about 0.7 semitones instead of two, and the mod wheel reaches only part of its range.</li><li>The saved set that is shown is not loaded at switch-on, as above.</li><li>A loop's FILTER turned forward does not high-pass.</li><li>ROLL turned on late may never start.</li></ul>2bce223 changes the wheels, FILTER and ROLL; the switch-on fault remains in it. f4b1fa3 has all of these.</td></tr>
 <tr><th scope="row">Independent auditor</th><td>Has signed no build.</td></tr>
 <tr><th scope="row">Release and attestation</th><td>No package here is a release, and none has a build attestation. They are the files of the builds named here, copied unchanged.</td></tr>
 <tr><th scope="row">Calibration</th><td>SMK-420 does not write it. V016 itself erases it when the mark of its data area is missing.</td></tr>
 <tr><th scope="row">A KO, an MC-420, a pedal</th><td>Not shown with the real things.</td></tr>
 <tr><th scope="row">Wi-Fi and Ableton Link</th><td>A separate build that nobody has tried. It is not offered here, and the packages here hold no Wi-Fi.</td></tr></tbody></table>
 <h2 id="contents">What is in which package</h2>
-<p><strong>In f4b1fa3 and 9e14f09, and not on any keyboard yet</strong> (beyond ${tested.id}):</p>
+<p><strong>In f4b1fa3 and 2bce223, and not on any keyboard yet</strong> (beyond ${tested.id}):</p>
 <ul>
 <li>Six faults of the controls repaired: the first note of ARP and NOTE REPEAT after a restart of the loops, volume effects of a first take, a bend held in steps, following the MC-420's beat, the greeting with USB and Bluetooth at once, a muted loop with a speed move.</li>
 <li>RESAMPLE on its own loops: GLOBE and low F#.</li>
@@ -83,8 +87,15 @@ ${NEEDS.map(n => `<p><label><input type="checkbox" class="need"> ${n}</label></p
 <li>Twelve controls of its own under PARA for each sound; BAND and DIRT follow the knob under a held note.</li>
 <li>Smaller repairs of Bluetooth, USB, restarting after a crash and the update loader.</li>
 </ul>
-<p><strong>Only in 9e14f09:</strong> the <a href="screens.html">new screen</a> that says in plain words what the controls and buttons do. It has never been on a keyboard; ${tested.id} and f4b1fa3 draw the older picture screen. Apart from the screen, 9e14f09 is built from the same firmware source as f4b1fa3.</p>
-<p><strong>In no package here:</strong> the inputs on GLOBE with low G# and A#; SCATTER; the further synth engines.</p>
+<p><strong>Only in 2bce223:</strong></p>
+<ul>
+<li>The <a href="screens.html">new screen</a> that says in plain words what the controls and buttons do. ${tested.id} and f4b1fa3 draw the older picture screen.</li>
+<li>The pitch wheel bends its full two semitones down, and the mod wheel reaches its end.</li>
+<li>A loop's FILTER turned forward high-passes.</li>
+<li>ROLL starts on the first beat that goes by; turned on in a break, it waits for what is played next.</li>
+<li>Changes that save computing time.</li>
+</ul>
+<p><strong>Not shown to work in any package:</strong> the inputs on GLOBE with low G# and A#, which need an MC-420; SCATTER; the further synth engines.</p>
 <h2 id="other">Other installers</h2>
 <p><strong>Do not let another firmware's installer update SMK-420.</strong> It answers like Melodee, so Melodee's installer offers an update that replaces it and clears its stored sets.</p></div>`;
 };
