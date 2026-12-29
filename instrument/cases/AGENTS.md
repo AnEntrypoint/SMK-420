@@ -77,7 +77,7 @@ Names are those of `instrument/controls/map.h` and the words of `instrument/scre
 - `wheel-and-mod` hears the mod wheel against the pad's own motion turned down (`differs from calm`, `level under calm by 1`, a second calm take as the control), not by `movement`. With the wheels at full range (d4ad64c) the pads' loudness movement still does not reach the 2 dB margin once asked for: INHALE 2.59 against 3.14 dB, with its MOTION down 2.64 against 3.15, WASH 2.32 against 1.39, SWEEP 0.96 against 0.70, SLOW BLOCK 1.32 against 1.46. INHALE moves 16 times a second, which loudness in 50 ms steps mostly averages away, and its own swell of about 3 dB hides the rest.
 - `dial K n` with a number stops within 1 of it. For a knob with places dial the shown text, such as `dial K7 "+12"`.
 - A pad tapped with no wait after PATCH can reach the keyboard as PATCH and the pad, which chooses a sound and records
-  nothing; put `wait 40` between them. `pads-show-their-sounds-when-asked` passed or failed with the build until then
+  nothing; put `wait 40` between them. `pads-show-their-sounds-when-asked` and `two-loops-in-five-presses` passed or failed with the build until then
   (runs 52492515994 and 52493252891 read the screen at each step).
 - SEQ K7 on a held loop is named `PITCH` in `map.tsv` since the screen calls it that (the SEQ page reads `7 PITCH`); the job
   is the loop's transpose.
