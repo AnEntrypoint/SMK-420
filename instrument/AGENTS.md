@@ -79,11 +79,15 @@ Nothing is published or opened upstream.
   instruction and data caches, 8-way, 32-byte data lines, and `hal/fm1_cache.h` leaves 4 KB of the data cache. Flash costs in
   the emulator are not those of the chip until a probe on a keyboard says so.
 
-- `instrument_begin` shows the first family's set but the engine is not given it: each sound plays with its patch and no
-  sends until something applies the set, and FX is lit because the zero sends differ from the sounds' own. This is a known
-  fault, kept because the fix does not fit the time. Calling `instrument_everything` at the end of `instrument_begin` and
+- `instrument_begin` shows the first family's set but the engine is not given it: the four parts play the rig's start
+  patches, not the shown sounds, with no sends, until something applies the set, and FX is lit because the zero sends
+  differ from the sounds' own. This is a known fault, kept because the fix does not fit the time. Calling `instrument_everything` at the end of `instrument_begin` and
   `set_fresh` for each sound in `set_make` cures it (the cases about sounds, moments and stored sets then pass), and the
   fit check then measures 456 to 542 us against its 445 on the first core, and up to 474 us on the second (run 52434929428).
   Without the sends it is as high (run 52442303750), without the FILTER high-pass too (run 52442309050).
+- The extra time is what the shown sounds cost to play, not the act of loading them, so loading earlier or in slices does
+  not help (`instrument_refresh` already takes 12 jobs a turn). In the heaviest runs the lead and pad parts have a brightness
+  `excess` above 0 with their own patches and are drawn at the full rate: lead 31 to 62 us, pad 147 to 324 us on average
+  (part patches, `excess` and fit compared with and without the fix, runs 52561009395 and 52561068666).
 - A recalled moment and a stored start set apply everything, so the keyboard reaches that load in use; `emu/src/bin/fit.rs`
   measures the lighter state of a fresh start. Freeing time, and measuring the applied state, come before the fix.
