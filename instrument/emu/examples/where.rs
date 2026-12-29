@@ -31,7 +31,7 @@ mod fit {
         }
     }
 
-    struct Block { took: f64, spent: HashMap<String, u64>, missed: Vec<(u64, u64)> }
+    struct Block { took: f64, parts: Vec<f64>, spent: HashMap<String, u64>, missed: Vec<(u64, u64)> }
 
     pub fn probe() {
         let a: Vec<String> = std::env::args().collect();
@@ -75,12 +75,13 @@ mod fit {
                     if step % 8 == 0 && k.word(cost) != *began {
                         let (_, before, spent) = inside.take().unwrap();
                         let took = k.word(most_whole) as f64 / 24.0;
-                        for b in 0..4 { k.m.soc.write8(most_whole + b, 0); }
+                        let parts: Vec<f64> = (0..NAMES.len() as u32).map(|n| k.word(cost + 4 + 4 * n) as f64 / 24.0).collect();
+                        for b in 0..4 * NAMES.len() as u32 { k.m.soc.write8(cost + 4 + b, 0); }
                         let missed = k.m.soc.miss_hist.as_deref().unwrap().iter().filter_map(|(&at, &n)| {
                             let more = n - before.get(&at).copied().unwrap_or(0);
                             (more > 0).then_some((at, more))
                         }).collect();
-                        blocks.push(Block { took, spent, missed });
+                        blocks.push(Block { took, parts, spent, missed });
                     }
                 } else {
                     step += 1;
@@ -111,9 +112,11 @@ mod fit {
             let mut spent: Vec<_> = b.spent.iter().collect();
             spent.sort_by(|a, c| c.1.cmp(a.1));
             println!("block {n}: {:.1} us, misses core0 {} core1 {}", b.took, core_misses(b, 0), core_misses(b, 1));
+            println!("  parts: {}", NAMES.iter().zip(&b.parts).map(|(n, v)| format!("{n} {v:.1}")).collect::<Vec<_>>().join(", "));
             println!("  time by function: {}", spent.iter().take(40).map(|(name, t)| format!("{name} {:.1}", **t as f64 * 1e6 / hz)).collect::<Vec<_>>().join(", "));
             println!("  core0 lines: {}", b.missed.iter().filter(|m| m.0 >> 32 == 0).map(|m| format!("{:08x} x{} {}", m.0 as u32, m.1, names.line(m.0 as u32))).collect::<Vec<_>>().join(", "));
         }
+        println!("mean us a block by part: {}", NAMES.iter().enumerate().map(|(i, n)| format!("{n} {:.1}", blocks.iter().map(|b| b.parts[i]).sum::<f64>() / blocks.len() as f64)).collect::<Vec<_>>().join(", "));
         let mut mean: HashMap<&String, u64> = HashMap::new();
         for b in &blocks { for (name, t) in &b.spent { *mean.entry(name).or_insert(0) += t; } }
         let mut mean: Vec<_> = mean.into_iter().collect();
