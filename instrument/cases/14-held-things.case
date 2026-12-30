@@ -39,6 +39,7 @@ on sound
 case a-touched-pad-is-not-cut
 covers k1-k8@pad-held,-or-touched-under-fader-bank:s pad-or-drum-key@fader-bank
 in S
+given roots-standing
 given pad-loop
 listen before 2000
 down FB
@@ -69,6 +70,7 @@ light FB off
 case two-loops-of-one-sound-differ
 covers k1-k8@pad-held,-or-touched-under-fader-bank:s
 in S
+given roots-standing
 given pad-loop
 tap PAD2
 wait 440

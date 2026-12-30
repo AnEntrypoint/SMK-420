@@ -68,6 +68,7 @@ moving moves
 case fx-tap-cleans-the-sends-on-the-ko
 covers fx@tap
 in K
+given roots-standing
 given beat
 dial K1 60
 wait 300

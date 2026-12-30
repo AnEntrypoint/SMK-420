@@ -130,6 +130,7 @@ up U1
 case pitch-without-scale-lands-on-clean-intervals
 covers k7:s
 in S
+given roots-standing
 down U1
 wait 200
 listen base 400

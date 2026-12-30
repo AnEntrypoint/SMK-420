@@ -249,6 +249,7 @@ screen has "STAB"
 case a-held-note-rings-on-in-the-old-sound
 covers pad@patch
 in S
+given roots-standing
 down U13
 wait 300
 listen before 400

@@ -121,3 +121,125 @@ wait 100
 tap PAD5
 up PATCH
 wait 500
+
+given roots-standing
+down PATCH
+given hold
+turn K1 8 over 600
+wait 100
+tap PAD6
+wait 60
+tap PAD11
+wait 60
+tap PAD13
+wait 60
+tap PAD1
+wait 60
+up PATCH
+wait 500
+
+given psydub-standing
+down PATCH
+given hold
+turn K1 4 over 600
+wait 100
+tap PAD6
+wait 60
+tap PAD11
+wait 60
+tap PAD16
+wait 60
+tap PAD2
+wait 60
+tap PAD2
+wait 60
+up PATCH
+wait 500
+
+given psy-standing
+down PATCH
+given hold
+wait 100
+tap PAD6
+wait 60
+tap PAD12
+wait 60
+tap PAD15
+wait 60
+tap PAD4
+wait 60
+up PATCH
+wait 500
+
+given roots-kit
+down PATCH
+given hold
+turn K1 16 over 600
+wait 100
+tap PAD9
+wait 60
+up PATCH
+wait 500
+
+given deep-standing
+down PATCH
+given hold
+turn K1 12 over 600
+wait 100
+tap PAD5
+wait 60
+tap PAD9
+wait 60
+tap PAD14
+wait 60
+tap PAD3
+wait 60
+tap PAD3
+wait 60
+up PATCH
+wait 500
+
+given psydub-first-row
+down PATCH
+given hold
+turn K1 4 over 600
+wait 100
+tap PAD5
+wait 60
+tap PAD9
+wait 60
+tap PAD13
+wait 60
+tap PAD1
+wait 60
+tap PAD1
+wait 60
+up PATCH
+wait 500
+
+given psy-third-row
+down PATCH
+given hold
+wait 100
+tap PAD7
+wait 60
+tap PAD11
+wait 60
+tap PAD15
+wait 60
+tap PAD3
+wait 60
+tap PAD3
+wait 60
+up PATCH
+wait 500
+
+given psydub-kit
+down PATCH
+given hold
+turn K1 16 over 600
+wait 100
+tap PAD5
+wait 60
+up PATCH
+wait 500

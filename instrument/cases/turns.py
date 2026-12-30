@@ -116,7 +116,17 @@ def read(here):
     assert lines[0] == HEAD and all(len(line) == len(HEAD) for line in lines), 'turns.tsv: ' + ' '.join(HEAD)
     return lines[1:]
 
-def generated(here): return '\n\n'.join('\n'.join(case) for line in read(here) if line[8] != 'by hand' for case in built(line)) + '\n'
+def sounded(here):
+    return dict(line.split('\t') for line in (here / 'sounds.tsv').read_text().splitlines())
+
+def generated(here):
+    picked = sounded(here)
+    cases = [case for line in read(here) if line[8] != 'by hand' for case in built(line)]
+    for case in cases:
+        name = case[0].split()[1]
+        if name in picked: case.insert(3, 'given ' + picked.pop(name))
+    assert not picked, 'sounds.tsv: no such case: ' + ' '.join(picked)
+    return '\n\n'.join('\n'.join(case) for case in cases) + '\n'
 
 def missing(here, rows, parts_of):
     lines, bad = read(here), []

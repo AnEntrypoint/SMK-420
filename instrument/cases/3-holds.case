@@ -182,6 +182,7 @@ later onsets 4 every 500
 case pump-leaves-the-drums
 covers k8@knob-bank
 in S
+given roots-standing
 down U1
 given beat
 down KB
@@ -299,6 +300,7 @@ knob K4 is -40
 case choose-a-sound-and-a-kit
 covers k1@patch pad@patch
 in S K
+given roots-standing
 listen kit 500
 during kit tap L1
 listen first 500

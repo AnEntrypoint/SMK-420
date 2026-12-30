@@ -277,6 +277,7 @@ writes none
 case sixteen-notes-and-everything-on
 covers upper-25-keys
 in S strict
+given roots-standing
 given beat
 given bass
 repeat 3
@@ -437,6 +438,7 @@ light PAD1 green
 case the-highest-key-plays-without-globe
 covers upper-25-keys highest-c@globe
 in S
+given roots-standing
 given beat
 down U25
 wait 300

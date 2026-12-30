@@ -311,6 +311,7 @@ light PAD3 green
 case link-goes-while-playing
 covers bt@tap-/-hold
 in M A
+given roots-standing
 given own-loop
 tap BT
 down U1

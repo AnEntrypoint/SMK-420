@@ -219,6 +219,7 @@ up PAD1
 case repeat-under-gate-leaves-the-loop-s-hit-whole
 covers note-repeat@tap k1-k3-k6@note-repeat
 in S K
+given roots-kit
 given dry
 tap REP
 wait 600
