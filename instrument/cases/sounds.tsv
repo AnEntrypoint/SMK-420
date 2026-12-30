@@ -13,6 +13,7 @@ each-f4-at-fader-bank-s	roots-standing
 each-f4-at-knob-bank-fader-bank-s-s	roots-standing
 each-k1-at-chord-s-s	psydub-standing
 each-k1-at-scale-s-s	psydub-standing
+each-k1-at-fader-bank-drum-key-s-s	psydub-kit
 each-k2-at-chord-s-s	psydub-standing
 each-k2-at-fader-bank-drum-key-s-s	roots-kit
 each-k2-at-globe-s-s	roots-standing
@@ -30,6 +31,8 @@ each-k4-at-fader-bank-drum-key-s-s-again	roots-kit
 each-k4-at-note-repeat-s	roots-kit
 each-k4-at-seq-mc	roots-standing
 each-k4-at-seq-s	roots-standing
+each-k4-at-patch-s-s	start-pad
+each-k4-at-scale-s-s	start-pad
 each-k4-bare-s	psydub-standing
 each-k5-at-chord-s-s	roots-standing
 each-k5-at-pad-held-or-touched-under-fader-bank-s-s	roots-standing
