@@ -56,6 +56,17 @@ static void beat_loop(uint32_t pad) { tap_pad(pad); for (uint32_t n = 0; n < 4; 
 
 static void bass_loop(uint32_t pad) { tap_pad(pad); for (uint32_t n = 0; n < 4; n++) { key(20, 60); wait(440); } tap_pad(pad); }
 
+static void a_hanging_note_on_the_ko(void)
+{
+    fresh();
+    tap(OUT);
+    instrument_key(&in, 0, 100);
+    wait(200);
+    EXPECT("the low key plays the KO", ko_on == 1 && ko_off == 0);
+    press(BACK); tap(PLAY); let(BACK);
+    EXPECT("undo held with play ends the held note on the KO", ko_off == 1);
+    instrument_key(&in, 0, 0);
+}
 static void colours(colour_t pad[PAD_COUNT], uint8_t lit[BUTTON_COUNT])
 {
     static const uint8_t VOLUME[LOOP_COUNT] = {96, 96, 96, 96, 96, 96, 96, 96, 96, 96, 96, 96, 96, 96, 96, 96};
@@ -1623,6 +1634,7 @@ int main(int count, char **words)
 {
     uint32_t minutes = count > 1 ? (uint32_t)atoi(words[1]) : 4u;
     first_things();
+    a_hanging_note_on_the_ko();
     knobs();
     long_evenings();
     holds();

@@ -1624,6 +1624,7 @@ SND_RARE static void instrument_button(instrument_t *i, uint32_t button, int dow
             controls_touch(&i->controls, BACK);
             everything_quiet(i, instrument_tick(i));
             for (uint32_t s = 0; s < SND_KINDS; s++) snd_part_all_off(&i->rig->part[s]);
+            for (uint32_t key = 0; key < KEY_COUNT; key++) if (i->route.went[key].goes == GOES_KO) ko_note(i, instrument_tick(i), i->route.went[key].note, 0);
             ko_byte(i, instrument_tick(i), 0xB0);
             ko_byte(i, instrument_tick(i), 123);
             ko_byte(i, instrument_tick(i), 0);
