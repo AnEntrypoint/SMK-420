@@ -177,3 +177,5 @@ The rest were cases:
 - Proven by host tests (`link_test.c`, `rig_test.c`) and the case (screen only: the runner feeds no USB audio). Not proven:
   that a keyboard plays the computer's sound at all with our firmware, how the two paths sound, and the block time with a
   side taken (by instruction count about 2 us more in 725; nothing changes while both are plain).
+- Checked: the fifteen FX, FILTER and drum cases above play right in S and K on firmware run 52783458906 (9f269b7, probe run 52794023572); the site package
+  (ae52eba) has the old TONE start and differs from main.
