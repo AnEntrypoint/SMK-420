@@ -299,8 +299,8 @@ light PAD2 blue
 light PAD5 magenta
 light PAD9 cyan
 light PAD13 violet
-light PAD1 on
-light PAD2 faint
+watch PAD1 200 lit
+light PAD2 blue-faint
 turn K1 300 over 1500
 wait 200
 light PAD1 white

@@ -160,12 +160,21 @@ wait 1200
 up OCT+
 up OCT-
 wait 200
-dial K1 "EMPTY"
+turn K1 100 over 1000
+wait 200
+screen has "EMPTY"
+screen has "1 WHOLE SET"
 turn K8 -40 over 800
 wait 200
 tap OCT+
-wait 3000
+wait 200
+screen lacks "EMPTIED"
+screen has "1 WHOLE SET"
+down OCT+
+wait 1400
+up OCT+
 screen has "EMPTIED"
+wait 3000
 power off-on
 light PLAY dark
 wait 800

@@ -23,7 +23,7 @@ covers bt@tap-/-hold
 in S
 tap BT
 wait 200
-light BT blue
+light BT dark
 screen has "ALONE"
 tap BT
 wait 200
@@ -34,7 +34,8 @@ covers bt@tap-/-hold
 in K
 tap BT
 wait 200
-light BT blue
+light BT dark
+screen has "ALONE"
 tap BT
 wait 200
 light BT dark
