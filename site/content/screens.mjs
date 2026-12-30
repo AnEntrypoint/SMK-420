@@ -18,7 +18,7 @@ export const gallery = list => `<div class="shots">${list.map(figure).join('\n')
 
 const PICTURED = '2bce223';
 
-export const newScreen = ({ tested, newest }) => `<p>This is the screen of the newest package, ${newest}. The pictures were taken from the build just before it, ${PICTURED}: ${newest} words some short notices differently. <strong>It has never been on a keyboard.</strong> The build that runs on one keyboard, ${tested}, draws an older screen.</p>`;
+export const newScreen = ({ tested, newest }) => `<p>This is the screen of the newest package, ${newest}. The pictures were taken from the build just before it, ${PICTURED}: ${newest} words some short notices differently and starts with the shown sounds loaded. <strong>It has never been on a keyboard.</strong> The build that runs on one keyboard, ${tested}, draws an older screen.</p>`;
 
 export const screensPage = ({ list, tested, newest, repo }) => {
   const first = prominent(list), rest = list.filter(s => !first.includes(s));

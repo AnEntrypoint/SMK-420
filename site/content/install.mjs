@@ -61,23 +61,23 @@ ${NEEDS.map(n => `<p><label><input type="checkbox" class="need"> ${n}</label></p
 <table class="stack"><thead><tr><th>Thing</th><th>State</th></tr></thead><tbody>
 <tr><th scope="row">${tested.id} on a keyboard</th><td>One keyboard, since 26 December, installed from V016 with M-Flasher. It came up as the SMK-420 USB audio and MIDI device, a note sounded, and its owner used it to make a few casual tracks. No individual feature was separately verified: sounds, timing, loops, pads, screen, storing and Bluetooth are all <b>not separately tested</b>.</td></tr>
 <tr><th scope="row">f4b1fa3 on a keyboard</th><td>Never.</td></tr>
-<tr><th scope="row">efa334b on a keyboard</th><td>Never. Its screen has never been seen on a keyboard.</td></tr>
+<tr><th scope="row">ae52eba on a keyboard</th><td>Never. Its screen has never been seen on a keyboard.</td></tr>
 <tr><th scope="row">The installer in this page on a keyboard</th><td>Never.</td></tr>
 <tr><th scope="row">Way back to V016</th><td>Not proven on a keyboard.</td></tr>
 <tr><th scope="row">Download mode from SMK-420</th><td>In the emulator only.</td></tr>
 <tr><th scope="row">Built and checked by the project's own machines</th><td>Both newer packages were built and played in an emulator. Neither passes every check: see the next rows. The sound check of made-up extreme sets failed on f4b1fa3: such a set takes longer than its time and loses notes. 69b0144 has not been compared.</td></tr>
-<tr><th scope="row">The full set of playing checks on efa334b</th><td>No required check fails (<a href="${repo}/actions/runs/52591668403">run 52591668403</a>). <b>Other checks, not required, do fail:</b> 121 lines read FAIL, under 61 names. They have not been looked into one by one.</td></tr>
+<tr><th scope="row">The full set of playing checks on ae52eba</th><td>No required check fails (<a href="${repo}/actions/runs/52712071486">run 52712071486</a>, played with the tests of 7d1b5c9, in which thirteen tests now pick a sound of their own because the build starts with the sounds the screen names). <b>Other checks, not required, do fail:</b> 246 lines read FAIL, under 111 names, about twice as many as on the build before. They have not been looked into; some probably still expect the old start sounds.</td></tr>
 <tr><th scope="row">The full set of playing checks on f4b1fa3</th><td><b>Not passed.</b> Ten required checks fail (<a href="${repo}/actions/runs/52383399075">run 52383399075</a>). The cause of each was not established on that build. These did not come out as expected:<ul><li>the pitch and mod wheels, alone and with a KO;</li><li>ending one recording by pressing the next empty pad, alone and with a KO;</li><li>setting the level of a loop with the faders under FADER BANK;</li><li>changing speed, note length and pitch of the loops under SEQ;</li><li>choosing what a movement changes under PARA;</li><li>the arpeggio staying with its sound;</li><li>holding PARA, coming from a dub sound and back, with an MC-420;</li><li>the controls inside a sound under PARA.</li></ul></td></tr>
-<tr><th scope="row">Computing time in efa334b</th><td><b>Little to spare, and over our own line at times.</b> In the heaviest set the build's time check plays, the first core took 430.1 of the 445 millionths of a second that line allows (<a href="${repo}/actions/runs/52556822162">run 52556822162</a>). This is a single measurement that moves by several. The check starts from switch-on, where the shown set is not yet loaded. Some button presses, and loading a recalled moment or a stored set, reach about 470 to 560 on the first core. That is above 445 and under the 725.6 at which a block of sound is missed: no block was missed in the emulator. Not proven on a keyboard.</td></tr>
-<tr><th scope="row">Known faults of efa334b</th><td>Seen in the emulator or the code, not fixed:<ul><li>The saved set is not loaded at switch-on. The screen shows the first family's sounds, but other start sounds play, without their sends, and FX is lit. This lasts until something loads the set.</li><li>Two warnings are still terse: SAVE THEN OFF ON (save, then switch off and on again) and SAVE WAIT 30S RESTART (save, wait 30 seconds, then switch off and on).</li></ul></td></tr>
-<tr><th scope="row">Faults to expect in ${tested.id}</th><td><b>Inferred from the code and the emulator, not tried on a keyboard:</b><ul><li>The pitch wheel pushed down bends only about 0.7 semitones instead of two, and the mod wheel reaches only part of its range.</li><li>The saved set is not loaded at switch-on, as above.</li><li>A loop's FILTER turned forward does not high-pass.</li><li>ROLL turned on late may never start.</li></ul>efa334b changes the wheels, FILTER and ROLL; the switch-on fault remains in it. f4b1fa3 has all of these.</td></tr>
+<tr><th scope="row">Computing time in ae52eba</th><td><b>Over our own line in the heaviest test.</b> With 13 notes, 12 drums and 96 movements at once the first core takes up to 568 millionths of a second and the second 502, where our line was 445. This was decided on purpose, to have the right sounds at switch-on. A block of sound is missed at 725, and none was missed in the emulator. In that test only, the overload guard lets up to <b>3 quiet note tails</b> go; it also plays parts at half rate, narrows them and dulls drums there, as the build before already did. In normal play the line stays 445 and the guard cuts nothing. Not proven on a keyboard, and nobody has listened to it there.</td></tr>
+<tr><th scope="row">Known faults of ae52eba</th><td>Seen in the emulator or the code, not fixed:<ul><li>Two warnings are still terse: SAVE THEN OFF ON (save, then switch off and on again) and SAVE WAIT 30S RESTART (save, wait 30 seconds, then switch off and on).</li></ul></td></tr>
+<tr><th scope="row">Faults to expect in ${tested.id}</th><td><b>Inferred from the code and the emulator, not tried on a keyboard:</b><ul><li>The pitch wheel pushed down bends only about 0.7 semitones instead of two, and the mod wheel reaches only part of its range.</li><li>The saved set is not loaded at switch-on: the screen shows the first family\'s sounds, but other start sounds play, without their sends, and FX is lit.</li><li>A loop's FILTER turned forward does not high-pass.</li><li>ROLL turned on late may never start.</li></ul>ae52eba changes all of these. f4b1fa3 has all of these.</td></tr>
 <tr><th scope="row">Independent auditor</th><td>Has signed no build.</td></tr>
 <tr><th scope="row">Release and attestation</th><td>No package here is a release, and none has a build attestation. They are the files of the builds named here, copied unchanged.</td></tr>
 <tr><th scope="row">Calibration</th><td>SMK-420 does not write it. V016 itself erases it when the mark of its data area is missing.</td></tr>
 <tr><th scope="row">A KO, an MC-420, a pedal</th><td>Not shown with the real things.</td></tr>
 <tr><th scope="row">Wi-Fi and Ableton Link</th><td>A separate build that nobody has tried. It is not offered here, and the packages here hold no Wi-Fi.</td></tr></tbody></table>
 <h2 id="contents">What is in which package</h2>
-<p><strong>In f4b1fa3 and efa334b, and not on any keyboard yet</strong> (beyond ${tested.id}):</p>
+<p><strong>In f4b1fa3 and ae52eba, and not on any keyboard yet</strong> (beyond ${tested.id}):</p>
 <ul>
 <li>Six faults of the controls repaired: the first note of ARP and NOTE REPEAT after a restart of the loops, volume effects of a first take, a bend held in steps, following the MC-420's beat, the greeting with USB and Bluetooth at once, a muted loop with a speed move.</li>
 <li>RESAMPLE on its own loops: GLOBE and low F#.</li>
@@ -87,7 +87,7 @@ ${NEEDS.map(n => `<p><label><input type="checkbox" class="need"> ${n}</label></p
 <li>Twelve controls of its own under PARA for each sound; BAND and DIRT follow the knob under a held note.</li>
 <li>Smaller repairs of Bluetooth, USB, restarting after a crash and the update loader.</li>
 </ul>
-<p><strong>Only in efa334b:</strong></p>
+<p><strong>Only in ae52eba:</strong></p>
 <ul>
 <li>The <a href="screens.html">new screen</a> that says in plain words what the controls and buttons do. ${tested.id} and f4b1fa3 draw the older picture screen.</li>
 <li>The pitch wheel bends its full two semitones down, and the mod wheel reaches its end.</li>
@@ -95,6 +95,7 @@ ${NEEDS.map(n => `<p><label><input type="checkbox" class="need"> ${n}</label></p
 <li>ROLL starts on the first beat that goes by; turned on in a break, it waits for what is played next.</li>
 <li>On the STORE page one click of knob 1 or knob 8 is one step.</li>
 <li>Short notices say in words what happened.</li>
+<li>At switch-on the sounds the screen names are the ones that play, with their sends. They differ from what ${tested.id} plays at switch-on.</li>
 <li>Changes that save computing time.</li>
 </ul>
 <p><strong>Not shown to work in any package:</strong> the inputs on GLOBE with low G# and A#, which need an MC-420; SCATTER; the further synth engines.</p>

@@ -25,14 +25,14 @@
    "says": "It has never been on a keyboard. Ten checks that the project requires fail on it."
   },
   {
-   "id": "efa334b",
+   "id": "ae52eba",
    "title": "Newest build, never flashed",
-   "file": "smk420-efa334b.fwsc",
-   "sha256": "4db0dad6b8032026349136906f6e57552c868b9350c2226b5da5f17af96bab8f",
+   "file": "smk420-ae52eba.fwsc",
+   "sha256": "b222984494bb8231f7ca077c17bda097edcb6804d7ec9404a2015cd379a33677",
    "size": 654613,
-   "commit": "efa334b98176cc663bd9ecd96fd961fe73cb200d",
-   "run": 52556822162,
-   "built": "29 December 2026",
+   "commit": "ae52ebafe1fb313eee1c233637fdb4c5f1f61065",
+   "run": 52681922975,
+   "built": "30 December 2026",
    "says": "Never flashed, and never seen on a keyboard. It has the new screen of words. No required check of the full set of playing cases fails on it; other checks do, and known faults are listed below."
   }
  ]
