@@ -91,3 +91,7 @@ Nothing is published or opened upstream.
   (part patches, `excess` and fit compared with and without the fix, runs 52561009395 and 52561068666).
 - A recalled moment and a stored start set apply everything, so the keyboard reaches that load in use; `emu/src/bin/fit.rs`
   measures the lighter state of a fresh start. Freeing time, and measuring the applied state, come before the fix.
+- With the set applied, the longest first-core block of `fit` goes from 278 to 249, 375 to 472, 413 to 520 and 530, and with 96
+  moves from 433 to 563 us; the second core from 231, 330, 371, 374 and 342 to 211, 425, 466, 474 and 494 us (runs 52561009395
+  and 52561068666, one start point each). No block was late or starved. The line needs 118 us off the first core; the two cores
+  differ by 69 us there, so sharing the work evenly could give at most half of that and the work itself has to shrink.
