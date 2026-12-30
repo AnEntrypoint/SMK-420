@@ -8,6 +8,7 @@ SCALE = (36, 41, 48, 55, 60, 67, 72)
 SCALE_BPM = 60
 ROUNDING = 1e-3
 KEYS, DRUMS = 1, 3
+PITCHED_PAD_MOMENT = 3
 LOUD = {KEYS: 14000, DRUMS: 10800}
 
 
@@ -15,14 +16,18 @@ def fader_at(value):
     return round(10 + 1003 * value / rig_score.TOP)
 
 
+def call_moment(t, number):
+    t.down('PATCH', 450)
+    t.key(48 + number, hold_ms=120)
+    t.up('PATCH')
+
+
 def set_up(t, score):
     for i in range(6):
         t.put(t.cursor + round(i * 60e6 / score.bpm), 'button', 10, 1)
         t.put(t.cursor + round(i * 60e6 / score.bpm) + 60000, 'button', 10, 0)
     t.wait(6 * 60000 / score.bpm + 1600)
-    t.down('PATCH', 450)
-    t.key(48 + score.style, hold_ms=120)
-    t.up('PATCH')
+    call_moment(t, score.style)
     for fader, value in LOUD.items():
         t.fader(fader, 1023)
         t.wait(150)
@@ -69,6 +74,8 @@ def played(score, first=0, last=64, name=None, only=None, **options):
 def in_tune(track, name):
     t = Take(f'tuning-{name}', SCALE_BPM)
     t.wide = name in ('stab', 'pad')
+    if name == 'pad':
+        call_moment(t, PITCHED_PAD_MOMENT)
     t.midi((0xB0 | track, CONTROL['filter'], 64))
     t.start()
     t.scale = [(i, 0.8, note, 100) for i, note in enumerate(SCALE)]
