@@ -71,3 +71,53 @@ wait 300
 end
 tap PAD1
 wait 440
+
+given sustaining-bass
+down PATCH
+given hold
+wait 100
+tap PAD4
+up PATCH
+wait 500
+
+given slow-pad
+down PATCH
+given hold
+wait 100
+tap PAD14
+up PATCH
+wait 500
+
+given sweep-pad
+down PATCH
+given hold
+wait 100
+tap PAD15
+up PATCH
+wait 500
+
+given pitched-pad
+down PATCH
+given hold
+turn K1 8 over 600
+wait 100
+tap PAD13
+up PATCH
+wait 500
+
+given held-stab
+down PATCH
+given hold
+wait 100
+tap PAD11
+up PATCH
+wait 500
+
+given tailed-kit
+down PATCH
+given hold
+turn K1 16 over 600
+wait 100
+tap PAD5
+up PATCH
+wait 500

@@ -42,7 +42,10 @@ listen note 400
 during note tap U1 200
 note sound
 note starts within 15
-note pitch 32.7
+given sustaining-bass
+listen tuned 400
+during tuned tap U1 200
+tuned pitch 32.7
 writes none
 
 case twelve-drums-under-the-left-hand
@@ -79,6 +82,7 @@ hard louder than soft by 6
 case filter-one-knob-both-ways
 covers k4:s
 in S K
+given sustaining-bass
 knob K4 named FILTER
 knob K4 is 0
 down U1
@@ -96,6 +100,7 @@ up U1
 case resonance
 covers k5
 in S
+given sustaining-bass
 dial K4 -60
 down U1
 wait 200
@@ -110,6 +115,7 @@ up U1
 case drive-keeps-loudness
 covers k6:s
 in S
+given sustaining-bass
 knob K6 is 0
 down U1
 wait 200
@@ -150,6 +156,7 @@ knob K7 steps through -12 -10 -9 -7 -5 -4 -2 0 2 3 5 7 8 10 12
 case shape-both-ways
 covers k8:s
 in S
+given sustaining-bass
 knob K8 is 0
 down U1
 wait 200
@@ -206,6 +213,7 @@ live lacks key U20
 case loops-level-leaves-drums
 covers f2 f3
 in S
+given sustaining-bass
 given beat
 given bass
 listen both 2000
@@ -250,6 +258,7 @@ now same as was
 case wheel-and-mod
 covers pitch-wheel mod-wheel
 in S K
+given sustaining-bass
 down U13
 wait 200
 listen middle 300
@@ -268,6 +277,7 @@ repeat 3
 tap PATCH
 wait 40
 end
+given sweep-pad
 down PARA
 given hold
 knob K2 named MOTION
@@ -290,6 +300,7 @@ up U13
 case pedal-holds-the-sound-not-the-drums
 covers pedal
 in S
+given sustaining-bass
 pedal down
 listen held 1500
 during held tap U13 100

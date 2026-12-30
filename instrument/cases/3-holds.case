@@ -1,6 +1,7 @@
 case fx-throw-of-an-accent
 covers low-white-keys@fx fx@tap
 in S
+given tailed-kit
 listen dry 2000
 during dry tap L3
 wait 1000
@@ -429,6 +430,7 @@ repeat 3
 tap PATCH
 wait 40
 end
+given pitched-pad
 down U13
 down U20
 wait 200
@@ -472,6 +474,7 @@ repeat 3
 tap PATCH
 wait 40
 end
+given slow-pad
 down FX
 wait 400
 down U13

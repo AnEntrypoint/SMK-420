@@ -176,6 +176,7 @@ one lacks drum L3
 case arp-rolls-the-bass
 covers arp@tap
 in S K
+given sustaining-bass
 given beat
 down KB
 given hold
@@ -302,6 +303,7 @@ tap PATCH
 wait 40
 tap PATCH
 wait 40
+given held-stab
 tap CHORD
 light CHORD on
 down U13
