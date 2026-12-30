@@ -117,7 +117,8 @@ These were in the "not looked into" line above. Run on package run 52681922975 (
   screen's lines), and emptying needs OCTAVE + held 1 s, as the screen says and `store_test.c` holds.
 - `a-hanging-note-is-let-go-on-the-ko`: firmware. UNDO + PLAY sent only CC 123 to the KO, which MIDI does not allow in
   place of note offs. The keys held on the KO now get theirs first (`instrument_test.c`). Whether a KO II obeys CC 123 is
-  not known. The package offered on the site (ae52eba) lacks this.
+  not known. Passes on run 52779022232 (b30823c; controls run 52779022186 green). The package offered on the site (ae52eba)
+  lacks this.
 - `where-the-keys-go-is-shown-on-the-mc-side`: still fails, a limit of the runner. The picture shows `KEYS NOW PLAY` and
   `MC-420` twice; `screen has` reads only the view's text lines and modes, and `stage.h` draws these words from
   `keys_to`, a number. No host test reads this page on the MC-420's side.
