@@ -142,3 +142,23 @@ keyboard must do. Each was the case.
   no fixed place to each other; both are now taken on `at beat`. A drum struck at the very end of a take is cut with it, so `given beat` taken that way has three
   kicks, which the stab hid; the case strikes its first kick at the start of the take. Without the turn, or turned by 4, `moved` fails as it should.
 - `check.py` now reads a length after `at beat tap`, which the tool always took.
+
+## Turn cases at FX, KNOB BANK, drum reverb and FILTER of runs 52681922975 and 52753815285
+
+Each reproduced with `smk37` on the ae52eba package and measured with checks that cannot hold, which print both values.
+
+One firmware fault. FX K4 TONE rested at -28, not the -30 of the map, in picture and sound: a two-way value has a dead zone of 246 steps on each side
+(`scr_from_middle`, `snd_two_sided`) and the start value 5734 did not count it. It is 5562 now (`controls/map.h`).
+
+The rest were cases:
+- `each-k4-at-fx-s`, second check: with the shown lead -100 to +100 moved the tail's brightness by 0.75 octaves. It is played on the stab with REVERB 100 (over 1).
+- `each-k1-at-fx-s`, `each-k2-at-fx-s`: the shown lead's tail at REVERB 60 and DELAY 80 lay under the -66 dB floor where the check looks, so the sends are
+  100 and the quiet side is `or silent`. `each-l1-at-fx-s`, `each-l3-at-fx-s`, `each-l12-at-fx-s`: the quiet side is silence itself, which a level comparison
+  takes only with `or silent`; each now also asks that the loud side `sound` there.
+- `each-l11-at-fx-s`: the lead's notes run into each other at 31.25 ms; on the bass of power-on the level rises every 30 to 35 ms. `after a click` waits
+  200 ms before it listens: from the instant of the press the first rises are 15 ms apart at some phases (also seen at 60 and 130 ms), and the check reads
+  only the first three.
+- `each-k7-at-knob-bank-s`: SHIMMER adds the octave and hardly moves the whole level (+0.3 dB); above 800 Hz from 900 ms it is 17 dB louder. That is asked.
+- `each-k1-at-fader-bank-drum-key-s-s`: the start kit's L3 with REVERB 100 is -65 dB after 500 ms; the psydub kit's is -53 dB.
+- `each-k4-at-patch-s-s`, `each-k4-at-scale-s-s`: the bass of power-on is a lone low tone (6.27 octaves, 6.01 at -100), so no lowpass can darken it by an
+  octave. They play the pad of power-on, where -100 darkens by 4.5 octaves.
