@@ -115,3 +115,10 @@ Nothing is published or opened upstream.
 
   Neither audible cut alone is enough, and both changes to the jobs are worse than the order there is. The last two audible cuts
   together are not measured.
+- The overload guard with the set applied (counters put into a trial build, `fit`'s cases, six start points, run 52675658636): in
+  13 notes and 12 drums without moves no step of it fires, the first core takes 522 to 534 us and the second 469 to 482; with 96
+  moves it halves and narrows parts and dulls drums in thousands of blocks, lets up to 3 quiet tails go (no loud one), and the
+  first core takes up to 568 us, the second up to 502, 567 at a press that recalls; nothing is starved or late. Without the set
+  the same moves case also fires it (23,287 blocks halved and narrowed, 6,812 dulled, no voice let go, run 52674620876), so the
+  guard is not new with the set, the voices let go are. The owner's dispatcher allowed the set over 445 only if no block reached
+  the guard, so the fix is not applied.
