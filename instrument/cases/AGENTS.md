@@ -177,5 +177,10 @@ The rest were cases:
 - Proven by host tests (`link_test.c`, `rig_test.c`) and the case (screen only: the runner feeds no USB audio). Not proven:
   that a keyboard plays the computer's sound at all with our firmware, how the two paths sound, and the block time with a
   side taken (by instruction count about 2 us more in 725; nothing changes while both are plain).
+- On package run 52817703409 (cb5920a) the case passes on S and K (cases run 52823812502; controls run 52817703534
+  green). `fit` with both plain: at most 555.7 us on the first core with 96 moves, 527.5 and 479.1 with 13 notes and 12
+  drums, no block missed. `sound.yml` job `target (random-0)` fails as it did before this change (run 52467249084).
+- Memory is full: `.bss` and the pool took no 256 B more, so the buffer lies in `.late`, where the boot tables were.
+  The package offered on the site (ae52eba) lacks the switch.
 - Checked: the fifteen FX, FILTER and drum cases above play right in S and K on firmware run 52783458906 (9f269b7, probe run 52794023572); the site package
   (ae52eba) has the old TONE start and differs from main.
