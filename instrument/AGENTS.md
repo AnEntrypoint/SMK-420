@@ -95,3 +95,10 @@ Nothing is published or opened upstream.
   moves from 433 to 563 us; the second core from 231, 330, 371, 374 and 342 to 211, 425, 466, 474 and 494 us (runs 52561009395
   and 52561068666, one start point each). No block was late or starved. The line needs 118 us off the first core; the two cores
   differ by 69 us there, so sharing the work evenly could give at most half of that and the work itself has to shrink.
+- Over 8 start points the worst first-core block is 438.9 us on main (median 432.8, run 52652956517 gives the set applied:
+  559.7, median 504.4; main alone run 52652933967).
+- The worst block of one profiled take with the set (run 52655736785, `where.yml`, 504 us, block 2732): 135 us of controls before
+  the jobs are released while the second core has only the effects (86 us) to do, then 333 and 322 us of jobs on the two
+  cores, ending 12 us apart, then 31 us of mix. All of it cut in half is 453 us, so no sharing of work between the cores and no
+  other order of the jobs brings that block under 445; only cheaper sound does. `-O3` does not link (2542 B over fast memory,
+  run 52646804800).
