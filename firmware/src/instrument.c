@@ -327,7 +327,7 @@ static void far_lost(int32_t *out, uint32_t n)
     said_last[0] = said_last[1] = rig_master = 0.0f;
 }
 
-static int32_t inputs_heard[2u * SND_BLOCK] __attribute__((section(".pool"), aligned(4)));
+static int32_t inputs_heard[2u * SND_BLOCK] __attribute__((section(ZEROED_AT_START), aligned(4)));
 static uint32_t inputs_routed;
 
 static void inputs_take(void)
