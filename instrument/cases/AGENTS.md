@@ -125,3 +125,20 @@ These were in the "not looked into" line above. Run on package run 52681922975 (
   the effects or plain) on both machines, but alone the firmware has no such switch: `player.h` always says `PLAIN`, low
   G# and A# only reach an MC-420, and USB sound is mixed after the instrument. The GLOBE page alone still offers
   `G# INPUT 1` and `A# INPUT 2`. The case also takes PLAIN for the switched state, though it is the resting one.
+
+## Held loop, PARA and SEQ K3 cases of runs 52681922975 and 52753815285
+
+All reproduced with `smk37` on the ae52eba package before the change and played right on it after. None was a firmware fault; no check was loosened in what the
+keyboard must do. Each was the case.
+
+- `each-f2-at-para-s`, `each-f4-at-para-s`: DECAY or RELEASE at the bottom leaves the recording silent from 800 or 900 ms, as asked for, and a level comparison
+  fails on a silent side unless the line ends in `or silent` (judge.rs), which F3 already had. The high side still has to stand that far above silence.
+- `para-tap-lights-when-the-sound-leaves-its-base`: it turned K4 with no station on, which is the sound's FILTER, not its inside; PARA is faint only for the
+  inside (`INSIDE` in `values.h`). K4 is now turned after the first tap, inside the station.
+- `each-k3-at-seq-s-again`, `each-k3-at-seq-mc-again`: SPEED has five places, so `turn K3 60` stands at 4x after a few clicks and the move is one value all round
+  the loop (read: 4 every 250 ms). Turned down to 1/4 and back up it replays both (read: 4, 0.25, 4). `AWAY` in `turns.py` turns it that way.
+- `start-of-a-held-loop`, four faults of the case. KNOB BANK alone with a pad held is the whole mix's page (K8 says GATE PUMP); START set flat is FADER BANK
+  held, the pad touched, KNOB BANK held. The stab of power-on is gated and strikes twice a note, so one that stands is picked. Stab and kick were recorded at
+  no fixed place to each other; both are now taken on `at beat`. A drum struck at the very end of a take is cut with it, so `given beat` taken that way has three
+  kicks, which the stab hid; the case strikes its first kick at the start of the take. Without the turn, or turned by 4, `moved` fails as it should.
+- `check.py` now reads a length after `at beat tap`, which the tool always took.

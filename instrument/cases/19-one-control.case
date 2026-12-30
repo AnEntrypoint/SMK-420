@@ -1,29 +1,41 @@
 case start-of-a-held-loop
 covers k1-k8@pad-held,-or-touched-under-fader-bank:s
 in S K
-given beat
+given dry
+given roots-standing
 tap PATCH
 wait 40
 tap PATCH
 wait 100
-tap PAD2
-wait 440
+at beat tap PAD2
+wait 40
 repeat 4
-tap U13 200
-wait 300
+at beat tap U13 60
+wait 40
 end
-tap PAD2
+at beat tap PAD2
+wait 440
+at beat tap PAD1 20
+tap L1 20
+repeat 3
+at beat tap L1
+wait 40
+end
+at beat tap PAD1
 wait 440
 listen before 2000
 before onsets 4 every 500
-down PAD2
-wait 150
+down FB
+wait 400
+tap PAD2
+wait 100
 down KB
-wait 60
+wait 100
 knob K8 named START
 turn K8 2 over 60
+wait 100
 up KB
-up PAD2
+up FB
 wait 2500
 listen moved 2000
 moved onsets at 0 250 500 750 1000 1250 1500 1750

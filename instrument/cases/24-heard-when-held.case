@@ -45,11 +45,12 @@ covers para@tap:s
 in S
 tap PATCH
 wait 40
-dial K4 -40
 wait 100
 tap PARA
 wait 100
 light PARA on
+turn K4 -30 over 600
+wait 100
 tap PARA
 wait 100
 light PARA faint

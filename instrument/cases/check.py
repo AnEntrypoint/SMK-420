@@ -21,7 +21,7 @@ N = r'\d+(\.\d+)?'
 W = r'[a-z][a-z0-9]*'
 MEASURE = r'(level|brightness|pitch|repeats|time|length|width|movement)'
 LINES = [
-    rf'(wait|beats) {N}', rf'tap {TOUCH}( \d+)?( vel \d+)?', rf'(down|up) {TOUCH}', r'pedal (down|up)', r'at beat tap ' + TOUCH,
+    rf'(wait|beats) {N}', rf'tap {TOUCH}( \d+)?( vel \d+)?', rf'(down|up) {TOUCH}', r'pedal (down|up)', r'at beat tap ' + TOUCH + r'( \d+)?',
     rf'turn K[1-8] -?\d+ over \d+', rf'dial K[1-8] {VALUE}', r'(preset )?fader F[1-4] \d+', r'wheel (PITCH|MOD) (top|middle|bottom)',
     rf'repeat \d+', rf'each( {TOUCH})+', 'end', r'given [a-z-]+', 'fill all pads', 'power off-on', 'clear( writes)?', 'count presses', r'presses are \d+',
     rf'listen {W} \d+', rf'during {W}( at \d+)? tap {TOUCH}( \d+)?( vel \d+)?',

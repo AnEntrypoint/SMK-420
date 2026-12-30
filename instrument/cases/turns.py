@@ -60,6 +60,8 @@ def listened(name, play):
     if 'let go' in play: return held + ['wait 500'] + go + ['wait 600', f'listen {name} {ms}', *[f'tap {line.split()[1]}' for line in held[:1]], 'wait 600']
     return (held + ['wait 600'] if held else []) + [f'listen {name} {ms}'] + [line.replace('NAME', name) for line in during] + (go + ['wait 400'] if held else [])
 
+AWAY = {('k3@seq', 'K3'): ['turn K3 -60 over 1200', 'turn K3 60 over 600']}
+
 def turned(control, way, far, over=0):
     if control[0] == 'F': return [f'fader {control} {600 if way == "low" else 500}', f'fader {control} {0 if way == "low" else 1023}', 'wait 200']
     if over: return [f'turn {control} {-over // 10 if way == "low" else over // 10} over {over}', 'wait 250']
@@ -99,14 +101,14 @@ def built(line):
                   *inside, *(['wait 800'] if inside else []), *up, 'wait 400', *seen, *(['wait 800'] if seen else []), *listened('high', play), *down, *(['knob ' + control + ' is 95'] if after == 'stays 95' else value(control, high)), *up]
     elif after == 'while down':
         press = ['tap U13 60', 'wait 100'] if play == 'after a click' else []
-        lines += [*down, *press, f'down {control}', *([] if press else ['wait 60']), *listened('high', play), f'up {control}', *up, 'wait 600', *listened('after', play), *([] if press else ['after same as rest'])]
+        lines += [*down, *press, f'down {control}', 'wait 200' if press else 'wait 60', *listened('high', play), f'up {control}', *up, 'wait 600', *listened('after', play), *([] if press else ['after same as rest'])]
     else:
         lines += [*down, *calm, f'tap {control}', *(['screen changes within 2000 ms'] if calm and len(calm) and control[0] == 'L' and '@patch' not in row else []), 'wait 200', *up, 'wait 400', *seen, *(['wait 800'] if seen else []), *listened('high', play)]
     cases = [lines + last + judged(heard)]
     if after == 'repeats':
         loop = play if loops else 'bass loop' if 'drum' not in play and play != 'kick' else 'beat'
         down, up = opened(row, control, False, far, loop)
-        away = [f'fader {control} 700', f'fader {control} 100'] if control[0] == 'F' else [f'turn {control} 60 over 1200']
+        away = AWAY.get((row, control), [f'fader {control} 700', f'fader {control} 100'] if control[0] == 'F' else [f'turn {control} 60 over 1200'])
         if '@fader-bank-+-drum-key' in row: down = [one.replace('L3', 'L1') for one in down]
         cases.append([f'case {title}-again', *about, *PLAY[loop][0], 'wait 1000', *down, *away, 'wait 2500', f'knob {control} is moving', *up, 'wait 300', 'listen one 2000', 'listen two 2000', 'two sound', 'two same as one'])
     return cases
