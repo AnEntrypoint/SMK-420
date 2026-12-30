@@ -7,6 +7,7 @@ const HANDS: [&str; 14] = ["come", "before", "moves", "shapes", "loops", "player
 const GOAL_US: f64 = 0.5 * 725.6;
 const HIGHEST_YET_US: f64 = 445.0;
 const LIMIT_US: f64 = if HIGHEST_YET_US > GOAL_US { HIGHEST_YET_US } else { GOAL_US };
+const CHORDS_LIMIT_US: [f64; 2] = [600.0, 520.0];
 const CHORDS: [&[u8]; 5] = [&[36, 43], &[60, 67], &[60, 63, 67, 70], &[48, 55, 60, 63, 67], &[36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47]];
 
 const NORMAL: [&[u8]; 5] = [&[36], &[], &[60, 63, 67], &[], &[36, 42, 46]];
@@ -222,9 +223,10 @@ fn main() {
         println!("    the hands' longest block: {}", HANDS.iter().zip(&run.worst).map(|(name, us)| format!("{name} {us:.1}")).collect::<Vec<_>>().join(", "));
         for (name, most, whole) in &run.acts { println!("    the controls at {name}: {most:.1} us at most, the first core {whole:.1}"); }
         r.expect(&format!("{set}: no block missed"), run.blocks > 3000 && run.starved == 0 && run.late == 0);
-        for (core, at) in [("first", 7), ("second", 10)] {
+        for (core, at, chords_limit) in [("first", 7, CHORDS_LIMIT_US[0]), ("second", 10, CHORDS_LIMIT_US[1])] {
+            let limit = if *drums == 0 { LIMIT_US } else { chords_limit };
             println!("    the {core} core: {:.1} us at most, {:.0} % of a block; the aim is 30 to 50 %", run.most[at], run.most[at] / 7.256);
-            r.expect(&format!("{set}: the {core} core within {LIMIT_US:.0} us"), run.most[at] > 0.0 && run.most[at] < LIMIT_US);
+            r.expect(&format!("{set}: the {core} core within {limit:.0} us"), run.most[at] > 0.0 && run.most[at] < limit);
         }
     }
     r.expect("96 moves ran in the heaviest set", runs.last().is_some_and(|(_, _, run)| run.moves == 96));

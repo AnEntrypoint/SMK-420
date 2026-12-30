@@ -5,7 +5,7 @@ The package of 69b0144 (run 51843145302) runs on the owner's keyboard since 26 D
 
 **Shown on GitHub Actions**
 - Controls, screen, link, bounds and the emulated rig: green; each check has planted faults that it catches.
-- Time: every set of the fit list under 445 us a block on the first core, the tightest 428.5 (run 51800896737; the last package is run 51829798183). Idle keys cost nothing in the input scan.
+- Time: the normal set of `fit` under 445 us a block on both cores, the cases with 13 notes under 600 us on the first and 520 on the second since the start applies the shown set (`AGENTS.md`, "Time on the first core and the state at power-on"); before that every set was under 445 (run 51800896737). Idle keys cost nothing in the input scan.
 - Storage: the model of STORE plays every scene with power cuts, 96 million comparisons, none wrong, and the proofs of the flash map hold (run 51799653438).
   Its scene S24 now also loads loops with values of their own and catches the two planted faults it had missed (run 51781564727).
 - Stored sets, messages, UNDO and moves: the audit's own programs (`audit-parsers`) are green but for the one named below. On 25 December they led to repairs in
@@ -166,7 +166,7 @@ GitHub drops these artifacts on 2027-01-10, and that of 69b0144 (run 51843145302
 **Green on f4b1fa3:** `firmware`, `controls`, `links`, `screen`, `bounds`, `rig`, `wifi` (both builds), `site`. `sound` is red in random-0 only, as before.
 
 **Time and room, thin**
-- Longest block on the first core, of 445 allowed: 442.8 us default, 439.9 us Wi-Fi. The number moves by up to 18 us with changes that only shift code and data: the Wi-Fi build of 040b9c9 measured 451.4 and passed again after one field moved.
+- Longest block on the first core before the start applied the shown set, of the 445 then allowed: 442.8 us default, 439.9 us Wi-Fi. The number moves by up to 18 us with changes that only shift code and data: the Wi-Fi build of 040b9c9 measured 451.4 and passed again after one field moved.
 - Fast memory: about 1.4 KB free. `.data` and `.bss`: about 800 B free with Wi-Fi.
 
 **Audits**

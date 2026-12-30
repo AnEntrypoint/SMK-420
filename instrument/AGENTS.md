@@ -79,46 +79,25 @@ Nothing is published or opened upstream.
   instruction and data caches, 8-way, 32-byte data lines, and `hal/fm1_cache.h` leaves 4 KB of the data cache. Flash costs in
   the emulator are not those of the chip until a probe on a keyboard says so.
 
-- `instrument_begin` shows the first family's set but the engine is not given it: the four parts play the rig's start
-  patches, not the shown sounds, with no sends, until something applies the set, and FX is lit because the zero sends
-  differ from the sounds' own. This is a known fault, kept because the fix does not fit the time. Calling `instrument_everything` at the end of `instrument_begin` and
-  `set_fresh` for each sound in `set_make` cures it (the cases about sounds, moments and stored sets then pass), and the
-  fit check then measures 456 to 542 us against its 445 on the first core, and up to 474 us on the second (run 52434929428).
-  Without the sends it is as high (run 52442303750), without the FILTER high-pass too (run 52442309050).
-- The extra time is what the shown sounds cost to play, not the act of loading them, so loading earlier or in slices does
-  not help (`instrument_refresh` already takes 12 jobs a turn). In the heaviest runs the lead and pad parts have a brightness
-  `excess` above 0 with their own patches and are drawn at the full rate: lead 31 to 62 us, pad 147 to 324 us on average
-  (part patches, `excess` and fit compared with and without the fix, runs 52561009395 and 52561068666).
-- A recalled moment and a stored start set apply everything, so the keyboard reaches that load in use; `emu/src/bin/fit.rs`
-  measures the lighter state of a fresh start. Freeing time, and measuring the applied state, come before the fix.
-- With the set applied, the longest first-core block of `fit` goes from 278 to 249, 375 to 472, 413 to 520 and 530, and with 96
-  moves from 433 to 563 us; the second core from 231, 330, 371, 374 and 342 to 211, 425, 466, 474 and 494 us (runs 52561009395
-  and 52561068666, one start point each). No block was late or starved. The line needs 118 us off the first core; the two cores
-  differ by 69 us there, so sharing the work evenly could give at most half of that and the work itself has to shrink.
-- Over 8 start points the worst first-core block is 438.9 us on main (median 432.8, run 52652956517 gives the set applied:
-  559.7, median 504.4; main alone run 52652933967).
-- The worst block of one profiled take with the set (run 52655736785, `where.yml`, 504 us, block 2732): 135 us of controls before
-  the jobs are released while the second core has only the effects (86 us) to do, then 333 and 322 us of jobs on the two
-  cores, ending 12 us apart, then 31 us of mix. All of it cut in half is 453 us, so no sharing of work between the cores and no
-  other order of the jobs brings that block under 445; only cheaper sound does. `-O3` does not link (2542 B over fast memory,
-  run 52646804800).
-- Tried with the set applied, first core least / median / most over 8 start points (`phase.yml`):
-
-  | build | us | run |
-  | --- | --- | --- |
-  | main, set not applied | 426 / 433 / 439 | 52652933967 |
-  | set applied | 497 / 504 / 560 | 52652956517 |
-  | lead and pad at half rate (audible) | 473 / 484 / 490 | 52653021267 |
-  | lead and pad stacks at most 3 wide (audible) | 485 / 511 / 519 | 52653052069 |
-  | pad in 4 pieces instead of 3 | 494 / 568 / 576 | 52659734056 |
-  | pad jobs before the lead job | 514 / 559 / 567 | 52659743406 |
-
-  Neither audible cut alone is enough, and both changes to the jobs are worse than the order there is. The last two audible cuts
-  together are not measured.
-- The overload guard with the set applied (counters put into a trial build, `fit`'s cases, six start points, run 52675658636): in
-  13 notes and 12 drums without moves no step of it fires, the first core takes 522 to 534 us and the second 469 to 482; with 96
-  moves it halves and narrows parts and dulls drums in thousands of blocks, lets up to 3 quiet tails go (no loud one), and the
-  first core takes up to 568 us, the second up to 502, 567 at a press that recalls; nothing is starved or late. Without the set
-  the same moves case also fires it (23,287 blocks halved and narrowed, 6,812 dulled, no voice let go, run 52674620876), so the
-  guard is not new with the set, the voices let go are. The owner's dispatcher allowed the set over 445 only if no block reached
-  the guard, so the fix is not applied.
+- The start applies the whole shown set: `instrument_begin` calls `instrument_everything` and `set_make` calls `set_fresh` for
+  each sound. Without both, the four parts play the rig's start patches, not the shown sounds, with no sends, and FX is lit.
+- That costs what the shown sounds cost to play: lead and pad are brighter than half the rate carries and are drawn at the full
+  rate. So `fit` allows 600 us on the first core and 520 us on the second in the cases with 13 notes (with and without the 96
+  moves), where it allowed 445. The normal set stays at 445 on both cores, and no case may have a starved or late block. The
+  owner's dispatcher decided this: the right sounds at power-on over the margin, with the block itself 725 us and the sound core's
+  overload guard planned around 616.
+- Measured over six start points in a trial build with guard counters (run 52675658636): 13 notes and 12 drums 522 to 534 us on
+  the first core and 469 to 482 on the second; with 96 moves up to 568 and 502, 567 in the block of a press that recalls. The
+  Wi-Fi build, one start point: 529 and 481 (run 52674594752).
+- Guard: in the normal set and in 13 notes without moves no step of it fires (the ordinary request for half the rate under load
+  does, with and without the set). With 96 moves it halves parts in about 15,000 to 68,000 blocks, narrows them in about 11,000,
+  dulls drums in about 6,500 and lets up to 3 quiet tails go, never a loud voice. Without the set the same case already halves
+  and narrows 23,287 blocks and dulls 6,812, with no voice let go (run 52674620876). Up to 3 quiet tails there are accepted;
+  any of these steps in normal play, a loud voice let go, a block of 616 us or a missed block is not.
+- The 445 us line could not be kept by sharing work: in one profiled block (run 52655736785, `where.yml`, 504 us) there are 135 us
+  of controls before the jobs are released while the second core has only the effects (86 us), 333 and 322 us of jobs ending
+  12 us apart, and 31 us of mix; all of it cut in half is 453 us. `-O3` does not link (2542 B over fast memory, run 52646804800).
+  Tried over 8 start points (`phase.yml`), first core least / median / most, set applied 497 / 504 / 560 (run 52652956517):
+  lead and pad at half rate, audible, 473 / 484 / 490 (run 52653021267); their stacks at most 3 wide, audible, 485 / 511 / 519
+  (run 52653052069); the pad in 4 jobs instead of 3, 494 / 568 / 576 (run 52659734056); the pad jobs before the lead job,
+  514 / 559 / 567 (run 52659743406).
