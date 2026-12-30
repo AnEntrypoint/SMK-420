@@ -90,6 +90,8 @@ Names are those of `instrument/controls/map.h` and the words of `instrument/scre
   `has`; press the keys a little after `listen` (`arp-goes-the-way-it-is-told`, hold short enough for one note).
 - Calling an empty set place changes nothing and says NOTHING THERE (`bring_asks`), so the loops stay.
 - On the STORE page one click of K1 or K8 is one step, counted like every knob with places (`clicks_of`).
+- Power-on set and the full run: efa334b had 121 non-required FAIL lines, 61 names (run 52591668403); ae52eba had 246 lines,
+  111 names (run 52712071486), 65 of the names new, none required.
 - The start applies the shown set, so what is heard at power-on is what the screen names (OFF BEAT, TALKER, REED GATE, INHALE):
   short, gated or unpitched sounds. Until then the engine's own start patches played, which are in no bank, and several cases
   leaned on them. A case that needs a note that stands, a pitch, or a drum tail now picks a shown sound for it by a
