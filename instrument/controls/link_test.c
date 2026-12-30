@@ -671,6 +671,28 @@ static void input_levels(void)
     for (uint32_t n = 0; n < 7; n++) EXPECT("the level in dB", scr_input_level(LEVEL_AT[n][0]) == LEVEL_AT[n][1]);
 }
 
+static void inputs_alone_go_through_the_effects_or_plain(void)
+{
+    fresh(0);
+    press(GLOBE);
+    wait(400);
+    looks();
+    EXPECT("both plain at rest", !strcmp(view.modes[SCR_MODE_IN1], "PLAIN") && !strcmp(view.modes[SCR_MODE_IN2], "PLAIN") && !in.inputs_fx);
+    instrument_key(&in, LOW_GS, 100); wait(60); instrument_key(&in, LOW_GS, 0);
+    looks();
+    EXPECT("G# takes the first through the effects", in.inputs_fx == 1u && !strcmp(view.modes[SCR_MODE_IN1], "FX") && !strcmp(view.modes[SCR_MODE_IN2], "PLAIN"));
+    instrument_key(&in, LOW_AS, 100); wait(60); instrument_key(&in, LOW_AS, 0);
+    looks();
+    EXPECT("A# the second", in.inputs_fx == 3u && !strcmp(view.modes[SCR_MODE_IN2], "FX"));
+    let(GLOBE);
+    press(GLOBE);
+    wait(400);
+    instrument_key(&in, LOW_GS, 100); wait(60); instrument_key(&in, LOW_GS, 0);
+    looks();
+    EXPECT("they stay, and G# takes the first back", in.inputs_fx == 2u && !strcmp(view.modes[SCR_MODE_IN1], "PLAIN") && !strcmp(view.modes[SCR_MODE_IN2], "FX"));
+    let(GLOBE);
+}
+
 static void input_level_from_our_side(void)
 {
     fresh(1);
@@ -1097,6 +1119,7 @@ int main(void)
     input_levels();
     station_values();
     input_level_from_our_side();
+    inputs_alone_go_through_the_effects_or_plain();
     their_moves();
     sustains();
     crowded();

@@ -329,17 +329,30 @@ covers low-octave@globe
 in S K
 down GLOBE
 given hold
+screen has "PLAIN"
+screen lacks "FX"
+tap L9
+wait 200
+screen has "FX"
+screen has "PLAIN"
+tap L11
+wait 200
+screen has "FX"
+screen lacks "PLAIN"
+up GLOBE
+wait 200
+down GLOBE
+given hold
+screen has "FX"
 screen lacks "PLAIN"
 tap L9
 wait 200
+screen has "FX"
 screen has "PLAIN"
-tap L9
-wait 200
-screen lacks "PLAIN"
 tap L11
 wait 200
 screen has "PLAIN"
-tap L11
+screen lacks "FX"
 up GLOBE
 
 case drums-leave-the-low-keys-on-the-mc-side

@@ -122,10 +122,7 @@ These were in the "not looked into" line above. Run on package run 52681922975 (
 - `where-the-keys-go-is-shown-on-the-mc-side`: still fails, a limit of the runner. The picture shows `KEYS NOW PLAY` and
   `MC-420` twice; `screen has` reads only the view's text lines and modes, and `stage.h` draws these words from
   `keys_to`, a number. No host test reads this page on the MC-420's side.
-- `inputs-switch-between-effects-and-plain`: still fails, not built. The map gives INPUT 1 and 2 (sound by USB, through
-  the effects or plain) on both machines, but alone the firmware has no such switch: `player.h` always says `PLAIN`, low
-  G# and A# only reach an MC-420, and USB sound is mixed after the instrument. The GLOBE page alone still offers
-  `G# INPUT 1` and `A# INPUT 2`. The case also takes PLAIN for the switched state, though it is the resting one.
+- `inputs-switch-between-effects-and-plain`: built, see the section on the inputs at the end.
 
 ## Held loop, PARA and SEQ K3 cases of runs 52681922975 and 52753815285
 
@@ -163,3 +160,20 @@ The rest were cases:
 - `each-k1-at-fader-bank-drum-key-s-s`: the start kit's L3 with REVERB 100 is -65 dB after 500 ms; the psydub kit's is -53 dB.
 - `each-k4-at-patch-s-s`, `each-k4-at-scale-s-s`: the bass of power-on is a lone low tone (6.27 octaves, 6.01 at -100), so no lowpass can darken it by an
   octave. They play the pad of power-on, where -100 darkens by 4.5 octaves.
+
+## GLOBE G# and A#: the inputs on the SMK alone
+
+- The keyboard can take the sound: its USB device is UAC1 duplex, one stereo stream from the computer (`usb_audio_desc.h`,
+  `smk.c` mixes it). There is no analog input. So INPUT 1 and INPUT 2 alone are the left and the right channel of that
+  stream (our reading of the spec's "sound coming in by USB: through the effects, or plain"); with an MC-420 linked the
+  two keys and the words stay its own two inputs.
+- The case failed for a firmware defect (no switch alone, the screen always `PLAIN`) and was wrong too: it took `PLAIN`,
+  the resting word, for the switched state. It now asks `PLAIN` and no `FX` at rest, each key alone, both, that the
+  switch stays after GLOBE is let go, and back.
+- A side taken goes into the rig's sum before pump, low cut, sweep, gate, tape stop, the master filter and the limiter,
+  one block (0.73 ms) later than plain, turned by OUTPUT (0 dB is the plain level). No reverb or delay send: throws are
+  for the sound in hand and the accents. The limiter acts above -12 dBFS, so a loud computer is held down only when taken.
+  A DAW that both records and monitors the keyboard hears a loop on a taken side. K1 stays the MC-420's input level.
+- Proven by host tests (`link_test.c`, `rig_test.c`) and the case (screen only: the runner feeds no USB audio). Not proven:
+  that a keyboard plays the computer's sound at all with our firmware, how the two paths sound, and the block time with a
+  side taken (by instruction count about 2 us more in 725; nothing changes while both are plain).

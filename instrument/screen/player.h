@@ -357,7 +357,8 @@ static void screen_player(screen_live_t *s, const instrument_t *i, uint32_t now_
     for (uint32_t m = 0; m < MOMENTS; m++) v->filled |= (uint16_t)((i->moment[m].used != 0) << m);
     v->modes[SCR_MODE_LOW_KEYS] = i->route.drums_low ? "DRUMS" : "KEYS";
     v->modes[SCR_MODE_LENGTHS] = i->loops.any_beat ? "ANY BEAT" : "POWERS";
-    v->modes[SCR_MODE_IN1] = v->modes[SCR_MODE_IN2] = "PLAIN";
+    v->modes[SCR_MODE_IN1] = (mc_there(i) ? i->far.switches & FAR_IN1 : i->inputs_fx & 1u) ? "FX" : "PLAIN";
+    v->modes[SCR_MODE_IN2] = (mc_there(i) ? i->far.switches & FAR_IN2 : i->inputs_fx & 2u) ? "FX" : "PLAIN";
     v->choices = (uint16_t)scr_player_choices(i);
     v->state = scr_player_state(s, i, v, s->extra.drum_held ? (uint32_t)PAGE_LOOPS : v->page, drum);
     v->chosen = 0;

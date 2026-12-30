@@ -327,10 +327,22 @@ static void far_lost(int32_t *out, uint32_t n)
     said_last[0] = said_last[1] = rig_master = 0.0f;
 }
 
+static int32_t inputs_heard[2u * SND_BLOCK];
+static uint32_t inputs_routed;
+
+static void inputs_take(void)
+{
+    uint32_t through = mc_there(&instrument) ? 0u : instrument.inputs_fx;
+    float unity = 1.0f / (8388352.0f * 0.35f);
+    if (through && !inputs_routed) memset(inputs_heard, 0, sizeof inputs_heard);
+    inputs_routed = through;
+    snd_rig_take(&rig, inputs_heard, through & 1u ? unity : 0.0f, through & 2u ? unity : 0.0f);
+}
+
 static void instrument_block(int32_t *out, uint32_t n)
 {
     if (!instrument_rests) resting = 0;
-    if (!rig_ready || resting >= REST_BLOCKS) { memset(out, 0, 2u * n * sizeof *out); rig_master = said_last[0] = said_last[1] = 0.0f; return; }
+    if (!rig_ready || resting >= REST_BLOCKS) { memset(out, 0, 2u * n * sizeof *out); rig_master = said_last[0] = said_last[1] = 0.0f; inputs_routed = 0; return; }
     if (instrument_rests) resting++;
     uint32_t whole = fm1_ticks(), since;
     hands_since = whole;
@@ -364,6 +376,7 @@ static void instrument_block(int32_t *out, uint32_t n)
     jobs_count.never += never;
     jobs_count.unread += unread;
     since = fm1_ticks();
+    inputs_take();
     snd_rig_mix_apart(&rig, rig_left, rig_right, n);
     cost_add(COST_MIX, since);
     float target = gain_of(instrument.now.value[0][J_OUTPUT]) * (8388352.0f * 0.35f) * (float)(REST_BLOCKS - resting) * (1.0f / (float)REST_BLOCKS), step = (target - rig_master) * (1.0f / (float)SND_BLOCK);

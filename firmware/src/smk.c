@@ -116,9 +116,12 @@ static __attribute__((noinline)) void store_turn(void), lights_turn(void), shown
 static void audio_block(int32_t *out, uint32_t n)
 {
     instrument_block(out, n);
+    uint32_t routed = inputs_routed;
+    if (routed) memset(inputs_heard, 0, sizeof inputs_heard);
     fm1_irq_off();
-    if (usb.up && usb.config && !usb.suspended) ua_audio(out, 0, n, 4096u);
+    if (usb.up && usb.config && !usb.suspended) ua_audio(routed ? inputs_heard : out, routed ? out : 0, n, 4096u);
     fm1_irq_on();
+    for (uint32_t i = 0; routed && i < 2u * n; i++) if (!(routed >> (i & 1u) & 1u)) out[i] = ua_clip24(out[i] + inputs_heard[i]);
     for (uint32_t i = 0; i < 2u * n; i++) out[i] >>= OUT_SHIFT;
     if (sound_opened == OPENS_IN) return;
     for (uint32_t i = 0; i < n; i++) {

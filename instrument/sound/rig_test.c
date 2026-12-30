@@ -181,6 +181,30 @@ static void throws(void)
     }
 }
 
+static void taken_in(void)
+{
+    static int32_t came[2u * SND_BLOCK];
+    for (uint32_t i = 0; i < SND_BLOCK; i++) came[2u * i] = came[2u * i + 1u] = (int32_t)(0.3f * 8388352.0f * 0.35f * sinf(6.2831853f * (float)i / (float)SND_BLOCK));
+    float unity = 1.0f / (8388352.0f * 0.35f);
+    begin();
+    snd_rig_take(&rig, came, unity, 0.0f);
+    run(0, 44096);
+    double plain = level_of(22048, 22048);
+    CHECK(peak_of(heard_left, 44096) > 0.29 && peak_of(heard_left, 44096) < 0.31, "an input through the rig peaks at %.3f", peak_of(heard_left, 44096));
+    CHECK(peak_of(heard_right, 44096) == 0.0, "the plain side is taken too");
+    snd_rig_shared(&rig, SND_SHARED_CHOP, 1);
+    run(0, 88192);
+    CHECK(level_of(44096, 44096) < 0.85 * plain, "the gate leaves the input at %.3f", level_of(44096, 44096) / plain);
+    snd_rig_shared(&rig, SND_SHARED_CHOP, 0);
+    snd_rig_shared(&rig, SND_SHARED_TAPE_STOP, 1);
+    run(0, 88192);
+    CHECK(level_of(66144, 22048) < 0.001 * plain, "tape stop leaves the input at %.3f", level_of(66144, 22048) / plain);
+    begin();
+    snd_rig_take(&rig, came, 0.0f, 0.0f);
+    run(0, 4096);
+    CHECK(peak_of(heard_left, 4096) == 0.0, "an input that is not taken is heard");
+}
+
 static void shimmer(void)
 {
     chord();
@@ -758,6 +782,7 @@ int main(int count, char **given)
     sound_change();
     punches();
     throws();
+    taken_in();
     shimmer();
     numbers();
     sources();

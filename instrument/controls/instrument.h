@@ -89,7 +89,7 @@ typedef struct {
     uint8_t tries, hand_was;
     uint32_t touched_ms, drum_ms, dead_ms, far_open_ms, sustained[SOUND_DRUMS][4];
     uint16_t far_pads, far_means, far_touch, far_open, repeats_far;
-    uint8_t slips, acting, act_waits, act_place, drum_by[DRUM_KEYS], families, moves_at, anew, struck_key, struck_hard, live, takes_note, next_sung, next_note, takes_phrase, outside, arps_far, dead, mc_seen, mc_played, picked_far, mc_choice[CHOICES], resample, resample_take;
+    uint8_t slips, acting, act_waits, act_place, drum_by[DRUM_KEYS], families, moves_at, anew, struck_key, struck_hard, live, takes_note, next_sung, next_note, takes_phrase, outside, arps_far, dead, mc_seen, mc_played, picked_far, mc_choice[CHOICES], resample, resample_take, inputs_fx;
 } instrument_t;
 
 enum { FEEDBACK_RUNS_AWAY = VALUE_TOP * 100 / 110, FEEDBACK_FALLS_TO = (VALUE_TOP * 95 + 55) / 110 };
@@ -1142,6 +1142,7 @@ static void globe_choice(instrument_t *i, uint32_t key, int on)
     case LOW_G: i->live = on != 0; i->loops.moved = 0; return;
     case LOW_A: if (on) bring_asks(i, 1u + job_place(J_SET, i->now.value[0][J_SET])); return;
     case LOW_B: return;
+    case LOW_GS: case LOW_AS: if (on) i->inputs_fx ^= key == LOW_GS ? 1u : 2u; return;
     case RESET: if (on) clear_all(i); return;
     default: if (on) says(i, SAYS_NOT_THERE, NOBODY); return;
     }

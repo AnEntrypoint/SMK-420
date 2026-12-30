@@ -66,6 +66,8 @@ typedef struct {
     uint32_t seed, healed;
     uint16_t crowded[SND_KINDS];
     uint8_t place, kick_ducks, mod, low_cut, sweeping, stopping, thrown[SND_TRACKS];
+    const int32_t *taken;
+    float taken_scale[2];
     snd_page_t page[2];
     snd_pair_t returned;
     float wet[SND_LOW], wet_side[SND_LOW], echo[SND_LOW], kick[SND_BLOCK], shine[SND_LOW], ducked, duck_beats, duck_up;
@@ -797,6 +799,16 @@ static void snd_rig_raise(snd_rig_t *r, const float *low, const float *full, flo
     } else if (late > 0.0f) for (uint32_t i = 0; i < SND_LATE; i++) was[i] = 0.0f;
 }
 
+static void snd_rig_take(snd_rig_t *r, const int32_t *frames, float left, float right) { r->taken = frames; r->taken_scale[0] = left; r->taken_scale[1] = right; }
+
+SND_RARE static void snd_rig_takes_in(const snd_rig_t *r, float *left, float *right, uint32_t n)
+{
+    for (uint32_t i = 0; i < n; i++) {
+        left[i] += r->taken_scale[0] * (float)r->taken[2u * i];
+        right[i] += r->taken_scale[1] * (float)r->taken[2u * i + 1u];
+    }
+}
+
 static void snd_rig_finish(snd_rig_t *r, float *left, float *right, uint32_t n)
 {
     const snd_page_t *page = snd_rig_front(r);
@@ -812,6 +824,7 @@ static void snd_rig_finish(snd_rig_t *r, float *left, float *right, uint32_t n)
         left[i] += 0.16f * hiss * snd_noise(&r->seed);
         right[i] += 0.16f * hiss * snd_noise(&r->seed);
     }
+    if (r->taken_scale[0] + r->taken_scale[1] > 0.0f) snd_rig_takes_in(r, left, right, n);
     snd_pulse_pump(&r->pulse, r->position, left, right, n);
     SND_TWO
     for (uint32_t i = 0; i < n; i++) {
