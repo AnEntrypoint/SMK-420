@@ -104,3 +104,24 @@ Names are those of `instrument/controls/map.h` and the words of `instrument/scre
   leaned on them. A case that needs a note that stands, a pitch, or a drum tail now picks a shown sound for it by a
   `given` block; with those, the same checks pass (probe runs 52708224474 and 52708840089). Pressing the pad of the sound
   already in hand changes nothing.
+
+## Group: BT, inputs, pad kinds, emptying, MC side, hanging note (30 December)
+
+These were in the "not looked into" line above. Run on package run 52681922975 (`smk37 52681922975 run <name>`).
+
+- `bt-tap-in-s-shows-alone`, `bt-tap-on-the-ko`: wrong case. Without an MC-420 BT only says ALONE and the light stays dark
+  (`instrument_button`); blue is the MC-420's side. Both now ask dark and ALONE.
+- `pads-show-the-kinds`: wrong case. The runner knows no `on` or `faint` for a pad, only colours, so neither line could ever
+  pass. PAD1 is now watched at 19 or more, PAD2 asked `blue-faint` (17 or less).
+- `empty-frees-a-place`: wrong case. The STORE page fills no dials, so `dial K1` never sees its words (they are in the
+  screen's lines), and emptying needs OCTAVE + held 1 s, as the screen says and `store_test.c` holds.
+- `a-hanging-note-is-let-go-on-the-ko`: firmware. UNDO + PLAY sent only CC 123 to the KO, which MIDI does not allow in
+  place of note offs. The keys held on the KO now get theirs first (`instrument_test.c`). Whether a KO II obeys CC 123 is
+  not known. The package offered on the site (ae52eba) lacks this.
+- `where-the-keys-go-is-shown-on-the-mc-side`: still fails, a limit of the runner. The picture shows `KEYS NOW PLAY` and
+  `MC-420` twice; `screen has` reads only the view's text lines and modes, and `stage.h` draws these words from
+  `keys_to`, a number. No host test reads this page on the MC-420's side.
+- `inputs-switch-between-effects-and-plain`: still fails, not built. The map gives INPUT 1 and 2 (sound by USB, through
+  the effects or plain) on both machines, but alone the firmware has no such switch: `player.h` always says `PLAIN`, low
+  G# and A# only reach an MC-420, and USB sound is mixed after the instrument. The GLOBE page alone still offers
+  `G# INPUT 1` and `A# INPUT 2`. The case also takes PLAIN for the switched state, though it is the resting one.
