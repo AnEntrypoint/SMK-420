@@ -93,7 +93,7 @@ Names are those of `instrument/controls/map.h` and the words of `instrument/scre
 - Power-on set and the full run: efa334b had 121 non-required FAIL lines, 61 names (run 52591668403); ae52eba had 246 lines,
   111 names (run 52712071486), 65 of the names new, none required. All 65 leaned on the start patches: each passes unchanged
   with a shown sound or kit picked first, and so do 22 of the 46 older names (probe runs on package run 52681922975). No
-  firmware change. The turn cases' picks are in `sounds.tsv` (case, `given` block), read by `turns.py`; hand-written cases
+  firmware change. With them the full run has 41 FAIL lines, 24 names, none required (run 52753815285). The turn cases' picks are in `sounds.tsv` (case, `given` block), read by `turns.py`; hand-written cases
   carry the `given` line themselves.
 - Still failing for another reason, not looked into: BT light (bt-tap), `PLAIN` on the inputs page, the pad colours on the
   sound page, a stored place after power off, the MC-420 side of where the keys go, a hanging note on the KO, PARA's light,
