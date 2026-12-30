@@ -102,3 +102,16 @@ Nothing is published or opened upstream.
   cores, ending 12 us apart, then 31 us of mix. All of it cut in half is 453 us, so no sharing of work between the cores and no
   other order of the jobs brings that block under 445; only cheaper sound does. `-O3` does not link (2542 B over fast memory,
   run 52646804800).
+- Tried with the set applied, first core least / median / most over 8 start points (`phase.yml`):
+
+  | build | us | run |
+  | --- | --- | --- |
+  | main, set not applied | 426 / 433 / 439 | 52652933967 |
+  | set applied | 497 / 504 / 560 | 52652956517 |
+  | lead and pad at half rate (audible) | 473 / 484 / 490 | 52653021267 |
+  | lead and pad stacks at most 3 wide (audible) | 485 / 511 / 519 | 52653052069 |
+  | pad in 4 pieces instead of 3 | 494 / 568 / 576 | 52659734056 |
+  | pad jobs before the lead job | 514 / 559 / 567 | 52659743406 |
+
+  Neither audible cut alone is enough, and both changes to the jobs are worse than the order there is. The last two audible cuts
+  together are not measured.
