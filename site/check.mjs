@@ -12,7 +12,7 @@ const facts = JSON.parse(await readFile(live + '/facts.json', 'utf8')), files = 
 for (const f of html) text[f] = await readFile(out + '/' + f, 'utf8');
 const ids = Object.fromEntries(html.map(f => [f, [...text[f].matchAll(/\sid="([^"]+)"/g)].map(m => m[1])]));
 
-const VOID = new Set(['meta', 'link', 'img', 'input', 'br', 'hr', 'rect', 'circle']);
+const VOID = new Set(['meta', 'link', 'img', 'input', 'br', 'hr', 'rect', 'circle', 'track']);
 for (const f of html) {
   const page = text[f], body = page.replace(/<script[^>]*><\/script>/g, '');
   if (new Set(ids[f]).size !== ids[f].length) no(f, 'the same id twice: ' + ids[f].filter((x, i) => ids[f].indexOf(x) !== i));
@@ -26,13 +26,13 @@ for (const f of html) {
   let level = 0;
   for (const m of page.matchAll(/<h([1-6])[ >]/g)) { if (+m[1] > level + 1) no(f, 'heading level jumps to h' + m[1]); level = +m[1]; }
   for (const m of page.matchAll(/<img [^>]*>/g)) if (!/ alt="/.test(m[0])) no(f, 'picture without alt');
-  for (const m of page.matchAll(/(?:src|href)="([^"]+)"/g)) {
+  for (const m of page.matchAll(/(?:src|href|poster)="([^"]+)"/g)) {
     const to = m[1];
     if (/^https:\/\/github\.com\/AnEntrypoint\/SMK-420|^https:\/\/jvitkauskas\.github\.io\/m-apps\/|^https:\/\/(www\.m-vave\.com\/download$|yms-file-store\.oss-cn-hongkong\.aliyuncs\.com\/software\/firmware\/SMK-37Elite\/)/.test(to)) { if (/ src="/.test(m[0])) no(f, 'loads from elsewhere: ' + to); continue; }
     if (/^[a-z]+:/.test(to)) { no(f, 'link to an unlisted place: ' + to); continue; }
     const [path, hash] = to.split('#'), name = path === './' ? 'index.html' : path || f;
     if (path === 'proofs/') continue;
-    if (path.startsWith('firmware/') || path.startsWith('screens/')) { if (!await stat(out + '/' + path).catch(() => null)) no(f, 'broken link ' + to); continue; }
+    if (path.startsWith('firmware/') || path.startsWith('screens/') || path.startsWith('films/')) { if (!await stat(out + '/' + path).catch(() => null)) no(f, 'broken link ' + to); continue; }
     if (!files.includes(name)) no(f, 'broken link ' + to);
     else if (hash && !ids[name]?.includes(hash)) no(f, 'no such place ' + to);
   }

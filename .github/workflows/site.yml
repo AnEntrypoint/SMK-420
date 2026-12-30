@@ -31,6 +31,8 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with: {fetch-depth: 300, filter: 'blob:none'}
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with: {ref: films, path: films}
       - name: the installer's own tests refuse wrong files and wrong devices
         run: |
           mkdir -p build && node -e "const fs=require('fs');import('./web/fm1pkg.js').then(m=>{const p=new m.Package(fs.readFileSync('site/packages/smk420-f4b1fa3.fwsc'));p.setProduct('FM-1_91045');fs.writeFileSync('build/melodee.fwsc',p.raw)})"

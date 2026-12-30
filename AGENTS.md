@@ -33,3 +33,8 @@
 - `site/look/install.js` waits 25 s for the first request of an install, not the library's 8 s: SMK-420 asks UPDATE? and takes the yes for up to 15 s.
 - A rehearsal result of the stock restore goes into `site/content/restore.mjs`. The first package in `packages.json` is the one the step-by-step instructions name, so it must be one that has run on a keyboard.
 - M-VAVE's V016 file is linked from the maker's own server and checked by SHA-256 in the browser; it is never copied into the repository, the site or a release. Their server sends no CORS header, so the page cannot fetch it itself.
+
+# Website films
+
+- The films of `videos.html` are on the branch `films`, not on `main`, so that no other job has to fetch them. The site build checks that branch out and stops if a file is missing. Never delete or merge the branch.
+- `site/content/films.json` lists the films in their order. A new film needs its `.mp4`, `.vtt` and `.webp` on the branch and a line there.

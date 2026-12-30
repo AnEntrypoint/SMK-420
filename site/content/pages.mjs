@@ -2,6 +2,7 @@ import { panel, drawing } from '../panel.mjs';
 import { rescue } from './rescue.mjs';
 import { installPage } from './install.mjs';
 import { prominent, gallery, newScreen, screensPage } from './screens.mjs';
+import { filmsPage } from './films.mjs';
 import { PLAIN, stateOf } from './faults.mjs';
 import { DEMOS } from './demos.mjs';
 import { FAMILIES } from './controls.mjs';
@@ -35,6 +36,7 @@ ${gallery(prominent(screens))}
 <li><button type="button" class="go quiet show" data-show="loop">Record a loop</button></li>
 <li><button type="button" class="go quiet show" data-show="echo">Throw an echo</button></li>
 <li><button type="button" class="go quiet show" data-show="dub">Hear a dub loop</button></li>
+<li><a href="videos.html">Watch the lessons</a></li>
 <li><a href="install.html">Install</a></li>
 <li><a href="rescue.html">Backup, maker's V016</a></li>
 </ul>
@@ -80,6 +82,9 @@ ${live('Press "Show me" where you see it. The panel plays that step with sound.'
 <h2 id="mc">With an MC-420</h2>
 <p class="later">The two are planned to play as one over Bluetooth: one tempo, the BT button turns knobs and keys over to the MC-420. The code is written, but the two have not been shown playing together. In the emulator, a stand-in answers for the MC-420. <a href="proofs/">What was right with it</a>.</p>
 </div>` },
+
+{ path: 'videos.html', nav: 'Videos', films: true, title: 'Videos', description: 'Video lessons for the SMK-420: a quick start, then every button, knob and key.',
+body: filmsPage({ esc, repo }) },
 
 { path: 'controls.html', nav: 'Controls', title: 'Controls', description: 'Every control of the SMK-37 Elite with this firmware: tap, hold, hold and turn, in each setup.',
 body: `<h1>Controls</h1>
@@ -181,7 +186,7 @@ body: `<div class="text"><h1>Source and credits</h1>
 <p>This project has nothing to do with M-VAVE. SMK-37 is the name of their keyboard. Other names belong to their owners.</p>
 <h2>The music</h2>
 <p>This instrument stands on music that others made first. Dub: King Tubby and Lee "Scratch" Perry, in Kingston, Jamaica. Techno: Juan Atkins, Derrick May and Kevin Saunderson, from Belleville near Detroit.</p>
-<h2>This site</h2><p>No cookies, no counting of visitors, nothing loaded from elsewhere. After one visit it works without a connection, except the recordings.</p></div>` },
+<h2>This site</h2><p>No cookies, no counting of visitors, nothing loaded from elsewhere. After one visit it works without a connection, except the recordings and the videos.</p></div>` },
   ];
 };
 

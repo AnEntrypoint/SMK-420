@@ -1,0 +1,178 @@
+{
+ "filmed": {
+  "commit": "e1eeb85",
+  "date": "29 December 2026"
+ },
+ "quick": [
+  {
+   "file": "smk-01-your-first-loop",
+   "title": "Your first loop",
+   "says": "Record drums, a bass and chords on three pads, then mute and erase.",
+   "seconds": 108
+  },
+  {
+   "file": "smk-02-sounds-and-kits",
+   "title": "Sounds and kits",
+   "says": "Choose a sound and a drum kit with PATCH.",
+   "seconds": 99
+  },
+  {
+   "file": "smk-03-knobs-that-remember",
+   "title": "Knobs that remember",
+   "says": "Turn a knob while a loop plays, and the movement repeats.",
+   "seconds": 117
+  },
+  {
+   "file": "smk-04-inside-the-sound",
+   "title": "Inside the sound",
+   "says": "Change what a sound is made of with PARA.",
+   "seconds": 113
+  },
+  {
+   "file": "smk-05-throws-and-freezes",
+   "title": "Throws and freezes",
+   "says": "Hold FX: throw one sound to the echo, freeze the reverb, repeat a beat.",
+   "seconds": 121
+  },
+  {
+   "file": "smk-06-build-and-drop",
+   "title": "Build and drop",
+   "says": "Build tension over everything with KNOB BANK, then drop with one tap.",
+   "seconds": 108
+  },
+  {
+   "file": "smk-07-rolls-and-arpeggios",
+   "title": "Rolls and arpeggios",
+   "says": "Drum rolls and arpeggios from held keys.",
+   "seconds": 111
+  },
+  {
+   "file": "smk-08-no-wrong-notes",
+   "title": "No wrong notes",
+   "says": "Play in key with SCALE, and whole chords with one finger.",
+   "seconds": 102
+  },
+  {
+   "file": "smk-09-reshape-a-loop",
+   "title": "Reshape a loop",
+   "says": "Speed, place and copy a recorded loop with SEQ and FADER BANK.",
+   "seconds": 126
+  },
+  {
+   "file": "smk-10-the-whole-set",
+   "title": "The whole set",
+   "says": "Tempo, half speed, silence and storing, all under GLOBE.",
+   "seconds": 116
+  },
+  {
+   "file": "smk-11-from-nothing-to-a-drop",
+   "title": "From nothing to a drop",
+   "says": "A short track from an empty instrument: five loops, a break, a build and a drop.",
+   "seconds": 107
+  }
+ ],
+ "deep": [
+  {
+   "file": "smkd-01-panel",
+   "title": "The panel: how this instrument thinks",
+   "says": "What taps, holds, lights and the screen tell you, before you play a note.",
+   "seconds": 246
+  },
+  {
+   "file": "smkd-02-loops",
+   "title": "Loops: every way to record one",
+   "says": "Every way to start, end, mute and erase a loop, and how lengths are rounded.",
+   "seconds": 288
+  },
+  {
+   "file": "smkd-03-sounds",
+   "title": "PATCH: all 64 sounds",
+   "says": "All 64 sounds, played one after the other, and how to choose.",
+   "seconds": 410
+  },
+  {
+   "file": "smkd-04-drums",
+   "title": "Drums: thirteen kits, and every single drum",
+   "says": "All thirteen kits on one pattern, then every knob on a single drum.",
+   "seconds": 422
+  },
+  {
+   "file": "smkd-05-knobs-and-faders",
+   "title": "Eight knobs, four faders, no button",
+   "says": "What each knob and fader does with no button held, from end to end.",
+   "seconds": 374
+  },
+  {
+   "file": "smkd-06-para-movement",
+   "title": "PARA: how a sound moves",
+   "says": "Wobble, drift and the way a note opens and closes.",
+   "seconds": 520
+  },
+  {
+   "file": "smkd-07-para-character",
+   "title": "PARA: what a sound is made of",
+   "says": "Punch, breath, grit and a mouth that speaks vowels.",
+   "seconds": 452
+  },
+  {
+   "file": "smkd-08-fx",
+   "title": "FX: every knob and every key",
+   "says": "Eight knobs and twelve keys of FX, one by one.",
+   "seconds": 543
+  },
+  {
+   "file": "smkd-09-knob-bank",
+   "title": "KNOB BANK: build, and drop",
+   "says": "Eight effects over the whole mix, and a break in sixteen bars.",
+   "seconds": 357
+  },
+  {
+   "file": "smkd-10-fader-bank",
+   "title": "FADER BANK: volumes that dance",
+   "says": "Pump, chop, gallop and swell, on one sound or one loop.",
+   "seconds": 335
+  },
+  {
+   "file": "smkd-11-arp",
+   "title": "ARP: every knob",
+   "says": "Rate, order, swing and latch, up to an arpeggio you can record.",
+   "seconds": 355
+  },
+  {
+   "file": "smkd-12-note-repeat",
+   "title": "NOTE REPEAT: rolls, all of it",
+   "says": "Eight speeds, swing and accents, on drums and on notes.",
+   "seconds": 267
+  },
+  {
+   "file": "smkd-13-scale-and-chord",
+   "title": "SCALE and CHORD: every scale, every shape",
+   "says": "Eight scales and twelve chord shapes, and what each is good for.",
+   "seconds": 333
+  },
+  {
+   "file": "smkd-14-loops-inside",
+   "title": "SEQ and a loop's own knobs",
+   "says": "Quantise, swing, speed, pitch and length of a loop you already have.",
+   "seconds": 428
+  },
+  {
+   "file": "smkd-15-globe",
+   "title": "GLOBE: the whole set at once",
+   "says": "Tempo, groove, half and double speed, resampling and clearing the whole set.",
+   "seconds": 379
+  },
+  {
+   "file": "smkd-16-keep-it",
+   "title": "Keeping things: moments, drums, tunes, sets",
+   "says": "Keep moments, drums, tunes and whole sets, and load them again.",
+   "seconds": 271
+  },
+  {
+   "file": "smkd-17-way-back-and-cables",
+   "title": "The way back, and the cables",
+   "says": "Every way to undo, then the KO, the MC-420, the pedal and the wheels.",
+   "seconds": 257
+  }
+ ]
+}

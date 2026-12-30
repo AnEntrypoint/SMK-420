@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { SIZE, RECORD, MARK } from './look/backup.mjs';
 
-const [out, shots] = process.argv.slice(2), wrong = [], KIND = { html: 'text/html', css: 'text/css', js: 'text/javascript', mjs: 'text/javascript', json: 'application/json', svg: 'image/svg+xml', png: 'image/png', woff2: 'font/woff2', wasm: 'application/wasm' };
+const [out, shots] = process.argv.slice(2), wrong = [], KIND = { html: 'text/html', css: 'text/css', js: 'text/javascript', mjs: 'text/javascript', json: 'application/json', svg: 'image/svg+xml', png: 'image/png', woff2: 'font/woff2', webp: 'image/webp', mp4: 'video/mp4', vtt: 'text/vtt', wasm: 'application/wasm' };
 const must = (name, right, got) => { console.log(right ? 'ok  ' : 'FAIL', name, right ? '' : JSON.stringify(got)); if (!right) wrong.push(name); };
 const live = /^https?:/.test(out), web = new URL('../web/', import.meta.url).pathname;
 let spoil = false;
@@ -111,9 +111,15 @@ if (await run("!!document.querySelector('input[type=file]')")) {
   must('the page begins with the warning when the end mark is missing', bad[0]?.startsWith('Do not start V016 on this keyboard.'), bad);
 } else must('the backup page has its check', false);
 
-const files = ['index.html', 'play.html', 'controls.html', 'sound.html', 'rescue.html', 'install.html', 'connect.html', 'state.html', 'source.html'];
+const files = ['index.html', 'play.html', 'videos.html', 'controls.html', 'sound.html', 'rescue.html', 'install.html', 'connect.html', 'state.html', 'source.html'];
 for (const width of [360, 375, 768, 900, 1060, 1280]) { await size(width, 800); for (const f of files) { await open(f); const got = await run('[document.documentElement.scrollWidth, document.documentElement.clientWidth]'); if (got[0] > got[1]) must(f + ' at ' + width + ' does not scroll sideways', false, got); } }
 must('no page scrolls sideways at six widths', !wrong.some(w => w.includes('sideways')));
+
+await size(1280, 800);
+await open('videos.html');
+await run("(() => { const film = document.querySelectorAll('.film video')[1]; film.muted = true; film.play().catch(() => {}); })()");
+must('a film plays and its card takes the whole width', await until("(() => { const film = document.querySelectorAll('.film video')[1]; return film.currentTime > .5 && film.videoWidth === 1920 && film.closest('.film').classList.contains('now') && film.clientWidth > 1000; })()", 20000), await run("(() => { const film = document.querySelectorAll('.film video')[1]; return [film.currentTime, film.videoWidth, film.clientWidth, film.error?.message]; })()"));
+await picture('videos');
 
 await size(375, 740);
 await open('index.html');

@@ -6,6 +6,7 @@ import { DEMOS } from './content/demos.mjs';
 import { rescue } from './content/rescue.mjs';
 import { productOf, Package } from '../web/fm1pkg.js';
 import { pages, sheet } from './content/pages.mjs';
+import { fileNames } from './content/films.mjs';
 import { shots } from './content/screens.mjs';
 import { stateOf } from './content/faults.mjs';
 import { changedRows, proofOf, rowsOfKnob, rowsOfLowKeys } from './marks.mjs';
@@ -101,7 +102,7 @@ const id = build.digest('hex').slice(0, 12);
 const font = process.env.FONT;
 if (font) await cp(font, out + '/inter-tight.woff2');
 await cp(root + 'assets/fonts/OFL.txt', out + '/inter-tight-license.txt').catch(() => {});
-for (const f of ['style.css', 'app.js', 'worklet.js', 'backup.mjs', 'install.js']) await cp(here + 'look/' + f, out + '/' + f);
+for (const f of ['style.css', 'app.js', 'worklet.js', 'backup.mjs', 'install.js', 'films.js']) await cp(here + 'look/' + f, out + '/' + f);
 for (const f of ['live.wasm', 'ready.png']) await cp(live + '/' + f, out + '/' + f);
 const kb = async f => Math.round((await stat(out + '/' + f)).size / 1024);
 const sizes = { 'live.wasm': await kb('live.wasm') };
@@ -127,6 +128,9 @@ for (const s of screens) {
   if (bytes.readUInt32BE(16) !== 240 || bytes.readUInt32BE(20) !== (s.played ? 340 : 240)) throw new Error('site/screens/' + s.file + ' is not the size its source draws');
   await writeFile(out + '/screens/' + s.file, bytes);
 }
+const reel = process.env.FILMS || root + 'films';
+await mkdir(out + '/films', { recursive: true });
+for (const f of fileNames) await cp(reel + '/' + f, out + '/films/' + f);
 const changes = git('log', '-12', '--format=%h%x09%cs%x09%s', '--', 'instrument/controls', 'instrument/sound', 'instrument/screen', 'firmware').split('\n').map(l => { const [h, d, text] = l.split('\t'); return { id: h, date: d, text: text.replace(/ ?\[skip ci\]/, '') }; });
 
 const brief = Object.fromEntries(facts.jobs.filter(j => j.brief && j.name.length > 6 && j.brief !== j.name).map(j => [j.name, j.brief]));
@@ -142,7 +146,7 @@ const shell = (p, body, print = false) => `<!doctype html>
 const frame = p => shell(p, `<a class="skip" href="#main">To the text</a>
 <header class="top"><div class="wide"><a class="name" href="./"${p.path === 'index.html' ? ' aria-current="page"' : ''}>SMK-420</a><nav aria-label="Pages"><ul>${nav.map(n => `<li><a href="${n.path}"${n.path === p.path ? ' aria-current="page"' : ''}>${n.nav}</a></li>`).join('')}</ul></nav>${p.installer ? '' : '<form class="find" role="search" action="controls.html"><label for="find" hidden>Search</label><input id="find" type="search" placeholder="Search" autocomplete="off" aria-label="Search the manual"><ol id="found" hidden></ol></form>'}</div></header>
 <main id="main" class="wide">${p.body}</main>
-<footer><div class="wide"><a href="source.html">Source and credits</a><a href="sheet.html">One printed page</a><a href="${repo}">GitHub</a><span>Not connected with M-VAVE.</span></div></footer>${p.installer ? '<script type="module" src="install.js"></script>' : '<script src="app.js" defer></script>'}`);
+<footer><div class="wide"><a href="source.html">Source and credits</a><a href="sheet.html">One printed page</a><a href="${repo}">GitHub</a><span>Not connected with M-VAVE.</span></div></footer>${p.installer ? '<script type="module" src="install.js"></script>' : '<script src="app.js" defer></script>' + (p.films ? '<script src="films.js" defer></script>' : '')}`);
 for (const p of all) await writeFile(out + '/' + p.path, frame(p));
 await mkdir(out + '/proofs', { recursive: true });
 const proofPage = await read(here + 'proofs/index.html');
@@ -177,6 +181,6 @@ facts.kits.forEach((k, p) => { if (k.name) index.push([k.name, 'Drum kit, pad ' 
 await writeFile(out + '/search.json', JSON.stringify(index));
 await writeFile(out + '/parts.json', JSON.stringify(Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, v.replace(/ id="[^"]*"|<img class="glass"[^>]*>/g, '')]))));
 await writeFile(out + '/demos.json', JSON.stringify(DEMOS.map(({ id, short, says, events, before }) => ({ id, short, says, events, before }))));
-const kept = (await readdir(out)).filter(f => f !== 'sw.js' && f !== 'proofs' && !['firmware', 'lib', 'screens', 'install.html', 'install.js'].includes(f) && !f.endsWith('.mp3') && f !== '404.html' && f !== 'index.html');
+const kept = (await readdir(out)).filter(f => f !== 'sw.js' && f !== 'proofs' && !['firmware', 'lib', 'screens', 'films', 'films.js', 'install.html', 'install.js'].includes(f) && !f.endsWith('.mp3') && f !== '404.html' && f !== 'index.html');
 await writeFile(out + '/sw.js', (await read(here + 'look/sw.js')).replace('%BUILD%', id + '-' + commit.slice(0, 7)).replace('%FILES%', JSON.stringify(['./', 'proofs/', 'proofs/sheet.mjs', 'proofs/proofs.json', 'proofs/history.json', ...kept])));
 console.log(all.length + 2, 'pages,', kept.length + 1, 'files for offline');
