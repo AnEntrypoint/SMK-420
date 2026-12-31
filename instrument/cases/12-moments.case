@@ -1,11 +1,11 @@
 case moment-under-scale-comes-back
 covers k1-k6-k8@scale:s scale@tap
 in S K
-given psydub-first-row
+given start-pad
 dial K4 -20
 wait 100
 down U1
-wait 200
+wait 2000
 listen before 500
 wait 1300
 listen rested 500

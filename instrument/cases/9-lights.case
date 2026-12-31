@@ -169,7 +169,18 @@ up FB
 case pad-is-as-bright-as-its-loop-is-loud
 covers pad,-playing-/-muted
 in S
-given beat
+given roots-kit
+given dry
+tap PAD1
+wait 440
+repeat 4
+tap L1
+wait 440
+end
+tap PAD1
+wait 440
+fader F3 600
+fader F3 1023
 wait 200
 watch PAD1 2000 peaks 4 every 500
 light PAD1 green

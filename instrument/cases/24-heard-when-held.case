@@ -72,11 +72,22 @@ covers fx@tap
 in K
 given roots-standing
 given beat
+down FX
+wait 100
+turn K4 100 over 800
+up FX
 dial K1 60
+down FB
+wait 100
+tap L1
+wait 100
+dial K1 100
+up FB
 wait 300
 light FX on
 listen wet 1500
 tap FX
+wait 3000
 wait 300
 listen clean 1500
 clean differs from wet

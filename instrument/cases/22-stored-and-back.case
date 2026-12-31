@@ -260,24 +260,24 @@ given hold
 dial K3 "1/4"
 up REP
 wait 600
-down L11
+down L1
 wait 2000
 listen open 2000
-up L11
+up L1
 wait 1000
 down REP
 given hold
-dial K4 10
+dial K4 0
 up REP
 wait 300
 tap PAD1
 wait 440
-down L11
+down L1
 wait 2000
 listen played 2000
 wait 1000
 tap PAD1
-up L11
+up L1
 wait 3000
 listen loop 2000
 open onsets 4 every 500
