@@ -24,8 +24,8 @@ each-k3-at-arp-s	psydub-first-row
 each-k3-at-fader-bank-kick-s-s	psydub-kit
 each-k3-at-fx-s	psydub-standing
 each-k3-at-knob-bank-s	roots-standing
-each-k3-at-patch-s-s	roots-standing
-each-k3-at-scale-s-s	roots-standing
+each-k3-at-patch-s-s	psydub-first-row
+each-k3-at-scale-s-s	psydub-first-row
 each-k4-at-fader-bank-drum-key-s-s	psydub-kit
 each-k4-at-fader-bank-drum-key-s-s-again	roots-kit
 each-k4-at-note-repeat-s	roots-kit
@@ -56,7 +56,7 @@ each-k8-at-knob-bank-s	psydub-standing
 each-l1-at-chord-s	psy-third-row
 each-l10-at-chord-s	roots-standing
 each-l11-at-para-s-s	psy-standing
-each-l11-at-scale-s	psydub-standing
+each-l11-at-scale-s	deep-standing
 each-l12-at-chord-s	deep-standing
 each-l12-at-scale-s	roots-standing
 each-l2-at-chord-s	psy-third-row
@@ -67,7 +67,7 @@ each-l4-at-chord-s	roots-standing
 each-l4-at-para-s-s	psydub-standing
 each-l4-at-scale-s	roots-standing
 each-l5-at-chord-s	deep-standing
-each-l6-at-scale-s	psydub-standing
+each-l6-at-scale-s	deep-standing
 each-l7-at-chord-s	psy-third-row
 each-l7-at-para-s-s	psydub-standing
 each-l7-at-scale-s	roots-standing
@@ -75,3 +75,6 @@ each-l8-at-chord-s	roots-standing
 each-l9-at-chord-s	roots-standing
 each-l9-at-para-s-s	psy-standing
 each-l9-at-scale-s	roots-standing
+each-l3-at-scale-s	deep-standing
+each-l5-at-scale-s	deep-standing
+each-l10-at-scale-s	deep-standing
