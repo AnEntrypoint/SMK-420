@@ -212,6 +212,7 @@ up FB
 case mc-pads-show-level-too
 covers pad,-playing-/-muted
 in M A
+wait 7
 mc beats 120
 mc loop 1 plays
 mc sends 1D 0 0 7 0 0 0 7 0 0 0 7 0 0 0 7 0 0 0

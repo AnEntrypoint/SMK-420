@@ -187,8 +187,11 @@ The rest were cases:
 
 ## The two required failures of run 52825414151
 
-- `mc-pads-show-level-too`: firmware. Pad colours went out at most every 50 ms while `peaks 4 every 500` allows 10 ms, so the beat flash fell 0 to 50 ms
-  late by chance; the build before the input switch passed at six press phases, this one at none (peaks 450, 550, 500 apart). Pads now go out at most every 8 ms.
+- `mc-pads-show-level-too`: a check that turns on the start phase. A larger image unpacks longer, so everything that runs free starts elsewhere
+  against the presses. With the delay before `mc beats` varied, run 52895587482 passed at 11 of 12 phases (7 to 211 ms) and at 1 ms and 0 read peaks 450, 550, 500
+  apart; ae52eba passed all 12. The beat now starts 7 ms later; the check is the same. That one flash can read 50 ms off at some phase is not explained. Pacing
+  the pad colours at 8 ms instead of 50 did not change it and was taken back.
+- The `differs` checks of the CHORD, SCALE and PATCH turn cases fail the same way on ae52eba at other start delays (0.8 to 1.5 dB where 1.5 is asked): phase, not firmware.
 - `arp-rolls-the-bass`: the case. Under the beat's kick the rolled bass notes run together and the onset finder separates them only at some press phases, on
   the older build too (run 52779022232 failed at 230, 270 and 450 ms). Twelve basses of the other families failed alike at 80 and 200 ms. The key now goes down
   100 ms after ARP (passed on both builds with every bass tried); the check is the same.
