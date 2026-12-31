@@ -195,3 +195,19 @@ The rest were cases:
 - `arp-rolls-the-bass`: the case. Under the beat's kick the rolled bass notes run together and the onset finder separates them only at some press phases, on
   the older build too (run 52779022232 failed at 230, 270 and 450 ms). Twelve basses of the other families failed alike at 80 and 200 ms. The key now goes down
   100 ms after ARP (passed on both builds with every bass tried); the check is the same.
+
+## Cases that turned on the start phase (runs 52681922975 and 52817703409)
+
+Tried with 'wait N' before the first 'given', N = 0 1 7 19 37 71 133 211, on both runs. No check or threshold was changed.
+
+- `differs` in the SCALE turn cases (L3 L5 L6 L10 L11): one note of a minor scale moves the colour by about 1.5 dB with the bass sound. They now play deep-standing.
+- `differs` in the CHORD turn cases (L1, L8): the rest chord was the neighbour of the chord asked for. It is now the chord of L11, which shares less with it.
+- `differs` in the K3 TIME cases of PATCH and SCALE: 0.5 to 1.3 dB with roots-standing. psydub-first-row has the delay clearly in the colour.
+- `moment-under-scale-comes-back`: the note was compared while its filter still moved. It plays start-pad and is heard 2,000 ms after the key.
+- `fx-tap-cleans-the-sends-on-the-ko`: only the beat sounded, with its quarter of reverb, and the tail of the wet passage still rang in the clean one.
+  The kick now has its own REVERB full up with a bright TONE, and 3,000 ms pass after FX.
+- `a-take-under-gate-sounds-as-played`: `length` counts from the loudest 20 ms to the last audible one, and four equal strikes have no fixed loudest one.
+  With the kick and GATE 0 the colour differs at every delay and the length holds at most, not all: run 52681922975 fails at 19 ms (1550 against 540 ms).
+  No sound or set-up tried makes the first strike the loudest at every phase. Still open.
+- `pad-is-as-bright-as-its-loop-is-loud`: one flash of four reads about 50 ms off at some phases where 10 are allowed. A loud kick of roots-kit
+  makes it rare: it still fails at 7 ms on both runs. The cause is not known. Still open.
