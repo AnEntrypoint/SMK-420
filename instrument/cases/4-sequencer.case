@@ -185,7 +185,7 @@ up KB
 wait 100
 tap ARP
 light ARP on
-wait 200
+wait 100
 down U1
 wait 2000
 listen roll 2000

@@ -184,3 +184,11 @@ The rest were cases:
   The package offered on the site (ae52eba) lacks the switch.
 - Checked: the fifteen FX, FILTER and drum cases above play right in S and K on firmware run 52783458906 (9f269b7, probe run 52794023572); the site package
   (ae52eba) has the old TONE start and differs from main.
+
+## The two required failures of run 52825414151
+
+- `mc-pads-show-level-too`: firmware. Pad colours went out at most every 50 ms while `peaks 4 every 500` allows 10 ms, so the beat flash fell 0 to 50 ms
+  late by chance; the build before the input switch passed at six press phases, this one at none (peaks 450, 550, 500 apart). Pads now go out at most every 8 ms.
+- `arp-rolls-the-bass`: the case. Under the beat's kick the rolled bass notes run together and the onset finder separates them only at some press phases, on
+  the older build too (run 52779022232 failed at 230, 270 and 450 ms). Twelve basses of the other families failed alike at 80 and 200 ms. The key now goes down
+  100 ms after ARP (passed on both builds with every bass tried); the check is the same.
