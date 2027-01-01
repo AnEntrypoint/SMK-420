@@ -162,12 +162,14 @@ def main():
                 wrong, _, _ = kits.judged(f'{name} {word}', kit | {'drums': drums})
                 wrong += [w for w in kits.together(family, {name: kit | {'drums': drums}}, modules[family].SOUNDS) if w.split(': bass')[0] not in known]
                 back = [d for d, _, _ in kept if any(d in w.replace(',', ' ').replace(':', ' ').split() for w in wrong)][-1:]
+                if not back and any(': bass' in w for w in wrong):
+                    back = [d for d, _, _ in kept if d in KICKS][:1]
                 if not back:
                     break
                 drums[back[0]] = kit['drums'][back[0]]
                 kept, why = [k for k in kept if k[0] != back[0]], why + back
             print(name, word, 'changed', len(kept), 'as before', why, 'wrong', wrong, flush=True)
-            if wrong or len(kept) < 8:
+            if wrong or len(kept) < 7:
                 continue
             for d, q, _ in kept:
                 prints[d].append(q)

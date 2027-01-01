@@ -242,7 +242,7 @@ static void numbers(void)
     for (uint32_t k = 0; k < SND_KITS; k++) CHECK(SND_KIT_NUMBER[k] && snd_kit_numbered(SND_KIT_NUMBER[k]) == k, "kit %u has number %u, which is missing or taken", k, SND_KIT_NUMBER[k]);
     for (uint32_t k = 0; k < SND_KITS; k++) {
         snd_home_t home = snd_kit_home(SND_KIT_NUMBER[k]);
-        CHECK(home.there && (home.homed ? snd_kit_at(home.family, home.place) == k : !SND_KIT_HOME[k]), "kit %u is not found where it lives", k);
+        CHECK(home.there && (home.homed ? snd_kit_at(home.family, home.place) == snd_kit_numbered(snd_base_of(SND_KIT_NUMBER[k])) : !SND_KIT_HOME[k]), "kit %u is not found where it lives", k);
     }
     for (uint32_t home = 0; home <= SND_FAMILIES * SND_FAMILY_PLACES + 1u; home++) {
         snd_home_t h = snd_home_of(2, home);
