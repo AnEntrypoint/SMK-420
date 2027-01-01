@@ -65,6 +65,19 @@ Nothing is published or opened upstream.
   not list every button. In the small face everything would fit, but the player cannot read it at the true size.
   No page shows loop blocks; the pad lights show the loops.
 
+## Kept controls, versions, the build-up, best ranges
+
+- Kept controls (`controls/macros.h`): a button, pad or drum key held, a control turned, KNOB BANK tapped: the control stands on the next free one of K5 to K8. A kept one is a key of the same kind as a move or an undo step (`key_of`),
+  so it reads and writes through the same functions as the page it came from; `MACRO_FAR` marks one of the MC-420. Kept controls live in the running instrument and nowhere else: not in a set, not in STORE, gone at power-on, CLEAR ALL and loading.
+  They hold only while nothing else is held; PARA's station and a tap on FADER BANK do not take K5 to K8 from them. FAMILY, BARS and REST BARS cannot be kept. FEEDBACK goes to 95 there, since nobody holds FX.
+- The gesture must stay one gesture. A second way in, a page for kept controls or a stored assignment was not asked for.
+- Versions: each passed sound and kit has PLAIN, SOFT, HARD, WILD. Number = base + 100 * version, home and name are the base's. Pads, families and the store's places count bases only. The pad of the sound in hand goes to the next version;
+  ENERGY (PATCH K2) moves all at once. A version brings its inside values, the panel's outside values stay. In STORE the version is the high half of a byte that was 0 before (`tells[3]`), so older sets read as PLAIN.
+- BUILD (KNOB BANK K6) adds to ALL FILTER, NOISE, CLOUD and ROLL what is more than their own value (`built`, `built_roll`), so their knobs are untouched and the drop is one tap.
+- `JOB_ROOM` is full: 127 jobs and NONE. A new control needs a place that is free already or a wider key.
+- Best range: `SND_SWEET` holds for each sound and version twelve zones in sixteenths, measured by `listen/patch/sweet.py`; the screen draws the zone green on the bar of the turned knob. It changes nothing in what the knob does.
+- What a hand does at its own pace is `SND_RARE` and runs from flash; fast memory has about 3.8 KB left because of it.
+
 ## Time on the first core and the state at power-on
 
 - One run of `fit` gives one draw, not the worst case. Which note starts, loop strikes and moves share a block depends on where

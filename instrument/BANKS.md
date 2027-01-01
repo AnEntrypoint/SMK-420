@@ -6,6 +6,7 @@ holds the table; `controls/map.h` looks it up by sound number. Sounds without a
 row (the 24 old start sounds) keep the generic PAGE_PARA map, and the MC-420
 side with BT lit keeps its own generic synth pages. Fixed K1 to K8, fixed
 faders, FX, KNOB BANK, PATCH, SEQ and the low-key moves and waves are unchanged.
+A sound's SOFT, HARD and WILD versions share the bank of the sound; each starts it at its own values.
 
 A bank job starts at the sound's own value: `sound_base` normalises the patch
 field into the job's range, so turning away from zero or from the patch value
