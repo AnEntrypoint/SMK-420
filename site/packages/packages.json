@@ -26,7 +26,7 @@
   },
   {
    "id": "cb5920a",
-   "title": "Newest build, never flashed",
+   "title": "Build of 30 December, never flashed",
    "file": "smk420-cb5920a.fwsc",
    "sha256": "ea389fc54db9fbe9f939206851294b0f9eec978b356fbf491d5d61d65601c46f",
    "size": 654613,
@@ -34,6 +34,17 @@
    "run": 52817703409,
    "built": "30 December 2026",
    "says": "Never flashed, and never seen on a keyboard. It has the new screen of words. No required check of the full set of playing cases fails on it; other checks do, and known faults are listed below."
+  },
+  {
+   "id": "b115f62",
+   "title": "Newest build, never flashed",
+   "file": "smk420-b115f62.fwsc",
+   "sha256": "4ff1add6c64ae4c9074a8e6e628042c23601f7a24de9162f6514ef1334b414f9",
+   "size": 654613,
+   "commit": "b115f625855a89090ed19b89d94715fb9f4861cd",
+   "run": 53142728102,
+   "built": "1 January 2027",
+   "says": "Never flashed, and nobody has listened to it. It has the soft, hard and wild versions of every sound and kit, your own controls on knobs 5 to 8, and the build-up knob. No required check of the full set of playing cases fails on it; 25 of 1,338 plays were wrong or unclear."
   }
  ]
 }

@@ -218,6 +218,6 @@ Stored sets of 69b0144 and later load: a set without a version is PLAIN.
 
 **Also**
 - Seven films are new or filmed again, on the branch `films`. `site/content/films.json` says which.
-- The site's three packages have none of this yet: the file could not be fetched from the run here.
+- The owner said yes on 1 January to offering b115f62 on the install page. It is the site's fourth package, copied unchanged from run 53142728102.
 - `fit` in the other strengths is a job of its own now, one machine a family.
 
