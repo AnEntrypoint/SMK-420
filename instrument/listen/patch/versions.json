@@ -28,7 +28,7 @@
   },
   "GLISS": {
    "SOFT": {"way": "felt", "page": "velocity-and-ghost-notes", "patch": {"sine": 0.2155, "cutoff": 63.8, "resonance": 0.7119, "contour": 14.61, "attack": 0.00327, "release": 0.1068, "level": 0.1825}},
-   "HARD": {"way": "edge", "page": "filters-and-key-tracking", "patch": {"pulse": 0.6275, "duty": 0.06, "sub": 0.3384, "bite": 0.02893, "cutoff": 78.39, "resonance": 0.95, "contour": 10.06, "attack": 0.00557, "push": 0.7874, "level": 0.1423, "strike": 0.2156, "band": 0.7612}},
+   "HARD": {"way": "edge", "page": "saturation-and-clipping", "patch": {"pulse": 1.4, "duty": 0.1482, "sub": 0.217, "cutoff": 86.63, "contour": 10.18, "open_decay": 1.1, "level": 0.1792, "band": 0.7537, "squelch": 0.1301, "dirt": 0.1962}},
    "WILD": {"way": "twopeaks", "page": "two-peak-lead", "patch": {"cutoff": 86.22, "level": 0.2305, "vowel": 0.8751, "mouth_low": 61.36, "mouth_high": 94.66, "mouth_to_low": 86.71, "mouth_to_high": 67.42, "mouth_time": 1.907, "motion_mouth": 0.6359, "beats": 0.75}}
   },
   "CHATTER": {
