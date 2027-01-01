@@ -562,3 +562,79 @@ in S K
 down OUT
 wait 600
 screen has "@@"
+
+case patch-hard
+covers upper-25-keys
+in S
+given loops
+down PATCH
+wait 600
+tap PAD1
+wait 400
+tap PAD1
+wait 900
+screen has "@@"
+
+case patch-energy
+covers upper-25-keys
+in S
+given loops
+down PATCH
+wait 600
+turn K2 12 over 300
+wait 100
+screen has "@@"
+
+case kept-offer
+covers upper-25-keys
+in S
+given loops
+down FX
+wait 600
+turn K7 20 over 300
+wait 300
+screen has "@@"
+
+case kept-landed
+covers upper-25-keys
+in S
+given loops
+down FX
+wait 600
+turn K7 20 over 300
+wait 300
+tap KB
+wait 300
+screen has "@@"
+
+case kept-at-rest
+covers upper-25-keys
+in S
+given loops
+down FX
+wait 600
+turn K7 20 over 300
+wait 300
+tap KB
+wait 300
+up FX
+wait 500
+down PARA
+wait 600
+turn K4 20 over 300
+wait 300
+tap KB
+wait 300
+up PARA
+wait 2500
+screen has "@@"
+
+case build
+covers upper-25-keys
+in S
+given loops
+down KB
+wait 600
+turn K6 40 over 600
+wait 100
+screen has "@@"
