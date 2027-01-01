@@ -210,7 +210,10 @@ Stored sets of 69b0144 and later load: a set without a version is PLAIN.
 - Green: `firmware` with `strengths`, `controls`, `screen`, `bounds`, `rig`, `wifi` (both builds). `sound` is red in random-0 only, as before (936 us in a made-up extreme scene, 903 before).
 - Longest blocks of the heaviest play: 570.4 us on the first core and 493.6 on the second in PLAIN, 549.3 and 497.5 in the other strengths, of 600 and 520 allowed. `.data` and `.bss` 98,092 of 98,304 B: the next control needs room made first.
 - `cases`, all, on the package of 56e1d2d (run 53130549312): 1,318 of 1,338 plays right. One fault of the firmware: with an MC-420, `<` did not bring freed knobs back. Repaired since (`macro_last`). The one required failure, delay-repeats-in-time, was the case's own: TALKER's slow sweep blurred the echo's start; the old and the new code give the same samples for it, and the case plays STAB now, right at four start times.
-  The other failures turned on the start time in `probe` runs 53140173356 (cb5920a) and 53140403267 (56e1d2d), or are known from main, but for pitch-without-scale-lands-on-clean-intervals, seen once and not looked into. On the package offered the whole set plays next, from `main`.
+  The other failures turned on the start time in `probe` runs 53140173356 (cb5920a) and 53140403267 (56e1d2d), or are known from main, but for pitch-without-scale-lands-on-clean-intervals, seen once and not looked into. 
+- `cases`, all, on the package offered (run 53145467532): 1,313 of 1,338 right, none of those that must pass failed. The kept knobs, the versions, ENERGY and BUILD are right in every setup.
+  Wrong or not known there: tap-tempo, each-k7-at-arp-s, each-k6-at-fx-s-s and sixteen-notes-and-everything-on were played again in run 53154876296: all right at four start times but tap-tempo, right at two of four (99.9 read for 100, a beat 10 ms off); sixteen-notes had only run out of its machine's time.
+  Not played again: each-k6-at-arp-s with an MC-420, the `-again` cases of K6 and K8 on a held pad, 3.0 and 4.2 dB apart where they must be alike, each right on 56e1d2d. Known from before: where-the-keys-go on the MC side, repeat-under-gate.
 - PLAIN is the sound as it was: TALKER with its echo came out sample for sample the same from the code of 6f8a714 and from this one, on a computer.
 
 **Also**
