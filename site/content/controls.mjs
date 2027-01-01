@@ -180,7 +180,7 @@ export const CONTROLS = [
     { how: 'Hold, turn, tap', says: 'Hold any button, pad or drum key, turn the knob or fader you want, and tap KNOB BANK. Let go. That control is now on the next free one of knobs 5 to 8 and stays there, whatever you play. For another knob, keep KNOB BANK down and turn the knob you want it on. On the page of KNOB BANK itself, tap FADER BANK instead.', covers: ['knob-bank@any-held-button-or-pad,-and-a-control-just-turned'] },
     { how: 'Turn it', says: 'It does just what it does on its page. The screen at rest shows its name in the colour of its sound. A knob kept from the bass stays with the bass, also while you play the lead. While a button is held, knobs 5 to 8 do what that button says.', covers: ['k5-k8@kept'] },
     { how: 'All four taken', by: ['the-fifth-asks-which-one-goes'], says: 'The screen asks which one goes. Keep the button down and turn that knob.' },
-    { how: 'Free one', by: ['a-kept-knob-is-let-go-the-same-way'], says: 'Do the same with that control again, or hold &lt;, turn the kept knob and tap KNOB BANK. Its old job is back.' },
+    { how: 'Free one', by: ['a-kept-knob-is-let-go-the-same-way'], says: 'Do the same with that control again, or hold &lt;, turn the kept knob and tap KNOB BANK. Its old job is back. A tap on &lt; right after takes that back, also with an MC-420.' },
     { how: 'Free all four', says: 'Hold &lt; and tap KNOB BANK. A tap of &lt; brings them back.', covers: ['knob-bank@<'] },
     { how: 'When they go by themselves', by: ['kept-knobs-are-gone-after-power-off'], says: 'At switch-off, with CLEAR ALL and when a stored set is loaded. They belong to the performance and are never stored.' }] },
   { id: 'knob-bank', name: 'KNOB BANK', at: 'b0', page: 1, rows: [

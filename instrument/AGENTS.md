@@ -70,6 +70,7 @@ Nothing is published or opened upstream.
 - Kept controls (`controls/macros.h`): a button, pad or drum key held, a control turned, KNOB BANK tapped: the control stands on the next free one of K5 to K8. A kept one is a key of the same kind as a move or an undo step (`key_of`),
   so it reads and writes through the same functions as the page it came from; `MACRO_FAR` marks one of the MC-420. Kept controls live in the running instrument and nowhere else: not in a set, not in STORE, gone at power-on, CLEAR ALL and loading.
   They hold only while nothing else is held; PARA's station and a tap on FADER BANK do not take K5 to K8 from them. FAMILY, BARS and REST BARS cannot be kept. FEEDBACK goes to 95 there, since nobody holds FX.
+- With an MC-420 linked a tap on `<` belongs to its UNDO, except right after one of these gestures (`macro_last`): then it brings the knobs back here. Any other press, turn or struck key ends that.
 - The gesture must stay one gesture. A second way in, a page for kept controls or a stored assignment was not asked for.
 - Versions: each passed sound and kit has PLAIN, SOFT, HARD, WILD. Number = base + 100 * version, home and name are the base's. Pads, families and the store's places count bases only. The pad of the sound in hand goes to the next version;
   ENERGY (PATCH K2) moves all at once. A version brings its inside values, the panel's outside values stay. In STORE the version is the high half of a byte that was 0 before (`tells[3]`), so older sets read as PLAIN.
