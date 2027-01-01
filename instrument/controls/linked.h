@@ -47,7 +47,7 @@ static void mc_means(instrument_t *i, uint32_t pads)
 static void mc_banks(instrument_t *i)
 {
     uint32_t held = i->controls.held;
-    int levels = (int)(held >> FADER_BANK & 1u), big = (int)(held >> KNOB_BANK & 1u);
+    int levels = (int)(held >> FADER_BANK & 1u), big = (int)(held >> KNOB_BANK & 1u) && !i->macro_took;
     if (!mc_there(i)) return;
     if (!levels) mc_means(i, i->far_means & i->far_touch);
     mc_note_is(i, MC_BIG, big && !levels);
@@ -241,9 +241,12 @@ static uint32_t mc_control(const instrument_t *i, uint32_t hold, uint32_t contro
     return i->far.station && !i->far_means && control < CONTROL_KNOBS && page != PAGE_PARA && page != PAGE_BIG && page != PAGE_FX ? control | FAR_OF_STATION : control;
 }
 
+static uint32_t far_macro_hold(uint32_t key);
 static int32_t mc_get(void *self, uint32_t hold, uint32_t control)
 {
     const instrument_t *i = self;
+    uint32_t kept = macro_of(i, hold, control);
+    if (kept) return kept & MACRO_FAR ? far_value(&i->far, far_macro_hold(kept), mc_control(i, far_macro_hold(kept), kept & 15u)) : own_get(self, hold, control);
     return mc_has(i, hold, control) ? far_value(&i->far, hold, mc_control(i, hold, control)) : own_get(self, hold, control);
 }
 
@@ -325,6 +328,7 @@ static void mc_hold(void *self, uint32_t button, int on)
     uint32_t under = i->controls.depth > 1u ? i->controls.order[i->controls.depth - 2u] : NO_HOLD;
     if (!mc_there(i)) return;
     mc_shows(i);
+    if (button == KNOB_BANK && i->macro_took) return;
     if (on) i->chosen = NOBODY;
     if (on && under == BACK) {
         if (button == PATCH) { link_tap(l, MC_SYNTH, MC_AS_IT_CAME); return; }

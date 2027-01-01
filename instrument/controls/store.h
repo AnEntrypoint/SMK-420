@@ -718,6 +718,7 @@ SND_RARE static void bring_run(instrument_t *i)
         i->now.value[0][J_OUTPUT] = output;
         i->now.value[0][J_FAMILY] = page;
         phrases_swap(i);
+        macros_aside(i);
         i->route.sound = i->now.sound;
         instrument_everything(i);
     } else i->was = i->now;

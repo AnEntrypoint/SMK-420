@@ -18,12 +18,12 @@ enum {
     HOLD_MS = 350, STRUCK_MS = 500, DRUMMING_MS = 2000, TOGETHER_MS = 30, EARLY_MS = 60, SHOWN_MS = 200, STRUCK_WAIT_MS = 200, ERASE_MS = 1000, LOOP_ERASE_MS = 2000, LOOP_WARNS_MS = 1000, BLINK_MS = 125, NOTICE_MS = 1500, PAD_COUNT = 16, APPLIES_A_TURN = 12, BASS_LOWER = 12, CLICK_EDGES = 4, FAMILY_EDGES = 13, CLICK_REST_MS = 400, MANY_PLACES = 25, PLACES_A_CLICK = 4, TWICE_MS = 400, DRUM_RINGS_MS = 3000
 };
 enum {
-    KNOB_RESTS_MS = 400, JOB_ROOM = 128, OWN_ROOM = 32, KEY_DRUMS = SOUND_COUNT * JOB_ROOM, KEY_LOOPS = KEY_DRUMS + KIT_DRUMS * CONTROL_COUNT, KEY_LIVE = KEY_LOOPS + LOOP_COUNT * OWN_ROOM, KEY_AUTOMATION = KEY_LIVE + SND_SHAPES,
+    KNOB_RESTS_MS = 400, JOB_ROOM = 128, OWN_ROOM = 32, KEY_DRUMS = SOUND_COUNT * JOB_ROOM, KEY_LOOPS = KEY_DRUMS + KIT_DRUMS * CONTROL_COUNT, KEY_LIVE = KEY_LOOPS + LOOP_COUNT * OWN_ROOM, KEY_AUTOMATION = KEY_LIVE + SND_SHAPES, KEY_MACRO, MACROS = 4, MACRO_FAR = 0x8000,
     NO_KEY = 0xFFFF, CHANGE_COUNT = 64, BRIEF_COUNT = 24, SLIDE_BLOCKS = 7,
     HANDS_ROOM = 230, HIT_COSTS = 12, MOVE_COSTS = 13, SHAPE_COSTS = 5, CURVE_COSTS = 2, ACT_HITS = 25, SOUND_HITS = 3, REFRESH_COSTS = 68, REST_COSTS = 5, WALK_COSTS = 28, ROOM_TO_SPARE = 130, MOVES_REST = 64, KNOB_SLIPS_MS = 150, TAP_SLIPS_MS = 60, RELEASE_SEEN_MS = 20, SHAPES_AT_ONCE = 6
 };
 enum { LOW_C, LOW_CS, LOW_D, LOW_DS, LOW_E, LOW_F, LOW_FS, LOW_G, LOW_GS, LOW_A, LOW_AS, LOW_B, RESET, CHOICES, FIRST_RATE_KEY = 24, RESET_KEY = 36 };
-enum { SAYS_NOTHING, SAYS_FULL, SAYS_ALONE, SAYS_CLEAN, SAYS_DROP, SAYS_STOP, SAYS_PLAY, SAYS_BACK, SAYS_THROWN, SAYS_STORED, SAYS_CALLED, SAYS_EMPTIED, SAYS_KEPT, SAYS_NOT_THERE, SAYS_CLEARED, SAYS_DROPPED, SAYS_LOADED, SAYS_ARP_LATCHED, SAYS_REPEAT_LATCHED, SAYS_SCALE, SAYS_PADS, SAYS_DRUM, SAYS_PHRASE, SAYS_PHRASE_OFF, SAYS_FLAT, SAYS_AUTOMATION, SAYS_SOUND_GONE, SAYS_RESAMPLE, SAYS_PLAIN_TAKE };
+enum { SAYS_NOTHING, SAYS_FULL, SAYS_ALONE, SAYS_CLEAN, SAYS_DROP, SAYS_STOP, SAYS_PLAY, SAYS_BACK, SAYS_THROWN, SAYS_STORED, SAYS_CALLED, SAYS_EMPTIED, SAYS_KEPT, SAYS_NOT_THERE, SAYS_CLEARED, SAYS_DROPPED, SAYS_LOADED, SAYS_ARP_LATCHED, SAYS_REPEAT_LATCHED, SAYS_SCALE, SAYS_PADS, SAYS_DRUM, SAYS_PHRASE, SAYS_PHRASE_OFF, SAYS_FLAT, SAYS_AUTOMATION, SAYS_SOUND_GONE, SAYS_RESAMPLE, SAYS_PLAIN_TAKE, SAYS_KNOB_KEPT, SAYS_KNOB_FREED, SAYS_KNOBS_FREED, SAYS_KNOBS_FULL };
 enum { SWAPPED_NOTHING, SWAPPED_SET, SWAPPED_ALL, SWAPPED_LOOPS, SWAPPED_MOMENT, SWAPPED_PHRASE, SWAPPED_CHOICE };
 enum { STORE_CLOSED, STORE_OPEN, STORE_WRITES, STORE_DONE, STORE_FAILED };
 enum { BRING_NONE, BRING_ASKED, BRING_READY, BRING_LOOPS, BRING_LINES, BRING_PLACES };
@@ -89,6 +89,9 @@ typedef struct {
     uint8_t tries, hand_was;
     uint32_t touched_ms, drum_ms, dead_ms, far_open_ms, sustained[SOUND_DRUMS][4];
     uint16_t far_pads, far_means, far_touch, far_open, repeats_far;
+    uint32_t hand_turned_ms;
+    uint16_t macro[MACROS], macro_aside[MACROS], macro_key;
+    uint8_t hand_control, macro_new, macro_asks, macro_stays, macro_took, macro_waits;
     uint8_t slips, acting, act_waits, act_place, drum_by[DRUM_KEYS], families, moves_at, anew, struck_key, struck_hard, live, takes_note, next_sung, next_note, takes_phrase, outside, arps_far, dead, mc_seen, mc_played, picked_far, mc_choice[CHOICES], resample, resample_take, inputs_fx;
 } instrument_t;
 
@@ -403,10 +406,14 @@ static int brief_at(const instrument_t *i, uint32_t hold, uint32_t control)
     return hold < BUTTON_COUNT && !i->controls.side && (uint32_t)HOLDS >> hold & 1u && !MAP[PAGE_OF[hold]][SIDE_SMK][control];
 }
 
+static uint32_t macro_of(const instrument_t *i, uint32_t hold, uint32_t control);
+static what_t what_of(uint32_t key);
 static what_t what_at(const instrument_t *i, uint32_t hold, uint32_t control)
 {
     uint32_t strip = strip_pad(i, hold, control);
     if (strip != NOBODY) return (what_t){WHAT_PADS, 0, (uint8_t)job_at(PAGE_STRIP, SIDE_SMK, control), (uint8_t)strip};
+    uint32_t kept = macro_of(i, hold, control);
+    if (kept && kept < KEY_LIVE) return what_of(kept);
     uint32_t page = hold == NO_HOLD ? PAGE_FIXED : PAGE_OF[hold], sound = i->now.sound, held_drum = drum_in_hand(i), drum = held_drum == NOBODY && page == PAGE_LOOPS ? i->picked_drum : held_drum;
     if (page == PAGE_LOOPS && control < CONTROL_KNOBS && held_pads(i)) return (what_t){WHAT_PADS, 0, (uint8_t)(J_PUMP + control), (uint8_t)pad_in_hand(i)};
     if ((page == PAGE_LOOPS || hold == NO_HOLD) && drum != NOBODY && drum_turns(&i->now, drum, control)) return (what_t){WHAT_DRUM, 0, (uint8_t)control, control == RUMBLE_KNOB ? (uint8_t)SND_KICK : (uint8_t)drum};
@@ -435,7 +442,7 @@ static int32_t own_get(void *self, uint32_t hold, uint32_t control)
 {
     const instrument_t *i = self;
     what_t w = what_at(i, hold, control);
-    if (w.kind == WHAT_DRUM) return i->now.drum[w.drum][control];
+    if (w.kind == WHAT_DRUM) return i->now.drum[w.drum][w.job];
     if (w.kind == WHAT_LEVEL) return loop_own(i, w.job, OWN_LEVEL);
     if (w.kind == WHAT_PADS) return loop_own(i, w.drum, own_of(w.job));
     if (w.kind == WHAT_LIVE) return i->shape[control];
@@ -595,7 +602,7 @@ SND_RARE static void phrase_closes(instrument_t *i)
 static uint32_t key_of(const instrument_t *i, const what_t *w, uint32_t control)
 {
     if (w->kind == WHAT_VALUE) return sound_key(w->sound, w->job);
-    if (w->kind == WHAT_DRUM) return KEY_DRUMS + w->drum * CONTROL_COUNT + control;
+    if (w->kind == WHAT_DRUM) return KEY_DRUMS + w->drum * CONTROL_COUNT + w->job;
     if (w->kind == WHAT_LEVEL) return own_key(w->job, OWN_LEVEL);
     if (w->kind == WHAT_PADS) return own_key(w->drum, own_of(w->job));
     if (w->kind == WHAT_LIVE) return KEY_LIVE + control;
@@ -631,7 +638,7 @@ static void own_set(void *self, uint32_t hold, uint32_t control, int32_t value)
         return;
     }
     if (w.kind == WHAT_PADS) {
-        uint32_t own = own_of(w.job), step = i->loops.step, pads = held_pads(i);
+        uint32_t own = own_of(w.job), step = i->loops.step, pads = macro_of(i, hold, control) ? 0u : held_pads(i);
         int again = same_hand(i, key), flat = controls_pair(&i->controls) || !key_repeats(key);
         for (pads = pads ? pads : 1u << w.drum; pads; pads &= pads - 1u) {
             uint32_t pad = (uint32_t)__builtin_ctz(pads);
@@ -840,6 +847,7 @@ static void sets_change_places(set_t *a, set_t *b)
     for (uint32_t n = 0; n < sizeof(set_t) / 4u; n++) { uint32_t was = x[n]; x[n] = y[n]; y[n] = was; }
 }
 
+static void macros_swap(instrument_t *i);
 SND_RARE static void swap_returns(instrument_t *i)
 {
     briefs_settle(i);
@@ -854,7 +862,7 @@ SND_RARE static void swap_returns(instrument_t *i)
     if (what == SWAPPED_MOMENT) { loops_become(i, i->now.playing); i->now.playing = here->playing; levels_in(i); }
     else if (what == SWAPPED_PHRASE) phrases_swap(i);
     else if (what == SWAPPED_ALL || what == SWAPPED_LOOPS) { (void)loops_undo(&i->loops, NO_PAD, instrument_tick(i)); lines_stop_coming(i); lines_aside(i, 0); }
-    if (what == SWAPPED_ALL) { moments_swap(i); phrases_swap(i); }
+    if (what == SWAPPED_ALL) { moments_swap(i); phrases_swap(i); macros_swap(i); }
     instrument_everything(i);
     act_later(i, ACT_TAKEN_BACK, 0);
 }
@@ -905,10 +913,12 @@ static uint32_t pad_undo(instrument_t *i, uint32_t pad)
     return 1;
 }
 
+static int macros_any(const instrument_t *i);
+static void macro_put(instrument_t *i, uint32_t place, uint32_t key);
 static int anything_to_clear(const instrument_t *i)
 {
     const loops_t *l = &i->loops;
-    uint32_t any = i->automation || (l->take != NO_PAD && l->loop[l->take].state == LOOP_RECORDING);
+    uint32_t any = i->automation || macros_any(i) || (l->take != NO_PAD && l->loop[l->take].state == LOOP_RECORDING);
     for (uint32_t k = 0; k < SND_SHAPES; k++) any |= i->shape[k] != 0;
     for (uint32_t pad = 0; pad < LOOP_COUNT; pad++) any |= (uint32_t)loop_full(&l->loop[pad]);
     return any != 0;
@@ -926,6 +936,7 @@ SND_RARE static void clear_all(instrument_t *i)
     if (!any) return;
     loops_clear(l, now);
     for (uint32_t key = KEY_LIVE; key <= KEY_AUTOMATION; key++) if (value_at(i, key)) { change_keep(i, key, NO_PAD, value_at(i, key)); value_to(i, key, 0); }
+    for (uint32_t n = 0; n < MACROS; n++) if (i->macro[n]) macro_put(i, n, 0);
     loops_settle(i, l->step, 0, 0);
     i->picked_was = i->picked;
     i->picked = LOOP_COUNT;
@@ -1529,7 +1540,7 @@ SND_RARE static void own_hold(void *self, uint32_t button, int on)
         case PATCH: if (sound_away(i)) swap_keep(i); for (uint32_t j = J_REVERB; j < J_COUNT; j++) if (JOB[j].scope == PER_SOUND && j != J_SOUND) value_back(i, i->now.sound, j); set_inside(&i->now, i->now.sound); instrument_everything(i); break;
         case PARA: inside_back(i); break;
         case FX: effects_clean(i); break;
-        case KNOB_BANK: drop(i); break;
+        case KNOB_BANK: if (!i->macro_took) drop(i); break;
         case SEQ: lines_stop_coming(i); swap_keep(i); lines_leave(i, i->swapped_step, KEY_LIVE); break;
         case OCTAVE_DOWN: case OCTAVE_UP: i->route.octave = 0; break;
         case GLOBE: if (i->beat.bpm != 120000) swap_keep(i); tempo_set(i, 120000); link_in_hand_tempo(i); break;
@@ -1589,6 +1600,7 @@ static void own_tap(void *self, uint32_t button)
 
 #include "seen.h"
 #include "linked.h"
+#include "macros.h"
 #include "followed.h"
 #include "store.h"
 
@@ -1648,7 +1660,10 @@ SND_RARE static void instrument_button(instrument_t *i, uint32_t button, int dow
         return;
     }
     if (button == PATCH) { i->tries = 0; i->hand_was = i->now.sound; }
+    if (down) macro_pressed(i, button);
     controls_button(&i->controls, button, down, i->ms);
+    if (i->macro_took) i->controls.used |= 1u << KNOB_BANK;
+    if (!down) macro_let_go(i, button);
     mc_banks(i);
     if (down) key_with_button(i, button);
 }
@@ -1702,7 +1717,8 @@ static void instrument_turn(instrument_t *i, uint32_t knob, int32_t by)
     touched(i);
     i->turned = knob;
     i->turns++;
-    if (store_knob(i, knob, by)) return;
+    if (store_knob(i, knob, by) || macro_chosen(i, knob)) return;
+    i->macro_waits = 0;
     if (!knob_turns(i, knob)) { i->knob_hold[knob] = (uint8_t)hold; i->knob_from[knob] = i->ms; }
     else if (i->knob_hold[knob] != (uint8_t)hold) {
         uint32_t began = i->knob_hold[knob];
@@ -1714,6 +1730,9 @@ static void instrument_turn(instrument_t *i, uint32_t knob, int32_t by)
     if (hold == SEQ) i->waiting_pads = 0;
     if (!knob_turns(i, knob)) i->knobs_keep = (uint8_t)((i->knobs_keep & ~(1u << knob)) | (uint32_t)!held_pads(i) << knob);
     i->knob_ms[knob] = i->ms ? i->ms : 1u;
+    if (hold == controls_hold(&i->controls) || i->hand_control != knob + 1u) { i->hand_control = (uint8_t)(hold == controls_hold(&i->controls) ? knob + 1u : 0u); i->hand_turned_ms = i->ms; }
+    uint32_t kept = macro_of(i, hold == BACK ? (uint32_t)NO_HOLD : hold, knob);
+    if (kept) { macro_turns(i, hold, knob, by, kept); return; }
     if (mc_has(i, hold, knob)) { mc_knob(i, hold, knob, by); return; }
     if (hold == NO_HOLD && what_at(i, hold, knob).kind == WHAT_PADS) pads_shape(i);
     uint32_t used = i->controls.used;
@@ -1727,7 +1746,7 @@ static void instrument_fader(instrument_t *i, uint32_t fader, uint32_t raw)
 {
     if (i->acting) act_ends(i);
     int32_t place = fader_place(&i->fader[fader], raw);
-    if (place != i->controls.place[fader]) { uint32_t hold = controls_hold(&i->controls); touched(i); if (mc_has(i, hold, F1 + fader)) mc_fader(i, hold, fader, place); else controls_fader_to(&i->controls, fader, place, SIDE_SMK); }
+    if (place != i->controls.place[fader]) { uint32_t hold = controls_hold(&i->controls); touched(i); i->macro_waits = 0; i->hand_control = (uint8_t)(F1 + fader + 1u); i->hand_turned_ms = i->ms; if (mc_has(i, hold, F1 + fader)) mc_fader(i, hold, fader, place); else controls_fader_to(&i->controls, fader, place, SIDE_SMK); }
 }
 
 static uint32_t wheels_go(const instrument_t *i) { return i->route.out && !i->route.drums_low && (!i->route.far || i->route.last_was_out) ? GOES_KO : i->route.far ? GOES_FAR_KEYS : GOES_SOUND; }

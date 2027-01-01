@@ -96,6 +96,9 @@ static void value_to(instrument_t *i, uint32_t key, int32_t value)
         rig_drum(i->rig, &i->now, drum, control);
     } else if (key < KEY_LIVE) {
         if (value_at(i, key) != value) own_put(i, (key - KEY_LOOPS) / OWN_ROOM, (key - KEY_LOOPS) % OWN_ROOM, value);
+    } else if (key >= KEY_MACRO) {
+        for (uint32_t n = 0; n < MACROS; n++) if (i->macro[n] == (uint16_t)value) i->macro[n] = 0;
+        i->macro[key - KEY_MACRO] = (uint16_t)value;
     } else {
         if (key == KEY_AUTOMATION) i->automation = (uint8_t)value; else i->shape[key - KEY_LIVE] = (int16_t)value;
         live_shapes(i);
