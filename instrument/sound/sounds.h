@@ -101,13 +101,21 @@ static const snd_sound_t SND_SOUND[] = {
      .open_attack = 1.2f, .open_decay = 5.0f, .open_sustain = 0.5f, .detune = 22.0f, .spread = 0.8f, .motion = 0.6f, .speed = 0.09f, .motion_open = 22.0f,
      .motion_duty = 1.0f, .motion_pitch = 0.12f, .ratio = 1.0f, .push = 0.8f, .level = 0.145f}, 24, 0, {0}},
     SND_PASSED_SOUNDS
+    SND_PASSED_VERSIONS
 };
 enum { SND_SOUNDS = sizeof SND_SOUND / sizeof *SND_SOUND };
 
 static const snd_sound_t *snd_sound(uint32_t kind, uint32_t style) { return &SND_SOUND[kind % SND_KINDS * SND_STYLES + style % SND_STYLES]; }
 
+enum { SND_VERSIONS = 4, SND_A_VERSION = 100, SND_OLD_SOUNDS = SND_KINDS * SND_STYLES, SND_BASE_SOUNDS = SND_OLD_SOUNDS + SND_PASSED_COUNT };
+_Static_assert((int)SND_SOUNDS == (int)SND_BASE_SOUNDS + (SND_VERSIONS - 1) * SND_PASSED_COUNT && (int)SND_BASE_SOUNDS < (int)SND_A_VERSION, "every passed sound has every version");
+
+static uint32_t snd_version_of(uint32_t number) { return number / SND_A_VERSION; }
+static uint32_t snd_base_of(uint32_t number) { return number % SND_A_VERSION; }
+static uint32_t snd_version_to(uint32_t number, uint32_t version) { return snd_base_of(number) + version % SND_VERSIONS * SND_A_VERSION; }
+
 static const snd_sound_t *snd_sound_numbered(uint32_t number)
 {
-    for (uint32_t i = 0; i < SND_SOUNDS; i++) if (SND_SOUND[i].number == number) return &SND_SOUND[i];
-    return 0;
+    uint32_t version = snd_version_of(number), base = snd_base_of(number), at = version ? SND_BASE_SOUNDS + (version - 1u) * SND_PASSED_COUNT + base - 1u - SND_OLD_SOUNDS : base - 1u;
+    return base && at < SND_SOUNDS && SND_SOUND[at].number == number ? &SND_SOUND[at] : 0;
 }

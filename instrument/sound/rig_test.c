@@ -228,8 +228,16 @@ static void numbers(void)
         CHECK(s->number && snd_sound_numbered(s->number) == s, "sound %s has number %u, which is missing or taken", s->name, s->number);
         CHECK(s->patch.kind < SND_KINDS && (i >= SND_KINDS * SND_STYLES || s->patch.kind == i / SND_STYLES), "sound %s stands among the wrong kind", s->name);
         snd_home_t home = snd_sound_home(s->number);
-        CHECK(home.there && home.kind == s->patch.kind && (home.homed ? snd_sound_at(home.kind, home.family, home.place) == s : !s->home), "sound %s is not found where it lives", s->name);
+        CHECK(home.there && home.kind == s->patch.kind && (home.homed ? snd_sound_at(home.kind, home.family, home.place) == snd_sound_numbered(snd_base_of(s->number)) : !s->home), "sound %s is not found where it lives", s->name);
         CHECK(s->name[0] && !s->name[sizeof s->name - 1u], "sound %u has no name or too long a one", i);
+    }
+    for (uint32_t i = 0; i < SND_SOUNDS; i++) {
+        const snd_sound_t *s = &SND_SOUND[i];
+        if (!s->home || snd_version_of(s->number)) continue;
+        for (uint32_t v = 1; v < SND_VERSIONS; v++) {
+            const snd_sound_t *other = snd_sound_numbered(s->number + v * SND_A_VERSION);
+            CHECK(other && snd_version_of(other->number) == v && other->patch.kind == s->patch.kind && !strcmp(other->name, s->name), "sound %s has no version %u of its own", s->name, v);
+        }
     }
     for (uint32_t k = 0; k < SND_KITS; k++) CHECK(SND_KIT_NUMBER[k] && snd_kit_numbered(SND_KIT_NUMBER[k]) == k, "kit %u has number %u, which is missing or taken", k, SND_KIT_NUMBER[k]);
     for (uint32_t k = 0; k < SND_KITS; k++) {

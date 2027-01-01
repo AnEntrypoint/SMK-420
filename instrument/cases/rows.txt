@@ -124,6 +124,10 @@ k6@knob-bank:s
 k1-k6-k8@scale:s
 k1-k2-k4-k6@chord:s
 k1-k2-k5-k7@globe:s
-k2-k8@patch:s
+k2@patch:s
+k3-k8@patch:s
 f1-f4@any-of-arp,-note-repeat,-scale,-chord,-patch,-fx,-seq,-knob-bank:s
 f1-f3@globe:s
+knob-bank@any-held-button-or-pad,-and-a-control-just-turned
+k5-k8@kept
+knob-bank@<

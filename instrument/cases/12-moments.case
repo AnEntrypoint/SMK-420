@@ -42,7 +42,7 @@ knob K1 is 0
 light CHORD off
 
 case moment-under-patch
-covers k2-k8@patch:s
+covers k3-k8@patch:s
 in S
 wait 1500
 screen has "BASS"

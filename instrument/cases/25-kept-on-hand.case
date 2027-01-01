@@ -1,0 +1,241 @@
+case turn-tap-and-it-is-kept
+covers knob-bank@any-held-button-or-pad,-and-a-control-just-turned k5-k8@kept
+in S K
+given start-pad
+listen before 1400
+during before at 100 tap U1 900
+wait 1500
+down FX
+wait 400
+dial K6 60
+wait 100
+tap KB
+wait 100
+up FX
+wait 1500
+knob K5 named CRUSH
+knob K5 is 60
+dial K5 100
+wait 1500
+listen after 1400
+during after at 100 tap U1 900
+after brightness over before by 0.5
+down FX
+wait 400
+knob K6 is 100
+up FX
+
+case each-kept-knob-turns-its-control
+covers k5-k8@kept
+in S K
+down FX
+wait 400
+dial K1 20
+wait 100
+tap KB
+wait 100
+up FX
+wait 1500
+knob K5 named TAIL
+knob K5 is 20
+down FX
+wait 400
+dial K6 20
+wait 100
+tap KB
+wait 100
+up FX
+wait 1500
+knob K6 named CRUSH
+knob K6 is 20
+down FX
+wait 400
+dial K7 20
+wait 100
+tap KB
+wait 100
+up FX
+wait 1500
+knob K7 named WARBLE
+knob K7 is 20
+down FX
+wait 400
+dial K8 20
+wait 100
+tap KB
+wait 100
+up FX
+wait 1500
+knob K8 named SPREAD
+knob K8 is 20
+dial K5 90
+wait 100
+knob K5 is 90
+dial K6 60
+wait 100
+knob K6 is 60
+dial K7 70
+wait 100
+knob K7 is 70
+dial K8 90
+wait 100
+knob K8 is 90
+down FX
+wait 400
+knob K1 is 90
+knob K6 is 60
+knob K7 is 70
+knob K8 is 90
+up FX
+
+case a-kept-knob-turns-the-mc-s-control
+covers knob-bank@any-held-button-or-pad,-and-a-control-just-turned k5-k8@kept
+in M A
+tap BT
+wait 300
+down FX
+wait 400
+turn K1 20 over 400
+wait 100
+tap KB
+wait 100
+up FX
+wait 1500
+clear
+turn K5 20 over 400
+wait 200
+radio turns 16 20
+
+case a-kept-knob-is-let-go-the-same-way
+covers knob-bank@any-held-button-or-pad,-and-a-control-just-turned
+in S K
+down FX
+wait 400
+dial K7 40
+wait 100
+tap KB
+wait 100
+up FX
+wait 1500
+knob K5 named WARBLE
+down FX
+wait 400
+dial K7 60
+wait 100
+tap KB
+wait 100
+up FX
+wait 1500
+knob K5 named RESONANCE
+down FX
+wait 400
+knob K7 is 60
+up FX
+
+case undo-and-knob-bank-free-all-kept-knobs
+covers knob-bank@<
+in S K M A
+wait 100
+down FX
+wait 400
+dial K1 40
+wait 100
+tap KB
+wait 100
+up FX
+wait 1500
+down FX
+wait 400
+dial K7 40
+wait 100
+tap KB
+wait 100
+up FX
+wait 1500
+knob K5 named TAIL
+knob K6 named WARBLE
+down UNDO
+wait 100
+tap KB
+wait 100
+up UNDO
+wait 1500
+knob K5 named RESONANCE
+knob K6 named DRIVE
+tap UNDO
+wait 400
+knob K5 named TAIL
+
+case kept-knobs-are-gone-after-power-off
+covers knob-bank@any-held-button-or-pad,-and-a-control-just-turned
+in S
+down FX
+wait 400
+dial K7 40
+wait 100
+tap KB
+wait 100
+up FX
+wait 1500
+knob K5 named WARBLE
+wait 12000
+power off-on
+wait 3000
+knob K5 named RESONANCE
+
+case the-build-goes-with-the-drop
+covers k6@knob-bank:s knob-bank@tap
+in S K
+given beat
+listen before 2000
+down KB
+wait 400
+dial K6 100
+up KB
+wait 2000
+listen high 2000
+high thinner than before
+high differs from before
+tap KB
+wait 2500
+listen after 2000
+after same as before
+down KB
+wait 400
+knob K6 is 0
+up KB
+
+case the-same-pad-is-the-next-version
+covers pad@patch
+in S K
+down PATCH
+wait 300
+tap PAD2
+wait 100
+up PATCH
+wait 800
+listen plain 1400
+during plain at 100 tap U1 900
+down PATCH
+wait 300
+tap PAD2
+wait 100
+tap PAD2
+wait 100
+up PATCH
+wait 800
+listen hard 1400
+during hard at 100 tap U1 900
+hard sound
+hard differs from plain
+down PATCH
+wait 300
+tap PAD2
+wait 100
+tap PAD2
+wait 100
+up PATCH
+wait 800
+listen again 1400
+during again at 100 tap U1 900
+again same as plain

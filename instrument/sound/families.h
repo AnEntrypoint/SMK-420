@@ -15,7 +15,7 @@ static snd_home_t snd_home_of(uint32_t kind, uint32_t home)
 static const snd_sound_t *snd_sound_at(uint32_t kind, uint32_t family, uint32_t place)
 {
     if (family >= SND_FAMILIES || place >= SND_FAMILY_PLACES) return 0;
-    for (uint32_t i = 0; i < SND_SOUNDS; i++) if (SND_SOUND[i].patch.kind == kind && SND_SOUND[i].home == SND_HOME(family, place)) return &SND_SOUND[i];
+    for (uint32_t i = 0; i < SND_BASE_SOUNDS; i++) if (SND_SOUND[i].patch.kind == kind && SND_SOUND[i].home == SND_HOME(family, place)) return &SND_SOUND[i];
     return 0;
 }
 

@@ -47,6 +47,8 @@ static void screen_patches(const instrument_t *i, screen_view_t *v)
     v->patch = screen_kept.patch;
     v->patches = SCREEN_PATCHES;
     v->patch_now = SCR_NOBODY;
+    for (uint32_t version = v->versions = 0; version < SND_VERSIONS; version++) v->versions |= (uint8_t)((uint32_t)(page < PATCH_KITS ? snd_sound_numbered(snd_version_to(number, version)) != 0 : page == PATCH_KITS && snd_kit_numbered(snd_version_to(number, version)) < SND_KITS) << version);
+    v->version = (uint8_t)snd_version_of(number);
     v->family_now = (uint8_t)__builtin_popcount(patch_there(i) & ((1u << page) - 1u));
     v->families = (uint8_t)patch_pages(i);
     v->family_name = PAGE_NAME[page];
@@ -57,7 +59,7 @@ static void screen_patches(const instrument_t *i, screen_view_t *v)
         else if (of < SND_KITS) screen_patch_is(p, SND_KIT_NAME[of], SND_KIT_LOOK[of], 'D');
         else if (page == PATCH_MINE && p < PATCH_MINES && mine >> p & 1u) screen_patch_is(p, MINE_NAME[p], PLAIN, 'L');
         else memset(&screen_kept.patch[p], 0, sizeof screen_kept.patch[p]);
-        if ((sound && sound->number == number) || (of < SND_KITS && SND_KIT_NUMBER[of] == number)) v->patch_now = (uint8_t)p;
+        if ((sound && sound->number == snd_base_of(number)) || (of < SND_KITS && SND_KIT_NUMBER[of] == snd_base_of(number))) v->patch_now = (uint8_t)p;
     }
 }
 #else

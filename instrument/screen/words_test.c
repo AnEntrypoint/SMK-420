@@ -215,7 +215,7 @@ static void does_what_it_says(uint32_t c)
 
 typedef struct { const char *name; uint8_t button; const char *title, *knob[8], *fader[4]; } held_t;
 static const held_t HELD[] = {
-    {"knob-bank", KNOB_BANK, "KNOB BANK", {"CLOUD", "ROLL", "RATE", "FILTER", "NOISE", "DRIVE", "SHIMMER", "CHOP/PUMP"}, {0}},
+    {"knob-bank", KNOB_BANK, "KNOB BANK", {"CLOUD", "ROLL", "RATE", "FILTER", "NOISE", "BUILD", "SHIMMER", "CHOP/PUMP"}, {0}},
     {"fx", FX, "FX", {"TAIL", "FEEDBACK", "RATE", "TONE", "PHASER", "CRUSH", "WARBLE", "SPREAD"}, {0}},
     {"seq", SEQ, "SEQ", {"BARS", "REST BARS", "SPEED", "NOTE TIME", "ON BEAT", "SWING", "PITCH", "START"}, {0}},
     {"arp", ARP, "ARP", {"STAY ON", "OCTAVE", "RATE", "NOTE TIME", "LOUD BEATS", "SWING", "PITCH", "DIRECTION"}, {0}},
@@ -1002,6 +1002,48 @@ static void kept_states(void)
     is_said("5 NOISE");
 }
 
+static void version_states(void)
+{
+    in_state("versions");
+    starts();
+    button(PATCH, 1); pass(400);
+    is_said("PLAIN");
+    is_said("PAD AGAIN:");
+    picture("version-first");
+    strikes(0);
+    is_said("2: ENERGY");
+    picture("version-soft");
+    strikes(0);
+    strikes(0);
+    picture("version-wild");
+    for (uint32_t n = 0; n < 8u; n++) { knob(K2, -90); pass(30); }
+    is_said("ENERGY");
+    is_said("LEFT: CALMER");
+    picture("version-energy");
+    button(PATCH, 0); pass(2000);
+    button(PATCH, 1); pass(400); strikes(0); button(PATCH, 0); pass(2000);
+    picture("version-rest");
+    button(KNOB_BANK, 1); pass(400);
+    picture("version-big");
+    for (uint32_t n = 0; n < 8u; n++) { knob(K6, 300); pass(30); }
+    is_said("BUILD");
+    picture("version-build");
+    button(KNOB_BANK, 0); pass(200);
+}
+
+static void every_name_fits_with_its_version(void)
+{
+    starts();
+    for (uint32_t n = 0; n < SND_SOUNDS; n++) {
+        const snd_sound_t *at = &SND_SOUND[n];
+        snprintf(where, sizeof where, "%.12s %u", at->name, at->number);
+        in.now.value[at->patch.kind][J_SOUND] = (int16_t)at->number;
+        in.now.sound = (uint8_t)at->patch.kind;
+        in.revision++;
+        look();
+    }
+}
+
 static void every_control_kept_fits(void)
 {
     starts();
@@ -1037,6 +1079,8 @@ int main(int count, char **words)
     every_notice_is_pictured();
     every_bank_word_fits();
     kept_states();
+    version_states();
+    every_name_fits_with_its_version();
     every_control_kept_fits();
     musician(3000);
     right(!cuts, "a text was cut", "");

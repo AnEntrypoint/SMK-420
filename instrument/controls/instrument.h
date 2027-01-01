@@ -475,6 +475,7 @@ static void loop_set(instrument_t *i, uint32_t control, uint32_t job, int32_t va
     i->loop_place[control] = (uint8_t)loop_place_of(&p, job);
 }
 
+static void choice_keeps(instrument_t *i);
 static int32_t value_at(const instrument_t *i, uint32_t key);
 static int32_t value_rests(const instrument_t *i, uint32_t key);
 static void lines_rest_anew(instrument_t *i, uint32_t from, uint32_t to, int bases)
@@ -504,9 +505,27 @@ SND_RARE static void kit_is_new(instrument_t *i)
     rig_anew(i);
 }
 
+SND_RARE static void version_goes(instrument_t *i, uint32_t sound, uint32_t version)
+{
+    uint32_t drums = sound >= SOUND_DRUMS, was = (uint32_t)(drums ? i->now.value[0][J_KIT] : i->now.value[sound][J_SOUND]), number = snd_version_to(was, version);
+    int there = drums ? snd_kit_numbered(number) < SND_KITS : snd_sound_numbered(number) != 0;
+    if (number != was && there && drums) {
+        set_kit_to(&i->now, number);
+        instrument_apply(i, 0, J_KIT);
+        repeat_set(i);
+    } else if (number != was && there) {
+        i->now.value[sound][J_SOUND] = (int16_t)number;
+        set_inside(&i->now, sound);
+        lines_rest_anew(i, sound * JOB_ROOM, (sound + 1u) * JOB_ROOM, 1);
+        i->anew |= (uint8_t)(1u << sound);
+    }
+    if (number != was && there) { rig_anew(i); i->hits += ACT_HITS; }
+}
+
 static void value_changed(instrument_t *i, uint32_t sound, uint32_t job)
 {
     if (job == J_FAMILY) return;
+    if (job == J_ENERGY) { for (uint32_t s = 0; s < SOUND_COUNT; s++) version_goes(i, s, version_swapped(job_place(job, i->now.value[0][job]))); return; }
     if (job == J_SOUND) sound_is_new(i, sound);
     else if (job >= J_ARP_LATCH && job <= J_ARP_DIRECTION) {
         if (job == J_ARP_LATCH && job_place(job, i->now.value[sound][job])) i->now.arps |= (uint8_t)(1u << sound);
@@ -631,6 +650,7 @@ static void own_set(void *self, uint32_t hold, uint32_t control, int32_t value)
     if (hold == BACK) { own_back(i, &w, control); if (w.kind == WHAT_VALUE && w.job == J_TEMPO) link_in_hand_tempo(i); return; }
     if (w.kind == WHAT_VALUE && brief_at(i, hold, control)) { brief_sets(i, hold, control, &w, value); return; }
     brief_settles(i, brief_of(i, key));
+    if (w.kind == WHAT_VALUE && w.job == J_ENERGY && own_get(i, hold, control) != value) choice_keeps(i);
     if (w.kind == WHAT_LOOP && key == NO_KEY) { loop_set(i, control, w.job, value); return; }
     if (w.kind == WHAT_LIVE) {
         value_to(i, key, value);
@@ -1418,6 +1438,16 @@ SND_RARE static void patch_pad(instrument_t *i, uint32_t pad)
     const snd_sound_t *at = page < PATCHES_KITS ? patch_sound_at(kind, page, pad % 4u) : 0;
     if (mc_there(i) && mc_side(i)) { mc_chooses(i, at ? 0u : 1u, at ? at->number : kit < SND_KITS ? SND_KIT_NUMBER[kit] : 0u); return; }
     if (page == PATCHES_MINE) { if (patch_mine(i) >> pad & 1u) bring_asks(i, pad + 1u); return; }
+    uint32_t has = (uint32_t)(at ? i->now.value[kind][J_SOUND] : i->now.value[0][J_KIT]), of = at ? at->number : kit < SND_KITS ? SND_KIT_NUMBER[kit] : 0u;
+    if (of && snd_base_of(has) == of) {
+        uint32_t version = snd_version_of(has), sound = at ? kind : (uint32_t)SOUND_DRUMS;
+        if (at && i->now.sound != kind) { i->now.sound = i->route.sound = (uint8_t)kind; return; }
+        do version = (version + 1u) % SND_VERSIONS; while (!at && version && snd_kit_numbered(snd_version_to(has, version)) >= SND_KITS);
+        if (version == snd_version_of(has)) return;
+        choice_keeps(i);
+        version_goes(i, sound, version);
+        return;
+    }
     if (kit < SND_KITS && i->now.value[0][J_KIT] != (int16_t)SND_KIT_NUMBER[kit]) {
         choice_keeps(i);
         set_kit_to(&i->now, SND_KIT_NUMBER[kit]);
@@ -1849,7 +1879,7 @@ static void instrument_run(instrument_t *i, uint32_t now_ms, uint32_t frames)
     phrase_run(&i->phrase, i->phrases, from, to, phrase_plays, i);
     sung_run(i, to);
     again_run(i, from, to);
-    uint32_t roll = job_place(J_ROLL, i->now.value[0][J_ROLL]);
+    uint32_t roll = built_roll(&i->now);
     if (roll && !i->again_on && i->agains && (int32_t)(from - i->again[(i->agains - 1u) % AGAIN_COUNT].tick) <= (int32_t)BAR_TICKS && grid_passes(i, from, to, TICKS_A_BEAT)) again_begins(i, TICKS_A_BEAT >> (roll - 1u));
     if (roll && i->again_on && !(i->choices & 0x54Au)) i->again_length = TICKS_A_BEAT >> (roll - 1u);
     if (!roll && i->again_on && !(i->choices & 0x54Au)) again_ends(i);

@@ -61,7 +61,7 @@ static colour_t light_patch(const instrument_t *i, uint32_t pad)
         return p->holds == HOLDS_SOUND ? SOUND_COLOUR[p->tells[0] % SOUND_DRUMS] : c;
     }
     if (!at && kit >= SND_KITS) return NO_COLOUR;
-    return (at ? at->number : SND_KIT_NUMBER[kit]) == number ? c : colour_to(c, 12);
+    return (at ? at->number : SND_KIT_NUMBER[kit]) == snd_base_of(number) ? c : colour_to(c, 12);
 }
 
 static colour_t light_pad(const instrument_t *i, const screen_view_t *v, uint32_t pad)

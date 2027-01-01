@@ -2,7 +2,7 @@
  * Copyright (C) 2026 lanmower */
 #pragma once
 
-enum { SND_BANK_FIRST = 25, SND_BANK_LAST = 88, SND_BANK_ROWS = 89 };
+enum { SND_BANK_FIRST = 25, SND_BANK_LAST = 88, SND_BANK_ROWS = 89, SND_BANK_VERSION = 100 };
 
 #define B(...) {__VA_ARGS__}
 #define J(x) J_##x
@@ -77,5 +77,6 @@ static const uint8_t SND_BANK[SND_BANK_ROWS][CONTROL_COUNT] = {
 
 static const uint8_t *sound_bank(uint32_t number)
 {
+    number %= SND_BANK_VERSION;
     return number >= SND_BANK_FIRST && number <= SND_BANK_LAST && SND_BANK[number][0] ? SND_BANK[number] : 0;
 }

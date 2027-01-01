@@ -9,6 +9,7 @@ PAIRS = {'mouth': ('mouth_low', 'mouth_high'), 'mouth_to': ('mouth_to_low', 'mou
 KINDS = {'bass': 'SND_BASS', 'lead': 'SND_LEAD', 'stab': 'SND_STAB', 'pad': 'SND_PAD'}
 FAMILIES = ['PSY', 'PSYDUB', 'ROOTS', 'DEEP']
 SOUND_HOME, KIT_HOME = 4, 4
+WORDS, A_VERSION = ['SOFT', 'HARD', 'WILD'], 100
 
 
 def family(name):
@@ -62,13 +63,20 @@ def rows(name, lines):
 def written():
     listed = json.loads((here / 'list.json').read_text())
     modules = {name: family(name) for name in FAMILIES}
-    sounds, kits = [], []
+    versions = json.loads((here / 'versions.json').read_text())
+    sounds, others, kits, other_kits = [], {word: [] for word in WORDS}, [], {word: [] for word in WORDS}
     for entry in sorted((e for e in listed['sounds'] if e['state'] == 'passed'), key=lambda e: e['number']):
         made = modules[entry['family']].SOUNDS[entry['name']]
         if made['kind'] != entry['kind']:
             sys.exit(f"table: {entry['name']} is a {made['kind']} in its family file and a {entry['kind']} in the list")
         home = 1 + FAMILIES.index(entry['family']) * SOUND_HOME + entry['place_in_kind']
         sounds.append(f"{{{short(entry['name'])}, {patch_of(made['kind'], made['patch'])}, {entry['number']}, {home}, {look_of(entry)}}}")
+        for n, word in enumerate(WORDS):
+            other = versions['sounds'].get(entry['name'], {}).get(word)
+            if not other and '--draft' not in sys.argv:
+                sys.exit(f"table: {entry['name']} has no {word} version")
+            patch = made['patch'] | (other or {'patch': {}})['patch']
+            others[word].append(f"{{{short(entry['name'])}, {patch_of(made['kind'], patch)}, {entry['number'] + (n + 1) * A_VERSION}, {home}, {look_of(entry)}}}")
     for entry in sorted((e for e in listed['kits'] if e['state'] == 'passed'), key=lambda e: e['number']):
         made = modules[entry['family']].KITS[entry['name']]
         drums = []
@@ -80,8 +88,19 @@ def written():
             sys.exit(f"table: {entry['name']} has {len(drums)} drums")
         kits.append({'name': short(entry['name']), 'number': str(entry['number']), 'home': str(1 + FAMILIES.index(entry['family']) * KIT_HOME + entry['place']), 'look': look_of(entry),
                      'start': '{%d, %d}' % (made.get('rumble', 0), made.get('pump', 0)), 'echo': '{%d, %d, %d}' % tuple(made.get('echo', (0, 0, 0))), 'spring': '{%d, %d}' % tuple(made.get('spring', (0, 0))), 'drums': '{' + ', '.join(drums) + '}'})
+        for n, word in enumerate(WORDS):
+            other = versions['kits'].get(entry['name'], {}).get(word)
+            if not other:
+                continue
+            drums = []
+            for drum, values in made['drums'].items():
+                about = entry['drums'][drum]
+                said = fields(values | other['drums'].get(drum, {})) + [f".stuff = SND_STUFF_{about['kind']}", f".lasts = {round(about['lasts'] * 255)}", f".name = {short(about['name'])}"]
+                drums.append(f'[SND_{drum}] = {{' + ', '.join(said) + '}')
+            other_kits[word].append(kits[-1] | {'number': str(entry['number'] + (n + 1) * A_VERSION), 'drums': '{' + ', '.join(drums) + '}'})
     text = '/* SPDX-License-Identifier: GPL-3.0-only OR MIT\n * Copyright (C) 2026 lanmower */\n#pragma once\n\n'
-    text += f'enum {{ SND_PASSED_KITS = {len(kits)} }};\n' + rows('SND_PASSED_SOUNDS', sounds)
+    kits += sum(other_kits.values(), [])
+    text += f'enum {{ SND_PASSED_KITS = {len(kits)}, SND_PASSED_COUNT = {len(sounds)} }};\n' + rows('SND_PASSED_SOUNDS', sounds) + rows('SND_PASSED_VERSIONS', sum(others.values(), []))
     for part in ('name', 'number', 'home', 'look', 'start', 'echo', 'spring', 'drums'):
         text += rows(f'SND_PASSED_KIT_{part.upper()}', [kit[part] for kit in kits])
     return text, len(sounds), len(kits)

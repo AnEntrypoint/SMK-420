@@ -45,7 +45,7 @@ typedef struct {
     const char *store_what, *store_where, *store_now[3], *store_there[3], *modes[SCR_MODES];
     uint16_t tempo, choices, filled, moves, missing, take_length;
     uint8_t octave, filters, loud[3], runs, link, side, keys_to, low_to, take, picked, next_free, page, held, touched, erases, progress, store, station, alarm, limits, bars_at, bars_of, picks, inputs, patches, patch_now, family_now, families, lower, too_big, fewer, keeps, warns;
-    uint8_t kept[SCREEN_KEPT], kept_sign[SCREEN_KEPT], kept_of[SCREEN_KEPT], kept_rests[SCREEN_KEPT], kept_tells, kept_knob, offers, offers_knob;
+    uint8_t kept[SCREEN_KEPT], kept_sign[SCREEN_KEPT], kept_of[SCREEN_KEPT], kept_rests[SCREEN_KEPT], kept_tells, kept_knob, offers, offers_knob, version, versions;
 } screen_view_t;
 
 enum { SCR_FACE_LABEL, SCR_FACE_TEXT, SCR_FACE_VALUE, SCR_FACE_HERO, SCR_FACE_GIANT, SCR_FACE_HUGE };

@@ -43,7 +43,7 @@ k4@knob-bank	K4	S K	FILTER	-100	100	0	-	lead	low brightness under rest by 1; hig
 k4@knob-bank	K4	M A	-	-	-	-	clear	message	radio turns 16 23	-	stays
 k5@knob-bank	K5	S K	NOISE	0	100	0	-	lead short	high level over rest by 6 from 900 or silent	KB on	stays
 k5@knob-bank	K5	M A	-	-	-	-	clear	message	radio turns 16 24	-	stays
-k6@knob-bank:s	K6	S K	DRIVE	0	100	0	-	bass	high brightness over rest by 0.15; high level like rest within 3	KB on	returns
+k6@knob-bank:s	K6	S K	BUILD	0	100	0	-	lead short	high thinner than rest; high level over rest by 6 from 900 or silent	KB on	stays
 k6@knob-bank:m	K6	M A	-	-	-	-	clear	message	radio turns 16 25	-	stays
 k7@knob-bank	K7	S K	SHIMMER	0	100	0	down KB; given hold; dial K1 60; up KB	lead short	high louder than low above 800 by 6 from 900	KB on	stays
 k7@knob-bank	K7	M A	-	-	-	-	clear	message	radio turns 16 26	-	stays
@@ -328,13 +328,13 @@ k1-k2-k4-k6@chord:s	K2	S K	DELAY	0	100	0	-	lead short	high level over rest by 5 
 k1-k2-k4-k6@chord:s	K4	S K	FILTER	-100	100	0	-	bass	low differs from rest; high thinner than rest	-	returns
 k1-k2-k4-k6@chord:s	K5	S K	RESONANCE	0	100	-	dial K4 -40	bass	high brightness over low by 0.3	-	returns
 k1-k2-k4-k6@chord:s	K6	S K	DRIVE	0	100	0	-	bass	high brightness over rest by 0.15; high level like rest within 3	-	returns
-k2-k8@patch:s	K2	S K	DELAY	0	100	0	-	lead short	high level over rest by 5 from 900 or silent	-	returns
-k2-k8@patch:s	K3	S K	TIME	"1/64"	"1/2"	"1/8."	dial K2 80	lead click	high time over rest by 600 to 650; low differs from rest	-	returns
-k2-k8@patch:s	K4	S K	FILTER	-100	100	0	-	bass	low brightness under rest by 1; high thinner than rest	-	returns
-k2-k8@patch:s	K5	S K	RESONANCE	0	100	-	dial K4 -40	bass	high brightness over low by 0.3	-	returns
-k2-k8@patch:s	K6	S K	DRIVE	0	100	0	-	bass	high brightness over rest by 0.15; high level like rest within 3	-	returns
-k2-k8@patch:s	K7	S K	PITCH	-12	12	0	-	lead	low pitch under rest by 11.7 to 12.3; high pitch over rest by 11.7 to 12.3	-	returns
-k2-k8@patch:s	K8	S K	SHAPE	-100	100	0	-	bass	high differs from low; high differs from rest	-	returns
+k2@patch:s	K2	S K	ENERGY	"SOFT"	"WILD"	"PLAIN"	-	lead	low differs from rest; high differs from rest; high differs from low	-	stays
+k3-k8@patch:s	K3	S K	TIME	"1/64"	"1/2"	"1/8."	dial K2 80	lead click	high time over rest by 600 to 650; low differs from rest	-	returns
+k3-k8@patch:s	K4	S K	FILTER	-100	100	0	-	bass	low brightness under rest by 1; high thinner than rest	-	returns
+k3-k8@patch:s	K5	S K	RESONANCE	0	100	-	dial K4 -40	bass	high brightness over low by 0.3	-	returns
+k3-k8@patch:s	K6	S K	DRIVE	0	100	0	-	bass	high brightness over rest by 0.15; high level like rest within 3	-	returns
+k3-k8@patch:s	K7	S K	PITCH	-12	12	0	-	lead	low pitch under rest by 11.7 to 12.3; high pitch over rest by 11.7 to 12.3	-	returns
+k3-k8@patch:s	K8	S K	SHAPE	-100	100	0	-	bass	high differs from low; high differs from rest	-	returns
 k1-k2-k5-k7@globe:s	K1	S K	REVERB	0	100	0	-	stab loop	high movement under rest by 2	-	returns
 k1-k2-k5-k7@globe:s	K2	S K	DELAY	0	100	0	-	stab loop	high movement under rest by 1	-	returns
 k1-k2-k5-k7@globe:s	K5	S K	RESONANCE	0	100	-	dial K4 -40	bass loop	high brightness over low by 0.3	-	returns
@@ -346,3 +346,11 @@ f1-f3@globe:s	F2	S K	LOOPS	-	-	-	-	bass loop	low silent; high level over rest by
 f1-f4@any-of-arp,-note-repeat,-scale,-chord,-patch,-fx,-seq,-knob-bank:s	F3	S K	DRUMS	-	-	-	-	beat	low silent; high level over rest by 4 to 8	-	returns
 f1-f3@globe:s	F3	S K	DRUMS	-	-	-	-	beat	low silent; high level over rest by 4 to 8	-	returns
 f1-f4@any-of-arp,-note-repeat,-scale,-chord,-patch,-fx,-seq,-knob-bank:s	F4	S K	LENGTH	-	-	-	-	lead short	high length over rest by 100	-	returns
+k5-k8@kept	K5	S K	-	-	-	-	-	by hand	each-kept-knob-turns-its-control	-	-
+k5-k8@kept	K6	S K	-	-	-	-	-	by hand	each-kept-knob-turns-its-control	-	-
+k5-k8@kept	K7	S K	-	-	-	-	-	by hand	each-kept-knob-turns-its-control	-	-
+k5-k8@kept	K8	S K	-	-	-	-	-	by hand	each-kept-knob-turns-its-control	-	-
+k5-k8@kept	K5	M A	-	-	-	-	-	by hand	a-kept-knob-turns-the-mc-s-control	-	-
+k5-k8@kept	K6	M A	-	-	-	-	-	by hand	a-kept-knob-turns-the-mc-s-control	-	-
+k5-k8@kept	K7	M A	-	-	-	-	-	by hand	a-kept-knob-turns-the-mc-s-control	-	-
+k5-k8@kept	K8	M A	-	-	-	-	-	by hand	a-kept-knob-turns-the-mc-s-control	-	-

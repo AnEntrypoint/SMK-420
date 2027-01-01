@@ -26,10 +26,10 @@ static const char *stage_job_word(uint32_t job)
     }
 }
 
-enum { WAY_AMOUNT, WAY_TONE, WAY_TIME, WAY_PITCH, WAY_LEVEL, WAY_GATE_PUMP, WAY_PHASER, WAY_SUB_NOISE, WAY_GLIDE, WAY_SPEED, WAY_LIST, WAY_SWITCH, WAY_START, WAY_BRIGHT, WAY_THIN, STAGE_WAYS };
+enum { WAY_AMOUNT, WAY_TONE, WAY_TIME, WAY_PITCH, WAY_LEVEL, WAY_GATE_PUMP, WAY_PHASER, WAY_SUB_NOISE, WAY_GLIDE, WAY_SPEED, WAY_LIST, WAY_SWITCH, WAY_START, WAY_BRIGHT, WAY_THIN, WAY_HEAT, STAGE_WAYS };
 static const char STAGE_WAY[STAGE_WAYS][2][12] = {
     {"LESS", "MORE"}, {"DARKER", "THINNER"}, {"SHORTER", "LONGER"}, {"LOWER", "HIGHER"}, {"QUIETER", "LOUDER"}, {"CHOP", "PUMP"}, {"PHASER", "FLANGER"}, {"SUB BASS", "NOISE"}, {"CHORDS", "SLIDE"},
-    {"SLOWER", "FASTER"}, {"PREVIOUS", "NEXT"}, {"OFF", "ON"}, {"EARLIER", "LATER"}, {"DARKER", "BRIGHTER"}, {"FULLER", "THINNER"},
+    {"SLOWER", "FASTER"}, {"PREVIOUS", "NEXT"}, {"OFF", "ON"}, {"EARLIER", "LATER"}, {"DARKER", "BRIGHTER"}, {"FULLER", "THINNER"}, {"CALMER", "WILDER"},
 };
 
 static uint32_t stage_way(uint32_t job)
@@ -43,6 +43,7 @@ static uint32_t stage_way(uint32_t job)
     case J_PHASER: return WAY_PHASER;
     case J_SUB_NOISE: return WAY_SUB_NOISE;
     case J_GLIDE: return WAY_GLIDE;
+    case J_ENERGY: return WAY_HEAT;
     case J_ROLL: case J_RATE: case J_MOD_RATE: case J_SPEED: case J_LOOP_SPEED: case J_ARP_RATE: case J_REPEAT_RATE: case J_TEMPO: case J_WANDER_SPEED: return WAY_SPEED;
     case J_FAMILY: case J_SOUND: case J_KIT: case J_SET: case J_ARP_DIRECTION: case J_SCALE_KIND: case SCR_FILTER_TYPE: case J_INVERSION: return WAY_LIST;
     case J_ARP_LATCH: case J_REPEAT_LATCH: case J_RESTART: case J_SUB_DOWN: return WAY_SWITCH;

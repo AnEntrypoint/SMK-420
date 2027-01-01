@@ -236,7 +236,7 @@ def fits(name, word, t, was, others, sound):
     rest = min(apart(t['print'], o['print']) - (0.6 if o['kind'] == sound['kind'] else 0) for o in others['all'] if o['name'] != name)
     lighter = t['bright'] - was['bright']
     want = {'SOFT': lighter < -0.1, 'HARD': lighter > 0.08, 'WILD': own > 6}[word]
-    least = {'SOFT': 3.6, 'HARD': 3.6, 'WILD': 6}[word]
+    least = {'SOFT': NEAR, 'HARD': NEAR, 'WILD': NEAR + 2.4}[word]
     return (own, rest, lighter) if want and own >= least and rest >= 4.0 and (not sisters or min(sisters) >= 4.2) else None
 
 
@@ -245,6 +245,11 @@ def asked(name, sound, word, others, mine, tries, gates, seed):
     parent = {**REST, **sound['patch']}
     was, found = mine[name], []
     ways = WILD[name].split() if word == 'WILD' else WAYS[word][sound['kind']]
+    if seed % 10 and word == 'WILD':
+        ways = [w for w in PAGE if w not in ('round', 'felt', 'far', 'drive', 'snap', 'open') and not (sound['kind'] == 'bass' and w in ('shimmer', 'staggered', 'breath'))]
+        chance.shuffle(ways)
+    if seed % 10 and word != 'WILD':
+        ways = ('round', 'felt', 'far') if word == 'SOFT' else ('drive', 'snap', 'open')
     for n in range(tries):
         way = ways[n % len(ways)]
         p = tidy(MAKE[word](dict(parent), sound['kind'], chance, way))
@@ -298,6 +303,7 @@ def asked(name, sound, word, others, mine, tries, gates, seed):
     return None, None, why
 
 
+NEAR = float(os.environ.get('NEAR', 3.6))
 mends = int(os.environ.get('MENDS', 0))
 
 

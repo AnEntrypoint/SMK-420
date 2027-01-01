@@ -30,7 +30,7 @@ static void the_map_is_whole(void)
     for (uint32_t k = K1; k <= K2; k++) EXPECT("same place on both sides", MAP[PAGE_FIXED][0][k] == MAP[PAGE_FIXED][1][k]);
 }
 
-#define JOBS_IN_ORDER 0x0DC7F153u
+#define JOBS_IN_ORDER 0x02B03521u
 static lines_t l;
 static int32_t reads(uint32_t ticks) { const line_t *e = lines_find(&l, 7); return e ? line_value(&l, e, ticks) : -1; }
 

@@ -20,7 +20,7 @@ static int key_stored(uint32_t key)
 {
     uint32_t job = key % JOB_ROOM;
     if (key >= KEY_DRUMS) return key < KEY_LOOPS;
-    return job && job < J_IN_SET && job != J_FAMILY && job != J_SOUND && job != J_KIT && (JOB[job].scope == PER_SOUND || key < JOB_ROOM);
+    return job && job < J_IN_SET && job != J_FAMILY && job != J_SOUND && job != J_KIT && job != J_ENERGY && (JOB[job].scope == PER_SOUND || key < JOB_ROOM);
 }
 static uint32_t kept_of_key(uint32_t key) { uint32_t job = key % JOB_ROOM; return key < KEY_DRUMS && job < J_COUNT ? key - job + KEPT_OF_JOB[job] : key; }
 static uint32_t key_of_kept(uint32_t kept) { uint32_t job = kept % JOB_ROOM; return kept < KEY_DRUMS && job < KEPT_COUNT ? kept - job + JOB_OF_KEPT[job] : kept; }
@@ -374,10 +374,11 @@ static void store_tells(const instrument_t *i, uint8_t tells[4])
     uint32_t tempo = i->beat.bpm / 100u;
     tells[0] = 0;
     for (uint32_t p = 0; p < LOOP_COUNT; p++) tells[0] = (uint8_t)(tells[0] + loop_full(&i->loops.loop[p]));
-    tells[1] = (uint8_t)i->now.value[0][J_KIT];
-    if (STORES[i->store.what] == HOLDS_SOUND) { tells[0] = i->now.sound; tells[1] = (uint8_t)i->now.value[i->now.sound][J_SOUND]; }
+    if (STORES[i->store.what] == HOLDS_SOUND) { tells[0] = i->now.sound; }
+    uint32_t number = STORES[i->store.what] == HOLDS_SOUND ? (uint32_t)i->now.value[i->now.sound][J_SOUND] : (uint32_t)i->now.value[0][J_KIT];
+    tells[1] = (uint8_t)snd_base_of(number);
     tells[2] = (uint8_t)tempo;
-    tells[3] = (uint8_t)(tempo >> 8);
+    tells[3] = (uint8_t)(tempo >> 8 | snd_version_of(number) << 4);
 }
 
 static void store_weighs(instrument_t *i, writer_t *w)
