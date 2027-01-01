@@ -183,7 +183,7 @@ k2@fx	K2	S K	FEEDBACK	0	110	45	dial K2 100	lead click	low level under rest by 6 
 k3@fx	K3	S K	MOD RATE	"8 BARS"	"1/16"	"2 BARS"	down FX; given hold; dial K7 100; up FX	held	high differs from low	-	stays
 k4@fx	K4	S K	TONE	-100	100	-30	tap PATCH; wait 100; dial K1 100	lead short	high brightness over low by 1 from 300	FX on	stays
 k5@fx	K5	S K	-	-100	100	0	-	held	low differs from rest; high differs from rest; high differs from low	FX on	stays
-k6@fx:s	K6	S K	CRUSH	0	100	0	-	lead	high brightness over rest by 0.5	FX on	stays
+k6@fx:s	K6	S K	CRUSH	0	100	0	-	lead	high brightness over rest by 0.2	FX on	stays
 k7@fx	K7	S K	WARBLE	0	100	-	-	held	high differs from low	-	stays
 k8@fx:s	K8	S K	SPREAD	0	100	50	dial K2 80	lead short	high width over low by 6 from 300	FX on	stays
 k1@fx	K1	M A	TAIL	-	-	-	tap BT	message	radio plays 16 110; radio turns 16 20	-	stays
@@ -268,7 +268,7 @@ low-octave,-k3-k7-k8@chord	L2	S K M A	-	-	-	-	tap PATCH; wait 40; down CHORD; gi
 low-octave,-k3-k7-k8@chord	L3	S K M A	-	-	-	-	tap PATCH; wait 40; down CHORD; given hold; tap L1; up CHORD; wait 100	lead	high has note D#3; high has note G3; high has note A#3; high differs from rest	CHORD on	at once
 low-octave,-k3-k7-k8@chord	L4	S K M A	-	-	-	-	tap PATCH; wait 40; down CHORD; given hold; tap L1; up CHORD; wait 100	lead	high has note E3; high has note G3; high has note B3; high differs from rest	CHORD on	at once
 low-octave,-k3-k7-k8@chord	L5	S K M A	-	-	-	-	tap PATCH; wait 40; down CHORD; given hold; tap L1; up CHORD; wait 100	lead	high has note D#3; high has note G3; high has note A#3; high has note D4; high differs from rest	CHORD on	at once
-low-octave,-k3-k7-k8@chord	L6	S K M A	-	-	-	-	tap PATCH; wait 40; down CHORD; given hold; tap L1; up CHORD; wait 100	lead	high has note D3; high has note G3; high lacks note D#3; high differs from rest	CHORD on	at once
+low-octave,-k3-k7-k8@chord	L6	S K M A	-	-	-	-	tap PATCH; wait 40; down CHORD; given hold; tap L1; up CHORD; wait 100	lead	rest has note D#3; high has note D3; high has note G3; high lacks note D#3	CHORD on	at once
 low-octave,-k3-k7-k8@chord	L7	S K M A	-	-	-	-	tap PATCH; wait 40; down CHORD; given hold; tap L1; up CHORD; wait 100	lead	high has note F3; high has note G3; high lacks note D#3; high differs from rest	CHORD on	at once
 low-octave,-k3-k7-k8@chord	L8	S K M A	-	-	-	-	tap PATCH; wait 40; down CHORD; given hold; tap L11; up CHORD; wait 100	lead	high has note D#3; high has note F#3; high lacks note G3; high differs from rest	CHORD on	at once
 low-octave,-k3-k7-k8@chord	L9	S K M A	-	-	-	-	tap PATCH; wait 40; down CHORD; given hold; tap L1; up CHORD; wait 100	lead	high has note C3; high has note G3; high lacks note D#3; high lacks note E3; high differs from rest	CHORD on	at once

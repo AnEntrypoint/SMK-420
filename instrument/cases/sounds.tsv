@@ -42,10 +42,11 @@ each-k5-at-scale-s-s	roots-standing
 each-k5-bare-s	roots-standing
 each-k6-at-arp-s	clear-sounds
 each-k6-at-chord-s-s	roots-standing
-each-k6-at-fx-s-s	psydub-standing
-each-k6-at-knob-bank-fader-bank-s-s	psy-third-row
+each-k6-at-fx-s-s	deep-standing
+each-k6-at-knob-bank-fader-bank-s-s	psydub-standing
 each-k6-at-knob-bank-s-s	roots-standing
 each-k6-at-pad-held-or-touched-under-fader-bank-s-s	bright-comp
+each-k6-at-pad-held-or-touched-under-fader-bank-s-s-again	psydub-standing
 each-k6-at-patch-s-s	roots-standing
 each-k6-at-scale-s-s	roots-standing
 each-k6-bare-s	roots-standing

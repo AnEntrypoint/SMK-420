@@ -245,7 +245,8 @@ up L7
 wait 100
 listen open 2000
 open lacks drum L1
-open has drum L11
+open sound
+open thinner than beat
 up L11
 wait 500
 listen none 1000

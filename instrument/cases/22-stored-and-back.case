@@ -284,7 +284,7 @@ listen loop 2000
 open onsets 4 every 500
 played onsets 4 every 500
 loop onsets 4 every 500
-played length under open by 30
+played movement under open by 2
 loop same as played
 loop differs from open
 loop onsets 4 every 500
