@@ -283,3 +283,13 @@ tap PAD16
 wait 60
 up PATCH
 wait 500
+
+given ringing-kit
+down PATCH
+given hold
+turn K1 16 over 600
+wait 100
+tap PAD14
+wait 60
+up PATCH
+wait 500
