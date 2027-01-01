@@ -927,6 +927,103 @@ static void musician(uint32_t steps)
     }
 }
 
+static void holds_turns_taps(uint32_t hold, uint32_t control, uint32_t by)
+{
+    button(hold, 1); pass(500);
+    for (uint32_t n = 0; n < 8u; n++) { knob(control, (int32_t)by); pass(30); }
+}
+
+static void kept_states(void)
+{
+    in_state("knobs kept on hand");
+    starts();
+    holds_turns_taps(FX, K7, 120);
+    is_said("KEEP IT ON HAND:");
+    is_said("TAP KNOB BANK: KNOB 5");
+    picture("kept-offer");
+    button(KNOB_BANK, 1); pass(300);
+    is_said("KNOB 5 IS NOW");
+    is_said("WARBLE");
+    picture("kept-done");
+    button(KNOB_BANK, 0); pass(100); button(FX, 0); pass(3000);
+    is_said("YOUR KNOBS IN COLOR:");
+    is_said("5 WARBLE");
+    holds_turns_taps(PARA, K4, 120); tap(KNOB_BANK); button(PARA, 0); pass(3000);
+    tap(PATCH);
+    is_said("6 PUNCH");
+    picture("kept-rest");
+    for (uint32_t n = 0; n < 6u; n++) { knob(K6, 90); pass(30); }
+    is_said("PUNCH");
+    is_said("BASS");
+    is_said("KNOB 6");
+    picture("kept-turned");
+    pass(2000);
+    holds_turns_taps(FX, K7, 120);
+    is_said("TAP KNOB BANK: FREE IT");
+    is_said("IT IS ON KNOB 5 TOO");
+    button(FX, 0); pass(2000);
+    takes(3);
+    pad(3, 100); pass(300); for (uint32_t n = 0; n < 8u; n++) { knob(K4, 200); pass(30); }
+    is_said("KEEP IT ON HAND:");
+    tap(KNOB_BANK); pad(3, 0); pass(3000);
+    is_said("7 REVERB");
+    for (uint32_t n = 0; n < 6u; n++) { knob(K7, 90); pass(30); }
+    is_said("LOOP 4");
+    pass(2000);
+    key(0, 100); pass(600); for (uint32_t n = 0; n < 8u; n++) { knob(K7, 200); pass(30); }
+    tap(KNOB_BANK); key(0, 0); pass(3000);
+    is_said("8 PITCH");
+    picture("kept-four");
+    holds_turns_taps(FX, K2, 120);
+    is_said("TAP KNOB BANK: SWAP IT");
+    tap(KNOB_BANK); pass(200);
+    is_said("ALL FOUR IN USE");
+    picture("kept-full");
+    knob(K8, 200); pass(100);
+    is_said("KNOB 8 IS NOW");
+    is_said("FEEDBACK");
+    button(FX, 0); pass(3000);
+    button(BACK, 1); pass(400);
+    is_said("+ KNOB BANK: FREE 5-8");
+    picture("kept-undo");
+    button(KNOB_BANK, 1); pass(300);
+    is_said("KNOBS 5-8 FREE");
+    picture("kept-freed");
+    button(KNOB_BANK, 0); button(BACK, 0); pass(3000);
+    is_said("KNOBS 1 TO 8:");
+    button(BACK, 1); pass(400);
+    is_said("+ KNOB BANK: FX OFF");
+    button(BACK, 0); pass(600);
+    holds_turns_taps(KNOB_BANK, K5, 200);
+    is_said("TAP FADER BANK: KNOB 5");
+    tap(FADER_BANK); pass(100);
+    is_said("KNOB 5 IS NOW");
+    button(KNOB_BANK, 0); pass(2600);
+    is_said("5 NOISE");
+}
+
+static void every_control_kept_fits(void)
+{
+    starts();
+    for (uint32_t key = 1; key < KEY_LIVE; key++) {
+        if (!key_known(key)) continue;
+        what_t w = what_of(key);
+        if (w.kind == WHAT_VALUE && (!JOB[w.job].name[0] || (w.sound && JOB[w.job].scope != PER_SOUND))) continue;
+        snprintf(where, sizeof where, "key %u kept", key);
+        for (uint32_t n = 0; n < MACROS; n++) in.macro[n] = 0;
+        in.macro[key % MACROS] = (uint16_t)key;
+        in.ms = ms();
+        says(&in, SAYS_KNOB_KEPT, key % MACROS);
+        live.touched = 0;
+        look();
+        says(&in, SAYS_NOTHING, 0);
+        in.notice_ms = in.ms - KEPT_SHOWN_MS;
+        look();
+        screen_touch(&live, K5 + key % MACROS, ms());
+        look();
+    }
+}
+
 int main(int count, char **words)
 {
     folder = count > 2 ? words[2] : 0;
@@ -939,6 +1036,8 @@ int main(int count, char **words)
     linked_states();
     every_notice_is_pictured();
     every_bank_word_fits();
+    kept_states();
+    every_control_kept_fits();
     musician(3000);
     right(!cuts, "a text was cut", "");
     printf("the words against what the controls do: %u checks, %u wrong, %u pictures, the screen keeps %u bytes\n", checks, wrong, pictures, (uint32_t)sizeof(screen_t));

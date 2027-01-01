@@ -89,7 +89,7 @@ static void scr_far_automation(screen_far_t *s, const far_t *f, uint32_t now_ms,
     if (live) s->extra.automation = AUTOMATION_LIVE;
     if (!v->held && s->switched) s->extra.tells = TELLS_VOLUMES;
     for (uint32_t k = 0; k < SCREEN_VOLUMES; k++) s->extra.volumes[16][k] = (int16_t)(live && !v->held ? far_value(f, NO_HOLD, k) * 1024 / VALUE_TOP : 0);
-    for (uint32_t k = 0; k < CONTROL_KNOBS && live && !v->held && !v->station; k++) { v->base[k] = 0; v->given[k] = 0; }
+    for (uint32_t k = 0; k < CONTROL_KNOBS && live && !v->held && !v->station; k++) if (!scr_kept(v, k)) { v->base[k] = 0; v->given[k] = 0; }
 }
 
 static void scr_far_controls(screen_far_t *s, const far_t *f, uint32_t hold, screen_view_t *v)
@@ -105,6 +105,7 @@ static void scr_far_controls(screen_far_t *s, const far_t *f, uint32_t hold, scr
     memcpy(s->text, f->text, sizeof s->text);
     s->text[FAR_TEXT - 1] = 0;
     for (uint32_t c = 0; c < CONTROL_COUNT; c++) {
+        if (scr_kept(v, c)) { v->missing &= (uint16_t)~(1u << c); continue; }
         uint32_t number = scr_far_number(v, c), station = v->station && !v->held && c < CONTROL_KNOBS, job = station ? SCR_STATION[c] : job_at(v->page, SIDE_MC420, c);
         v->value[c] = far_value(f, hold, station ? c | FAR_OF_STATION : c);
         v->base[c] = job < J_COUNT ? job_base(job) : VALUE_TOP;

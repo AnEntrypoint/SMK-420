@@ -37,7 +37,7 @@ typedef struct { char text[16], small[16]; } scr_words_t;
 
 static void scr_say_touched(const screen_view_t *v, scr_words_t *name, scr_words_t *value)
 {
-    uint32_t control = v->touched, job = scr_job(v, control), shows = scr_shows(v, job), places = scr_places(job);
+    uint32_t control = v->touched, job = scr_job(v, control), shows = scr_shows_at(v, control), places = scr_places(job);
     scr_say(name->text, sizeof name->text, scr_name_at(v, control, job == J_FILTER || job == J_ALL_FILTER ? VALUE_MIDDLE : v->value[control]));
     if (v->missing >> control & 1u) { scr_say(value->text, sizeof value->text, "-"); return; }
     scr_say_value(value->text, sizeof value->text, shows, places, v->value[control], v->given[control]);
@@ -110,8 +110,8 @@ static void screen_shown(const screen_view_t *v, screen_shown_t *shown)
         scr_dial_t *d = &shown->dial[i];
         d->name[0] = 0;
         scr_say(d->name, sizeof d->name, gone ? "" : scr_name_at(v, i, VALUE_MIDDLE));
-        scr_say_value(d->text, sizeof d->text, scr_shows(v, job), scr_places(job), v->value[i], gone ? "-" : v->given[i]);
-        d->tenths = (int16_t)scr_tenths(scr_shows(v, job), scr_places(job), v->value[i]);
+        scr_say_value(d->text, sizeof d->text, scr_shows_at(v, i), scr_places(job), v->value[i], gone ? "-" : v->given[i]);
+        d->tenths = (int16_t)scr_tenths(scr_shows_at(v, i), scr_places(job), v->value[i]);
     }
     int offers = v->held && !v->store && SCR_PAGE[v->page].low[0][0] && !(v->page == PAGE_PARA && v->touched < SCR_LOW_KEY);
     for (uint32_t i = 0; i < 12u; i++) { shown->choice[i][0] = 0; if (offers) scr_say(shown->choice[i], 12, v->page == PAGE_LOOPS && v->drum ? v->drum[i].name : SCR_PAGE[v->page].low[i]); }

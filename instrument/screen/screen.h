@@ -21,6 +21,7 @@ typedef struct { char name[14]; uint8_t kind, lasts; } screen_drum_t;
 enum { AUTOMATION_OFF, AUTOMATION_HELD, AUTOMATION_LIVE };
 enum { LANE_NONE, LANE_MOVE, LANE_FLAT };
 enum { TELLS_NOTHING, TELLS_VOLUMES, TELLS_CLEAN, TELLS_DROP, TELLS_TAP, TELLS_KEYS, TELLS_FLAT, TELLS_ALL };
+enum { SCREEN_KEPT = 4, KEPT_TELLS_NOTHING = 0, KEPT_TELLS_KEPT, KEPT_TELLS_FREED, KEPT_TELLS_ALL_FREED, KEPT_TELLS_FULL, KEPT_OFFERS_NOTHING = 0, KEPT_OFFERS_KNOB, KEPT_OFFERS_FREEDOM, KEPT_OFFERS_SWAP };
 static const char *const SCR_TELLS_WORD[TELLS_ALL] = {[TELLS_CLEAN] = "CLEAN", [TELLS_DROP] = "DROP", [TELLS_FLAT] = "FLAT"};
 typedef struct {
     int16_t volumes[17][SCREEN_VOLUMES], lane[SCREEN_LANE], own[SCREEN_VOLUMES];
@@ -44,6 +45,7 @@ typedef struct {
     const char *store_what, *store_where, *store_now[3], *store_there[3], *modes[SCR_MODES];
     uint16_t tempo, choices, filled, moves, missing, take_length;
     uint8_t octave, filters, loud[3], runs, link, side, keys_to, low_to, take, picked, next_free, page, held, touched, erases, progress, store, station, alarm, limits, bars_at, bars_of, picks, inputs, patches, patch_now, family_now, families, lower, too_big, fewer, keeps, warns;
+    uint8_t kept[SCREEN_KEPT], kept_sign[SCREEN_KEPT], kept_of[SCREEN_KEPT], kept_rests[SCREEN_KEPT], kept_tells, kept_knob, offers, offers_knob;
 } screen_view_t;
 
 enum { SCR_FACE_LABEL, SCR_FACE_TEXT, SCR_FACE_VALUE, SCR_FACE_HERO, SCR_FACE_GIANT, SCR_FACE_HUGE };
@@ -235,14 +237,16 @@ static int32_t scr_wide_of(uint32_t style, const char *text)
 }
 
 static int scr_strip(const screen_view_t *v) { return v->extra && v->extra->pad_held && v->extra->loop < 16u && v->extra->automation != AUTOMATION_HELD && (!v->held || v->page == PAGE_LOOPS); }
+static const uint8_t SCR_OF_DRUM[CONTROL_COUNT] = {J_REVERB, J_DELAY, J_TIME, J_TONE, J_RESONANCE, J_DRIVE, SCR_TUNE, J_SHAPE, J_KEYS, J_LOOPS, J_DRUMS, J_LENGTH};
+static uint32_t scr_kept(const screen_view_t *v, uint32_t control) { return control - K5 < (uint32_t)SCREEN_KEPT ? v->kept[control - K5] : 0u; }
 static uint32_t scr_job(const screen_view_t *v, uint32_t control)
 {
-    static const uint8_t OF_DRUM[CONTROL_COUNT] = {J_REVERB, J_DELAY, J_TIME, J_TONE, J_RESONANCE, J_DRIVE, SCR_TUNE, J_SHAPE, J_KEYS, J_LOOPS, J_DRUMS, J_LENGTH};
+    if (scr_kept(v, control)) return scr_kept(v, control);
     if (v->inputs && v->held && v->page == PAGE_GLOBE && control == K1) return J_FAR_INPUT;
     if (v->station && !v->held && control < CONTROL_KNOBS) return v->side ? SCR_STATION[control] : job_banked(PAGE_PARA, SIDE_SMK, control, v->bank);
     if (v->extra && control < CONTROL_KNOBS && ((v->extra->automation == AUTOMATION_HELD && v->extra->loop < 16u) || (v->extra->automation == AUTOMATION_LIVE && !v->held && !v->extra->drum_held))) return J_PUMP + control;
     if (scr_strip(v) && control < CONTROL_KNOBS) return job_at(PAGE_STRIP, SIDE_SMK, control);
-    if (((v->held && v->page == PAGE_LOOPS) || (v->extra && v->extra->drum_held && !v->held)) && v->picks) return v->picks == SCR_PICKS_KICK && control == K3 ? SCR_RUMBLE : v->picks >= SCR_PICKS_DRUM ? OF_DRUM[control] : MAP[PAGE_FIXED][v->side][control];
+    if (((v->held && v->page == PAGE_LOOPS) || (v->extra && v->extra->drum_held && !v->held)) && v->picks) return v->picks == SCR_PICKS_KICK && control == K3 ? SCR_RUMBLE : v->picks >= SCR_PICKS_DRUM ? SCR_OF_DRUM[control] : MAP[PAGE_FIXED][v->side][control];
     if (v->held && v->page == PAGE_PATCH && v->side && control == K4) return SCR_FILTER_TYPE;
     if (scr_strip(v)) return job_at(PAGE_STRIP, SIDE_SMK, control);
     return job_banked(v->page, v->side, control, v->bank);
@@ -256,7 +260,15 @@ static int scr_of_hold(const screen_view_t *v, uint32_t control)
 
 static uint32_t scr_places(uint32_t job) { return job < J_COUNT ? JOB[job].places : 0u; }
 
+static uint32_t scr_filter_of(uint32_t sign) { return sign == 'B' ? SCR_FILTER_BASS : sign == 'P' ? SCR_FILTER_PAD : sign == 'D' ? SCR_FILTER_DRUMS : SCR_FILTER; }
 static uint32_t scr_shows(const screen_view_t *v, uint32_t job) { return job == J_FILTER ? v->filters : v->side && SCR_JOB[job].shows == SCR_LEVEL ? (uint32_t)SCR_PERCENT : SCR_JOB[job].shows; }
+
+static uint32_t scr_shows_at(const screen_view_t *v, uint32_t control)
+{
+    uint32_t job = scr_job(v, control);
+    if (!scr_kept(v, control)) return scr_shows(v, job);
+    return job == J_FILTER ? scr_filter_of(v->kept_sign[control - K5]) : SCR_JOB[job].shows;
+}
 
 static const char *scr_name(uint32_t job, int32_t value)
 {

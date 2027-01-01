@@ -23,6 +23,7 @@ static const char SCR_FX_NAME[LOW_KEYS][12] = {"THROW VERB", "REPEAT 1/1", "THRO
 static const char SCR_INSIDE_NAME[LOW_KEYS][12] = {"FILTER", "SINE", "SHAPE", "SAW", "PITCH", "LEVEL", "SAW UP", "PAN", "SQUARE", "BITE", "RANDOM", "WIDTH"};
 static const char SCR_GLOBE_NAME[LOW_KEYS][12] = {"TO THE TOP", "", "CUT", "", "HALF", "DOUBLE", "RESAMPLE", "LIVE", "IN 1", "LOAD", "IN 2", "CLEAR ALL"};
 
+enum { KEPT_SHOWN_MS = 2500 };
 static const char SCR_HOLDS_NAME[HOLDS][12] = {"EMPTY", "SOUND", "KIT", "LOOPS", "WHOLE SET", "START", ""};
 
 static const char *scr_place_said(char *to, uint32_t room, const instrument_t *i, uint32_t place)
@@ -110,7 +111,8 @@ static const char *scr_given_at(screen_live_t *s, const instrument_t *i, const w
 
 static int32_t scr_base_at(const instrument_t *i, const what_t *w, uint32_t control)
 {
-    if (w->kind == WHAT_DRUM) return drum_base(&i->now, w->drum, control);
+    (void)control;
+    if (w->kind == WHAT_DRUM) return drum_base(&i->now, w->drum, w->job);
     if (w->kind == WHAT_LEVEL) return 96 * VALUE_TOP / 128;
     return w->kind != WHAT_VALUE ? job_base(w->job) : set_base(&i->now, w->sound, w->job);
 }
@@ -140,6 +142,43 @@ static void scr_player_values(screen_live_t *s, const instrument_t *i, uint32_t 
     v->cutoff = i->now.value[sound][J_FILTER];
     v->filters = sound >= SOUND_DRUMS ? SCR_FILTER_DRUMS : sound == SOUND_BASS ? SCR_FILTER_BASS : sound == SOUND_PAD ? SCR_FILTER_PAD : SCR_FILTER;
     v->resonance = i->now.value[sound][J_RESONANCE];
+}
+
+static void scr_player_far_kept(const instrument_t *i, uint32_t key, uint32_t c, screen_view_t *v)
+{
+    uint32_t hold = far_macro_hold(key), control = key & 15u, shown = mc_control(i, hold, control), page = far_page_of(hold);
+    uint32_t job = shown & FAR_OF_STATION ? SCR_STATION[control] : page == PAGE_PATCH && control == K4 ? (uint32_t)SCR_FILTER_TYPE : job_at(page, SIDE_MC420, control);
+    v->kept[c - K5] = (uint8_t)job;
+    v->kept_sign[c - K5] = 'M';
+    v->value[c] = far_value(&i->far, hold, shown);
+    v->base[c] = job < J_COUNT ? job_base(job) : VALUE_TOP;
+    v->given[c] = 0;
+    v->moves &= (uint16_t)~(1u << c);
+}
+
+static void scr_player_kept(const screen_live_t *s, const instrument_t *i, uint32_t hold, screen_view_t *v)
+{
+    static const char SIGN[SOUND_COUNT] = {'B', 'L', 'S', 'P', 'D'};
+    uint32_t tells = i->notice == SAYS_KNOB_KEPT ? KEPT_TELLS_KEPT : i->notice == SAYS_KNOB_FREED ? KEPT_TELLS_FREED : i->notice == SAYS_KNOBS_FREED ? KEPT_TELLS_ALL_FREED : i->notice == SAYS_KNOBS_FULL ? KEPT_TELLS_FULL : KEPT_TELLS_NOTHING;
+    int later = s->touched && (int32_t)(s->touched_ms - i->notice_ms) > 0 && !(i->macro_new && s->touched > K5 && s->touched <= CONTROL_KNOBS && s->touched != i->hand_control);
+    v->kept_tells = (uint8_t)(i->macro_asks ? (uint32_t)KEPT_TELLS_FULL : !later && (i->macro_new || i->ms - i->notice_ms < KEPT_SHOWN_MS) ? tells : (uint32_t)KEPT_TELLS_NOTHING);
+    for (uint32_t n = 0; n < SCREEN_KEPT; n++) {
+        uint32_t key = v->kept_tells ? i->macro[n] : macro_of(i, hold, K5 + n);
+        v->kept[n] = v->kept_sign[n] = v->kept_of[n] = 0;
+        v->kept_rests[n] = (uint8_t)job_banked(i->station ? PAGE_PARA : PAGE_FIXED, SIDE_SMK, K5 + n, v->bank);
+        if (!key || (far_macro(key) && !mc_there(i))) continue;
+        if (far_macro(key)) { scr_player_far_kept(i, key, K5 + n, v); continue; }
+        what_t w = what_of(key);
+        v->kept[n] = (uint8_t)(w.kind != WHAT_DRUM ? w.job : w.job == RUMBLE_KNOB ? (uint32_t)SCR_RUMBLE : SCR_OF_DRUM[w.job]);
+        v->kept_of[n] = w.drum;
+        v->kept_sign[n] = (uint8_t)(w.kind == WHAT_DRUM ? 'K' : w.kind == WHAT_PADS ? 'O' : JOB[w.job].scope == PER_SOUND ? SIGN[w.sound % SOUND_COUNT] : 'A');
+    }
+    v->kept_knob = i->notice_with;
+    v->offers = KEPT_OFFERS_NOTHING;
+    uint32_t key = v->touched < CONTROL_COUNT && v->touched + 1u == i->hand_control ? macro_offers(i) : 0u, there = macro_place(i, key), free = macro_place(i, 0);
+    if (!key) return;
+    v->offers = there < MACROS ? KEPT_OFFERS_FREEDOM : free < MACROS ? KEPT_OFFERS_KNOB : KEPT_OFFERS_SWAP;
+    v->offers_knob = (uint8_t)(there < MACROS ? there : free);
 }
 
 static uint32_t scr_player_choices(const instrument_t *i)
@@ -314,7 +353,7 @@ static void scr_player_volumes(screen_extra_t *to, const instrument_t *i, uint32
     uint32_t says = i->ms - i->notice_ms < NOTICE_MS ? i->notice : (uint32_t)SAYS_NOTHING;
     to->tells = says == SAYS_AUTOMATION ? TELLS_VOLUMES : says == SAYS_CLEAN ? TELLS_CLEAN : says == SAYS_DROP ? TELLS_DROP : TELLS_NOTHING;
     if (i->tapped && i->ms - i->taps_ms[(i->tapped - 1u) & 3u] < 1500u) to->tells = TELLS_TAP;
-    if (controls_pair(&i->controls)) to->tells = TELLS_FLAT;
+    if (controls_pair(&i->controls) && !i->macro_waits) to->tells = TELLS_FLAT;
 }
 
 #include "patches.h"
@@ -345,6 +384,7 @@ static void screen_player(screen_live_t *s, const instrument_t *i, uint32_t now_
     v->extra = &s->extra;
     uint32_t drum = s->extra.drum_held ? drum_in_hand(i) : i->picked_drum;
     scr_player_values(s, i, hold, v);
+    scr_player_kept(s, i, hold, v);
     screen_patches(i, v);
     v->station = i->station;
     v->inputs = 0;

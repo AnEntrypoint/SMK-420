@@ -8,7 +8,7 @@
 enum { READ_SIDE = 240, READ_DOTS = READ_SIDE * READ_SIDE, READ_PADS = 16, READ_ROOM = 28 };
 enum { READ_NO_LOOP, READ_TAKES, READ_RUNS, READ_STILL, READ_ERASES, READ_STATES };
 static const char *const READ_STATE[READ_STATES] = {"none", "takes", "runs", "still", "erases"};
-static const char *const READ_SCENE[STAGE_SCENES + 1] = {"rest", "take", "hold", "loop", "moved", "volumes of a loop", "volumes live", "store", "erase", "notice", "drum", "tells", "warns", "undo", "nothing"};
+static const char *const READ_SCENE[STAGE_SCENES + 1] = {"rest", "take", "hold", "loop", "moved", "volumes of a loop", "volumes live", "store", "erase", "notice", "drum", "tells", "warns", "undo", "kept", "nothing"};
 
 typedef struct { uint8_t there, state; int16_t line; } read_pad_t;
 

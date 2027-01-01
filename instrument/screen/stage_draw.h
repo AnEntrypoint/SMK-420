@@ -117,7 +117,8 @@ static __attribute__((noinline)) void stage_build(screen_t *s, const screen_view
     case STAGE_DRUM: stage_drum(s, v); break;
     case STAGE_TELLS: stage_tells(s, v); break;
     case STAGE_WARNS: stage_warns(s, v); break;
-    case STAGE_UNDO: stage_undo(s); break;
+    case STAGE_UNDO: stage_undo(s, stage_keeps(v)); break;
+    case STAGE_KEPT: stage_kept(s, v); break;
     case STAGE_SHAPED: case STAGE_LIVE: stage_shaped(s, v, scene); break;
     case STAGE_STORE: stage_store(s, v); break;
     case STAGE_ERASE: stage_erase(s, v); break;

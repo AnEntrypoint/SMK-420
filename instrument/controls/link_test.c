@@ -1096,8 +1096,46 @@ static void ends_are_paid_after_the_link(void)
     EXPECT("ends that found the queue full are sent although the link is gone", !mc_there(&in) && !in.link.owes && !still_down());
 }
 
+static void kept_knobs_of_both_sides(void)
+{
+    fresh(1);
+    press(FX); wait(300); turn_knob(K7, 800); clear();
+    tap(KNOB_BANK); let(FX); wait(500);
+    EXPECT("our own control is kept and the MC-420 hears no press", in.macro[0] == sound_key(0, J_WARBLE) && !count_of(9, MC, MC_BIG) && !count_of(8, MC, MC_BIG));
+    tap(BT); wait(500);
+    int32_t was = in.now.value[0][J_WARBLE];
+    clear();
+    turn_knob(K5, 800);
+    EXPECT("it stays on hand on the other side", in.now.value[0][J_WARBLE] > was && !on_channel(MC_SYNTH) && !on_channel(MC));
+    press(PARA); wait(300); turn_knob(K2, 800); tap(KNOB_BANK); let(PARA); wait(500);
+    EXPECT("a control of the MC-420 is kept as its own", far_macro(in.macro[1]) && far_macro_hold(in.macro[1]) == PARA);
+    clear();
+    press(PARA); wait(300); turn_knob(K2, 800); let(PARA); wait(500);
+    int32_t sent_held = 0, sent_kept = 0;
+    for (uint32_t n = 0; n < heards; n++) sent_held += heard[n].type == 11u && heard[n].channel == MC_SYNTH ? (int32_t)heard[n].one * 1000 + heard[n].two : 0;
+    clear();
+    turn_knob(K6, 800); wait(500);
+    for (uint32_t n = 0; n < heards; n++) sent_kept += heard[n].type == 11u && heard[n].channel == MC_SYNTH ? (int32_t)heard[n].one * 1000 + heard[n].two : 0;
+    EXPECT("with nothing held it sends what the held page sends", sent_held && sent_held == sent_kept);
+    EXPECT("and is read where it is", mc_get(&in, NO_HOLD, K6) == far_value(&in.far, PARA, K2));
+    tap(BT); wait(500);
+    clear();
+    turn_knob(K6, 800);
+    EXPECT("on our side too", on_channel(MC_SYNTH) != 0u && in.now.value[SOUND_BASS][J_DRIVE] == set_base(&in.now, SOUND_BASS, J_DRIVE));
+    clear();
+    press(BACK); tap(KNOB_BANK); let(BACK);
+    EXPECT("< and KNOB BANK frees both and the MC-420 drops nothing", !macros_any(&in) && !count_of(9, MC, MC_BIG) && !count_of(9, MC, MC_UNDO));
+    press(BT); let(BT); press(PARA); wait(300); turn_knob(K2, 800); tap(KNOB_BANK); let(PARA); tap(BT); wait(500);
+    EXPECT("one is kept", far_macro(in.macro[0]));
+    told(FAR_BYE, ""); talks = 0; wait(50);
+    was = in.now.value[SOUND_BASS][J_RESONANCE];
+    turn_knob(K5, 800);
+    EXPECT("with the MC-420 gone its knob is the panel's again", in.now.value[SOUND_BASS][J_RESONANCE] != was);
+}
+
 int main(void)
 {
+    kept_knobs_of_both_sides();
     ends_are_owed_and_paid();
     a_strum_ends_with_its_link();
     ends_are_paid_after_the_link();
