@@ -28,6 +28,7 @@ export const JOB_SAYS = {
   LEVEL_2: 'Level of the second loop in the group.',
   LEVEL_3: 'Level of the third loop in the group.',
   LEVEL_4: 'Level of the fourth loop in the group.',
+  STEPS: 'The same as ENERGY, as a switch: SOFT, MEDIUM or HARD for bass, lead, stab, pad and the drums at once. While a loop plays it lands on the next beat.',
   ENERGY: 'Bass, lead, stab, pad and the drums at once, whichever sounds you chose. Left: calmer, darker, shorter drums. Right: wilder, brighter, more bite and driven drums. In the middle everything is as you set it. The loops play on.',
   BUILD: 'A build-up on one knob. The lows go away, noise and grains come in, and from the middle on the last notes roll: eighths, then sixteenths, then thirty-seconds. A tap on KNOB BANK drops it all at once.',
   FAMILY: 'The page of the pads: four of sounds, KITS for the drum kits, MINE for sounds and kits you stored. MINE is only there once you have stored one.',
@@ -214,8 +215,8 @@ export const CONTROLS = [
   { id: 'patch', name: 'PATCH', at: 'b12', page: 3, rows: [
     { how: 'Tap', says: 'The next sound for the upper keys: BASS, LEAD, STAB, PAD.', covers: ['patch@tap'] },
     { how: 'Hold and press a pad', says: 'Chooses a sound and gives it to the keys. Pads 1 to 4: BASS. 5 to 8: LEAD. 9 to 12: STAB. 13 to 16: PAD. The knobs go to where the new sound starts. Each pad has four sounds. Press the pad of the sound in hand again for its next one; after the fourth comes the first. The screen names all four and marks the one you have. What you set on the knobs stays. The drum kits work the same way. Dark pads are still empty. &lt; brings the old sound back.', covers: ['pad@patch'] },
-    { ...FREE, how: 'Hold and turn K3 to K8', covers: ['k3-k8@patch:s'] }],
-    holds: 'K1 chooses the page, a pad the sound or the drum kit, K2 how wild all of them are.' },
+    { ...FREE, how: 'Hold and turn K4 to K8', covers: ['k4-k8@patch:s'] }],
+    holds: 'K1 chooses the page, a pad the sound or the drum kit, K2 how wild all of them are, K3 the same in three steps.' },
   { id: 'para', name: 'PARA', at: 'b13', page: 4, rows: [
     { how: 'Tap', says: 'K1 to K8 change the inside of the sound in hand, as with PARA held, until you tap again. The faders keep their work.', covers: ['para@tap:s'] }],
     banks: true, holds: 'The inside of the sound in hand. Each of the 256 sounds has its own twelve controls here, the ones that change it most. They start where the sound is, so nothing jumps. The screen names them. &lt; with PARA brings the sound back.' },

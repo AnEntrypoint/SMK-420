@@ -483,7 +483,7 @@ static void stage_patches(screen_t *s, const screen_view_t *v)
     stage_word(s, 4, 0, 76, STAGE_HEAD / 2, v->family_name ? v->family_name : "SOUNDS", SCR_FACE_TEXT, 0, SCR_GROUND);
     stage_word(s, 4, STAGE_HEAD / 2, v->side ? 136 : others ? 100 : 124, STAGE_HEAD / 2, v->side ? "KNOB 1+4: MORE" : others ? "1: MORE" : "KNOB 1: MORE", SCR_FACE_TEXT, 0, SCR_GROUND);
     stage_word(s, 80, 0, 158, STAGE_HEAD / 2, "TAP: NEXT SOUND", SCR_FACE_TEXT, 2, SCR_GROUND);
-    stage_word(s, others ? 106 : 129, STAGE_HEAD / 2, others ? 132 : 109, STAGE_HEAD / 2, !v->of_pad ? v->side ? "" : "TAP A PAD" : others ? "2: ENERGY" : "PAD AGAIN:", SCR_FACE_TEXT, 2, SCR_GROUND);
+    stage_word(s, others ? 106 : 129, STAGE_HEAD / 2, others ? 132 : 109, STAGE_HEAD / 2, !v->of_pad ? v->side ? "" : "TAP A PAD" : others ? "2+3: ENERGY" : "PAD AGAIN:", SCR_FACE_TEXT, 2, SCR_GROUND);
     int32_t line = v->of_pad ? STAGE_LINE - 1 : STAGE_LINE;
     uint32_t rows = v->of_pad ? stage_of_pad(s, v, line) : 0u, titled = rows < 4u, kept = rows < 3u;
     int32_t top = rows ? STAGE_HEAD + (int32_t)rows * line : stage_top(0);

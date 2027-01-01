@@ -214,5 +214,5 @@ Tried with 'wait N' before the first 'given', N = 0 1 7 19 37 71 133 211, on bot
 
 ## Kept controls, the four sounds of a pad and BUILD (1 January)
 
-- `25-kept-on-hand.case` holds the gestures of kept controls, the next sound of a pad by pressing it again, and BUILD with the drop. New rows of `map.tsv`: KNOB BANK with a held button and a turned control, `K5-K8` `kept`, KNOB BANK with `<`. K6 of KNOB BANK is BUILD and K2 of PATCH is ENERGY on the SMK's side; before, both were the resting knob for the moment.
+- `25-kept-on-hand.case` holds the gestures of kept controls, the next sound of a pad by pressing it again, and BUILD with the drop. New rows of `map.tsv`: KNOB BANK with a held button and a turned control, `K5-K8` `kept`, KNOB BANK with `<`. K6 of KNOB BANK is BUILD and K2 of PATCH is ENERGY and K3 is ENERGY STEP on the SMK's side; before, both were the resting knob for the moment.
 - A case that taps the pad of the sound already in hand now gets the next sound of that pad, where it did nothing before. Pick another pad first, or start from PAD2.

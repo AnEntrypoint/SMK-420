@@ -1025,6 +1025,11 @@ static void sounds_of_a_pad(void)
     is_said("ENERGY");
     is_said("LEFT: CALMER");
     picture("pad-energy");
+    for (uint32_t n = 0; n < 16u; n++) { knob(K3, 90); pass(30); }
+    pass(700);
+    is_said("ENERGY STEP");
+    is_said("HARD");
+    picture("pad-steps");
     button(PATCH, 0); pass(2000);
     button(PATCH, 1); pass(400); strikes(0); button(PATCH, 0); pass(2000);
     picture("pad-rest");

@@ -97,6 +97,7 @@ static const char *scr_given_at(screen_live_t *s, const instrument_t *i, const w
     case J_RATE: return SCR_RATE_NAME[place];
     case J_SPEED: return SCR_SPEED_NAME[place];
     case J_BEATS: return SCR_BEAT_NAME[place];
+    case J_STEPS: { static const char STEP_NAME[3][7] = {"SOFT", "MEDIUM", "HARD"}; return STEP_NAME[place]; }
     case J_MOD_RATE: return SCR_MOD_NAME[place];
     case J_ARP_RATE: return SCR_ARP_NAME[place];
     case J_ARP_DIRECTION: return SCR_WAY_NAME[place];

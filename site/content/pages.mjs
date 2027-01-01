@@ -77,7 +77,7 @@ ${live('Press "Show me" where you see it. The panel plays that step with sound.'
 <h2 id="four">Four sounds on every pad</h2>
 <ol><li>Hold PATCH and press the pad of the sound you have: its second sound. Again: the third, the fourth, and back to the first. The screen names all four.</li></ol>
 <h2 id="energy">Calm to wild</h2>
-<ol><li>Hold PATCH and turn K2, ENERGY. Left is calmer, right is wilder, for bass, lead, stab, pad and the drums at once, while the loops play on.</li><li>Turn it back to the middle and everything is as you set it.</li></ol>
+<ol><li>Hold PATCH and turn K2, ENERGY. Left is calmer, right is wilder, for bass, lead, stab, pad and the drums at once, while the loops play on.</li><li>Or switch it: K3, ENERGY STEP, jumps between SOFT, MEDIUM and HARD for everything at once, on the beat.</li><li>In the middle, or at MEDIUM, everything is as you set it.</li></ol>
 <h2 id="ko">With a KO II or an EP-40</h2>
 <p class="state">The notes and the clock are checked in the emulator. Nobody has played it with a real KO yet.</p>
 <ol><li>Connect MIDI OUT of the keyboard to MIDI IN of the KO with a 3.5 mm cable. Set the KO to take clock and notes on channel 1.</li>

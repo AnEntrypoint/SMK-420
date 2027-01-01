@@ -3,7 +3,7 @@
 #pragma once
 
 static const uint8_t OWN_JOB[OWN_COUNT] = {J_LOOP_LEVEL, J_LOOP_FILTER, J_LOOP_DELAY, J_LOOP_REVERB, J_TRANSPOSE, J_LOOP_DECAY, J_LOOP_DRIVE, J_START, J_PUMP, J_GATE, J_OFFBEAT, J_GALLOP, J_TREMOLO, J_SHORTEN, J_SWELL, J_DROPS, J_LOOP_SPEED, J_NOTE_LENGTH, J_QUANTISE, J_SWING};
-_Static_assert((int)J_COUNT <= (int)JOB_ROOM && (int)OWN_COUNT <= (int)OWN_ROOM && (int)J_DROPS - (int)J_PUMP == 7 && (int)SND_SHAPES == 8, "each value has a key of its own");
+_Static_assert((int)J_IN_SET <= (int)JOB_ROOM && (int)KEPT_STEPS == (int)JOB_ROOM && (int)KEPT_COUNT == (int)JOB_ROOM + 1 && (int)J_DROPS == (int)J_COUNT - 1 && (int)OWN_COUNT <= (int)OWN_ROOM && (int)J_DROPS - (int)J_PUMP == 7 && (int)SND_SHAPES == 8, "each value has a key of its own");
 
 
 _Static_assert((int)KEY_AUTOMATION < (int)LINE_KEYS, "each key has its bit");

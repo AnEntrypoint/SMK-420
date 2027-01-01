@@ -14,7 +14,7 @@ static const char *stage_job_word(uint32_t job)
         {J_PRESS, "TOUCH"}, {J_STRIKE, "PUNCH"}, {J_PUFF, "BREATH"}, {J_BAND, "NOSE"}, {J_TRACK, "KEY TONE"}, {J_VARY, "RANDOM"}, {J_WANDER, "DRIFT"}, {J_WANDER_SPEED, "DRIFT RATE"},
         {J_GROW, "FADE IN"}, {J_UNEVEN, "SOFTEN"}, {J_ENVELOPE, "OPEN SIZE"}, {J_BITE, "HARSH"}, {J_BEND_TIME, "BEND TIME"}, {J_MOTION, "WOBBLE"}, {J_SPEED, "SPEED"},
         {J_BEATS, "IN BEATS"}, {J_ARP_LATCH, "STAY ON"}, {J_REPEAT_LATCH, "STAY ON"}, {J_RESTART, "SAME START"}, {J_SUB_DOWN, "DEEP SUB"},
-        {J_FAR_HIGHPASS, "LOW CUT"}, {J_FAR_LOWPASS, "HIGH CUT"}, {J_FAR_FORMANT, "VOWEL"},
+        {J_FAR_HIGHPASS, "LOW CUT"}, {J_FAR_LOWPASS, "HIGH CUT"}, {J_FAR_FORMANT, "VOWEL"}, {J_STEPS, "ENERGY STEP"},
     };
     for (uint32_t n = 0; n < sizeof RENAMED / sizeof *RENAMED; n++) if (RENAMED[n].job == job) return RENAMED[n].word;
     switch (job) {
@@ -43,7 +43,7 @@ static uint32_t stage_way(uint32_t job)
     case J_PHASER: return WAY_PHASER;
     case J_SUB_NOISE: return WAY_SUB_NOISE;
     case J_GLIDE: return WAY_GLIDE;
-    case J_ENERGY: return WAY_HEAT;
+    case J_ENERGY: case J_STEPS: return WAY_HEAT;
     case J_ROLL: case J_RATE: case J_MOD_RATE: case J_SPEED: case J_LOOP_SPEED: case J_ARP_RATE: case J_REPEAT_RATE: case J_TEMPO: case J_WANDER_SPEED: return WAY_SPEED;
     case J_FAMILY: case J_SOUND: case J_KIT: case J_SET: case J_ARP_DIRECTION: case J_SCALE_KIND: case SCR_FILTER_TYPE: case J_INVERSION: return WAY_LIST;
     case J_ARP_LATCH: case J_REPEAT_LATCH: case J_RESTART: case J_SUB_DOWN: return WAY_SWITCH;
