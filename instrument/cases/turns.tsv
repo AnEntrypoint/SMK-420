@@ -30,7 +30,7 @@ k1-k2-k4-k8@fader-bank-+-drum-key:s	K5	S K	RESONANCE	0	100	-	-	drum	high differs
 k1-k2-k4-k8@fader-bank-+-drum-key:s	K6	S K	DRIVE	0	100	-	-	drum	high brightness over low by 0.15	-	repeats
 k1-k2-k4-k8@fader-bank-+-drum-key:s	K7	S K	PITCH	-24	24	-	-	drum	high brightness over low by 1	-	repeats
 k1-k2-k4-k8@fader-bank-+-drum-key:s	K8	S K	SHAPE	-100	100	-	-	drum	high differs from low	-	repeats
-k3@fader-bank-+-kick:s	K3	S K	RUMBLE	0	100	-	-	kick	high level over low by 6 from 250	-	stays
+k3@fader-bank-+-kick:s	K3	S K	RUMBLE	0	100	-	-	kick	high level over low by 6 from 250 or silent	-	stays
 f3-f4@fader-bank-+-drum-key:s	F3	S K	DRUMS	-	-	-	-	drum	low silent; high level over rest by 4 to 8	-	repeats
 f3-f4@fader-bank-+-drum-key:s	F4	S K	LENGTH	-	-	-	-	drum	high length over low by 50	-	repeats
 k1@knob-bank	K1	S K	CLOUD	0	100	0	-	lead short	high level over rest by 6 from 900 or silent	KB on	stays

@@ -221,6 +221,7 @@ light PAD2 green
 case drums-leave-the-low-keys
 covers low-octave@globe
 in S K
+given roots-standing
 listen drum 400
 during drum tap L1
 down GLOBE

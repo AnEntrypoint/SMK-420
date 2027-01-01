@@ -354,6 +354,7 @@ loop has drum L3
 case a-kick-well-before-the-pad-is-not-in-the-take
 covers pad,-empty
 in S K
+given roots-kit
 given dry
 down L1
 wait 65
