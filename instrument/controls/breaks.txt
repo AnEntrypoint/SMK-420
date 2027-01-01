@@ -244,7 +244,7 @@ moves.h|moves_test.c|value == e->out ? 0u : SLIDE_BLOCKS|SLIDE_BLOCKS
 instrument.h|instrument_test.c|(uint8_t)(r->source == RECENT_GATED ? BY_GATE : 0)|0
 moves.h|instrument_test.c|    if (own == OWN_LEVEL) snd_rig_level(i->rig, pad, value);|
 instrument.h|instrument_test.c|    if (on && under == NO_HOLD && tapped_twice(i, button)) i->controls.used \p= 1u << button;|
-instrument.h|instrument_test.c|(job == J_INTERVAL \p\p job == J_SPEED) &&|0 &&
+instrument.h|instrument_test.c|(job == J_INTERVAL \p\p job == J_SPEED \p\p job == J_BEND_TIME) &&|0 &&
 store.h|store_test.c|l->node[e->head].at)) && !line_adds|l->node[e->head].at)) && by_place && !line_adds
 instrument.h|instrument_test.c|    if (velocity) sound_anew(i, part);|
 moves.h|moves_test.c|went = 1u + ticks_at(i->loops.loop[e->pad].speed, passed) / (block + 1u); }|went = 1u; }

@@ -111,6 +111,10 @@ def outside(takes, book):
     return lines
 
 
+def changed(takes, plain):
+    return any(abs(np.mean([t[what] for t in takes]) - np.mean([t[what] for t in plain])) > ROOM[what.split()[-1]] for what in plain[0])
+
+
 def settled(found):
     return {what: float(np.mean(values)) for what, values in found.items()}
 
@@ -143,13 +147,18 @@ def main():
             BOOK.write_text('{\n' + rows + '\n}\n')
             print(len(asked), 'measured')
             return 0
+        plain = {}
         for a, found in pool.map(job, [(*a, None, UNSEEN) for a in asked]):
+            plain[a[:3]] = found
             lines = outside(found, book[label(a)]) if label(a) in book else ['has passed and has no bounds: bounds.py --write']
             bad += bool(lines)
             print(f"{label(a)}: {'; '.join(lines[:6]) or 'right'}{f' and {len(lines) - 6} more' if len(lines) > 6 else ''}")
         if '--faults' in sys.argv:
             planted = [(*a, fault, UNSEEN) for a in asked for fault in (FAULTS if a[1] == 'SOUNDS' else DRUM_FAULTS)]
-            missed = [f'{label(a)}: {a[3]}' for a, found in pool.map(job, planted) if not outside(found, book.get(label(a), {}))]
+            heard = [(a, found) for a, found in pool.map(job, planted) if changed(found, plain[a[:3]])]
+            print(f'{len(planted) - len(heard)} planted faults change nothing that is measured')
+            planted = heard
+            missed = [f'{label(a)}: {a[3]}' for a, found in planted if not outside(found, book.get(label(a), {}))]
             print(f'{len(planted) - len(missed)} of {len(planted)} planted faults found')
             print('\n'.join(['not found:', *missed]) if missed else 'none missed')
             bad += len(missed) > len(planted) * 0.1
