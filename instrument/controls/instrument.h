@@ -1714,7 +1714,7 @@ static int32_t clicks_of(instrument_t *i, uint32_t knob, uint32_t job, int32_t b
     return clicks;
 }
 
-static int turn_places(instrument_t *i, uint32_t hold, uint32_t knob, int32_t by)
+SND_RARE static int turn_places(instrument_t *i, uint32_t hold, uint32_t knob, int32_t by)
 {
     if (hold == BACK) return 0;
     what_t w = what_at(i, hold, knob);

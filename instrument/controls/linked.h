@@ -287,7 +287,7 @@ static uint32_t mc_places(uint32_t hold, uint32_t knob)
     return 0;
 }
 
-static void mc_knob(instrument_t *i, uint32_t hold, uint32_t knob, int32_t by)
+SND_RARE static void mc_knob(instrument_t *i, uint32_t hold, uint32_t knob, int32_t by)
 {
     link_t *l = &i->link;
     uint32_t page = far_page_of(hold), places = mc_places(hold, knob);

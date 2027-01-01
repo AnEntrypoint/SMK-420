@@ -10,6 +10,8 @@ KINDS = {'bass': 'SND_BASS', 'lead': 'SND_LEAD', 'stab': 'SND_STAB', 'pad': 'SND
 FAMILIES = ['PSY', 'PSYDUB', 'ROOTS', 'DEEP']
 SOUND_HOME, KIT_HOME = 4, 4
 WORDS, A_VERSION = ['SOFT', 'HARD', 'WILD'], 100
+SWEET_KNOBS = ('reverb', 'delay', 'filter', 'resonance', 'drive', 'shape', 'length', 'width', 'motion', 'envelope', 'bite', 'sub_noise')
+SWEET = json.loads((here / 'sweet.json').read_text()) if (here / 'sweet.json').exists() else {}
 
 
 def family(name):
@@ -56,6 +58,11 @@ def short(name):
     return json.dumps(name)
 
 
+def sweet_of(name, word):
+    zones = SWEET.get(name, {}).get(word, {})
+    return '{' + ', '.join(str(zones[k][0] * 16 + zones[k][1] - 1 if k in zones and zones[k][1] > zones[k][0] + 1 else 0) for k in SWEET_KNOBS) + '}'
+
+
 def rows(name, lines):
     return f'#define {name}' + ''.join(f' \\\n    {line},' for line in lines) + '\n'
 
@@ -64,6 +71,7 @@ def written():
     listed = json.loads((here / 'list.json').read_text())
     modules = {name: family(name) for name in FAMILIES}
     versions = json.loads((here / 'versions.json').read_text())
+    ordered = [e['name'] for e in sorted((e for e in listed['sounds'] if e['state'] == 'passed'), key=lambda e: e['number'])]
     sounds, others, kits, other_kits = [], {word: [] for word in WORDS}, [], {word: [] for word in WORDS}
     for entry in sorted((e for e in listed['sounds'] if e['state'] == 'passed'), key=lambda e: e['number']):
         made = modules[entry['family']].SOUNDS[entry['name']]
@@ -101,6 +109,7 @@ def written():
     text = '/* SPDX-License-Identifier: GPL-3.0-only OR MIT\n * Copyright (C) 2026 lanmower */\n#pragma once\n\n'
     kits += sum(other_kits.values(), [])
     text += f'enum {{ SND_PASSED_KITS = {len(kits)}, SND_PASSED_COUNT = {len(sounds)} }};\n' + rows('SND_PASSED_SOUNDS', sounds) + rows('SND_PASSED_VERSIONS', sum(others.values(), []))
+    text += rows('SND_PASSED_SWEET', [sweet_of(name, word) for word in ('PLAIN', *WORDS) for name in ordered])
     for part in ('name', 'number', 'home', 'look', 'start', 'echo', 'spring', 'drums'):
         text += rows(f'SND_PASSED_KIT_{part.upper()}', [kit[part] for kit in kits])
     return text, len(sounds), len(kits)

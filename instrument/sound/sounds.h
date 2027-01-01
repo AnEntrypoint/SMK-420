@@ -112,6 +112,10 @@ _Static_assert((int)SND_SOUNDS == (int)SND_BASE_SOUNDS + (SND_VERSIONS - 1) * SN
 
 static uint32_t snd_version_of(uint32_t number) { return number / SND_A_VERSION; }
 static uint32_t snd_base_of(uint32_t number) { return number % SND_A_VERSION; }
+enum { SND_SWEET_KNOBS = 12 };
+static const uint8_t SND_SWEET[SND_VERSIONS * SND_PASSED_COUNT][SND_SWEET_KNOBS] = {
+    SND_PASSED_SWEET
+};
 static uint32_t snd_version_to(uint32_t number, uint32_t version) { return snd_base_of(number) + version % SND_VERSIONS * SND_A_VERSION; }
 
 static const snd_sound_t *snd_sound_numbered(uint32_t number)

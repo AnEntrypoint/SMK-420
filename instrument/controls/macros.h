@@ -5,7 +5,7 @@
 static int far_macro(uint32_t key) { return (key & MACRO_FAR) != 0u; }
 static uint32_t far_macro_hold(uint32_t key) { uint32_t hold = key >> 8 & 31u; return hold < BUTTON_COUNT ? hold : (uint32_t)NO_HOLD; }
 
-static uint32_t macro_of(const instrument_t *i, uint32_t hold, uint32_t control)
+static __attribute__((noinline)) uint32_t macro_of(const instrument_t *i, uint32_t hold, uint32_t control)
 {
     uint32_t place = control - K5, key = hold == NO_HOLD && place < MACROS ? i->macro[place] : 0u;
     if (!key || (far_macro(key) && !mc_there(i)) || strip_pad(i, hold, control) != NOBODY || drum_in_hand(i) != NOBODY) return 0;
@@ -115,7 +115,7 @@ static int macro_chosen(instrument_t *i, uint32_t knob)
     return 1;
 }
 
-static int turn_places(instrument_t *i, uint32_t hold, uint32_t knob, int32_t by);
+SND_RARE static int turn_places(instrument_t *i, uint32_t hold, uint32_t knob, int32_t by);
 SND_RARE static void macro_turns(instrument_t *i, uint32_t hold, uint32_t knob, int32_t by, uint32_t key)
 {
     uint32_t of = far_macro_hold(key), control = key & 15u;

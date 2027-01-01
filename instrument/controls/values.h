@@ -182,6 +182,18 @@ static int32_t set_echo(const set_t *s) { uint32_t place = KIT_ECHO[set_kit(s)][
 static uint32_t version_swapped(uint32_t of) { return of < 2u ? 1u - of : of; }
 static int32_t set_base(const set_t *s, uint32_t sound, uint32_t job) { return job == J_TIME ? set_echo(s) : job == J_GATE_PUMP ? VALUE_MIDDLE + set_start(s).duck / 2 : sound < SOUND_DRUMS ? sound_base(&set_sound(s, sound)->patch, job) : job_base(job); }
 
+static uint32_t sweet_of(const set_t *s, uint32_t sound, uint32_t job)
+{
+    static const uint8_t KNOB[SND_SWEET_KNOBS] = {J_REVERB, J_DELAY, J_FILTER, J_RESONANCE, J_DRIVE, J_SHAPE, J_LENGTH, J_WIDTH, J_MOTION, J_ENVELOPE, J_BITE, J_SUB_NOISE};
+    if (sound >= SOUND_DRUMS) return 0;
+    uint32_t number = set_sound(s, sound)->number, base = snd_base_of(number) - SND_OLD_SOUNDS - 1u;
+    for (uint32_t k = 0; base < SND_PASSED_COUNT && k < sizeof KNOB; k++) {
+        uint32_t zone = KNOB[k] == job ? SND_SWEET[snd_version_of(number) * SND_PASSED_COUNT + base][k] : 0u;
+        if (zone) return (zone >> 4) << 8 | ((zone & 15u) + 1u);
+    }
+    return 0;
+}
+
 static int inside_chosen(const set_t *s, uint32_t sound) { return sound < SOUND_DRUMS && (s->moves[sound] != SND_MOVED || s->wave[sound] != SND_WAVES); }
 
 static void set_inside(set_t *s, uint32_t sound)
@@ -310,7 +322,7 @@ static float spread_of(const snd_patch_t *p, int32_t value)
 }
 
 enum { BUILD_NOISE_FROM = VALUE_TOP / 4, BUILD_ROLLS = 3 };
-static int32_t built(const set_t *s, uint32_t job, int32_t value)
+SND_RARE static int32_t built(const set_t *s, uint32_t job, int32_t value)
 {
     int32_t build = s->value[0][J_BUILD], opens = build * 9 / 32, more = job == J_ALL_FILTER ? VALUE_MIDDLE + opens : job == J_NOISE ? (build - BUILD_NOISE_FROM) * 3 / 4 : job == J_CLOUD ? build * 3 / 8 : 0;
     return build && more > value ? more : value;

@@ -31,6 +31,7 @@ typedef struct {
 } screen_t;
 
 #define STAGE_VIOLET SCR_RGB(178, 112, 255)
+#define STAGE_SWEET SCR_RGB(88, 214, 96)
 #define STAGE_TEAL SCR_RGB(64, 220, 190)
 #define STAGE_PINK SCR_RGB(255, 96, 180)
 #define STAGE_ORANGE SCR_RGB(255, 168, 56)
@@ -715,6 +716,8 @@ static void stage_moved(screen_t *s, const screen_view_t *v)
     stage_item_t *bar = stage_put(s, ITEM_BACK, 0, 86, 240, 28, ink);
     bar->v = (int16_t)stage_v(value > VALUE_TOP ? VALUE_TOP : value);
     bar->rest = (int16_t)(back ? stage_v(v->base[c]) : -1);
+    int sweet = !own && v->sweet_to;
+    if (sweet) bar->lit = (uint8_t)(9 + v->sweet_from * 221 / 16), bar->count = (uint8_t)(9 + v->sweet_to * 221 / 16);
     stage_said_t title, number;
     const char *name = own ? scr_name(job, value) : scr_name_at(v, c, value);
     if (job >= J_REVERB && !(job >= J_LEVEL_1 && job <= J_LEVEL_4) && job != J_GATE_PUMP && job != J_PHASER && job != J_SUB_NOISE && job != J_GLIDE && job != J_FILTER && job != J_ALL_FILTER) name = stage_job_word(job);
@@ -736,6 +739,7 @@ static void stage_moved(screen_t *s, const screen_view_t *v)
     else (void)stage_join(&offer, other, what, "");
     stage_row(s, 8, v->offers && lanes ? offer.text : "HOLD < + TURN: RESET", v->offers && lanes ? STAGE_TEAL : SCR_FAINT);
     if (lanes) stage_lane(s, 186, 52, ink);
+    else if (sweet) stage_row(s, 9, "GREEN: BEST RANGE", STAGE_SWEET);
     if (!v->offers || lanes) return;
     stage_row(s, 10, v->offers == KEPT_OFFERS_FREEDOM ? stage_counted(&way, "IT IS ON KNOB ", (int32_t)v->offers_knob + 5, " TOO") : "KEEP IT ON HAND:", STAGE_TEAL);
     stage_row(s, 11, offer.text, STAGE_TEAL);

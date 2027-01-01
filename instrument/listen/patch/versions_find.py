@@ -253,7 +253,7 @@ def asked(name, sound, word, others, mine, tries, gates, seed):
     for n in range(tries):
         way = ways[n % len(ways)]
         p = tidy(MAKE[word](dict(parent), sound['kind'], chance, way))
-        made = sound | {'patch': p}
+        made = sound | {'patch': p} | ({'rings': True} if word == 'SOFT' and sound['kind'] == 'bass' else {})
         try:
             t = told(made)
         except Exception as error:
@@ -281,7 +281,7 @@ def asked(name, sound, word, others, mine, tries, gates, seed):
             for k in chance.sample(changed, max(1, int(len(changed) * chance.choice((0.25, 0.4, 0.6))))):
                 p[k] = parent[k] + (p[k] - parent[k]) * chance.uniform(0.0, 0.75) if chance.random() < 0.8 else p[k] + (p[k] - parent[k]) * chance.uniform(0.0, 0.3)
             p = tidy(p)
-            near = sound | {'patch': p}
+            near = made | {'patch': p}
             try:
                 u = told(near)
             except Exception:

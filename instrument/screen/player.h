@@ -176,6 +176,13 @@ static void scr_player_kept(const screen_live_t *s, const instrument_t *i, uint3
         v->kept_sign[n] = (uint8_t)(w.kind == WHAT_DRUM ? 'K' : w.kind == WHAT_PADS ? 'O' : JOB[w.job].scope == PER_SOUND ? SIGN[w.sound % SOUND_COUNT] : 'A');
     }
     v->kept_knob = i->notice_with;
+    v->sweet_from = v->sweet_to = 0;
+    if (v->touched < CONTROL_COUNT && (!v->link || !v->side)) {
+        what_t w = what_at(i, hold, v->touched);
+        uint32_t sweet = w.kind == WHAT_VALUE && hold != GLOBE ? sweet_of(&i->now, w.sound, w.job) : 0u;
+        v->sweet_from = (uint8_t)(sweet >> 8);
+        v->sweet_to = (uint8_t)sweet;
+    }
     v->offers = KEPT_OFFERS_NOTHING;
     uint32_t key = v->touched < CONTROL_COUNT && v->touched + 1u == i->hand_control ? macro_offers(i) : 0u, there = macro_place(i, key), free = macro_place(i, 0);
     if (!key) return;

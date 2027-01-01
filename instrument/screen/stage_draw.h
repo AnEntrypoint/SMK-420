@@ -38,6 +38,7 @@ static __attribute__((noinline)) void stage_draw_back(const scr_canvas_t *to, co
 {
     int32_t now = 9 + i->v * 221 / STAGE_ONE, rest = i->rest < 0 ? now : 9 + i->rest * 221 / STAGE_ONE, middle = i->y + i->h / 2, low = now < rest ? now : rest, wide = now < rest ? rest - now : now - rest;
     scr_fill(to, i->x, middle - 2, i->w, 4, SCR_SHADE);
+    if (i->count) scr_fill(to, i->lit, middle - 8, i->count - i->lit, 16, STAGE_SWEET);
     if (wide) { scr_fill(to, low, middle - 3, wide, 6, i->ink); scr_fill(to, rest - 3, i->y, 6, i->h, SCR_INK); }
     scr_rounded(to, now - 9, i->y + 1, 18, i->h - 2, i->ink, SCR_GROUND);
 }
