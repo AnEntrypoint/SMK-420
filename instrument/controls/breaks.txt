@@ -337,3 +337,5 @@ instrument.h|homes_test.c|do version = (version + 1u) % SND_VERSIONS;|do version
 instrument.h|homes_test.c|if (at && i->now.sound != kind) { i->now.sound = i->route.sound = (uint8_t)kind; return; }|
 values.h|homes_test.c|return build && more > value ? more : value;|return build ? more : value;
 values.h|homes_test.c|return roll && roll + 1u > own ? roll + 1u : own;|return own;
+instrument.h|link_test.c|if (i->macro_last \p\p !mc_undo(i))|if (!mc_undo(i))
+instrument.h|link_test.c|i->macro_waits = i->macro_last = 0;\n    if (!knob_turns(i, knob))|i->macro_waits = 0;\n    if (!knob_turns(i, knob))

@@ -39,7 +39,7 @@ WILD = {
     'STRINGS': 'gate staggered', 'LOW ORGAN': 'wobble shimmer', 'DUST': 'sequence gate', 'SLOW BUILD': 'twopeaks sequence',
 }
 PAGE = {
-    'round': 'dub-bass', 'felt': 'velocity-and-ghost-notes', 'far': 'evolving-pad', 'drive': 'saturation-and-clipping', 'snap': 'bass-filter-envelope', 'open': 'filters-and-key-tracking',
+    'round': 'dub-bass', 'felt': 'velocity-and-ghost-notes', 'far': 'evolving-pad', 'drive': 'saturation-and-clipping', 'snap': 'bass-filter-envelope', 'edge': 'saturation-and-clipping', 'open': 'filters-and-key-tracking',
     'growl': 'growl-bass', 'sequence': 'lfo-as-sequencer', 'rubber': 'rubber-squelch', 'siren': 'pitch-envelopes', 'lowmod': 'fm-lead', 'bubbles': 'forest-bubble-line',
     'gate': 'gated-chord-lead', 'twopeaks': 'two-peak-lead', 'clang': 'bells-and-mallets', 'sync': 'hard-sync', 'staggered': 'staggered-voice-pad', 'wobble': 'reese-and-wobble',
     'breath': 'bowed-and-blown-tones', 'glide': 'glide-lead', 'shimmer': 'shimmer-reverb',
@@ -86,6 +86,11 @@ def hard(p, kind, chance, way):
     p['cutoff'] += s(1, 7)
     p['attack'] = min(p['attack'], 0.001 if kind != 'pad' else p['attack'] * 0.5)
     p['press'] = max(p['press'], s(0.6, 0.95))
+    if p['vowel']:
+        p['vowel'] *= s(0.5, 0.95)
+        up = s(0, 9)
+        p['mouth_high'] += up
+        p['mouth_to_high'] += up
     if way == 'drive':
         p['push'] = p['push'] * s(1.4, 2.2) + 0.2
         p['dirt'] = s(0.12, 0.4)
@@ -101,6 +106,16 @@ def hard(p, kind, chance, way):
         p['push'] *= s(1.1, 1.6)
         p['bend'] += s(1, 5)
         p['bend_time'] = s(0.012, 0.04)
+    if way == 'edge':
+        p['dirt'] = s(0.25, 0.6)
+        p['resonance'] += s(0.05, 0.35)
+        p['bite'] += s(0.15, 0.55)
+        p['pulse'] += s(0.1, 0.7)
+        p['duty'] = s(0.2, 0.5)
+        p['band'] = max(p['band'], s(0.0, 0.5))
+        p['push'] *= s(1.2, 2.4)
+        p['cutoff'] += s(-4, 12)
+        p['ratio'] = chance.choice((p['ratio'], 2, 3, 4))
     if way == 'open':
         p['cutoff'] += s(4, 10)
         p['resonance'] += s(0.03, 0.15)
@@ -197,6 +212,56 @@ WAYS = {'SOFT': {'bass': ('round', 'felt'), 'lead': ('felt', 'round'), 'stab': (
 MAKE = {'SOFT': soft, 'HARD': hard, 'WILD': wild}
 
 
+EDGES = (20, 60, 150, 500, 1200, 5000, 12000, 24000)
+
+
+def held(sound):
+    middle, beats = sound.get('note', sum(sound['range']) // 2), 2 * max(gate.HOLD[sound['kind']], 3 if sound['kind'] == 'pad' else 1.5)
+    heard = gate.cut(gate.notes('held', sound, [(0, beats, middle, 100)], beats + 2), 0, beats).mean(1)
+    f, t, z = signal.stft(heard, RATE, nperseg=4096, noverlap=3072)
+    power = np.abs(z) ** 2
+    whole = power[f > 20].sum() + 1e-20
+    parts = [float(10 * np.log10(power[(f >= low) & (f < high)].sum() / whole + 1e-12)) for low, high in zip(EDGES, EDGES[1:])]
+    root, off = 440 * 2 ** ((middle - 69) / 12), []
+    overtones = [n for n in range(1, 13) if root * n > 180][:4]
+    for i in range(power.shape[1] // 3, power.shape[1] * 5 // 6):
+        seen = []
+        for n in overtones:
+            at = np.flatnonzero((f > root * n * 2 ** -0.1) & (f < root * n * 2 ** 0.1))
+            k = at[power[at, i].argmax()]
+            x, y, w = np.log(power[k - 1:k + 2, i] + 1e-20)
+            seen.append((power[k, i], 1200 * math.log2((k + min(1, max(-1, 0.5 * (x - w) / (x - 2 * y + w - 1e-12)))) * f[1] / (root * n))))
+        off.append(max(seen)[1])
+    return {'parts': parts, 'off': float(np.median(off)), 'sways': float(np.percentile(off, 90) - np.percentile(off, 10))}
+
+
+def weak(word, kind, t, was):
+    gains = [a - b for a, b in zip(t['parts'], was['parts'])]
+    bite = max(gains[3:6] if was['parts'][4] > -4 else gains[3:5])
+    if word == 'HARD' and bite < 1.5:
+        return 'no bite'
+    low, were = max(t['parts'][:3]), max(was['parts'][:3])
+    if low < min(-9, were - 5):
+        return 'hollow'
+    if word == 'HARD' and gains[3] < -7:
+        return 'scooped'
+    if word == 'SOFT' and was['parts'][4] > -35 and min(gains[3:5]) > -4 and t['bright'] - was['bright'] > -0.25:
+        return 'hardly softer'
+    if t['parts'][6] > max(-9, was['parts'][6] + 4):
+        return 'only air'
+    if t['parts'][5] > max(-5, was['parts'][5] + 3):
+        return 'hiss'
+    if was['sways'] < 100 and abs(t['off']) > max(25, abs(was['off']) + 20):
+        return 'off the key'
+    if was['sways'] < 60 and t['sways'] > 160:
+        return 'no steady pitch'
+    if kind != 'bass' and t['parts'][0] > max(-12, was['parts'][0] + 6):
+        return 'rumbles'
+    if kind == 'bass' and max(t['parts'][:2]) < max(was['parts'][:2]) - 6:
+        return 'lost its lows'
+    return ''
+
+
 def told(sound):
     middle, hold = sound.get('note', sum(sound['range']) // 2), sound.get('hold', gate.HOLD[sound['kind']])
     heard = gate.notes('versions', sound, [(0, 2 * hold, middle, 100), (4 * hold + 1, 0.2, middle, 70)], 4 * hold + 3)
@@ -215,7 +280,7 @@ def told(sound):
     moves = float(np.abs(np.diff(centre[loud])).mean()) if loud.sum() > 4 else 0.0
     part = [float(power[(f >= low) & (f < high)].sum()) + 1e-12 for low, high in ((60, 150), (150, 500), (500, 2000), (2000, 6000), (6000, 16000))]
     sharp = 10 * math.log10(max(part[3:]) / max(part[:3]))
-    return {'print': print_of(even(heard)), 'level': level, 'sharp': sharp, 'bright': bright, 'rise': rise, 'moves': moves}
+    return {'print': print_of(even(heard)), 'level': level, 'sharp': sharp, 'bright': bright, 'rise': rise, 'moves': moves} | held(sound)
 
 
 def tidy(p):
@@ -237,7 +302,7 @@ def fits(name, word, t, was, others, sound):
     sisters = [apart(t['print'], o['print']) for w, o in others.get(name, {}).items() if w != word]
     rest = min(apart(t['print'], o['print']) - (0.6 if o['kind'] == sound['kind'] else 0) for o in others['all'] if o['name'] != name)
     lighter = t['bright'] - was['bright']
-    if t['sharp'] > max(0, was['sharp']) + 0.5:
+    if t['sharp'] > max(0, was['sharp']) + 0.5 or weak(word, sound['kind'], t, was):
         return None
     want = {'SOFT': lighter < -0.1, 'HARD': lighter > 0.08, 'WILD': own > 6}[word]
     least = {'SOFT': NEAR, 'HARD': NEAR, 'WILD': NEAR + 2.4}[word]
@@ -250,10 +315,10 @@ def asked(name, sound, word, others, mine, tries, gates, seed):
     was, found = mine[name], []
     ways = WILD[name].split() if word == 'WILD' else WAYS[word][sound['kind']]
     if seed % 10 and word == 'WILD':
-        ways = [w for w in PAGE if w not in ('round', 'felt', 'far', 'drive', 'snap', 'open') and not (sound['kind'] == 'bass' and w in ('shimmer', 'staggered', 'breath'))]
+        ways = [w for w in PAGE if w not in ('round', 'felt', 'far', 'drive', 'snap', 'open', 'edge') and not (sound['kind'] == 'bass' and w in ('shimmer', 'staggered', 'breath'))]
         chance.shuffle(ways)
     if seed % 10 and word != 'WILD':
-        ways = ('round', 'felt', 'far') if word == 'SOFT' else ('drive', 'snap', 'open')
+        ways = ('round', 'felt', 'far') if word == 'SOFT' else ('drive', 'snap', 'open', 'edge')
     for n in range(tries):
         way = ways[n % len(ways)]
         p = tidy(MAKE[word](dict(parent), sound['kind'], chance, way))

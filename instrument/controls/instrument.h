@@ -91,7 +91,7 @@ typedef struct {
     uint16_t far_pads, far_means, far_touch, far_open, repeats_far;
     uint32_t hand_turned_ms;
     uint16_t macro[MACROS], macro_aside[MACROS], macro_key;
-    uint8_t hand_control, macro_new, macro_asks, macro_stays, macro_took, macro_waits;
+    uint8_t hand_control, macro_new, macro_asks, macro_stays, macro_took, macro_waits, macro_last;
     uint8_t slips, acting, act_waits, act_place, drum_by[DRUM_KEYS], families, moves_at, anew, struck_key, struck_hard, live, takes_note, next_sung, next_note, takes_phrase, outside, arps_far, dead, mc_seen, mc_played, picked_far, mc_choice[CHOICES], resample, resample_take, inputs_fx;
 } instrument_t;
 
@@ -1309,6 +1309,7 @@ static void instrument_key(instrument_t *i, uint32_t key, uint32_t velocity)
     if (i->acting && hold != NO_HOLD) act_ends(i);
     i->slips = 0;
     touched(i);
+    if (velocity) i->macro_last = 0;
     uint32_t chosen = key == RESET_KEY ? (uint32_t)RESET : key;
     if (chosen < CHOICES && (chosen == key) == (key < LOW_KEYS) && (i->choices >> chosen & 1u) && !velocity) {
         choice(i, i->key[key].sound, chosen, 0);
@@ -1469,6 +1470,7 @@ static void instrument_pad(instrument_t *i, uint32_t pad, uint32_t velocity)
     uint32_t hold = controls_hold(&i->controls), now = instrument_tick(i), bit = 1u << pad;
     if (pad >= PAD_COUNT) return;
     touched(i);
+    if (velocity) i->macro_last = 0;
     if (velocity && hold == PATCH) {
         i->pads |= (uint16_t)bit;
         i->pads_took |= (uint16_t)bit;
@@ -1597,7 +1599,7 @@ static void own_tap(void *self, uint32_t button)
     i->tapped_once.button = (uint8_t)button;
     i->tapped_once.at_ms = i->controls.since[button];
     switch (button) {
-    case BACK: if (!mc_undo(i)) act_asked(i, ACT_UNDO, 0); return;
+    case BACK: if (i->macro_last || !mc_undo(i)) act_asked(i, ACT_UNDO, 0); i->macro_last = 0; return;
     case OCTAVE_DOWN: route_octave(&i->route, -1); return;
     case OCTAVE_UP: route_octave(&i->route, 1); return;
     case PATCH: i->now.sound = i->route.sound = (uint8_t)((sound + 1u) % SOUND_DRUMS); return;
@@ -1659,6 +1661,7 @@ SND_RARE static void instrument_button(instrument_t *i, uint32_t button, int dow
         for (uint32_t knob = 0; knob < CONTROL_KNOBS; knob++) if (i->knob_hold[knob] == button && i->ms - i->knob_from[knob] < RELEASE_SEEN_MS) i->knob_hold[knob] = NO_HOLD;
     }
     touched(i);
+    if (down && button != BACK) i->macro_last = 0;
     if (store_button(i, button, down)) return;
     if ((button == PLAY || button == REC) && mc_transport(i, button, down)) return;
     if (button == PLAY) {
@@ -1748,7 +1751,7 @@ static void instrument_turn(instrument_t *i, uint32_t knob, int32_t by)
     i->turned = knob;
     i->turns++;
     if (store_knob(i, knob, by) || macro_chosen(i, knob)) return;
-    i->macro_waits = 0;
+    i->macro_waits = i->macro_last = 0;
     if (!knob_turns(i, knob)) { i->knob_hold[knob] = (uint8_t)hold; i->knob_from[knob] = i->ms; }
     else if (i->knob_hold[knob] != (uint8_t)hold) {
         uint32_t began = i->knob_hold[knob];
@@ -1776,7 +1779,7 @@ static void instrument_fader(instrument_t *i, uint32_t fader, uint32_t raw)
 {
     if (i->acting) act_ends(i);
     int32_t place = fader_place(&i->fader[fader], raw);
-    if (place != i->controls.place[fader]) { uint32_t hold = controls_hold(&i->controls); touched(i); i->macro_waits = 0; i->hand_control = (uint8_t)(F1 + fader + 1u); i->hand_turned_ms = i->ms; if (mc_has(i, hold, F1 + fader)) mc_fader(i, hold, fader, place); else controls_fader_to(&i->controls, fader, place, SIDE_SMK); }
+    if (place != i->controls.place[fader]) { uint32_t hold = controls_hold(&i->controls); touched(i); i->macro_waits = i->macro_last = 0; i->hand_control = (uint8_t)(F1 + fader + 1u); i->hand_turned_ms = i->ms; if (mc_has(i, hold, F1 + fader)) mc_fader(i, hold, fader, place); else controls_fader_to(&i->controls, fader, place, SIDE_SMK); }
 }
 
 static uint32_t wheels_go(const instrument_t *i) { return i->route.out && !i->route.drums_low && (!i->route.far || i->route.last_was_out) ? GOES_KO : i->route.far ? GOES_FAR_KEYS : GOES_SOUND; }

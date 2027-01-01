@@ -1125,6 +1125,14 @@ static void kept_knobs_of_both_sides(void)
     clear();
     press(BACK); tap(KNOB_BANK); let(BACK);
     EXPECT("< and KNOB BANK frees both and the MC-420 drops nothing", !macros_any(&in) && !count_of(9, MC, MC_BIG) && !count_of(9, MC, MC_UNDO));
+    wait(500); tap(BACK); wait(20);
+    EXPECT("< right after it brings both back and the MC-420 undoes nothing", in.macro[0] == sound_key(0, J_WARBLE) && far_macro(in.macro[1]) && !count_of(9, MC, MC_UNDO));
+    tap(BACK); wait(20);
+    EXPECT("the next < is the MC-420's again", count_of(9, MC, MC_UNDO) == 1u && in.macro[0]);
+    press(BACK); tap(KNOB_BANK); let(BACK); wait(500);
+    clear();
+    turn_knob(K2, 800); tap(BACK); wait(20);
+    EXPECT("and so it is after any other move of the hands", count_of(9, MC, MC_UNDO) == 1u && !macros_any(&in));
     press(BT); let(BT); press(PARA); wait(300); turn_knob(K2, 800); tap(KNOB_BANK); let(PARA); tap(BT); wait(500);
     EXPECT("one is kept", far_macro(in.macro[0]));
     told(FAR_BYE, ""); talks = 0; wait(50);

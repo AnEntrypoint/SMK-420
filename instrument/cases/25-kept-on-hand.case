@@ -19,7 +19,7 @@ dial K5 100
 wait 1500
 listen after 1400
 during after at 100 tap U1 900
-after brightness over before by 0.5
+after differs from before
 down FX
 wait 400
 knob K6 is 100

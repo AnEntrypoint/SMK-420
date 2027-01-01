@@ -52,6 +52,7 @@ SND_RARE static void macro_keeps(instrument_t *i, uint32_t key, uint32_t stays)
     i->macro_asks = i->macro_new = 0;
     if (there >= MACROS && free >= MACROS) { i->macro_asks = 1; says(i, SAYS_KNOBS_FULL, NOBODY); return; }
     i->loops.step++;
+    i->macro_last = 1;
     if (there < MACROS) { macro_put(i, there, 0); says(i, SAYS_KNOB_FREED, there); return; }
     macro_put(i, free, key);
     i->macro_new = (uint8_t)(free + 1u);
@@ -75,7 +76,7 @@ SND_RARE static void macro_pressed(instrument_t *i, uint32_t button)
     if (hold == BACK) {
         uint32_t turned = (uint32_t)i->hand_control - 1u - K5;
         if (!macros_any(i)) return;
-        i->macro_took = 1;
+        i->macro_took = i->macro_last = 1;
         i->loops.step++;
         macros_clear(i, turned < MACROS && i->macro[turned] && (int32_t)(i->hand_turned_ms - i->controls.since[BACK]) >= 0 ? turned : (uint32_t)NOBODY);
         return;
@@ -104,6 +105,7 @@ SND_RARE static void macro_goes(instrument_t *i, uint32_t to)
     if (i->macro_asks) { i->loops.step++; macro_put(i, to, i->macro_key); }
     else { macro_put(i, to, i->macro_key); macro_put(i, from, was); }
     i->macro_asks = 0;
+    i->macro_last = 1;
     i->macro_new = (uint8_t)(to + 1u);
     says(i, SAYS_KNOB_KEPT, to);
 }
