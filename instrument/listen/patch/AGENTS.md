@@ -73,6 +73,13 @@ STRINGS in DEEP jumps 6.3 dB on its shape dial against the general limit of 6; i
 
 `bounds.json` holds for each passed sound and kit within what it is right: level, pitch, brightness, length, movement, width, lowest and highest part, measured on soft and hard notes, at both ends of the range and at both ends of each dial; for each drum the same without pitch and movement. Each number is the mean of three to six equal notes; the bounds are the spread of that mean over six takes that begin after a different number of notes, plus a fixed room (`ROOM` in `bounds.py`). The check plays two more takes that the book has not seen; a number is a fault when both lie outside on the same side. `python3 bounds.py` says what lies outside; the workflow `bounds` runs it when the engine or a family file changes, and `--faults` plants a level, brightness, length, pitch and movement fault in every sound and wants nine of ten found. A sound outside its bounds is a fault of the change, not of the book: `bounds.py --write NAME` is for a sound that has been judged again by ear, and for one that has just passed.
 
+## The sound design guide
+
+The owner wants every original to follow the sound design guide (`anentrypoint/sounddesign`), not only the versions. `follows_{psy,psydub,roots,deep}.py` name the guide pages of each sound and kit and compare each setting of those pages with the patch, in the page's own unit: `sweet`, `range`, and a reason where the value is in the range but outside the sweet part. A setting the patch cannot have stands in `not_here` with its reason.
+`follows_mended.py` holds what a second check corrected and goes over the four. `GUIDE=sounddesign/data python3 guide.py [family...]` must end with 0 open. A changed patch is changed there too. About one row in seven is a measured number and stays as it is until somebody measures again.
+`push` of a voice has no zero in common with the page's dB of drive: the filter takes its input at a quarter of full scale. Where a page asks for drive behind the filter, `dirt` is that field.
+Left outside a page on purpose: the release of HAZE, and the kick length of TAIL.
+
 ## Versions and best ranges
 
 `versions.json` holds the SOFT, HARD and WILD version of each passed sound and kit: only the numbers that differ from the original, with the `way` (one of the recipes in `versions_find.py`) and the `page` of the sound design guide it follows. The original is PLAIN and is never changed by it.
