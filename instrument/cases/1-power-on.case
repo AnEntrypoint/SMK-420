@@ -186,7 +186,9 @@ wet louder than dry by 6 from 700
 case delay-repeats-in-time
 covers k2 k3:s
 in S
+given psydub-first-row
 tap PATCH
+wait 100
 knob K3 shows "1/8."
 dial K2 80
 listen echo 2000
