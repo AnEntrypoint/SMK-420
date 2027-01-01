@@ -141,7 +141,7 @@ def wild(p, kind, chance, way):
         p['saw'] *= 0.4
         p['cutoff'] += s(4, 10)
     if way == 'bubbles':
-        p.update(wave=4, beats=one((0.125, 0.25)), motion_pitch=s(3, 9), resonance=max(p['resonance'], s(0.6, 0.85)), band=max(p['band'], s(0.3, 0.7)), motion_open=s(6, 16), vary=s(0.4, 0.8))
+        p.update(wave=4, beats=one((0.125, 0.25)), motion_pitch=s(0.1, 0.45), press=max(p['press'], s(0.5, 0.9)), resonance=max(p['resonance'], s(0.6, 0.85)), band=max(p['band'], s(0.3, 0.7)), motion_open=s(12, 24), vary=s(0.4, 0.8))
         p['sine'] = max(p['sine'], s(0.4, 0.9))
         p['decay'] = max(p['decay'], s(0.3, 0.7))
         p['sustain'] = max(p['sustain'], s(0.1, 0.6))
@@ -213,7 +213,9 @@ def told(sound):
     centre = (np.log2(f[use])[:, None] * power[use]).sum(0) / (power[use].sum(0) + 1e-12)
     loud = envelope > 0.03
     moves = float(np.abs(np.diff(centre[loud])).mean()) if loud.sum() > 4 else 0.0
-    return {'print': print_of(even(heard)), 'level': level, 'bright': bright, 'rise': rise, 'moves': moves}
+    part = [float(power[(f >= low) & (f < high)].sum()) + 1e-12 for low, high in ((60, 150), (150, 500), (500, 2000), (2000, 6000), (6000, 16000))]
+    sharp = 10 * math.log10(max(part[3:]) / max(part[:3]))
+    return {'print': print_of(even(heard)), 'level': level, 'sharp': sharp, 'bright': bright, 'rise': rise, 'moves': moves}
 
 
 def tidy(p):
@@ -235,6 +237,8 @@ def fits(name, word, t, was, others, sound):
     sisters = [apart(t['print'], o['print']) for w, o in others.get(name, {}).items() if w != word]
     rest = min(apart(t['print'], o['print']) - (0.6 if o['kind'] == sound['kind'] else 0) for o in others['all'] if o['name'] != name)
     lighter = t['bright'] - was['bright']
+    if t['sharp'] > max(0, was['sharp']) + 0.5:
+        return None
     want = {'SOFT': lighter < -0.1, 'HARD': lighter > 0.08, 'WILD': own > 6}[word]
     least = {'SOFT': NEAR, 'HARD': NEAR, 'WILD': NEAR + 2.4}[word]
     return (own, rest, lighter) if want and own >= least and rest >= 4.0 and (not sisters or min(sisters) >= 4.2) else None

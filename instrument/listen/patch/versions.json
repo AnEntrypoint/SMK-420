@@ -9,7 +9,7 @@
   "BUNGEE": {
    "SOFT": {"way": "felt", "page": "velocity-and-ghost-notes", "patch": {"sine": 0.2997, "cutoff": 49.84, "resonance": 0.3844, "contour": 11.12, "attack": 0.012, "release": 0.1035, "push": 1.233, "level": 0.5453, "bend": -6.069, "squelch": 0.175}},
    "HARD": {"way": "snap", "page": "bass-filter-envelope", "patch": {"bite": 0.1732, "cutoff": 58.66, "contour": 38.74, "decay": 0.6161, "open_decay": 0.4487, "push": 1.728, "level": 0.8308, "strike": 0.4445, "bend": -15.8, "bend_time": -0.09645}},
-   "WILD": {"way": "rubber", "page": "rubber-squelch", "patch": {"contour": 36.16, "motion": 1, "level": 1.3381, "bend": -25.98, "bend_time": 0.28, "band": 0.6718, "squelch": 0.4237, "squelch_time": 0.1538}}
+   "WILD": {"way": "twopeaks", "page": "two-peak-lead", "patch": {"cutoff": 86.67, "level": 1.8306, "vowel": 0.6658, "mouth_low": 63.38, "mouth_high": 88.21, "mouth_to_low": 85.2, "mouth_to_high": 71.15, "mouth_time": 0.7022, "motion_mouth": 0.7956, "beats": 0.75}}
   },
   "THREE EDGES": {
    "SOFT": {"way": "round", "page": "dub-bass", "patch": {"sine": 0.1247, "cutoff": 54.17, "resonance": 0.0617, "contour": 35.35, "attack": 0.00865, "decay": 0.5944, "release": 0.03228, "open_attack": 0.0176, "push": 1.009, "level": 0.743}},
@@ -34,7 +34,7 @@
   "CHATTER": {
    "SOFT": {"way": "round", "page": "dub-bass", "patch": {"sine": 0.1815, "cutoff": 70.75, "resonance": 0.3567, "contour": 12.03, "attack": 0.01075, "decay": 0.5018, "release": 0.06336, "open_attack": 0.00775, "level": 0.485}},
    "HARD": {"way": "open", "page": "filters-and-key-tracking", "patch": {"saw": 1.114, "bite": 0.2107, "cutoff": 84.55, "resonance": 0.6613, "open_attack": 0.00059, "push": 1.255, "level": 0.4855, "dirt": 0.02214}},
-   "WILD": {"way": "bubbles", "page": "forest-bubble-line", "patch": {"sine": 0.8146, "resonance": 0.7192, "motion_open": 14.7, "motion_pitch": 7.485, "level": 0.3465, "vary": 0.6196, "wave": 4, "beats": 0.125}}
+   "WILD": {"way": "twopeaks", "page": "two-peak-lead", "patch": {"cutoff": 79.06, "level": 0.4369, "vowel": 0.7961, "mouth_low": 65.75, "mouth_high": 96.82, "mouth_to_low": 87.8, "mouth_to_high": 93.59, "mouth_time": 0.398, "motion_mouth": 0.7252, "beats": 0.8748}}
   },
   "STRUCK": {
    "SOFT": {"way": "felt", "page": "velocity-and-ghost-notes", "patch": {"sine": 1.001, "noise": 0.01594, "bite": 0.1609, "cutoff": 36, "resonance": 0.08269, "contour": 41.98, "attack": 0.00461, "release": 0.1703, "push": 0.6266, "level": 0.6208, "strike": 0.9597, "bend": 1.459}},
@@ -72,7 +72,7 @@
    "WILD": {"way": "rubber", "page": "rubber-squelch", "patch": {"saw": 0.3632, "resonance": 0.2106, "contour": 8.097, "motion": 1, "level": 0.6459, "bend": 27.71, "bend_time": 0.1241, "band": 0.3117, "squelch": 0.4103, "squelch_time": 0.1048}}
   },
   "DUB REED": {
-   "SOFT": {"way": "round", "page": "dub-bass", "patch": {"sine": 0.2182, "noise": 0.2386, "bite": 0.4057, "cutoff": 63.92, "resonance": 0.5485, "contour": 15.94, "decay": 2.858, "release": 0.1442, "level": 0.2954}},
+   "SOFT": {"way": "round", "page": "dub-bass", "patch": {"sine": 0.6618, "noise": 0.09394, "bite": 0.2128, "cutoff": 64.7, "resonance": 0.4571, "contour": 15.43, "decay": 3.134, "release": 0.2005, "open_attack": 0.02055, "level": 0.24}},
    "HARD": {"way": "snap", "page": "bass-filter-envelope", "patch": {"bite": 0.5947, "cutoff": 74.28, "contour": 27.19, "attack": 0.001, "decay": 1.795, "open_decay": 0.1249, "push": 1.444, "level": 0.3538, "press": 0.6613, "strike": 0.6893, "bend": 0.5069, "bend_time": 0.03303, "squelch": 0.2287}},
    "WILD": {"way": "breath", "page": "bowed-and-blown-tones", "patch": {"noise": 0.7428, "attack": 0.02851, "interval": 12, "motion": 0.9555, "speed": 4.521, "motion_pitch": 0.281, "motion_level": 0.3439, "level": 0.3889, "puff": 0.08674, "bend": -0.8299, "bend_time": 0.2083, "band": 0.3546, "grow": 0.494}}
   },
@@ -103,7 +103,7 @@
   },
   "SCOOPED": {
    "SOFT": {"way": "felt", "page": "velocity-and-ghost-notes", "patch": {"sine": 0.5461, "bite": 0.3219, "cutoff": 60, "resonance": 0.6466, "contour": 3.999, "release": 0.1627, "level": 0.1445, "bend": -2.168}},
-   "HARD": {"way": "open", "page": "filters-and-key-tracking", "patch": {"saw": 0.05839, "bite": 0.4555, "cutoff": 66.4, "resonance": 0.6576, "attack": -0.02439, "open_attack": 0.01828, "level": 0.2085, "dirt": 0.00594}},
+   "HARD": {"way": "open", "page": "filters-and-key-tracking", "patch": {"saw": 0.01168, "bite": 0.4463, "cutoff": 68.46, "resonance": 0.7912, "attack": 0.001, "open_attack": 0.01969, "push": 1.174, "level": 0.2051, "dirt": 0.06}},
    "WILD": {"way": "breath", "page": "bowed-and-blown-tones", "patch": {"noise": 1.214, "attack": 0.04392, "motion": 0.6241, "speed": 6, "motion_pitch": 0.5506, "motion_level": 0.00518, "level": 0.2382, "puff": 0, "bend": -1.528, "bend_time": 0.3165, "band": 0.1812, "grow": 0.8054}}
   },
   "ROUND": {
@@ -129,12 +129,12 @@
   "CELLS": {
    "SOFT": {"way": "felt", "page": "velocity-and-ghost-notes", "patch": {"sine": 0.2947, "noise": 0.01829, "bite": 0.1896, "cutoff": 76.4, "resonance": 0.2293, "contour": 15.01, "attack": 0.01575, "release": 0.1413, "push": 1.235, "level": 0.9563, "strike": 0.8236, "bend": 0.5701, "squelch": 0.175}},
    "HARD": {"way": "open", "page": "filters-and-key-tracking", "patch": {"saw": 0.6367, "bite": 0.4573, "cutoff": 92.95, "resonance": 0.6558, "attack": 0.00071, "open_attack": 0.00093, "push": 2.027, "level": 1.1886, "dirt": 0.03304}},
-   "WILD": {"way": "sequence", "page": "lfo-as-sequencer", "patch": {"sustain": 0.743, "motion": 0.8301, "motion_open": 28.24, "motion_pan": 0.2031, "motion_bite": 0.3815, "level": 0.7445, "wave": 4, "beats": 0.25}}
+   "WILD": {"way": "siren", "page": "pitch-envelopes", "patch": {"release": 0.1968, "motion": 0.6386, "speed": 4.401, "motion_pitch": 0.07317, "level": 1.3526, "bend": -7.969, "bend_time": 0.3879, "grow": 0.4808, "wave": 3}}
   },
   "PLUCK": {
    "SOFT": {"way": "round", "page": "dub-bass", "patch": {"sine": 0.7076, "noise": 0.08117, "bite": 0.9929, "cutoff": 76.55, "resonance": 0.09543, "contour": 8.362, "attack": 0.00308, "decay": 2.121, "release": 0.4675, "open_attack": 0.00245, "push": 1.052, "level": 0.2641}},
    "HARD": {"way": "open", "page": "filters-and-key-tracking", "patch": {"saw": 0.2939, "cutoff": 96.59, "resonance": 0.1878, "attack": 0.001, "open_attack": 0.00041, "push": 1.697, "level": 0.2368, "dirt": 0.0963}},
-   "WILD": {"way": "bubbles", "page": "forest-bubble-line", "patch": {"resonance": 0.7368, "sustain": 0.3316, "motion_open": 6.639, "motion_pitch": 7.382, "level": 0.632, "band": 0.5067, "vary": 0.652, "wave": 4, "beats": 0.125}}
+   "WILD": {"way": "siren", "page": "pitch-envelopes", "patch": {"motion": 0.9993, "speed": 6.843, "motion_pitch": 1.435, "level": 0.2585, "bend": 19.85, "bend_time": 0.4153, "grow": 0.4368}}
   },
   "BUBBLE": {
    "SOFT": {"way": "felt", "page": "velocity-and-ghost-notes", "patch": {"sine": 0.3891, "noise": 0.0172, "bite": 0.1912, "cutoff": 75.74, "resonance": 0.2955, "contour": 15.84, "attack": 0.01685, "release": 0.1035, "push": 1.058, "level": 0.8163, "strike": 0.7063, "bend": -1.011, "squelch": 0.175}},
@@ -184,7 +184,7 @@
   "VOICE": {
    "SOFT": {"way": "round", "page": "dub-bass", "patch": {"sine": 0.4218, "noise": 0.06733, "cutoff": 78.92, "resonance": 0.3405, "contour": 8.096, "decay": 5.184, "release": 0.3288, "level": 0.2112}},
    "HARD": {"way": "open", "page": "filters-and-key-tracking", "patch": {"saw": 1.034, "bite": 0.1491, "cutoff": 96.92, "resonance": 0.6947, "attack": 0.001, "open_attack": 0.09307, "push": 1.592, "level": 0.2209, "dirt": 0.1553}},
-   "WILD": {"way": "growl", "page": "growl-bass", "patch": {"motion": 0.6116, "level": 0.1606, "vowel": 0.8565, "mouth_low": 76.61, "mouth_high": 81.57, "mouth_to_low": 63.03, "mouth_to_high": 93.1, "mouth_time": -0.08562, "motion_mouth": 0.1948, "beats": 0.00099, "dirt": 0.3423}}
+   "WILD": {"way": "rubber", "page": "rubber-squelch", "patch": {"resonance": 0.6674, "contour": 22.33, "motion": 0.8404, "level": 0.3959, "bend": 29.58, "bend_time": 0.28, "band": 0.02462, "squelch": 0.1819, "squelch_time": 0.1737}}
   },
   "TINE": {
    "SOFT": {"way": "round", "page": "dub-bass", "patch": {"sine": 0.8542, "noise": 0.06514, "bite": 0.2507, "cutoff": 61.73, "resonance": 0.1425, "contour": 7.582, "attack": 0.01168, "decay": 3.65, "release": 0.5082, "open_attack": 0.0205, "push": 1.031, "level": 0.1744}},
@@ -192,23 +192,23 @@
    "WILD": {"way": "shimmer", "page": "shimmer-reverb", "patch": {"cutoff": 84, "release": 0.6, "detune": 7.81, "interval": 19, "spread": 0.8751, "motion": 0.9288, "speed": 3.334, "motion_pitch": 0.1382, "motion_level": 0.3971, "motion_pan": 0.4029, "level": 0.2605, "wander": 5.375, "wander_speed": 0.7175, "wave": 4}}
   },
   "WORN KEYS": {
-   "SOFT": {"way": "round", "page": "dub-bass", "patch": {"sine": 0.5328, "noise": 0.1923, "bite": 0.5831, "cutoff": 75.54, "contour": 11.79, "attack": 0.00567, "decay": 3.04, "release": 0.3139, "open_attack": 0.0321, "level": 0.2231}},
+   "SOFT": {"way": "felt", "page": "velocity-and-ghost-notes", "patch": {"sine": 0.6922, "noise": 0.08676, "bite": 0.5943, "cutoff": 77.41, "contour": 7.08, "attack": 0.01381, "release": 0.6688, "level": 0.2177, "strike": 0.3676}},
    "HARD": {"way": "open", "page": "filters-and-key-tracking", "patch": {"saw": 0.3231, "bite": 0.8718, "cutoff": 93.87, "resonance": 0.03296, "attack": 0.001, "open_attack": 0.00058, "push": 1.56, "level": 0.2054, "press": 0.8139, "dirt": 0.08083}},
    "WILD": {"way": "rubber", "page": "rubber-squelch", "patch": {"saw": 0.08049, "resonance": 0.07483, "contour": 15.43, "motion": 1, "level": 0.2125, "bend": 31.18, "bend_time": 0.2099, "band": 0.0906, "squelch": 0.6, "squelch_time": 0.1078}}
   },
   "SHORT PAIR": {
    "SOFT": {"way": "felt", "page": "velocity-and-ghost-notes", "patch": {"sine": 0.3294, "cutoff": 51.01, "contour": 17.33, "attack": 0.02, "release": 0.2078, "push": 1.208, "level": 0.4829}},
    "HARD": {"way": "open", "page": "filters-and-key-tracking", "patch": {"saw": 0.5, "bite": 0.1512, "cutoff": 74.22, "resonance": 0.1229, "attack": 0.001, "open_attack": 0.00044, "push": 4, "level": 0.6525, "dirt": 0.1351}},
-   "WILD": {"way": "bubbles", "page": "forest-bubble-line", "patch": {"sine": 0.6279, "resonance": 0.81, "decay": 0.6472, "sustain": 0.361, "motion": 0.9115, "motion_open": 16, "motion_pitch": 4.574, "level": 1.3753, "band": 0.6568, "vary": 0.5988, "wave": 4, "beats": 0.125}}
+   "WILD": {"way": "rubber", "page": "rubber-squelch", "patch": {"resonance": 0.6774, "contour": 43.75, "motion": 0.8565, "level": 2.1541, "bend": -25.78, "bend_time": 0.09996, "band": 0.5754, "squelch": 0.4602, "squelch_time": 0.1685}}
   },
   "SINGING": {
    "SOFT": {"way": "round", "page": "dub-bass", "patch": {"sine": 0.0193, "bite": 0.145, "cutoff": 55.69, "resonance": 0.09585, "contour": 20.74, "attack": 0.00808, "decay": 2.524, "release": 0.1005, "level": 0.5422}},
    "HARD": {"way": "snap", "page": "bass-filter-envelope", "patch": {"bite": 0.7338, "cutoff": 67.19, "contour": 43.35, "attack": 0.00441, "decay": 1.842, "open_decay": 2.94, "push": 1.314, "level": 0.3765, "strike": 0.03134, "bend": 0.6892, "bend_time": 0.04368, "squelch": 0.01137}},
-   "WILD": {"way": "bubbles", "page": "forest-bubble-line", "patch": {"sine": 0.8764, "resonance": 0.2714, "motion_open": 7.471, "motion_pitch": 7.342, "level": 0.5205, "band": 0.644, "vary": 0.3806, "wave": 4, "beats": 0.07557}}
+   "WILD": {"way": "rubber", "page": "rubber-squelch", "patch": {"resonance": 0.645, "contour": 38.78, "level": 0.5475, "bend": -32.88, "bend_time": 0.1861, "band": 0.6842, "squelch": 0.4371, "squelch_time": 0.1621}}
   },
   "INHALE": {
    "SOFT": {"way": "far", "page": "evolving-pad", "patch": {"sine": 0.5565, "noise": 0.3421, "bite": 0.35, "cutoff": 104.8, "resonance": 0.3688, "contour": -8.151, "attack": 0.474, "release": 0.02469, "open_attack": 0.4099, "motion": 0.6669, "level": 0.426}},
-   "HARD": {"way": "drive", "page": "saturation-and-clipping", "patch": {"saw": 0.3776, "cutoff": 118, "resonance": 0.5547, "attack": 0.1, "push": 2.165, "level": 0.1959, "press": 0.7788, "dirt": 0.175}},
+   "HARD": {"way": "snap", "page": "bass-filter-envelope", "patch": {"cutoff": 115.7, "contour": 32.72, "attack": 0.1, "decay": 2.396, "open_decay": 0.05403, "push": 1.38, "level": 0.3177, "press": 0.7417, "strike": 0.7156, "bend": 2.744, "bend_time": 0.02429, "squelch": 0.1814}},
    "WILD": {"way": "clang", "page": "bells-and-mallets", "patch": {"sine": 0.8303, "bite": 0.5, "cutoff": 118, "release": 0.8, "open_decay": 0.2067, "motion_pitch": 0.3273, "ratio": 1.43, "level": 0.2712, "press": 0.7788, "strike": 1, "puff": 0.5113, "bend": 2.637, "bend_time": 0.01242}}
   },
   "SLOW BLOCK": {
@@ -229,7 +229,7 @@
   "STEPPING": {
    "SOFT": {"way": "round", "page": "dub-bass", "patch": {"sine": 0.3298, "bite": 0.2854, "cutoff": 79.47, "resonance": 0.18, "contour": 8.0, "decay": 8.076, "release": 1.326, "level": 0.1939}},
    "HARD": {"way": "open", "page": "filters-and-key-tracking", "patch": {"saw": 0.9904, "bite": 0.6253, "cutoff": 96.15, "resonance": 0.5362, "attack": 0.035, "open_attack": 0.1368, "push": 1.529, "level": 0.2144, "press": 0.9119, "dirt": 0.1809}},
-   "WILD": {"way": "bubbles", "page": "forest-bubble-line", "patch": {"sine": 0.5108, "resonance": 0.7608, "motion_open": 12.76, "motion_pitch": 6.756, "level": 0.4824, "band": 0.542, "vary": 0.6198, "beats": 0.125}}
+   "WILD": {"way": "glide", "page": "glide-lead", "patch": {"cutoff": 91.59, "detune": 13.0, "interval": 7, "motion": 0.94, "speed": 5.807, "motion_pitch": 0.4073, "glide": 0.1056, "level": 0.3407, "bend": -5.571, "bend_time": 0.1646, "grow": 0.783, "mono": 1, "wave": 0}}
   },
   "DUB VEIL": {
    "SOFT": {"way": "far", "page": "evolving-pad", "patch": {"sine": 0.3921, "noise": 0.4143, "bite": 0.3707, "cutoff": 66.26, "resonance": 0.2001, "contour": 3.592, "attack": 0.1736, "release": 1.115, "open_attack": 0.9247, "motion": 0.4246, "level": 0.307}},
@@ -264,7 +264,7 @@
   "THROWN": {
    "SOFT": {"way": "round", "page": "dub-bass", "patch": {"sine": 0.2, "cutoff": 66.29, "resonance": 0.3927, "contour": 13.5, "attack": 0.0076, "decay": 0.4055, "release": 0.1167, "open_attack": 0.01735, "push": 1.274, "level": 0.4047}},
    "HARD": {"way": "open", "page": "filters-and-key-tracking", "patch": {"saw": 0.5534, "bite": 0.2072, "cutoff": 92.24, "resonance": 0.7003, "attack": 0.001, "open_attack": 0.00054, "push": 2.634, "level": 0.6504, "press": 0.8601, "dirt": 0.118}},
-   "WILD": {"way": "bubbles", "page": "forest-bubble-line", "patch": {"sine": 0.4, "decay": 0.4628, "sustain": 0.3683, "motion": 0.8455, "motion_open": 10.69, "motion_pitch": 3.679, "level": 0.8817, "band": 0.6402, "vary": 0.5549, "wave": 4, "beats": 0.25}}
+   "WILD": {"way": "rubber", "page": "rubber-squelch", "patch": {"resonance": 0.6882, "contour": 38.45, "motion": 0.5698, "level": 0.7587, "bend": -12.08, "bend_time": 0.2421, "band": 0.01475, "squelch": 0.1929, "squelch_time": 0.3067}}
   },
   "WIDE STAB": {
    "SOFT": {"way": "felt", "page": "velocity-and-ghost-notes", "patch": {"sine": 0.08109, "cutoff": 63.94, "resonance": 0.09981, "contour": 13.44, "attack": 0.00303, "release": 0.2519, "level": 0.5531}},
@@ -274,7 +274,7 @@
   "SOFT PLUCK": {
    "SOFT": {"way": "felt", "page": "velocity-and-ghost-notes", "patch": {"saw": 0.3207, "noise": 0.3697, "cutoff": 62.61, "contour": 12.52, "attack": 0.00431, "level": 0.4151, "squelch": 0.3037}},
    "HARD": {"way": "open", "page": "filters-and-key-tracking", "patch": {"saw": 0.4688, "bite": 0.01133, "cutoff": 76.62, "resonance": 0.08884, "attack": 0.00113, "open_attack": 0.06997, "push": 1.031, "level": 0.332, "press": 0.75, "dirt": 0.00128}},
-   "WILD": {"way": "bubbles", "page": "forest-bubble-line", "patch": {"sine": 0.6541, "resonance": 0.7068, "sustain": 0.3952, "motion": 0.8409, "motion_open": 12.36, "motion_pitch": 7.296, "level": 0.2554, "band": 0.7, "vary": 0.6427, "wave": 4, "beats": 0.125}}
+   "WILD": {"way": "wobble", "page": "reese-and-wobble", "patch": {"saw": 0.7, "cutoff": 71, "resonance": 0.4744, "decay": 1.5, "sustain": 0.7987, "detune": 10.97, "motion": 0.7585, "motion_open": 24.06, "level": 0.1515, "wave": 1, "beats": 0.25, "dirt": 0.06653}}
   },
   "STRINGS": {
    "SOFT": {"way": "round", "page": "evolving-pad", "patch": {"pulse": 0.7005, "sub": 0.453, "noise": 0.03036, "contour": 12.2, "open_attack": 2.968, "level": 0.1519}},
@@ -288,12 +288,12 @@
   },
   "SWEEP": {
    "SOFT": {"way": "far", "page": "evolving-pad", "patch": {"sine": 0.3877, "noise": 0.5572, "cutoff": 80.51, "resonance": 0.679, "contour": 15.81, "attack": 0.3904, "release": 0.9638, "open_attack": 0.8791, "motion": 0.7907, "level": 0.1702}},
-   "HARD": {"way": "drive", "page": "saturation-and-clipping", "patch": {"saw": 0.2432, "cutoff": 88.1, "resonance": 0.7202, "attack": 0.2269, "push": 1.106, "level": 0.072, "dirt": 0.3084}},
-   "WILD": {"way": "gate", "page": "gated-chord-lead", "patch": {"resonance": 0.806, "attack": 0.05, "speed": 8, "motion_open": 14, "motion_level": 0.9057, "motion_pan": 0.2729, "level": 0.1239, "wave": 3, "beats": 0.25}}
+   "HARD": {"way": "drive", "page": "saturation-and-clipping", "patch": {"sine": 0.03788, "saw": 0.332, "pulse": 0.1834, "duty": 0.3221, "cutoff": 88.32, "resonance": 0.5401, "attack": 0.2646, "push": 1.665, "level": 0.136, "band": 0.6872}},
+   "WILD": {"way": "wobble", "page": "reese-and-wobble", "patch": {"saw": 0.7, "cutoff": 82.71, "detune": 12.94, "motion_open": 37.0, "level": 0.106, "beats": 0.5, "dirt": 0.04717}}
   },
   "WASH": {
    "SOFT": {"way": "round", "page": "dub-bass", "patch": {"sine": 0.6433, "noise": 0.2926, "bite": 0.4306, "cutoff": 61.36, "resonance": 0.3824, "contour": 13.4, "decay": 15.19, "release": 1.594, "level": 0.1317}},
-   "HARD": {"way": "drive", "page": "saturation-and-clipping", "patch": {"saw": 0.6528, "cutoff": 71.9, "resonance": 0.779, "attack": 0.2, "push": 1.699, "level": 0.1221, "dirt": 0.2816}},
+   "HARD": {"way": "drive", "page": "saturation-and-clipping", "patch": {"noise": 0.615, "bite": 0.72, "cutoff": 69.06, "resonance": 0.6241, "attack": 0.1526, "push": 1.407, "level": 0.1747, "press": 0.965, "band": 0.7014}},
    "WILD": {"way": "wobble", "page": "reese-and-wobble", "patch": {"saw": 0.7, "cutoff": 69.0, "sustain": 0.937, "detune": 11.39, "motion_open": 24.55, "level": 0.1583, "wave": 0, "beats": 0.25, "dirt": 0.00881}}
   },
   "REED GATE": {
@@ -324,9 +324,9 @@
  },
  "kits": {
   "LONG KICK": {
-   "SOFT": {"page": "velocity-and-ghost-notes", "drums": {"KICK_SHORT": {"snap": 2.37, "decay": 0.03733, "push": 1.289, "click": 0.1393, "air": 93.76, "level": 0.4253}, "LOW_PERC": {"note": 62.63, "decay": 0.08852, "push": 1.045, "click": 0.01, "air": 94.38, "air_decay": 0.01227, "level": 0.3686}, "RIM": {"note": 73.77, "decay": 0.04414, "push": 1.065, "noise": 0.225, "air": 102.2, "air_decay": 0.01018, "level": 0.4548}, "HIGH_PERC": {"note": 83.01, "decay": 0.05635, "push": 1.107, "click": 0.08302, "air": 93.01, "air_decay": 0.0144, "level": 0.3135}, "SNARE": {"note": 59.37, "decay": 0.05168, "push": 1.115, "noise": 0.75, "air": 81.81, "air_decay": 0.1096, "level": 0.9283}, "CLOSED_HAT": {"push": 1.083, "click": 0.01958, "metal": 0.2475, "air": 109.1, "air_high": 0.1063, "air_decay": 0.02558, "level": 1.3301, "air_attack": 0.002202}, "OPEN_HAT": {"push": 1.114, "metal": 0.1971, "air": 101.6, "air_high": 0.05417, "air_decay": 0.1194, "level": 0.7324, "air_attack": 0.004771}, "TOM": {"note": 82.45, "decay": 0.03488, "push": 1.07, "noise": 0.01101, "air": 97.88, "air_decay": 0.02511, "level": 0.2226}, "SHAKER": {"push": 1.087, "click": 0.01705, "metal": 0.1375, "air": 97.76, "air_high": 0.05821, "air_decay": 0.03598, "level": 1.0284, "air_attack": 0.007779}}},
-   "HARD": {"page": "saturation-and-clipping", "drums": {"KICK": {"drop": 8.43, "snap": 3.483, "decay": 0.04788, "push": 2.18, "click": 0.8725, "air_high": 0.1484, "level": 0.3914}, "KICK_SHORT": {"drop": 6.87, "snap": 4.599, "decay": 0.02834, "push": 3.409, "click": 0.6256, "air_high": 0.1116, "level": 0.419}, "LOW_PERC": {"note": 65.9, "drop": 0.2018, "decay": 0.06802, "push": 2.148, "click": 0.3146, "noise": 0.06201, "air": 103.3, "air_high": 0.2396, "level": 0.367}, "RIM": {"note": 78.5, "drop": 0.2755, "decay": 0.04192, "push": 2.221, "click": 0.1111, "noise": 0.4148, "air": 112.2, "air_high": 0.1272, "level": 0.4096}, "HIGH_PERC": {"note": 86.48, "drop": 0.5961, "decay": 0.05293, "push": 2.008, "click": 0.3968, "noise": 0.02424, "air": 104.0, "air_high": 0.09629, "level": 0.2852}, "SNARE": {"note": 62.78, "drop": 0.25, "decay": 0.03732, "push": 1.865, "click": 0.1474, "noise": 1.796, "air": 91.85, "air_high": 0.1516, "level": 0.298}, "CLOSED_HAT": {"push": 2.038, "click": 0.262, "metal": 0.9032, "air": 119.3, "air_high": 0.4944, "air_decay": 0.03144, "level": 0.5107}, "OPEN_HAT": {"push": 2.085, "click": 0.2444, "metal": 0.6297, "air": 111.7, "air_high": 0.3157, "air_decay": 0.1319, "level": 0.5076}, "TOM": {"note": 84.18, "drop": 0.25, "decay": 0.02887, "push": 2.169, "click": 0.2015, "noise": 0.08528, "air": 106.0, "air_high": 0.1795, "level": 0.2098}, "SHAKER": {"push": 2.146, "click": 0.16, "metal": 0.5336, "air": 107.4, "air_high": 0.354, "air_decay": 0.03556, "level": 0.6721}}},
-   "WILD": {"page": "zaps-and-glitch-percussion", "drums": {"KICK": {"drop": 8.264, "drop_time": 0.07718, "push": 1.676, "ring": 0.436, "level": 0.4095}, "KICK_SHORT": {"drop": 8.013, "drop_time": 0.04157, "push": 2.279, "ring": 0.522, "level": 0.386}, "LOW_PERC": {"note": 61.15, "drop": 0.3884, "drop_time": 0.0478, "ring": 1.233, "ratio": 1.387, "air_width": 0.8128, "level": 0.3642, "vary": 0.6451}, "RIM": {"note": 80.56, "drop": 0.4386, "drop_time": 0.03462, "click": 0.1041, "ring": 0.5815, "ratio": 2.732, "air_width": 0.35, "level": 0.4377, "vary": 0.663}, "HIGH_PERC": {"note": 78.5, "drop": 1.442, "drop_time": 0.04173, "click": 0.2607, "ring": 1.293, "ratio": 3.822, "air_width": 0.6777, "level": 0.3006, "vary": 0.5374}, "SNARE": {"note": 64.92, "drop": 0.7602, "drop_time": 0.07875, "click": 0.09915, "ring": 0.6426, "ratio": 4.64, "air_width": 0.7727, "level": 0.761, "vary": 0.7583}, "CLOSED_HAT": {"decay": 0.09643, "tone": 0.2266, "click": 0.1035, "ring": 0.3667, "ratio": 3.107, "metal": 0.8278, "air": 110.6, "air_width": 0.2909, "level": 0.3319, "vary": 0.3261}, "OPEN_HAT": {"decay": 0.1207, "tone": 0.1862, "click": 0.08911, "ring": 1.038, "ratio": 2.758, "metal": 0.7838, "air": 103.3, "air_width": 0.4552, "level": 0.4155, "vary": 0.4779}, "TOM": {"note": 80.13, "drop": 0.5688, "drop_time": 0.08142, "click": 0.15, "ring": 2.515, "ratio": 5.347, "air_width": 0.7236, "level": 0.2621, "vary": 0.5494}, "RIDE": {"decay": 0.1065, "click": 0.09388, "ring": 1.729, "ratio": 2.838, "metal": 0.433, "air": 92.54, "air_width": 0.4839, "level": 0.2126, "vary": 0.4101}, "SHAKER": {"decay": 0.1044, "tone": 0.3086, "click": 0.1606, "ring": 0.9046, "ratio": 1.404, "metal": 0.5419, "air": 102.2, "air_width": 0.5952, "level": 0.271, "vary": 0.4332}}}
+   "SOFT": {"page": "velocity-and-ghost-notes", "drums": {"KICK_SHORT": {"snap": 1.519, "decay": 0.04168, "push": 1.23, "click": 0.08802, "air": 93.39, "level": 0.4044}, "LOW_PERC": {"note": 62.56, "decay": 0.08207, "push": 1.069, "click": 0.03199, "air": 92.91, "air_decay": 0.0166, "level": 0.3818}, "RIM": {"note": 73.0, "decay": 0.05132, "push": 1.062, "noise": 0.1612, "air": 101.8, "air_decay": 0.01046, "level": 0.4182}, "HIGH_PERC": {"note": 83.04, "decay": 0.04954, "push": 1.099, "click": 0.05389, "air": 94.15, "air_decay": 0.01598, "level": 0.337}, "SNARE": {"note": 58.54, "decay": 0.04537, "push": 1.095, "noise": 0.5556, "air": 81.48, "air_decay": 0.1163, "level": 1.1722}, "CLOSED_HAT": {"push": 1.093, "click": 0.01184, "metal": 0.3986, "air": 107.9, "air_high": 0.125, "air_decay": 0.02491, "level": 1.4847, "air_attack": 0.002948}, "OPEN_HAT": {"push": 1.107, "metal": 0.1858, "air": 92.21, "air_high": 0.06791, "air_decay": 0.2195, "level": 0.5278, "air_attack": 0.004594}, "TOM": {"note": 82.79, "decay": 0.03982, "push": 1.14, "noise": 0.01117, "air": 96.13, "air_decay": 0.02326, "level": 0.2219}}},
+   "HARD": {"page": "saturation-and-clipping", "drums": {"KICK": {"drop": 9.424, "snap": 3.406, "decay": 0.05225, "push": 2.355, "click": 0.95, "air_high": 0.1439, "level": 0.3885}, "KICK_SHORT": {"drop": 7.362, "snap": 4.693, "decay": 0.03291, "push": 3.42, "click": 0.6961, "air_high": 0.1732, "level": 0.3748}, "LOW_PERC": {"note": 65.72, "drop": 0.2461, "decay": 0.06948, "push": 2.121, "click": 0.2472, "noise": 0.04447, "air": 103.7, "air_high": 0.1081, "level": 0.3639}, "RIM": {"note": 77.41, "drop": 0.2174, "decay": 0.04067, "push": 2.087, "click": 0.1629, "noise": 0.4517, "air": 110.7, "air_high": 0.1877, "level": 0.4202}, "HIGH_PERC": {"note": 86.24, "drop": 0.6077, "decay": 0.04588, "push": 1.912, "click": 0.51, "noise": 0.06667, "air": 105, "air_high": 0.1743, "level": 0.3128}, "SNARE": {"note": 61.56, "drop": 0.1393, "decay": 0.04143, "push": 2.058, "click": 0.2571, "noise": 1.464, "air": 93, "air_high": 0.09617, "level": 0.354}, "CLOSED_HAT": {"push": 2.396, "click": 0.2725, "metal": 0.8797, "air": 118.9, "air_high": 0.5359, "air_decay": 0.02793, "level": 0.5113}, "OPEN_HAT": {"push": 2.314, "click": 0.08272, "metal": 0.6998, "air": 100.3, "air_high": 0.2549, "air_decay": 0.2093, "level": 0.3258}, "TOM": {"note": 84.94, "drop": 0.06777, "decay": 0.03142, "push": 2.213, "click": 0.1195, "noise": 0.1006, "air": 105.7, "air_high": 0.196, "level": 0.2095}}},
+   "WILD": {"page": "zaps-and-glitch-percussion", "drums": {"KICK": {"drop": 9.721, "drop_time": 0.0856, "push": 1.439, "ring": 0.3432, "level": 0.4229}, "KICK_SHORT": {"drop": 7.854, "drop_time": 0.05596, "push": 2.03, "ring": 0.4511, "level": 0.3963}, "LOW_PERC": {"note": 59.52, "drop": 0.5113, "drop_time": 0.05676, "click": 0.2026, "ring": 1.226, "ratio": 2.794, "air_width": 0.5961, "level": 0.3681, "vary": 0.7114}, "RIM": {"note": 82.62, "drop": 0.945, "click": 0.1263, "ring": 0.8117, "ratio": 1.818, "air_width": 0.4893, "level": 0.4402, "vary": 0.6913}, "HIGH_PERC": {"note": 87.2, "drop": 1.083, "drop_time": 0.03894, "click": 0.3323, "ring": 1.209, "ratio": 1.433, "air_width": 0.671, "level": 0.2963, "vary": 0.5392}, "SNARE": {"note": 64.88, "drop": 0.6328, "drop_time": 0.08434, "click": 0.0687, "ring": 0.9591, "ratio": 2.744, "air_width": 0.7, "level": 0.7564, "vary": 0.55}, "CLOSED_HAT": {"decay": 0.0743, "tone": 0.2375, "click": 0.1243, "ring": 0.9458, "ratio": 3.097, "metal": 0.8884, "air": 110.1, "air_width": 0.2351, "level": 0.3411, "vary": 0.4638}, "OPEN_HAT": {"decay": 0.1133, "tone": 0.3671, "click": 0.1257, "ring": 0.801, "ratio": 4.625, "metal": 0.7059, "air": 93.34, "air_width": 0.434, "level": 0.2738, "vary": 0.5305}, "TOM": {"note": 78.45, "drop": 0.362, "drop_time": 0.09337, "ring": 1.954, "ratio": 2.298, "air_width": 0.767, "level": 0.2616, "vary": 0.3249}, "RIDE": {"decay": 0.1151, "click": 0.08914, "ring": 1.767, "ratio": 3.922, "metal": 0.1351, "air": 93.69, "air_width": 0.6516, "level": 0.2082, "vary": 0.4826}, "SHAKER": {"decay": 0.1336, "tone": 0.4443, "click": 0.1211, "ring": 1.2, "ratio": 3.208, "metal": 0.6599, "air": 86.25, "air_width": 0.564, "level": 0.1765, "vary": 0.4268}}}
   },
   "BREATH": {
    "SOFT": {"page": "velocity-and-ghost-notes", "drums": {"TOM": {"note": 42.43, "decay": 0.2211, "push": 1.076, "click": 0.005468, "air": 96.0, "air_decay": 0.01696, "level": 0.4196}, "HIGH_PERC": {"note": 69.99, "decay": 0.0581, "push": 1.09, "click": 0.04138, "air": 93.73, "air_decay": 0.01651, "level": 0.288}, "RIM": {"note": 86.08, "decay": 0.03445, "push": 1.08, "noise": 0.08158, "air": 98.32, "air_decay": 0.01073, "level": 0.3715}, "SNARE": {"note": 58.63, "decay": 0.04529, "push": 1.112, "click": 0.04852, "noise": 0.6926, "air": 82.57, "air_decay": 0.1471, "level": 1.2392}, "OPEN_HAT": {"push": 1.085, "metal": 0.3302, "air": 99.68, "air_high": 0.1121, "air_decay": 0.09203, "level": 0.474, "air_attack": 0.003132}, "SHAKER": {"push": 1.07, "click": 0.01732, "metal": 0.1203, "air": 97.38, "air_decay": 0.03404, "level": 1.2725, "air_attack": 0.007561}, "LOW_PERC": {"note": 83.56, "decay": 0.3546, "push": 1.07, "noise": 0.0145, "air": 102.2, "air_decay": 0.03578, "level": 0.2832}}},

@@ -80,7 +80,7 @@ fn move_everything(k: &mut Keyboard) {
     k.wait(1500);
 }
 
-fn play(package: &[u8], folder: &str, pictures: &str, notes_of: [&[u8]; 5], drums: usize, shift: u64, moves: bool) -> Run {
+fn play(package: &[u8], folder: &str, pictures: &str, notes_of: [&[u8]; 5], drums: usize, shift: u64, moves: bool, set: Option<(u8, i32)>) -> Run {
     let cost = symbol(folder, "instrument_cost").expect("instrument_cost");
     let hands_at = symbol(folder, "hands_cost").expect("hands_cost");
     let sound = symbol(folder, "smk_sound").expect("smk_sound");
@@ -89,6 +89,18 @@ fn play(package: &[u8], folder: &str, pictures: &str, notes_of: [&[u8]; 5], drum
     for channel in 0..5u8 { for control in [91, 93, 71, 75] { k.send(&[0xB0 | channel, control, 90]); } }
     k.wait(200);
     if moves { move_everything(&mut k); }
+    if let Some((family, energy)) = set {
+        k.button(PATCH, true);
+        k.wait(400);
+        k.key(family, true);
+        k.key(family, false);
+        k.wait(200);
+        for _ in 0..energy.abs() { k.knob(1, energy.signum()); }
+        k.button(PATCH, false);
+        k.wait(400);
+        for channel in 0..5u8 { for control in [91, 93, 71, 75] { k.send(&[0xB0 | channel, control, 90]); } }
+        k.wait(200);
+    }
     for i in 0..1 + 2 * NAMES.len() as u32 { for b in 0..4 { k.m.soc.write8(cost + i * 4 + b, 0); } }
     for i in 0..4 * HANDS.len() as u32 + 1 { for b in 0..4 { k.m.soc.write8(hands_at + i * 4 + b, 0); } }
     let starved = k.starved();
@@ -209,8 +221,9 @@ fn main() {
     let mut r = Report::default();
     let half = std::env::var("HALF_FRAMES").ok().and_then(|v| v.parse::<u32>().ok()).unwrap_or(32);
     println!("  halves of {half} frames");
+    const PLAIN: Option<(u8, i32)> = None;
     let runs: Vec<(usize, u64, Run)> = std::thread::scope(|s| {
-        let all: Vec<_> = [(0usize, 0u64, false), (4, 0, false), (12, 0, false), (12, 3, false), (12, 0, true)].iter().map(|&(drums, shift, moves)| { let (p, a) = (&package, &a); s.spawn(move || (drums, shift, play(p, &a[3], &a[2], if drums == 0 { NORMAL } else { CHORDS }, if drums == 0 { 3 } else { drums }, shift, moves))) }).collect();
+        let all: Vec<_> = [(0usize, 0u64, false), (4, 0, false), (12, 0, false), (12, 3, false), (12, 0, true)].iter().map(|&(drums, shift, moves)| { let (p, a) = (&package, &a); s.spawn(move || (drums, shift, play(p, &a[3], &a[2], if drums == 0 { NORMAL } else { CHORDS }, if drums == 0 { 3 } else { drums }, shift, moves, PLAIN))) }).collect();
         all.into_iter().map(|t| t.join().unwrap()).collect()
     });
     for (drums, shift, run) in &runs {
@@ -227,6 +240,19 @@ fn main() {
             let limit = if *drums == 0 { LIMIT_US } else { chords_limit };
             println!("    the {core} core: {:.1} us at most, {:.0} % of a block; the aim is 30 to 50 %", run.most[at], run.most[at] / 7.256);
             r.expect(&format!("{set}: the {core} core within {limit:.0} us"), run.most[at] > 0.0 && run.most[at] < limit);
+        }
+    }
+    const FAMILY: [&str; 4] = ["PSY", "PSYDUB", "ROOTS", "DEEP"];
+    const ENERGY: [(&str, i32); 3] = [("SOFT", -1), ("HARD", 1), ("WILD", 2)];
+    for (n, family) in FAMILY.iter().enumerate() {
+        let plays: Vec<(&str, Run)> = std::thread::scope(|s| {
+            let all: Vec<_> = ENERGY.iter().map(|&(word, places)| { let (p, a) = (&package, &a); s.spawn(move || (word, play(p, &a[3], &a[2], CHORDS, 12, 0, false, Some((n as u8, places))))) }).collect();
+            all.into_iter().map(|t| t.join().unwrap()).collect()
+        });
+        for (word, run) in &plays {
+            println!("  {family} {word}, 13 notes and 12 drums at once: the first core {:.1} us at most, the second {:.1}; {}", run.most[7], run.most[10], NAMES.iter().zip(&run.most).take(5).map(|(name, us)| format!("{name} {us:.1}")).collect::<Vec<_>>().join(", "));
+            r.expect(&format!("{family} {word}: no block missed"), run.blocks > 3000 && run.starved == 0 && run.late == 0);
+            r.expect(&format!("{family} {word}: both cores within their time"), run.most[7] > 0.0 && run.most[7] < CHORDS_LIMIT_US[0] && run.most[10] < CHORDS_LIMIT_US[1]);
         }
     }
     r.expect("96 moves ran in the heaviest set", runs.last().is_some_and(|(_, _, run)| run.moves == 96));
