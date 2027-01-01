@@ -58,3 +58,27 @@ jobs:
             ${{ runner.temp }}/out/build.log
             ${{ runner.temp }}/out/played/*.txt
             ${{ runner.temp }}/out/pictures/*.png
+  strengths:
+    needs: build
+    if: inputs.half == '' || inputs.half == '32'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: {family: [0, 1, 2, 3]}
+    env: {STRENGTHS: '${{ matrix.family }}', GH_TOKEN: '${{ github.token }}'}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - uses: AnEntrypoint/smk37-emulator@main
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            ~/.cargo/git
+            ~/.cargo/registry
+            instrument/emu/target
+          key: emu-${{ hashFiles('instrument/emu/Cargo.toml') }}
+      - run: |
+          gh run download "$GITHUB_RUN_ID" -n firmware -D "$RUNNER_TEMP/out"
+          mkdir -p "$RUNNER_TEMP/out/pictures"
+          cargo build --release -q --manifest-path instrument/emu/Cargo.toml --bin fit
+          instrument/emu/target/release/fit "$RUNNER_TEMP/out/package.fwsc" "$RUNNER_TEMP/out/pictures" "$RUNNER_TEMP/out"

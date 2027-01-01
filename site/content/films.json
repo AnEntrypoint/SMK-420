@@ -43,7 +43,7 @@
    "file": "smk-06-build-and-drop",
    "title": "Build and drop",
    "says": "Build tension over everything with KNOB BANK, then drop with one tap.",
-   "seconds": 108,
+   "seconds": 132,
    "again": true
   },
   {
@@ -87,7 +87,7 @@
    "file": "smk-13-soft-hard-wild",
    "title": "Soft, hard, wild",
    "says": "Four versions of every sound, and one knob for the whole track.",
-   "seconds": 86,
+   "seconds": 85,
    "again": true
   }
  ],
@@ -108,14 +108,14 @@
    "file": "smkd-03-sounds",
    "title": "PATCH: all 64 sounds",
    "says": "All 64 sounds, their soft, hard and wild versions, and how to choose.",
-   "seconds": 410,
+   "seconds": 472,
    "again": true
   },
   {
    "file": "smkd-04-drums",
    "title": "Drums: sixteen kits, and every single drum",
    "says": "All sixteen kits on one pattern, then every knob on a single drum.",
-   "seconds": 422,
+   "seconds": 450,
    "again": true
   },
   {
@@ -146,7 +146,7 @@
    "file": "smkd-09-knob-bank",
    "title": "KNOB BANK: build, and drop",
    "says": "Eight knobs over the whole mix, a build on one of them, and a break in sixteen bars.",
-   "seconds": 357,
+   "seconds": 367,
    "again": true
   },
   {

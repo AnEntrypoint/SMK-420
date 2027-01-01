@@ -215,6 +215,20 @@ fn play(package: &[u8], folder: &str, pictures: &str, notes_of: [&[u8]; 5], drum
     Run { worst, acts, blocks, most, mean, hands, shown, moves, starved, late: k.word(sound + 4) - late, loudest: k.loudest() }
 }
 
+fn strengths(package: &[u8], a: &[String], n: usize, r: &mut Report) -> ! {
+    let family = ["PSY", "PSYDUB", "ROOTS", "DEEP"][n];
+    let plays: Vec<(&str, Run)> = std::thread::scope(|s| {
+        let all: Vec<_> = [("SOFT", -1), ("HARD", 1), ("WILD", 2)].iter().map(|&(word, places)| s.spawn(move || (word, play(package, &a[3], &a[2], CHORDS, 12, 0, false, Some((n as u8, places)))))).collect();
+        all.into_iter().map(|t| t.join().unwrap()).collect()
+    });
+    for (word, run) in &plays {
+        println!("  {family} {word}, 13 notes and 12 drums at once: the first core {:.1} us at most, the second {:.1}; {}", run.most[7], run.most[10], NAMES.iter().zip(&run.most).take(5).map(|(name, us)| format!("{name} {us:.1}")).collect::<Vec<_>>().join(", "));
+        r.expect(&format!("{family} {word}: no block missed"), run.blocks > 3000 && run.starved == 0 && run.late == 0);
+        r.expect(&format!("{family} {word}: both cores within their time"), run.most[7] > 0.0 && run.most[7] < CHORDS_LIMIT_US[0] && run.most[10] < CHORDS_LIMIT_US[1]);
+    }
+    std::process::exit((r.failed > 0) as i32);
+}
+
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let package = std::fs::read(&a[1]).expect("package");
@@ -222,6 +236,7 @@ fn main() {
     let half = std::env::var("HALF_FRAMES").ok().and_then(|v| v.parse::<u32>().ok()).unwrap_or(32);
     println!("  halves of {half} frames");
     const PLAIN: Option<(u8, i32)> = None;
+    if let Some(n) = std::env::var("STRENGTHS").ok().and_then(|v| v.parse::<usize>().ok()) { strengths(&package, &a, n, &mut r); }
     let runs: Vec<(usize, u64, Run)> = std::thread::scope(|s| {
         let all: Vec<_> = [(0usize, 0u64, false), (4, 0, false), (12, 0, false), (12, 3, false), (12, 0, true)].iter().map(|&(drums, shift, moves)| { let (p, a) = (&package, &a); s.spawn(move || (drums, shift, play(p, &a[3], &a[2], if drums == 0 { NORMAL } else { CHORDS }, if drums == 0 { 3 } else { drums }, shift, moves, PLAIN))) }).collect();
         all.into_iter().map(|t| t.join().unwrap()).collect()
@@ -240,19 +255,6 @@ fn main() {
             let limit = if *drums == 0 { LIMIT_US } else { chords_limit };
             println!("    the {core} core: {:.1} us at most, {:.0} % of a block; the aim is 30 to 50 %", run.most[at], run.most[at] / 7.256);
             r.expect(&format!("{set}: the {core} core within {limit:.0} us"), run.most[at] > 0.0 && run.most[at] < limit);
-        }
-    }
-    const FAMILY: [&str; 4] = ["PSY", "PSYDUB", "ROOTS", "DEEP"];
-    const ENERGY: [(&str, i32); 3] = [("SOFT", -1), ("HARD", 1), ("WILD", 2)];
-    for (n, family) in FAMILY.iter().enumerate() {
-        let plays: Vec<(&str, Run)> = std::thread::scope(|s| {
-            let all: Vec<_> = ENERGY.iter().map(|&(word, places)| { let (p, a) = (&package, &a); s.spawn(move || (word, play(p, &a[3], &a[2], CHORDS, 12, 0, false, Some((n as u8, places))))) }).collect();
-            all.into_iter().map(|t| t.join().unwrap()).collect()
-        });
-        for (word, run) in &plays {
-            println!("  {family} {word}, 13 notes and 12 drums at once: the first core {:.1} us at most, the second {:.1}; {}", run.most[7], run.most[10], NAMES.iter().zip(&run.most).take(5).map(|(name, us)| format!("{name} {us:.1}")).collect::<Vec<_>>().join(", "));
-            r.expect(&format!("{family} {word}: no block missed"), run.blocks > 3000 && run.starved == 0 && run.late == 0);
-            r.expect(&format!("{family} {word}: both cores within their time"), run.most[7] > 0.0 && run.most[7] < CHORDS_LIMIT_US[0] && run.most[10] < CHORDS_LIMIT_US[1]);
         }
     }
     r.expect("96 moves ran in the heaviest set", runs.last().is_some_and(|(_, _, run)| run.moves == 96));
