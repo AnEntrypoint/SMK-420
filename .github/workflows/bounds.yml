@@ -2,7 +2,7 @@ name: bounds
 on:
   push:
     branches: [main]
-    paths: ['instrument/sound/*.h', '!instrument/sound/passed.h', 'instrument/listen/patch/families/**', 'instrument/listen/patch/bounds.*', 'instrument/listen/patch/list.json', '.github/workflows/bounds.yml']
+    paths: ['instrument/sound/*.h', '!instrument/sound/passed.h', 'instrument/listen/patch/families/**', 'instrument/listen/patch/bounds.*', 'instrument/listen/patch/list.json', 'instrument/listen/patch/more*.json', '.github/workflows/bounds.yml']
   workflow_dispatch:
     inputs:
       faults: {description: 'also plant faults and count those found', type: boolean, default: true}
@@ -12,9 +12,14 @@ jobs:
   bounds:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: {family: [psy, psydub, roots, deep]}
     env: {BENCH: /tmp/bench, ONE_HELD: '1', PYTHONDONTWRITEBYTECODE: '1', OMP_NUM_THREADS: '1', OPENBLAS_NUM_THREADS: '1'}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-        with: {sparse-checkout: "instrument/sound\ninstrument/listen"}
+        with: {sparse-checkout: "instrument/sound\ninstrument/listen\ninstrument/controls"}
       - run: pip install -q --break-system-packages numpy scipy soundfile
-      - run: cd instrument/listen/patch && python3 bounds.py ${{ inputs.faults && '--faults' || '' }}
+      - run: cd instrument/listen/patch && python3 bounds.py ${{ matrix.family }} ${{ inputs.faults && '--faults' || '' }}
+      - if: matrix.family == 'psy'
+        run: cd instrument/listen/patch && python3 energy.py

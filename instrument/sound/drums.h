@@ -69,6 +69,7 @@ typedef struct {
     uint32_t seed, making, live, crowded, now, turn;
     uint16_t thrown[2], thrown_was[2], kicks, closes, closed, throws, hiss_at[SND_DRUMS], hiss_length[SND_DRUMS];
     uint8_t shots, hurried;
+    int8_t energy;
     uint16_t dull;
     float group[2][SND_DRUM_GROUPS][SND_BLOCK], line[2][SND_DRUM_LINES][SND_BLOCK];
     snd_drum_group_t of[SND_DRUM_GROUPS];
@@ -90,6 +91,19 @@ static void snd_drum_set(snd_drums_t *d, uint32_t drum, uint32_t control, int32_
     case SND_DRUM_LEVEL: target[control] = part * part * 1.7777778f; break;
     default: break;
     }
+}
+
+static const float SND_DRUM_LEANS[2][SND_DRUM_CONTROLS] = {
+    {[SND_DRUM_COLOUR] = 0.22f, [SND_DRUM_DECAY] = 0.6f, [SND_DRUM_LEVEL] = -0.3f},
+    {[SND_DRUM_DRIVE] = 0.34f, [SND_DRUM_DECAY] = 0.35f, [SND_DRUM_LEVEL] = -0.2f},
+};
+
+static void snd_drums_energy(snd_drums_t *d, float energy)
+{
+    int8_t now = (int8_t)(snd_clamp(energy, -1.0f, 1.0f) * 127.0f);
+    if (d->energy == now) return;
+    d->energy = now;
+    for (uint32_t i = 0; i < SND_DRUMS; i++) d->voice[i].turned = 1;
 }
 
 static void snd_drums_rumble(snd_drums_t *d, int32_t value) { d->rumble.amount = snd_part_of(value) * snd_part_of(value); }
@@ -200,6 +214,8 @@ static float snd_drum_goal(const snd_drums_t *d, uint32_t drum, uint32_t control
     const snd_drum_voice_t *v = &d->voice[drum];
     if (control >= SND_DRUM_REVERB && d->thrown[control - SND_DRUM_REVERB] >> drum & 1u) return 1.0f;
     float goal = v->target[control];
+    float lean = d->energy ? SND_DRUM_LEANS[d->energy > 0][control] * (float)d->energy * (1.0f / 127.0f) : 0.0f;
+    if (lean != 0.0f) goal = control == SND_DRUM_LEVEL ? goal * (1.0f + lean) : snd_clamp(goal + lean, control == SND_DRUM_COLOUR ? -1.0f : control == SND_DRUM_DECAY ? -3.0f : 0.0f, control == SND_DRUM_DECAY ? 3.0f : 1.0f);
     if (!d->own || v->shaped >= SND_SHAPED_LOOPS) return goal;
     static const uint8_t own_of[SND_DRUM_CONTROLS] = {[SND_DRUM_DECAY] = SND_OWN_DECAY + 1, [SND_DRUM_COLOUR] = SND_OWN_FILTER + 1, [SND_DRUM_DRIVE] = SND_OWN_DRIVE + 1, [SND_DRUM_REVERB] = SND_OWN_REVERB + 1, [SND_DRUM_DELAY] = SND_OWN_DELAY + 1};
     if (!own_of[control]) return goal;

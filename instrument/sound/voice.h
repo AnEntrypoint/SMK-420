@@ -17,6 +17,12 @@ enum snd_control {
     SND_CONTROLS
 };
 
+enum snd_lean { SND_LEAN_FILTER, SND_LEAN_RESONANCE, SND_LEAN_MOTION, SND_LEAN_ENVELOPE, SND_LEAN_BITE, SND_LEAN_LEVEL, SND_LEANS, SND_LEAN_WHOLE = 16384 };
+static const struct { uint8_t control; float low, high; } SND_LEANS_ON[SND_LEAN_LEVEL] = {
+    [SND_LEAN_FILTER] = {SND_FILTER, -1.0f, 1.0f}, [SND_LEAN_RESONANCE] = {SND_RESONANCE, 0.0f, 1.0f}, [SND_LEAN_MOTION] = {SND_MOTION, 0.0f, 1.0f},
+    [SND_LEAN_ENVELOPE] = {SND_ENVELOPE, -72.0f, 72.0f}, [SND_LEAN_BITE] = {SND_BITE, 0.0f, 1.0f},
+};
+
 enum { SND_SETTING_FIRST = 32 };
 enum snd_setting {
     SND_TRACK = SND_SETTING_FIRST, SND_OPEN_ATTACK, SND_OPEN_DECAY, SND_OPEN_SUSTAIN,
@@ -61,6 +67,7 @@ typedef struct snd_part {
     uint32_t seed, clock, blocks, lips;
     const float *shapes;
     const snd_dials_t *own;
+    int16_t lean[SND_LEANS];
     uint8_t count, old, held, live, keys[SND_KEYS], holds[SND_KEYS];
     struct snd_part *past;
     float soiled, band, dirt, dirt_was, band_was;
@@ -90,6 +97,18 @@ static inline uint32_t snd_beat_place_of(float beats)
 }
 
 static inline float snd_voices_of(const snd_patch_t *patch) { return snd_clamp((float)patch->width, 1.0f, (float)SND_OSCILLATORS); }
+
+static float snd_lean_at(uint32_t lean, int32_t value)
+{
+    float part = snd_part_of(value);
+    return lean == SND_LEAN_FILTER ? snd_two_sided(value) : lean == SND_LEAN_ENVELOPE ? snd_two_sided(value) : lean == SND_LEAN_RESONANCE ? part : part * part;
+}
+static void snd_part_leans(snd_part_t *p, uint32_t lean, float by) { p->lean[lean % SND_LEANS] = (int16_t)(snd_clamp(by, -1.9f, 1.9f) * (float)SND_LEAN_WHOLE); }
+static void snd_part_goals(const snd_part_t *p, float *goal)
+{
+    for (uint32_t c = 0; c < SND_CONTROLS; c++) goal[c] = p->target[c];
+    for (uint32_t l = 0; l < SND_LEAN_LEVEL; l++) if (p->lean[l]) goal[SND_LEANS_ON[l].control] = snd_clamp(goal[SND_LEANS_ON[l].control] + (float)p->lean[l] * SND_LEANS_ON[l].high * (1.0f / (float)SND_LEAN_WHOLE), SND_LEANS_ON[l].low, SND_LEANS_ON[l].high);
+}
 
 SND_RARE static void snd_part_set(snd_part_t *p, uint32_t control, int32_t value)
 {
@@ -828,11 +847,11 @@ SND_RARE static void snd_part_glides(snd_part_t *p, float share)
     if (!young) { p->band_was = p->band; p->dirt_was = p->dirt; }
 }
 
-static __attribute__((noinline)) void snd_part_begins_anew(snd_part_t *p)
+static __attribute__((noinline)) void snd_part_begins_anew(snd_part_t *p, const float *goal)
 {
     if (snd_part_young(p)) return;
     static const uint8_t OF_THE_SOUND[] = {SND_RESONANCE, SND_WIDTH, SND_MOTION, SND_ENVELOPE, SND_BITE, SND_SUB_NOISE, SND_INTERVAL};
-    for (uint32_t c = 0; c < sizeof OF_THE_SOUND; c++) p->heard[OF_THE_SOUND[c]] = p->target[OF_THE_SOUND[c]];
+    for (uint32_t c = 0; c < sizeof OF_THE_SOUND; c++) p->heard[OF_THE_SOUND[c]] = goal[OF_THE_SOUND[c]];
 }
 
 static uint32_t snd_part_open(snd_part_t *p, uint32_t n)
@@ -840,15 +859,16 @@ static uint32_t snd_part_open(snd_part_t *p, uint32_t n)
     if (p->own) snd_part_sends(p);
     else p->sent[0] = p->sent[1] = 0.0f;
     float share = 0.0045f * (float)n;
-    if (p->anew) snd_part_begins_anew(p);
-    float width = p->target[SND_WIDTH];
-    if (p->slim && width > SND_SLIM) p->target[SND_WIDTH] = SND_SLIM;
-    for (uint32_t c = 0; c < SND_CONTROLS; c++) if (p->heard[c] != p->target[c]) p->heard[c] = snd_near(p->heard[c], p->target[c], share);
-    p->target[SND_WIDTH] = width;
+    float goal[SND_CONTROLS];
+    snd_part_goals(p, goal);
+    if (p->anew) snd_part_begins_anew(p, goal);
+    if (p->slim && goal[SND_WIDTH] > SND_SLIM) goal[SND_WIDTH] = SND_SLIM;
+    for (uint32_t c = 0; c < SND_CONTROLS; c++) if (p->heard[c] != goal[c]) p->heard[c] = snd_near(p->heard[c], goal[c], share);
     p->band_was = p->band;
     p->dirt_was = p->dirt;
     if (p->band != p->patch.band || p->dirt != p->patch.dirt) snd_part_glides(p, share);
-    for (uint32_t s = 0; s < SND_SOURCES; s++) p->level_heard[s] = snd_near(p->level_heard[s], p->level[s], share);
+    float leans = 1.0f + (float)p->lean[SND_LEAN_LEVEL] * (1.0f / (float)SND_LEAN_WHOLE);
+    for (uint32_t s = 0; s < SND_SOURCES; s++) p->level_heard[s] = snd_near(p->level_heard[s], p->level[s] * leans, share);
     uint32_t sounding = 0;
     for (uint32_t i = 0; i < p->count && i < SND_VOICES; i++) if (snd_voice_sounds(&p->voices[i])) sounding++;
     if (!sounding && n == SND_BLOCK && p->before[0] == 0.0f && p->block_dc[0] == 0.0f && p->before[1] == 0.0f && p->block_dc[1] == 0.0f) {

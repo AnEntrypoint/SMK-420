@@ -1596,7 +1596,8 @@ static void a_bank_turns_its_own_sound_and_comes_back(void)
 #define HEARD_AS(to) do { memset(&(to), 0, sizeof(to)); memcpy(&(to).patch, &rig.part[s].patch, sizeof(snd_patch_t)); memcpy((to).target, rig.part[s].target, sizeof (to).target); } while (0)
     static heard_as_t was, low, high, is;
     fresh();
-    for (uint32_t number = SND_BANK_FIRST; number <= SND_BANK_LAST; number++) {
+    for (uint32_t n = 0; n < SND_VERSIONS * SND_PASSED_COUNT; n++) {
+        uint32_t number = n / SND_PASSED_COUNT * SND_A_VERSION + SND_BANK_FIRST + n % SND_PASSED_COUNT;
         const snd_sound_t *at = snd_sound_numbered(number);
         EXPECT("a bank belongs to a sound", at != 0);
         if (!at) continue;
@@ -1607,7 +1608,7 @@ static void a_bank_turns_its_own_sound_and_comes_back(void)
         HEARD_AS(was);
         for (uint32_t c = 0; c < CONTROL_COUNT; c++) {
             what_t w = what_at(&in, PARA, c);
-            others += w.job != SND_BANK[number][c] || w.sound != s;
+            others += w.job != sound_bank(number)[c] || w.sound != s;
             value_put(&in, s, w.job, 0); wait(3);
             HEARD_AS(low);
             value_put(&in, s, w.job, VALUE_TOP); wait(3);

@@ -10,6 +10,8 @@ e.start();
 const facts = live.facts();
 await writeFile(to + '/facts.json', JSON.stringify(facts, null, 1));
 must('four pages of sixteen sounds', facts.sounds.length === 4 && facts.sounds.every(f => f.length === 16) && facts.sounds.flat().some(Boolean), facts.sounds);
+must('four sounds for every pad, each with its own name', facts.moreSounds.every((f, n) => f.every((more, p) => !facts.sounds[n][p] || new Set([facts.sounds[n][p], ...more]).size === 4 && more.every(Boolean))), facts.moreSounds);
+must('four kits for every pad, each with twelve named drums', facts.kits.every(k => !k.name || new Set([k.name, ...k.more.map(m => m.name)]).size === 4 && k.more.every(m => m.name && m.drums.length === 12 && m.drums.every(Boolean))), facts.kits);
 must('sixteen places for kits, a passed kit names its twelve drums and a planned place is empty', facts.kits.length === 16 && facts.kits.every(k => k.name ? k.drums.length === 12 && k.drums.every(Boolean) : k.drums.length === 0) && (facts.kits.some(k => k.name) ? facts.drums.every(Boolean) : facts.drums.every(d => !d)), facts.kits);
 must('fourteen pages', facts.pages.length === 14, facts.pages.length);
 live.run(500);

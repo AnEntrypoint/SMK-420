@@ -101,7 +101,7 @@ static const snd_sound_t SND_SOUND[] = {
      .open_attack = 1.2f, .open_decay = 5.0f, .open_sustain = 0.5f, .detune = 22.0f, .spread = 0.8f, .motion = 0.6f, .speed = 0.09f, .motion_open = 22.0f,
      .motion_duty = 1.0f, .motion_pitch = 0.12f, .ratio = 1.0f, .push = 0.8f, .level = 0.145f}, 24, 0, {0}},
     SND_PASSED_SOUNDS
-    SND_PASSED_VERSIONS
+    SND_PASSED_MORE
 };
 enum { SND_SOUNDS = sizeof SND_SOUND / sizeof *SND_SOUND };
 
@@ -116,6 +116,14 @@ enum { SND_SWEET_KNOBS = 12 };
 static const uint8_t SND_SWEET[SND_VERSIONS * SND_PASSED_COUNT][SND_SWEET_KNOBS] = {
     SND_PASSED_SWEET
 };
+static const int8_t SND_ENERGY_TRIM[SND_VERSIONS * SND_PASSED_COUNT][2] = {
+    SND_PASSED_ENERGY
+};
+static int32_t snd_energy_trim(uint32_t number, uint32_t wild)
+{
+    uint32_t base = snd_base_of(number) - SND_OLD_SOUNDS - 1u;
+    return base < SND_PASSED_COUNT && snd_version_of(number) < SND_VERSIONS ? SND_ENERGY_TRIM[snd_version_of(number) * SND_PASSED_COUNT + base][wild & 1u] : 0;
+}
 static uint32_t snd_version_to(uint32_t number, uint32_t version) { return snd_base_of(number) + version % SND_VERSIONS * SND_A_VERSION; }
 
 static const snd_sound_t *snd_sound_numbered(uint32_t number)

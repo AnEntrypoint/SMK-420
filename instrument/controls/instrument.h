@@ -510,8 +510,10 @@ SND_RARE static void version_goes(instrument_t *i, uint32_t sound, uint32_t vers
     uint32_t drums = sound >= SOUND_DRUMS, was = (uint32_t)(drums ? i->now.value[0][J_KIT] : i->now.value[sound][J_SOUND]), number = snd_version_to(was, version);
     int there = drums ? snd_kit_numbered(number) < SND_KITS : snd_sound_numbered(number) != 0;
     if (number != was && there && drums) {
-        set_kit_to(&i->now, number);
+        set_kit_beside(&i->now, number);
+        lines_rest_anew(i, KEY_DRUMS, KEY_LOOPS, 1);
         instrument_apply(i, 0, J_KIT);
+        instrument_apply(i, 0, J_GATE_PUMP);
         repeat_set(i);
     } else if (number != was && there) {
         i->now.value[sound][J_SOUND] = (int16_t)number;
@@ -525,7 +527,6 @@ SND_RARE static void version_goes(instrument_t *i, uint32_t sound, uint32_t vers
 static void value_changed(instrument_t *i, uint32_t sound, uint32_t job)
 {
     if (job == J_FAMILY) return;
-    if (job == J_ENERGY) { for (uint32_t s = 0; s < SOUND_COUNT; s++) version_goes(i, s, version_swapped(job_place(job, i->now.value[0][job]))); return; }
     if (job == J_SOUND) sound_is_new(i, sound);
     else if (job >= J_ARP_LATCH && job <= J_ARP_DIRECTION) {
         if (job == J_ARP_LATCH && job_place(job, i->now.value[sound][job])) i->now.arps |= (uint8_t)(1u << sound);
@@ -650,7 +651,7 @@ static void own_set(void *self, uint32_t hold, uint32_t control, int32_t value)
     if (hold == BACK) { own_back(i, &w, control); if (w.kind == WHAT_VALUE && w.job == J_TEMPO) link_in_hand_tempo(i); return; }
     if (w.kind == WHAT_VALUE && brief_at(i, hold, control)) { brief_sets(i, hold, control, &w, value); return; }
     brief_settles(i, brief_of(i, key));
-    if (w.kind == WHAT_VALUE && w.job == J_ENERGY && own_get(i, hold, control) != value) choice_keeps(i);
+    if (w.kind == WHAT_VALUE && w.job == J_ENERGY && hold == PATCH && own_get(i, hold, control) != value) choice_keeps(i);
     if (w.kind == WHAT_LOOP && key == NO_KEY) { loop_set(i, control, w.job, value); return; }
     if (w.kind == WHAT_LIVE) {
         value_to(i, key, value);

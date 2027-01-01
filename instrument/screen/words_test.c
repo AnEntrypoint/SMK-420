@@ -897,11 +897,11 @@ static void every_bank_word_fits(void)
 {
     static const uint8_t PAIRS[6][2] = {{K1, K5}, {K2, K6}, {K3, K7}, {K4, K8}, {F1, F2}, {F3, F4}};
     in_state("banks");
-    for (uint32_t row = SND_BANK_FIRST; row <= SND_BANK_LAST; row++) for (uint32_t n = 0; n < 6u; n++) {
+    for (uint32_t version = 0; version < SND_VERSIONS; version++) for (uint32_t row = SND_BANK_FIRST; row <= SND_BANK_LAST; row++) for (uint32_t n = 0; n < 6u; n++) {
         char line[2][40];
         for (uint32_t side = 0; side < 2u; side++) {
             uint32_t c = PAIRS[n][side];
-            snprintf(line[side], sizeof line[side], c < CONTROL_KNOBS ? "%u %s" : "F%u %s", c < CONTROL_KNOBS ? c + 1u : c - F1 + 1u, stage_job_word(SND_BANK[row][c]));
+            snprintf(line[side], sizeof line[side], c < CONTROL_KNOBS ? "%u %s" : "F%u %s", c < CONTROL_KNOBS ? c + 1u : c - F1 + 1u, stage_job_word(sound_bank(row + version * SND_A_VERSION)[c]));
         }
         right(scr_wide_of(SCR_FACE_TEXT, line[0]) + scr_wide_of(SCR_FACE_TEXT, line[1]) + STAGE_GAP + 1 <= 240, "two bank words do not fit side by side:", line[0]);
     }
@@ -1002,36 +1002,41 @@ static void kept_states(void)
     is_said("5 NOISE");
 }
 
-static void version_states(void)
+static void sounds_of_a_pad(void)
 {
-    in_state("versions");
+    in_state("sounds-of-a-pad");
     starts();
     button(PATCH, 1); pass(400);
-    is_said("PLAIN");
+    uint32_t first = (uint32_t)in.now.value[0][J_SOUND];
+    for (uint32_t n = 0; n < SND_VERSIONS; n++) is_said(snd_sound_numbered(snd_version_to(first, n))->name);
     is_said("PAD AGAIN:");
-    picture("version-first");
+    picture("pad-first");
     strikes(0);
-    is_said("2: ENERGY");
-    picture("version-soft");
+    for (uint32_t n = 0; n < SND_VERSIONS; n++) is_said(snd_sound_numbered(snd_version_to(first, n))->name);
+    picture("pad-second");
     strikes(0);
     strikes(0);
-    picture("version-wild");
-    for (uint32_t n = 0; n < 8u; n++) { knob(K2, -90); pass(30); }
+    picture("pad-fourth");
+    for (uint32_t n = 0; n < 200u && patch_page(&in) != PATCHES_KITS; n++) { knob(K1, 90); pass(30); }
+    pass(2500);
+    for (uint32_t n = 0; n < SND_KITS; n++) if (SND_KIT_NUMBER[n] % SND_A_VERSION == (uint32_t)in.now.value[0][J_KIT] % SND_A_VERSION) is_said(SND_KIT_NAME[n]);
+    picture("pad-kits");
+    for (uint32_t n = 0; n < 16u; n++) { knob(K2, 90); pass(30); }
     is_said("ENERGY");
     is_said("LEFT: CALMER");
-    picture("version-energy");
+    picture("pad-energy");
     button(PATCH, 0); pass(2000);
     button(PATCH, 1); pass(400); strikes(0); button(PATCH, 0); pass(2000);
-    picture("version-rest");
+    picture("pad-rest");
     button(KNOB_BANK, 1); pass(400);
-    picture("version-big");
+    picture("pad-big");
     for (uint32_t n = 0; n < 8u; n++) { knob(K6, 300); pass(30); }
     is_said("BUILD");
-    picture("version-build");
+    picture("build");
     button(KNOB_BANK, 0); pass(200);
 }
 
-static void every_name_fits_with_its_version(void)
+static void every_name_fits(void)
 {
     starts();
     for (uint32_t n = 0; n < SND_SOUNDS; n++) {
@@ -1041,7 +1046,24 @@ static void every_name_fits_with_its_version(void)
         in.now.sound = (uint8_t)at->patch.kind;
         in.revision++;
         look();
+        if (!at->home) continue;
+        button(PATCH, 1); pass(300);
+        in.now.value[0][J_FAMILY] = (int16_t)place_value(J_FAMILY, snd_sound_home(at->number).family);
+        look();
+        is_said(at->name);
+        button(PATCH, 0); pass(20);
     }
+    button(PATCH, 1); pass(300);
+    for (uint32_t n = 0; n < SND_KITS; n++) {
+        if (!SND_KIT_HOME[n]) continue;
+        snprintf(where, sizeof where, "kit %.12s %u", SND_KIT_NAME[n], SND_KIT_NUMBER[n]);
+        in.now.value[0][J_FAMILY] = (int16_t)place_value(J_FAMILY, PATCHES_KITS);
+        set_kit_to(&in.now, SND_KIT_NUMBER[n]);
+        in.revision++;
+        look();
+        is_said(SND_KIT_NAME[n]);
+    }
+    button(PATCH, 0); pass(20);
 }
 
 static void every_control_kept_fits(void)
@@ -1079,8 +1101,8 @@ int main(int count, char **words)
     every_notice_is_pictured();
     every_bank_word_fits();
     kept_states();
-    version_states();
-    every_name_fits_with_its_version();
+    sounds_of_a_pad();
+    every_name_fits();
     every_control_kept_fits();
     musician(3000);
     right(!cuts, "a text was cut", "");

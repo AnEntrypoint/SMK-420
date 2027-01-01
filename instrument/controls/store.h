@@ -20,7 +20,7 @@ static int key_stored(uint32_t key)
 {
     uint32_t job = key % JOB_ROOM;
     if (key >= KEY_DRUMS) return key < KEY_LOOPS;
-    return job && job < J_IN_SET && job != J_FAMILY && job != J_SOUND && job != J_KIT && job != J_ENERGY && (JOB[job].scope == PER_SOUND || key < JOB_ROOM);
+    return job && job < J_IN_SET && job != J_FAMILY && job != J_SOUND && job != J_KIT && (JOB[job].scope == PER_SOUND || key < JOB_ROOM);
 }
 static uint32_t kept_of_key(uint32_t key) { uint32_t job = key % JOB_ROOM; return key < KEY_DRUMS && job < J_COUNT ? key - job + KEPT_OF_JOB[job] : key; }
 static uint32_t key_of_kept(uint32_t kept) { uint32_t job = kept % JOB_ROOM; return kept < KEY_DRUMS && job < KEPT_COUNT ? kept - job + JOB_OF_KEPT[job] : kept; }

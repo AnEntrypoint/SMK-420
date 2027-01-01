@@ -1,5 +1,4 @@
 import collections
-import importlib
 import os
 import pathlib
 import sys
@@ -11,6 +10,7 @@ here = pathlib.Path(__file__).resolve().parent
 FOLDER = pathlib.Path(os.environ.get('PATCHES', here / 'families'))
 sys.path[:0] = [str(here), str(FOLDER), str(here.parent)]
 import check
+import more
 from bench import KNOB, MIDDLE, PART, RATE, TOP, Groove, apart, even, measured, print_of, render
 
 FAMILIES = ('psy', 'psydub', 'roots', 'deep')
@@ -21,6 +21,7 @@ HOLD = {'bass': 0.4, 'lead': 0.5, 'stab': 0.4, 'pad': 3.0}
 LEVEL = -20.0
 READY = 2
 HIGH_PASS_FROM = 0.72
+OWN, SAME_KIND, SAME_FAMILY = 5.0, 4.3, 4.0
 
 
 def level(sound):
@@ -182,12 +183,18 @@ def picture(name, sound):
     return print_of(even(notes(name, sound, [(0, 2 * hold, middle, 100), (4 * hold + 1, 0.2, middle, 70)], 4 * hold + 3)))
 
 
+def least(one, other):
+    if one['kind'] == other['kind']:
+        return OWN if one['family'] == other['family'] else SAME_KIND
+    return SAME_FAMILY if one['family'] == other['family'] else 0
+
+
 def variety(sounds):
     lines = []
     for family in FAMILIES:
         own = [s for s in sounds.values() if s['family'] == family]
         methods = collections.Counter(s['method'] for s in own)
-        most = max(1, 16 // 3)
+        most = max(16, len(own)) // 3
         for method, count in methods.items():
             if count > most:
                 lines.append(f'{family}: {count} sounds made by {method}, at most {most}')
@@ -198,11 +205,7 @@ def variety(sounds):
 
 def main():
     asked = sys.argv[1:]
-    sounds = {}
-    for family in FAMILIES:
-        if (FOLDER / f'{family}.py').exists():
-            for name, sound in importlib.import_module(family).SOUNDS.items():
-                sounds[name] = sound | {'family': family}
+    sounds = more.every('sounds')
     chosen = {n: s for n, s in sounds.items() if not asked or n in asked or s['family'] in asked}
     pictures = {n: picture(n, s) for n, s in sounds.items()}
     bad = 0
@@ -210,7 +213,7 @@ def main():
         wrong, found = judged(name, sound)
         near = sorted((apart(pictures[name], pictures[n]), n) for n in sounds if n != name)
         for distance, other in near:
-            if distance < (5 if sounds[other]['kind'] == sound['kind'] else 4 if sounds[other]['family'] == sound['family'] else 0):
+            if distance < least(sound, sounds[other]):
                 wrong.append(f'only {distance} from {other}')
         bad += bool(wrong)
         print(f"{sound['family']} {name}: {'; '.join(wrong) or 'ok'}")

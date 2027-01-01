@@ -158,7 +158,7 @@ document.addEventListener('click', event => {
 
 let phrase = [];
 async function hear(button) {
-  const [kind, a, b] = button.dataset.hear.split(' ').map((x, i) => i ? +x : x);
+  const [kind, a, b, c] = button.dataset.hear.split(' ').map((x, i) => i ? +x : x);
   const { node } = await on(), say = data => node.port.postMessage(data);
   phrase.forEach(clearTimeout);
   phrase = [];
@@ -169,10 +169,10 @@ async function hear(button) {
   button.setAttribute('aria-pressed', 'true');
   let end = 3200;
   if (kind === 'kit') {
-    say({ kit: a });
+    say({ kit: [a, b] });
     for (let i = 0; i < 8; i++) { if (i % 2 === 0) { later(i * 230, 2, 0, 112); later(i * 230 + 90, 2, 0, 0); } else { later(i * 230, 2, i % 4 === 3 ? 10 : 6, 90); later(i * 230 + 60, 2, i % 4 === 3 ? 10 : 6, 0); } }
   } else {
-    say({ sound: [a, b] });
+    say({ sound: [a, b, c] });
     const part = Math.floor(b / 4), notes = part === 0 ? [[0, 12, 200], [260, 12, 200], [520, 24, 200], [780, 12, 400], [1300, 15, 700]] : part === 1 ? [[0, 24, 180], [220, 27, 180], [440, 31, 180], [660, 36, 500], [1300, 31, 700]] : part === 2 ? [[0, 24, 160], [0, 27, 160], [0, 31, 160], [900, 24, 160], [900, 27, 160], [900, 31, 160]] : [[0, 24, 2600], [0, 27, 2600], [0, 31, 2600]];
     for (const [t, key, ms] of notes) { later(t + 60, 2, key, 104); later(t + 60 + ms, 2, key, 0); }
     if (part === 3) end = 5200;

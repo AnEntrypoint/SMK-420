@@ -105,16 +105,18 @@ GIVES(run) void run(uint32_t blocks)
     }
 }
 
-GIVES(sound_choose) void sound_choose(uint32_t family, uint32_t pad)
+GIVES(sound_choose) void sound_choose(uint32_t family, uint32_t pad, uint32_t turn)
 {
     const snd_sound_t *at = patch_sound_at(pad / 4u % SOUND_DRUMS, family % FAMILIES, pad % 4u);
+    if (at) at = snd_sound_numbered(snd_version_to(at->number, turn));
     if (!at) return;
     in.now.sound = in.route.sound = (uint8_t)(pad / 4u % SOUND_DRUMS);
     value_put(&in, in.now.sound, J_SOUND, (int32_t)at->number);
 }
-GIVES(kit_choose) void kit_choose(uint32_t pad)
+GIVES(kit_choose) void kit_choose(uint32_t pad, uint32_t turn)
 {
     uint32_t kit = patch_kit_at(pad / 4u % FAMILIES, pad % 4u);
+    if (kit < SND_KITS) kit = snd_kit_numbered(snd_version_to(SND_KIT_NUMBER[kit], turn));
     if (kit < SND_KITS) { set_kit_to(&in.now, SND_KIT_NUMBER[kit]); kit_is_new(&in); }
 }
 
@@ -211,6 +213,26 @@ GIVES(tell) const char *tell(void)
         for (uint32_t p = 0; p < PAD_COUNT; p++) { const snd_sound_t *at = patch_sound_at(p / 4u, f, p % 4u); if (p) fact(","); fact_text(at ? at->name : ""); }
         fact("]");
     }
+    fact("],\"moreSounds\":[");
+    for (uint32_t f = 0; f < FAMILIES; f++) {
+        fact(f ? ",[" : "[");
+        for (uint32_t p = 0; p < PAD_COUNT; p++) {
+            const snd_sound_t *at = patch_sound_at(p / 4u, f, p % 4u);
+            fact(p ? ",[" : "[");
+            for (uint32_t turn = 1; at && turn < SND_VERSIONS; turn++) { if (turn > 1u) fact(","); fact_text(scr_sound_name(snd_version_to(at->number, turn))); }
+            fact("]");
+        }
+        fact("]");
+    }
+    fact("],\"bankJobs\":[");
+    uint32_t banked = 0;
+    for (uint32_t job = 1; job < J_COUNT; job++) {
+        uint32_t used = 0;
+        for (uint32_t n = 0; n < SND_SOUNDS && !used; n++) { const uint8_t *bank = sound_bank(SND_SOUND[n].number); for (uint32_t c = 0; bank && c < CONTROL_COUNT; c++) used |= bank[c] == job; }
+        if (!used) continue;
+        if (banked++) fact(",");
+        fact_number((int32_t)job);
+    }
     fact("],\"banks\":[");
     for (uint32_t f = 0; f < FAMILIES; f++) {
         fact(f ? ",[" : "[");
@@ -229,7 +251,16 @@ GIVES(tell) const char *tell(void)
         fact_text(kit < SND_KITS ? SND_KIT_NAME[kit] : "");
         fact(",");
         fact_drums(kit);
-        fact("}");
+        fact(",\"more\":[");
+        for (uint32_t turn = 1; kit < SND_KITS && turn < SND_VERSIONS; turn++) {
+            uint32_t beside = snd_kit_numbered(snd_version_to(SND_KIT_NUMBER[kit], turn));
+            fact(turn > 1u ? ",{\"name\":" : "{\"name\":");
+            fact_text(beside < SND_KITS ? SND_KIT_NAME[beside] : "");
+            fact(",");
+            fact_drums(beside);
+            fact("}");
+        }
+        fact("]}");
     }
     fact("],\"kit\":");
     fact_text(SND_KIT_NAME[kit_now(&in)]);

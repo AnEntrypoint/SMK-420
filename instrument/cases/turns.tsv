@@ -328,7 +328,7 @@ k1-k2-k4-k6@chord:s	K2	S K	DELAY	0	100	0	-	lead short	high level over rest by 5 
 k1-k2-k4-k6@chord:s	K4	S K	FILTER	-100	100	0	-	bass	low differs from rest; high thinner than rest	-	returns
 k1-k2-k4-k6@chord:s	K5	S K	RESONANCE	0	100	-	dial K4 -40	bass	high brightness over low by 0.3	-	returns
 k1-k2-k4-k6@chord:s	K6	S K	DRIVE	0	100	0	-	bass	high brightness over rest by 0.15; high level like rest within 3	-	returns
-k2@patch:s	K2	S K	ENERGY	"SOFT"	"WILD"	"PLAIN"	-	lead	low differs from rest; high differs from rest; high differs from low	-	stays
+k2@patch:s	K2	S K	ENERGY	-100	100	0	-	lead	high differs from low	-	stays
 k3-k8@patch:s	K3	S K	TIME	"1/64"	"1/2"	"1/8."	dial K2 80	lead click	high time over rest by 600 to 650; low differs from rest	-	returns
 k3-k8@patch:s	K4	S K	FILTER	-100	100	0	-	bass	low brightness under rest by 1; high thinner than rest	-	returns
 k3-k8@patch:s	K5	S K	RESONANCE	0	100	-	dial K4 -40	bass	high brightness over low by 0.3	-	returns

@@ -205,7 +205,7 @@ wait 400
 knob K6 is 0
 up KB
 
-case the-same-pad-is-the-next-version
+case the-same-pad-is-its-next-sound
 covers pad@patch
 in S K
 down PATCH
@@ -214,8 +214,8 @@ tap PAD2
 wait 100
 up PATCH
 wait 800
-listen plain 1400
-during plain at 100 tap U1 900
+listen first 1400
+during first at 100 tap U1 900
 down PATCH
 wait 300
 tap PAD2
@@ -224,10 +224,10 @@ tap PAD2
 wait 100
 up PATCH
 wait 800
-listen hard 1400
-during hard at 100 tap U1 900
-hard sound
-hard differs from plain
+listen third 1400
+during third at 100 tap U1 900
+third sound
+third differs from first
 down PATCH
 wait 300
 tap PAD2
@@ -238,7 +238,7 @@ up PATCH
 wait 800
 listen again 1400
 during again at 100 tap U1 900
-again same as plain
+again same as first
 
 case the-fifth-asks-which-one-goes
 covers knob-bank@any-held-button-or-pad,-and-a-control-just-turned

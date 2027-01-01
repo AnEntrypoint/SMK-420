@@ -29,47 +29,83 @@ static void anew(void)
 }
 static uint32_t number(uint32_t sound) { return (uint32_t)(sound < SOUND_DRUMS ? in.now.value[sound][J_SOUND] : in.now.value[0][J_KIT]); }
 
-static void versions_keep_what_is_yours(void)
+static void the_next_sound_keeps_what_is_yours(void)
 {
     anew();
     uint32_t bass = number(SOUND_BASS);
     own_set(&in, NO_HOLD, K4, 3000);
     own_set(&in, NO_HOLD, K1, 5000);
     hold(PATCH, 1); press(0); hold(PATCH, 0);
-    EXPECT("the next version is the soft one", number(SOUND_BASS) == snd_version_to(bass, 1));
+    EXPECT("the next sound of the pad is its second", number(SOUND_BASS) == snd_version_to(bass, 1));
     EXPECT("what the panel set stays", in.now.value[SOUND_BASS][J_FILTER] == 3000 && in.now.value[SOUND_BASS][J_REVERB] == 5000);
-    EXPECT("what is inside is the version's own", in.now.value[SOUND_BASS][J_DECAY] == set_base(&in.now, SOUND_BASS, J_DECAY) && !jobs_away(&in, INSIDE, sizeof INSIDE, 0));
+    EXPECT("what is inside is the new sound's own", in.now.value[SOUND_BASS][J_DECAY] == set_base(&in.now, SOUND_BASS, J_DECAY) && !jobs_away(&in, INSIDE, sizeof INSIDE, 0));
     EXPECT("and in the rig", rig.part[SOUND_BASS].patch.decay == set_sound(&in.now, SOUND_BASS)->patch.decay && rig.part[SOUND_BASS].patch.push == set_sound(&in.now, SOUND_BASS)->patch.push);
-    EXPECT("its page of PARA is the same", sound_bank(number(SOUND_BASS)) == sound_bank(bass) && sound_bank(bass));
+    EXPECT("its page of PARA is there", sound_bank(number(SOUND_BASS)) && sound_bank(bass));
     hold(PATCH, 1); press(0); press(0); press(5); hold(PATCH, 0);
     EXPECT("another sound has its own", number(SOUND_BASS) == snd_version_to(bass, 3) && in.now.sound == SOUND_LEAD && snd_version_of(number(SOUND_LEAD)) == 0u);
     hold(PATCH, 1); press(0); hold(PATCH, 0);
-    EXPECT("coming back to a sound leaves its version", number(SOUND_BASS) == snd_version_to(bass, 3) && in.now.sound == SOUND_BASS);
+    EXPECT("coming back to a sound leaves it as it is", number(SOUND_BASS) == snd_version_to(bass, 3) && in.now.sound == SOUND_BASS);
     hold(BACK, 1); hold(BACK, 0);
     EXPECT("nothing was changed by that", number(SOUND_BASS) == snd_version_to(bass, 1) && in.now.value[SOUND_BASS][J_FILTER] == 3000);
 }
 
+static void the_next_kit_brings_its_own(void)
+{
+    anew();
+    uint32_t kit = number(SOUND_DRUMS), second = snd_kit_numbered(snd_version_to(kit, 1));
+    EXPECT("there is a second kit", second < SND_KITS);
+    if (second >= SND_KITS) return;
+    own_set(&in, NO_HOLD, K3, VALUE_TOP);
+    in.now.drum[SND_RIM][K7] = 3000;
+    set_t was = in.now;
+    version_goes(&in, SOUND_DRUMS, 1);
+    EXPECT("its pump and its rumble are its own", in.now.value[0][J_GATE_PUMP] == set_base(&in.now, 0, J_GATE_PUMP) && in.now.drum[SND_KICK][RUMBLE_KNOB] == drum_base(&in.now, SND_KICK, RUMBLE_KNOB));
+    EXPECT("what the hand set stays", in.now.value[0][J_TIME] == was.value[0][J_TIME] && in.now.drum[SND_RIM][K7] == 3000);
+    in.now.value[0][J_GATE_PUMP] = 1234;
+    version_goes(&in, SOUND_DRUMS, 2);
+    EXPECT("a pump of your own too", in.now.value[0][J_GATE_PUMP] == 1234 && number(SOUND_DRUMS) == snd_version_to(kit, 2));
+}
+
+static int leans(uint32_t sound) { for (uint32_t l = 0; l < SND_LEANS; l++) if (rig.part[sound].lean[l]) return 1; return 0; }
+
 static void one_knob_for_all(void)
 {
     anew();
-    uint32_t were[SOUND_COUNT];
-    for (uint32_t s = 0; s < SOUND_COUNT; s++) were[s] = number(s);
+    set_t was = in.now;
     own_set(&in, NO_HOLD, K4, 3000);
-    hold(PATCH, 1); clicks(K2, 1);
-    for (uint32_t s = 0; s < SOUND_DRUMS; s++) EXPECT("one click up: each sound is its hard one", number(s) == snd_version_to(were[s], 2));
-    EXPECT("with the filter where it was", in.now.value[SOUND_BASS][J_FILTER] == 3000);
-    clicks(K2, 1);
-    for (uint32_t s = 0; s < SOUND_DRUMS; s++) EXPECT("two: its wild one", number(s) == snd_version_to(were[s], 3));
-    clicks(K2, -1); clicks(K2, -1); clicks(K2, -1);
-    for (uint32_t s = 0; s < SOUND_DRUMS; s++) EXPECT("all the way down: its soft one", number(s) == snd_version_to(were[s], 1));
-    EXPECT("the kit has the same version where there is one", number(SOUND_DRUMS) == snd_version_to(were[SOUND_DRUMS], 1) || snd_kit_numbered(snd_version_to(were[SOUND_DRUMS], 1)) >= SND_KITS);
+    EXPECT("in the middle nothing leans", in.now.value[0][J_ENERGY] == VALUE_MIDDLE && !leans(SOUND_BASS) && !rig.drums.energy);
+    hold(PATCH, 1); own_set(&in, PATCH, K2, VALUE_TOP);
+    for (uint32_t s = 0; s < SOUND_DRUMS; s++) EXPECT("wild: every sound bites more or opens", leans(s) && rig.part[s].lean[SND_LEAN_BITE] >= 0 && rig.part[s].lean[SND_LEAN_FILTER] >= 0);
+    EXPECT("the drums are driven", rig.drums.energy == 127 && snd_drum_goal(&rig.drums, SND_SNARE, SND_DRUM_DRIVE) > 0.3f);
+    EXPECT("the sounds you picked and your knobs stay", number(SOUND_BASS) == (uint32_t)was.value[SOUND_BASS][J_SOUND] && number(SOUND_DRUMS) == (uint32_t)was.value[0][J_KIT] && in.now.value[SOUND_BASS][J_FILTER] == 3000 && in.now.value[SOUND_BASS][J_BITE] == was.value[SOUND_BASS][J_BITE]);
+    int most = rig.part[SOUND_LEAD].lean[SND_LEAN_BITE] + rig.part[SOUND_LEAD].lean[SND_LEAN_FILTER];
+    own_set(&in, PATCH, K2, VALUE_TOP * 3 / 4);
+    int some = rig.part[SOUND_LEAD].lean[SND_LEAN_BITE] + rig.part[SOUND_LEAD].lean[SND_LEAN_FILTER];
+    EXPECT("half way is between", some > 0 && some < most);
+    own_set(&in, PATCH, K2, 0);
+    for (uint32_t s = 0; s < SOUND_DRUMS; s++) EXPECT("calm: every sound bites less or closes", leans(s) && rig.part[s].lean[SND_LEAN_BITE] <= 0 && rig.part[s].lean[SND_LEAN_FILTER] <= 0);
+    EXPECT("the drums are shorter and darker", rig.drums.energy == -127 && snd_drum_goal(&rig.drums, SND_SNARE, SND_DRUM_DECAY) < 0.0f && snd_drum_goal(&rig.drums, SND_SNARE, SND_DRUM_COLOUR) < 0.0f && snd_drum_goal(&rig.drums, SND_SNARE, SND_DRUM_DRIVE) == 0.0f);
+    press(0);
+    EXPECT("the next sound is as calm", number(SOUND_BASS) != (uint32_t)was.value[SOUND_BASS][J_SOUND] && leans(SOUND_BASS) && in.now.value[0][J_ENERGY] == 0);
     hold(PATCH, 0);
     hold(BACK, 1); hold(BACK, 0);
-    for (uint32_t s = 0; s < SOUND_COUNT; s++) EXPECT("one undo for the whole hold", number(s) == were[s]);
+    EXPECT("one undo for the whole hold", in.now.value[0][J_ENERGY] == VALUE_MIDDLE && !leans(SOUND_PAD) && !rig.drums.energy);
     hold(PATCH, 1); clicks(K2, 1); instrument_button(&in, KNOB_BANK, 1); wait(40); instrument_button(&in, KNOB_BANK, 0); hold(PATCH, 0);
     EXPECT("it can be kept on hand", in.macro[0] == sound_key(0, J_ENERGY));
     clicks(K5, 1);
-    EXPECT("and played from there", number(SOUND_PAD) == snd_version_to(were[SOUND_PAD], 3));
+    EXPECT("and played from there", in.now.value[0][J_ENERGY] > VALUE_MIDDLE && leans(SOUND_PAD));
+    for (uint32_t n = 0; n < SND_VERSIONS * SND_PASSED_COUNT; n++) {
+        const snd_sound_t *at = snd_sound_numbered(n / SND_PASSED_COUNT * SND_A_VERSION + SND_BANK_FIRST + n % SND_PASSED_COUNT);
+        if (!at) continue;
+        uint32_t s = at->patch.kind;
+        in.now.value[s][J_SOUND] = (int16_t)at->number;
+        for (uint32_t end = 0; end < 2u; end++) { in.now.value[0][J_ENERGY] = (int16_t)(end * VALUE_TOP); rig_sound(&rig, &in.now, s);
+            int16_t was[SND_LEANS];
+            memcpy(was, rig.part[s].lean, sizeof was);
+            rig_energy(&rig, &in.now, s);
+            EXPECT("energy reaches every sound at both ends, each in its own ranges", leans(s) && !memcmp(was, rig.part[s].lean, sizeof was));
+        }
+    }
 }
 
 static void the_build_up(void)
@@ -137,8 +173,8 @@ int main(void)
             instrument_pad(&in, pad, 100);
             wait(5);
             instrument_pad(&in, pad, 0);
-            if (at) { sounds++; EXPECT("the same pad again plays its next version", in.now.value[pad / 4u][J_SOUND] == (int32_t)number && snd_sound_numbered(number)->patch.kind == at->patch.kind && snd_sound_numbered(number)->home == at->home); }
-            else { kits++; EXPECT("the same pad again plays the kit's next version", in.now.value[0][J_KIT] == (int32_t)number && SND_KIT_HOME[snd_kit_numbered(number)] == SND_KIT_HOME[kit]); }
+            if (at) { sounds++; EXPECT("the same pad again plays its next sound", in.now.value[pad / 4u][J_SOUND] == (int32_t)number && snd_sound_numbered(number)->patch.kind == at->patch.kind && snd_sound_numbered(number)->home == at->home); }
+            else { kits++; EXPECT("the same pad again plays its next kit", in.now.value[0][J_KIT] == (int32_t)number && SND_KIT_HOME[snd_kit_numbered(number)] == SND_KIT_HOME[kit]); }
         }
         if (at || kit < SND_KITS) { instrument_pad(&in, pad, 100); wait(5); instrument_pad(&in, pad, 0); EXPECT("and then the original", (uint32_t)(at ? in.now.value[pad / 4u][J_SOUND] : in.now.value[0][J_KIT]) == (at ? at->number : SND_KIT_NUMBER[kit])); }
         else EXPECT("an empty place does nothing", !memcmp(&was, &in.now, sizeof was) && in.loops.take == NO_PAD);
@@ -147,7 +183,8 @@ int main(void)
     EXPECT("a kit that is gone is a real one", set_kit(&in.now) < SND_KITS && SND_KIT_NUMBER[set_kit(&in.now)] != 0);
     for (uint32_t s = 0; s < SOUND_DRUMS; s++) { in.now.value[s][J_SOUND] = 9999; EXPECT("a sound that is gone is a real one", sound_there(s, set_sound(&in.now, s)->number)); }
     EXPECT("all that passed can be reached", sounds == SND_SOUNDS - SND_KINDS * SND_STYLES && kits == SND_PASSED_KITS);
-    versions_keep_what_is_yours();
+    the_next_sound_keeps_what_is_yours();
+    the_next_kit_brings_its_own();
     one_knob_for_all();
     the_build_up();
     printf("homes: %u sounds, %u kits, %u of %u checks failed\n", sounds, kits, bad, checks);

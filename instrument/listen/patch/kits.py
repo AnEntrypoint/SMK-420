@@ -1,10 +1,10 @@
-import importlib
 import itertools
 import sys
 
 import numpy as np
 
 import gate
+import more
 from bench import BASS, DRUM, RATE, Groove, apart, even, measured, print_of, render
 from gate import cut, level, loudest
 
@@ -124,14 +124,15 @@ def together(family, kits, sounds):
 
 
 def main():
-    bad, all_prints = 0, {}
+    asked, bad, all_prints = sys.argv[1:], 0, {}
+    all_kits, all_sounds = more.every('kits'), more.every('sounds')
     for family in gate.FAMILIES:
-        try:
-            module = importlib.import_module(family)
-        except ImportError as error:
-            raise SystemExit(f'kits: family {family} cannot be imported: {error}')
-        kits = getattr(module, 'KITS', {})
+        kits = {n: k for n, k in all_kits.items() if k['family'] == family}
+        chosen = {n: k for n, k in kits.items() if not asked or n in asked or family in asked}
         for name, kit in kits.items():
+            if name not in chosen:
+                all_prints |= {(name, d): print_of(cut(struck(name, kit, d), 0.5, 1.9)) for d in kit['drums'] if kit.get('names', {}).get(d) != 'Empty'}
+                continue
             wrong, found, prints = judged(name, kit)
             for (other, drum), p in all_prints.items():
                 if drum in prints and apart(p, prints[drum]) < 1.5 and drum not in kit.get('shared', ()):
@@ -140,7 +141,7 @@ def main():
             bad += bool(wrong)
             print(f"{family} {name}: {'; '.join(wrong) or 'ok'}")
             print('   ', found)
-        for line in together(family, kits, module.SOUNDS):
+        for line in together(family, chosen, {n: s for n, s in all_sounds.items() if s['family'] == family}):
             bad += 1
             print(line)
     return bad > 0

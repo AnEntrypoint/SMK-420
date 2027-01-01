@@ -305,9 +305,10 @@ static void the_sounds_to_choose(void)
             there++;
             instrument_pad(&in, p, 100); pass(60); instrument_pad(&in, p, 0); pass(40);
             SAME("the chosen place is marked", view.patch_now, p);
+            if (page < PATCH_KITS) WORDS("and which of its four", view.of_pad ? view.of_pad[view.version] : "", set_sound(&in.now, p / 4u)->name);
             if (page == PATCH_KITS) {
                 SAME("a kit is a kit", view.patch[p].sign, 'D');
-                WORDS("the kit's name", view.patch[p].name, SND_KIT_NAME[kit_now(&in)]);
+                WORDS("the kit's name", view.of_pad ? view.of_pad[view.version] : "", SND_KIT_NAME[kit_now(&in)]);
                 for (uint32_t d = 0; d < 12u; d++) {
                     WORDS("a drum of the kit", view.drum ? view.drum[d].name : "", SND_KIT[kit_now(&in)][d].name);
                     if (view.drum) SAME("what it is made of, how long", view.drum[d].kind == SND_KIT[kit_now(&in)][d].stuff && view.drum[d].lasts == SND_KIT[kit_now(&in)][d].lasts, 1);

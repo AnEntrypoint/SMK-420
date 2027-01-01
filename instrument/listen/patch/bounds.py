@@ -1,5 +1,4 @@
 import concurrent.futures
-import importlib
 import json
 import os
 import pathlib
@@ -9,6 +8,7 @@ import numpy as np
 from scipy import signal
 
 import gate
+import more
 from bench import PART, RATE, TOP, render
 from kits import struck
 
@@ -117,7 +117,7 @@ def settled(found):
 
 def job(asked):
     family, what, name, fault, takes = asked
-    made = getattr(importlib.import_module(family), what)[name]
+    made = more.every(what.lower())[name]
     if fault and what == 'SOUNDS':
         made = made | {'patch': FAULTS[fault](made['patch'])}
     elif fault:
@@ -127,8 +127,7 @@ def job(asked):
 
 def main():
     words = [w for w in sys.argv[1:] if w[0] != '-']
-    listed = json.loads((BOOK.parent / 'list.json').read_text())
-    all_of = [(e['family'].lower(), what.upper(), e['name']) for what in ('sounds', 'kits') for e in listed[what] if e['state'] == 'passed']
+    all_of = [(e['family'], what.upper(), name) for what in more.FILES for listed, row in more.pads(what, True) for name, e in row if not e.get('stands_in')]
     asked = [a for a in all_of if not words or a[2] in words or a[0] in words]
     label = lambda a: f'{a[0]} {a[2]}' + (' kit' if a[1] == 'KITS' else '')
     book, bad = json.loads(BOOK.read_text()) if BOOK.exists() else {}, 0

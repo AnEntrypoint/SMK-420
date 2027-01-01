@@ -19,7 +19,7 @@ The package of 69b0144 (run 51843145302) runs on the owner's keyboard since 26 D
 - `audit-parsers` found two ways to leave a note on the MC-420 when the link ends: in the middle of a strum (A86), and while the queue is full (A87). Both inputs are kept in `found.txt`.
 - The whole flash audit (`audit-flash`) runs again. Its plays had gone out of date with STORE's page and the size of a set; the red proofs `torn`, `broken` and `before` catch every planted fault.
 - Loops of the second core that end at a value read from memory (A75): none left (run 51758975907).
-- Sounds: 64 in four versions, and 16 kits in four versions, all in `sound/passed.h`.
+- Sounds: 256 and 64 kits, four different ones under each pad, all in `sound/passed.h` (see 2027-01-01, four sounds on a pad).
 
 **Red, and known**
 - `sound`, job random-0: made-up extreme scenes take up to 903 us of 725. A set that dense loses notes by the rule for crowded blocks.
@@ -221,3 +221,12 @@ Stored sets of 69b0144 and later load: a set without a version is PLAIN.
 - The owner said yes on 1 January to offering b115f62 on the install page. It is the site's fourth package, copied unchanged from run 53142728102.
 - `fit` in the other strengths is a job of its own now, one machine a family.
 
+## 2027-01-01: four sounds on a pad (not in any package offered)
+The owner said that four original sounds would be better than four intensities. SOFT, HARD and WILD are gone from the source; b115f62 on the install page still has them.
+
+- Each of the 64 sound pads and 16 kit pads holds four different sounds or kits with names of their own. Under PATCH the same pad again gives the next one, after the fourth the first. PATCH and K2 is still ENERGY, as the owner asked, but no longer chooses versions: it leans on whatever is chosen, smoothly from calm to wild, all four sounds and the drums, and rests in the middle.
+- ENERGY works on top of the knobs (`rig_energy`, `snd_drums_energy`): the knobs keep their places, and the middle is the sound bit for bit. Each sound leans only inside its measured best ranges. Measured on all 256: both ends are clearly another tone, and louder or fainter by less than 4 dB (`listen/patch/energy.py`).
+- The PATCH page names the four of the pad in hand under its header and lights the one that plays.
+- The next kit brings its own echo, rumble, pump and spring. What the hand has turned stays.
+- The numbers did not change (base + 100 * place), so sets stored with b115f62 load, but a stored SOFT, HARD or WILD plays the second, third or fourth sound of its pad.
+- The 192 new sounds and 48 new kits are in `listen/patch/more.json` and `more_kits.json`: for every value the span the guide gives and the page it comes from. All 256 and 64 pass the gate side by side, and `guide.py` finds none outside the guide. One bass (SWAMP STEP, 2.5 dB up) and four drums (WORN TAPE, BAMBOO GATE, FOREST FLOOR, FRESH SNOW) were mended after they were joined.

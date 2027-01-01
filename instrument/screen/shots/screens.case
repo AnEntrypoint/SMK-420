@@ -563,7 +563,7 @@ down OUT
 wait 600
 screen has "@@"
 
-case patch-hard
+case patch-third
 covers upper-25-keys
 in S
 given loops

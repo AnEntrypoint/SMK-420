@@ -10,7 +10,7 @@ _Static_assert(SND_DRUMS == 12 && (uint32_t)SND_KINDS == 4u, "twelve drums, four
 #ifndef ZEROED_AT_START
 #define ZEROED_AT_START ".pool"
 #endif
-static struct { screen_patch_t patch[SCREEN_PATCHES]; screen_drum_t drum[12]; uint32_t kit, named; } screen_kept __attribute__((section(ZEROED_AT_START)));
+static struct { screen_patch_t patch[SCREEN_PATCHES]; screen_drum_t drum[12]; const char *of_pad[SND_VERSIONS]; uint32_t kit, named; } screen_kept __attribute__((section(ZEROED_AT_START)));
 
 static void screen_patch_is(uint32_t place, const char *name, const uint8_t look[3], char sign)
 {
@@ -47,8 +47,8 @@ static void screen_patches(const instrument_t *i, screen_view_t *v)
     v->patch = screen_kept.patch;
     v->patches = SCREEN_PATCHES;
     v->patch_now = SCR_NOBODY;
-    for (uint32_t version = v->versions = 0; version < SND_VERSIONS; version++) v->versions |= (uint8_t)((uint32_t)(page < PATCH_KITS ? snd_sound_numbered(snd_version_to(number, version)) != 0 : page == PATCH_KITS && snd_kit_numbered(snd_version_to(number, version)) < SND_KITS) << version);
     v->version = (uint8_t)snd_version_of(number);
+    v->of_pad = 0;
     v->family_now = (uint8_t)__builtin_popcount(patch_there(i) & ((1u << page) - 1u));
     v->families = (uint8_t)patch_pages(i);
     v->family_name = PAGE_NAME[page];
@@ -59,7 +59,14 @@ static void screen_patches(const instrument_t *i, screen_view_t *v)
         else if (of < SND_KITS) screen_patch_is(p, SND_KIT_NAME[of], SND_KIT_LOOK[of], 'D');
         else if (page == PATCH_MINE && p < PATCH_MINES && mine >> p & 1u) screen_patch_is(p, MINE_NAME[p], PLAIN, 'L');
         else memset(&screen_kept.patch[p], 0, sizeof screen_kept.patch[p]);
-        if ((sound && sound->number == snd_base_of(number)) || (of < SND_KITS && SND_KIT_NUMBER[of] == snd_base_of(number))) v->patch_now = (uint8_t)p;
+        if (!((sound && sound->number == snd_base_of(number)) || (of < SND_KITS && SND_KIT_NUMBER[of] == snd_base_of(number)))) continue;
+        v->patch_now = (uint8_t)p;
+        for (uint32_t version = 0; version < SND_VERSIONS; version++) {
+            const snd_sound_t *at = sound ? snd_sound_numbered(snd_version_to(number, version)) : 0;
+            uint32_t beside = sound ? (uint32_t)SND_KITS : snd_kit_numbered(snd_version_to(number, version));
+            screen_kept.of_pad[version] = at ? at->name : beside < SND_KITS ? SND_KIT_NAME[beside] : "";
+        }
+        v->of_pad = screen_kept.of_pad;
     }
 }
 #else

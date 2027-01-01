@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 lanmower */
 #pragma once
+#include "../sound/passed.h"
 
 enum { SND_BANK_FIRST = 25, SND_BANK_LAST = 88, SND_BANK_ROWS = 89, SND_BANK_VERSION = 100 };
 
@@ -74,9 +75,18 @@ static const uint8_t SND_BANK[SND_BANK_ROWS][CONTROL_COUNT] = {
 };
 #undef J
 #undef B
+static const uint8_t SND_MORE_BANK[][CONTROL_COUNT] = {
+    SND_PASSED_BANKS
+};
+_Static_assert((int)SND_BANK_LAST - (int)SND_BANK_FIRST + 1 == (int)SND_PASSED_COUNT && sizeof SND_MORE_BANK / sizeof *SND_MORE_BANK % SND_PASSED_COUNT == 0, "every sound has a bank");
 
 static const uint8_t *sound_bank(uint32_t number)
 {
+    uint32_t version = number / SND_BANK_VERSION;
     number %= SND_BANK_VERSION;
+    if (version && version * SND_PASSED_COUNT <= sizeof SND_MORE_BANK / sizeof *SND_MORE_BANK && number >= SND_BANK_FIRST && number <= SND_BANK_LAST) {
+        const uint8_t *own = SND_MORE_BANK[(version - 1u) * SND_PASSED_COUNT + number - SND_BANK_FIRST];
+        if (own[0]) return own;
+    }
     return number >= SND_BANK_FIRST && number <= SND_BANK_LAST && SND_BANK[number][0] ? SND_BANK[number] : 0;
 }

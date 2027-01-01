@@ -179,7 +179,6 @@ static kit_start_t set_start(const set_t *s)
 #endif
 enum { ECHO_PLACE, ECHO_MS, ECHO_THIN };
 static int32_t set_echo(const set_t *s) { uint32_t place = KIT_ECHO[set_kit(s)][ECHO_PLACE]; return place ? place_value(J_TIME, place - 1u) : job_base(J_TIME); }
-static uint32_t version_swapped(uint32_t of) { return of < 2u ? 1u - of : of; }
 static int32_t set_base(const set_t *s, uint32_t sound, uint32_t job) { return job == J_TIME ? set_echo(s) : job == J_GATE_PUMP ? VALUE_MIDDLE + set_start(s).duck / 2 : sound < SOUND_DRUMS ? sound_base(&set_sound(s, sound)->patch, job) : job_base(job); }
 
 static uint32_t sweet_of(const set_t *s, uint32_t sound, uint32_t job)
@@ -261,6 +260,16 @@ static void set_drums(set_t *s)
     for (uint32_t d = 0; d < KIT_DRUMS; d++) for (uint32_t c = 0; c < CONTROL_COUNT; c++) s->drum[d][c] = (int16_t)drum_base(s, d, c);
 }
 
+SND_RARE static void set_kit_beside(set_t *s, uint32_t number)
+{
+    uint16_t rests[KIT_DRUMS] = {0};
+    int pumps = s->value[0][J_GATE_PUMP] == set_base(s, 0, J_GATE_PUMP);
+    for (uint32_t d = 0; d < KIT_DRUMS; d++) for (uint32_t c = 0; c < CONTROL_COUNT; c++) rests[d] |= (uint16_t)((uint32_t)(s->drum[d][c] == drum_base(s, d, c)) << c);
+    set_kit_to(s, number);
+    if (pumps) s->value[0][J_GATE_PUMP] = (int16_t)set_base(s, 0, J_GATE_PUMP);
+    for (uint32_t d = 0; d < KIT_DRUMS; d++) for (uint32_t c = 0; c < CONTROL_COUNT; c++) if (rests[d] >> c & 1u) s->drum[d][c] = (int16_t)drum_base(s, d, c);
+}
+
 static void set_chosen(set_t *s, const choice_t37 *c)
 {
     memset(s, 0, sizeof *s);
@@ -339,10 +348,32 @@ static uint32_t built_roll(const set_t *s)
     return roll && roll + 1u > own ? roll + 1u : own;
 }
 
+static const struct { uint8_t job; int16_t calm, wild; } LEANS[SND_LEAN_LEVEL] = {
+    [SND_LEAN_FILTER] = {J_FILTER, 3400, 3000}, [SND_LEAN_RESONANCE] = {J_RESONANCE, 1600, 3000}, [SND_LEAN_MOTION] = {J_MOTION, 3000, 3600},
+    [SND_LEAN_ENVELOPE] = {J_ENVELOPE, 900, 1100}, [SND_LEAN_BITE] = {J_BITE, 3600, 4200},
+};
+static int32_t leans_to(const set_t *s, uint32_t sound, uint32_t lean, int32_t base)
+{
+    int32_t energy = s->value[0][J_ENERGY] - VALUE_MIDDLE, far = energy < 0 ? LEANS[lean].calm : LEANS[lean].wild;
+    if (lean == SND_LEAN_ENVELOPE && base < VALUE_MIDDLE) far = -far;
+    uint32_t zone = sweet_of(s, sound, LEANS[lean].job);
+    int32_t low = zone ? (int32_t)(zone >> 8) * VALUE_TOP / 16 : 0, high = zone ? (int32_t)(zone & 255u) * VALUE_TOP / 16 : VALUE_TOP, to = base + far * energy / VALUE_MIDDLE;
+    return to < base ? to < low ? low < base ? low : base : to : to > high ? high > base ? high : base : to;
+}
+static void rig_energy(snd_rig_t *r, const set_t *s, uint32_t sound)
+{
+    int32_t energy = s->value[0][J_ENERGY] - VALUE_MIDDLE;
+    for (uint32_t l = 0; l < SND_LEAN_LEVEL; l++) {
+        int32_t base = set_base(s, sound, LEANS[l].job);
+        snd_part_leans(&r->part[sound], l, !energy ? 0.0f : snd_lean_at(l, leans_to(s, sound, l, base)) - snd_lean_at(l, base));
+    }
+    snd_part_leans(&r->part[sound], SND_LEAN_LEVEL, snd_pow2((float)(energy < 0 ? -energy : energy) * (1.0f / (float)VALUE_MIDDLE) * (float)snd_energy_trim(set_sound(s, sound)->number, energy > 0) * (1.0f / 6.0f)) - 1.0f);
+}
 static void rig_apply(snd_rig_t *r, const set_t *s, uint32_t sound, uint32_t job, float beat_seconds)
 {
     int32_t value = s->value[slot_of(job, sound)][job];
     if (job == J_BUILD || job == J_ALL_FILTER || job == J_NOISE || job == J_CLOUD) { rig_built(r, s); return; }
+    if (job == J_ENERGY) { for (uint32_t k = 0; k < SOUND_DRUMS; k++) rig_energy(r, s, k); snd_drums_energy(&r->drums, snd_two_sided(s->value[0][J_ENERGY])); return; }
     if (job == J_WIDTH && sound < SOUND_DRUMS) { snd_rig_set(r, sound, SND_WIDTH, value); snd_part_spread(&r->part[sound], spread_of(&set_sound(s, sound)->patch, value)); return; }
     for (uint32_t i = 0; i < sizeof RIG_OF / sizeof RIG_OF[0]; i++) if (RIG_OF[i].job == job) { snd_rig_set(r, sound, RIG_OF[i].control, value); return; }
     for (uint32_t i = 0; i < sizeof SHARED_OF / sizeof SHARED_OF[0]; i++) if (SHARED_OF[i].job == job) { snd_rig_shared(r, SHARED_OF[i].control, value); return; }
@@ -392,6 +423,7 @@ static void rig_sound(snd_rig_t *r, const set_t *s, uint32_t sound)
 {
     if (sound >= SOUND_DRUMS) return;
     snd_part_sound(&r->part[sound], &set_sound(s, sound)->patch);
+    rig_energy(r, s, sound);
     snd_part_tempo(&r->part[sound], r->beat);
     if (s->moves[sound] < SND_MOVED) snd_part_moves(&r->part[sound], s->moves[sound]);
     if (s->wave[sound] < SND_WAVES) snd_part_wave(&r->part[sound], s->wave[sound]);

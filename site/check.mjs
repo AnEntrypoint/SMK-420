@@ -41,7 +41,7 @@ for (const f of html) {
   if (/lanmower@|@gmail|\/home\/|192\.168\./.test(page)) no(f, 'private text');
 }
 const audit = await readFile(here + '../ANALYSIS.md', 'utf8'), signed = /^Signed: [0-9a-f]{64}$/m.test(audit);
-for (const k of facts.kits) for (const d of k.drums) if (/clap|snap/i.test(d)) no('sound.html', k.name + ' has a clap: ' + d);
+for (const k of facts.kits.flatMap(k => [k, ...k.more])) for (const d of k.drums) if (/clap|snap/i.test(d)) no('sound.html', k.name + ' has a clap: ' + d);
 const clap = facts.drums.findIndex(d => /clap|snap/i.test(d));
 for (const d of DEMOS) if (clap >= 0 && [...d.events, ...(d.before ?? [])].some(([, what, key, v]) => what === 2 && key === clap && v)) no('demos', d.id + ' strikes a clap');
 const offer = JSON.parse(await readFile(here + 'packages/packages.json', 'utf8'));

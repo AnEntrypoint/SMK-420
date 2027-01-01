@@ -13,7 +13,7 @@ class Instrument extends AudioWorkletProcessor {
   told(data) {
     if (data.act) this.e.act(...data.act);
     if (data.sound) this.e.sound_choose(...data.sound);
-    if (data.kit !== undefined) this.e.kit_choose(data.kit);
+    if (data.kit !== undefined) this.e.kit_choose(...data.kit);
     if (data.off) this.on = false;
     if (data.fresh) { this.queue = []; this.e.start(); this.e.run(32); }
     if (data.before) this.skip(data.before);

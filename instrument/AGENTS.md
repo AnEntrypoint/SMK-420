@@ -65,23 +65,25 @@ Nothing is published or opened upstream.
   not list every button. In the small face everything would fit, but the player cannot read it at the true size.
   No page shows loop blocks; the pad lights show the loops.
 
-## Kept controls, versions, the build-up, best ranges
+## Kept controls, four sounds on a pad, the build-up, best ranges
 
 - Kept controls (`controls/macros.h`): a button, pad or drum key held, a control turned, KNOB BANK tapped: the control stands on the next free one of K5 to K8. A kept one is a key of the same kind as a move or an undo step (`key_of`),
   so it reads and writes through the same functions as the page it came from; `MACRO_FAR` marks one of the MC-420. Kept controls live in the running instrument and nowhere else: not in a set, not in STORE, gone at power-on, CLEAR ALL and loading.
   They hold only while nothing else is held; PARA's station and a tap on FADER BANK do not take K5 to K8 from them. FAMILY, BARS and REST BARS cannot be kept. FEEDBACK goes to 95 there, since nobody holds FX.
 - With an MC-420 linked a tap on `<` belongs to its UNDO, except right after one of these gestures (`macro_last`): then it brings the knobs back here. Any other press, turn or struck key ends that.
 - The gesture must stay one gesture. A second way in, a page for kept controls or a stored assignment was not asked for.
-- Versions: each passed sound and kit has PLAIN, SOFT, HARD, WILD. Number = base + 100 * version, home and name are the base's. Pads, families and the store's places count bases only. The pad of the sound in hand goes to the next version;
-  ENERGY (PATCH K2) moves all at once. A version brings its inside values, the panel's outside values stay. In STORE the version is the high half of a byte that was 0 before (`tells[3]`), so older sets read as PLAIN.
+- Four sounds on a pad: each pad of a family and of KITS holds four different sounds or kits, each with its own name, look, best ranges, twelve controls under PARA and, for a kit, its own drum names, echo, rumble, pump and spring. Number = number of the pad's first + 100 * (place - 1), in the code `snd_version_of` 0 to 3; home is the first's. Pads, families and the store's places count first sounds only.
+  The pad of the sound in hand goes to the next of its four; ENERGY (PATCH K2) leaves the sounds alone and leans on them: filter, resonance, motion, envelope and bite of all four, each only inside its measured best range (`LEANS`, `rig_energy`), and decay, colour, drive and level of every drum (`DRUM_LEANS`). In the middle nothing leans. The knobs keep their own values. The next sound brings its inside values, the panel's outside values stay. The next kit brings its own pump, rumble and sends where the hand has not turned them (`set_kit_beside`).
+  In STORE the place is the high half of a byte that was 0 before (`tells[3]`), so older sets read as the first.
+- The PATCH page names the four of the pad in hand, in the order they come, two in a row where they fit, the one that plays lit. Names are never cut or set in the small face: where two do not fit side by side the list takes another row, and the line on saved keys goes.
 - BUILD (KNOB BANK K6) adds to ALL FILTER, NOISE, CLOUD and ROLL what is more than their own value (`built`, `built_roll`), so their knobs are untouched and the drop is one tap.
 - `JOB_ROOM` is full: 127 jobs and NONE. A new control needs a place that is free already or a wider key.
-- Best range: `SND_SWEET` holds for each sound and version twelve zones in sixteenths, measured by `listen/patch/sweet.py`; the screen draws the zone green on the bar of the turned knob. It changes nothing in what the knob does.
+- Best range: `SND_SWEET` holds for each of the 256 sounds twelve zones in sixteenths, measured by `listen/patch/sweet.py`; the screen draws the zone green on the bar of the turned knob. It changes nothing in what the knob does.
 - What a hand does at its own pace is `SND_RARE` and runs from flash; fast memory has about 3.8 KB left because of it.
 
 ## Time on the first core and the state at power-on
 
-- `fit` plays PLAIN. The same heaviest play in SOFT, HARD and WILD runs in the job `strengths` of `firmware`, one machine a family, on the kept package: together they take longer than the build's own plays.
+- `fit` plays the first sounds. The same heaviest play with the second, third and fourth sounds of the pads runs in the job `fourths` of `firmware`, one machine a family, on the kept package: together they take longer than the build's own plays.
 - One run of `fit` gives one draw, not the worst case. Which note starts, loop strikes and moves share a block depends on where
   the blocks fall against the input, and a change of screen wording alone moves that. The same package begun at 16 points of a
   block read 425.5 to 437.5 us (36e0b23) and 432.2 to 453.6 us (2bce223), so 2bce223 goes past 445 us at some of them (run

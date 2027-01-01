@@ -59,8 +59,8 @@ after-keys-to-ko	At rest with the keys on the KO.
 mc-hold-note-repeat	NOTE REPEAT held with the MC-420.
 mc-hold-scale	SCALE held with the MC-420.
 keys-visit-ko	The > button held: the keys visit the KO.
-patch-hard	PATCH held: the same pad pressed twice more, the HARD version.
-patch-energy	PATCH and K2: all four sounds and the kit, softer or harder.
+patch-third	PATCH held: the same pad pressed twice more, its third sound. The four names under the header are the four sounds of that pad.
+patch-energy	PATCH and K2: ENERGY, all four sounds and the drums calmer or wilder.
 kept-offer	A knob just turned under FX, and how to keep it on hand.
 kept-landed	Kept: the control is now on knob 5.
 kept-at-rest	At rest with two controls kept on knobs 5 and 6.

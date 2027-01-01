@@ -286,7 +286,7 @@ KITS = {
         'stuff': {'KICK': 'LOW', 'KICK_SHORT': 'LOW', 'RIM': 'WOOD', 'SNARE': 'NOISE', 'SECOND': 'SKIN', 'LOW_PERC': 'SKIN', 'HIGH_PERC': 'METAL', 'TOM': 'SKIN', 'CLOSED_HAT': 'NOISE', 'OPEN_HAT': 'NOISE', 'SHAKER': 'NOISE', 'RIDE': 'WOOD'},
         'drums': {
             'KICK': HUSH | dict(note=30, drop=4.5, drop_time=0.16, hold=0.3, decay=0.27, push=1.4, ring=0.12, noise=0, level=0.8495, follow=0.6, vary=0, role=1),
-            'KICK_SHORT': HUSH | dict(note=36, drop=1.2, drop_time=0.07, hold=0.05, decay=0.17, push=1.15, noise=0, level=0.838, vary=0, role=1),
+            'KICK_SHORT': HUSH | dict(note=38, drop=1.2, drop_time=0.07, hold=0.05, decay=0.17, push=1.15, noise=0, level=0.838, vary=0, role=1),
             'RIM': HUSH | dict(note=90, drop=0.02, decay=0.12, push=1.3, ring=0.5, ratio=0.51, noise=0.2, air=90, air_width=0.3, air_decay=0.05, level=0.568, vary=0.7),
             'LOW_PERC': HUSH | dict(note=53.8, drop=0.34, drop_time=0.08, decay=0.32, push=1.4, ring=2, ratio=2.83, noise=1.5, air=94, air_width=0.35, air_decay=0.13, level=0.4053, follow=1, vary=0.6),
             'SNARE': HUSH | dict(note=54.5, drop=0.313, decay=0.1, tone=0.4, push=1.5, click=0.05, ring=0.4, air=94, air_width=0.6, air_decay=0.3, level=1.65, follow=0.7, vary=0.6, air_attack=0.005),

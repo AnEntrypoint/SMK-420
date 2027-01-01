@@ -5,7 +5,7 @@ What the user asked for stands in `hyperagent/specs/mc-420-smk37.md`, "Sounds". 
 ## The list
 
 Four families of equal weight: PSY, PSYDUB, ROOTS and DEEP. Each has named references, which stand in the spec above and not here: no name of an artist, a record or a device goes into a sound name, the firmware, the
-site or this repository. Each family has 4 basses, 4 leads, 4 stabs, 4 pads and 4 kits: 64 sounds and 16 kits on both instruments.
+site or this repository. Each family has 4 basses, 4 leads, 4 stabs, 4 pads and 4 kits: 64 sounds and 16 kits on both instruments. On the SMK-420 each of them is the first of four under its pad (see "Four sounds on a pad").
 A sound that would sit as well in a neighbouring family belongs there. A sound that does not pass the bar leaves its place empty.
 
 `list.json` is the list. `place` runs from 0 to 15: basses, leads, stabs, pads, best first in each four. `number` belongs to a sound for good once it has passed; 1 to 24 and kits 1 to 6 are the old table's. `look` (bright, long,
@@ -75,15 +75,25 @@ STRINGS in DEEP jumps 6.3 dB on its shape dial against the general limit of 6; i
 
 ## The sound design guide
 
-The owner wants every original to follow the sound design guide (`anentrypoint/sounddesign`), not only the versions. `follows_{psy,psydub,roots,deep}.py` name the guide pages of each sound and kit and compare each setting of those pages with the patch, in the page's own unit: `sweet`, `range`, and a reason where the value is in the range but outside the sweet part. A setting the patch cannot have stands in `not_here` with its reason.
+The owner wants every sound and kit to follow the sound design guide (`anentrypoint/sounddesign`). `follows_{psy,psydub,roots,deep}.py` name the guide pages of each sound and kit and compare each setting of those pages with the patch, in the page's own unit: `sweet`, `range`, and a reason where the value is in the range but outside the sweet part. A setting the patch cannot have stands in `not_here` with its reason.
 `follows_mended.py` holds what a second check corrected and goes over the four. `GUIDE=sounddesign/data python3 guide.py [family...]` must end with 0 open. A changed patch is changed there too. About one row in seven is a measured number and stays as it is until somebody measures again.
 `push` of a voice has no zero in common with the page's dB of drive: the filter takes its input at a quarter of full scale. Where a page asks for drive behind the filter, `dirt` is that field.
 Left outside a page on purpose: the release of HAZE, and the kick length of TAIL.
 
-## Versions and best ranges
+## Four sounds on a pad, and best ranges
 
-`versions.json` holds the SOFT, HARD and WILD version of each passed sound and kit: only the numbers that differ from the original, with the `way` (one of the recipes in `versions_find.py`) and the `page` of the sound design guide it follows. The original is PLAIN and is never changed by it.
-`versions_find.py FAMILY OUT TRIES GATES ROUNDS` searches them: a recipe draws numbers near what its guide page asks, the draft is brought to the original's level, must be darker (SOFT) or brighter (HARD) than it, at least `NEAR` (3.6) from it, 4 from every other sound and version, and then passes the whole of `gate.py`. `MENDS` moves a draft that fails back towards the original step by step. A SOFT bass may ring at its root, as a round bass does. `versions_kits.py` does the same for each drum of a kit and judges the kit as a whole with every bass of its family; a drum for which nothing passes stays the original's.
-`table.py` writes them behind the originals and stops when a sound lacks one; `--draft` fills the gap with the original, for trying the code only.
+Each pad holds four different sounds, each kit pad four different kits: no strengths of one. The first is the one in `list.json` and the family file. The second to fourth stand in `more.json` and `more_kits.json`, one entry a name:
+`family`, `pad` (name of the pad's first sound), `turn` (2, 3 or 4), `kind`, `job`, `thing`, `method`, `moves_by`, `range`, `note`, `pages`, `spans`, `patch` and `look`; a kit has `names`, `stuff`, `drums`, `lasts` and, where it needs them, `echo`, `rumble`, `pump` and `spring` in place of the first three. Its number is that of the pad's first plus 100 * (turn - 1).
+`more.py` reads the first ones and the others into one list. `look.py`, `gate.py`, `kits.py`, `bounds.py`, `guide.py`, `sweet.py` and `table.py` all take it from there; `MORE=folder` lets them read other files, and with `PATCHES=folder` they look for them there.
+- `energy.py` plays every sound with ENERGY at rest, at its calm end and at its wild end: each end must change the sound by 1.5 or more and keep its loudness within 4 dB. `--write` puts the level that evens them out into `energy.json`, which `table.py` writes as `SND_PASSED_ENERGY`. Run `table.py` and `energy.py` again after it.
 
-`sweet.json` comes from `python3 sweet.py FAMILY sweet.json`: twelve knobs at 17 places each, compared with the sound at rest. A place is good while the level stays within 3 dB (6 for FILTER and FILTER ENV, which are meant to take sound away), 2 to 6 kHz does not become the loudest band and RESONANCE does not whistle; for REVERB and DELAY while the tail stays 8 dB under the note. For a knob that rests at zero the range begins where a change is first heard. The numbers are those of the guide's page on macros and playable range. Nobody has checked the ranges by ear.
+How a new sound or kit is made:
+1. Write `drafts_X.py` with a draft for each: the pad, the turn, the guide pages it follows and for each number a span from the page (`'cutoff': (60, 72, 'page | setting')`). Two names under one pad must not be one sound in two strengths: another way of making it, another movement, another job.
+2. `python3 make.py drafts_X.py [NAME...]` searches inside the spans for a patch that passes `gate.judged` and stands apart from all others, and writes `made/X.json`. `python3 make_kits.py drafts_X.py [NAME...]` does the same for kits, drum by drum and then with the basses of the family, and writes `made_kits/X.json`. `TRIES` and `SEED` give it more or other tries.
+3. `python3 more.py FOLDER` joins `FOLDER/made` and `FOLDER/made_kits` into the two files. A measured look stays while the patch is the same.
+4. `python3 look.py more --write` measures the looks, `python3 gate.py` and `python3 kits.py` judge the whole list (names or families as words judge only those), `GUIDE=... python3 guide.py` checks each number against its span, `python3 table.py` writes `passed.h`, then `python3 sweet.py FAMILY sweet.json` measures the best ranges and `table.py` once more puts them in. `python3 bounds.py --write NAME` for each that has passed.
+
+Distances `gate.py` asks for: 5 within a kind of a family, 4.3 within a kind of two families, 4 between kinds of one family.
+`table.py` stops when a pad lacks one of its four, a look is missing or a name has more than 12 letters. `--draft` fills each gap with the first sound of the pad, named `OFF BEAT 2` and so on, for trying the code only.
+
+`sweet.json` comes from `python3 sweet.py FAMILY sweet.json`: twelve knobs at 17 places each, compared with the sound at rest. A place is good while the level stays within 3 dB (6 for FILTER and FILTER ENV, which are meant to take sound away), 2 to 6 kHz does not become the loudest band and RESONANCE does not whistle; for REVERB and DELAY while the tail stays 8 dB under the note. For a knob that rests at zero the range begins where a change is first heard. There is one entry a name; a sound without one shows no range. The numbers are those of the guide's page on macros and playable range. Nobody has checked the ranges by ear.

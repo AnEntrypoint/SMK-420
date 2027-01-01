@@ -236,7 +236,7 @@ static void numbers(void)
         if (!s->home || snd_version_of(s->number)) continue;
         for (uint32_t v = 1; v < SND_VERSIONS; v++) {
             const snd_sound_t *other = snd_sound_numbered(s->number + v * SND_A_VERSION);
-            CHECK(other && snd_version_of(other->number) == v && other->patch.kind == s->patch.kind && !strcmp(other->name, s->name), "sound %s has no version %u of its own", s->name, v);
+            CHECK(other && snd_version_of(other->number) == v && other->patch.kind == s->patch.kind && other->home == s->home && strcmp(other->name, s->name), "the pad of %s has no sound %u of its own", s->name, v + 1u);
         }
     }
     for (uint32_t k = 0; k < SND_KITS; k++) CHECK(SND_KIT_NUMBER[k] && snd_kit_numbered(SND_KIT_NUMBER[k]) == k, "kit %u has number %u, which is missing or taken", k, SND_KIT_NUMBER[k]);

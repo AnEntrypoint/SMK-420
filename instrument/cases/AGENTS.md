@@ -212,7 +212,7 @@ Tried with 'wait N' before the first 'given', N = 0 1 7 19 37 71 133 211, on bot
 - `pad-is-as-bright-as-its-loop-is-loud`: one flash of four reads about 50 ms off at some phases where 10 are allowed. A loud kick of roots-kit
   makes it rare: it still fails at 7 ms on both runs. The cause is not known. Still open.
 
-## Kept controls, versions and BUILD (1 January)
+## Kept controls, the four sounds of a pad and BUILD (1 January)
 
-- `25-kept-on-hand.case` holds the gestures of kept controls, the next version of a sound by its own pad, and BUILD with the drop. New rows of `map.tsv`: KNOB BANK with a held button and a turned control, `K5-K8` `kept`, KNOB BANK with `<`. K6 of KNOB BANK is BUILD and K2 of PATCH is ENERGY on the SMK's side; before, both were the resting knob for the moment.
-- A case that taps the pad of the sound already in hand now gets its next version, where it did nothing before. Pick another pad first, or start from PAD2.
+- `25-kept-on-hand.case` holds the gestures of kept controls, the next sound of a pad by pressing it again, and BUILD with the drop. New rows of `map.tsv`: KNOB BANK with a held button and a turned control, `K5-K8` `kept`, KNOB BANK with `<`. K6 of KNOB BANK is BUILD and K2 of PATCH is ENERGY on the SMK's side; before, both were the resting knob for the moment.
+- A case that taps the pad of the sound already in hand now gets the next sound of that pad, where it did nothing before. Pick another pad first, or start from PAD2.

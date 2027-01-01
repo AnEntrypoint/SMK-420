@@ -1,4 +1,3 @@
-import importlib
 import json
 import pathlib
 import sys
@@ -7,6 +6,7 @@ import numpy as np
 from scipy import signal
 
 import gate
+import more
 from bench import RATE
 from kits import judged, struck
 
@@ -66,21 +66,30 @@ def kit_look(name, kit):
 def main():
     path = pathlib.Path(__file__).parent / 'list.json'
     book, writes = json.loads(path.read_text()), '--write' in sys.argv
-    for family in (a for a in sys.argv[1:] if a != '--write'):
-        sounds = importlib.import_module(family).SOUNDS
-        for name, sound in sounds.items():
+    asked = [a for a in sys.argv[1:] if a != '--write']
+    made = {what: more.read(what) for what in more.FILES}
+    for family in (f for f in gate.FAMILIES if f in asked or 'more' in asked):
+        mine = lambda what: {n: e for n, e in more.every(what).items() if e['family'] == family and (family in asked or e['turn'] > 1)}
+        for name, sound in mine('sounds').items():
             found, raw = look(name, sound)
+            if name in made['sounds']:
+                made['sounds'][name]['look'] = found
             print(f'{family:7} {name:13} {found} {raw}')
             for entry in book['sounds']:
                 if writes and entry['name'] == name and entry['family'].lower() == family and entry['state'] == 'passed':
                     entry['look'] = found
-        for name, kit in getattr(importlib.import_module(family), 'KITS', {}).items():
+        for name, kit in mine('kits').items():
             found, drums = kit_look(name, kit)
+            if name in made['kits']:
+                made['kits'][name] |= {'look': found, 'lasts': {drum: about['lasts'] for drum, about in drums.items()}}
             print(f'{family:7} kit {name:13} {found} {drums}')
             for entry in book['kits']:
                 if writes and entry['name'] == name and entry['family'].lower() == family and entry['state'] == 'passed':
                     entry['look'], entry['drums'] = found, drums
     if writes:
+        for what, entries in made.items():
+            if entries:
+                more.write(what, entries)
         rows = lambda key: ',\n'.join('  ' + json.dumps(e, separators=(',', ':'), ensure_ascii=False) for e in book[key])
         path.write_text('{\n "look":' + json.dumps(book['look']) + ',\n "families":' + json.dumps(book['families']) + ',\n "sounds":[\n' + rows('sounds') + '\n ],\n "kits":[\n' + rows('kits') + '\n ]\n}\n')
 

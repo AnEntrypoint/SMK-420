@@ -80,7 +80,7 @@ fn move_everything(k: &mut Keyboard) {
     k.wait(1500);
 }
 
-fn play(package: &[u8], folder: &str, pictures: &str, notes_of: [&[u8]; 5], drums: usize, shift: u64, moves: bool, set: Option<(u8, i32)>) -> Run {
+fn play(package: &[u8], folder: &str, pictures: &str, notes_of: [&[u8]; 5], drums: usize, shift: u64, moves: bool, set: Option<(u8, u8, u8)>) -> Run {
     let cost = symbol(folder, "instrument_cost").expect("instrument_cost");
     let hands_at = symbol(folder, "hands_cost").expect("hands_cost");
     let sound = symbol(folder, "smk_sound").expect("smk_sound");
@@ -89,13 +89,18 @@ fn play(package: &[u8], folder: &str, pictures: &str, notes_of: [&[u8]; 5], drum
     for channel in 0..5u8 { for control in [91, 93, 71, 75] { k.send(&[0xB0 | channel, control, 90]); } }
     k.wait(200);
     if moves { move_everything(&mut k); }
-    if let Some((family, energy)) = set {
+    if let Some((family, column, turn)) = set {
+        let strike = |k: &mut Keyboard, pad: u8| { k.pad(pad, 3000); k.pad(pad, 0); };
         k.button(PATCH, true);
         k.wait(400);
-        k.key(family, true);
-        k.key(family, false);
-        k.wait(200);
-        for _ in 0..energy.abs() { k.knob(1, energy.signum()); }
+        k.knob(0, -30);
+        for _ in 0..family { k.knob(0, 4); }
+        for pad in [0, 4, 8, 12].map(|row| row + column) { strike(&mut k, pad ^ 1); for _ in 0..=turn { strike(&mut k, pad); } }
+        k.knob(0, 40);
+        strike(&mut k, (family * 4 + column) ^ 1);
+        for _ in 0..=turn { strike(&mut k, family * 4 + column); }
+        k.picture(&format!("fourths-{family}-{column}-{turn}"));
+        for _ in 0..4 { k.knob(1, 40); }
         k.button(PATCH, false);
         k.wait(400);
         for channel in 0..5u8 { for control in [91, 93, 71, 75] { k.send(&[0xB0 | channel, control, 90]); } }
@@ -215,10 +220,10 @@ fn play(package: &[u8], folder: &str, pictures: &str, notes_of: [&[u8]; 5], drum
     Run { worst, acts, blocks, most, mean, hands, shown, moves, starved, late: k.word(sound + 4) - late, loudest: k.loudest() }
 }
 
-fn strengths(package: &[u8], a: &[String], n: usize, r: &mut Report) -> ! {
-    let family = ["PSY", "PSYDUB", "ROOTS", "DEEP"][n];
-    let plays: Vec<(&str, Run)> = std::thread::scope(|s| {
-        let all: Vec<_> = [("SOFT", -1), ("HARD", 1), ("WILD", 2)].iter().map(|&(word, places)| s.spawn(move || (word, play(package, &a[3], &a[2], CHORDS, 12, 0, false, Some((n as u8, places)))))).collect();
+fn fourths(package: &[u8], a: &[String], n: u8, r: &mut Report) -> ! {
+    let (family, turn) = (["PSY", "PSYDUB", "ROOTS", "DEEP"][n as usize / 4], n % 4);
+    let plays: Vec<(String, Run)> = std::thread::scope(|s| {
+        let all: Vec<_> = (0..4u8).map(|column| s.spawn(move || (format!("PAD {}, {}", column + 1, ["FIRST", "SECOND", "THIRD", "FOURTH"][turn as usize]), play(package, &a[3], &a[2], CHORDS, 12, 0, false, Some((n / 4, column, turn)))))).collect();
         all.into_iter().map(|t| t.join().unwrap()).collect()
     });
     for (word, run) in &plays {
@@ -235,10 +240,10 @@ fn main() {
     let mut r = Report::default();
     let half = std::env::var("HALF_FRAMES").ok().and_then(|v| v.parse::<u32>().ok()).unwrap_or(32);
     println!("  halves of {half} frames");
-    const PLAIN: Option<(u8, i32)> = None;
-    if let Some(n) = std::env::var("STRENGTHS").ok().and_then(|v| v.parse::<usize>().ok()) { strengths(&package, &a, n, &mut r); }
+    const FIRST: Option<(u8, u8, u8)> = None;
+    if let Some(n) = std::env::var("FOURTHS").ok().and_then(|v| v.parse::<u8>().ok()) { fourths(&package, &a, n, &mut r); }
     let runs: Vec<(usize, u64, Run)> = std::thread::scope(|s| {
-        let all: Vec<_> = [(0usize, 0u64, false), (4, 0, false), (12, 0, false), (12, 3, false), (12, 0, true)].iter().map(|&(drums, shift, moves)| { let (p, a) = (&package, &a); s.spawn(move || (drums, shift, play(p, &a[3], &a[2], if drums == 0 { NORMAL } else { CHORDS }, if drums == 0 { 3 } else { drums }, shift, moves, PLAIN))) }).collect();
+        let all: Vec<_> = [(0usize, 0u64, false), (4, 0, false), (12, 0, false), (12, 3, false), (12, 0, true)].iter().map(|&(drums, shift, moves)| { let (p, a) = (&package, &a); s.spawn(move || (drums, shift, play(p, &a[3], &a[2], if drums == 0 { NORMAL } else { CHORDS }, if drums == 0 { 3 } else { drums }, shift, moves, FIRST))) }).collect();
         all.into_iter().map(|t| t.join().unwrap()).collect()
     });
     for (drums, shift, run) in &runs {

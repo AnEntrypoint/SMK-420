@@ -9,6 +9,8 @@ import sys
 here = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(here), os.environ.get('PATCHES', str(here / 'families'))]
 sys.dont_write_bytecode = True
+import more
+
 FAMILIES = ('psy', 'psydub', 'roots', 'deep')
 GUIDE = pathlib.Path(os.environ.get('GUIDE', here.parents[3] / 'sounddesign/data'))
 
@@ -93,6 +95,33 @@ def checked(family):
     return lines, wrong
 
 
+def spans_of(entry):
+    if 'patch' in entry:
+        return [(field, entry['patch'].get(field, 0), span) for field, span in entry.get('spans', {}).items()]
+    return [(f'{drum} {field}', entry['drums'][drum].get(field, 0), span) for drum, spans in entry.get('spans', {}).items() for field, span in spans.items()]
+
+
+def within(family):
+    lines, wrong = [], []
+    for what in more.FILES:
+        for name, entry in more.read(what).items():
+            if entry['family'] != family:
+                continue
+            spans, pages = spans_of(entry), entry.get('pages', [])
+            if not spans or not pages:
+                wrong.append(f'{name}: no page named')
+            named = {span[2].split('|')[0].strip() for _, _, span in spans} - {'own'}
+            wrong += [f'{name}: no page {page}' for page in sorted(named | set(pages)) if GUIDE.exists() and not (GUIDE / f'{page}.json').exists()]
+            for field, number, (low, high, why) in spans:
+                if field.split()[-1] == 'level':
+                    continue
+                at = 'span' if low - 1e-3 <= number <= high + 1e-3 else 'OUTSIDE'
+                lines.append((name, *(part.strip() for part in why.split('|', 1)), field, number, (low, high), at))
+                if at == 'OUTSIDE':
+                    wrong.append(f'{name}: {field} is {number:.4g}, {why} asks for {low} to {high}')
+    return lines, wrong
+
+
 def main():
     bad = 0
     for family in sys.argv[1:] or FAMILIES:
@@ -100,7 +129,11 @@ def main():
         for line in lines:
             print(family, *line, sep=' | ')
         count = {w: sum(l[6] == w for l in lines) for w in ('sweet', 'range', 'OUTSIDE')}
-        print(family, len(lines), 'rows', count, len(wrong), 'open')
+        more_lines, more_wrong = within(family)
+        for line in more_lines:
+            print(family, *line, sep=' | ')
+        wrong += more_wrong
+        print(family, len(lines), 'rows', count, 'and', len(more_lines), 'numbers of the new ones,', len(wrong), 'open')
         for w in wrong:
             print('  OPEN', w)
         bad += len(wrong)

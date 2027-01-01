@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-import importlib
 import json
 import pathlib
 import subprocess
@@ -8,27 +7,16 @@ import sys
 import numpy as np
 
 here = pathlib.Path(__file__).resolve().parent
-sys.path[:0] = [str(here), str(here / 'families'), str(here.parent)]
+sys.path[:0] = [str(here), str(here.parent)]
 sys.dont_write_bytecode = True
+import more
 from bench import RATE, TOP, PART, WORK, apart, even, print_of, render
 from gate import AIR, READY, cut, eighths, groove, level, loudest
 from bench import measured
 
 KNOBS = ('reverb', 'delay', 'filter', 'resonance', 'drive', 'shape', 'length', 'width', 'motion', 'envelope', 'bite', 'sub_noise')
-WORDS = ('PLAIN', 'SOFT', 'HARD', 'WILD')
 PLACES = 17
 HEARD, LOUDER, DROWNS, FAINT, STICKS = 1.0, 3.0, -8.0, -34.0, 12.0
-
-
-def sounds(family):
-    made = importlib.import_module(family).SOUNDS
-    versions = json.loads((here / 'versions.json').read_text())['sounds']
-    for name, sound in made.items():
-        for word in WORDS:
-            if word == 'PLAIN':
-                yield name, word, sound
-            elif word in versions.get(name, {}):
-                yield name, word, {**sound, 'patch': {**sound['patch'], **versions[name][word]['patch']}}
 
 
 def rests():
@@ -102,21 +90,23 @@ def main():
     family, out = sys.argv[1], pathlib.Path(sys.argv[2])
     found = json.loads(out.read_text()) if out.exists() else {}
     wanted, start = sys.argv[3:], rests()
-    number = {e['name']: e['number'] for e in json.loads((here / 'list.json').read_text())['sounds']}
-    for name, word, sound in sounds(family):
-        if wanted and name not in wanted or (not wanted and word in found.get(name, {})):
+    number = more.numbers('sounds')
+    for name, sound in more.every('sounds').items():
+        if sound['family'] != family or name not in number or (name not in wanted if wanted else name in found):
             continue
+        if number[name] not in start:
+            sys.exit(f'sweet: number {number[name]} ({name}) is not in passed.h, run table.py first')
         row = {}
-        own = start[number[name] + 100 * WORDS.index(word)]
+        own = start[number[name]]
         for knob in KNOBS:
             takes, held = turned(name, sound, knob, own[knob])
             marks, said = good(takes, held, knob, sound['kind'])
             row[knob] = zone(marks, knob, own[knob])
             if wanted:
-                print(name, word, knob, row[knob], ''.join('-.+'[m + 1] for m in marks), said)
-        found.setdefault(name, {})[word] = row
+                print(name, knob, row[knob], ''.join('-.+'[m + 1] for m in marks), said)
+        found[name] = row
         out.write_text(json.dumps(found))
-        print(name, word, row, flush=True)
+        print(name, row, flush=True)
 
 
 if __name__ == '__main__':

@@ -15,7 +15,6 @@ static const char SCR_ARP_NAME[ARP_RATES][8] = {"ROLL", "1/1", "1/2", "1/4", "1/
 static const char SCR_WAY_NAME[5][8] = {"UP", "DOWN", "UP DOWN", "RANDOM", "PLAYED"};
 static const char SCR_REPEAT_NAME[REPEAT_RATES][8] = {"NATURAL", "1/4", "1/4T", "1/8", "1/8T", "1/16", "1/16T", "1/32", "1/32T"};
 static const char SCR_SCALE_NAME[SCALES][12] = {"MINOR", "PHRYGIAN", "DORIAN", "HARMONIC", "PENTATONIC", "MAJOR", "BLUES", "WHOLE"};
-static const char SCR_VERSION_NAME[4][9] = {"SOFT", "PLAIN", "HARD", "WILD"};
 static const char SCR_SOUND_NAME[SOUND_COUNT][8] = {"BASS", "LEAD", "STAB", "PAD", "DRUMS"};
 static const char *scr_kit_name(uint32_t number) { uint32_t kit = snd_kit_numbered(number); return kit < SND_KITS ? SND_KIT_NAME[kit] : ""; }
 static const char *scr_sound_name(uint32_t number) { const snd_sound_t *sound = snd_sound_numbered(number); return sound ? sound->name : ""; }
@@ -98,7 +97,6 @@ static const char *scr_given_at(screen_live_t *s, const instrument_t *i, const w
     case J_RATE: return SCR_RATE_NAME[place];
     case J_SPEED: return SCR_SPEED_NAME[place];
     case J_BEATS: return SCR_BEAT_NAME[place];
-    case J_ENERGY: return SCR_VERSION_NAME[place];
     case J_MOD_RATE: return SCR_MOD_NAME[place];
     case J_ARP_RATE: return SCR_ARP_NAME[place];
     case J_ARP_DIRECTION: return SCR_WAY_NAME[place];
@@ -400,7 +398,6 @@ static void screen_player(screen_live_t *s, const instrument_t *i, uint32_t now_
     v->tempo = (uint16_t)((i->beat.follows ? i->beat.far_bpm : i->beat.bpm) / 100u);
     v->link = i->out.linked ? SCR_LINK_THERE : SCR_LINK_NONE;
     v->sound = set_sound(&i->now, sound)->name;
-    v->version = (uint8_t)snd_version_of(set_sound(&i->now, sound)->number);
     v->family = SCR_SOUND_NAME[sound];
     screen_patches(i, v);
     v->filled = 0;
