@@ -151,8 +151,6 @@ tap PAD16
 wait 60
 tap PAD2
 wait 60
-tap PAD2
-wait 60
 up PATCH
 wait 500
 
@@ -194,8 +192,6 @@ tap PAD14
 wait 60
 tap PAD3
 wait 60
-tap PAD3
-wait 60
 up PATCH
 wait 500
 
@@ -212,8 +208,6 @@ tap PAD13
 wait 60
 tap PAD1
 wait 60
-tap PAD1
-wait 60
 up PATCH
 wait 500
 
@@ -226,8 +220,6 @@ wait 60
 tap PAD11
 wait 60
 tap PAD15
-wait 60
-tap PAD3
 wait 60
 tap PAD3
 wait 60
