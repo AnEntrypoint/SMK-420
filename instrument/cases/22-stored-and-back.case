@@ -252,6 +252,7 @@ both level like alone within 3 from 1200
 case a-take-under-gate-sounds-as-played
 covers note-repeat@tap k1-k3-k6@note-repeat
 in S K
+given roots-kit
 given dry
 tap REP
 wait 600

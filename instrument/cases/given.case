@@ -259,3 +259,27 @@ tap PAD2
 wait 60
 up PATCH
 wait 500
+
+given bright-comp
+down PATCH
+given hold
+turn K1 4 over 600
+wait 100
+tap PAD10
+wait 60
+tap PAD13
+wait 60
+tap PAD4
+wait 60
+up PATCH
+wait 500
+
+given sparse-kit
+down PATCH
+given hold
+turn K1 16 over 600
+wait 100
+tap PAD16
+wait 60
+up PATCH
+wait 500

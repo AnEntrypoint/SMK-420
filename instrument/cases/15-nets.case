@@ -295,6 +295,7 @@ on sound
 case moves-come-back-with-a-moment
 covers k4:s low-c..a@patch
 in S
+given psy-standing
 given bass-alone
 turn K4 -60 over 700
 wait 2500

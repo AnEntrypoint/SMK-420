@@ -5,7 +5,7 @@ k2	K2	S K	DELAY	0	100	0	-	lead short	high level over rest by 5 from 900 or silen
 k2	K2	M A	DELAY	-	-	-	tap BT	message	radio turns 16 21	-	stays
 k3:s	K3	S K	TIME	"1/64"	"1/2"	"1/8."	dial K2 80	lead click	high time over rest by 600 to 650; low differs from rest	-	stays
 k3:m	K3	M A	TIME	-	-	-	tap BT	message	radio turns 16 22	-	stays
-k4:s	K4	S K	FILTER	-100	100	0	-	bass	low brightness under rest by 1; high thinner than rest	-	repeats
+k4:s	K4	S K	FILTER	-100	100	0	-	bass	low brightness under rest by 0.5; high thinner than rest	-	repeats
 k4:m	K4	M A	HIGHPASS	-	-	-	tap BT	message	radio turns 16 23	-	stays
 k5	K5	S K	RESONANCE	0	100	-	dial K4 -40	bass	high brightness over low by 0.3	-	repeats
 k5	K5	M A	RESONANCE	-	-	-	tap BT	message	radio turns 16 24	-	repeats

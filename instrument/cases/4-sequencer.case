@@ -226,7 +226,7 @@ ended silent
 case beat-from-held-keys
 covers note-repeat@tap k1-k3-k6@note-repeat
 in S K
-given roots-kit
+given sparse-kit
 given dry
 tap REP
 light REP on
