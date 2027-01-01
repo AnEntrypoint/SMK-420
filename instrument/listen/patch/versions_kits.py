@@ -157,8 +157,14 @@ def main():
                 else:
                     drums[drum] = p
                     why.append(drum)
-            wrong, _, _ = kits.judged(f'{name} {word}', kit | {'drums': drums})
-            wrong += kits.together(family, {name: kit | {'drums': drums}}, modules[family].SOUNDS)
+            for _ in range(4):
+                wrong, _, _ = kits.judged(f'{name} {word}', kit | {'drums': drums})
+                wrong += kits.together(family, {name: kit | {'drums': drums}}, modules[family].SOUNDS)
+                back = [d for d, _, _ in kept if any(d in w.replace(',', ' ').replace(':', ' ').split() for w in wrong)][-1:]
+                if not back:
+                    break
+                drums[back[0]] = kit['drums'][back[0]]
+                kept, why = [k for k in kept if k[0] != back[0]], why + back
             print(name, word, 'changed', len(kept), 'as before', why, 'wrong', wrong, flush=True)
             if wrong or len(kept) < 8:
                 continue

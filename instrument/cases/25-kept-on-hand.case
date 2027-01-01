@@ -239,3 +239,52 @@ wait 800
 listen again 1400
 during again at 100 tap U1 900
 again same as plain
+
+case the-fifth-asks-which-one-goes
+covers knob-bank@any-held-button-or-pad,-and-a-control-just-turned
+in S
+down FX
+wait 400
+dial K1 40
+wait 100
+tap KB
+wait 100
+up FX
+wait 1500
+down FX
+wait 400
+dial K6 40
+wait 100
+tap KB
+wait 100
+up FX
+wait 1500
+down FX
+wait 400
+dial K7 40
+wait 100
+tap KB
+wait 100
+up FX
+wait 1500
+down FX
+wait 400
+dial K8 40
+wait 100
+tap KB
+wait 100
+up FX
+wait 1500
+down FX
+wait 400
+dial K4 40
+wait 100
+tap KB
+wait 100
+turn K6 10 over 200
+wait 200
+up FX
+wait 1500
+knob K5 named TAIL
+knob K6 named TONE
+knob K7 named WARBLE

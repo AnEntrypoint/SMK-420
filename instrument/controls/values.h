@@ -327,6 +327,10 @@ SND_RARE static int32_t built(const set_t *s, uint32_t job, int32_t value)
     int32_t build = s->value[0][J_BUILD], opens = build * 9 / 32, more = job == J_ALL_FILTER ? VALUE_MIDDLE + opens : job == J_NOISE ? (build - BUILD_NOISE_FROM) * 3 / 4 : job == J_CLOUD ? build * 3 / 8 : 0;
     return build && more > value ? more : value;
 }
+SND_RARE static void rig_built(snd_rig_t *r, const set_t *s)
+{
+    for (uint32_t n = 0; n < sizeof BUILT; n++) for (uint32_t i = 0; i < sizeof SHARED_OF / sizeof SHARED_OF[0]; i++) if (SHARED_OF[i].job == BUILT[n]) snd_rig_shared(r, SHARED_OF[i].control, built(s, BUILT[n], s->value[0][BUILT[n]]));
+}
 static uint32_t built_roll(const set_t *s)
 {
     static const int16_t FROM[BUILD_ROLLS] = {VALUE_TOP / 2, VALUE_TOP * 3 / 4, VALUE_TOP * 15 / 16};
@@ -338,8 +342,7 @@ static uint32_t built_roll(const set_t *s)
 static void rig_apply(snd_rig_t *r, const set_t *s, uint32_t sound, uint32_t job, float beat_seconds)
 {
     int32_t value = s->value[slot_of(job, sound)][job];
-    if (job == J_BUILD) { for (uint32_t n = 0; n < sizeof BUILT; n++) rig_apply(r, s, 0, BUILT[n], beat_seconds); return; }
-    if (job == J_ALL_FILTER || job == J_NOISE || job == J_CLOUD) value = built(s, job, value);
+    if (job == J_BUILD || job == J_ALL_FILTER || job == J_NOISE || job == J_CLOUD) { rig_built(r, s); return; }
     if (job == J_WIDTH && sound < SOUND_DRUMS) { snd_rig_set(r, sound, SND_WIDTH, value); snd_part_spread(&r->part[sound], spread_of(&set_sound(s, sound)->patch, value)); return; }
     for (uint32_t i = 0; i < sizeof RIG_OF / sizeof RIG_OF[0]; i++) if (RIG_OF[i].job == job) { snd_rig_set(r, sound, RIG_OF[i].control, value); return; }
     for (uint32_t i = 0; i < sizeof SHARED_OF / sizeof SHARED_OF[0]; i++) if (SHARED_OF[i].job == job) { snd_rig_shared(r, SHARED_OF[i].control, value); return; }
