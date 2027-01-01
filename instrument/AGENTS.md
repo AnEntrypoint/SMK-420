@@ -80,6 +80,7 @@ Nothing is published or opened upstream.
 
 ## Time on the first core and the state at power-on
 
+- `fit` plays PLAIN. The same heaviest play in SOFT, HARD and WILD runs in the job `strengths` of `firmware`, one machine a family, on the kept package: together they take longer than the build's own plays.
 - One run of `fit` gives one draw, not the worst case. Which note starts, loop strikes and moves share a block depends on where
   the blocks fall against the input, and a change of screen wording alone moves that. The same package begun at 16 points of a
   block read 425.5 to 437.5 us (36e0b23) and 432.2 to 453.6 us (2bce223), so 2bce223 goes past 445 us at some of them (run
