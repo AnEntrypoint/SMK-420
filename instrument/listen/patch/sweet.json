@@ -52,7 +52,7 @@
  "INHALE":{
   "PLAIN":{"reverb":[7,16],"delay":[5,16],"filter":[6,12],"resonance":[2,16],"drive":[1,16],"shape":[0,8],"length":[0,16],"width":[13,16],"motion":[0,16],"envelope":[5,16],"bite":[10,16],"sub_noise":[0,16]},
   "SOFT":{"reverb":[6,16],"delay":[4,16],"filter":[1,15],"resonance":[1,13],"drive":[4,16],"shape":[0,16],"length":[0,16],"width":[0,16],"motion":[0,16],"envelope":[1,16],"bite":[6,12],"sub_noise":[2,16]},
-  "HARD":{"reverb":[8,16],"delay":[5,16],"filter":[1,14],"resonance":[0,16],"drive":[9,16],"shape":[0,16],"length":[0,16],"width":[14,16],"motion":[0,16],"envelope":[0,16],"bite":[0,16],"sub_noise":[1,16]},
+  "HARD":{"reverb":[8,16],"delay":[6,16],"filter":[6,12],"resonance":[2,12],"drive":[6,16],"shape":[0,12],"length":[0,16],"width":[12,16],"motion":[0,16],"envelope":[4,16],"bite":[9,16],"sub_noise":[0,15]},
   "WILD":{"reverb":[8,16],"delay":[12,16],"filter":[1,13],"resonance":[0,12],"drive":[0,16],"shape":[0,16],"length":[0,16],"width":[14,16],"motion":[0,16],"envelope":[0,16],"bite":[0,16],"sub_noise":[3,14]}},
  "SLOW BLOCK":{
   "PLAIN":{"reverb":[3,16],"delay":[3,15],"filter":[0,14],"resonance":[0,14],"drive":[6,16],"shape":[2,12],"length":[0,16],"width":[0,16],"motion":[0,16],"envelope":[0,16],"bite":[0,16],"sub_noise":[3,16]},

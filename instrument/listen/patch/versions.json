@@ -208,7 +208,7 @@
   },
   "INHALE": {
    "SOFT": {"way": "far", "page": "evolving-pad", "patch": {"sine": 0.5565, "noise": 0.3421, "bite": 0.35, "cutoff": 104.8, "resonance": 0.3688, "contour": -8.151, "attack": 0.474, "release": 0.02469, "open_attack": 0.4099, "motion": 0.6669, "level": 0.426}},
-   "HARD": {"way": "edge", "page": "saturation-and-clipping", "patch": {"pulse": 0.4429, "duty": 0.434, "cutoff": 118, "resonance": 0.6875, "attack": 0.1, "ratio": 4, "push": 1.781, "level": 0.1211, "press": 0.7666, "dirt": 0.3787}},
+   "HARD": {"way": "open", "page": "filters-and-key-tracking", "patch": {"sine": 0.5354, "duty": 0.7129, "noise": 0.8393, "bite": 0.9507, "cutoff": 118, "resonance": 0.4185, "attack": 0.2029, "open_decay": 0.00576, "spread": 0.9372, "motion": 0.7762, "push": 0.5614, "level": 0.199, "strike": 0.393, "band": 0.7736}},
    "WILD": {"way": "clang", "page": "bells-and-mallets", "patch": {"sine": 0.8303, "bite": 0.5, "cutoff": 118, "release": 0.8, "open_decay": 0.2067, "motion_pitch": 0.3273, "ratio": 1.43, "level": 0.2712, "press": 0.7788, "strike": 1, "puff": 0.5113, "bend": 2.637, "bend_time": 0.01242}}
   },
   "SLOW BLOCK": {
