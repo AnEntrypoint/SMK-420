@@ -8958,7 +8958,7 @@
    "bite": 0,
    "cutoff": 69.8391,
    "resonance": 0.7043,
-   "contour": -0.0765,
+   "contour": 0,
    "track": 0.2,
    "attack": 0.0598,
    "decay": 8.8029,
@@ -9534,7 +9534,7 @@
    "moving": 0.12
   }
  },
- "SNAPPED BAND": {
+ "RUBBER BAND": {
   "family": "psy",
   "kind": "lead",
   "pad": "TALKER",
@@ -12216,7 +12216,7 @@
    "mouth_to_high": 80,
    "mouth_time": 0.1,
    "motion_mouth": 0,
-   "beats": 3.2071,
+   "beats": 3,
    "dirt": 0.0313
   },
   "spans": {
@@ -12620,7 +12620,7 @@
    "detune": 0,
    "interval": 0,
    "spread": 0,
-   "motion": 0.9429,
+   "motion": 0.9,
    "speed": 8.0583,
    "motion_open": 11.0782,
    "motion_duty": 0,
@@ -12661,7 +12661,7 @@
    "mouth_to_high": 80,
    "mouth_time": 0.1,
    "motion_mouth": 0,
-   "beats": 0.2558,
+   "beats": 0.25,
    "dirt": 0
   },
   "spans": {

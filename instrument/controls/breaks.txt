@@ -342,3 +342,4 @@ instrument.h|link_test.c|i->macro_waits = i->macro_last = 0;\n    if (!knob_turn
 values.h|homes_test.c|if (job == J_ENERGY) { for (uint32_t k = 0; k < SOUND_DRUMS; k++) rig_energy(r, s, k); snd_drums_energy(&r->drums, snd_two_sided(s->value[0][J_ENERGY])); return; }|if (job == J_ENERGY) { for (uint32_t k = 0; k < SOUND_DRUMS; k++) rig_energy(r, s, k); return; }
 values.h|homes_test.c|    rig_energy(r, s, sound);\n    snd_part_tempo|    snd_part_tempo
 instrument.h|homes_test.c|        set_kit_beside(&i->now, number);|        set_kit_to(&i->now, number), set_drums(&i->now);
+instrument.h|instrument_test.c|(job == J_INTERVAL \p\p job == J_SPEED \p\p job == J_BEND_TIME) && inside|(job == J_INTERVAL \p\p job == J_SPEED) && inside

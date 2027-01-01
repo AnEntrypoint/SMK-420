@@ -292,13 +292,14 @@ SND_RARE static void patch_goes_back(instrument_t *i, uint32_t sound, uint32_t j
     const snd_patch_t *own = &set_sound(&i->now, sound)->patch;
     snd_part_t *part = &i->rig->part[sound];
     if (job == J_INTERVAL) { part->target[SND_INTERVAL] = part->patch.interval = own->interval; return; }
+    if (job == J_BEND_TIME) { part->patch.bend_time = own->bend_time; return; }
     part->patch.speed = own->speed;
     snd_part_tempo(part, beat_seconds(i));
 }
 
 static void instrument_apply(instrument_t *i, uint32_t sound, uint32_t job)
 {
-    if (sound < SOUND_DRUMS && (job == J_INTERVAL || job == J_SPEED) && inside_untouched(i, sound, job)) patch_goes_back(i, sound, job);
+    if (sound < SOUND_DRUMS && (job == J_INTERVAL || job == J_SPEED || job == J_BEND_TIME) && inside_untouched(i, sound, job)) patch_goes_back(i, sound, job);
     else rig_apply(i->rig, &i->now, sound, job, beat_seconds(i));
 }
 
