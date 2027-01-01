@@ -289,8 +289,12 @@ static void half_the_rate_joins(void)
     static float played[3][HEARD * SND_BLOCK];
     static snd_drums_t ready;
     double worst = -200.0, bright = 0.0, deepest = -200.0;
-    for (uint32_t s = 0; s < SND_KITS; s++) {
-        snd_drums_start(&drums, SND_KIT[s], 5);
+    static snd_drum_t bright_kit[SND_DRUMS];
+    memcpy(bright_kit, SND_KIT[0], sizeof bright_kit);
+    for (uint32_t drum = SND_CLOSED_HAT; drum <= SND_OPEN_HAT; drum++) bright_kit[drum] = (snd_drum_t){.air = 128.0f, .air_width = 0.9f, .air_high = 0.9f, .air_decay = 0.2f, .noise = 1.0f, .level = 0.6f, .push = 1.0f, .name = "Hat in air"};
+    for (uint32_t s = 0; s <= SND_KITS; s++) {
+        const snd_drum_t *of = s < SND_KITS ? SND_KIT[s] : bright_kit;
+        snd_drums_start(&drums, of, 5);
         for (uint32_t block = 0; block < MADE; block++) run(0, SND_BLOCK);
         ready = drums;
         for (uint32_t drum = 0; drum < SND_DRUMS; drum++) for (uint32_t way = 0; way < 2; way++) {
@@ -328,9 +332,9 @@ static void half_the_rate_joins(void)
             worst = fmax(worst, apart);
             deepest = fmax(deepest, apart < -14.0 ? -200.0 : under);
             bright = fmin(bright, loss);
-            CHECK(apart < -14.0 || under < -29.0, "kit %u drum %u %s at half the rate may be heard as another drum: below 700 Hz %.1f dB from the same band, %.1f dB under the whole drum, way %u", s, drum, SND_KIT[s][drum].name, apart, under, way);
-            CHECK(loss > -9.0 && loss < 3.0, "%s at half the rate has %.1f dB above 5 kHz, way %u", SND_KIT[s][drum].name, loss, way);
-            CHECK(jolt < 1.3 * before + 0.03, "%s clicks as its rate changes: %.4f, %.4f without", SND_KIT[s][drum].name, jolt, before);
+            CHECK(apart < -14.0 || under < -29.0, "kit %u drum %u %s at half the rate may be heard as another drum: below 700 Hz %.1f dB from the same band, %.1f dB under the whole drum, way %u", s, drum, of[drum].name, apart, under, way);
+            CHECK(loss > -9.0 && loss < 3.0, "%s at half the rate has %.1f dB above 5 kHz, way %u", of[drum].name, loss, way);
+            CHECK(jolt < 1.3 * before + 0.03, "%s clicks as its rate changes: %.4f, %.4f without", of[drum].name, jolt, before);
         }
     }
     printf("drums at half the rate: below 700 Hz at most %.1f dB from the same band, where over -14 at most %.1f dB under the whole drum; %.1f dB above 5 kHz\n", worst, deepest, bright);
