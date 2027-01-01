@@ -48,6 +48,11 @@ export const DEMOS = [
     ...script(s => s.say('Hold the pad for two seconds. The loop is erased.').hold(0, 2250).wait(2200).say('Tap <. It is back.').tap(B.BACK).wait(2200)), ends: { plays: [0], sounds: true } },
   { id: 'drop', title: 'Take everything away and drop', short: 'Hold KNOB BANK and turn K4 forward. Tap KNOB BANK for the drop.', before: script(loop).events,
     ...script(s => s.say('Hold KNOB BANK and turn K4. The low end goes away.').down(B.KNOB_BANK).wait(500).turn(3, 6200, 3200).wait(200).up(B.KNOB_BANK).wait(900).say('Tap KNOB BANK. Everything is back at once.').tap(B.KNOB_BANK).wait(3200)), ends: { plays: [0], sounds: true } },
+  { id: 'build', title: 'Build up with one knob', short: 'Hold KNOB BANK and turn K6 slowly to the end. Tap KNOB BANK for the drop.', before: script(loop).events,
+    ...script(s => s.say('Hold KNOB BANK and turn K6. The lows go, noise comes, the last notes roll.').down(B.KNOB_BANK).wait(500).turn(5, 16400, 6000).wait(300).up(B.KNOB_BANK).say('Tap KNOB BANK. Everything is back at once.').tap(B.KNOB_BANK).wait(3200)), ends: { plays: [0], sounds: true } },
+  { id: 'hand', title: 'Keep a control on hand', short: 'Hold FX, turn K7, tap KNOB BANK. WARBLE is now on knob 5.', before: script(loop).events,
+    ...script(s => s.say('Hold FX and turn K7.').down(B.FX).wait(700).turn(6, 5000, 800).wait(600).say('Tap KNOB BANK. WARBLE goes to knob 5.').tap(B.KNOB_BANK).wait(1400).up(B.FX).wait(900).say('Knob 5 turns it with nothing held.').turn(4, 7000, 1500).wait(1500)
+      .say('Hold < and tap KNOB BANK: the knobs have their old jobs back.').down(B.BACK).wait(500).tap(B.KNOB_BANK).wait(900).up(B.BACK).wait(1500)), ends: { plays: [0], sounds: true } },
   { id: 'keep', title: 'Keep what you just played', short: 'Nothing was recording? Hold SEQ and press an empty pad.', before: script(loop).events,
     ...script(s => { stab(s); s.wait(1000).say('Play something. Nothing records.').bar(BEAT, [[0, 26, 0.3], [0.75, 29, 0.3], [1.5, 26, 0.3], [2.5, 31, 0.3]]).wait(4 * BEAT).say('Hold SEQ and press the faint green pad. It plays as a loop.').down(B.SEQ).wait(500).pad(1).wait(400).up(B.SEQ).wait(3500); }), ends: { plays: [0, 1], sounds: true } },
   { id: 'store', title: 'Store a set and load it', short: 'Stop the loops. Hold OCTAVE − and + for a second, then press OCTAVE +.', before: script(loop).events,

@@ -141,7 +141,7 @@ for (const c of CONTROLS) for (const r of c.rows) if (r.setup !== 'mc' && !bad.t
   if (at < 0 || !/^<dt>[^]*?<\/dt><dd><strong class="mark">/.test(part.slice(at, at + 400))) no('controls.html', c.id + ', ' + r.how + ': not played right, but without a mark');
 }
 
-const size = async f => (await stat(out + '/' + f)).size, LIMIT = { 'index.html': 32e3, 'controls.html': 90e3, 'style.css': 20e3, 'app.js': 24e3, 'inter-tight.woff2': 60e3, 'ready.png': 16e3, 'live.wasm': 800e3 };
+const size = async f => (await stat(out + '/' + f)).size, LIMIT = { 'index.html': 32e3, 'controls.html': 90e3, 'style.css': 20e3, 'app.js': 24e3, 'inter-tight.woff2': 60e3, 'ready.png': 16e3, 'live.wasm': 900e3 };
 for (const [f, most] of Object.entries(LIMIT)) { if (!files.includes(f)) no(f, 'missing'); else if (await size(f) > most) no(f, await size(f) + ' bytes, at most ' + most); }
 let first = 0;
 for (const f of ['index.html', 'style.css', 'app.js', 'inter-tight.woff2', 'ready.png']) if (files.includes(f)) first += await size(f);

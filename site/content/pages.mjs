@@ -71,7 +71,11 @@ ${live('Press "Show me" where you see it. The panel plays that step with sound.'
 <h2 id="rolling">A rolling bass</h2>
 <ol><li>Record four kicks on one pad.</li><li>With BASS in hand, tap ARP and hold a key. ROLL plays the three sixteenths between two kicks.</li><li>Hold ARP and turn K1 forward. The bass goes on when you let go.</li><li>Turn K4 slowly to open the filter. The movement repeats until you turn the knob again.</li></ol>
 <h2 id="drop">A drop</h2>
-<ol><li>${esc(demo('drop').short)} ${showButton('drop')}</li><li>Turn more knobs while KNOB BANK is held: CLOUD, ROLL, NOISE, SHIMMER. One tap takes them all away.</li></ol>
+<ol><li>${esc(demo('drop').short)} ${showButton('drop')}</li><li>Turn more knobs while KNOB BANK is held: CLOUD, ROLL, NOISE, SHIMMER. One tap takes them all away.</li><li>${esc(demo('build').short)} ${showButton('build')}</li></ol>
+<h2 id="hand">Your own four knobs</h2>
+<ol><li>${esc(demo('hand').short)} ${showButton('hand')}</li><li>It works with every button, and with a pad or a drum key held. The next control goes to knob 6, then 7, then 8.</li><li>Do the same again to free the knob. At switch-off, with CLEAR ALL and when a set is loaded, all four are free.</li></ol>
+<h2 id="strength">Softer and harder</h2>
+<ol><li>Hold PATCH and press the pad of the sound you have: SOFT. Again: HARD. Again: WILD. Again: PLAIN.</li><li>Hold PATCH and turn K2: all four sounds and the drum kit together, while the loops play on.</li></ol>
 <h2 id="ko">With a KO II or an EP-40</h2>
 <p class="state">The notes and the clock are checked in the emulator. Nobody has played it with a real KO yet.</p>
 <ol><li>Connect MIDI OUT of the keyboard to MIDI IN of the KO with a 3.5 mm cable. Set the KO to take clock and notes on channel 1.</li>

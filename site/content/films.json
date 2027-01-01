@@ -3,6 +3,10 @@
   "commit": "e1eeb85",
   "date": "29 December 2026"
  },
+ "again": {
+  "commit": "56e1d2d",
+  "date": "1 January 2027"
+ },
  "quick": [
   {
    "file": "smk-01-your-first-loop",
@@ -14,7 +18,8 @@
    "file": "smk-02-sounds-and-kits",
    "title": "Sounds and kits",
    "says": "Choose a sound and a drum kit with PATCH.",
-   "seconds": 99
+   "seconds": 99,
+   "again": true
   },
   {
    "file": "smk-03-knobs-that-remember",
@@ -38,7 +43,8 @@
    "file": "smk-06-build-and-drop",
    "title": "Build and drop",
    "says": "Build tension over everything with KNOB BANK, then drop with one tap.",
-   "seconds": 108
+   "seconds": 108,
+   "again": true
   },
   {
    "file": "smk-07-rolls-and-arpeggios",
@@ -69,6 +75,20 @@
    "title": "From nothing to a drop",
    "says": "A short track from an empty instrument: five loops, a break, a build and a drop.",
    "seconds": 107
+  },
+  {
+   "file": "smk-12-your-own-four-knobs",
+   "title": "Your own four knobs",
+   "says": "Hold, turn, tap: any control stays on knobs 5 to 8 for the set.",
+   "seconds": 106,
+   "again": true
+  },
+  {
+   "file": "smk-13-soft-hard-wild",
+   "title": "Soft, hard, wild",
+   "says": "Four versions of every sound, and one knob for the whole track.",
+   "seconds": 86,
+   "again": true
   }
  ],
  "deep": [
@@ -87,14 +107,16 @@
   {
    "file": "smkd-03-sounds",
    "title": "PATCH: all 64 sounds",
-   "says": "All 64 sounds, played one after the other, and how to choose.",
-   "seconds": 410
+   "says": "All 64 sounds, their soft, hard and wild versions, and how to choose.",
+   "seconds": 410,
+   "again": true
   },
   {
    "file": "smkd-04-drums",
-   "title": "Drums: thirteen kits, and every single drum",
-   "says": "All thirteen kits on one pattern, then every knob on a single drum.",
-   "seconds": 422
+   "title": "Drums: sixteen kits, and every single drum",
+   "says": "All sixteen kits on one pattern, then every knob on a single drum.",
+   "seconds": 422,
+   "again": true
   },
   {
    "file": "smkd-05-knobs-and-faders",
@@ -123,8 +145,9 @@
   {
    "file": "smkd-09-knob-bank",
    "title": "KNOB BANK: build, and drop",
-   "says": "Eight effects over the whole mix, and a break in sixteen bars.",
-   "seconds": 357
+   "says": "Eight knobs over the whole mix, a build on one of them, and a break in sixteen bars.",
+   "seconds": 357,
+   "again": true
   },
   {
    "file": "smkd-10-fader-bank",
