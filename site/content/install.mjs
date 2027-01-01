@@ -101,6 +101,7 @@ ${NEEDS.map(n => `<p><label><input type="checkbox" class="need"> ${n}</label></p
 <li>TONE on the FX page rests at -30.</li>
 <li>Changes that save computing time.</li>
 </ul>
+<p><strong>In none of the three packages yet</strong>, though the panel, the controls page and the newest videos on this site have them: the soft, hard and wild versions of every sound and kit, ENERGY, your own controls on knobs 5 to 8, BUILD, the green best ranges, and three more PSY kits. Nobody has listened to the new versions. <a href="${repo}/blob/main/instrument/HANDOVER.md">The hand-over notes</a> name the build that has them.</p>
 <p><strong>Not shown to work in any package:</strong> the inputs on GLOBE with low G# and A#, which need an MC-420; SCATTER; the further synth engines.</p>
 <h2 id="other">Other installers</h2>
 <p><strong>Do not let another firmware's installer update SMK-420.</strong> It answers like Melodee, so Melodee's installer offers an update that replaces it and clears its stored sets.</p></div>`;
