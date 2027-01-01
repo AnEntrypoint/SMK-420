@@ -66,7 +66,7 @@ typedef struct {
     recent_t again[AGAIN_COUNT];
     key_t37 key[KEY_COUNT];
     fader_t fader[CONTROL_FADERS];
-    uint32_t revision, turns, turned, ms, pad_ms[PAD_COUNT], choice_ms[CHOICES], button_ms[BUTTON_COUNT], struck_ms, notice_ms, taps_ms[4], drop_at, top_at, steps_at, taken_until, struck_was, cut_since, again_at, again_length;
+    uint32_t revision, turns, turned, ms, pad_ms[PAD_COUNT], choice_ms[CHOICES], button_ms[BUTTON_COUNT], struck_ms, notice_ms, taps_ms[4], drop_at, top_at, taken_until, struck_was, cut_since, again_at, again_length;
     uint32_t keys_step, recents, agains, phrase_from;
     int32_t loop_value[CONTROL_KNOBS];
     uint32_t knob_ms[CONTROL_KNOBS], let_ms, slip_ms;
@@ -84,7 +84,7 @@ typedef struct {
     uint16_t hand_key, hand_step;
     uint8_t changes, automation, shaped, took, drum_held;
     uint8_t picked, picked_drum, picked_loop, picked_was, last_struck_part;
-    uint8_t station, tempo_set, tapped, notice, notice_with, swapped, sustain, half_double, echo_thrown, drops, tops, steps_wait, again_on, chosen, refresh_sound, refresh_job, refreshing, loop_place[CONTROL_KNOBS], loop_seen;
+    uint8_t station, tempo_set, tapped, notice, notice_with, swapped, sustain, half_double, echo_thrown, drops, tops, again_on, chosen, refresh_sound, refresh_job, refreshing, loop_place[CONTROL_KNOBS], loop_seen;
     uint16_t swapped_step, called_step;
     uint8_t tries, hand_was;
     uint32_t touched_ms, drum_ms, dead_ms, far_open_ms, sustained[SOUND_DRUMS][4];
@@ -359,7 +359,6 @@ static void tempo_set(instrument_t *i, uint32_t bpm)
 
 static void instrument_everything(instrument_t *i)
 {
-    i->steps_wait = 0;
     i->now.value[0][J_STEPS] = (int16_t)place_value(J_STEPS, job_place(J_STEPS, i->now.value[0][J_ENERGY]));
     for (uint32_t s = 0; s < SOUND_DRUMS; s++) arps_set(i, s);
     i->anew = (1u << SOUND_DRUMS) - 1u;
@@ -529,7 +528,6 @@ SND_RARE static void version_goes(instrument_t *i, uint32_t sound, uint32_t vers
 
 static void steps_land(instrument_t *i)
 {
-    i->steps_wait = 0;
     i->now.value[0][J_ENERGY] = (int16_t)(job_place(J_STEPS, i->now.value[0][J_STEPS]) * (uint32_t)VALUE_MIDDLE < (uint32_t)VALUE_TOP ? job_place(J_STEPS, i->now.value[0][J_STEPS]) * (uint32_t)VALUE_MIDDLE : (uint32_t)VALUE_TOP);
     instrument_apply(i, 0, J_ENERGY);
 }
@@ -537,8 +535,8 @@ static void steps_land(instrument_t *i)
 static void value_changed(instrument_t *i, uint32_t sound, uint32_t job)
 {
     if (job == J_FAMILY) return;
-    if (job == J_STEPS) { i->steps_at = next_grid(i, TICKS_A_BEAT); i->steps_wait = 1; if (!plays(i)) steps_land(i); return; }
-    if (job == J_ENERGY) { i->steps_wait = 0; i->now.value[0][J_STEPS] = (int16_t)place_value(J_STEPS, job_place(J_STEPS, i->now.value[0][J_ENERGY])); }
+    if (job == J_STEPS) { steps_land(i); return; }
+    if (job == J_ENERGY) i->now.value[0][J_STEPS] = (int16_t)place_value(J_STEPS, job_place(J_STEPS, i->now.value[0][J_ENERGY]));
     if (job == J_SOUND) sound_is_new(i, sound);
     else if (job >= J_ARP_LATCH && job <= J_ARP_DIRECTION) {
         if (job == J_ARP_LATCH && job_place(job, i->now.value[sound][job])) i->now.arps |= (uint8_t)(1u << sound);
@@ -1880,7 +1878,6 @@ static void instrument_run(instrument_t *i, uint32_t now_ms, uint32_t frames)
     if (i->pads || i->choices) pads_held(i);
     if (i->bring.state != BRING_NONE) bring_run(i);
     if (i->tops && (int32_t)(i->top_at - to) < 0) all_to_the_top(i, from);
-    if (i->steps_wait && (int32_t)(i->steps_at - to) < 0) steps_land(i);
     if (i->drops && (int32_t)(i->drop_at - to) < 0) { i->drops = 0; drop(i); }
     if (i->acting && i->loops.fresh) act_ends(i);
     moves_begin(i, to - from);

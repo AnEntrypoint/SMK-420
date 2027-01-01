@@ -108,7 +108,7 @@ static void one_knob_for_all(void)
     }
 }
 
-static void steps_switch_all_on_the_beat(void)
+static void steps_switch_all_at_once(void)
 {
     anew();
     uint32_t bass = number(SOUND_BASS);
@@ -127,18 +127,10 @@ static void steps_switch_all_on_the_beat(void)
     press(0); instrument_key(&in, 0, 100); wait(60); instrument_key(&in, 0, 0); wait(900); press(0);
     wait(1200);
     EXPECT("a loop plays", plays(&in));
-    while ((instrument_tick(&in) - in.loops.top) % TICKS_A_BEAT < TICKS_A_BEAT / 4u || (instrument_tick(&in) - in.loops.top) % TICKS_A_BEAT > TICKS_A_BEAT / 2u) wait(5);
-    hold(PATCH, 1);
-    while ((instrument_tick(&in) - in.loops.top) % TICKS_A_BEAT < TICKS_A_BEAT / 4u || (instrument_tick(&in) - in.loops.top) % TICKS_A_BEAT > TICKS_A_BEAT / 2u) wait(5);
-    own_set(&in, PATCH, K3, VALUE_TOP);
-    uint32_t beat = (instrument_tick(&in) - in.loops.top) / TICKS_A_BEAT;
-    EXPECT("while it plays a step waits", in.now.value[0][J_ENERGY] == VALUE_MIDDLE && !leans(SOUND_BASS));
-    while ((instrument_tick(&in) - in.loops.top) / TICKS_A_BEAT == beat) { EXPECT("until the beat", !leans(SOUND_BASS) || (instrument_tick(&in) - in.loops.top) % TICKS_A_BEAT > TICKS_A_BEAT * 9u / 10u); wait(5); }
-    wait(10);
-    EXPECT("and lands on it", in.now.value[0][J_ENERGY] == VALUE_TOP && leans(SOUND_BASS) && leans(SOUND_PAD) && rig.drums.energy == 127);
-    own_set(&in, PATCH, K3, 0); own_set(&in, PATCH, K2, 12000);
-    wait(1500);
-    EXPECT("the smooth knob wins over a step that waits", in.now.value[0][J_ENERGY] == 12000);
+    hold(PATCH, 1); own_set(&in, PATCH, K3, VALUE_TOP);
+    EXPECT("while it plays a step is there at once too", in.now.value[0][J_ENERGY] == VALUE_TOP && leans(SOUND_BASS) && leans(SOUND_PAD) && rig.drums.energy == 127);
+    wait(400);
+    EXPECT("and the loop plays on", plays(&in));
     hold(PATCH, 0);
     hold(PATCH, 1); clicks(K3, 1); instrument_button(&in, KNOB_BANK, 1); wait(40); instrument_button(&in, KNOB_BANK, 0); hold(PATCH, 0);
     EXPECT("the switch can be kept on hand", in.macro[0] == sound_key(0, J_STEPS));
@@ -222,7 +214,7 @@ int main(void)
     the_next_sound_keeps_what_is_yours();
     the_next_kit_brings_its_own();
     one_knob_for_all();
-    steps_switch_all_on_the_beat();
+    steps_switch_all_at_once();
     the_build_up();
     printf("homes: %u sounds, %u kits, %u of %u checks failed\n", sounds, kits, bad, checks);
     return bad != 0;

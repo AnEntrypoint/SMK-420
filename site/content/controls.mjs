@@ -28,7 +28,7 @@ export const JOB_SAYS = {
   LEVEL_2: 'Level of the second loop in the group.',
   LEVEL_3: 'Level of the third loop in the group.',
   LEVEL_4: 'Level of the fourth loop in the group.',
-  STEPS: 'The same as ENERGY, as a switch: SOFT, MEDIUM or HARD for bass, lead, stab, pad and the drums at once. While a loop plays it lands on the next beat.',
+  STEPS: 'The same as ENERGY, as a switch: SOFT, MEDIUM or HARD for bass, lead, stab, pad and the drums at once.',
   ENERGY: 'Bass, lead, stab, pad and the drums at once, whichever sounds you chose. Left: calmer, darker, shorter drums. Right: wilder, brighter, more bite and driven drums. In the middle everything is as you set it. The loops play on.',
   BUILD: 'A build-up on one knob. The lows go away, noise and grains come in, and from the middle on the last notes roll: eighths, then sixteenths, then thirty-seconds. A tap on KNOB BANK drops it all at once.',
   FAMILY: 'The page of the pads: four of sounds, KITS for the drum kits, MINE for sounds and kits you stored. MINE is only there once you have stored one.',
