@@ -142,6 +142,7 @@ def main():
                     prints[d].append(print_of(hit(n, k, d)))
     done = json.loads(out.read_text()) if out.exists() else {}
     for name, kit in own.items():
+        known = {w.split(': bass')[0] for w in kits.together(family, {name: kit}, modules[family].SOUNDS)}
         for word in WORDS:
             if done.get(name, {}).get(word):
                 continue
@@ -159,7 +160,7 @@ def main():
                     why.append(drum)
             for _ in range(4):
                 wrong, _, _ = kits.judged(f'{name} {word}', kit | {'drums': drums})
-                wrong += kits.together(family, {name: kit | {'drums': drums}}, modules[family].SOUNDS)
+                wrong += [w for w in kits.together(family, {name: kit | {'drums': drums}}, modules[family].SOUNDS) if w.split(': bass')[0] not in known]
                 back = [d for d, _, _ in kept if any(d in w.replace(',', ' ').replace(':', ' ').split() for w in wrong)][-1:]
                 if not back:
                     break

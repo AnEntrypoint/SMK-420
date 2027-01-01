@@ -77,7 +77,7 @@ lights.h|link_test.c| && lit[SEQ] != BRIGHT) lit[SEQ] = FAINT;|) lit[SEQ] = FAIN
 ../screen/far.h|link_test.c|    if (picked >= LOOP_COUNT) picked = LOOP_COUNT - 1u;|
 ../screen/far.h|link_test.c|        to->loud = s->levels.step[i];|        if (turns) to->loud = s->levels.step[i];
 linked.h|link_test.c|MC_LEVELS + i->far.picked / 4u * 4u|MC_LEVELS
-instrument.h|store_test.c|if (what == SWAPPED_ALL) { moments_swap(i); phrases_swap(i); }|if (what == SWAPPED_ALL) moments_swap(i);
+instrument.h|store_test.c|if (what == SWAPPED_ALL) { moments_swap(i); phrases_swap(i); macros_swap(i); }|if (what == SWAPPED_ALL) { moments_swap(i); macros_swap(i); }
 loops.h|instrument_test.c| + l->moved);|);
 instrument.h|instrument_test.c|if (i->sung[d].waits && (int32_t)(i->sung[d].tick - to) < 0) sung_ends(i, d);|(void)to;
 instrument.h|instrument_test.c|if (i->phrases[y].on && i->phrases[y].key == key) phrase_lets_go(&i->phrase, &i->phrases[y], now, phrase_plays, i);|(void)now;
@@ -327,3 +327,13 @@ moves.h|instrument_test.c|(uint32_t)(((int32_t)(i->loops.loop[pad].origin - i->l
 linked.h|link_test.c|port == l->port ? i->far.session : l->session[port];|port == l->port ? i->far.session : 0u;
 linked.h|link_test.c|mc_begins(i, port); if (kept) mc_tells(i, port, LINK_REFRESH); }|mc_begins(i, port); }
 loops.h|loops_test.c|        else l->headed &= (uint16_t)~(1u << pad);|        
+macros.h|macros_test.c|w.job == J_FAMILY \p\p w.job == J_SOUND|w.job == J_SOUND
+macros.h|macros_test.c|if (there < MACROS) { macro_put(i, there, 0); says(i, SAYS_KNOB_FREED, there); return; }|if (there < MACROS) return;
+macros.h|macros_test.c|    else { macro_put(i, to, i->macro_key); macro_put(i, from, was); }|    else macro_put(i, to, i->macro_key);
+macros.h|macros_test.c|most = key == J_FEEDBACK ? FEEDBACK_FALLS_TO : VALUE_TOP|most = VALUE_TOP
+macros.h|macros_test.c|if ((int32_t)(i->hand_turned_ms - from) < 0) return 0;|(void)from;
+macros.h|macros_test.c|    change_keep(i, KEY_MACRO + place, NO_PAD, (int16_t)i->macro[place]);|
+instrument.h|homes_test.c|do version = (version + 1u) % SND_VERSIONS;|do version = (version + 2u) % SND_VERSIONS;
+instrument.h|homes_test.c|if (at && i->now.sound != kind) { i->now.sound = i->route.sound = (uint8_t)kind; return; }|
+values.h|homes_test.c|return build && more > value ? more : value;|return build ? more : value;
+values.h|homes_test.c|return roll && roll + 1u > own ? roll + 1u : own;|return own;

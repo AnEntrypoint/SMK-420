@@ -639,6 +639,26 @@ static void spoiled(void)
         places_find(&in.places, &FLASH);
         EXPECT("only the present layout is read", kept() == (layout == PLACE_LAYOUT));
     }
+    for (uint32_t at = 0; at < length; at++) {
+        uint32_t is = good[SECTOR_HEAD + at];
+        if (!is || is > LOOP_COUNT) continue;
+        for (uint32_t other = 1; other < 4u; other++) {
+            if (other == is) continue;
+            memcpy(chip, good, sizeof chip);
+            chip[SECTOR_HEAD + at] = (uint8_t)other;
+            sector_head_t h;
+            memcpy(&h, chip, sizeof h);
+            h.check = check_of(0, chip + SECTOR_HEAD, h.length);
+            h.head_check = check_of(0, &h, sizeof h - 4u);
+            memcpy(chip, &h, sizeof h);
+            places_find(&in.places, &FLASH);
+            bring_asks(&in, 1);
+            wait(120);
+            loops_clear(&in.loops, instrument_tick(&in));
+            while (in.loops.backs) back_remove(&in.loops, 0);
+            EXPECT("a pad named twice leaves no notes behind", !in.loops.notes_used);
+        }
+    }
     memcpy(chip, good, sizeof chip);
     for (uint32_t n = 0; n < 3000; n++) {
         for (uint32_t b = 0; b < 700; b++) chip[SECTOR_HEAD + b] = n & 1u ? (uint8_t)chance(256) : good[SECTOR_HEAD + b] ^ (uint8_t)(chance(40) ? 0 : chance(256));
@@ -653,10 +673,11 @@ static void spoiled(void)
         EXPECT("nonsense ends", in.bring.state == BRING_NONE);
         if (n % 5u == 0u) tap(BACK);
         if (n % 7u == 0u) tap(PLAY);
+        if (n % 100u != 99u) continue;
+        loops_clear(&in.loops, instrument_tick(&in));
+        while (in.loops.backs) back_remove(&in.loops, 0);
+        EXPECT("nonsense leaves no notes behind", !in.loops.notes_used);
     }
-    loops_clear(&in.loops, instrument_tick(&in));
-    while (in.loops.backs) back_remove(&in.loops, 0);
-    EXPECT("nonsense leaves no notes behind", !in.loops.notes_used);
 }
 
 static void long_move(uint32_t key, uint32_t bend, uint32_t pad)

@@ -253,7 +253,7 @@ def asked(name, sound, word, others, mine, tries, gates, seed):
     for n in range(tries):
         way = ways[n % len(ways)]
         p = tidy(MAKE[word](dict(parent), sound['kind'], chance, way))
-        made = sound | {'patch': p} | ({'rings': True} if word == 'SOFT' and sound['kind'] == 'bass' else {})
+        made = sound | {'patch': p} | ({'rings': True} if (word == 'SOFT' and sound['kind'] == 'bass') or name in RINGS else {})
         try:
             t = told(made)
         except Exception as error:
@@ -303,6 +303,7 @@ def asked(name, sound, word, others, mine, tries, gates, seed):
     return None, None, why
 
 
+RINGS = os.environ.get('RINGS', '').split(',')
 NEAR = float(os.environ.get('NEAR', 3.6))
 mends = int(os.environ.get('MENDS', 0))
 
