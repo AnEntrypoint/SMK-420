@@ -1,0 +1,28 @@
+name: carry package
+on:
+  push:
+    branches: [carry-package]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  carry:
+    if: ${{ !contains(github.event.head_commit.message, '[carried]') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: firmware
+          run-id: 53142728102
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/firmware
+      - run: |
+          f=$(find "$RUNNER_TEMP/firmware" -name package.fwsc)
+          echo "4ff1add6c64ae4c9074a8e6e628042c23601f7a24de9162f6514ef1334b414f9  $f" | sha256sum -c
+          cp "$f" site/packages/smk420-b115f62.fwsc
+          git config user.name "$(git log -1 --format=%an)"
+          git config user.email "$(git log -1 --format=%ae)"
+          git add site/packages/smk420-b115f62.fwsc
+          git commit -m "Package of b115f62 [carried] [skip ci]"
+          git push origin HEAD:carry-package
