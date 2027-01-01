@@ -1,7 +1,7 @@
 # Hand-over, 2026-12-25
 
 What the instrument must be: `AGENTS.md` beside this file. What was tried against it and what is still open in detail: [ANALYSIS.md](../ANALYSIS.md).
-The package of 69b0144 (run 51843145302) runs on the owner's keyboard since 26 December, see the end. The next candidate is f4b1fa3, see 2026-12-28 at the end. Nobody flashes another one before the owner says so.
+The package of 69b0144 (run 51843145302) runs on the owner's keyboard since 26 December, see the end. The newest candidate is b115f62, see 2027-01-01 at the end. Nobody flashes another one before the owner says so.
 
 **Shown on GitHub Actions**
 - Controls, screen, link, bounds and the emulated rig: green; each check has planted faults that it catches.
@@ -19,7 +19,7 @@ The package of 69b0144 (run 51843145302) runs on the owner's keyboard since 26 D
 - `audit-parsers` found two ways to leave a note on the MC-420 when the link ends: in the middle of a strum (A86), and while the queue is full (A87). Both inputs are kept in `found.txt`.
 - The whole flash audit (`audit-flash`) runs again. Its plays had gone out of date with STORE's page and the size of a set; the red proofs `torn`, `broken` and `before` catch every planted fault.
 - Loops of the second core that end at a value read from memory (A75): none left (run 51758975907).
-- Sounds: 64, and 13 kits, all in `sound/passed.h`.
+- Sounds: 64 in four versions, and 16 kits in four versions, all in `sound/passed.h`.
 
 **Red, and known**
 - `sound`, job random-0: made-up extreme scenes take up to 903 us of 725. A set that dense loses notes by the rule for crowded blocks.
@@ -184,3 +184,37 @@ GitHub drops these artifacts on 2027-01-10, and that of 69b0144 (run 51843145302
 5. Listen for a click at five seconds, play over Bluetooth MIDI and judge the lag, change the tempo on both sides, leave it ten minutes.
 
 **Getting back:** install 69b0144 over it. To keep Wi-Fi off until then, hold `<` while switching on. If it does not start, hold KNOB BANK and REC while switching on (USB download mode) and install from the computer.
+
+## 2027-01-01: versions, kept knobs, the build, best ranges (not flashed, heard by nobody)
+What the owner asked for: the sound design and arrangement guides carried out to the full in patches, parameters and sweet spots, more patches without confusion, obvious improvements of the screen, and the last four knobs free for any control until they are cleared.
+
+**What is new on the keyboard**
+- Every one of the 64 sounds and 16 kits has four versions: PLAIN (the sound as it was, bit for bit), SOFT, HARD, WILD. Under PATCH the same pad again gives the next one. PATCH and K2 (ENERGY) moves all four sounds and the kit together. What stands on the panel stays, the twelve values inside go to the new version's.
+- PSY has four kits now: TAIL, LONG KICK and BREATH stand beside DRY.
+- Any control can be kept on knobs 5 to 8: hold its button, pad or drum key, turn it, tap KNOB BANK (on KNOB BANK's own page FADER BANK). The same again frees it, `<` with KNOB BANK frees all. Power-off, CLEAR ALL and loading a set free them; nothing of it is stored.
+- KNOB BANK, K6 is BUILD: low end out, noise in, the last notes roll faster. The tap on KNOB BANK drops it.
+- A knob of a sound shows its best range in green on the page of the moved control. It only shows; the knob does what it did.
+
+**How the versions were made and judged**
+- `listen/patch/versions_find.py` and `versions_kits.py` searched them under the gate of the patch bench, `table.py` writes them. All 192 and 48 pass the gate. `sweet.py` measured the best ranges: 12 knobs, 17 places, every sound and version.
+- A blind judge told the versions of each sound apart from pictures and numbers, not by ear: 250 of 256 right. 17 that it sent back, or that left the key, were made anew. A second look at those found HARD versions whose extra treble lay only above 12 kHz, hiss in INHALE and SWEEP, and WILD ones off the key.
+  The same faults are now rules of `versions_find.py` (`weak`): bite between 500 Hz and 5 kHz, nothing piled up above it, the held note on its key, no lost body. 27 more versions were made anew by them and pass the gate. The judge saw 26 of them as they are now and would ship all but one: it found INHALE HARD too close to PLAIN. INHALE and GLISS HARD were made once more after that and were not judged.
+- Left as they are though they miss a rule of `weak`: THREE EDGES and BUBBLE HARD, STRUCK SOFT and the WILD of CHATTER, TICK, CHIRP, ROUND, HOLLOW, DEEP BANK, BUBBLE. No better one passed the gate, or the first judge had accepted them.
+- DRY's open hat (about 15 kHz) and the plain INHALE, SWEEP and WASH (bright for pads) were named too and left as they are: they are the owner's own sounds.
+- **Nobody has listened to any version.** PLAIN is there to compare with.
+
+**The package to try: commit b115f62, run `firmware` 53142728102, artifact `firmware`, SHA-256 of `package.fwsc` 4ff1add6c64ae4c9074a8e6e628042c23601f7a24de9162f6514ef1334b414f9.** Not flashed. 69b0144 stays on the keyboard until the owner says so.
+Stored sets of 69b0144 and later load: a set without a version is PLAIN.
+
+**Checks on it**
+- Green: `firmware` with `strengths`, `controls`, `screen`, `bounds`, `rig`, `wifi` (both builds). `sound` is red in random-0 only, as before (936 us in a made-up extreme scene, 903 before).
+- Longest blocks of the heaviest play: 570.4 us on the first core and 493.6 on the second in PLAIN, 549.3 and 497.5 in the other strengths, of 600 and 520 allowed. `.data` and `.bss` 98,092 of 98,304 B: the next control needs room made first.
+- `cases`, all, on the package of 56e1d2d (run 53130549312): 1,318 of 1,338 plays right. One fault of the firmware: with an MC-420, `<` did not bring freed knobs back. Repaired since (`macro_last`). The one required failure, delay-repeats-in-time, was the case's own: TALKER's slow sweep blurred the echo's start; the old and the new code give the same samples for it, and the case plays STAB now, right at four start times.
+  The other failures turned on the start time in `probe` runs 53140173356 (cb5920a) and 53140403267 (56e1d2d), or are known from main, but for pitch-without-scale-lands-on-clean-intervals, seen once and not looked into. On the package offered the whole set plays next, from `main`.
+- PLAIN is the sound as it was: TALKER with its echo came out sample for sample the same from the code of 6f8a714 and from this one, on a computer.
+
+**Also**
+- Seven films are new or filmed again, on the branch `films`. `site/content/films.json` says which.
+- The site's three packages have none of this yet: the file could not be fetched from the run here.
+- `fit` in the other strengths is a job of its own now, one machine a family.
+
