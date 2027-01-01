@@ -135,7 +135,18 @@ case pump-dips-on-the-beat
 covers k1-k8@fader-bank-+-pad-held
 in S K
 given psydub-standing
-given pad-loop
+repeat 3
+tap PATCH
+wait 40
+end
+wait 100
+tap PAD1
+wait 440
+down U13
+wait 2000
+tap PAD1
+up U13
+wait 440
 down FB
 wait 100
 down PAD1
