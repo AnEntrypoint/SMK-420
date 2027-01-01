@@ -95,7 +95,7 @@ static void snd_drum_set(snd_drums_t *d, uint32_t drum, uint32_t control, int32_
 
 static const float SND_DRUM_LEANS[2][SND_DRUM_CONTROLS] = {
     {[SND_DRUM_COLOUR] = 0.22f, [SND_DRUM_DECAY] = 0.6f, [SND_DRUM_LEVEL] = -0.3f},
-    {[SND_DRUM_DRIVE] = 0.34f, [SND_DRUM_DECAY] = 0.35f, [SND_DRUM_LEVEL] = -0.2f},
+    {[SND_DRUM_DRIVE] = 0.34f, [SND_DRUM_DECAY] = 0.35f, [SND_DRUM_LEVEL] = -0.08f},
 };
 
 static void snd_drums_energy(snd_drums_t *d, float energy)
@@ -215,7 +215,7 @@ static float snd_drum_goal(const snd_drums_t *d, uint32_t drum, uint32_t control
     if (control >= SND_DRUM_REVERB && d->thrown[control - SND_DRUM_REVERB] >> drum & 1u) return 1.0f;
     float goal = v->target[control];
     float lean = d->energy ? SND_DRUM_LEANS[d->energy > 0][control] * (float)d->energy * (1.0f / 127.0f) : 0.0f;
-    if (lean != 0.0f) goal = control == SND_DRUM_LEVEL ? goal * (1.0f + lean) : snd_clamp(goal + lean, control == SND_DRUM_COLOUR ? -1.0f : control == SND_DRUM_DECAY ? -3.0f : 0.0f, control == SND_DRUM_DECAY ? 3.0f : 1.0f);
+    if (lean != 0.0f) goal = control == SND_DRUM_LEVEL ? goal * (d->energy > 0 && d->kicks >> drum & 1u ? 1.0f - lean : 1.0f + lean) : snd_clamp(goal + lean, control == SND_DRUM_COLOUR ? -1.0f : control == SND_DRUM_DECAY ? -3.0f : 0.0f, control == SND_DRUM_DECAY ? 3.0f : 1.0f);
     if (!d->own || v->shaped >= SND_SHAPED_LOOPS) return goal;
     static const uint8_t own_of[SND_DRUM_CONTROLS] = {[SND_DRUM_DECAY] = SND_OWN_DECAY + 1, [SND_DRUM_COLOUR] = SND_OWN_FILTER + 1, [SND_DRUM_DRIVE] = SND_OWN_DRIVE + 1, [SND_DRUM_REVERB] = SND_OWN_REVERB + 1, [SND_DRUM_DELAY] = SND_OWN_DELAY + 1};
     if (!own_of[control]) return goal;
