@@ -323,7 +323,7 @@ light PAD1 green
 case drumming-through-a-tap-chooses-nothing
 covers low-octave@globe low-c..a@patch low-octave@para:s globe@tap
 in S
-given sparse-kit
+given parted-kit
 given beat
 wait 1000
 each GLOBE PATCH PARA SCALE CHORD

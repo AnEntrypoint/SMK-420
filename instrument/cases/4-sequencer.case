@@ -228,7 +228,6 @@ ended silent
 case beat-from-held-keys
 covers note-repeat@tap k1-k3-k6@note-repeat
 in S K
-given parted-kit
 given dry
 tap REP
 light REP on
@@ -239,8 +238,34 @@ down L11
 wait 4000
 listen beat 4000
 beat onsets 8 every 500 of drum L1
-beat has drum L3
 beat repeats every 2000
+up L1
+up L3
+up L7
+wait 100
+listen open 2000
+open lacks drum L1
+open sound
+open thinner than beat
+up L11
+wait 500
+listen none 1000
+none silent
+
+case snare-in-a-beat-from-held-keys
+covers note-repeat@tap k1-k3-k6@note-repeat
+in S K
+given parted-kit
+given dry
+tap REP
+light REP on
+down L1
+down L3
+down L7
+down L11
+wait 4000
+listen beat 4000
+beat has drum L3
 up L1
 up L3
 up L7
