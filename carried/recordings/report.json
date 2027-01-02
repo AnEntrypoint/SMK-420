@@ -1,0 +1,872 @@
+{
+ "untouched": {
+  "faults": [],
+  "peak_dbfs": -17.5,
+  "rms_dbfs": -40.5,
+  "flat_runs": 0,
+  "offset": 0.0,
+  "clicks": [],
+  "tail_dbfs": -84.3,
+  "lufs": -34.5,
+  "bands": {
+   "sub": -48.3,
+   "bass": -47.1,
+   "lowmid": -45.6,
+   "mid": -46.7,
+   "presence": -54.8,
+   "air": -68.4
+  },
+  "width": {
+   "low": -22.8,
+   "middle": -14.5,
+   "high": -11.0
+  }
+ },
+ "techno": {
+  "faults": [],
+  "peak_dbfs": -16.3,
+  "rms_dbfs": -28.9,
+  "flat_runs": 0,
+  "offset": 0.00064,
+  "clicks": [],
+  "tail_dbfs": -80.8,
+  "lufs": -26.8,
+  "bands": {
+   "sub": -31.9,
+   "bass": -37.3,
+   "lowmid": -36.4,
+   "mid": -40.3,
+   "presence": -40.4,
+   "air": -50.5
+  },
+  "width": {
+   "low": -35.1,
+   "middle": -11.2,
+   "high": -10.4
+  },
+  "against FMini-1": {
+   "sub": -3.1,
+   "bass": 0.3,
+   "lowmid": 0.8,
+   "mid": 0.1,
+   "presence": 9.3,
+   "air": -1.3
+  },
+  "louder than FMini-1 as it left the keyboard, dB": -5.2
+ },
+ "psytrance": {
+  "faults": [],
+  "peak_dbfs": -18.2,
+  "rms_dbfs": -32.8,
+  "flat_runs": 0,
+  "offset": 0.0,
+  "clicks": [],
+  "tail_dbfs": -80.8,
+  "lufs": -30.8,
+  "bands": {
+   "sub": -40.6,
+   "bass": -40.8,
+   "lowmid": -36.2,
+   "mid": -42.4,
+   "presence": -57.5,
+   "air": -60.5
+  },
+  "width": {
+   "low": -53.9,
+   "middle": -14.8,
+   "high": -15.9
+  },
+  "against FMini-1": {
+   "sub": -5.0,
+   "bass": -1.7,
+   "lowmid": 4.9,
+   "mid": 1.4,
+   "presence": -7.1,
+   "air": -9.4
+  },
+  "louder than FMini-1 as it left the keyboard, dB": -8.2
+ },
+ "dub-techno": {
+  "faults": [],
+  "peak_dbfs": -16.5,
+  "rms_dbfs": -29.9,
+  "flat_runs": 0,
+  "offset": 0.00011,
+  "clicks": [],
+  "tail_dbfs": -180.0,
+  "lufs": -28.5,
+  "bands": {
+   "sub": -34.6,
+   "bass": -34.4,
+   "lowmid": -36.0,
+   "mid": -44.3,
+   "presence": -60.7,
+   "air": -64.5
+  },
+  "width": {
+   "low": -30.1,
+   "middle": -13.0,
+   "high": -15.5
+  },
+  "against FMini-1": {
+   "sub": -2.0,
+   "bass": 0.5,
+   "lowmid": 3.1,
+   "mid": 1.4,
+   "presence": -8.1,
+   "air": -11.8
+  },
+  "louder than FMini-1 as it left the keyboard, dB": -5.7
+ },
+ "psydub": {
+  "faults": [
+   "flat_runs 1 above 0"
+  ],
+  "peak_dbfs": -16.2,
+  "rms_dbfs": -28.8,
+  "flat_runs": 1,
+  "offset": 0.0002,
+  "clicks": [],
+  "tail_dbfs": -80.8,
+  "lufs": -24.9,
+  "bands": {
+   "sub": -38.0,
+   "bass": -43.0,
+   "lowmid": -35.6,
+   "mid": -33.0,
+   "presence": -36.9,
+   "air": -47.6
+  },
+  "width": {
+   "low": -27.1,
+   "middle": -9.2,
+   "high": -9.9
+  },
+  "against FMini-1": {
+   "sub": -10.2,
+   "bass": -4.1,
+   "lowmid": 0.1,
+   "mid": 3.8,
+   "presence": 3.9,
+   "air": 1.3
+  },
+  "louder than FMini-1 as it left the keyboard, dB": -4.4
+ },
+ "tuning-bass": {
+  "faults": [],
+  "peak_dbfs": -16.5,
+  "rms_dbfs": -40.5,
+  "flat_runs": 0,
+  "offset": 1e-05,
+  "clicks": [],
+  "tail_dbfs": -180.0,
+  "cents": {
+   "36": 1.6,
+   "41": 1.2,
+   "48": 0.8,
+   "55": 0.8,
+   "60": 0.8,
+   "67": 0.8,
+   "72": 0.8
+  },
+  "wide": false,
+  "lufs": -32.7,
+  "bands": {
+   "sub": -63.0,
+   "bass": -46.1,
+   "lowmid": -44.4,
+   "mid": -46.2,
+   "presence": -54.8,
+   "air": -66.3
+  },
+  "width": {
+   "low": -77.9,
+   "middle": -82.0,
+   "high": -68.5
+  }
+ },
+ "tuning-lead": {
+  "faults": [],
+  "peak_dbfs": -16.6,
+  "rms_dbfs": -31.4,
+  "flat_runs": 0,
+  "offset": 0.0,
+  "clicks": [],
+  "tail_dbfs": -180.0,
+  "cents": {
+   "36": 1.6,
+   "41": 3.2,
+   "48": -1.6,
+   "55": 2.0,
+   "60": 5.0,
+   "67": -2.8,
+   "72": 0.8
+  },
+  "wide": false,
+  "lufs": -26.3,
+  "bands": {
+   "sub": -69.7,
+   "bass": -50.2,
+   "lowmid": -36.3,
+   "mid": -33.5,
+   "presence": -47.5,
+   "air": -89.8
+  },
+  "width": {
+   "low": -14.3,
+   "middle": -14.6,
+   "high": -13.8
+  }
+ },
+ "tuning-stab": {
+  "faults": [],
+  "peak_dbfs": -25.5,
+  "rms_dbfs": -51.3,
+  "flat_runs": 0,
+  "offset": 2e-05,
+  "clicks": [],
+  "tail_dbfs": -84.3,
+  "cents": {
+   "36": 2.4,
+   "41": 0.2,
+   "48": 0.6,
+   "55": 0.6,
+   "60": 0.6,
+   "67": 0.8,
+   "72": 1.6
+  },
+  "wide": true,
+  "lufs": -44.7,
+  "bands": {
+   "sub": -75.9,
+   "bass": -62.9,
+   "lowmid": -58.8,
+   "mid": -53.2,
+   "presence": -66.0,
+   "air": -93.2
+  },
+  "width": {
+   "low": -4.6,
+   "middle": -15.9,
+   "high": -27.7
+  }
+ },
+ "tuning-pad": {
+  "faults": [],
+  "peak_dbfs": -29.8,
+  "rms_dbfs": -45.2,
+  "flat_runs": 0,
+  "offset": 1e-05,
+  "clicks": [],
+  "tail_dbfs": -180.0,
+  "cents": {
+   "36": 4.0,
+   "41": 1.4,
+   "48": -8.2,
+   "55": 1.2,
+   "60": -2.0,
+   "67": 1.6,
+   "72": -2.6
+  },
+  "wide": true,
+  "lufs": -41.0,
+  "bands": {
+   "sub": -89.4,
+   "bass": -52.9,
+   "lowmid": -48.8,
+   "mid": -52.9,
+   "presence": -72.1,
+   "air": -94.1
+  },
+  "width": {
+   "low": -3.4,
+   "middle": -7.8,
+   "high": -17.9
+  }
+ },
+ "load": {
+  "faults": [],
+  "peak_dbfs": -16.3,
+  "rms_dbfs": -31.5,
+  "flat_runs": 0,
+  "offset": 0.00035,
+  "clicks": [],
+  "tail_dbfs": -84.3,
+  "lufs": -26.4,
+  "bands": {
+   "sub": -35.2,
+   "bass": -40.7,
+   "lowmid": -39.4,
+   "mid": -42.1,
+   "presence": -39.7,
+   "air": -50.3
+  },
+  "width": {
+   "low": -32.1,
+   "middle": -9.0,
+   "high": -10.5
+  },
+  "usb audio": {
+   "channels": 2,
+   "empty": 0,
+   "empty_at_us": [],
+   "packets": 34717,
+   "rate": 44100,
+   "underruns": 0
+  }
+ },
+ "demo-techno": {
+  "faults": [],
+  "peak_dbfs": -16.2,
+  "rms_dbfs": -30.8,
+  "flat_runs": 0,
+  "offset": 0.00025,
+  "clicks": [],
+  "tail_dbfs": -84.3,
+  "lufs": -26.1,
+  "bands": {
+   "sub": -36.7,
+   "bass": -40.6,
+   "lowmid": -35.9,
+   "mid": -39.7,
+   "presence": -39.3,
+   "air": -50.3
+  },
+  "width": {
+   "low": -44.8,
+   "middle": -12.1,
+   "high": -10.7
+  }
+ },
+ "demo-psytrance": {
+  "faults": [],
+  "peak_dbfs": -17.6,
+  "rms_dbfs": -32.7,
+  "flat_runs": 0,
+  "offset": 1e-05,
+  "clicks": [],
+  "tail_dbfs": -80.8,
+  "lufs": -29.7,
+  "bands": {
+   "sub": -37.6,
+   "bass": -41.9,
+   "lowmid": -36.8,
+   "mid": -41.4,
+   "presence": -57.2,
+   "air": -57.8
+  },
+  "width": {
+   "low": -52.8,
+   "middle": -13.4,
+   "high": -15.3
+  }
+ },
+ "demo-dub": {
+  "faults": [],
+  "peak_dbfs": -16.6,
+  "rms_dbfs": -30.4,
+  "flat_runs": 0,
+  "offset": 1e-05,
+  "clicks": [],
+  "tail_dbfs": -180.0,
+  "lufs": -27.5,
+  "bands": {
+   "sub": -41.0,
+   "bass": -34.7,
+   "lowmid": -33.9,
+   "mid": -42.3,
+   "presence": -54.6,
+   "air": -58.6
+  },
+  "width": {
+   "low": -35.5,
+   "middle": -14.1,
+   "high": -12.6
+  }
+ },
+ "demo-broken": {
+  "faults": [],
+  "peak_dbfs": -17.3,
+  "rms_dbfs": -32.9,
+  "flat_runs": 0,
+  "offset": 0.0001,
+  "clicks": [],
+  "tail_dbfs": -78.3,
+  "lufs": -29.5,
+  "bands": {
+   "sub": -39.2,
+   "bass": -38.5,
+   "lowmid": -37.3,
+   "mid": -43.9,
+   "presence": -58.3,
+   "air": -58.1
+  },
+  "width": {
+   "low": -39.3,
+   "middle": -10.8,
+   "high": -16.7
+  }
+ },
+ "demo-percussive": {
+  "faults": [],
+  "peak_dbfs": -16.2,
+  "rms_dbfs": -30.6,
+  "flat_runs": 0,
+  "offset": 0.00029,
+  "clicks": [],
+  "tail_dbfs": -80.8,
+  "lufs": -25.7,
+  "bands": {
+   "sub": -38.3,
+   "bass": -39.2,
+   "lowmid": -35.5,
+   "mid": -38.5,
+   "presence": -38.9,
+   "air": -48.9
+  },
+  "width": {
+   "low": -44.3,
+   "middle": -12.6,
+   "high": -10.5
+  }
+ },
+ "demo-psydub": {
+  "faults": [
+   "flat_runs 2 above 0"
+  ],
+  "peak_dbfs": -16.2,
+  "rms_dbfs": -30.9,
+  "flat_runs": 2,
+  "offset": 0.00027,
+  "clicks": [],
+  "tail_dbfs": -84.3,
+  "lufs": -26.1,
+  "bands": {
+   "sub": -39.0,
+   "bass": -39.6,
+   "lowmid": -35.8,
+   "mid": -39.0,
+   "presence": -38.6,
+   "air": -49.4
+  },
+  "width": {
+   "low": -43.0,
+   "middle": -11.8,
+   "high": -10.1
+  }
+ },
+ "techno-bass": {
+  "faults": [],
+  "peak_dbfs": -17.6,
+  "rms_dbfs": -32.4,
+  "flat_runs": 0,
+  "offset": 0.00035,
+  "clicks": [],
+  "tail_dbfs": -180.0,
+  "lufs": -30.4,
+  "bands": {
+   "sub": -33.9,
+   "bass": -40.0,
+   "lowmid": -42.1,
+   "mid": -53.8,
+   "presence": -74.2,
+   "air": -93.2
+  },
+  "width": {
+   "low": -92.7,
+   "middle": -76.4,
+   "high": -43.5
+  }
+ },
+ "techno-lead": {
+  "faults": [],
+  "peak_dbfs": -18.6,
+  "rms_dbfs": -35.5,
+  "flat_runs": 0,
+  "offset": 3e-05,
+  "clicks": [],
+  "tail_dbfs": -84.3,
+  "lufs": -29.5,
+  "bands": {
+   "sub": -67.8,
+   "bass": -48.9,
+   "lowmid": -38.4,
+   "mid": -40.2,
+   "presence": -46.2,
+   "air": -69.2
+  },
+  "width": {
+   "low": -16.3,
+   "middle": -16.6,
+   "high": -10.9
+  }
+ },
+ "techno-stab": {
+  "faults": [],
+  "peak_dbfs": -18.1,
+  "rms_dbfs": -42.1,
+  "flat_runs": 0,
+  "offset": 1e-05,
+  "clicks": [],
+  "tail_dbfs": -80.8,
+  "lufs": -36.1,
+  "bands": {
+   "sub": -75.5,
+   "bass": -67.1,
+   "lowmid": -47.6,
+   "mid": -44.1,
+   "presence": -59.2,
+   "air": -88.7
+  },
+  "width": {
+   "low": -9.2,
+   "middle": -12.1,
+   "high": -21.3
+  }
+ },
+ "techno-pad": {
+  "faults": [],
+  "peak_dbfs": -16.6,
+  "rms_dbfs": -35.5,
+  "flat_runs": 0,
+  "offset": 1e-05,
+  "clicks": [],
+  "tail_dbfs": -80.8,
+  "lufs": -26.4,
+  "bands": {
+   "sub": -85.5,
+   "bass": -79.8,
+   "lowmid": -71.8,
+   "mid": -50.9,
+   "presence": -36.8,
+   "air": -46.3
+  },
+  "width": {
+   "low": 7.7,
+   "middle": -5.7,
+   "high": -10.4
+  }
+ },
+ "techno-drums": {
+  "faults": [],
+  "peak_dbfs": -22.0,
+  "rms_dbfs": -35.7,
+  "flat_runs": 0,
+  "offset": 0.0001,
+  "clicks": [],
+  "tail_dbfs": -180.0,
+  "lufs": -32.9,
+  "bands": {
+   "sub": -37.7,
+   "bass": -42.8,
+   "lowmid": -44.2,
+   "mid": -51.8,
+   "presence": -63.8,
+   "air": -64.1
+  },
+  "width": {
+   "low": -64.1,
+   "middle": -28.9,
+   "high": -21.0
+  }
+ },
+ "psytrance-bass": {
+  "faults": [],
+  "peak_dbfs": -22.7,
+  "rms_dbfs": -38.2,
+  "flat_runs": 0,
+  "offset": 1e-05,
+  "clicks": [],
+  "tail_dbfs": -180.0,
+  "lufs": -37.9,
+  "bands": {
+   "sub": -42.1,
+   "bass": -53.4,
+   "lowmid": -44.2,
+   "mid": -71.0,
+   "presence": -99.4,
+   "air": -101.5
+  },
+  "width": {
+   "low": -84.2,
+   "middle": -64.2,
+   "high": -27.3
+  }
+ },
+ "psytrance-lead": {
+  "faults": [],
+  "peak_dbfs": -24.5,
+  "rms_dbfs": -40.7,
+  "flat_runs": 0,
+  "offset": 2e-05,
+  "clicks": [],
+  "tail_dbfs": -80.8,
+  "lufs": -35.0,
+  "bands": {
+   "sub": -76.6,
+   "bass": -61.5,
+   "lowmid": -42.6,
+   "mid": -45.6,
+   "presence": -57.8,
+   "air": -90.8
+  },
+  "width": {
+   "low": -20.7,
+   "middle": -19.9,
+   "high": -25.5
+  }
+ },
+ "psytrance-pad": {
+  "faults": [],
+  "peak_dbfs": -23.0,
+  "rms_dbfs": -38.0,
+  "flat_runs": 0,
+  "offset": 2e-05,
+  "clicks": [],
+  "tail_dbfs": -84.3,
+  "lufs": -32.5,
+  "bands": {
+   "sub": -106.4,
+   "bass": -95.9,
+   "lowmid": -39.1,
+   "mid": -45.2,
+   "presence": -82.7,
+   "air": -105.6
+  },
+  "width": {
+   "low": -7.6,
+   "middle": -13.3,
+   "high": -7.4
+  }
+ },
+ "psytrance-drums": {
+  "faults": [],
+  "peak_dbfs": -24.6,
+  "rms_dbfs": -39.0,
+  "flat_runs": 0,
+  "offset": 1e-05,
+  "clicks": [],
+  "tail_dbfs": -180.0,
+  "lufs": -34.4,
+  "bands": {
+   "sub": -48.5,
+   "bass": -43.0,
+   "lowmid": -42.3,
+   "mid": -57.6,
+   "presence": -65.4,
+   "air": -62.0
+  },
+  "width": {
+   "low": -77.2,
+   "middle": -40.8,
+   "high": -15.0
+  }
+ },
+ "dub-techno-bass": {
+  "faults": [],
+  "peak_dbfs": -22.8,
+  "rms_dbfs": -35.6,
+  "flat_runs": 0,
+  "offset": 1e-05,
+  "clicks": [],
+  "tail_dbfs": -180.0,
+  "lufs": -35.7,
+  "bands": {
+   "sub": -36.1,
+   "bass": -45.7,
+   "lowmid": -70.4,
+   "mid": -93.7,
+   "presence": -108.7,
+   "air": -110.5
+  },
+  "width": {
+   "low": -90.4,
+   "middle": -39.1,
+   "high": -17.0
+  }
+ },
+ "dub-techno-stab": {
+  "faults": [],
+  "peak_dbfs": -17.2,
+  "rms_dbfs": -39.3,
+  "flat_runs": 0,
+  "offset": 0.0,
+  "clicks": [],
+  "tail_dbfs": -180.0,
+  "lufs": -32.9,
+  "bands": {
+   "sub": -54.4,
+   "bass": -44.0,
+   "lowmid": -43.0,
+   "mid": -47.9,
+   "presence": -64.2,
+   "air": -87.7
+  },
+  "width": {
+   "low": -18.8,
+   "middle": -10.0,
+   "high": -13.5
+  }
+ },
+ "dub-techno-pad": {
+  "faults": [],
+  "peak_dbfs": -21.1,
+  "rms_dbfs": -35.3,
+  "flat_runs": 0,
+  "offset": 1e-05,
+  "clicks": [],
+  "tail_dbfs": -180.0,
+  "lufs": -30.8,
+  "bands": {
+   "sub": -81.2,
+   "bass": -39.4,
+   "lowmid": -38.1,
+   "mid": -50.8,
+   "presence": -83.7,
+   "air": -97.1
+  },
+  "width": {
+   "low": -25.9,
+   "middle": -16.6,
+   "high": -5.4
+  }
+ },
+ "dub-techno-drums": {
+  "faults": [],
+  "peak_dbfs": -18.2,
+  "rms_dbfs": -38.0,
+  "flat_runs": 0,
+  "offset": 6e-05,
+  "clicks": [],
+  "tail_dbfs": -180.0,
+  "lufs": -34.2,
+  "bands": {
+   "sub": -45.7,
+   "bass": -39.9,
+   "lowmid": -46.4,
+   "mid": -53.9,
+   "presence": -61.6,
+   "air": -64.2
+  },
+  "width": {
+   "low": -44.2,
+   "middle": -18.8,
+   "high": -16.4
+  }
+ },
+ "psydub-bass": {
+  "faults": [],
+  "peak_dbfs": -17.4,
+  "rms_dbfs": -36.1,
+  "flat_runs": 0,
+  "offset": 9e-05,
+  "clicks": [],
+  "tail_dbfs": -180.0,
+  "lufs": -33.8,
+  "bands": {
+   "sub": -38.1,
+   "bass": -42.5,
+   "lowmid": -45.5,
+   "mid": -56.6,
+   "presence": -73.9,
+   "air": -96.9
+  },
+  "width": {
+   "low": -89.0,
+   "middle": -74.3,
+   "high": -43.7
+  }
+ },
+ "psydub-lead": {
+  "faults": [],
+  "peak_dbfs": -16.5,
+  "rms_dbfs": -29.6,
+  "flat_runs": 0,
+  "offset": 0.0,
+  "clicks": [],
+  "tail_dbfs": -80.8,
+  "lufs": -24.1,
+  "bands": {
+   "sub": -72.8,
+   "bass": -73.5,
+   "lowmid": -35.2,
+   "mid": -32.1,
+   "presence": -40.5,
+   "air": -81.9
+  },
+  "width": {
+   "low": -13.5,
+   "middle": -10.9,
+   "high": -14.6
+  }
+ },
+ "psydub-stab": {
+  "faults": [],
+  "peak_dbfs": -18.1,
+  "rms_dbfs": -45.3,
+  "flat_runs": 0,
+  "offset": 1e-05,
+  "clicks": [],
+  "tail_dbfs": -84.3,
+  "lufs": -39.0,
+  "bands": {
+   "sub": -78.9,
+   "bass": -72.2,
+   "lowmid": -50.7,
+   "mid": -47.4,
+   "presence": -61.1,
+   "air": -90.8
+  },
+  "width": {
+   "low": -8.6,
+   "middle": -12.6,
+   "high": -22.9
+  }
+ },
+ "psydub-pad": {
+  "faults": [],
+  "peak_dbfs": -17.5,
+  "rms_dbfs": -35.9,
+  "flat_runs": 0,
+  "offset": 2e-05,
+  "clicks": [],
+  "tail_dbfs": -80.8,
+  "lufs": -27.7,
+  "bands": {
+   "sub": -84.4,
+   "bass": -76.5,
+   "lowmid": -68.3,
+   "mid": -51.5,
+   "presence": -37.7,
+   "air": -47.3
+  },
+  "width": {
+   "low": 13.1,
+   "middle": -1.8,
+   "high": -9.9
+  }
+ },
+ "psydub-drums": {
+  "faults": [],
+  "peak_dbfs": -25.1,
+  "rms_dbfs": -40.0,
+  "flat_runs": 0,
+  "offset": 4e-05,
+  "clicks": [],
+  "tail_dbfs": -180.0,
+  "lufs": -34.7,
+  "bands": {
+   "sub": -42.0,
+   "bass": -47.3,
+   "lowmid": -48.3,
+   "mid": -55.7,
+   "presence": -67.1,
+   "air": -71.6
+  },
+  "width": {
+   "low": -60.1,
+   "middle": -28.3,
+   "high": -24.1
+  }
+ }
+}
