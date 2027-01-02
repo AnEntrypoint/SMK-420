@@ -13,16 +13,15 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: firmware
-          run-id: 53212715376
+          name: glass
+          run-id: 53296909793
           github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/firmware
+          path: ${{ runner.temp }}/glass
       - run: |
-          f=$(find "$RUNNER_TEMP/firmware" -name package.fwsc)
-          echo "c23edeb0e95eda8d4c52962d960dfcabb34502be1e4c7504d7efa54f630eaec1  $f" | sha256sum -c
-          cp "$f" site/packages/smk420-177c4a2.fwsc
+          mkdir -p carried/screens
+          cp "$RUNNER_TEMP"/glass/*.png "$RUNNER_TEMP"/glass/*.txt carried/screens/
           git config user.name "$(git log -1 --format=%an)"
           git config user.email "$(git log -1 --format=%ae)"
-          git add site/packages/smk420-177c4a2.fwsc
-          git commit -m "Package of 177c4a2 [carried] [skip ci]"
+          git add carried
+          git commit -m "Pictures of 177c4a2 [carried] [skip ci]"
           git push origin HEAD:carry-package
