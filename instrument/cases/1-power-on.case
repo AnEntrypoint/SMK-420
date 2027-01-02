@@ -140,8 +140,8 @@ fifth pitch +7 of base
 dial K7 12
 listen octave 400
 octave pitch +12 of base
-dial K7 -5
-knob K7 is -5
+dial K7 -4
+knob K7 is -4
 wait 200
 listen fourth 400
 fourth pitch -5 of base
