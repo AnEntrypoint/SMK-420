@@ -63,24 +63,27 @@ ${NEEDS.map(n => `<p><label><input type="checkbox" class="need"> ${n}</label></p
 <tr><th scope="row">f4b1fa3 on a keyboard</th><td>Never.</td></tr>
 <tr><th scope="row">cb5920a on a keyboard</th><td>Never. Its screen has never been seen on a keyboard.</td></tr>
 <tr><th scope="row">b115f62 on a keyboard</th><td>Never. Nobody has listened to its new versions of the sounds and kits either: they were chosen by measurement.</td></tr>
+<tr><th scope="row">177c4a2 on a keyboard</th><td>Never. Nobody has listened to its sounds and kits either: they were made by the rules of a sound design guide and chosen by measurement.</td></tr>
 <tr><th scope="row">The installer in this page on a keyboard</th><td>Never.</td></tr>
 <tr><th scope="row">Way back to V016</th><td>Not proven on a keyboard.</td></tr>
 <tr><th scope="row">Download mode from SMK-420</th><td>In the emulator only.</td></tr>
-<tr><th scope="row">Built and checked by the project's own machines</th><td>All three newer packages were built and played in an emulator. None passes every check: see the next rows. The sound check of made-up extreme sets failed on f4b1fa3: such a set takes longer than its time and loses notes. It fails on b115f62 too. 69b0144 has not been compared.</td></tr>
+<tr><th scope="row">Built and checked by the project's own machines</th><td>All four newer packages were built and played in an emulator. None passes every check: see the next rows. The sound check of made-up extreme sets failed on f4b1fa3: such a set takes longer than its time and loses notes. It fails on b115f62 and 177c4a2 too. 69b0144 has not been compared.</td></tr>
+<tr><th scope="row">The full set of playing checks on 177c4a2</th><td>1,308 of 1,338 plays came out right at first (<a href="${repo}/actions/runs/53216677468">run 53216677468</a>). <b>Four required checks were among the others</b>: the beat taken from held keys, the speed, note length and pitch of a loop, loops of any length, and overdubbing. They and most of the rest had been written around the old sounds. Played with sounds that carry what they listen for, and for a few with an easier limit, the four pass (<a href="${repo}/actions/runs/53228265192">run 53228265192</a> and others). Still unclear: drumming through a tap, and NOTE REPEAT under a gate. Still wrong: where the keys go with an MC-420, where the test program cannot read the screen.</td></tr>
 <tr><th scope="row">The full set of playing checks on b115f62</th><td>No required check fails; 1,313 of 1,338 plays came out right (<a href="${repo}/actions/runs/53145467532">run 53145467532</a>). Of the others, four were played again (<a href="${repo}/actions/runs/53154876296">run 53154876296</a>): three came out right, and <b>tapping the tempo was right at two of four start times</b>, where the screen can read 99.9 for 100. The rest were not played again.</td></tr>
 <tr><th scope="row">The full set of playing checks on cb5920a</th><td>No required check fails (<a href="${repo}/actions/runs/52899633447">run 52899633447</a>, tests of 5e5f613). <b>Two required checks failed on this package as first written</b> (<a href="${repo}/actions/runs/52825414151">run 52825414151</a>) and pass, with what they ask unchanged, after their timing was moved: the flash of a loop\'s pad with an MC-420 read 50 ms early at one start time in twelve, and why is not explained; the notes of the rolled bass under a kick are told apart only at some moments, on the build before too. That run also had 31 lines of other, not required, checks reading FAIL, under 14 names. Thirteen of them turned on the start time and not on the build: each was also made to fail on ae52eba. They were given other sounds and set-ups, with what they ask unchanged, and played again on this package (<a href="${repo}/actions/runs/52920710550">run 52920710550</a>, tests of e4de703): no required check fails and <b>one line reads FAIL</b>, where the test program cannot read words on the MC-420 page. Two of the thirteen can still fail at one start time in eight: the length of a loop recorded under a gate, and a pad that flashes with its loop, where one flash reads about 50 ms off and why is not explained.</td></tr>
 <tr><th scope="row">The full set of playing checks on f4b1fa3</th><td><b>Not passed.</b> Ten required checks fail (<a href="${repo}/actions/runs/52383399075">run 52383399075</a>). The cause of each was not established on that build. These did not come out as expected:<ul><li>the pitch and mod wheels, alone and with a KO;</li><li>ending one recording by pressing the next empty pad, alone and with a KO;</li><li>setting the level of a loop with the faders under FADER BANK;</li><li>changing speed, note length and pitch of the loops under SEQ;</li><li>choosing what a movement changes under PARA;</li><li>the arpeggio staying with its sound;</li><li>holding PARA, coming from a dub sound and back, with an MC-420;</li><li>the controls inside a sound under PARA.</li></ul></td></tr>
+<tr><th scope="row">Computing time in 177c4a2</th><td>In the heaviest test, up to 589 millionths of a second on the first core and 503 on the second. A block of sound is missed at 725, and none was missed in the emulator. Not proven on a keyboard.</td></tr>
 <tr><th scope="row">Computing time in b115f62</th><td>In the heaviest test, up to 570 millionths of a second on the first core and 494 on the second, or 549 and 498 with the soft, hard and wild versions. A block of sound is missed at 725, and none was missed in the emulator. Not proven on a keyboard.</td></tr>
 <tr><th scope="row">Computing time in cb5920a</th><td><b>Over our own line in the heaviest test.</b> With 13 notes, 12 drums and 96 movements at once the build of this package measured up to 556 millionths of a second on the first core and 479 on the second, where our line was 445; the same sound code before the input switch measured up to 568 and 502 over six start times. This was decided on purpose, to have the right sounds at switch-on. A block of sound is missed at 725, and none was missed in the emulator. In that heaviest test only, the overload guard of that earlier build let up to <b>3 quiet note tails</b> go, played parts at half rate, narrowed them and dulled drums; that was not counted again on this package. The computing time with an input switched through the effects is not measured. Not proven on a keyboard, and nobody has listened to it there.</td></tr>
-<tr><th scope="row">Known faults of cb5920a and b115f62</th><td>Seen in the emulator or the code, not fixed:<ul><li>Two warnings are still terse: SAVE THEN OFF ON (save, then switch off and on again) and SAVE WAIT 30S RESTART (save, wait 30 seconds, then switch off and on).</li><li>The computer\'s sound switched through the effects (GLOBE and G# or A#) has never played: the emulator sends no sound in by USB. A music program that sends back what it records from the keyboard would then feed back.</li></ul></td></tr>
-<tr><th scope="row">Faults to expect in ${tested.id}</th><td><b>Inferred from the code and the emulator, not tried on a keyboard:</b><ul><li>The pitch wheel pushed down bends only about 0.7 semitones instead of two, and the mod wheel reaches only part of its range.</li><li>The saved set is not loaded at switch-on: the screen shows the first family\'s sounds, but other start sounds play, without their sends, and FX is lit.</li><li>A loop's FILTER turned forward does not high-pass.</li><li>ROLL turned on late may never start.</li></ul>cb5920a and b115f62 change all of these. f4b1fa3 has all of these.</td></tr>
+<tr><th scope="row">Known faults of cb5920a, b115f62 and 177c4a2</th><td>Seen in the emulator or the code, not fixed:<ul><li>Two warnings are still terse: SAVE THEN OFF ON (save, then switch off and on again) and SAVE WAIT 30S RESTART (save, wait 30 seconds, then switch off and on).</li><li>The computer\'s sound switched through the effects (GLOBE and G# or A#) has never played: the emulator sends no sound in by USB. A music program that sends back what it records from the keyboard would then feed back.</li><li>With SCALE off, PITCH counts every semitone but the sound takes the nearest clean interval, so the screen can say -6 while -7 sounds.</li></ul></td></tr>
+<tr><th scope="row">Faults to expect in ${tested.id}</th><td><b>Inferred from the code and the emulator, not tried on a keyboard:</b><ul><li>The pitch wheel pushed down bends only about 0.7 semitones instead of two, and the mod wheel reaches only part of its range.</li><li>The saved set is not loaded at switch-on: the screen shows the first family\'s sounds, but other start sounds play, without their sends, and FX is lit.</li><li>A loop's FILTER turned forward does not high-pass.</li><li>ROLL turned on late may never start.</li></ul>cb5920a, b115f62 and 177c4a2 change all of these. f4b1fa3 has all of these.</td></tr>
 <tr><th scope="row">Independent auditor</th><td>Has signed no build.</td></tr>
 <tr><th scope="row">Release and attestation</th><td>No package here is a release, and none has a build attestation. They are the files of the builds named here, copied unchanged.</td></tr>
 <tr><th scope="row">Calibration</th><td>SMK-420 does not write it. V016 itself erases it when the mark of its data area is missing.</td></tr>
 <tr><th scope="row">A KO, an MC-420, a pedal</th><td>Not shown with the real things.</td></tr>
 <tr><th scope="row">Wi-Fi and Ableton Link</th><td>A separate build that nobody has tried. It is not offered here, and the packages here hold no Wi-Fi.</td></tr></tbody></table>
 <h2 id="contents">What is in which package</h2>
-<p><strong>In f4b1fa3, cb5920a and b115f62, and not on any keyboard yet</strong> (beyond ${tested.id}):</p>
+<p><strong>In f4b1fa3, cb5920a, b115f62 and 177c4a2, and not on any keyboard yet</strong> (beyond ${tested.id}):</p>
 <ul>
 <li>Six faults of the controls repaired: the first note of ARP and NOTE REPEAT after a restart of the loops, volume effects of a first take, a bend held in steps, following the MC-420's beat, the greeting with USB and Bluetooth at once, a muted loop with a speed move.</li>
 <li>RESAMPLE on its own loops: GLOBE and low F#.</li>
@@ -90,7 +93,7 @@ ${NEEDS.map(n => `<p><label><input type="checkbox" class="need"> ${n}</label></p
 <li>Twelve controls of its own under PARA for each sound; BAND and DIRT follow the knob under a held note.</li>
 <li>Smaller repairs of Bluetooth, USB, restarting after a crash and the update loader.</li>
 </ul>
-<p><strong>In cb5920a and b115f62:</strong></p>
+<p><strong>In cb5920a, b115f62 and 177c4a2:</strong></p>
 <ul>
 <li>The <a href="screens.html">new screen</a> that says in plain words what the controls and buttons do. ${tested.id} and f4b1fa3 draw the older picture screen.</li>
 <li>The pitch wheel bends its full two semitones down, and the mod wheel reaches its end.</li>
@@ -104,13 +107,22 @@ ${NEEDS.map(n => `<p><label><input type="checkbox" class="need"> ${n}</label></p
 <li>TONE on the FX page rests at -30.</li>
 <li>Changes that save computing time.</li>
 </ul>
-<p><strong>Only in b115f62:</strong></p>
+<p><strong>In b115f62 and 177c4a2:</strong></p>
 <ul>
-<li>Soft, hard and wild versions of every sound and kit: under PATCH, press the same pad again. ENERGY (PATCH and knob 2) moves all four sounds and the kit together.</li>
 <li>Your own controls on knobs 5 to 8: hold a button, pad or drum key, turn its control, tap KNOB BANK. They are gone at power-off, CLEAR ALL or loading a set.</li>
 <li>BUILD: KNOB BANK and knob 6 make a build-up, and a tap on KNOB BANK drops it.</li>
 <li>The best range of a sound's knob in green.</li>
 <li>Three more PSY kits, so that every family has four.</li>
+</ul>
+<p><strong>Only in b115f62:</strong></p>
+<ul>
+<li>Soft, hard and wild versions of every sound and kit in place of different ones: under PATCH, press the same pad again. ENERGY (PATCH and knob 2) chooses between them.</li>
+</ul>
+<p><strong>Only in 177c4a2</strong>, the build that the controls page, the sounds and the videos on this site show:</p>
+<ul>
+<li>Four different sounds or kits on every pad, 256 sounds and 64 kits in all: under PATCH, press the same pad again. The first sound of each pad was tuned anew too.</li>
+<li>ENERGY works on whatever sounds you chose: PATCH and knob 2 go smoothly from calm to wild, PATCH and knob 3 switch between SOFT, MEDIUM and HARD.</li>
+<li>Sets stored with b115f62 load, but where one holds a soft, hard or wild version, the second, third or fourth sound of that pad plays.</li>
 </ul>
 <p><strong>Not shown to work in any package:</strong> the inputs on GLOBE with low G# and A#, which need an MC-420; SCATTER; the further synth engines.</p>
 <h2 id="other">Other installers</h2>

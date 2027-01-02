@@ -12,7 +12,7 @@ const power = '<button type="button" class="go" data-power aria-pressed="false">
 const showButton = (id, text = 'Show me') => `<button type="button" class="go quiet show" data-show="${id}" aria-label="${text}: ${NAMES[id]}">${text}</button>`;
 const NAMES = Object.fromEntries(DEMOS.map(d => [d.id, d.title]));
 const HOLD = `To hold a button with a mouse, press it longer than SECONDS seconds: it stays held. Press it again to let go. On a computer keyboard, Shift and Enter hold it and let it go.`;
-const introFor = newest => 'The panel runs the firmware\'s own code for controls, screen, lights and sound. It does not run the chip: load, Bluetooth and flash memory behave differently on a keyboard. Its screen in words is in the newest package, ' + newest + ', only, and has never been on a keyboard. It is newer than every package here: <a href="install.html#contents">what the packages do not have yet</a>. The build that runs on one keyboard draws an older screen.';
+const introFor = newest => 'The panel runs the firmware\'s own code for controls, screen, lights and sound. It does not run the chip: load, Bluetooth and flash memory behave differently on a keyboard. What it plays and shows is in the newest package, ' + newest + ', which has never been on a keyboard. <a href="install.html#contents">What each package has</a>. The build that runs on one keyboard has older sounds and draws an older screen.';
 
 export const pages = c => {
   const { facts, demos, esc, repo, commit, date, analysis, changes, partsHtml, install, kb, screens } = c;
@@ -24,9 +24,9 @@ export const pages = c => {
   if (analysis.signed) throw new Error('The analysis is signed: rewrite what the site says about proof before publishing it.');
 
   return [
-{ path: 'index.html', nav: '', title: 'SMK-420, firmware for the M-VAVE SMK-37 Elite', description: 'Sixteen loops, four sounds, drums and dub effects on the SMK-37 Elite. Try the panel in the browser. An unproven build can be installed.',
+{ path: 'index.html', nav: '', title: 'SMK-420, firmware for the M-VAVE SMK-37 Elite', description: 'Sixteen loops, 256 sounds, 64 drum kits and dub effects on the SMK-37 Elite. Try the panel in the browser. An unproven build can be installed.',
 body: `<h1>SMK-420, firmware for the M-VAVE SMK-37 Elite</h1>
-<p class="text lead">Drums on the lowest keys, four sounds on the others, sixteen loops on the pads. Hold a button and the knobs and low keys change their work: with FX held, low E freezes the reverb. </p>
+<p class="text lead">Drums on the lowest keys, bass, lead, stab and pad on the others, sixteen loops on the pads. 256 sounds and 64 drum kits to choose from. Hold a button and the knobs and low keys change their work: with FX held, low E freezes the reverb. </p>
 <div class="state"><p><strong>You can install it, but it is not proven. No independent auditor has signed it, and the way back to V016 is not proven.</strong> <a href="install.html">Read this, then install</a></p></div>
 <h2 id="screen">The screen at switch-on and at rest</h2>
 <div class="text">${newScreen({ tested, newest })}</div>
@@ -109,7 +109,7 @@ ${dock('Touch a control on the panel, or read on.')}
 <li>Held a pad or a button by mistake? &lt; takes back the last ${facts.undo} changes of the loops.</li></ul>
 ${partsHtml}` },
 
-{ path: 'screens.html', nav: 'Screens', title: 'Screens', description: 'The screens of the newest builds as pictures, with what it shows and where the picture comes from.',
+{ path: 'screens.html', nav: 'Screens', title: 'Screens', description: 'The screens of the newest build as pictures, with what it shows and where the picture comes from.',
 body: screensPage({ list: screens, tested, newest, repo }) },
 
 { path: 'sound.html', nav: 'Sound', title: 'Sound', description: 'Hear the sounds and drum kits, played by the firmware\'s own sound code in the browser.',
@@ -126,7 +126,7 @@ ${c.bankTables}
 <p class="text">Page KITS. Each pad has four kits: press it again for the next. Each kit has its own twelve drums on the lowest keys, from low C up.</p>
 ${facts.kits.map((k, p) => k.name ? `<h3>Pad ${p + 1}: ${esc(k.name)}</h3>${[k, ...k.more].map((m, t) => `<p class="text"><button type="button" class="go quiet" data-hear="kit ${p} ${t}" aria-label="Kit ${esc(m.name)}">${esc(m.name)}</button> ${m.drums.map(esc).join('; ')}.</p>`).join('')}` : '').join('\n')}
 <h2 id="recordings">Recordings</h2>
-<p class="text">Played by the whole firmware in an emulator. The version stands beside each. The notes came over USB from a computer; they are not loops made on the keyboard. The sound is still being worked on, and nobody has judged these by ear yet. Two faults of the sound are known: false tones in high stabs and pads, and long cymbals that repeat (<a href="state.html#faults">A33, A34</a>). They need a connection.</p>
+<p class="text">Played by the whole firmware in an emulator. The version stands beside each; its sounds are those of the newest package. The notes came over USB from a computer; they are not loops made on the keyboard. The sound is still being worked on, and nobody has judged these by ear yet. Two faults of the sound are known: false tones in high stabs and pads, and long cymbals that repeat (<a href="state.html#faults">A33, A34</a>). They need a connection.</p>
 <ul class="pieces">${c.tapes.pieces.map(t => `<li><div><b>${t.title}</b><span>${t.bpm} BPM, ${t.length.toLowerCase()}, version <a href="${repo}/commit/${t.build}">${t.build}</a></span></div><audio controls preload="none" src="${t.file}.mp3" aria-label="${t.title}"></audio></li>`).join('')}</ul>
 <h2 id="moves">In a loop</h2>
 <ul class="tasks"><li><a href="play.html#dub"><b>A dub loop, built step by step</b></a></li><li><a href="play.html#first"><b>A first loop</b></a></li><li><a href="play.html#drop"><b>A drop</b></a></li></ul>` },
@@ -143,12 +143,12 @@ body: `<h1>Connections</h1>
 <table class="stack"><thead><tr><th>Socket</th><th>Does</th><th>Does not</th></tr></thead><tbody>
 <tr id="jack"><th scope="row">MIDI OUT, 3.5 mm</th><td>Clock from switch-on. Start with the first loop, stop with SEQ PLAY. Notes for a KO on channel 1 while &gt; is lit.</td><td>Notes of the inner sounds are not sent.</td></tr>
 <tr id="usb-audio"><th scope="row">USB-C, audio</th><td>Stereo to and from the computer, 44,100 Hz, 16 or 24 bit, without a driver.</td><td>The sound from the computer cannot be recorded into a loop.</td></tr>
-<tr id="usb-midi"><th scope="row">USB-C, MIDI</th><td>The same clock, start, stop and KO notes as the jack. In the build f4b1fa3 an incoming MIDI clock is followed, by USB or Bluetooth.</td><td>Not tried with a real computer on a keyboard.</td></tr>
+<tr id="usb-midi"><th scope="row">USB-C, MIDI</th><td>The same clock, start, stop and KO notes as the jack. An incoming MIDI clock is followed, by USB or Bluetooth, in every package but 69b0144.</td><td>Not tried with a real computer on a keyboard.</td></tr>
 <tr id="bluetooth"><th scope="row">Bluetooth</th><td>The same MIDI, as a Bluetooth MIDI device named SMK-420.</td><td>Never tried with a real keyboard. No sound over Bluetooth.</td></tr>
 <tr id="audio"><th scope="row">AUDIO, 3.5 mm</th><td>The whole sound in stereo. Level: hold GLOBE and move FADER4.</td><td></td></tr>
 <tr id="pedal"><th scope="row">SUSTAIN</th><td>Holds the notes of the sound in hand, not the drums.</td><td>Never tried with a real pedal. See fault <a href="state.html#faults">A32</a>.</td></tr></tbody></table>
-<div class="text"><h2 id="name">The name on your computer</h2><p>The keyboard still shows up as "Melodee", the firmware its platform comes from. Bluetooth adds four characters. This will change.</p>
-<h2 id="clock">Clock</h2><p>Tempo ${facts.bpmLowest} to ${facts.bpmHighest} BPM. Tap GLOBE four times, or hold GLOBE and turn K3 in steps of 0.1. If no tempo was set, the first loop sets it. With a MIDI clock coming in, the keyboard takes its tempo (build f4b1fa3; the MC-420 goes first). Following an Ableton Link session needs the Wi-Fi build, which nobody has tried and which is not offered here.</p>
+<div class="text"><h2 id="name">The name on your computer</h2><p>By USB and Bluetooth the keyboard shows up as SMK-420. Bluetooth adds four characters that tell two keyboards apart. Only while an update is written does it call itself "Melodee SMK-37 Update", after the firmware its platform comes from.</p>
+<h2 id="clock">Clock</h2><p>Tempo ${facts.bpmLowest} to ${facts.bpmHighest} BPM. Tap GLOBE four times, or hold GLOBE and turn K3 in steps of 0.1. If no tempo was set, the first loop sets it. With a MIDI clock coming in, the keyboard takes its tempo (not in 69b0144; the MC-420 goes first). Following an Ableton Link session needs the Wi-Fi build, which nobody has tried and which is not offered here.</p>
 <h2 id="ko-notes">Notes to a KO</h2><p>The 12 lowest keys send notes 36 to 47 on channel 1. With the drums off (GLOBE and low D#), all 37 keys send notes 36 to 72, and the pitch wheel is sent too. Hold &lt; and press SEQ PLAY for all notes off.</p></div>` },
 
 { path: 'state.html', nav: 'What works', title: 'What works and what does not', description: 'Checks that ran on this build, load, faults found, what is missing, what is new.',
@@ -168,9 +168,9 @@ ${analysis.load ? `<h2 id="load">Time to compute the sound</h2>
 <p class="text">Measured in the emulator, not on a keyboard, with version <a href="${repo}/commit/${analysis.load.at}">${analysis.load.at}</a>. The sound is made in blocks of 725 millionths of a second (µs). A block that takes longer is heard as a gap.</p>
 <table class="stack"><thead><tr><th>What plays</th><th>Longest block</th><th>Part of the time</th></tr></thead><tbody>
 ${analysis.load.sets.map(([n, a]) => `<tr><th scope="row">${n}</th><td>${a} µs</td><td>${Math.round(a / 7.25)} %</td></tr>`).join('')}</tbody></table>
-<p class="text">In these sets no block was late. That is not enough: with more at once, for example every filter open under held chords, a block can take longer than its time. We are working on it. The aim: 30 to 50 % for the heaviest set. ${analysis.heavy > 50 ? 'This aim is not met yet.' : ''} Time from key to sound: not measured yet.</p>` : ''}
+<p class="text">In these sets no block was late. That is not enough: with more at once, for example every filter open under held chords, a block can take longer than its time. We are working on it. The aim: 30 to 50 % for the heaviest set. ${analysis.heavy > 50 ? 'This aim is not met yet.' : ''} Time from key to sound, in the emulator: at most 5 thousandths of a second for a drum or a bass note, counted from the second contact of the key. Not measured on a keyboard.</p>` : ''}
 <h2 id="not-yet">Not there yet</h2>
-<ul class="text"><li>GLOBE with low G# or A# held: K1 will set the level of an MC-420's input 1 or input 2.</li><li>SCATTER: the grains of CLOUD moved apart. Its knob is off the panel until it works.</li><li>What is marked "Coming" on the <a href="controls.html">controls page</a>. The panel here has it, but it was not yet played right with the whole firmware.</li><li>Playing together with a real MC-420. In the emulator, only a stand-in has answered for it so far. What was right with it is in the table above.</li><li>Storing is new. Many of the faults below are about it.</li><li>A clearer screen that says in words what each control will do. It is being worked on and is in no package.</li></ul>
+<ul class="text"><li>GLOBE with low G# or A# held: K1 will set the level of an MC-420's input 1 or input 2.</li><li>SCATTER: the grains of CLOUD moved apart. Its knob is off the panel until it works.</li><li>What is marked "Coming" on the <a href="controls.html">controls page</a>. The panel here has it, but it was not yet played right with the whole firmware.</li><li>Playing together with a real MC-420. In the emulator, only a stand-in has answered for it so far. What was right with it is in the table above.</li><li>Storing is new. Many of the faults below are about it.</li></ul>
 <p class="text">Which finished work is in which package, and what of it has run on a keyboard: <a href="install.html#contents">the install page</a>.</p>
 <h2 id="faults">Faults our audit found</h2>
 <p class="text">In plain words. The exact text is in <a href="${repo}/blob/${commit}/ANALYSIS.md">ANALYSIS.md</a>. "Changed, not yet shown to work" means: the source was corrected, but no test has proved it.</p>

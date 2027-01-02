@@ -1,39 +1,53 @@
 {
  "pieces": [
   {
-   "file": "demo-dub",
-   "title": "DUB",
-   "bpm": 75,
+   "file": "demo-techno",
+   "title": "Techno, PSY sounds",
+   "bpm": 130,
    "length": "Six bars",
-   "build": "9900747"
-  },
-  {
-   "file": "demo-broken",
-   "title": "BROKEN",
-   "bpm": 133,
-   "length": "Six bars",
-   "build": "9900747"
+   "build": "4b9be7b"
   },
   {
    "file": "demo-percussive",
-   "title": "PERCUSSIVE",
+   "title": "Percussive, PSY sounds",
    "bpm": 124,
    "length": "Six bars",
-   "build": "9900747"
-  },
-  {
-   "file": "dub-techno",
-   "title": "DUB TECHNO",
-   "bpm": 122,
-   "length": "Sixteen bars",
-   "build": "9900747"
+   "build": "4b9be7b"
   },
   {
    "file": "psydub",
-   "title": "PSYDUB",
+   "title": "Slow and winding, PSY sounds",
    "bpm": 95,
    "length": "Sixteen bars",
-   "build": "9900747"
+   "build": "4b9be7b"
+  },
+  {
+   "file": "demo-psytrance",
+   "title": "Fast and straight, PSYDUB sounds",
+   "bpm": 145,
+   "length": "Six bars",
+   "build": "4b9be7b"
+  },
+  {
+   "file": "demo-dub",
+   "title": "Dub, ROOTS sounds",
+   "bpm": 75,
+   "length": "Six bars",
+   "build": "4b9be7b"
+  },
+  {
+   "file": "dub-techno",
+   "title": "Dub techno, ROOTS sounds",
+   "bpm": 122,
+   "length": "Sixteen bars",
+   "build": "4b9be7b"
+  },
+  {
+   "file": "demo-broken",
+   "title": "Broken beat, DEEP sounds",
+   "bpm": 133,
+   "length": "Six bars",
+   "build": "4b9be7b"
   }
  ]
 }

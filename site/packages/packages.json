@@ -37,7 +37,7 @@
   },
   {
    "id": "b115f62",
-   "title": "Newest build, never flashed",
+   "title": "Build of 1 January, never flashed",
    "file": "smk420-b115f62.fwsc",
    "sha256": "4ff1add6c64ae4c9074a8e6e628042c23601f7a24de9162f6514ef1334b414f9",
    "size": 654613,
@@ -45,6 +45,17 @@
    "run": 53142728102,
    "built": "1 January 2027",
    "says": "Never flashed, and nobody has listened to it. It has the soft, hard and wild versions of every sound and kit, your own controls on knobs 5 to 8, and the build-up knob. No required check of the full set of playing cases fails on it; 25 of 1,338 plays were wrong or unclear."
+  },
+  {
+   "id": "177c4a2",
+   "title": "Newest build, never flashed",
+   "file": "smk420-177c4a2.fwsc",
+   "sha256": "c23edeb0e95eda8d4c52962d960dfcabb34502be1e4c7504d7efa54f630eaec1",
+   "size": 654613,
+   "commit": "177c4a2073c94625fe7c56c5f9c4b320d6ed9b7b",
+   "run": 53212715376,
+   "built": "2 January 2027",
+   "says": "Never flashed, and nobody has listened to it. It has four different sounds or kits on every pad, ENERGY on knob 2 and its switch on knob 3, your own controls on knobs 5 to 8, and the build-up knob. The manual and the videos show this build. In the full set of playing cases 30 of 1,338 plays were wrong or unclear at first; see below."
   }
  ]
 }

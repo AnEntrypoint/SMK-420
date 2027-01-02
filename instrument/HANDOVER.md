@@ -1,7 +1,7 @@
 # Hand-over, 2026-12-25
 
 What the instrument must be: `AGENTS.md` beside this file. What was tried against it and what is still open in detail: [ANALYSIS.md](../ANALYSIS.md).
-The package of 69b0144 (run 51843145302) runs on the owner's keyboard since 26 December, see the end. The newest candidate is b115f62, see 2027-01-01 at the end. Nobody flashes another one before the owner says so.
+The package of 69b0144 (run 51843145302) runs on the owner's keyboard since 26 December, see the end. The newest candidate is 177c4a2, see 2027-01-01 at the end. Nobody flashes another one before the owner says so.
 
 **Shown on GitHub Actions**
 - Controls, screen, link, bounds and the emulated rig: green; each check has planted faults that it catches.
@@ -221,7 +221,7 @@ Stored sets of 69b0144 and later load: a set without a version is PLAIN.
 - The owner said yes on 1 January to offering b115f62 on the install page. It is the site's fourth package, copied unchanged from run 53142728102.
 - `fit` in the other strengths is a job of its own now, one machine a family.
 
-## 2027-01-01: four sounds on a pad (not in any package offered)
+## 2027-01-01: four sounds on a pad (the package of 177c4a2, on the install page)
 The owner said that four original sounds would be better than four intensities. SOFT, HARD and WILD are gone from the source; b115f62 on the install page still has them.
 
 - Each of the 64 sound pads and 16 kit pads holds four different sounds or kits with names of their own. Under PATCH the same pad again gives the next one, after the fourth the first. PATCH and K2 is still ENERGY, as the owner asked, but no longer chooses versions: it leans on whatever is chosen, smoothly from calm to wild, all four sounds and the drums, and rests in the middle. K3 is the same as a switch, as the owner asked too: SOFT, MEDIUM, HARD for everything, the moment it is turned.
@@ -233,10 +233,10 @@ The owner said that four original sounds would be better than four intensities. 
 - K3 is the 129th job. ENERGY STEP is not stored and takes no key, so `JOB_ROOM` stays 128 for what is; the next job that a set must hold needs more room first.
 - Time: OFF BEAT opens its throat wider than the plain one did, and above its own range its first 9 ms were drawn at the full rate. With 13 notes and 12 drums that made the second core 520.1 us of 520 (run 53207118545). Its `full` is 126 now, half the rate from the first sample: no change up to F sharp 2, under 1 dB below 9 kHz above it. Small stab jobs last did not help (run 53210118873) and was taken back.
 - Cases: 39 of them leaned on what the old sounds did (a snare with no kick bands, a stab with little top, a pad that stands still). They now choose a sound or kit that carries what they listen for (`sounds.tsv`, `given.case`). Four ask another way: FILTER of OFF BEAT half an octave instead of a whole one, CRUSH 0.2 instead of 0.5, the sus chord by its notes alone, a shortened kick by how the level moves. ACCENT looked weaker in the cases than one build before; measured on three packages (53222088538, 53222103860, 53222118670) it is the same within 0.1 dB, and what differed was the chance in TALKER and in the noise of the hat without any accent.
-- The package: commit 177c4a2, run `firmware` 53212715376, artifact `firmware`, SHA-256 of `package.fwsc` c23edeb0e95eda8d4c52962d960dfcabb34502be1e4c7504d7efa54f630eaec1. Not flashed, not listened to, not on the install page.
+- The package: commit 177c4a2, run `firmware` 53212715376, artifact `firmware`, SHA-256 of `package.fwsc` c23edeb0e95eda8d4c52962d960dfcabb34502be1e4c7504d7efa54f630eaec1. Not flashed, not listened to. The owner said yes on 2 January to offering it: it is the fifth package of the install page, copied unchanged from that run.
 - Green on it or its sources: `firmware` with all sixteen fourths, `wifi` (53212719671), `bounds` (53212728178), `controls` (53214217819), `screen` (53214215467), `rig` (53214220373). `sound` is red in random-0 only, as before (53212723855).
 - Longest blocks of the heaviest play: 589.2 us on the first core and 503.2 on the second, of 600 and 520 allowed; over eight start points the first core took 514.6 to 585.4 (`phase` 53217289685). `.data` and `.bss` 98,204 of 98,304 B.
 - `cases`, all, on the package (run 53216677468): 1,308 of 1,338 right, 9 not known, 21 wrong. Each was looked into and none is a fault of the firmware: the listener could not tell a drum of DRY apart from its neighbour, a soft accent from no hit, or a sound had too little of what was asked. With sounds and kits that carry it they are right (runs 53222805054, 53227327944, 53228265192, 53229143493). Not known still: drumming-through-a-tap and repeat-under-gate. Wrong still: where-the-keys-go on the MC side, as before.
 - `listen` is red on one take as on the package before (53149331256, 53226782796): psydub holds one run of four equal samples at -16 dBFS, which is no clipping.
-- Left to the owner: whether this package goes on the install page, hearing it, flashing it, and the branch `carry-package`, which nothing uses.
+- Left to the owner: hearing it, flashing it, and the branch `carry-package`, which nothing uses.
 - With SCALE off the PITCH knob counts every semitone and the sound takes the nearest clean interval, so the screen can say -6 while -7 sounds. So it was before; the case had stopped on -6. Landing the knob itself on clean intervals is one condition in `turn_places`.

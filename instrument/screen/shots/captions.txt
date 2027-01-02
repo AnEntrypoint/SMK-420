@@ -23,7 +23,7 @@ mc-hold-fx	FX held on the MC-420.
 mc-hold-seq	SEQ held with the MC-420.
 mc-rest	At rest on the MC-420 side: BT goes back to this synth.
 mc-turned-knob	A knob being turned on the MC-420 side.
-patch-second-family	PATCH held: the second family of sounds.
+patch-second-family	PATCH held: another page of sounds, DEEP.
 patch-third-family	PATCH held: the drum kits.
 chord-chosen	A chord just chosen under CHORD.
 globe-d-sharp	GLOBE held after the D sharp key.

@@ -9,7 +9,7 @@ const list = (films, esc) => `<ol class="films">${films.map((f, i) => `<li class
 
 export const filmsPage = ({ esc, repo }) => `<h1>Videos</h1>
 <p class="text lead">${FILMS.quick.length} short lessons to start with, then ${FILMS.deep.length} that go through every button, knob and key. <a href="#deep">To the long ones</a></p>
-<p class="text soft">Filmed with this firmware's own code on a computer, not on a keyboard, in the version of ${FILMS.filmed.date} (<a href="${repo}/commit/${FILMS.filmed.commit}">${FILMS.filmed.commit}</a>): four sounds on every pad, and ENERGY. No package on the <a href="install.html">install page</a> has these sounds yet. A newer build can look or sound a little different. Where a film and the <a href="controls.html">controls page</a> do not agree, the controls page is right. The words are in the picture too. The films need a connection.</p>
+<p class="text soft">Filmed with this firmware's own code on a computer, not on a keyboard, in the version of ${FILMS.filmed.date} (<a href="${repo}/commit/${FILMS.filmed.commit}">${FILMS.filmed.commit}</a>), the newest package on the <a href="install.html">install page</a>. A newer build can look or sound a little different. Where a film and the <a href="controls.html">controls page</a> do not agree, the controls page is right. The words are in the picture too. The films need a connection.</p>
 <h2 id="quick">Quick start, ${minutes(FILMS.quick)} minutes</h2>
 ${list(FILMS.quick, esc)}
 <h2 id="deep">In depth, ${minutes(FILMS.deep)} minutes</h2>
