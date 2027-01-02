@@ -293,3 +293,13 @@ tap PAD14
 wait 60
 up PATCH
 wait 500
+
+given parted-kit
+down PATCH
+given hold
+turn K1 16 over 600
+wait 100
+tap PAD7
+wait 60
+up PATCH
+wait 500

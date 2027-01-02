@@ -47,6 +47,7 @@ back has key U1 until 4000
 case loop-speed-note-length-transpose
 covers k3@seq k4@seq k7@seq
 in S
+given ringing-kit
 given beat
 given bass
 listen was 2000
@@ -156,6 +157,7 @@ in sound
 case overdub
 covers upper-and-low-keys@seq
 in S
+given sparse-kit
 given beat
 down SEQ
 wait 400
@@ -226,7 +228,7 @@ ended silent
 case beat-from-held-keys
 covers note-repeat@tap k1-k3-k6@note-repeat
 in S K
-given sparse-kit
+given parted-kit
 given dry
 tap REP
 light REP on
@@ -494,6 +496,11 @@ given roots-kit
 given dry
 tap REP
 wait 500
+down REP
+given hold
+dial K5 0
+up REP
+wait 200
 down L1
 wait 1000
 down REP

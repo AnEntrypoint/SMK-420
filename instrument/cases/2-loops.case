@@ -469,6 +469,7 @@ loop onsets 4 every 500 of drum L1
 case a-hit-before-the-pad-that-ends-a-take
 covers pad
 in S
+given sparse-kit
 given dry
 tap PAD1
 wait 440
