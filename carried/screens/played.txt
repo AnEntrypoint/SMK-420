@@ -1,0 +1,364 @@
+drums that sound twice the same: L1 1.000, L2 0.991, L3 0.802 no, L4 0.000 no, L5 0.999, L6 0.657 no, L7 0.349 no, L8 0.992, L9 0.446 no, L10 0.999, L11 0.971, L12 0.982
+FAIL rest-empty [S] 2.4 s
+         2229 ms  screen has "@@": it says "\n120.0\nSMK-420\n\n\n\n\n\n\n"
+       /home/runner/work/_temp/seen/rest-empty-S.png
+       /home/runner/work/_temp/seen/rest-empty-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'rest-empty[S]'
+FAIL rest-empty [K] 2.4 s
+         2229 ms  screen has "@@": it says "\n120.0\nSMK-420\n\n\n\n\n\n\n"
+       /home/runner/work/_temp/seen/rest-empty-K.png
+       /home/runner/work/_temp/seen/rest-empty-K.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'rest-empty[K]'
+FAIL rest-empty [M] 5.7 s
+         5429 ms  screen has "@@": it says "\n120.0\nOFF BEAT\n\nBASS\n\n\n\n\n"
+       /home/runner/work/_temp/seen/rest-empty-M.png
+       /home/runner/work/_temp/seen/rest-empty-M.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'rest-empty[M]'
+FAIL rest-loops [S] 9.8 s
+         8629 ms  screen has "@@": it says "\n120.1\nOFF BEAT\n\nBASS\n\n\n\n\n"
+       /home/runner/work/_temp/seen/rest-loops-S.png
+       /home/runner/work/_temp/seen/rest-loops-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'rest-loops[S]'
+FAIL hold-knob-bank [S] 8.5 s
+         9429 ms  screen has "@@": it says "\n120.1\n\n\nMIX\n\n\n\n\n"
+       /home/runner/work/_temp/seen/hold-knob-bank-S.png
+       /home/runner/work/_temp/seen/hold-knob-bank-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'hold-knob-bank[S]'
+FAIL rest-sixteen-loops [S] 12.3 s
+        12849 ms  screen has "@@": it says "\n120.6\nOFF BEAT\n\nBASS\n\n\n\n\n"
+       /home/runner/work/_temp/seen/rest-sixteen-loops-S.png
+       /home/runner/work/_temp/seen/rest-sixteen-loops-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'rest-sixteen-loops[S]'
+FAIL hold-fader-bank [S] 10.8 s
+         9429 ms  screen has "@@": it says "\n120.1\n\n\nAUTOMATION\n\n\n\n\n"
+       /home/runner/work/_temp/seen/hold-fader-bank-S.png
+       /home/runner/work/_temp/seen/hold-fader-bank-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'hold-fader-bank[S]'
+FAIL hold-arp [S] 8.5 s
+         9429 ms  screen has "@@": it says "\n120.1\nOFF\n\nARP\n\n\n\n\n"
+       /home/runner/work/_temp/seen/hold-arp-S.png
+       /home/runner/work/_temp/seen/hold-arp-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'hold-arp[S]'
+FAIL hold-note-repeat [S] 8.6 s
+         9429 ms  screen has "@@": it says "\n120.1\nOFF\n\nREPEAT\n\n\n\n\n"
+       /home/runner/work/_temp/seen/hold-note-repeat-S.png
+       /home/runner/work/_temp/seen/hold-note-repeat-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'hold-note-repeat[S]'
+FAIL hold-scale [S] 8.8 s
+         9429 ms  screen has "@@": it says "\n120.1\nOFF\n\nSCALE\n\n\n\n\n"
+       /home/runner/work/_temp/seen/hold-scale-S.png
+       /home/runner/work/_temp/seen/hold-scale-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'hold-scale[S]'
+FAIL hold-chord [S] 8.7 s
+         9429 ms  screen has "@@": it says "\n120.1\nOFF\n\nCHORD\n\n\n\n\n"
+       /home/runner/work/_temp/seen/hold-chord-S.png
+       /home/runner/work/_temp/seen/hold-chord-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'hold-chord[S]'
+FAIL hold-globe [S] 8.6 s
+         9429 ms  screen has "@@": it says "\n120.1\n120.1\n\nTEMPO\n\nDRUMS\nPOWERS\nPLAIN\nPLAIN"
+       /home/runner/work/_temp/seen/hold-globe-S.png
+       /home/runner/work/_temp/seen/hold-globe-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'hold-globe[S]'
+FAIL hold-patch [S] 8.6 s
+         9429 ms  screen has "@@": it says "\n120.1\nOFF BEAT\n\nSOUND\n\n\n\n\n"
+       /home/runner/work/_temp/seen/hold-patch-S.png
+       /home/runner/work/_temp/seen/hold-patch-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'hold-patch[S]'
+FAIL hold-para [S] 8.6 s
+         9429 ms  screen has "@@": it says "\n120.1\nOFF BEAT\n\nINSIDE\n\n\n\n\n"
+       /home/runner/work/_temp/seen/hold-para-S.png
+       /home/runner/work/_temp/seen/hold-para-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'hold-para[S]'
+FAIL hold-fx [S] 8.6 s
+         9429 ms  screen has "@@": it says "\n120.1\n\n\nFX\n\n\n\n\n"
+       /home/runner/work/_temp/seen/hold-fx-S.png
+       /home/runner/work/_temp/seen/hold-fx-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'hold-fx[S]'
+FAIL hold-seq [S] 8.6 s
+         9429 ms  screen has "@@": it says "\n120.1\n2\n\nSMK LOOP\n\n\n\n\n"
+       /home/runner/work/_temp/seen/hold-seq-S.png
+       /home/runner/work/_temp/seen/hold-seq-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'hold-seq[S]'
+FAIL mc-hold-knob-bank [M] 14.8 s
+        14189 ms  screen has "@@": it says "\n120.0\n\n\nMIX\n\n\n\n\n"
+       /home/runner/work/_temp/seen/mc-hold-knob-bank-M.png
+       /home/runner/work/_temp/seen/mc-hold-knob-bank-M.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'mc-hold-knob-bank[M]'
+FAIL mc-hold-arp [M] 9.4 s
+        14189 ms  screen has "@@": it says "\n120.0\nOFF\n\nARP\n\n\n\n\n"
+       /home/runner/work/_temp/seen/mc-hold-arp-M.png
+       /home/runner/work/_temp/seen/mc-hold-arp-M.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'mc-hold-arp[M]'
+FAIL mc-hold-fader-bank [M] 14.7 s
+        14189 ms  screen has "@@": it says "\n120.0\n\n\nAUTOMATION\n\n\n\n\n"
+       /home/runner/work/_temp/seen/mc-hold-fader-bank-M.png
+       /home/runner/work/_temp/seen/mc-hold-fader-bank-M.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'mc-hold-fader-bank[M]'
+FAIL mc-hold-chord [M] 14.8 s
+        14189 ms  screen has "@@": it says "\n120.0\nOFF\n\nCHORD\n\n\n\n\n"
+       /home/runner/work/_temp/seen/mc-hold-chord-M.png
+       /home/runner/work/_temp/seen/mc-hold-chord-M.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'mc-hold-chord[M]'
+FAIL mc-hold-globe [M] 9.5 s
+        14189 ms  screen has "@@": it says "\n120.0\n120.0\n\nTEMPO\n\nDRUMS\nPOWERS\nPLAIN\nPLAIN"
+       /home/runner/work/_temp/seen/mc-hold-globe-M.png
+       /home/runner/work/_temp/seen/mc-hold-globe-M.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'mc-hold-globe[M]'
+FAIL mc-hold-patch [M] 9.5 s
+        14189 ms  screen has "@@": it says "\n120.0\n\n\nSOUND\n\n\n\n\n"
+       /home/runner/work/_temp/seen/mc-hold-patch-M.png
+       /home/runner/work/_temp/seen/mc-hold-patch-M.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'mc-hold-patch[M]'
+FAIL mc-hold-para [M] 9.3 s
+        14189 ms  screen has "@@": it says "\n120.0\n\n\nINSIDE\n\n\n\n\n"
+       /home/runner/work/_temp/seen/mc-hold-para-M.png
+       /home/runner/work/_temp/seen/mc-hold-para-M.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'mc-hold-para[M]'
+FAIL mc-hold-fx [M] 9.5 s
+        14189 ms  screen has "@@": it says "\n120.0\n\n\nFX\n\n\n\n\n"
+       /home/runner/work/_temp/seen/mc-hold-fx-M.png
+       /home/runner/work/_temp/seen/mc-hold-fx-M.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'mc-hold-fx[M]'
+FAIL mc-hold-seq [M] 9.5 s
+        14189 ms  screen has "@@": it says "\n120.0\n\n\nSMK LOOP\n\n\n\n\n"
+       /home/runner/work/_temp/seen/mc-hold-seq-M.png
+       /home/runner/work/_temp/seen/mc-hold-seq-M.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'mc-hold-seq[M]'
+FAIL mc-rest [M] 9.5 s
+        14289 ms  screen has "@@": it says "\n120.0\n\n\n\n\n\n\n\n"
+       /home/runner/work/_temp/seen/mc-rest-M.png
+       /home/runner/work/_temp/seen/mc-rest-M.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'mc-rest[M]'
+FAIL mc-turned-knob [M] 8.8 s
+        13729 ms  screen has "@@": it says "\n120.0\nOPEN\n\nHIGHPASS\n\n\n\n\n"
+       /home/runner/work/_temp/seen/mc-turned-knob-M.png
+       /home/runner/work/_temp/seen/mc-turned-knob-M.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'mc-turned-knob[M]'
+FAIL patch-second-family [S] 11.2 s
+        11529 ms  screen has "@@": it says "\n120.1\nOFF BEAT\n\nSOUND\n\n\n\n\n"
+       /home/runner/work/_temp/seen/patch-second-family-S.png
+       /home/runner/work/_temp/seen/patch-second-family-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'patch-second-family[S]'
+FAIL chord-chosen [S] 9.1 s
+         9679 ms  screen has "@@": it says "\n120.1\nMAJOR 7\n\nCHORD\n\n\n\n\n"
+       /home/runner/work/_temp/seen/chord-chosen-S.png
+       /home/runner/work/_temp/seen/chord-chosen-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'chord-chosen[S]'
+FAIL patch-third-family [S] 11.3 s
+        11829 ms  screen has "@@": it says "\n120.1\nOFF BEAT\n\nSOUND\n\n\n\n\n"
+       /home/runner/work/_temp/seen/patch-third-family-S.png
+       /home/runner/work/_temp/seen/patch-third-family-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'patch-third-family[S]'
+FAIL globe-d-sharp [S] 9.1 s
+         9829 ms  screen has "@@": it says "\n120.1\nKEYS\n\nTEMPO\n\nKEYS\nPOWERS\nPLAIN\nPLAIN"
+       /home/runner/work/_temp/seen/globe-d-sharp-S.png
+       /home/runner/work/_temp/seen/globe-d-sharp-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'globe-d-sharp[S]'
+FAIL fx-freeze [S] 8.9 s
+         9679 ms  screen has "@@": it says "\n120.1\nFREEZE\n\nFX\n\n\n\n\n"
+       /home/runner/work/_temp/seen/fx-freeze-S.png
+       /home/runner/work/_temp/seen/fx-freeze-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'fx-freeze[S]'
+FAIL fx-fader-moved [S] 9.4 s
+         9929 ms  screen has "@@": it says "\n120.1\n+4\n\nKEYS\nBASE 0\n\n\n\n"
+       /home/runner/work/_temp/seen/fx-fader-moved-S.png
+       /home/runner/work/_temp/seen/fx-fader-moved-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'fx-fader-moved[S]'
+FAIL pad-held [S] 8.1 s
+         9029 ms  screen has "@@": it says "\n120.1\nOFF BEAT\n\nBASS\n\n\n\n\n"
+       /home/runner/work/_temp/seen/pad-held-S.png
+       /home/runner/work/_temp/seen/pad-held-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'pad-held[S]'
+FAIL pad-erasing [S] 9.1 s
+         9829 ms  screen has "@@": it says "\n120.1\n\n\nERASE 1\n\n\n\n\n"
+       /home/runner/work/_temp/seen/pad-erasing-S.png
+       /home/runner/work/_temp/seen/pad-erasing-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'pad-erasing[S]'
+FAIL drum-held [S] 1.0 s
+         3029 ms  screen has "@@": it says "\n120.0\nOFF BEAT\n\nBASS\n\n\n\n\n"
+       /home/runner/work/_temp/seen/drum-held-S.png
+       /home/runner/work/_temp/seen/drum-held-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'drum-held[S]'
+FAIL pad-knob [S] 8.5 s
+         9364 ms  screen has "@@": it says "\n120.1\nOFF\n\nLEVEL\nMOVES\n\n\n\n"
+       /home/runner/work/_temp/seen/pad-knob-S.png
+       /home/runner/work/_temp/seen/pad-knob-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'pad-knob[S]'
+FAIL turned-knob [S] 0.5 s
+         2569 ms  screen has "@@": it says "\n120.0\n-100\n\nFILTER\nBASE OPEN\n\n\n\n"
+       /home/runner/work/_temp/seen/turned-knob-S.png
+       /home/runner/work/_temp/seen/turned-knob-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'turned-knob[S]'
+FAIL fader-bank-pad [S] 9.4 s
+         9929 ms  screen has "@@": it says "\n120.1\nLOOP 1\n\nAUTOMATION\n\n\n\n\n"
+       /home/runner/work/_temp/seen/fader-bank-pad-S.png
+       /home/runner/work/_temp/seen/fader-bank-pad-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'fader-bank-pad[S]'
+FAIL turned-fader [S] 0.4 s
+         2429 ms  screen has "@@": it says "\n120.0\n+2\n\nKEYS\nBASE 0\n\n\n\n"
+       /home/runner/work/_temp/seen/turned-fader-S.png
+       /home/runner/work/_temp/seen/turned-fader-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'turned-fader[S]'
+FAIL fader-bank-drum [S] 9.3 s
+         9989 ms  screen has "@@": it says "\n120.1\nKick\n\nAUTOMATION\n\n\n\n\n"
+       /home/runner/work/_temp/seen/fader-bank-drum-S.png
+       /home/runner/work/_temp/seen/fader-bank-drum-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'fader-bank-drum[S]'
+FAIL undo-held [S] 8.2 s
+         9129 ms  screen has "@@": it says "\n120.1\nOFF BEAT\n\nBASS\n\n\n\n\n"
+       /home/runner/work/_temp/seen/undo-held-S.png
+       /home/runner/work/_temp/seen/undo-held-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'undo-held[S]'
+FAIL store-opening [S] 0.6 s
+         2639 ms  screen has "@@": it says "\n120.0\n\n\nSTORE\nWHOLE SET\n\n\n\n"
+       /home/runner/work/_temp/seen/store-opening-S.png
+       /home/runner/work/_temp/seen/store-opening-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'store-opening[S]'
+FAIL turned-knob-loop [S] 8.6 s
+         9459 ms  screen has "@@": it says "\n120.1\n-21\n\nFILTER\nMOVES\n\n\n\n"
+       /home/runner/work/_temp/seen/turned-knob-loop-S.png
+       /home/runner/work/_temp/seen/turned-knob-loop-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'turned-knob-loop[S]'
+FAIL clear-all [S] 7.6 s
+         8689 ms  screen has "@@": it says "\n120.0\nOFF BEAT\n\nBASS\n\n\n\n\n"
+       /home/runner/work/_temp/seen/clear-all-S.png
+       /home/runner/work/_temp/seen/clear-all-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'clear-all[S]'
+FAIL recording [S] 8.6 s
+         9209 ms  screen has "@@": it says "\n120.1\n\nREC 3 1.2\n\n\n\n\n\n"
+       /home/runner/work/_temp/seen/recording-S.png
+       /home/runner/work/_temp/seen/recording-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'recording[S]'
+FAIL store [S] 9.6 s
+        10359 ms  screen has "@@": it says "\n120.1\n1 EMPTY\n\nSTOP FIRST\nSTOPS SOUND\n\n\n\n"
+       /home/runner/work/_temp/seen/store-S.png
+       /home/runner/work/_temp/seen/store-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'store[S]'
+FAIL flat [S] 8.4 s
+         9329 ms  screen has "@@": it says "\n120.1\nFLAT\n\n\n\n\n\n\n"
+       /home/runner/work/_temp/seen/flat-S.png
+       /home/runner/work/_temp/seen/flat-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'flat[S]'
+FAIL tap-patch [S] 7.9 s
+         8789 ms  screen has "@@": it says "\n120.1\nTALKER\n\nLEAD\n\n\n\n\n"
+       /home/runner/work/_temp/seen/tap-patch-S.png
+       /home/runner/work/_temp/seen/tap-patch-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'tap-patch[S]'
+FAIL after-scale-tap [S] 10.1 s
+        10589 ms  screen has "@@": it says "\n120.1\nOFF BEAT\n\nBASS\nC MINOR\n\n\n\n"
+       /home/runner/work/_temp/seen/after-scale-tap-S.png
+       /home/runner/work/_temp/seen/after-scale-tap-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'after-scale-tap[S]'
+FAIL after-all-modes [S] 10.5 s
+        11109 ms  screen has "@@": it says "\n120.1\nOFF BEAT\n\nBASS\nARP CHORD C MIN\n\n\n\n"
+       /home/runner/work/_temp/seen/after-all-modes-S.png
+       /home/runner/work/_temp/seen/after-all-modes-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'after-all-modes[S]'
+FAIL after-repeat-tap [S] 9.9 s
+        10589 ms  screen has "@@": it says "\n120.1\nOFF BEAT\n\nBASS\n\n\n\n\n"
+       /home/runner/work/_temp/seen/after-repeat-tap-S.png
+       /home/runner/work/_temp/seen/after-repeat-tap-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'after-repeat-tap[S]'
+FAIL station [S] 10.0 s
+        10589 ms  screen has "@@": it says "\n120.1\nOFF BEAT\n\nBASS\n\n\n\n\n"
+       /home/runner/work/_temp/seen/station-S.png
+       /home/runner/work/_temp/seen/station-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'station[S]'
+FAIL volume-fx-tapped [S] 7.9 s
+         8789 ms  screen has "@@": it says "\n120.1\n\n\n\n\n\n\n\n"
+       /home/runner/work/_temp/seen/volume-fx-tapped-S.png
+       /home/runner/work/_temp/seen/volume-fx-tapped-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'volume-fx-tapped[S]'
+FAIL tap-tempo [S] 1.8 s
+         3829 ms  screen has "@@": it says "\n125.0\nOFF BEAT\n\nBASS\n\n\n\n\n"
+       /home/runner/work/_temp/seen/tap-tempo-S.png
+       /home/runner/work/_temp/seen/tap-tempo-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'tap-tempo[S]'
+FAIL keys-to-ko [S] 0.4 s
+         2439 ms  screen has "@@": it says "\n120.0\nOFF BEAT\n\nBASS\nDRUMS > KO\n\n\n\n"
+       /home/runner/work/_temp/seen/keys-to-ko-S.png
+       /home/runner/work/_temp/seen/keys-to-ko-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'keys-to-ko[S]'
+FAIL keys-to-ko [K] 0.4 s
+         2439 ms  screen has "@@": it says "\n120.0\nOFF BEAT\n\nBASS\nDRUMS > KO\n\n\n\n"
+       /home/runner/work/_temp/seen/keys-to-ko-K.png
+       /home/runner/work/_temp/seen/keys-to-ko-K.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'keys-to-ko[K]'
+FAIL after-keys-to-ko [S] 2.6 s
+         4689 ms  screen has "@@": it says "\n120.0\nOFF BEAT\n\nBASS\nDRUMS > KO\n\n\n\n"
+       /home/runner/work/_temp/seen/after-keys-to-ko-S.png
+       /home/runner/work/_temp/seen/after-keys-to-ko-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'after-keys-to-ko[S]'
+FAIL tap-fx [S] 7.8 s
+         8789 ms  screen has "@@": it says "\n120.1\nCLEAN\n\n\n\n\n\n\n"
+       /home/runner/work/_temp/seen/tap-fx-S.png
+       /home/runner/work/_temp/seen/tap-fx-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'tap-fx[S]'
+FAIL after-volume-fx [S] 10.5 s
+        11089 ms  screen has "@@": it says "\n120.1\nOFF BEAT\n\nBASS\n\n\n\n\n"
+       /home/runner/work/_temp/seen/after-volume-fx-S.png
+       /home/runner/work/_temp/seen/after-volume-fx-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'after-volume-fx[S]'
+FAIL tap-knob-bank [S] 7.9 s
+         8839 ms  screen has "@@": it says "\n120.1\nDROP\n\n\n\n\n\n\n"
+       /home/runner/work/_temp/seen/tap-knob-bank-S.png
+       /home/runner/work/_temp/seen/tap-knob-bank-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'tap-knob-bank[S]'
+FAIL after-keys-to-ko [K] 2.6 s
+         4689 ms  screen has "@@": it says "\n120.0\nOFF BEAT\n\nBASS\nDRUMS > KO\n\n\n\n"
+       /home/runner/work/_temp/seen/after-keys-to-ko-K.png
+       /home/runner/work/_temp/seen/after-keys-to-ko-K.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'after-keys-to-ko[K]'
+FAIL keys-visit-ko [S] 0.6 s
+         2729 ms  screen has "@@": it says "\n120.0\nOFF BEAT\n\nBASS\nDRUMS > KO\n\n\n\n"
+       /home/runner/work/_temp/seen/keys-visit-ko-S.png
+       /home/runner/work/_temp/seen/keys-visit-ko-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'keys-visit-ko[S]'
+FAIL keys-visit-ko [K] 0.7 s
+         2729 ms  screen has "@@": it says "\n120.0\nOFF BEAT\n\nBASS\nDRUMS > KO\n\n\n\n"
+       /home/runner/work/_temp/seen/keys-visit-ko-K.png
+       /home/runner/work/_temp/seen/keys-visit-ko-K.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'keys-visit-ko[K]'
+FAIL mc-hold-note-repeat [M] 9.4 s
+        14189 ms  screen has "@@": it says "\n120.0\nOFF\n\nREPEAT\n\n\n\n\n"
+       /home/runner/work/_temp/seen/mc-hold-note-repeat-M.png
+       /home/runner/work/_temp/seen/mc-hold-note-repeat-M.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'mc-hold-note-repeat[M]'
+FAIL mc-hold-scale [M] 9.4 s
+        14189 ms  screen has "@@": it says "\n120.0\nOFF\n\nSCALE\n\n\n\n\n"
+       /home/runner/work/_temp/seen/mc-hold-scale-M.png
+       /home/runner/work/_temp/seen/mc-hold-scale-M.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'mc-hold-scale[M]'
+FAIL patch-energy [S] 8.9 s
+         9559 ms  screen has "@@": it says "\n120.1\n+86\n\nENERGY\nBASE 0\n\n\n\n"
+       /home/runner/work/_temp/seen/patch-energy-S.png
+       /home/runner/work/_temp/seen/patch-energy-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'patch-energy[S]'
+FAIL patch-third [S] 9.9 s
+        10549 ms  screen has "@@": it says "\n120.1\nSPAT WORD\n\nSOUND\n\n\n\n\n"
+       /home/runner/work/_temp/seen/patch-third-S.png
+       /home/runner/work/_temp/seen/patch-third-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'patch-third[S]'
+FAIL kept-offer [S] 8.9 s
+         9729 ms  screen has "@@": it says "\n120.1\n100\n\nWARBLE\nBASE 32\n\n\n\n"
+       /home/runner/work/_temp/seen/kept-offer-S.png
+       /home/runner/work/_temp/seen/kept-offer-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'kept-offer[S]'
+FAIL kept-landed [S] 9.2 s
+        10089 ms  screen has "@@": it says "\n120.1\n\n\nFX\n\n\n\n\n"
+       /home/runner/work/_temp/seen/kept-landed-S.png
+       /home/runner/work/_temp/seen/kept-landed-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'kept-landed[S]'
+FAIL build [S] 8.5 s
+         9869 ms  screen has "@@": it says "\n120.1\n100\n\nBUILD\nBASE 0\n\n\n\n"
+       /home/runner/work/_temp/seen/build-S.png
+       /home/runner/work/_temp/seen/build-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'build[S]'
+FAIL kept-at-rest [S] 12.2 s
+        14669 ms  screen has "@@": it says "\n120.1\nOFF BEAT\n\nBASS\n\n\n\n\n"
+       /home/runner/work/_temp/seen/kept-at-rest-S.png
+       /home/runner/work/_temp/seen/kept-at-rest-S.wav
+       again: smk37 /home/runner/work/_temp/firmware/package.fwsc run 'kept-at-rest[S]'
+0 of 72 played right, 0 left out, 0 not known (0 lines); 0 of those that must pass did not
+flaws in the recordings, told and not yet counted as wrong: none
+ready.txt names no case that must pass, so all of them passing would prove nothing
