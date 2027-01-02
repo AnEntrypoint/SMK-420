@@ -14,15 +14,15 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: firmware
-          run-id: 53142728102
+          run-id: 53212715376
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/firmware
       - run: |
           f=$(find "$RUNNER_TEMP/firmware" -name package.fwsc)
-          echo "4ff1add6c64ae4c9074a8e6e628042c23601f7a24de9162f6514ef1334b414f9  $f" | sha256sum -c
-          cp "$f" site/packages/smk420-b115f62.fwsc
+          echo "c23edeb0e95eda8d4c52962d960dfcabb34502be1e4c7504d7efa54f630eaec1  $f" | sha256sum -c
+          cp "$f" site/packages/smk420-177c4a2.fwsc
           git config user.name "$(git log -1 --format=%an)"
           git config user.email "$(git log -1 --format=%ae)"
-          git add site/packages/smk420-b115f62.fwsc
-          git commit -m "Package of b115f62 [carried] [skip ci]"
+          git add site/packages/smk420-177c4a2.fwsc
+          git commit -m "Package of 177c4a2 [carried] [skip ci]"
           git push origin HEAD:carry-package
