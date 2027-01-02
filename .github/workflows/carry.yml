@@ -13,15 +13,17 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: glass
-          run-id: 53296909793
+          name: everything
+          run-id: 53296911737
           github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/glass
+          path: ${{ runner.temp }}/heard
       - run: |
-          mkdir -p carried/screens
-          cp "$RUNNER_TEMP"/glass/*.png "$RUNNER_TEMP"/glass/*.txt carried/screens/
+          mkdir -p carried/recordings
+          find "$RUNNER_TEMP/heard" -name '*.mp3' ! -name '*parts*' -exec ls -l {} +
+          for n in demo-techno demo-psytrance demo-dub demo-broken demo-percussive demo-psydub dub-techno psydub; do f=$(find "$RUNNER_TEMP/heard" -name "$n--smk-420.mp3" | head -1); [ -z "$f" ] || cp "$f" "carried/recordings/$n.mp3"; done
+          cp "$(find "$RUNNER_TEMP/heard" -name report.json | head -1)" carried/recordings/report.json
           git config user.name "$(git log -1 --format=%an)"
           git config user.email "$(git log -1 --format=%ae)"
           git add carried
-          git commit -m "Pictures of 177c4a2 [carried] [skip ci]"
+          git commit -m "Recordings of 177c4a2 [carried] [skip ci]"
           git push origin HEAD:carry-package
