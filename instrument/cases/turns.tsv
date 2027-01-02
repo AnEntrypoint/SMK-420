@@ -237,7 +237,7 @@ k1-k8@arp	K5	S K M A	ACCENT	0	100	0	tap PATCH; wait 100; tap ARP; wait 600	chord
 k1-k8@arp	K6	S K M A	SWING	50	75	50	tap PATCH; wait 100; tap ARP; wait 600	chord held	high onsets at 0 188 250 438 500 688 750 938 1000 1188 1250 1438 1500 1688 1750 1938	ARP on	stays
 k1-k8@arp	K7	S K M A	TRANSPOSE	-24	24	0	tap PATCH; wait 100; tap ARP; wait 600	key held	low brightness under rest by 0.5; high brightness over rest by 0.5	ARP on	stays
 k1-k8@arp	K8	S K M A	-	-	-	-	-	by hand	arp-goes-the-way-it-is-told	-	-
-k1-k3-k6@note-repeat	K1	S K M A	LATCH	"OFF"	"ON"	"OFF"	tap REP; wait 600	drum let go	high level over rest by 10 or silent	REP on	stays
+k1-k3-k6@note-repeat	K1	S K M A	LATCH	"OFF"	"ON"	"OFF"	tap REP; wait 600	drum let go	high level over rest by 9 or silent	REP on	stays
 k1-k3-k6@note-repeat	K3	S K M A	RATE	"NATURAL"	"1/32T"	"NATURAL"	tap REP; wait 600	drum held	high repeats every 41.7	REP on	stays
 k1-k3-k6@note-repeat	K4	S K M A	GATE	0	100	100	tap REP; wait 600; down REP; given hold; tap U13; up REP; wait 100	open drum held	high level over low by 2	REP on	stays
 k1-k3-k6@note-repeat	K5	S K M A	ACCENT	0	100	30	tap REP; wait 600; down REP; given hold; tap U17; up REP; wait 100	drum held	high differs from low	REP on	stays
