@@ -35,7 +35,9 @@ each-k4-at-scale-s-s	start-pad
 each-k4-at-seq-mc	roots-standing
 each-k4-at-seq-s	roots-standing
 each-k4-bare-s	psy-standing
+each-k5-at-arp-s	clear-sounds
 each-k5-at-chord-s-s	roots-standing
+each-k5-at-note-repeat-s	ringing-kit
 each-k5-at-pad-held-or-touched-under-fader-bank-s-s	roots-standing
 each-k5-at-patch-s-s	roots-standing
 each-k5-at-scale-s-s	roots-standing
