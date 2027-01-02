@@ -1,11 +1,7 @@
 {
  "filmed": {
-  "commit": "e1eeb85",
-  "date": "29 December 2026"
- },
- "again": {
-  "commit": "56e1d2d",
-  "date": "1 January 2027"
+  "commit": "177c4a2",
+  "date": "2 January 2027"
  },
  "quick": [
   {
@@ -18,20 +14,19 @@
    "file": "smk-02-sounds-and-kits",
    "title": "Sounds and kits",
    "says": "Choose a sound and a drum kit with PATCH.",
-   "seconds": 99,
-   "again": true
+   "seconds": 113
   },
   {
    "file": "smk-03-knobs-that-remember",
    "title": "Knobs that remember",
    "says": "Turn a knob while a loop plays, and the movement repeats.",
-   "seconds": 117
+   "seconds": 116
   },
   {
    "file": "smk-04-inside-the-sound",
    "title": "Inside the sound",
    "says": "Change what a sound is made of with PARA.",
-   "seconds": 113
+   "seconds": 112
   },
   {
    "file": "smk-05-throws-and-freezes",
@@ -43,8 +38,7 @@
    "file": "smk-06-build-and-drop",
    "title": "Build and drop",
    "says": "Build tension over everything with KNOB BANK, then drop with one tap.",
-   "seconds": 132,
-   "again": true
+   "seconds": 132
   },
   {
    "file": "smk-07-rolls-and-arpeggios",
@@ -56,19 +50,19 @@
    "file": "smk-08-no-wrong-notes",
    "title": "No wrong notes",
    "says": "Play in key with SCALE, and whole chords with one finger.",
-   "seconds": 102
+   "seconds": 101
   },
   {
    "file": "smk-09-reshape-a-loop",
    "title": "Reshape a loop",
    "says": "Speed, place and copy a recorded loop with SEQ and FADER BANK.",
-   "seconds": 126
+   "seconds": 125
   },
   {
    "file": "smk-10-the-whole-set",
    "title": "The whole set",
    "says": "Tempo, half speed, silence and storing, all under GLOBE.",
-   "seconds": 116
+   "seconds": 115
   },
   {
    "file": "smk-11-from-nothing-to-a-drop",
@@ -80,15 +74,13 @@
    "file": "smk-12-your-own-four-knobs",
    "title": "Your own four knobs",
    "says": "Hold, turn, tap: any control stays on knobs 5 to 8 for the set.",
-   "seconds": 106,
-   "again": true
+   "seconds": 105
   },
   {
-   "file": "smk-13-soft-hard-wild",
-   "title": "Soft, hard, wild",
-   "says": "Four versions of every sound, and one knob for the whole track.",
-   "seconds": 85,
-   "again": true
+   "file": "smk-13-four-sounds-and-energy",
+   "title": "Four sounds on a pad, and ENERGY",
+   "says": "The four sounds of every pad, and one knob that makes the whole track calmer or wilder.",
+   "seconds": 119
   }
  ],
  "deep": [
@@ -106,17 +98,15 @@
   },
   {
    "file": "smkd-03-sounds",
-   "title": "PATCH: all 64 sounds",
-   "says": "All 64 sounds, their soft, hard and wild versions, and how to choose.",
-   "seconds": 472,
-   "again": true
+   "title": "PATCH: all 256 sounds",
+   "says": "How to choose, and all 256 sounds with their names, pad by pad.",
+   "seconds": 892
   },
   {
    "file": "smkd-04-drums",
-   "title": "Drums: sixteen kits, and every single drum",
-   "says": "All sixteen kits on one pattern, then every knob on a single drum.",
-   "seconds": 450,
-   "again": true
+   "title": "Drums: 64 kits, and every single drum",
+   "says": "All 64 kits on one pattern, then every knob on a single drum.",
+   "seconds": 618
   },
   {
    "file": "smkd-05-knobs-and-faders",
@@ -140,14 +130,13 @@
    "file": "smkd-08-fx",
    "title": "FX: every knob and every key",
    "says": "Eight knobs and twelve keys of FX, one by one.",
-   "seconds": 543
+   "seconds": 542
   },
   {
    "file": "smkd-09-knob-bank",
    "title": "KNOB BANK: build, and drop",
    "says": "Eight knobs over the whole mix, a build on one of them, and a break in sixteen bars.",
-   "seconds": 367,
-   "again": true
+   "seconds": 366
   },
   {
    "file": "smkd-10-fader-bank",
@@ -159,7 +148,7 @@
    "file": "smkd-11-arp",
    "title": "ARP: every knob",
    "says": "Rate, order, swing and latch, up to an arpeggio you can record.",
-   "seconds": 355
+   "seconds": 354
   },
   {
    "file": "smkd-12-note-repeat",
@@ -177,13 +166,13 @@
    "file": "smkd-14-loops-inside",
    "title": "SEQ and a loop's own knobs",
    "says": "Quantise, swing, speed, pitch and length of a loop you already have.",
-   "seconds": 428
+   "seconds": 427
   },
   {
    "file": "smkd-15-globe",
    "title": "GLOBE: the whole set at once",
    "says": "Tempo, groove, half and double speed, resampling and clearing the whole set.",
-   "seconds": 379
+   "seconds": 380
   },
   {
    "file": "smkd-16-keep-it",

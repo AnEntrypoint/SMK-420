@@ -443,6 +443,7 @@ new onsets 2 every 2000
 case a-held-repeat-before-the-pad-is-in-the-take
 covers pad,-empty note-repeat@tap
 in S
+given ringing-kit
 given dry
 down REP
 given hold
