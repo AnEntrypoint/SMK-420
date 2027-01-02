@@ -473,6 +473,7 @@ tap U20
 knob K3 shows "1/32T"
 wait 40
 tap U15
+dial K5 0
 up REP
 wait 300
 light REP on

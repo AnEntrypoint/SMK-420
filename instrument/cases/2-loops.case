@@ -260,6 +260,7 @@ low quieter than two by 6
 case loops-of-any-length-stay-together
 covers pad,-recording
 in S
+given ringing-kit
 given beat
 tap PAD2
 repeat 6
@@ -449,6 +450,7 @@ down REP
 given hold
 tap U13
 knob K3 shows "1/4"
+dial K5 0
 up REP
 wait 300
 light REP on
@@ -486,6 +488,7 @@ loop onsets 4 every 1000
 case a-hit-before-the-pad-that-ends-and-begins
 covers pad,-empty
 in S
+given sparse-kit
 given dry
 tap PAD1
 wait 440
